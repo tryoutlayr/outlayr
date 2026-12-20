@@ -25,7 +25,7 @@ export interface Movement {
     accountId: string | null;
     /** Signed from your side, in the person's currency: positive when the money came from them. */
     amount: number;
-    /** Who owes after it, stated positive. */
+    /** Balance left after the movement, stated positive. */
     balance: number;
     day: string;
     id: string;
@@ -33,6 +33,9 @@ export interface Movement {
     note: string;
     /** Null for the opening balance, which lives on the account and cannot be deleted on its own. */
     rowId: string | null;
+    /** A payment reduces the previous balance even when it crosses zero. */
+    signal: number;
+    standing: Standing;
 }
 
 export interface Tally {
@@ -141,14 +144,21 @@ export function movementsOf(ledger: Ledger, person: PersonAccount): Movement[] {
     const flows = accountEntries(ledger, person.id, FIRST_DAY, LAST_DAY).toReversed();
     const out: Movement[] = [];
     let running = 0;
-    const push = (movement: Omit<Movement, "amount" | "balance" | "kind">, value: number, kind?: MovementKind) => {
+    const push = (
+        movement: Omit<Movement, "amount" | "balance" | "kind" | "signal" | "standing">,
+        value: number,
+        kind?: MovementKind
+    ) => {
         const before = settle(running, currency);
         running += value;
+        const amount = settle(-value, currency);
         out.push({
             ...movement,
-            amount: settle(-value, currency),
+            amount,
             balance: Math.abs(settle(running, currency)),
             kind: kind ?? verbOf(before, value),
+            signal: before === 0 ? Math.abs(amount) : -Math.sign(before) * amount,
+            standing: standingOf(running, currency),
         });
     };
     if (person.initialBalance !== 0) {

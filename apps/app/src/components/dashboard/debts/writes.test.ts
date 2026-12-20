@@ -92,6 +92,7 @@ function entryOf(person: ReturnType<typeof casa>["person"], change: Partial<NewD
         name: "Casa Norte",
         note: "",
         person,
+        planCapFull: false,
         planChoice: null,
         planDay: "2026-12-25",
         usd: null,
@@ -101,6 +102,12 @@ function entryOf(person: ReturnType<typeof casa>["person"], change: Partial<NewD
 }
 
 describe("new debt writes", () => {
+    it("blocks a retained pay-by date when switching to someone without a plan at the cap", () => {
+        const { ledger, person } = casa(-20);
+        const entry = entryOf(person, { planCapFull: true });
+        expect(newDebtWriteRows(ledger, entry, "casa", "goal-new", NOW)).toStrictEqual({ problem: "planCap" });
+    });
+
     it("plans a sold-on-credit entry for the whole owes-you balance", () => {
         const { ledger, person } = casa(140);
         const entry = entryOf(person, {

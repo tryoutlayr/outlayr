@@ -47,6 +47,7 @@ export interface NewDebtEntry {
     name: string;
     note: string;
     person: DebtRow | null;
+    planCapFull: boolean;
     planChoice: PlanChoice | null;
     planDay: string | null;
     usd: number | null;
@@ -172,7 +173,7 @@ function movementRows(ledger: Ledger, entry: NewDebtEntry, id: string, at: numbe
     return "problem" in moved ? moved : { rows: [...opened, ...moved.rows] };
 }
 
-export type NewDebtWriteProblem = "choiceRequired" | NewDebtProblem;
+export type NewDebtWriteProblem = "choiceRequired" | "planCap" | NewDebtProblem;
 
 /** The person, the movement, and the payoff plan the entry asks for, or why it cannot be written. */
 export function newDebtWriteRows(
@@ -202,6 +203,9 @@ export function newDebtWriteRows(
     } else if (plans.live !== null) {
         // The running plan already ends on that day, so the entries alone are enough.
         return { rows: made.rows };
+    }
+    if (plans.live === null && entry.planCapFull) {
+        return { problem: "planCap" };
     }
     const planned = payoffPlanRows(
         ledger.books,

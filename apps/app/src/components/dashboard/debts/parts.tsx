@@ -47,32 +47,8 @@ export function originOf(row: DebtRow): Movement | undefined {
     );
 }
 
-/** A movement's sign as the page reads it: positive grows the debt, negative shrinks it. */
-export function movementSignal(row: DebtRow, movement: Pick<Movement, "amount">) {
-    return row.facts.side === "owesYou" ? -movement.amount : movement.amount;
-}
-
-export interface SignalMovement {
-    movement: Movement;
-    signal: number;
-}
-
-/** Chronological movements with the sign the full page reads: positive grows the debt, negative shrinks it. */
-export function movementsWithSignals(row: DebtRow): SignalMovement[] {
-    let signed = 0;
-    return [...row.facts.movements].toReversed().map((movement) => {
-        const before = signed;
-        signed += movement.amount;
-        let side: "owesYou" | "youOwe";
-        if (Math.abs(signed) > 1e-9) {
-            side = signed > 0 ? "youOwe" : "owesYou";
-        } else if (Math.abs(before) > 1e-9) {
-            side = before > 0 ? "youOwe" : "owesYou";
-        } else {
-            side = movement.amount > 0 ? "youOwe" : "owesYou";
-        }
-        return { movement, signal: side === "owesYou" ? -movement.amount : movement.amount };
-    });
+export function MovementNote({ note }: { note: string }) {
+    return note ? <span className="text-muted-foreground text-app-caption truncate">{note}</span> : null;
 }
 
 export function movementAccountName(

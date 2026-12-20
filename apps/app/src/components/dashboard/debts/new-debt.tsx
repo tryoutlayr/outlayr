@@ -7,6 +7,7 @@ import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import PencilEdit02Icon from "@hugeicons/core-free-icons/PencilEdit02Icon";
 import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { decimalsFor, isUsdValued } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
 import { useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
@@ -40,6 +41,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
+import { currencyOptionsFor } from "@/lib/currency-pick";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText } from "@/lib/exchange-quote";
 import { carriesLabel } from "@/lib/labelled-amount";
@@ -395,13 +397,6 @@ function HeroAmount({
         "font-mono text-[40px] leading-[1.1] font-medium tracking-[-0.075em] @min-[32rem]:text-[48px]",
         color
     );
-    const nameOf = (code: string) => {
-        try {
-            return new Intl.DisplayNames([locale], { type: "currency" }).of(code) ?? code;
-        } catch {
-            return code;
-        }
-    };
     const id = useId();
     const errorId = `${id}-error`;
     return (
@@ -462,14 +457,14 @@ function HeroAmount({
                                 <SelectValue>{(value) => value ?? currency}</SelectValue>
                             </SelectTrigger>
                             <SelectContent align="start" className="border-app-rule w-[206px] rounded-[10px]">
-                                {currencies.map((code) => (
+                                {currencyOptionsFor(currencies, locale).map(({ label, value: code }) => (
                                     <SelectItem
                                         className="text-app-body h-[36px] min-h-[36px] gap-2 rounded-[6px] px-2.5 py-0"
                                         key={code}
                                         value={code}
                                     >
                                         <span className="text-app-label font-mono">{code}</span>
-                                        <span className="text-app-body">{nameOf(code)}</span>
+                                        <span className="text-app-body">{label}</span>
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -673,7 +668,7 @@ function PersonPicker({
     invalid: boolean;
     onClose: () => void;
     onOpen: () => void;
-    onPick: (name: string) => void;
+    onPick: (item: PersonItem) => void;
     onQuery: (query: string) => void;
     open: boolean;
     people: readonly DebtRow[];
@@ -735,16 +730,9 @@ function PersonPicker({
                 }
             }}
             onValueChange={(next) => {
-                if (next === null) {
-                    return;
+                if (next !== null && (next.kind === "person" || next.name !== "")) {
+                    onPick(next);
                 }
-                if (next.kind === "create") {
-                    if (next.name !== "") {
-                        onPick(next.name);
-                    }
-                    return;
-                }
-                onPick(next.name);
             }}
             open={open}
             value={selected}
@@ -1728,8 +1716,7 @@ function debtChecks({
 function useDebtView({
     accounts,
     capsAccounts,
-    choices,
-    people,
+    person,
     personOpen,
     personQuery,
     seedCurrency,
@@ -1738,8 +1725,7 @@ function useDebtView({
 }: {
     accounts: AccountRow[];
     capsAccounts: boolean;
-    choices: readonly { id: string; name: string }[];
-    people: readonly DebtRow[];
+    person: DebtRow | null;
     personOpen: boolean;
     personQuery: string;
     seedCurrency?: string;
@@ -1747,16 +1733,24 @@ function useDebtView({
     stateLedger: ReturnType<typeof useDashboard>["ledger"];
 }) {
     const { today } = stateLedger;
-    const matched = matchPerson(choices, state.name);
-    const person = matched === null ? null : (people.find((row) => row.account.id === matched.id) ?? null);
     const currency = person?.account.currency ?? state.currencyPick;
     const extraCurrencies = seedCurrency === undefined ? [] : [seedCurrency];
     const currencyChoices = [
-        ...new Set([stateLedger.currency, ...accounts.map((row) => row.currency), ...extraCurrencies]),
+        ...new Set([
+            stateLedger.currency,
+            ...accounts.map((row) => row.currency),
+            ...extraCurrencies,
+            ...PICKABLE_CURRENCY_CODES,
+        ]),
     ];
-    const canPickCurrency = person === null && currencyChoices.length > 1;
+    const canPickCurrency = person === null;
     const onCredit = isOnCredit(state.verb);
-    const amount = state.typed ?? 0;
+    const amount = roundMoney(state.typed ?? 0, decimalsFor(currency));
+    useOnChange([currency], () => {
+        if (state.typed !== null && state.typed !== amount) {
+            state.setTyped(amount);
+        }
+    });
     const fallback = defaultAccount(accounts, currency);
     const moved = moveOf(stateLedger, {
         amount,
@@ -1831,6 +1825,7 @@ function useDebtPersonSearch({
     edited,
     name,
     people,
+    preset,
     setCrossReplaced,
     setMove,
     setName,
@@ -1840,6 +1835,7 @@ function useDebtPersonSearch({
     edited: () => void;
     name: string;
     people: readonly DebtRow[];
+    preset: DebtRow | null;
     setCrossReplaced: (update: (count: number) => number) => void;
     setMove: (patch: { accountId?: string | null; cross?: number | null }) => void;
     setName: (name: string) => void;
@@ -1853,12 +1849,14 @@ function useDebtPersonSearch({
 }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
+    const [pickedId, setPickedId] = useState(preset?.account.id ?? null);
     const queryRef = useRef("");
     const updateQuery = (next: string) => {
         queryRef.current = next;
         setQuery(next);
     };
-    const commitName = (next: string) => {
+    const commitName = (next: string, id: string | null = null) => {
+        setPickedId(id);
         setName(next);
         setTouched((last) => ({ ...last, name: true }));
         edited();
@@ -1881,17 +1879,20 @@ function useDebtPersonSearch({
             setTouched((last) => ({ ...last, name: true }));
         }
     };
-    const pickPersonName = (next: string) => {
+    const pickPerson = (next: PersonItem) => {
         updateQuery("");
         setOpen(false);
-        commitName(next);
+        commitName(next.name, next.row?.account.id ?? null);
     };
     const typing = open && query.trim() !== "";
     const shownName = typing ? query.trim() : name;
-    const shownMatched = matchPerson(choices, shownName);
-    const shownPerson =
-        shownMatched === null ? null : (people.find((row) => row.account.id === shownMatched.id) ?? null);
-    return { closePerson, open, openPerson, pickPersonName, query, shownName, shownPerson, updateQuery };
+    const resolve = (text: string, id: string | null) => {
+        const accountId = id ?? matchPerson(choices, text)?.id;
+        return people.find((row) => row.account.id === accountId) ?? null;
+    };
+    const person = resolve(name, pickedId);
+    const shownPerson = typing ? resolve(shownName, null) : person;
+    return { closePerson, open, openPerson, person, pickPerson, query, shownName, shownPerson, updateQuery };
 }
 
 function useDebtActions({
@@ -1969,7 +1970,7 @@ function useDebtSubmit({
     db,
     ledger,
     onClose,
-    personId,
+    payoff,
     reopen,
     setProblem,
     setTried,
@@ -1982,7 +1983,7 @@ function useDebtSubmit({
     db: ReturnType<typeof useLedgerDb>;
     ledger: ReturnType<typeof useDashboard>["ledger"];
     onClose: () => void;
-    personId: string | null;
+    payoff: ReturnType<typeof usePayoffPlanGate>;
     reopen: ReturnType<typeof useDebtFlows>["reopen"];
     setProblem: (problem: Problem) => void;
     setTried: (tried: boolean) => void;
@@ -2018,6 +2019,7 @@ function useDebtSubmit({
             name: trimmed,
             note: state.note,
             person: view.person,
+            planCapFull: payoff.full(view.person?.account.id ?? null),
             planChoice: view.moveInfo === null ? null : state.planChoice,
             planDay: state.planDay,
             usd: view.move.usd,
@@ -2025,14 +2027,16 @@ function useDebtSubmit({
         };
         const made = newDebtWriteRows(current, entry, id, crypto.randomUUID(), at);
         if ("problem" in made) {
-            if (made.problem !== "choiceRequired") {
+            if (made.problem === "planCap") {
+                state.setPayoffBlocked(true);
+            } else if (made.problem !== "choiceRequired") {
                 setProblem(made.problem);
             }
             return;
         }
         const settles = view.person !== null && view.before !== 0 && view.after === 0;
         const values: NewDebtValues = {
-            amount: state.typed,
+            amount: view.amount,
             categoryId: state.categoryId,
             currency: view.currency,
             move: {
@@ -2051,7 +2055,12 @@ function useDebtSubmit({
         void write(made.rows, settles ? settledText(trimmed) : copy.toast.saved({ name: trimmed }).value, settles).then(
             (saved) => {
                 if (!saved) {
-                    reopen({ draft: { ...values, problem: "saveFailed" }, kind: "new", personId, verb: state.verb });
+                    reopen({
+                        draft: { ...values, problem: "saveFailed" },
+                        kind: "new",
+                        personId: view.person?.account.id ?? null,
+                        verb: state.verb,
+                    });
                 }
             }
         );
@@ -2159,7 +2168,7 @@ function EndpointBlock({
     onClosePerson: () => void;
     onCredit: boolean;
     onOpenPerson: () => void;
-    onPickPerson: (name: string) => void;
+    onPickPerson: (item: PersonItem) => void;
     onQuery: (query: string) => void;
     owing: boolean;
     people: readonly DebtRow[];
@@ -2282,6 +2291,7 @@ export function NewDebtFlow({
         edited,
         name: state.name,
         people,
+        preset,
         setCrossReplaced: state.setCrossReplaced,
         setMove: state.setMove,
         setName: state.setName,
@@ -2290,8 +2300,7 @@ export function NewDebtFlow({
     const view = useDebtView({
         accounts,
         capsAccounts: caps.accounts,
-        choices,
-        people,
+        person: search.person,
         personOpen: search.open,
         personQuery: search.query,
         seedCurrency: seed?.currency,
@@ -2321,7 +2330,7 @@ export function NewDebtFlow({
         db,
         ledger,
         onClose,
-        personId,
+        payoff,
         reopen,
         setProblem: state.setProblem,
         setTried: state.setTried,
@@ -2455,7 +2464,7 @@ export function NewDebtFlow({
             >
                 <VerbControl onCredit={view.onCredit} onChange={actions.changeVerb} verb={state.verb} />
                 <HeroAmount
-                    amount={state.typed}
+                    amount={state.typed === null ? null : view.amount}
                     canPickCurrency={view.canPickCurrency}
                     currencies={view.currencyChoices}
                     currency={view.currency}
@@ -2483,7 +2492,7 @@ export function NewDebtFlow({
                     onClosePerson={search.closePerson}
                     onCredit={view.onCredit}
                     onOpenPerson={search.openPerson}
-                    onPickPerson={search.pickPersonName}
+                    onPickPerson={search.pickPerson}
                     onQuery={search.updateQuery}
                     owing={view.owing}
                     people={people}

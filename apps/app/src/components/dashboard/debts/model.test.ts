@@ -3,7 +3,7 @@ import { ledgerGlance } from "@outlayr/money/ledger-view";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
-import { accountRow, docOf, ledgerBooks, outsideMoveRow } from "../../../lib/test-ledger";
+import { accountRow, docOf, ledgerBooks, outsideMoveRow, transactionRow } from "../../../lib/test-ledger";
 import { accountRows } from "../accounts/model";
 import type { AccountRow } from "../accounts/model";
 import {
@@ -55,7 +55,11 @@ const move = (localId: string, verb: DebtVerb, amount: number, date: string) => 
     return outsideMoveRow({ ...envelope(localId), ...result.fields });
 };
 
-function elena(moves: ReturnType<typeof move>[], goals: readonly Doc<"savingsGoals">[] = []) {
+function elena(
+    moves: ReturnType<typeof move>[],
+    goals: readonly Doc<"savingsGoals">[] = [],
+    transactions: readonly Doc<"transactions">[] = []
+) {
     const books = ledgerBooks({
         accounts: [
             accountRow({
@@ -69,6 +73,7 @@ function elena(moves: ReturnType<typeof move>[], goals: readonly Doc<"savingsGoa
         appMeta: [{ key: "timeZone", value: "UTC" }],
         outsideMoves: moves,
         savingsGoals: goals,
+        transactions,
     });
     const ledger = prepareLedger(books, NOW);
     return { ledger, model: debtsModel(ledger, accountRows(ledger, ledgerGlance(books, NOW))) };
@@ -94,6 +99,16 @@ describe("debts model", () => {
             side: "youOwe",
             since: "2026-06-30",
         });
+    });
+
+    it("keeps the side of each balance when a movement crosses zero", () => {
+        const date = Date.parse("2026-10-24T12:00:00Z");
+        const purchase = transactionRow({ accountId: "elena", amount: 150, date, day: date, localId: "purchase" });
+        const { model } = elena([move("loan", "lent", 100, "2026-10-12T12:00:00Z")], [], [purchase]);
+        expect(model.youOwe[0]?.facts.movements).toMatchObject([
+            { balance: 50, kind: "boughtOnCredit", signal: -150, standing: "youOwe" },
+            { balance: 100, signal: 100, standing: "owesYou" },
+        ]);
     });
 
     it("labels money back from someone who owed you as got paid back, and dates a settled debt by its last payment", () => {

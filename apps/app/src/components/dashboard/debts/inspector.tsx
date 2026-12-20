@@ -27,8 +27,7 @@ import {
     DetailMenu,
     liveLine,
     movementAccountName,
-    movementsWithSignals,
-    originOf,
+    MovementNote,
     settlesAtOnce,
     useDebtSide,
     usePlanFigure,
@@ -103,8 +102,6 @@ function ScheduleTable({ item }: { item: DueRow }) {
     if (schedule === null) {
         return null;
     }
-    const line = liveLine(debt);
-    const targetDay = line?.targetDay ?? item.day ?? null;
     return (
         <div className="mt-2 min-w-0">
             <div className="border-app-rule text-muted-foreground text-app-caption grid min-h-8 grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b">
@@ -112,28 +109,25 @@ function ScheduleTable({ item }: { item: DueRow }) {
                 <span className="text-end">{columns.amount}</span>
                 <span className="text-end">{v2.columns.left}</span>
             </div>
-            {schedule.rows.map((payment, index) => {
-                const shownDay = payment.day ?? targetDay;
-                return (
-                    <div
-                        className="border-app-rule text-app-label grid min-h-10 grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b"
-                        key={`${payment.day ?? "late"}-${index}`}
-                    >
-                        <span className="flex min-w-0 flex-col leading-5">
-                            <span className="dash-figure">{shownDay === null ? "" : date.day(shownDay)}</span>
-                            {payment.catchUp ? (
-                                <span className="text-muted-foreground text-app-caption">{v2.catchUp}</span>
-                            ) : null}
-                        </span>
-                        <span className="dash-figure text-end font-medium whitespace-nowrap tabular-nums">
-                            {money(payment.amount, currency)}
-                        </span>
-                        <span className="dash-figure text-end whitespace-nowrap tabular-nums">
-                            {money(payment.balance, currency)}
-                        </span>
-                    </div>
-                );
-            })}
+            {schedule.rows.map((payment, index) => (
+                <div
+                    className="border-app-rule text-app-label grid min-h-10 grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b"
+                    key={`${payment.day ?? "late"}-${index}`}
+                >
+                    <span className="flex min-w-0 flex-col leading-5">
+                        <span className="dash-figure">{payment.day === null ? v2.late : date.day(payment.day)}</span>
+                        {payment.catchUp ? (
+                            <span className="text-muted-foreground text-app-caption">{v2.catchUp}</span>
+                        ) : null}
+                    </span>
+                    <span className="dash-figure text-end font-medium whitespace-nowrap tabular-nums">
+                        {money(payment.amount, currency)}
+                    </span>
+                    <span className="dash-figure text-end whitespace-nowrap tabular-nums">
+                        {money(payment.balance, currency)}
+                    </span>
+                </div>
+            ))}
         </div>
     );
 }
@@ -144,8 +138,7 @@ function InspectorSummary({ item }: { item: DueRow }) {
     const debt = item.account;
     const { currency } = debt.account;
     const side = useDebtSide(debt);
-    const origin = originOf(debt);
-    let note = origin?.note;
+    let note: ReactNode = null;
     if (debt.card) {
         note = debt.standing === "owesYou" ? book.cardCredit : book.creditCard;
     }
@@ -193,14 +186,14 @@ function InspectorPlan({ item, onPlan }: { item: DueRow; onPlan: () => void }) {
             </div>
         );
     }
-    const clearDay = schedule.rows.at(-1)?.day ?? line.targetDay;
+    const clearDay = schedule.rows.at(-1)?.day ?? null;
     const behind = line.behind ?? 0;
     const late = line.targetDay < ledger.today;
     const { progress } = schedule;
     const multi = schedule.rows.length > 1;
     const share = progress && progress.start > 0 ? progress.paid / progress.start : 0;
     let status: ReactNode = null;
-    if (late) {
+    if (late || clearDay === null) {
         status = <div className="text-app-danger-text text-app-label mt-1.5">{v2.late}</div>;
     } else if (behind > 0) {
         status = (
@@ -218,7 +211,7 @@ function InspectorPlan({ item, onPlan }: { item: DueRow; onPlan: () => void }) {
         });
         status = (
             <>
-                <Progress className="mt-3" label={paid.value} share={share} tone="bg-app-ink" />
+                <Progress compact className="mt-3" label={paid.value} share={share} tone="bg-app-ink" />
                 <div className="text-muted-foreground text-app-caption mt-1.5 flex items-center justify-between gap-3">
                     <span className="dash-figure">{paid}</span>
                     <span>{page.clear({ date: date.day(clearDay) })}</span>
@@ -247,7 +240,6 @@ function InspectorMovements({ accounts, item }: { accounts: readonly AccountRow[
     const debt = item.account;
     const { currency } = debt.account;
     const { movements } = debt.facts;
-    const rows = movementsWithSignals(debt).toReversed();
     return (
         <section className="mt-5 min-w-0">
             <div className="mb-1 flex items-center justify-between gap-3">
@@ -257,7 +249,7 @@ function InspectorMovements({ accounts, item }: { accounts: readonly AccountRow[
             {movements.length === 0 ? (
                 <p className="text-muted-foreground text-app-label py-3">{detail.noMovements}</p>
             ) : (
-                rows.map(({ movement, signal }) => {
+                movements.map((movement) => {
                     const accountName = movementAccountName(accounts, movement, detail.outside.value);
                     return (
                         <div
@@ -270,9 +262,10 @@ function InspectorMovements({ accounts, item }: { accounts: readonly AccountRow[
                             <span className="flex min-w-0 flex-col leading-5">
                                 <span className="text-app-label truncate">{kinds[movement.kind]}</span>
                                 <span className="text-muted-foreground text-app-caption truncate">{accountName}</span>
+                                <MovementNote note={movement.note} />
                             </span>
                             <span className="dash-figure text-app-label text-end font-medium whitespace-nowrap tabular-nums">
-                                {money(signal, currency, "always")}
+                                {money(movement.signal, currency, "always")}
                             </span>
                         </div>
                     );

@@ -23,7 +23,7 @@ import {
     DetailMenu,
     liveLine,
     movementAccountName,
-    movementsWithSignals,
+    MovementNote,
     originOf,
     peopleOf,
     settlesAtOnce,
@@ -177,9 +177,8 @@ function PersonKpis({ item, row }: { item: DueRow; row: DebtRow }) {
     if (!settled && schedule !== null) {
         const [payment] = schedule.rows;
         if (payment !== undefined) {
-            const nextDay = payment.day ?? item.day;
             nextValue = <RollingMoney currency={currency} value={payment.amount} />;
-            nextNote = nextDay === null ? "" : date.day(nextDay);
+            nextNote = payment.day === null ? v2.late : date.day(payment.day);
         }
     }
     const cells: { label: ReactNode; note: ReactNode; value: ReactNode }[] = [
@@ -228,25 +227,11 @@ function PersonKpis({ item, row }: { item: DueRow; row: DebtRow }) {
     );
 }
 
-function MovementTable({
-    accounts,
-    row,
-    settled,
-}: {
-    accounts: readonly AccountRow[];
-    row: DebtRow;
-    settled: boolean;
-}) {
+function MovementTable({ accounts, row }: { accounts: readonly AccountRow[]; row: DebtRow }) {
     const { columns, detail, kpi, kinds, v2 } = useIntlayer("dashboard-debts");
     const { money } = useDisplayFormat();
     const date = useDateFormat();
-    const origin = originOf(row);
     const { currency } = row.account;
-    const signals = movementsWithSignals(row);
-    let lastHeader: ReactNode = row.standing === "owesYou" ? kpi.owesYou : kpi.youOwe;
-    if (settled) {
-        lastHeader = v2.columns.left;
-    }
     return (
         <div className="mt-2 min-w-0">
             <div
@@ -259,7 +244,7 @@ function MovementTable({
                 <span>{columns.movement}</span>
                 <span>{columns.account}</span>
                 <span className="text-end">{columns.amount}</span>
-                <span className="text-end">{lastHeader}</span>
+                <span className="text-end">{v2.columns.left}</span>
             </div>
             <div
                 className={cn(
@@ -270,16 +255,23 @@ function MovementTable({
                 <span>{columns.date}</span>
                 <span>{columns.movement}</span>
                 <span className="text-end">{columns.amount}</span>
-                <span className="text-end">{lastHeader}</span>
+                <span className="text-end">{v2.columns.left}</span>
             </div>
             <div className="bg-app-fill text-app-label flex min-h-[42px] items-center justify-between gap-3 px-2.5 font-semibold">
-                <span className="flex min-w-0 items-center gap-3">
-                    <span>{detail.movements}</span>
-                    {origin?.note ? <span className="min-w-0 truncate font-normal">{origin.note}</span> : null}
-                </span>
+                <span>{detail.movements}</span>
             </div>
-            {signals.map(({ movement, signal }) => {
+            {row.facts.movements.toReversed().map((movement) => {
                 const accountName = movementAccountName(accounts, movement, detail.outside.value);
+                const balance = (
+                    <span className="flex min-w-0 flex-col text-end">
+                        <span className="dash-figure font-medium whitespace-nowrap tabular-nums">
+                            {money(movement.balance, currency)}
+                        </span>
+                        <span className="text-muted-foreground text-app-caption">
+                            {movement.standing === "settled" ? detail.settled : kpi[movement.standing]}
+                        </span>
+                    </span>
+                );
                 return (
                     <div key={movement.id}>
                         <div
@@ -289,14 +281,15 @@ function MovementTable({
                             )}
                         >
                             <span className="dash-figure">{date.day(movement.day)}</span>
-                            <span>{kinds[movement.kind]}</span>
+                            <span className="flex min-w-0 flex-col">
+                                <span>{kinds[movement.kind]}</span>
+                                <MovementNote note={movement.note} />
+                            </span>
                             <span className="text-muted-foreground truncate">{accountName}</span>
                             <span className="dash-figure text-end font-medium whitespace-nowrap tabular-nums">
-                                {money(signal, currency, "always")}
+                                {money(movement.signal, currency, "always")}
                             </span>
-                            <span className="dash-figure text-end font-medium whitespace-nowrap tabular-nums">
-                                {money(movement.balance, currency)}
-                            </span>
+                            {balance}
                         </div>
                         <div
                             className={cn(
@@ -308,13 +301,12 @@ function MovementTable({
                             <span className="flex min-w-0 flex-col leading-4">
                                 <span className="truncate">{kinds[movement.kind]}</span>
                                 <span className="text-muted-foreground text-app-caption truncate">{accountName}</span>
+                                <MovementNote note={movement.note} />
                             </span>
                             <span className="dash-figure text-end font-medium whitespace-nowrap tabular-nums">
-                                {money(signal, currency, "always")}
+                                {money(movement.signal, currency, "always")}
                             </span>
-                            <span className="dash-figure text-end font-medium whitespace-nowrap tabular-nums">
-                                {money(movement.balance, currency)}
-                            </span>
+                            {balance}
                         </div>
                     </div>
                 );
@@ -378,7 +370,8 @@ function PlanTable({
             </div>
             {schedule.rows.map((payment, index) => {
                 const { danger, label } = planRowLabel(payment, index, schedule.rows.length, copy);
-                const shownDay = payment.day ?? live.targetDay;
+                const lateDay = payment.catchUp ? v2.late : null;
+                const shownDay = payment.day === null ? lateDay : date.day(payment.day);
                 const tone = danger ? "text-app-danger-text" : "";
                 return (
                     <div key={`${payment.day ?? "late"}-${index}`}>
@@ -388,7 +381,7 @@ function PlanTable({
                                 COLS_DESKTOP
                             )}
                         >
-                            <span className="dash-figure">{date.day(shownDay)}</span>
+                            <span className="dash-figure">{shownDay}</span>
                             <span className={tone}>{label}</span>
                             <span />
                             <span className="dash-figure text-end font-medium whitespace-nowrap tabular-nums">
@@ -404,7 +397,7 @@ function PlanTable({
                                 COLS_PHONE
                             )}
                         >
-                            <span className="dash-figure text-app-caption">{date.day(shownDay)}</span>
+                            <span className="dash-figure text-app-caption">{shownDay}</span>
                             <span className={cn("truncate", tone)}>{label}</span>
                             <span className="dash-figure text-end font-medium whitespace-nowrap tabular-nums">
                                 {money(-payment.amount, currency, "always")}
@@ -441,12 +434,12 @@ function PlanFooter({
         schedule.progress ??
         (row.facts.added.total > 0 ? { paid: row.facts.repaid.total, start: row.facts.added.total } : null);
     const share = progress && progress.start > 0 ? progress.paid / progress.start : 0;
-    const clearDay = schedule.rows.at(-1)?.day ?? live.targetDay;
+    const clearDay = schedule.rows.at(-1)?.day ?? null;
     const segments: string[] = [];
     if (clearDay !== null) {
         segments.push(page.clear({ date: date.day(clearDay) }).value);
     }
-    const late = item.late || live.targetDay < ledger.today;
+    const late = item.late || live.targetDay < ledger.today || schedule.rows[0]?.day === null;
     const behind = live.behind ?? 0;
     if (late) {
         segments.push(v2.late.value);
@@ -480,7 +473,7 @@ function PlanFooter({
                     {actions.changePlan}
                 </Button>
             </div>
-            {progress === null ? null : <Progress label={paid} share={share} tone="bg-app-ink" />}
+            {progress === null ? null : <Progress compact label={paid} share={share} tone="bg-app-ink" />}
         </div>
     );
 }
@@ -506,7 +499,7 @@ function RunningBalance({ accounts, item, row }: { accounts: readonly AccountRow
                     </Button>
                 ) : null}
             </div>
-            <MovementTable accounts={accounts} row={row} settled={settled} />
+            <MovementTable accounts={accounts} row={row} />
             {live !== null && schedule !== null ? <PlanTable item={item} live={live} schedule={schedule} /> : null}
             {settled && ended !== null && ended.endedOn !== null ? <EndedPlan ended={ended} early={early} /> : null}
             {!settled && live === null ? (

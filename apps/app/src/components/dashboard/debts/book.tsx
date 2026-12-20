@@ -645,7 +645,7 @@ function rowView({
     date: ReturnType<typeof useDateFormat>;
     item: DueRow;
     kinds: ReturnType<typeof useIntlayer<"dashboard-debts">>["kinds"];
-    lateLabel: ReactNode;
+    lateLabel: string;
     money: (amount: number, currency: string, sign?: "always" | "auto") => string;
     noPlan: ReactNode;
     settled: boolean;
@@ -667,9 +667,10 @@ function rowView({
     }
     const liveLine = debt.line?.endedOn === null ? debt.line : null;
     const schedule = liveLine === null ? null : debtSchedule(item, today);
-    let nextDay: string | null = null;
-    if (schedule !== null) {
-        nextDay = schedule.rows[0]?.day ?? liveLine?.targetDay ?? null;
+    const next = schedule?.rows[0];
+    let dateText = "";
+    if (next) {
+        dateText = next.day === null ? lateLabel : date.day(next.day);
     }
     const nextAmount = item.next > 0 ? item.next : item.left;
     const lastDay = movement?.day ?? debt.lastDay;
@@ -679,15 +680,9 @@ function rowView({
     } else if (!settled && item.day) {
         payBy = date.day(item.day);
     }
-    const showNextSub =
-        !settled && schedule !== null && nextDay !== null && (item.next !== item.left || nextDay !== item.day);
     let nextSub: string | null = null;
-    if (showNextSub && nextDay !== null) {
-        nextSub = `${money(nextAmount, currency)} · ${date.day(nextDay)}`;
-    }
-    let dateText = "";
-    if (nextDay !== null) {
-        dateText = date.day(nextDay);
+    if (!settled && next && (item.next !== item.left || next.day !== item.day)) {
+        nextSub = `${money(nextAmount, currency)} · ${dateText}`;
     }
     return {
         accountName: account.name,
@@ -740,7 +735,7 @@ function BookRow({
         date,
         item,
         kinds,
-        lateLabel: v2.late,
+        lateLabel: v2.late.value,
         money,
         noPlan: v2.noPlan,
         settled,

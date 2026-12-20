@@ -81,7 +81,7 @@ export function NextThirtyDays({ rows }: { rows: readonly DueRow[] }) {
     const { pay: paySide, get: getSide } = payWindow(ledger, rows, today);
     const [lead] = asks;
     const leadRow = lead === undefined ? undefined : rows.find((row) => row.account.account.id === lead.accountId);
-    const leadDay = lead?.day ?? leadRow?.day ?? null;
+    const leadDay = lead?.day ?? null;
     const leadDue = lead !== undefined && (lead.late || lead.day === today);
     const action = () => {
         if (lead === undefined || leadRow === undefined) {
