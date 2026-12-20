@@ -35,12 +35,6 @@ const value = (en: string, de: string, es: string, fr: string, pt: string, overr
 const dashboardImportReview = {
     content: {
         steps: {
-            categories: text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                it: "Categorie",
-                nl: "Categorieën",
-                ja: "カテゴリ",
-                ko: "카테고리",
-            }),
             undone: text(
                 "Import undone",
                 "Import rückgängig gemacht",

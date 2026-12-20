@@ -201,7 +201,6 @@ export function ImportConfirm({
     trigger,
 }: ConfirmProps & { trigger?: ReactElement }) {
     const phone = usePhoneDialog();
-    const copy = useIntlayer("dashboard-import");
     const { capture, restore } = useOpener();
     if (phone) {
         return (
@@ -227,19 +226,6 @@ export function ImportConfirm({
                         <DrawerTitle className="text-app-title text-app-ink min-w-0 flex-1 text-left leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
                             {title}
                         </DrawerTitle>
-                        <DrawerClose
-                            render={
-                                <Button
-                                    aria-label={copy.close.value}
-                                    className="text-muted-foreground hover:text-app-ink -me-1 shrink-0 max-sm:size-11"
-                                    size="icon-sm"
-                                    type="button"
-                                    variant="ghost"
-                                />
-                            }
-                        >
-                            <Glyph icon={Cancel01Icon} size={16} />
-                        </DrawerClose>
                     </div>
                     <div className="@container flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-1 pb-2">
                         <p className="text-app-body text-app-ink text-wrap">{description}</p>

@@ -38,7 +38,7 @@ const valueOf = (target: CategoryTarget | undefined) => {
 };
 
 const SEGMENT_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink h-8 flex-1 rounded-app-sm px-2 font-medium";
+    "text-app-label text-muted-foreground data-active:text-app-ink h-8 flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
 
 function rowView(view: CategoryView): ReactNode {
     return <span className="min-w-0 wrap-anywhere whitespace-normal">{view.title}</span>;
@@ -135,7 +135,7 @@ export function Categories({ draft, onBack, onChoices }: Props) {
             >
                 <TabsList
                     aria-label={copy.use.value}
-                    className="bg-app-segment rounded-app-lg h-10 w-full p-1"
+                    className="bg-app-segment rounded-app-lg h-10 w-full p-1 max-sm:h-auto! max-sm:min-h-11"
                     indicatorClassName="bg-app-float border-transparent shadow-(--shadow-app-segment)"
                 >
                     <TabsTrigger className={SEGMENT_TRIGGER} value="match">
@@ -154,7 +154,7 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                 >
                     <TabsList
                         aria-label={copy.title.value}
-                        className="bg-app-segment rounded-app-lg h-10 w-full p-1"
+                        className="bg-app-segment rounded-app-lg h-10 w-full p-1 max-sm:h-auto! max-sm:min-h-11"
                         indicatorClassName="bg-app-float border-transparent shadow-(--shadow-app-segment)"
                     >
                         <TabsTrigger className={SEGMENT_TRIGGER} value="expenses">
@@ -192,7 +192,7 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                                         </TableCell>
                                         <TableCell className={cn(TD, "py-1.5")}>
                                             <Pick
-                                                className="text-app-body h-auto min-h-8 w-[94%] justify-between whitespace-normal!"
+                                                className="text-app-body h-auto min-h-8 w-[94%] justify-between whitespace-normal! max-sm:min-h-11"
                                                 fallbackLabel={choice.fallbackLabel}
                                                 onPick={(value) => choice.actions[value]?.()}
                                                 options={choice.options}
@@ -221,7 +221,7 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                                     <span className="min-w-0 flex-1">
                                         <Pick
-                                            className="text-app-body h-auto min-h-9 whitespace-normal!"
+                                            className="text-app-body h-auto min-h-9 whitespace-normal! max-sm:min-h-11"
                                             fallbackLabel={choice.fallbackLabel}
                                             onPick={(value) => choice.actions[value]?.()}
                                             options={choice.options}

@@ -22,7 +22,7 @@ import { importStore, undoable } from "./store";
 import type { ImportRecord, ImportStore } from "./store";
 import { balanceAfterRemoval, removedValue } from "./undo-value";
 
-export function useUserId() {
+function useUserId() {
     return useMatch({ from: "/_account/_app", select: (match) => match.loaderData?.userId });
 }
 
@@ -37,7 +37,7 @@ export function useDraftStore() {
 }
 
 /** The one account an import went into, with its balance now: the undo dialog shows where it lands after. */
-export function useImportAccount(record: Pick<ImportRecord, "accountIds"> | null) {
+function useImportAccount(record: Pick<ImportRecord, "accountIds"> | null) {
     const { ledger, overview } = useDashboard();
     if (record === null || record.accountIds.length !== 1) {
         return null;
@@ -46,7 +46,7 @@ export function useImportAccount(record: Pick<ImportRecord, "accountIds"> | null
     return accountRows(ledger, overview).find((row) => row.id === id) ?? null;
 }
 
-export function useUndoImport() {
+function useUndoImport() {
     const store = useImportStore();
     const committer = useLedgerCommitter();
     const { history } = useIntlayer("dashboard-import");

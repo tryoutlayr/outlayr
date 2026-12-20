@@ -1,7 +1,6 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import type { IconSvgElement } from "@hugeicons/react";
 import { useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -50,7 +49,7 @@ export function AppSourceMark({ app, size = 26 }: { app: WebImportApp; size?: nu
     );
 }
 
-export interface AppBarProps {
+interface AppBarProps {
     actions?: ReactNode;
     backDisabled?: boolean;
     onBack: () => void;
@@ -59,7 +58,7 @@ export interface AppBarProps {
     title: ReactNode;
 }
 
-export function AppBar({ actions, backDisabled = false, onBack, phoneTitle, title }: AppBarProps) {
+function AppBar({ actions, backDisabled = false, onBack, phoneTitle, title }: AppBarProps) {
     const { back } = useIntlayer("dashboard-import-app").bar;
     return (
         <div>
@@ -102,7 +101,9 @@ export function AppScreen({ bar, children, rail }: { bar: AppBarProps; children:
             <AppBar {...bar} />
             <div className="flex flex-1 flex-col gap-4 pt-4 @min-[56rem]:flex-row @min-[56rem]:items-stretch @min-[56rem]:gap-6 @min-[56rem]:pt-6">
                 {rail}
-                <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+                <div className="app-step-in flex min-w-0 flex-1 flex-col" data-step="next">
+                    {children}
+                </div>
             </div>
         </main>
     );
@@ -221,7 +222,7 @@ export function Notice({
                 ) : null}
             </div>
             {action ? (
-                <div className="flex flex-none flex-wrap items-center gap-2 max-sm:w-full [&>button]:max-sm:w-full">
+                <div className="flex flex-none flex-wrap items-center gap-2 max-sm:w-full [&>button]:max-sm:min-h-11">
                     {action}
                 </div>
             ) : null}
@@ -259,7 +260,9 @@ export function ActionBar({
             )}
         >
             <div className="text-muted-foreground text-app-label min-w-0 flex-1">{meta}</div>
-            {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+            {actions ? (
+                <div className="flex flex-wrap items-center gap-2 [&_button]:max-sm:min-h-11">{actions}</div>
+            ) : null}
         </div>
     );
 }
@@ -419,10 +422,6 @@ export function DraftRail({
             summary={{ meta: fill(overview.entries.value, { n: sourceCount }), name: IMPORT_APP_NAMES[draft.app] }}
         />
     );
-}
-
-export function AppGlyph({ icon }: { icon: IconSvgElement }) {
-    return <Glyph icon={icon} size={18} />;
 }
 
 const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");

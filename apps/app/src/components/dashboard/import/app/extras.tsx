@@ -245,7 +245,7 @@ export function Budgets({ draft, onBack, onChoices }: Props) {
                                     <TableCell className={cn(TD, "text-end")}>
                                         <Checkbox
                                             checked={choices.budgets[view.uid] === true}
-                                            className="after:-inset-3"
+                                            className="after:-inset-3.5"
                                             label={copy.bring.value}
                                             onCheckedChange={(next) =>
                                                 onChoices({
@@ -280,7 +280,7 @@ export function Budgets({ draft, onBack, onChoices }: Props) {
                             </span>
                             <Checkbox
                                 checked={choices.budgets[view.uid] === true}
-                                className="after:-inset-3"
+                                className="after:-inset-3.5"
                                 label={copy.bring.value}
                                 onCheckedChange={(next) =>
                                     onChoices({
@@ -358,7 +358,7 @@ export function Balances({ draft, onBack, onChoices }: Props) {
                                                     <TableCell className={cn(TD, "text-end")}>
                                                         <Checkbox
                                                             checked={choices.matchBalances[gap.accountUid] !== false}
-                                                            className="after:-inset-3"
+                                                            className="after:-inset-3.5"
                                                             label={copy.match.value}
                                                             onCheckedChange={(next) =>
                                                                 onChoices({
@@ -406,7 +406,7 @@ export function Balances({ draft, onBack, onChoices }: Props) {
                                             </span>
                                             <Checkbox
                                                 checked={choices.matchBalances[gap.accountUid] !== false}
-                                                className="after:-inset-3"
+                                                className="after:-inset-3.5"
                                                 label={copy.match.value}
                                                 onCheckedChange={(next) =>
                                                     onChoices({

@@ -28,7 +28,7 @@ import { FilePicker, Notice, SourceTile } from "./parts";
 
 const SOURCES_KEY = ["notion", "sources"] as const;
 const SOURCES_FRESH_MS = 60_000;
-export const NOTION_RETURN = "/import?kind=notion";
+const NOTION_RETURN = "/import?kind=notion";
 
 type NotionTrouble = "rateLimited" | "revoked" | "unavailable";
 
@@ -288,7 +288,7 @@ function SourcesSection({
                                 </span>
                                 <Checkbox
                                     checked={source.ledger && chosen.has(source.id)}
-                                    className={cn("me-1 after:-inset-3", !source.ledger && "opacity-55")}
+                                    className={cn("me-1 after:-inset-3.5", !source.ledger && "opacity-55")}
                                     disabled={!source.ledger}
                                     id={`notion-source-${source.id}`}
                                     onCheckedChange={() => flip(source.id)}

@@ -14,9 +14,12 @@ import type { FaultyRow } from "@/lib/import-file";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
+import { ROW_WRAP } from "../recurring/row-style";
+import { useRowsEnter } from "../use-rows-enter";
 import type { CurrencyTotals } from "./done-totals";
 import { useEntryDay } from "./file-parts";
 import { netTone } from "./history";
+import { IMPORT_ROW, importRowStyle } from "./row-motion";
 
 export interface Fix {
     amount: string;
@@ -207,6 +210,7 @@ export function DoneBreakdown({
     const copy = useIntlayer("dashboard-import");
     const reviewCopy = useIntlayer("dashboard-import-review");
     const [view, setView] = useState<"latest" | "where">("where");
+    const rowsEnter = useRowsEnter();
     const { done, history } = copy;
     const { money } = useDisplayFormat();
     const shown = canLatest ? view : "where";
@@ -257,7 +261,7 @@ export function DoneBreakdown({
             ) : (
                 <>
                     <div className="hidden @min-[56rem]:block">
-                        <Table>
+                        <Table {...rowsEnter}>
                             <TableHeader>
                                 <TableRow className="border-b-0 hover:bg-transparent">
                                     <TableHead className={`${HEAD} w-[40%]`}>{copy.columns.category}</TableHead>
@@ -285,16 +289,21 @@ export function DoneBreakdown({
                     </div>
                     <div className="@min-[56rem]:hidden">
                         {byCurrency.map((group) => (
-                            <div key={group.currency}>
+                            <div className="group/rows" key={group.currency} {...rowsEnter}>
                                 {byCurrency.length > 1 ? (
                                     <div className="text-muted-foreground text-app-label border-app-rule flex min-h-9 items-center border-b font-medium">
                                         {group.currency}
                                     </div>
                                 ) : null}
-                                {group.categories.map((category) => (
+                                {group.categories.map((category, index) => (
                                     <div
-                                        className="border-app-rule flex min-h-11 items-center justify-between gap-3 border-b"
+                                        className={cn(
+                                            ROW_WRAP,
+                                            IMPORT_ROW,
+                                            "border-app-rule flex min-h-11 items-center justify-between gap-3 border-b"
+                                        )}
                                         key={`${group.currency}-${category.id ?? "none"}`}
+                                        style={importRowStyle(index)}
                                     >
                                         <span className="text-muted-foreground text-app-body min-w-0">
                                             <CategoryLabel id={category.id} />
@@ -336,7 +345,11 @@ function CurrencyRows({
                 </TableRow>
             ) : null}
             {currencyGroup.categories.map((category, index) => (
-                <TableRow key={`${currencyGroup.currency}-${category.id ?? "none"}`}>
+                <TableRow
+                    className={IMPORT_ROW}
+                    key={`${currencyGroup.currency}-${category.id ?? "none"}`}
+                    style={importRowStyle(index)}
+                >
                     <TableCell className={cn(CELL, "max-w-0")}>
                         <span className="text-app-body text-app-ink block">
                             <CategoryLabel id={category.id} />
@@ -384,12 +397,18 @@ function CurrencyRows({
 function LatestEntries({ currency, entries }: { currency: string; entries: readonly LatestEntry[] }) {
     const { money } = useDisplayFormat();
     const day = useEntryDay();
+    const rowsEnter = useRowsEnter();
     return (
-        <ul className="border-app-rule border-b">
-            {entries.map((entry) => (
+        <ul className="border-app-rule group/rows border-b" {...rowsEnter}>
+            {entries.map((entry, index) => (
                 <li
-                    className="border-app-rule flex min-h-[68px] items-center gap-4 border-b py-3 last:border-b-0"
+                    className={cn(
+                        ROW_WRAP,
+                        IMPORT_ROW,
+                        "border-app-rule flex min-h-[68px] items-center gap-4 border-b py-3 last:border-b-0"
+                    )}
                     key={entry.localId}
+                    style={importRowStyle(index)}
                 >
                     <span className="dash-figure text-muted-foreground text-app-label w-14 flex-none whitespace-nowrap">
                         {day(entry.date)}
@@ -438,6 +457,7 @@ export function FaultyRows({
 }) {
     const copy = useIntlayer("dashboard-import");
     const reviewCopy = useIntlayer("dashboard-import-review");
+    const rowsEnter = useRowsEnter();
     const { done } = copy;
     const retryRef = useRef<HTMLButtonElement | null>(null);
     let state: "pending" | "failed" | "ready" = "ready";
@@ -472,7 +492,7 @@ export function FaultyRows({
         const fix = fixes[row.index] ?? NO_FIX;
         if (row.fault === "date") {
             return (
-                <span className="block w-full max-w-52">
+                <span className="block w-full max-w-52 [&_button]:max-sm:min-h-11">
                     <DateField
                         ariaLabel={reviewCopy.done.invalidDate.value}
                         disabled={frozen || saving}
@@ -488,7 +508,7 @@ export function FaultyRows({
         return (
             <Input
                 aria-label={reviewCopy.done.invalidAmount.value}
-                className="dash-figure w-full max-w-52"
+                className="dash-figure w-full max-w-52 max-sm:min-h-11"
                 disabled={frozen || saving}
                 inputMode="decimal"
                 onChange={(event) => onFix(row.index, { amount: event.target.value })}
@@ -504,7 +524,7 @@ export function FaultyRows({
                 {reviewCopy.done.repairsTitle({ count: faulty.length })}
             </h3>
             <div className="mt-3 hidden @min-[56rem]:block">
-                <Table>
+                <Table {...rowsEnter}>
                     <TableHeader>
                         <TableRow className="border-b-0 hover:bg-transparent">
                             <TableHead className={`${HEAD} w-[20%]`}>{copy.columns.dateInFile}</TableHead>
@@ -514,8 +534,8 @@ export function FaultyRows({
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {faulty.map((row) => (
-                            <TableRow key={row.index}>
+                        {faulty.map((row, index) => (
+                            <TableRow className={IMPORT_ROW} key={row.index} style={importRowStyle(index)}>
                                 <TableCell className={`${CELL} dash-figure text-muted-foreground whitespace-nowrap`}>
                                     {row.dateText || "–"}
                                 </TableCell>
@@ -533,9 +553,13 @@ export function FaultyRows({
                     </TableBody>
                 </Table>
             </div>
-            <ul className="@min-[56rem]:hidden">
-                {faulty.map((row) => (
-                    <li className="border-app-rule border-b py-3" key={row.index}>
+            <ul className="@min-[56rem]:hidden" {...rowsEnter}>
+                {faulty.map((row, index) => (
+                    <li
+                        className={cn(ROW_WRAP, IMPORT_ROW, "border-app-rule border-b py-3")}
+                        key={row.index}
+                        style={importRowStyle(index)}
+                    >
                         <div className="flex items-baseline justify-between gap-3">
                             <b className="text-app-body text-app-ink min-w-0 font-medium wrap-anywhere">{row.label}</b>
                             <span className="dash-figure text-muted-foreground text-app-label flex-none">

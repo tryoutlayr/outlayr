@@ -1757,3 +1757,16 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
         display: none;
     }
 }
+
+/* Import rows: cross-fade and rise with the 140ms row timing, 16ms apart across six rows. */
+[data-rows-enter] .app-import-row {
+    transition-delay: min(80ms, calc(var(--i, 0) * 16ms));
+    transition-duration: 140ms;
+}
+
+[data-rows-enter] .app-import-row:hover,
+[data-rows-enter] .app-import-row:active,
+[data-rows-enter] .app-import-row:focus-within,
+[data-rows-enter] .app-import-row[data-lit="true"] {
+    transition-delay: 0ms;
+}

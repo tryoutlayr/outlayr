@@ -127,7 +127,7 @@ function FieldSelect({
             }}
             value={value}
         >
-            <SelectTrigger aria-label={label} className="w-full">
+            <SelectTrigger aria-label={label} className="w-full max-sm:h-11!">
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--available-width))]">
@@ -329,7 +329,7 @@ export function MatchStep({
                         <p className="text-app-body text-app-ink leading-5">{match.whyAskPrompt}</p>
                         <ToggleGroup
                             aria-label={match.whichFirst.value}
-                            className="h-10 w-full max-sm:h-11"
+                            className="h-10 w-full max-sm:h-11!"
                             onValueChange={(values) => {
                                 const [value] = values;
                                 if (value === ambiguous.dayFirst || value === ambiguous.monthFirst) {

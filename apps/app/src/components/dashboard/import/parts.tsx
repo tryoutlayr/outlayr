@@ -1,6 +1,4 @@
-import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
-import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
 import DatabaseBackupIcon from "@hugeicons/core-free-icons/DatabaseBackupIcon";
 import Download04Icon from "@hugeicons/core-free-icons/Download04Icon";
 import File01Icon from "@hugeicons/core-free-icons/File01Icon";
@@ -8,7 +6,6 @@ import Note01Icon from "@hugeicons/core-free-icons/Note01Icon";
 import Notion01Icon from "@hugeicons/core-free-icons/Notion01Icon";
 import PackageIcon from "@hugeicons/core-free-icons/PackageIcon";
 import Pdf01Icon from "@hugeicons/core-free-icons/Pdf01Icon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import type { IconSvgElement } from "@hugeicons/react";
@@ -33,63 +30,18 @@ import { cn } from "@/lib/utils";
 
 import type { ImportSource } from "./store";
 
-export const STEPS = ["upload", "match", "review", "done"] as const;
-export type Step = (typeof STEPS)[number];
-
-const STEP_CHIP =
-    "dash-figure flex size-5 flex-none items-center justify-center rounded-full text-app-micro font-medium";
-
-function chipTone(on: boolean, done: boolean) {
-    if (on) {
-        return "bg-primary text-primary-foreground";
-    }
-    return done ? "bg-app-income/15 text-app-income" : "bg-app-fill text-muted-foreground";
-}
-
-export function Stepper({ step, ticked }: { step: Step; ticked?: Step }) {
-    const { steps } = useIntlayer("dashboard-import");
-    const current = STEPS.indexOf(step);
-    return (
-        <ol className="flex min-w-0 items-center gap-2 max-lg:hidden">
-            {STEPS.map((name, index) => {
-                const done = index < current || name === ticked;
-                const on = index === current;
-                return (
-                    <li className="flex items-center gap-2" key={name}>
-                        {index === 0 ? null : <span aria-hidden className="bg-border h-px w-5.5" />}
-                        <span
-                            aria-current={on ? "step" : undefined}
-                            className={`text-app-label flex items-center gap-1.75 font-medium whitespace-nowrap ${on ? "text-foreground" : "text-muted-foreground"}`}
-                        >
-                            <span className={`${STEP_CHIP} ${chipTone(on, done)} ${on ? "app-tint-flash" : ""}`}>
-                                {done ? <Glyph icon={Tick02Icon} size={12} strokeWidth={2} /> : index + 1}
-                            </span>
-                            {steps[name]}
-                        </span>
-                    </li>
-                );
-            })}
-        </ol>
-    );
-}
-
 export const ImportOriginContext = createContext(false);
 
 export function ImportBar({
     back,
     children,
-    step,
     tabs,
-    ticked,
     title,
 }: {
     back?: ReactNode;
     children?: ReactNode;
-    step?: Step;
     /** Sits beside the title, before the actions. */
     tabs?: ReactNode;
-    /** A step already passed that the stepper should tick, such as match for a PDF. */
-    ticked?: Step;
     title?: ReactNode;
 }) {
     const copy = useIntlayer("dashboard-import");
@@ -112,7 +64,6 @@ export function ImportBar({
                 <h1 className="text-app-heading min-w-0 leading-6 font-semibold wrap-anywhere">
                     {title ?? copy.title}
                 </h1>
-                {step ? <Stepper step={step} ticked={ticked} /> : null}
                 {tabs}
                 {children ? (
                     <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2 [&_button]:max-w-full [&_button]:whitespace-normal">
@@ -125,85 +76,8 @@ export function ImportBar({
     );
 }
 
-/** The 320px rail's one line, kept under the bar: what is being read and how it stands. */
-export function ContextStrip({
-    children,
-    leading,
-    trailing,
-}: {
-    children: ReactNode;
-    leading?: ReactNode;
-    trailing?: ReactNode;
-}) {
-    return (
-        <div className="text-app-label flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b py-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-                {leading}
-                <div className="min-w-0 flex-1">{children}</div>
-            </div>
-            {trailing ? (
-                <div className="flex min-w-0 flex-wrap items-center gap-2 pb-0.5 max-sm:w-full sm:ms-auto sm:pb-0">
-                    {trailing}
-                </div>
-            ) : null}
-        </div>
-    );
-}
-
-/** The phone's stand-in for the Stepper. */
-export function StepLine({ className = "", step }: { className?: string; step: Step }) {
-    const { flow, steps } = useIntlayer("dashboard-import");
-    return (
-        <span className={`text-app-caption text-muted-foreground sm:hidden ${className}`}>
-            {flow.step({ n: STEPS.indexOf(step) + 1, step: steps[step].value })}
-        </span>
-    );
-}
-
 export function ImportPage({ children }: { children: ReactNode }) {
     return <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">{children}</main>;
-}
-
-export function Card({
-    action,
-    children,
-    className = "",
-    footer,
-    head,
-    title,
-}: {
-    action?: ReactNode;
-    children?: ReactNode;
-    className?: string;
-    footer?: ReactNode;
-    /** Replaces the title row, for tabs that sit where the title would. */
-    head?: ReactNode;
-    title?: ReactNode;
-}) {
-    return (
-        <section
-            className={cn("bg-app-group border-app-rule rounded-app-xl min-w-0 overflow-clip border", className)}
-            data-slot="card"
-        >
-            {head || title || action ? (
-                <div
-                    className={cn(
-                        "flex min-h-11 items-center gap-3 px-4",
-                        head ? "py-0" : "border-app-rule border-b pt-3 pb-2.5"
-                    )}
-                >
-                    {head ?? <h2 className="text-app-title min-w-0 flex-1 leading-6 font-semibold">{title}</h2>}
-                    {action ? <div className="ms-auto justify-self-end">{action}</div> : null}
-                </div>
-            ) : null}
-            {children ? <div className="relative flex flex-1 flex-col">{children}</div> : null}
-            {footer ? (
-                <div className="border-app-rule text-app-label text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5">
-                    {footer}
-                </div>
-            ) : null}
-        </section>
-    );
 }
 
 export const SOURCE_ICON: Record<ImportSource, IconSvgElement> = {
@@ -254,42 +128,6 @@ export function SourceTile({ size = "md", source }: { size?: keyof typeof TILE; 
         <span className={`text-muted-foreground flex flex-none items-center justify-center ${TILE[size]}`}>
             <Glyph icon={SOURCE_ICON[source]} size={GLYPH[size]} />
         </span>
-    );
-}
-
-export const NOTE = "text-muted-foreground px-4 py-3 text-app-label leading-5";
-
-const BANNER = {
-    bad: "text-app-warn",
-    ok: "text-app-income",
-    warn: "text-app-warn",
-} as const;
-
-export function Banner({
-    action,
-    children,
-    title,
-    tone,
-}: {
-    action?: ReactNode;
-    children?: ReactNode;
-    title: ReactNode;
-    tone: "bad" | "ok" | "warn";
-}) {
-    return (
-        <output
-            className={`text-app-label mx-4 my-3 flex gap-2.5 border-b py-2.5 leading-4.5 ${action ? "items-center" : "items-start"}`}
-        >
-            <Glyph
-                className={`${action ? "flex-none" : "mt-px flex-none"} ${BANNER[tone]}`}
-                icon={tone === "ok" ? CheckmarkCircle02Icon : AlertCircleIcon}
-                size={17}
-            />
-            <div className="min-w-0 flex-1">
-                <b className="font-medium">{title}</b> {children ? <span>{children}</span> : null}
-            </div>
-            {action}
-        </output>
     );
 }
 

@@ -17,14 +17,14 @@ export const CategoryChoice = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("new"), name: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("none") }),
 ]);
-export type CategoryChoice = typeof CategoryChoice.Type;
+type CategoryChoice = typeof CategoryChoice.Type;
 
 export const AccountChoice = Schema.Union([
     Schema.Struct({ id: Schema.String, kind: Schema.Literal("existing") }),
     Schema.Struct({ kind: Schema.Literal("new"), type: Schema.Literals(["account", "card"]) }),
     Schema.Struct({ kind: Schema.Literal("skip") }),
 ]);
-export type AccountChoice = typeof AccountChoice.Type;
+type AccountChoice = typeof AccountChoice.Type;
 
 const Suggestion = Schema.Struct({
     categoryName: Schema.String,
@@ -33,7 +33,7 @@ const Suggestion = Schema.Struct({
 });
 
 export const DraftStep = Schema.Literals(["match", "resolve", "review"]);
-export type DraftStep = typeof DraftStep.Type;
+type DraftStep = typeof DraftStep.Type;
 
 const Draft = Schema.Struct({
     accounts: Schema.Record(Schema.String, AccountChoice),

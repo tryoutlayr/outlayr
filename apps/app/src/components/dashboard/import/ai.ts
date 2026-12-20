@@ -55,7 +55,7 @@ const decodeReceipt = Schema.decodeUnknownOption(Schema.Struct({ storageId: Sche
 
 export type PdfRefusal = "aiOff" | "notRead" | "offline" | "overLimit" | "service";
 
-export type PdfAnswer =
+type PdfAnswer =
     | {
           ok: true;
           rows: readonly { amount: number; currency: string | null; date: string; label: string }[];

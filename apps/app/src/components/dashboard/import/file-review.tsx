@@ -1,4 +1,3 @@
-import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import { useEventListener } from "@outlayr/shared/lifecycle";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useContext, useState } from "react";
@@ -17,15 +16,14 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
 import { projectBalance, statementVerdict } from "./done-totals";
+import type { BalanceProjection } from "./done-totals";
 import { changeIntoAccount } from "./draft";
 import type { Draft, DraftStore } from "./draft";
 import { useFileMeta } from "./file-meta";
 import { AccountPick } from "./file-parts";
-import { useImportSteps } from "./import-steps";
+import { FileShell, fileSteps, railSteps, stepPosition, useFileStepLabels } from "./file-shell";
 import type { FileModel, ModelRow } from "./model";
-import { ImportBar, ImportOriginContext, ImportPage, SOURCE_ICON } from "./parts";
-import { rememberProjection } from "./projection-cache";
-import { Rail } from "./rail";
+import { ImportOriginContext, SOURCE_ICON } from "./parts";
 import type { RailBalance, RailFact } from "./rail";
 import { ReviewCategoryPick } from "./review-category";
 import { ReviewTable, SelectAllBox } from "./review-table";
@@ -74,6 +72,18 @@ export function useAccountCurrency() {
     const { ledger } = useDashboard();
     return (id: string | null) =>
         openAccounts(ledger.books).find((row) => row.localId === id)?.currency ?? ledger.currency;
+}
+
+/** The destination account's rail projection, from the rows review would import. */
+export function useReviewProjection(draft: Draft, model: FileModel) {
+    const { ledger } = useDashboard();
+    const accountId = draft.targets.includes("account") ? null : draft.intoAccountId;
+    const currency = useAccountCurrency()(accountId);
+    const account =
+        accountId === null ? null : (openAccounts(ledger.books).find((row) => row.localId === accountId) ?? null);
+    const held = accountId === null ? null : heldBalance(ledger, accountId);
+    const projection = held === null || accountId === null ? null : projectBalance(held, currency, importable(model));
+    return { account, currency, projection };
 }
 
 const filterOf = (row: ModelRow): Exclude<Filter, "all"> => {
@@ -176,7 +186,7 @@ function NoticeRow({ action, children }: { action?: ReactNode; children: ReactNo
 }
 
 const TABS_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-9 flex-1 gap-1.5 rounded-md";
+    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-9 flex-1 gap-1.5 rounded-md max-sm:min-h-11";
 
 function netToneKind(net: number): "danger" | "default" | "income" {
     if (net === 0) {
@@ -283,7 +293,7 @@ function ReviewToolbar({
             <span className="ms-auto flex flex-wrap items-center gap-2">
                 {picker}
                 <Button
-                    className="text-app-ink"
+                    className="text-app-ink max-sm:min-h-11"
                     disabled={editLocked}
                     onClick={onLeaveOut}
                     size="sm"
@@ -293,7 +303,7 @@ function ReviewToolbar({
                     {copy.review.skip}
                 </Button>
                 <Button
-                    className="text-app-ink"
+                    className="text-app-ink max-sm:min-h-11"
                     disabled={editLocked}
                     onClick={onExitBulk}
                     size="sm"
@@ -371,7 +381,7 @@ function MetaButtons({
         return (
             <>
                 <Button
-                    className="text-app-ink"
+                    className="text-app-ink max-sm:min-h-11"
                     disabled={disabled}
                     onClick={onSelectAll}
                     size="sm"
@@ -381,7 +391,7 @@ function MetaButtons({
                     {reviewCopy.review.selectAllNew}
                 </Button>
                 <Button
-                    className="text-app-ink"
+                    className="text-app-ink max-sm:min-h-11"
                     disabled={disabled}
                     onClick={onClear}
                     size="sm"
@@ -396,7 +406,7 @@ function MetaButtons({
     return (
         <>
             <Button
-                className="text-app-ink"
+                className="text-app-ink max-sm:min-h-11"
                 disabled={disabled}
                 onClick={onSelectAll}
                 size="sm"
@@ -406,7 +416,7 @@ function MetaButtons({
                 {copy.review.selectAll}
             </Button>
             <Button
-                className="text-app-ink"
+                className="text-app-ink max-sm:min-h-11"
                 disabled={disabled}
                 onClick={onBulk}
                 size="sm"
@@ -578,7 +588,7 @@ function ReviewTabs({
             }}
             value={filter}
         >
-            <TabsList className="bg-app-fill rounded-app-lg w-full p-1 group-data-horizontal/tabs:h-11">
+            <TabsList className="bg-app-fill rounded-app-lg w-full p-1 group-data-horizontal/tabs:h-11 max-sm:h-auto!">
                 {tabs.map((tab) => (
                     <TabsTrigger className={TABS_TRIGGER} disabled={locked} key={tab.value} value={tab.value}>
                         <span className="@min-[56rem]:hidden">{tab.short}</span>
@@ -602,6 +612,7 @@ export function ReviewStep({
     onBack,
     onImport,
     onStartOver,
+    projection,
     restored,
     retryCount,
     startOverDisabled,
@@ -615,8 +626,9 @@ export function ReviewStep({
     lost: boolean;
     model: FileModel;
     onBack: () => void;
-    onImport: () => void;
+    onImport: (projection: BalanceProjection | null) => void;
     onStartOver: () => void;
+    projection: BalanceProjection | null;
     restored: boolean;
     /** The frozen plan's rows, when a failed write waits to be replayed. */
     retryCount: number | null;
@@ -625,7 +637,7 @@ export function ReviewStep({
     store: DraftStore;
 }) {
     const copy = useIntlayer("dashboard-import");
-    const { columns, flow, review, steps, title } = copy;
+    const { columns, flow, review, steps } = copy;
     const reviewCopy = useIntlayer("dashboard-import-review");
     const { rail: railCopy } = useIntlayer("dashboard-import-app");
     const { money } = useDisplayFormat();
@@ -653,15 +665,12 @@ export function ReviewStep({
     const label = importing === 1 ? review.importOne : review.importCount({ count: importing.toLocaleString() });
     const state = importState({ failed, importing, lost, retryCount });
     const editLocked = failed || lost;
-    const stepsRail = useImportSteps(draft.source, "review");
-    const fileMeta = useFileMeta(model.rows, model.rows.length, {
-        n: stepsRail.findIndex((step) => step.state === "current") + 1,
-        total: stepsRail.length,
-    });
+    const stepLabels = useFileStepLabels();
+    const order = fileSteps("csv", draft.source);
+    const stepsRail = railSteps(order, "review", stepLabels);
+    const fileMeta = useFileMeta(model.rows, model.rows.length, stepPosition(order, "review"));
     const account =
         accountId === null ? null : (openAccounts(ledger.books).find((row) => row.localId === accountId) ?? null);
-    const held = accountId === null ? null : heldBalance(ledger, accountId);
-    const projection = held === null || accountId === null ? null : projectBalance(held, currency, rows);
     const verdict = verdictOf(projection, model.statement, accountId, balanced);
 
     const tabs = tabsOf(
@@ -803,13 +812,9 @@ export function ReviewStep({
     };
 
     const startImport = () => {
-        if (projection && accountId !== null) {
-            rememberProjection(draft.id, accountId, projection);
-        }
-        onImport();
+        onImport(projection);
     };
 
-    const railSteps = stepsRail;
     const railBalance: RailBalance | undefined =
         account && projection
             ? {
@@ -843,20 +848,6 @@ export function ReviewStep({
         railFacts.push({ label: reviewCopy.done.readBy, value: copy.history.readByAi });
     }
 
-    const rail = (
-        <Rail
-            balance={railBalance}
-            facts={railFacts}
-            file={{
-                mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
-                meta: fileMeta.meta,
-                name: fileLabel(draft),
-            }}
-            steps={railSteps}
-            summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
-        />
-    );
-
     const selectedNet = netTotals(picked);
     const tabsToolbar = (
         <ReviewToolbar
@@ -888,157 +879,140 @@ export function ReviewStep({
     );
 
     return (
-        <ImportPage>
-            <ImportBar
-                back={
-                    <Button
-                        aria-label={copy.back.value}
-                        className="-ms-2 size-11 flex-none"
-                        disabled={failed || lost}
-                        onClick={cancel}
-                        size="icon"
-                        type="button"
-                        variant="ghost"
-                    >
-                        <Glyph icon={ArrowLeft01Icon} size={18} />
-                    </Button>
-                }
-                title={
-                    <>
-                        <span className="hidden @min-[56rem]:inline">{title}</span>
-                        <span className="@min-[56rem]:hidden">{steps.review}</span>
-                    </>
-                }
-            >
-                <Button
-                    className="text-app-ink max-sm:min-h-11"
-                    disabled={failed || lost}
-                    onClick={cancel}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                >
-                    {copy.cancel}
-                </Button>
-            </ImportBar>
-            <div className="flex min-w-0 flex-col @min-[56rem]:flex-row @min-[56rem]:items-start @min-[56rem]:gap-6">
-                {rail}
-                <section className="min-w-0 flex-1">
-                    <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
-                        <h2 className="text-app-heading leading-6 font-semibold">{steps.review}</h2>
-                        {hasAccountColumn ? (
-                            <span className="text-app-label text-muted-foreground">{review.account}</span>
-                        ) : (
-                            <span className="flex items-center gap-2">
-                                <span className="text-app-label text-muted-foreground">{columns.into}</span>
-                                <span className="w-52 min-w-0">
-                                    <IntoPicker disabled={editLocked} draft={draft} store={store} />
-                                </span>
+        <FileShell
+            backDisabled={failed || lost}
+            balance={railBalance}
+            cancelDisabled={failed || lost}
+            facts={railFacts}
+            file={{
+                mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
+                meta: fileMeta.meta,
+                name: fileLabel(draft),
+            }}
+            onBack={cancel}
+            onCancel={cancel}
+            phoneTitle={steps.review}
+            step="review"
+            steps={stepsRail}
+            summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
+        >
+            <section className="min-w-0 flex-1">
+                <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
+                    <h2 className="text-app-heading leading-6 font-semibold">{steps.review}</h2>
+                    {hasAccountColumn ? (
+                        <span className="text-app-label text-muted-foreground">{review.account}</span>
+                    ) : (
+                        <span className="flex items-center gap-2">
+                            <span className="text-app-label text-muted-foreground">{columns.into}</span>
+                            <span className="w-52 min-w-0">
+                                <IntoPicker disabled={editLocked} draft={draft} store={store} />
                             </span>
-                        )}
-                    </div>
-                    <ReviewNotice
-                        blocked={blocked}
-                        currency={currency}
-                        failed={failed}
-                        lost={lost}
-                        money={money}
-                        nothing={!bulk && importing === 0 && model.rows.length > 0}
-                        onStartOver={onStartOver}
-                        restored={restored}
-                        startOverDisabled={startOverDisabled}
-                        verdict={verdictNotice}
-                    />
-                    <div className="mt-4">{tabsToolbar}</div>
-                    <div className={bulk ? "mt-1" : "mt-2"}>
-                        {bulk ? null : (
-                            <PhoneListHeader
-                                accountPicker={
-                                    hasAccountColumn ? null : (
-                                        <span className="ms-auto w-44 min-w-0">
-                                            <IntoPicker disabled={editLocked} draft={draft} store={store} />
-                                        </span>
-                                    )
-                                }
-                                all={allIncluded}
-                                disabled={editLocked || selectable.length === 0}
-                                onSelectAll={selectAll}
-                                some={someIncluded}
-                            />
-                        )}
-                        <ReviewTable
-                            accountLabel={accountLabel}
-                            bulk={bulk}
-                            disabled={editLocked}
-                            focused={focused}
-                            hasAccountColumn={hasAccountColumn}
-                            onCategory={(row, choice) =>
-                                store.change({
-                                    rowCategories: { ...draft.rowCategories, [String(row.index)]: choice },
-                                })
+                        </span>
+                    )}
+                </div>
+                <ReviewNotice
+                    blocked={blocked}
+                    currency={currency}
+                    failed={failed}
+                    lost={lost}
+                    money={money}
+                    nothing={!bulk && importing === 0 && model.rows.length > 0}
+                    onStartOver={onStartOver}
+                    restored={restored}
+                    startOverDisabled={startOverDisabled}
+                    verdict={verdictNotice}
+                />
+                <div className="mt-4">{tabsToolbar}</div>
+                <div className={bulk ? "mt-1" : "mt-2"}>
+                    {bulk ? null : (
+                        <PhoneListHeader
+                            accountPicker={
+                                hasAccountColumn ? null : (
+                                    <span className="ms-auto w-44 min-w-0">
+                                        <IntoPicker disabled={editLocked} draft={draft} store={store} />
+                                    </span>
+                                )
                             }
-                            onFocus={setFocused}
-                            onImportAnyway={(row) => force(row, true)}
-                            onSelect={select}
+                            all={allIncluded}
+                            disabled={editLocked || selectable.length === 0}
                             onSelectAll={selectAll}
-                            onSkipDuplicate={(row) => force(row, false)}
-                            onTick={tick}
-                            rows={shown}
-                            selectable={selectable}
-                            selected={chosen}
+                            some={someIncluded}
                         />
-                        {pages > 1 ? (
-                            <div className="text-muted-foreground text-app-label flex items-center justify-between gap-2 py-2">
-                                <span>{review.showing({ shown: shown.length, total: visible.length })}</span>
-                                <span className="flex gap-1.5">
-                                    <Button
-                                        aria-label={review.previous.value}
-                                        disabled={current === 0}
-                                        onClick={() => setPage(current - 1)}
-                                        size="sm"
-                                        type="button"
-                                        variant="outline"
-                                    >
-                                        {review.previous}
-                                    </Button>
-                                    <Button
-                                        aria-label={review.next.value}
-                                        disabled={current >= pages - 1}
-                                        onClick={() => setPage(current + 1)}
-                                        size="sm"
-                                        type="button"
-                                        variant="outline"
-                                    >
-                                        {review.next}
-                                    </Button>
-                                </span>
-                            </div>
-                        ) : null}
-                    </div>
-                    {account && projection ? (
-                        <BalanceBlock
-                            account={account.name}
-                            after={money(projection.after, currency)}
-                            before={money(projection.before, currency)}
-                            net={money(projection.net, currency, "always")}
-                        />
-                    ) : null}
-                    <ReviewFooter
-                        backDisabled={editLocked}
-                        failed={failed}
-                        importDisabled={state.disabled || editLocked}
-                        label={label}
-                        lost={lost}
-                        meta={meta}
-                        onBack={onBack}
-                        onImport={startImport}
-                        onStartOver={onStartOver}
-                        retryDisabled={state.disabled}
-                        startOverDisabled={startOverDisabled}
+                    )}
+                    <ReviewTable
+                        accountLabel={accountLabel}
+                        bulk={bulk}
+                        disabled={editLocked}
+                        focused={focused}
+                        hasAccountColumn={hasAccountColumn}
+                        onCategory={(row, choice) =>
+                            store.change({
+                                rowCategories: { ...draft.rowCategories, [String(row.index)]: choice },
+                            })
+                        }
+                        onFocus={setFocused}
+                        onImportAnyway={(row) => force(row, true)}
+                        onSelect={select}
+                        onSelectAll={selectAll}
+                        onSkipDuplicate={(row) => force(row, false)}
+                        onTick={tick}
+                        rows={shown}
+                        selectable={selectable}
+                        selected={chosen}
                     />
-                </section>
-            </div>
-        </ImportPage>
+                    {pages > 1 ? (
+                        <div className="text-muted-foreground text-app-label flex items-center justify-between gap-2 py-2">
+                            <span>{review.showing({ shown: shown.length, total: visible.length })}</span>
+                            <span className="flex gap-1.5">
+                                <Button
+                                    aria-label={review.previous.value}
+                                    className="max-sm:min-h-11"
+                                    disabled={current === 0}
+                                    onClick={() => setPage(current - 1)}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    {review.previous}
+                                </Button>
+                                <Button
+                                    aria-label={review.next.value}
+                                    className="max-sm:min-h-11"
+                                    disabled={current >= pages - 1}
+                                    onClick={() => setPage(current + 1)}
+                                    size="sm"
+                                    type="button"
+                                    variant="outline"
+                                >
+                                    {review.next}
+                                </Button>
+                            </span>
+                        </div>
+                    ) : null}
+                </div>
+                {account && projection ? (
+                    <BalanceBlock
+                        account={account.name}
+                        after={money(projection.after, currency)}
+                        before={money(projection.before, currency)}
+                        net={money(projection.net, currency, "always")}
+                    />
+                ) : null}
+                <ReviewFooter
+                    backDisabled={editLocked}
+                    failed={failed}
+                    importDisabled={state.disabled || editLocked}
+                    label={label}
+                    lost={lost}
+                    meta={meta}
+                    onBack={onBack}
+                    onImport={startImport}
+                    onStartOver={onStartOver}
+                    retryDisabled={state.disabled}
+                    startOverDisabled={startOverDisabled}
+                />
+            </section>
+        </FileShell>
     );
 }
 

@@ -26,7 +26,7 @@ const PAGE = 15;
 const TH = "text-app-muted text-app-label h-10 px-3 font-medium";
 const TD = "px-3 py-3 align-middle";
 const SEGMENT_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink h-full flex-1 rounded-app-sm px-2 font-medium";
+    "text-app-label text-muted-foreground data-active:text-app-ink h-full flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
 
 const filterOf = (group: GroupView): Exclude<Filter, "all"> => {
     if (group.choice.kind === "none") {
@@ -270,7 +270,7 @@ export function ResolveStep({
             >
                 <TabsList
                     aria-label={resolve.all.value}
-                    className="bg-app-fill rounded-app-sm h-10 w-full p-[3px]"
+                    className="bg-app-fill rounded-app-sm h-10 w-full p-[3px] max-sm:h-auto! max-sm:min-h-11"
                     variant="default"
                 >
                     {tabs.map((tab) => (
@@ -379,7 +379,7 @@ export function ResolveStep({
                         {shown < visible.length ? (
                             <span className="ms-3 inline-flex">
                                 <Button
-                                    className="text-muted-foreground hover:text-app-ink -ms-2 h-auto! p-0!"
+                                    className="text-muted-foreground hover:text-app-ink -ms-2 h-auto! p-0! max-sm:min-h-11"
                                     onClick={more}
                                     size="sm"
                                     type="button"

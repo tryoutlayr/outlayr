@@ -94,7 +94,7 @@ interface Choice {
 function DestinationPick({ choice, invalid, placeholder }: { choice: Choice; invalid: boolean; placeholder: string }) {
     return (
         <Pick
-            className="h-app-control w-full"
+            className="h-app-control w-full max-sm:min-h-11"
             fallbackLabel={choice.fallbackLabel}
             groups={choice.groups}
             invalid={invalid}

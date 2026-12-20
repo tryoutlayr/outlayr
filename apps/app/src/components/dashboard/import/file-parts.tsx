@@ -1,24 +1,18 @@
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { heldBalance } from "@/components/dashboard/accounts/model";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useCategoryLook, useShortDay } from "@/components/dashboard/rules/parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Pick, useCategoryOptions } from "@/components/dashboard/transactions/entry-form-parts";
 import { AccountTile } from "@/components/ledger/tiles";
-import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { readRows } from "@/lib/import-file";
 import type { CategoryChoice } from "@/lib/import-plan";
-import { useDisplayFormat } from "@/lib/ledger-settings";
 import { transferAccounts } from "@/lib/transfer-create";
 
 import type { Draft } from "./draft";
-import { Card } from "./parts";
 
 export const NONE = "none";
 
@@ -81,7 +75,7 @@ export function useEntryDay() {
     return (at: number) => short(isoDay(at, ledger.offsetAt(at)));
 }
 
-export function useAccountOptions(plain = false) {
+function useAccountOptions(plain = false) {
     const { ledger } = useDashboard();
     return transferAccounts(ledger.books).map((row) => ({
         currency: row.currency,
@@ -117,7 +111,7 @@ export function AccountPick({
     }));
     return (
         <Pick
-            className={plain ? "text-app-ink" : undefined}
+            className={plain ? "text-app-ink max-sm:min-h-11" : "max-sm:min-h-11"}
             disabled={disabled}
             onPick={onPick}
             options={[...named, ...extra]}
@@ -125,51 +119,6 @@ export function AccountPick({
             quiet={false}
             value={value}
         />
-    );
-}
-
-/** The destination rail shared by upload and match: account, its currency and the balance it opens at. */
-export function DestinationCard({
-    accountId,
-    disabled = false,
-    onPick,
-}: {
-    accountId: string | null;
-    disabled?: boolean;
-    onPick: (value: string | null) => void;
-}) {
-    const { done, match, review } = useIntlayer("dashboard-import");
-    const { money } = useDisplayFormat();
-    const { ledger } = useDashboard();
-    const account = openAccounts(ledger.books).find((row) => row.localId === accountId) ?? null;
-    const balance = account === null ? null : heldBalance(ledger, account.localId);
-    const balanceLabel = account ? done.balance({ account: account.name }) : match.field.balance;
-    return (
-        <Card title={match.intoAccount}>
-            <div className="text-app-label flex min-h-10 items-center gap-3 border-b px-4">
-                <span className="text-muted-foreground flex-none">{review.account}</span>
-                <span className="ms-auto w-48 min-w-0">
-                    <AccountPick
-                        disabled={disabled}
-                        onPick={(value) => onPick(value === NONE ? null : value)}
-                        extra={[{ label: match.none.value, value: NONE }]}
-                        withCode
-                        placeholder={match.intoAccount.value}
-                        value={accountId ?? NONE}
-                    />
-                </span>
-            </div>
-            <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4 last:border-0">
-                <span className="text-muted-foreground flex-none">{match.field.currency}</span>
-                <span className="dash-figure ms-auto truncate">{account?.currency ?? "–"}</span>
-            </div>
-            <div className="text-app-label flex min-h-9 items-center gap-3 px-4">
-                <span className="text-muted-foreground min-w-0 flex-1 wrap-break-word">{balanceLabel}</span>
-                <span className="dash-figure flex-none whitespace-nowrap">
-                    {balance === null || account === null ? "–" : money(balance, account.currency)}
-                </span>
-            </div>
-        </Card>
     );
 }
 
@@ -255,48 +204,5 @@ export function CategoryShown({ id }: { id: string | null }) {
             <i className="size-1.5 flex-none rounded-full" style={{ backgroundColor: found.color }} />
             <span className="min-w-0 wrap-break-word">{found.name}</span>
         </span>
-    );
-}
-
-export function Pager({
-    label,
-    onNext,
-    onPrevious,
-    page,
-    pages,
-}: {
-    label: ReactNode;
-    onNext: () => void;
-    onPrevious: () => void;
-    page: number;
-    pages: number;
-}) {
-    const { review } = useIntlayer("dashboard-import");
-    return (
-        <>
-            <span className="text-muted-foreground">{label}</span>
-            {pages > 1 ? (
-                <span className="flex gap-1.5">
-                    <button
-                        aria-label={review.previous.value}
-                        className="hover:bg-app-fill rounded-app-sm flex size-8 items-center justify-center border disabled:opacity-40"
-                        disabled={page === 0}
-                        onClick={onPrevious}
-                        type="button"
-                    >
-                        <Glyph className="rotate-90" icon={ArrowDown01Icon} size={14} />
-                    </button>
-                    <button
-                        aria-label={review.next.value}
-                        className="hover:bg-app-fill rounded-app-sm flex size-8 items-center justify-center border disabled:opacity-40"
-                        disabled={page >= pages - 1}
-                        onClick={onNext}
-                        type="button"
-                    >
-                        <Glyph className="-rotate-90" icon={ArrowDown01Icon} size={14} />
-                    </button>
-                </span>
-            ) : null}
-        </>
     );
 }

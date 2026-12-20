@@ -86,7 +86,7 @@ function useCategoryItems(choice: CategoryChoice | null, income: boolean, newNam
 const QUIET_TRIGGER =
     "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-auto min-h-11 @min-[40rem]:min-h-8 max-w-full min-w-0 justify-start gap-1 rounded-app-sm px-1 text-start font-normal";
 const BULK_TRIGGER =
-    "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-popup-open:border-app-strong h-app-control w-40 max-w-full min-w-0 justify-between gap-2 rounded-app-sm px-3 text-left font-normal shadow-(--shadow-app-panel)";
+    "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-popup-open:border-app-strong h-app-control w-40 max-w-full min-h-0 max-sm:min-h-11 justify-between gap-2 rounded-app-sm px-3 text-left font-normal shadow-(--shadow-app-panel)";
 
 /**
  * The category picker for review rows and the bulk bar: a quiet borderless combobox trigger on desktop, a

@@ -15,7 +15,7 @@ export type Upload =
     | { file: File; kind: "reading"; phase: "reading" | "uploading" }
     | { file: File | null; kind: "problem"; problem: UploadProblem };
 
-export type ReadOutcome = { draft: Draft; ok: true } | { ok: false; problem: UploadProblem };
+type ReadOutcome = { draft: Draft; ok: true } | { ok: false; problem: UploadProblem };
 
 const PDF_MAGIC = "%PDF-";
 const CSV_NAME = /\.(?:csv|tsv|txt)$/i;

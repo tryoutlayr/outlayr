@@ -14,6 +14,7 @@ import { transferAccounts } from "@/lib/transfer-create";
 
 import { askSuggestions, MAX_ASKED } from "./ai";
 import type { AiAnswer } from "./ai";
+import type { BalanceProjection } from "./done-totals";
 import { useDraft } from "./draft";
 import type { Draft, DraftSource, DraftStore } from "./draft";
 import { DoneStep, ImportingStep, useRunImport } from "./file-done";
@@ -23,7 +24,8 @@ import type { Upload } from "./file-flow";
 import { MatchStep } from "./file-match";
 import { ResolveStep } from "./file-resolve";
 import type { AiStatus } from "./file-resolve";
-import { fileLabel, importable, ReviewStep, useAccountCurrency } from "./file-review";
+import { fileLabel, importable, ReviewStep, useAccountCurrency, useReviewProjection } from "./file-review";
+import { FileStepDirectionContext } from "./file-shell";
 import { UploadStep } from "./file-upload";
 import { peekHandOff, takeHandOff } from "./hand-off";
 import type { HandOff } from "./hand-off";
@@ -39,7 +41,7 @@ type Kind = "csv" | "pdf";
 type Run =
     | { count: number; kind: "failed"; reason: "commit" | "storage" }
     | { kind: "idle" }
-    | { count: number; kind: "importing"; model: FileModel };
+    | { count: number; kind: "importing"; model: FileModel; projection: BalanceProjection | null };
 
 const NO_ASKED = [] as const;
 
@@ -150,6 +152,7 @@ function Wizard({
     const ai = useSuggestions(draft, model, store);
     const runImport = useRunImport();
     const notionAllowed = useNotionAllowed();
+    const { projection } = useReviewProjection(draft, model);
 
     if (draft.step === "match") {
         return <MatchStep draft={draft} onCancel={onCancel} onDifferentFile={onDifferentFile} store={store} />;
@@ -175,13 +178,13 @@ function Wizard({
         );
     }
     if (run.kind === "importing") {
-        return <ImportingStep count={run.count} draft={draft} />;
+        return <ImportingStep count={run.count} draft={draft} model={run.model} projection={run.projection} />;
     }
     const finish = (finished: Finished) => {
         store.clear();
         onFinished(finished);
     };
-    const start = () => {
+    const start = (imported: BalanceProjection | null) => {
         if (draft.source === "notion" && !notionAllowed) {
             onCancel();
             return;
@@ -195,7 +198,7 @@ function Wizard({
         const held = failed ? store.pending(draft.id) : null;
         if (held) {
             const count = held.plan.entries.length;
-            setRun({ count, kind: "importing", model });
+            setRun({ count, kind: "importing", model, projection: imported });
             runImport(
                 draft,
                 model,
@@ -209,7 +212,7 @@ function Wizard({
             return;
         }
         const count = importable(model).length;
-        setRun({ count, kind: "importing", model });
+        setRun({ count, kind: "importing", model, projection: imported });
         runImport(draft, model, {
             // The Plan page opens over a wizard that never started, so it must read as review again.
             capped: () => setRun({ kind: "idle" }),
@@ -227,6 +230,7 @@ function Wizard({
             onBack={() => store.change({ step: "resolve" })}
             onImport={start}
             onStartOver={onDifferentFile}
+            projection={projection}
             restored={restored}
             retryCount={failed ? failedCount : null}
             startOverDisabled={startOverDisabled}
@@ -338,9 +342,11 @@ export function FileImport({ fromData = false, kind }: { fromData?: boolean; kin
     }
     const wrap = (view: ReactNode) => (
         <ImportOriginContext value={fromData}>
-            <div className="app-step-in flex min-h-full min-w-0 flex-1 flex-col" data-step={direction} key={step}>
-                {view}
-            </div>
+            <FileStepDirectionContext value={direction}>
+                <div className="flex min-h-full min-w-0 flex-1 flex-col" key={step}>
+                    {view}
+                </div>
+            </FileStepDirectionContext>
         </ImportOriginContext>
     );
 

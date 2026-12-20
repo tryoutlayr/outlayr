@@ -122,7 +122,7 @@ export function Intro({
                                 {appName} · {FORMAT[app]}
                             </small>
                             {drop.over ? null : (
-                                <Button className="mt-4" onClick={open} type="button" variant="default">
+                                <Button className="mt-4 max-sm:min-h-11" onClick={open} type="button" variant="default">
                                     {copy.choose}
                                 </Button>
                             )}
@@ -265,7 +265,7 @@ export function WrongFile({
                 action={
                     <FilePicker accept={accept} onFile={onFile}>
                         {(open) => (
-                            <Button onClick={open} type="button" variant="default">
+                            <Button className="max-sm:min-h-11" onClick={open} type="button" variant="default">
                                 {wrong.chooseOther}
                             </Button>
                         )}

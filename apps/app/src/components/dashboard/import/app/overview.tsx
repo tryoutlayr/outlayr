@@ -262,7 +262,7 @@ export function Overview({ draft, onBack, onCancel, onImport, onOpen }: Props) {
                     <>
                         <span className="hidden @min-[56rem]:inline">{overview.undoBody}</span>
                         <Button
-                            className="-ms-3 @min-[56rem]:hidden"
+                            className="-ms-3 max-sm:min-h-11 @min-[56rem]:hidden"
                             onClick={onBack}
                             size="sm"
                             type="button"

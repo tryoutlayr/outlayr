@@ -40,7 +40,7 @@ export function attemptedRepair(record: ImportRecord, plan: ImportPlan): ImportR
     };
 }
 
-export interface SyncedIds {
+interface SyncedIds {
     accountIds: ReadonlySet<string>;
     categoryIds: ReadonlySet<string>;
     entryIds: ReadonlySet<string>;
@@ -127,7 +127,7 @@ export function recoveredImport(
     return reconciledRepair(record);
 }
 
-export interface RepairTargets {
+interface RepairTargets {
     accountOf: ReadonlyMap<string, string | null>;
     accountChoices: ReadonlyMap<string, AccountChoice>;
     intoAccountId: string | null;

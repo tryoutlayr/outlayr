@@ -35,9 +35,9 @@ import {
     useSeeEntries,
 } from "./history-detail";
 import { SourceTile } from "./parts";
+import { IMPORT_ROW, importRowStyle } from "./row-motion";
 import type { ImportRecord, ImportSource, ImportStore } from "./store";
 
-export const HEAD = "h-10 px-3 text-app-caption! leading-4 font-medium first:ps-4 last:pe-4";
 export { netTone, useRecordDay, useSeeEntries } from "./history-detail";
 
 const GRID =
@@ -87,7 +87,7 @@ function FilterSelect({
         >
             <SelectTrigger
                 aria-label={label}
-                className="text-app-label rounded-app-sm h-9 w-auto min-w-0 gap-2 px-3 max-sm:h-11"
+                className="text-app-label rounded-app-sm h-9 w-auto min-w-0 gap-2 px-3 max-sm:h-11!"
             >
                 <span className="truncate">{shown}</span>
             </SelectTrigger>
@@ -122,7 +122,7 @@ function RowMenu({ record, store }: { record: ImportRecord; store: ImportStore }
                 >
                     <Glyph icon={MoreHorizontalIcon} size={18} />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" alignOffset={-4} className="w-44" sideOffset={4}>
+                <DropdownMenuContent align="end" alignOffset={-4} className="w-44 transition-none" sideOffset={4}>
                     {record.undoneAt === null ? (
                         <DropdownMenuItem onClick={() => see(record)}>{home.seeEntries}</DropdownMenuItem>
                     ) : null}
@@ -172,7 +172,7 @@ function DesktopRows({
     const rowsEnter = useRowsEnter();
     return (
         <div className="group/rows min-w-0" {...rowsEnter}>
-            {records.map((record) => {
+            {records.map((record, index) => {
                 const selected = record.id === selectedId;
                 return (
                     <div
@@ -180,12 +180,14 @@ function DesktopRows({
                             ROW_WRAP,
                             ROW_HEAD,
                             GRID,
+                            IMPORT_ROW,
                             "grid min-h-[52px] min-w-0 items-center gap-3 px-3 py-0",
                             record.undoneAt !== null && "opacity-60"
                         )}
                         data-lit={selected || undefined}
                         data-row-head
                         key={record.id}
+                        style={importRowStyle(index)}
                     >
                         <span className="flex min-w-0 items-center gap-2.5">
                             <SourceTile size="xs" source={record.source} />
@@ -227,6 +229,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
     const { history, sources } = useIntlayer("dashboard-import");
     const { ledger } = useDashboard();
     const phone = usePhoneDialog();
+    const rowsEnter = useRowsEnter();
     const named = (id: string) => ledger.books.accounts.find((row) => row.localId === id)?.name ?? id;
     const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
     const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -362,8 +365,11 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
         );
     }
     const detail = active ? (
-        <aside className="@[60rem]:border-app-rule min-w-0 border-t pt-5 @[60rem]:border-t-0 @[60rem]:border-l @[60rem]:ps-5.5 @[60rem]:pt-0">
-            <HistoryDetail key={active.id} onForget={removeActive} record={active} store={store} />
+        <aside
+            className="@[60rem]:border-app-rule app-rise-in min-w-0 border-t pt-5 @[60rem]:border-t-0 @[60rem]:border-l @[60rem]:ps-5.5 @[60rem]:pt-0"
+            key={active.id}
+        >
+            <HistoryDetail onForget={removeActive} record={active} store={store} />
         </aside>
     ) : null;
     return (
@@ -386,9 +392,12 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                                 store={store}
                             />
                         </div>
-                        <ul className="divide-app-rule border-app-rule divide-y border-b sm:hidden">
-                            {shown.map((record) => (
-                                <li key={record.id}>
+                        <ul
+                            className="divide-app-rule border-app-rule group/rows divide-y border-b sm:hidden"
+                            {...rowsEnter}
+                        >
+                            {shown.map((record, index) => (
+                                <li className={cn(ROW_WRAP, IMPORT_ROW)} key={record.id} style={importRowStyle(index)}>
                                     <RecordLine onClick={() => setSelectedId(record.id)} record={record} />
                                 </li>
                             ))}
@@ -413,8 +422,11 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                         finalFocus={() => rowOf(active.id)}
                     >
                         <DrawerTitle className="sr-only">{active.name}</DrawerTitle>
-                        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-                            <HistoryDetail key={active.id} onForget={removeActive} record={active} store={store} />
+                        <div
+                            className="app-rise-in flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+                            key={active.id}
+                        >
+                            <HistoryDetail onForget={removeActive} record={active} store={store} />
                         </div>
                     </DrawerContent>
                 </Drawer>

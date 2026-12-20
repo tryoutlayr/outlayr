@@ -6,7 +6,7 @@ export interface HandOff {
     source: "file" | "notion";
 }
 
-export type ImportRoute =
+type ImportRoute =
     | "/import/file"
     | "/import/money-manager"
     | "/import/tu-caja"

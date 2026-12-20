@@ -107,14 +107,6 @@ const dashboardImportApp = {
                 "{step} / {page}",
                 { it: "{step} / {page}", nl: "{step} / {page}", ja: "{step} / {page}", ko: "{step} / {page}" }
             ),
-            comesOver: text(
-                "Comes over",
-                "Wird übernommen",
-                "Qué se importa",
-                "Ce qui est importé",
-                "O que vem junto",
-                { it: "Cosa viene importato", nl: "Wat meekomt", ja: "取り込まれるもの", ko: "가져오는 항목" }
-            ),
             imported: text("Imported", "Importiert", "Importado", "Importé", "Importado", {
                 it: "Importato",
                 nl: "Geïmporteerd",

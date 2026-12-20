@@ -17,7 +17,7 @@ export interface RailStep {
     state: RailStepState;
 }
 
-export type RailTone = "danger" | "default" | "income" | "muted" | "spend";
+type RailTone = "danger" | "default" | "income" | "muted" | "spend";
 
 export interface RailFact {
     label: ReactNode;
@@ -25,7 +25,7 @@ export interface RailFact {
     value: ReactNode;
 }
 
-export interface RailBalanceLine {
+interface RailBalanceLine {
     label?: ReactNode;
     tone?: RailTone;
     value: ReactNode;
@@ -112,7 +112,8 @@ function RailSteps({ steps }: { steps: readonly RailStep[] }) {
                     <li
                         className={cn(
                             "rounded-app-sm",
-                            current && "bg-app-hover shadow-[inset_0_0_0_1px_var(--color-app-tint)]"
+                            current &&
+                                "bg-app-hover shadow-[inset_0_0_0_1px_var(--color-app-tint)] motion-safe:animate-[app-dissolve-in_160ms_var(--ease-app-dissolve)_both]"
                         )}
                         key={`${index}-${step.label}`}
                     >
@@ -133,7 +134,10 @@ function RailSteps({ steps }: { steps: readonly RailStep[] }) {
                             </span>
                             <b className="min-w-0 flex-1 font-medium wrap-anywhere">{step.label}</b>
                             {current ? (
-                                <span aria-hidden className="bg-primary size-[7px] flex-none rounded-full" />
+                                <span
+                                    aria-hidden
+                                    className="bg-primary size-[7px] flex-none rounded-full motion-safe:animate-[app-dissolve-in_160ms_var(--ease-app-dissolve)_both]"
+                                />
                             ) : null}
                         </div>
                     </li>

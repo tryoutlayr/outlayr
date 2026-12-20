@@ -17,6 +17,7 @@ import { useEntryDay } from "./file-parts";
 import { netTone } from "./history";
 import type { ModelRow } from "./model";
 import { ReviewCategoryPick } from "./review-category";
+import { IMPORT_ROW, importRowStyle } from "./row-motion";
 
 const CELL = "h-[46px] px-3 py-0 align-middle text-app-label";
 const RING_GAP = "after:inset-y-[2.5px]!";
@@ -38,6 +39,7 @@ export function SelectAllBox({
         <Checkbox
             aria-label={label}
             checked={all}
+            className="after:-inset-3.5"
             disabled={disabled}
             indeterminate={some && !all}
             onCheckedChange={onSelect}
@@ -112,7 +114,7 @@ export function ReviewTable({
     return (
         <>
             <div className="hidden @min-[56rem]:block">
-                <Table className="group/rows" {...rowsEnter}>
+                <Table {...rowsEnter}>
                     <TableHeader>
                         <TableRow className="border-b-0 hover:bg-transparent">
                             <TableHead className="h-10 w-11 ps-4 pe-1">
@@ -139,7 +141,7 @@ export function ReviewTable({
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {rows.map((row) => {
+                        {rows.map((row, index) => {
                             const duplicate = row.duplicate !== null;
                             const allowReason = duplicate && !bulk;
                             const chosen = selected.has(row.index);
@@ -154,6 +156,7 @@ export function ReviewTable({
                                     disabled={disabled}
                                     focused={isLit(row)}
                                     hasAccountColumn={hasAccountColumn}
+                                    index={index}
                                     key={row.index}
                                     money={money}
                                     onCategory={onCategory}
@@ -173,7 +176,7 @@ export function ReviewTable({
                 </Table>
             </div>
             <ul className="group/rows flex flex-col @min-[56rem]:hidden" {...rowsEnter}>
-                {rows.map((row) => {
+                {rows.map((row, index) => {
                     const duplicate = row.duplicate !== null;
                     const allowReason = duplicate && !bulk;
                     const chosen = selected.has(row.index);
@@ -181,10 +184,17 @@ export function ReviewTable({
                     const duplicateChosen = duplicate && ticked;
                     return (
                         <li
-                            className={cn(ROW_WRAP, ROW_HEAD, RING_GAP, "flex items-start gap-2 border-b px-1 py-3")}
+                            className={cn(
+                                ROW_WRAP,
+                                ROW_HEAD,
+                                RING_GAP,
+                                IMPORT_ROW,
+                                "flex items-start gap-2 border-b px-1 py-3"
+                            )}
                             data-lit={isLit(row) || undefined}
                             data-row-head
                             key={row.index}
+                            style={importRowStyle(index)}
                         >
                             <span className="flex size-11 flex-none items-center justify-center">
                                 {bulk ? (
@@ -283,9 +293,17 @@ function InclusionCheck({
     onTick: (checked: boolean) => void;
 }) {
     if (duplicate) {
-        return <Checkbox aria-label={name} checked={checked} disabled />;
+        return <Checkbox aria-label={name} checked={checked} className="after:-inset-3.5" disabled />;
     }
-    return <Checkbox aria-label={name} checked={checked} disabled={disabled} onCheckedChange={onTick} />;
+    return (
+        <Checkbox
+            aria-label={name}
+            checked={checked}
+            className="after:-inset-3.5"
+            disabled={disabled}
+            onCheckedChange={onTick}
+        />
+    );
 }
 
 function BulkCheck({
@@ -304,7 +322,15 @@ function BulkCheck({
     if (duplicate) {
         return <span aria-hidden className="size-4" />;
     }
-    return <Checkbox aria-label={name} checked={checked} disabled={disabled} onCheckedChange={onSelect} />;
+    return (
+        <Checkbox
+            aria-label={name}
+            checked={checked}
+            className="after:-inset-3.5"
+            disabled={disabled}
+            onCheckedChange={onSelect}
+        />
+    );
 }
 
 function FragmentRow({
@@ -316,6 +342,7 @@ function FragmentRow({
     disabled,
     focused,
     hasAccountColumn,
+    index,
     money,
     onCategory,
     onFocus,
@@ -336,6 +363,7 @@ function FragmentRow({
     disabled: boolean;
     focused: boolean;
     hasAccountColumn: boolean;
+    index: number;
     money: (amount: number, currency: string, sign?: "always" | "auto") => string;
     onCategory: (row: ModelRow, choice: CategoryChoice) => void;
     onFocus: (index: number | null) => void;
@@ -354,9 +382,10 @@ function FragmentRow({
     return (
         <>
             <TableRow
-                className={cn(ROW_WRAP, ROW_HEAD, RING_GAP, "app-rise-in", allowReason && "border-b-0")}
+                className={cn(ROW_WRAP, ROW_HEAD, RING_GAP, IMPORT_ROW, allowReason && "border-b-0")}
                 data-lit={focused || undefined}
                 data-row-head
+                style={importRowStyle(index)}
             >
                 <TableCell className="text-app-label h-[46px] w-11 ps-4 pe-1 align-middle">
                     {bulk ? (

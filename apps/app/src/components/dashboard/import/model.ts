@@ -31,7 +31,7 @@ import type { AccountChoice, CategoryChoice, PlanRow } from "@/lib/import-plan";
 
 import type { Draft } from "./draft";
 
-export type Found = FoundBy | "you";
+type Found = FoundBy | "you";
 
 export interface GroupView extends LabelGroup {
     choice: CategoryChoice;
@@ -39,7 +39,7 @@ export interface GroupView extends LabelGroup {
     name: string;
 }
 
-export interface FileAccount {
+interface FileAccount {
     choice: AccountChoice;
     count: number;
     /** The user hasn't picked one: an unknown name comes in as a new account unless they say otherwise. */
@@ -74,7 +74,7 @@ function autoCategory(group: LabelGroup, categoryId: string | null): CategoryCho
 
 const existingId = (choice: AccountChoice) => (choice.kind === "existing" ? choice.id : null);
 
-export function knownCategories(books: Ledger["books"]): KnownCategory[] {
+function knownCategories(books: Ledger["books"]): KnownCategory[] {
     return liveCategories(books.categories).flatMap((row) =>
         [row.name, row.preset].flatMap((name) => (name ? [{ id: row.localId, income: row.income, name }] : []))
     );

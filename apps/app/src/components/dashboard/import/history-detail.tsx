@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { ROW_WRAP } from "@/components/dashboard/recurring/row-style";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,10 +18,12 @@ import {
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
+import { useRowsEnter } from "../use-rows-enter";
 import { ImportConfirm } from "./dialogs";
 import { totalsByCurrency } from "./done-totals";
 import { CategoryShown } from "./file-parts";
 import { SourceTile } from "./parts";
+import { IMPORT_ROW, importRowStyle } from "./row-motion";
 import { undoable } from "./store";
 import type { ImportRecord, ImportSource, ImportStore } from "./store";
 import { UndoDialog } from "./undo";
@@ -99,7 +102,7 @@ export function useSeeEntries() {
     };
 }
 
-export function IntoCell({ record }: { record: Pick<ImportRecord, "accountIds"> }) {
+function IntoCell({ record }: { record: Pick<ImportRecord, "accountIds"> }) {
     const label = useRecordAccount();
     return <span className="text-app-ink min-w-0 truncate">{label(record)}</span>;
 }
@@ -165,7 +168,14 @@ export function NetFigure({ record, className }: { record: ImportRecord; classNa
 export function StatusText({ undone, className }: { undone: boolean; className?: string }) {
     const { status } = useIntlayer("dashboard-import");
     return (
-        <span className={cn("whitespace-nowrap", undone ? "text-muted-foreground" : "text-app-ink", className)}>
+        <span
+            className={cn(
+                "whitespace-nowrap motion-safe:animate-[app-dissolve-in_var(--duration-app-press)_var(--ease-app-dissolve)_both]",
+                undone ? "text-muted-foreground" : "text-app-ink",
+                className
+            )}
+            key={undone ? "undone" : "imported"}
+        >
             {undone ? status.undone : status.imported}
         </span>
     );
@@ -205,7 +215,7 @@ export function RecordLine({
         return (
             <button
                 className={cn(
-                    "hover:bg-app-hover focus-visible:ring-app-tint/60 flex min-h-14 w-full min-w-0 items-center gap-3 px-1 py-2.5 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:px-2",
+                    "hover:bg-app-hover focus-visible:ring-app-tint/60 flex min-h-14 w-full min-w-0 items-center gap-3 px-1 py-2.5 text-start transition-[background-color,color,opacity] duration-(--duration-app-dissolve) outline-none focus-visible:ring-2 focus-visible:ring-inset sm:px-2",
                     undone && "opacity-60",
                     className
                 )}
@@ -220,7 +230,7 @@ export function RecordLine({
     return (
         <div
             className={cn(
-                "flex min-h-14 min-w-0 items-center gap-3 px-1 py-2.5 sm:px-2",
+                "flex min-h-14 min-w-0 items-center gap-3 px-1 py-2.5 transition-opacity duration-(--duration-app-dissolve) sm:px-2",
                 undone && "opacity-60",
                 className
             )}
@@ -304,6 +314,7 @@ export function HistoryDetail({
     const recordDay = day;
     const account = useRecordAccount();
     const see = useSeeEntries();
+    const rowsEnter = useRowsEnter();
     const [forgetOpen, setForgetOpen] = useState(false);
     const ids = new Set(record.entryIds);
     const entries = ledger.books.transactions
@@ -339,7 +350,7 @@ export function HistoryDetail({
                     >
                         <Glyph icon={MoreHorizontalIcon} size={18} />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" alignOffset={-4} className="w-44" sideOffset={4}>
+                    <DropdownMenuContent align="end" alignOffset={-4} className="w-44 transition-none" sideOffset={4}>
                         <DropdownMenuItem
                             className={cn(DANGER_ITEM, "max-sm:min-h-11")}
                             onClick={() => setForgetOpen(true)}
@@ -390,9 +401,16 @@ export function HistoryDetail({
                     {entries.length > 0 ? (
                         <div className="mt-4">
                             <h3 className="text-app-body text-app-ink font-semibold">{history.latestEntries}</h3>
-                            <ul className="border-app-rule divide-app-rule mt-2 divide-y border-b">
-                                {entries.map((row) => (
-                                    <li className="flex min-w-0 items-baseline gap-2 py-2.5" key={row.localId}>
+                            <ul
+                                className="border-app-rule divide-app-rule group/rows mt-2 divide-y border-b"
+                                {...rowsEnter}
+                            >
+                                {entries.map((row, index) => (
+                                    <li
+                                        className={cn(ROW_WRAP, IMPORT_ROW, "flex min-w-0 items-baseline gap-2 py-2.5")}
+                                        key={row.localId}
+                                        style={importRowStyle(index)}
+                                    >
                                         <span className="min-w-0 flex-1">
                                             <b className="text-app-body text-app-ink block font-medium wrap-break-word">
                                                 {row.note || "–"}

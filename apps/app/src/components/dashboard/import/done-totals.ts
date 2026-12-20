@@ -8,7 +8,7 @@ export interface SavedRow {
     income: boolean;
 }
 
-export interface CategoryTotal {
+interface CategoryTotal {
     amount: number;
     count: number;
     id: string | null;
@@ -26,7 +26,7 @@ export interface CurrencyTotals {
     outCount: number;
 }
 
-export interface ProjectionRow {
+interface ProjectionRow {
     amount: number;
     currency: string | null;
     income: boolean;
@@ -54,7 +54,7 @@ export function projectBalance(
     return { after: balance + net, before: balance, net };
 }
 
-export interface StatementVerdict {
+interface StatementVerdict {
     /** Signed gap between the projected balance and the statement's ending balance. */
     off: number;
     end: number;

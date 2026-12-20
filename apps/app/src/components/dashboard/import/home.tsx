@@ -7,18 +7,21 @@ import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { ROW_WRAP } from "@/components/dashboard/recurring/row-style";
 import { SuggestDialog } from "@/components/dashboard/settings/about/suggest";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
+import { useRowsEnter } from "../use-rows-enter";
 import { useDraft } from "./draft";
 import { handOff, kindOf, routeOf } from "./hand-off";
 import { HistoryView } from "./history";
 import { RecordLine, useRecordDay } from "./history-detail";
 import { NotionDialog, useExportUpload, useNotion, useNotionAllowed } from "./notion";
 import { FilePicker, ImportBar, ImportPage, SourceTile, useFileDrop } from "./parts";
+import { IMPORT_ROW, importRowStyle } from "./row-motion";
 import { useImportHistory } from "./store";
 import type { ImportRecord, ImportSource } from "./store";
 import { useDraftStore, useImportReconcile, useImportStore } from "./undo";
@@ -85,11 +88,11 @@ export function ImportTabs({ count, onTab, tab }: { count: number; onTab: (tab: 
             onValueChange={(value) => onTab(value === "history" ? "history" : "new")}
             value={tab}
         >
-            <TabsList className="h-11 w-full sm:h-10">
-                <TabsTrigger className="text-app-label" value="new">
+            <TabsList className="h-11 w-full max-sm:h-auto! sm:h-10">
+                <TabsTrigger className="text-app-label max-sm:min-h-11" value="new">
                     {tabs.newImport}
                 </TabsTrigger>
-                <TabsTrigger className="text-app-label" value="history">
+                <TabsTrigger className="text-app-label max-sm:min-h-11" value="history">
                     {tabs.history}
                     <span className="text-muted-foreground text-app-caption font-mono font-normal tabular-nums">
                         {count}
@@ -276,6 +279,7 @@ export function ImportHome({
         }
     }
     const recordDay = useRecordDay();
+    const rowsEnter = useRowsEnter();
     const lastOf = (source: ImportSource) => {
         const record = last.get(source);
         return record ? recordDay.short(record.at) : null;
@@ -368,7 +372,7 @@ export function ImportHome({
                             <SourceGroup
                                 action={
                                     <Button
-                                        className="text-muted-foreground hover:text-app-ink -me-2 h-7 px-2"
+                                        className="text-muted-foreground hover:text-app-ink -me-2 h-7 px-2 max-sm:min-h-11"
                                         onClick={() => setSuggesting(true)}
                                         size="sm"
                                         type="button"
@@ -399,7 +403,7 @@ export function ImportHome({
                                 <h2 className="text-app-title leading-6 font-semibold">{home.recent}</h2>
                                 {records.length > 0 ? (
                                     <Button
-                                        className="text-muted-foreground hover:text-app-ink -me-2 h-7 px-2"
+                                        className="text-muted-foreground hover:text-app-ink -me-2 h-7 px-2 max-sm:min-h-11"
                                         onClick={() => onTab("history")}
                                         size="sm"
                                         type="button"
@@ -410,9 +414,16 @@ export function ImportHome({
                                 ) : null}
                             </div>
                             {records.length > 0 ? (
-                                <ul className="divide-app-rule border-app-rule divide-y border-b">
-                                    {records.slice(0, RECENT).map((record) => (
-                                        <li key={record.id}>
+                                <ul
+                                    className="divide-app-rule border-app-rule group/rows divide-y border-b"
+                                    {...rowsEnter}
+                                >
+                                    {records.slice(0, RECENT).map((record, index) => (
+                                        <li
+                                            className={cn(ROW_WRAP, IMPORT_ROW)}
+                                            key={record.id}
+                                            style={importRowStyle(index)}
+                                        >
                                             <RecordLine record={record} />
                                         </li>
                                     ))}
@@ -445,5 +456,3 @@ export function ImportHome({
         </div>
     );
 }
-
-export type { Tab };

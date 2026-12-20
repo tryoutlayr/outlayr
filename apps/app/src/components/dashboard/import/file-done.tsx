@@ -1,7 +1,7 @@
-import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import { importCapsPassed } from "@outlayr/importer/pro-caps";
 import { countBucket } from "@outlayr/money/count-bucket";
 import { captureConsented } from "@outlayr/shared/analytics";
+import { useOnChange } from "@outlayr/shared/lifecycle";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -26,21 +26,18 @@ import { openPaywall } from "@/lib/paywall-trigger";
 
 import { DoneBreakdown, DoneFigures, FaultyRows, Notice, NO_FIX } from "./done-summary";
 import type { Fix, LatestEntry } from "./done-summary";
-import { balanceCheckOf, projectBalance, statementVerdict, totalsByCurrency } from "./done-totals";
-import type { SavedRow } from "./done-totals";
+import { balanceCheckOf, statementVerdict, totalsByCurrency } from "./done-totals";
+import type { BalanceProjection, SavedRow } from "./done-totals";
 import type { Draft } from "./draft";
 import { useFileMeta } from "./file-meta";
 import { fileLabel, importable, useAccountCurrency } from "./file-review";
+import { FileShell, fileSteps, railSteps, stepPosition, useFileStepLabels } from "./file-shell";
 import { useRecordDay, useSeeEntries } from "./history";
-import { useImportSteps } from "./import-steps";
-import { useFileModel } from "./model";
 import type { FileModel, ModelRow } from "./model";
 import { useNotionAllowed } from "./notion";
-import { ImportBar, ImportPage, SOURCE_ICON } from "./parts";
+import { SOURCE_ICON } from "./parts";
 import { pendingOf } from "./pending";
 import type { Pending } from "./pending";
-import { rememberedProjection } from "./projection-cache";
-import { Rail } from "./rail";
 import type { RailBalance, RailFact } from "./rail";
 import { attemptedRepair, markInFlight, repairDestination } from "./repair";
 import { ReviewTable } from "./review-table";
@@ -259,32 +256,28 @@ function LockedBalance({
 }
 
 /** Saving locks the review: the table, tabs and navigation stay visible but inert, with one status line. */
-export function ImportingStep({ count, draft }: { count: number; draft: Draft }) {
+export function ImportingStep({
+    count,
+    draft,
+    model,
+    projection,
+}: {
+    count: number;
+    draft: Draft;
+    model: FileModel;
+    projection: BalanceProjection | null;
+}) {
     const copy = useIntlayer("dashboard-import");
     const reviewCopy = useIntlayer("dashboard-import-review");
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
-    const model = useFileModel(draft, []);
     const accountId = draft.targets.includes("account") ? null : draft.intoAccountId;
     const currency = useAccountCurrency()(accountId);
-    const stepsRail = useImportSteps(draft.source, "review");
-    const fileMeta = useFileMeta(model.rows, model.rows.length, {
-        n: stepsRail.findIndex((step) => step.state === "current") + 1,
-        total: stepsRail.length,
-    });
+    const stepLabels = useFileStepLabels();
+    const order = fileSteps("csv", draft.source);
+    const stepsRail = railSteps(order, "review", stepLabels);
+    const fileMeta = useFileMeta(model.rows, model.rows.length, stepPosition(order, "review"));
     const rows = importable(model);
-    const remembered = accountId === null ? null : rememberedProjection(draft.id, accountId);
-    const current = accountId === null ? null : heldBalance(ledger, accountId);
-    let projection = remembered;
-    if (projection === null && accountId !== null && current !== null) {
-        const plain = projectBalance(current, currency, []);
-        if (plain) {
-            const landedNet = rows.reduce((sum, row) => sum + (row.income ? row.amount : -row.amount), 0);
-            projection = balanceCheckable(rows, currency)
-                ? { after: current, before: current - landedNet, net: landedNet }
-                : null;
-        }
-    }
     const account =
         accountId === null ? null : (ledger.books.accounts.find((row) => row.localId === accountId) ?? null);
     const excludedDuplicates = model.rows.filter((row) => row.duplicate !== null && !row.ticked).length;
@@ -320,120 +313,104 @@ export function ImportingStep({ count, draft }: { count: number; draft: Draft })
     const selectable = shown.filter((row) => row.duplicate === null);
     const lockedAccountLabel = (row: ModelRow) => row.fileAccount ?? account?.name ?? copy.match.none.value;
     return (
-        <ImportPage>
-            <ImportBar
-                title={
-                    <>
-                        <span className="hidden @min-[56rem]:inline">{copy.title}</span>
-                        <span className="@min-[56rem]:hidden">{copy.steps.review}</span>
-                    </>
-                }
-            />
-            <div className="flex min-w-0 flex-col @min-[56rem]:flex-row @min-[56rem]:items-start @min-[56rem]:gap-6">
-                <Rail
-                    balance={balance}
-                    facts={facts}
-                    file={{
-                        mark: (
-                            <Glyph
-                                className="text-muted-foreground flex-none"
-                                icon={SOURCE_ICON[draft.source]}
-                                size={26}
-                            />
-                        ),
-                        meta: fileMeta.meta,
-                        name: fileLabel(draft),
-                    }}
-                    steps={stepsRail}
-                    summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
-                />
-                <section className="min-w-0 flex-1">
-                    <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
-                        <h2 className="text-app-heading leading-6 font-semibold">{copy.steps.review}</h2>
-                        <span className="text-app-label flex items-center gap-2">
-                            <span className="text-muted-foreground">{copy.columns.into}</span>
-                            <span>{account?.name ?? ""}</span>
-                        </span>
-                    </div>
-                    <output
-                        aria-live="polite"
-                        className="border-app-rule text-app-label flex min-h-11 items-center border-b py-2"
-                    >
-                        {reviewCopy.review.savingTitle({ count: count.toLocaleString() })}
-                    </output>
-                    <div className="mt-4 hidden @min-[56rem]:block">
-                        <Tabs value="all">
-                            <TabsList className="bg-app-fill rounded-app-lg w-full p-1 group-data-horizontal/tabs:h-11">
-                                <TabsTrigger className="h-9 flex-1" disabled value="all">
-                                    {copy.review.all}{" "}
-                                    <span className="dash-figure font-normal">{model.rows.length}</span>
-                                </TabsTrigger>
-                                <TabsTrigger className="h-9 flex-1" disabled value="new">
-                                    {copy.review.new}{" "}
+        <FileShell
+            balance={balance}
+            facts={facts}
+            file={{
+                mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
+                meta: fileMeta.meta,
+                name: fileLabel(draft),
+            }}
+            phoneTitle={copy.steps.review}
+            step="review"
+            steps={stepsRail}
+            summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
+        >
+            <section className="min-w-0 flex-1">
+                <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
+                    <h2 className="text-app-heading leading-6 font-semibold">{copy.steps.review}</h2>
+                    <span className="text-app-label flex items-center gap-2">
+                        <span className="text-muted-foreground">{copy.columns.into}</span>
+                        <span>{account?.name ?? ""}</span>
+                    </span>
+                </div>
+                <output
+                    aria-live="polite"
+                    className="border-app-rule text-app-label flex min-h-11 items-center border-b py-2"
+                >
+                    {reviewCopy.review.savingTitle({ count: count.toLocaleString() })}
+                </output>
+                <div className="mt-4 hidden @min-[56rem]:block">
+                    <Tabs value="all">
+                        <TabsList className="bg-app-fill rounded-app-lg w-full p-1 group-data-horizontal/tabs:h-11">
+                            <TabsTrigger className="h-9 flex-1" disabled value="all">
+                                {copy.review.all} <span className="dash-figure font-normal">{model.rows.length}</span>
+                            </TabsTrigger>
+                            <TabsTrigger className="h-9 flex-1" disabled value="new">
+                                {copy.review.new}{" "}
+                                <span className="dash-figure font-normal">
+                                    {
+                                        model.rows.filter(
+                                            (row) => row.duplicate === null && row.category.kind !== "none"
+                                        ).length
+                                    }
+                                </span>
+                            </TabsTrigger>
+                            <TabsTrigger className="h-9 flex-1" disabled value="pick">
+                                {copy.review.pickCategory}{" "}
+                                <span className="dash-figure font-normal">
+                                    {
+                                        model.rows.filter(
+                                            (row) => row.duplicate === null && row.category.kind === "none"
+                                        ).length
+                                    }
+                                </span>
+                            </TabsTrigger>
+                            {model.rows.some((row) => row.duplicate !== null) ? (
+                                <TabsTrigger className="h-9 flex-1" disabled value="duplicates">
+                                    {copy.review.duplicates}{" "}
                                     <span className="dash-figure font-normal">
-                                        {
-                                            model.rows.filter(
-                                                (row) => row.duplicate === null && row.category.kind !== "none"
-                                            ).length
-                                        }
+                                        {model.rows.filter((row) => row.duplicate !== null).length}
                                     </span>
                                 </TabsTrigger>
-                                <TabsTrigger className="h-9 flex-1" disabled value="pick">
-                                    {copy.review.pickCategory}{" "}
-                                    <span className="dash-figure font-normal">
-                                        {
-                                            model.rows.filter(
-                                                (row) => row.duplicate === null && row.category.kind === "none"
-                                            ).length
-                                        }
-                                    </span>
-                                </TabsTrigger>
-                                {model.rows.some((row) => row.duplicate !== null) ? (
-                                    <TabsTrigger className="h-9 flex-1" disabled value="duplicates">
-                                        {copy.review.duplicates}{" "}
-                                        <span className="dash-figure font-normal">
-                                            {model.rows.filter((row) => row.duplicate !== null).length}
-                                        </span>
-                                    </TabsTrigger>
-                                ) : null}
-                            </TabsList>
-                        </Tabs>
-                    </div>
-                    <div className="hidden @min-[56rem]:block">
-                        <ReviewTable
-                            accountLabel={lockedAccountLabel}
-                            bulk={false}
-                            disabled
-                            focused={null}
-                            hasAccountColumn={draft.targets.includes("account")}
-                            onCategory={() => undefined}
-                            onFocus={() => undefined}
-                            onImportAnyway={() => undefined}
-                            onSelect={() => undefined}
-                            onSelectAll={() => undefined}
-                            onSkipDuplicate={() => undefined}
-                            onTick={() => undefined}
-                            rows={shown}
-                            selectable={selectable}
-                            selected={new Set()}
-                        />
-                    </div>
-                    {account && projection ? (
-                        <LockedBalance
-                            account={account.name}
-                            after={money(projection.after, currency)}
-                            before={money(projection.before, currency)}
-                            net={money(projection.net, currency, "always")}
-                        />
-                    ) : null}
-                    <div className="flex min-h-11 items-center py-3">
-                        <Button disabled size="sm" type="button" variant="outline">
-                            {reviewCopy.review.savingButton}
-                        </Button>
-                    </div>
-                </section>
-            </div>
-        </ImportPage>
+                            ) : null}
+                        </TabsList>
+                    </Tabs>
+                </div>
+                <div className="hidden @min-[56rem]:block">
+                    <ReviewTable
+                        accountLabel={lockedAccountLabel}
+                        bulk={false}
+                        disabled
+                        focused={null}
+                        hasAccountColumn={draft.targets.includes("account")}
+                        onCategory={() => undefined}
+                        onFocus={() => undefined}
+                        onImportAnyway={() => undefined}
+                        onSelect={() => undefined}
+                        onSelectAll={() => undefined}
+                        onSkipDuplicate={() => undefined}
+                        onTick={() => undefined}
+                        rows={shown}
+                        selectable={selectable}
+                        selected={new Set()}
+                    />
+                </div>
+                {account && projection ? (
+                    <LockedBalance
+                        account={account.name}
+                        after={money(projection.after, currency)}
+                        before={money(projection.before, currency)}
+                        net={money(projection.net, currency, "always")}
+                    />
+                ) : null}
+                <div className="flex min-h-11 items-center py-3">
+                    <Button disabled size="sm" type="button" variant="outline">
+                        {reviewCopy.review.savingButton}
+                    </Button>
+                </div>
+            </section>
+        </FileShell>
     );
 }
 
@@ -603,7 +580,7 @@ function DoneUndone({
     return (
         <Notice
             action={
-                <Button onClick={onSee} type="button" variant="default">
+                <Button className="max-sm:min-h-11" onClick={onSee} type="button" variant="default">
                     {done.openTransactions}
                 </Button>
             }
@@ -862,7 +839,7 @@ function DoneLoaded({
 }) {
     const copy = useIntlayer("dashboard-import");
     const reviewCopy = useIntlayer("dashboard-import-review");
-    const { done, home, steps, tabs, title } = copy;
+    const { done, home, tabs } = copy;
     const { ledger } = useDashboard();
     const navigate = useNavigate();
     const see = useSeeEntries();
@@ -876,7 +853,14 @@ function DoneLoaded({
     const unfiled = accountName === "" && accountCount === 0;
     const intoName: ReactNode = unfiled ? copy.match.none.value : accountName || home.accounts({ count: accountCount });
     const undone = record.undoneAt !== null;
-    const stepsRail = useImportSteps(draft.source, undone ? "undone" : "done");
+    useOnChange([undone], () => {
+        const scroller = document.querySelector<HTMLElement>('[data-scroll-restoration-id="dashboard-content"]');
+        scroller?.scrollTo(0, 0);
+        scroller?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+    });
+    const stepLabels = useFileStepLabels();
+    const order = fileSteps("csv", draft.source);
+    const stepsRail = railSteps(order, undone ? "undone" : "done", stepLabels);
     const entryIds = new Set(record.entryIds);
     const fileRead =
         draft.dateFormat === null
@@ -886,10 +870,11 @@ function DoneLoaded({
                   offsetAt: ledger.offsetAt,
               });
     const metaDates = fileRead.rows.map((row) => ({ at: row.at }));
-    const fileMeta = useFileMeta(metaDates.length > 0 ? metaDates : [{ at: record.at }], draft.rows.length, {
-        n: stepsRail.length,
-        total: stepsRail.length,
-    });
+    const fileMeta = useFileMeta(
+        metaDates.length > 0 ? metaDates : [{ at: record.at }],
+        draft.rows.length,
+        stepPosition(order, undone ? "undone" : "done")
+    );
     const repair = useRepair({ finished, record });
     const {
         currencyFor,
@@ -989,71 +974,50 @@ function DoneLoaded({
               remainingCount: remaining.length,
               reviewCopy,
           });
-    const heading = undone ? reviewCopy.steps.undone : steps.done;
+    const heading = undone ? stepLabels.undone : stepLabels.done;
 
     return (
-        <ImportPage>
-            <ImportBar
-                back={
+        <FileShell
+            actions={
+                <>
                     <Button
-                        aria-label={copy.back.value}
-                        className="-ms-2 size-11 flex-none"
-                        onClick={() => {
-                            navigate({ to: "/import" });
-                        }}
-                        size="icon"
+                        className="text-app-ink hidden max-sm:min-h-11 @min-[56rem]:inline-flex"
+                        onClick={onAnother}
+                        size="sm"
                         type="button"
                         variant="ghost"
                     >
-                        <Glyph icon={ArrowLeft01Icon} size={18} />
+                        {done.importAnother}
                     </Button>
-                }
-                title={
-                    <>
-                        <span className="hidden @min-[56rem]:inline">{title}</span>
-                        <span className="@min-[56rem]:hidden">{heading}</span>
-                    </>
-                }
-            >
-                <Button
-                    className="text-app-ink hidden max-sm:min-h-11 @min-[56rem]:inline-flex"
-                    onClick={onAnother}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                >
-                    {done.importAnother}
-                </Button>
-                <Button
-                    className="text-app-ink max-sm:min-h-11 @min-[56rem]:hidden"
-                    nativeButton={false}
-                    render={<Link search={{ tab: "history" }} to="/import" />}
-                    size="sm"
-                    variant="ghost"
-                >
-                    {tabs.history}
-                </Button>
-            </ImportBar>
-            <div className="flex min-w-0 flex-col @min-[56rem]:flex-row @min-[56rem]:items-start @min-[56rem]:gap-6">
-                <Rail
-                    details={undoBlock}
-                    facts={railFacts}
-                    file={{
-                        mark: (
-                            <Glyph
-                                className="text-muted-foreground flex-none"
-                                icon={SOURCE_ICON[draft.source]}
-                                size={26}
-                            />
-                        ),
-                        meta: fileMeta.meta,
-                        name: fileLabel(draft),
-                    }}
-                    footer={undoFooter}
-                    steps={stepsRail}
-                    summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
-                />
-                <section className="min-w-0 flex-1">
+                    <Button
+                        className="text-app-ink max-sm:min-h-11 @min-[56rem]:hidden"
+                        nativeButton={false}
+                        render={<Link search={{ tab: "history" }} to="/import" />}
+                        size="sm"
+                        variant="ghost"
+                    >
+                        {tabs.history}
+                    </Button>
+                </>
+            }
+            details={undoBlock}
+            facts={railFacts}
+            file={{
+                mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
+                meta: fileMeta.meta,
+                name: fileLabel(draft),
+            }}
+            footer={undoFooter}
+            onBack={() => {
+                navigate({ to: "/import" });
+            }}
+            phoneTitle={heading}
+            step={undone ? "undone" : "done"}
+            steps={stepsRail}
+            summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
+        >
+            <section className="min-w-0 flex-1">
+                <div className={undone ? "app-rise-in" : undefined} key={undone ? "undone" : "done"}>
                     <h2
                         className={`text-app-heading hidden pb-3 leading-6 font-semibold @min-[56rem]:block ${undone ? "border-app-rule mb-4 border-b" : "mb-4"}`}
                     >
@@ -1090,9 +1054,9 @@ function DoneLoaded({
                             written={written}
                         />
                     )}
-                </section>
-            </div>
-        </ImportPage>
+                </div>
+            </section>
+        </FileShell>
     );
 }
 
