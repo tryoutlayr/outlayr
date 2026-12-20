@@ -1,38 +1,32 @@
-import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
-import CancelCircleIcon from "@hugeicons/core-free-icons/CancelCircleIcon";
-import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
-import CircleIcon from "@hugeicons/core-free-icons/CircleIcon";
-import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
-import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
-import SparklesIcon from "@hugeicons/core-free-icons/SparklesIcon";
-import type { IconSvgElement } from "@hugeicons/react";
 import { pageRanges } from "@outlayr/money/page-ranges";
-import { Button } from "panelui-web/button";
-import { Frame } from "panelui-web/frame";
-import { Table } from "panelui-web/table";
-import { Tabs } from "panelui-web/tabs";
-import { useState } from "react";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AccountChoice } from "@/lib/import-plan";
 import { useShowMore } from "@/lib/show-more";
+import { cn } from "@/lib/utils";
 
 import type { AiRefusal } from "./ai";
 import type { Draft, DraftStore } from "./draft";
-import { AccountPick, CategoryPick } from "./file-parts";
-import { fileLabel } from "./file-review";
-import { HEAD } from "./history";
+import { AccountPick, CategoryPick, DraftMeta, draftName } from "./file-parts";
+import { FileShell, fileSteps, railSteps, StepFooter, StepTitle, useFileStepLabels } from "./file-shell";
 import type { FileModel, GroupView } from "./model";
-import { Banner, Card, ContextStrip, ImportBar, ImportPage, NOTE, SOURCE_ICON, StepLine } from "./parts";
+import { SOURCE_ICON } from "./parts";
 
 export type AiStatus = { kind: "answered"; sent: number } | { kind: "asking" } | { kind: "failed"; reason: AiRefusal };
 
 type Filter = "ai" | "all" | "matched" | "pick";
 
 const PAGE = 15;
-const ROW = "h-[49px] px-3 py-0 align-middle first:ps-4 last:pe-4";
+const TH = "text-app-muted text-app-label h-10 px-3 font-medium";
+const TD = "px-3 py-3 align-middle";
+const SEGMENT_TRIGGER =
+    "text-app-label text-muted-foreground data-active:text-app-ink h-full flex-1 rounded-app-sm px-2 font-medium";
 
 const filterOf = (group: GroupView): Exclude<Filter, "all"> => {
     if (group.choice.kind === "none") {
@@ -41,89 +35,13 @@ const filterOf = (group: GroupView): Exclude<Filter, "all"> => {
     return group.found === "ai" ? "ai" : "matched";
 };
 
-const REASON_KEY = {
-    aiOff: "aiOff",
-    offline: "offline",
-    rateLimited: "rateLimit",
-    timeout: "timeout",
+const REASON_LINE = {
+    aiOff: "aiOffLine",
+    offline: "offlineLine",
+    providerError: "providerLine",
+    rateLimited: "rateLimitLine",
+    timeout: "timeoutLine",
 } as const;
-const OTHER_REASONS = ["offline", "rateLimit", "timeout", "tooLarge", "aiOff"] as const;
-
-function Step({ done, failed, label, value }: { done: boolean; failed: boolean; label: ReactNode; value: ReactNode }) {
-    let icon: IconSvgElement = CircleIcon;
-    let tone = "text-muted-foreground";
-    if (failed) {
-        icon = CancelCircleIcon;
-        tone = "text-app-warn";
-    } else if (done) {
-        icon = CheckmarkCircle02Icon;
-        tone = "text-app-income";
-    }
-    return (
-        <div className="text-app-label flex min-h-9 items-center gap-2 border-b last:border-0">
-            <Glyph className={`flex-none ${tone}`} icon={icon} size={16} />
-            <span className="text-muted-foreground min-w-0 truncate">{label}</span>
-            <span className="dash-figure ml-auto whitespace-nowrap">{value}</span>
-        </div>
-    );
-}
-
-function Preparing({ ai, draft, model }: { ai: AiStatus; draft: Draft; model: FileModel }) {
-    const { resolve, upload } = useIntlayer("dashboard-import");
-    const matched = model.groups.filter((group) => group.found !== "none" && group.found !== "ai").length;
-    let asked: ReactNode = resolve.asking;
-    if (ai.kind === "answered") {
-        asked = resolve.sent({ count: ai.sent });
-    } else if (ai.kind === "failed") {
-        asked = ai.reason === "aiOff" ? resolve.skipped : resolve.sent({ count: 0 });
-    }
-    return (
-        <Card title={resolve.preparing}>
-            <div className="mx-4 mt-4 border-t">
-                <Step
-                    done
-                    failed={false}
-                    label={resolve.readFile}
-                    value={resolve.readRows({ count: model.rows.length + model.faulty.length })}
-                />
-                <Step
-                    done
-                    failed={false}
-                    label={resolve.matchedOnDevice}
-                    value={resolve.matchedCount({ matched, total: model.groups.length })}
-                />
-                <Step
-                    done={ai.kind === "answered"}
-                    failed={ai.kind === "failed"}
-                    label={resolve.askedModel}
-                    value={asked}
-                />
-            </div>
-            {ai.kind === "failed" ? null : (
-                <p className={`${NOTE} pt-3 pb-4`}>
-                    {draft.source === "pdf" ? upload.privacyPdf : resolve.privacyLine}
-                </p>
-            )}
-        </Card>
-    );
-}
-
-function OtherReasons({ reason }: { reason: AiRefusal }) {
-    const { resolve } = useIntlayer("dashboard-import");
-    const current = reason === "providerError" ? null : REASON_KEY[reason];
-    return (
-        <Card title={resolve.otherReasons}>
-            <div className="mx-4 mt-4 border-t">
-                {OTHER_REASONS.filter((key) => key !== current).map((key) => (
-                    <div className="text-app-label flex min-h-9 items-center gap-3 border-b last:border-0" key={key}>
-                        <span className="text-muted-foreground">{resolve.reason[key]}</span>
-                        <span className="ml-auto text-end">{resolve.reason[`${key}Hint`]}</span>
-                    </div>
-                ))}
-            </div>
-        </Card>
-    );
-}
 
 const NEW_ACCOUNT = "new:account";
 const NEW_CARD = "new:card";
@@ -149,54 +67,119 @@ const choiceOf = (value: string): AccountChoice => {
     return value === SKIP ? { kind: "skip" } : { id: value, kind: "existing" };
 };
 
-function FileAccounts({ draft, model, store }: { draft: Draft; model: FileModel; store: DraftStore }) {
-    const { resolve } = useIntlayer("dashboard-import");
-    const extra = [
-        { icon: <Glyph icon={PlusSignIcon} size={16} />, label: resolve.newAccount.value, value: NEW_ACCOUNT },
-        { icon: <Glyph icon={CreditCardIcon} size={16} />, label: resolve.newCard.value, value: NEW_CARD },
-        { icon: <Glyph icon={Cancel01Icon} size={16} />, label: resolve.leaveOut.value, value: SKIP },
-    ];
+function PrepLine({ label, value }: { label: ReactNode; value: ReactNode }) {
     return (
-        <Card title={resolve.accounts}>
-            <div className="flex flex-col gap-4 p-4">
-                {model.accounts.map((account) => (
-                    <div className="flex flex-col gap-2" key={account.value}>
-                        <span className="text-muted-foreground text-app-label wrap-anywhere">
-                            {account.value},{" "}
-                            {account.count === 1 ? resolve.oneRow : resolve.rowsCount({ count: account.count })}
-                        </span>
-                        <AccountPick
-                            extra={extra}
-                            onPick={(value) =>
-                                store.change({ accounts: { ...draft.accounts, [account.value]: choiceOf(value) } })
-                            }
-                            placeholder={resolve.pickAccount.value}
-                            value={pickValue(account.choice, account.picked)}
-                        />
-                    </div>
-                ))}
-            </div>
-        </Card>
+        <div className="border-app-rule text-app-label flex min-h-[44px] items-center gap-3 border-b">
+            <span className="text-muted-foreground min-w-0 flex-1 wrap-anywhere">{label}</span>
+            <span className="dash-figure text-app-ink flex-none whitespace-nowrap">{value}</span>
+        </div>
     );
 }
 
-function FoundBy({ found }: { found: GroupView["found"] }) {
-    const { resolve } = useIntlayer("dashboard-import");
-    if (found === "ai") {
-        return (
-            <span className="inline-flex items-center gap-1.5">
-                <Glyph icon={SparklesIcon} size={14} />
-                {resolve.found.ai}
-            </span>
-        );
+function Preparing({ ai, draft, model }: { ai: AiStatus; draft: Draft; model: FileModel }) {
+    const { resolve, upload } = useIntlayer("dashboard-import");
+    const matched = model.groups.filter((group) => group.found !== "none" && group.found !== "ai").length;
+    let asked: ReactNode = resolve.asking;
+    if (ai.kind === "answered") {
+        asked = String(ai.sent);
+    } else if (ai.kind === "failed") {
+        asked = resolve.unavailableValue;
     }
-    return resolve.found[found];
+    return (
+        <div className="min-w-0">
+            <h3 className="text-app-title text-app-ink mb-2 leading-6 font-semibold">{resolve.preparing}</h3>
+            <div className="border-app-rule border-t">
+                <PrepLine
+                    label={resolve.readFile}
+                    value={resolve.readRows({ count: model.rows.length + model.faulty.length })}
+                />
+                <PrepLine label={resolve.matchedOnDevice} value={String(matched)} />
+                <PrepLine label={resolve.askedModel} value={asked} />
+                <PrepLine label={resolve.aiInput} value={resolve.aiInputValue} />
+            </div>
+            {draft.source === "pdf" ? (
+                <p className="border-app-rule text-muted-foreground text-app-caption mt-4 border-t pt-3 leading-5 wrap-anywhere">
+                    {upload.privacyPdf}
+                </p>
+            ) : null}
+        </div>
+    );
+}
+
+function AccountsFound({ draft, model, store }: { draft: Draft; model: FileModel; store: DraftStore }) {
+    const { resolve } = useIntlayer("dashboard-import");
+    const extra = [
+        { label: resolve.newAccount.value, value: NEW_ACCOUNT },
+        { label: resolve.newCard.value, value: NEW_CARD },
+        { label: resolve.leaveOut.value, value: SKIP },
+    ];
+    if (model.accounts.length === 0) {
+        return null;
+    }
+    return (
+        <div className="mb-4 min-w-0">
+            <h3 className="text-app-title text-app-ink mb-2 leading-6 font-semibold">{resolve.accountsFound}</h3>
+            <div className="divide-app-rule border-app-rule flex flex-col divide-y border-y">
+                {model.accounts.map((account) => (
+                    <div className="flex min-w-0 items-center gap-3 py-3" key={account.value}>
+                        <div className="min-w-0 flex-1">
+                            <b className="text-app-body text-app-ink block leading-5 font-medium wrap-anywhere">
+                                {account.value}
+                            </b>
+                            <small className="text-muted-foreground text-app-label block leading-5">
+                                {account.count === 1 ? resolve.oneRow : resolve.rowsCount({ count: account.count })}
+                            </small>
+                        </div>
+                        <span className="w-44 min-w-0 flex-none max-sm:w-36">
+                            <AccountPick
+                                extra={extra}
+                                onPick={(value) =>
+                                    store.change({ accounts: { ...draft.accounts, [account.value]: choiceOf(value) } })
+                                }
+                                plain
+                                placeholder={resolve.pickAccount.value}
+                                value={pickValue(account.choice, account.picked)}
+                            />
+                        </span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function StatusRow({ ai, onRetryAi, onTurnOnAi }: { ai: AiStatus; onRetryAi: () => void; onTurnOnAi: () => void }) {
+    const { resolve, retry } = useIntlayer("dashboard-import");
+    if (ai.kind === "answered") {
+        return null;
+    }
+    let line: ReactNode = resolve.askingKeep;
+    if (ai.kind === "failed") {
+        line = resolve[REASON_LINE[ai.reason]];
+    }
+    return (
+        <div className="border-app-rule mb-4 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-3">
+            <p className="text-app-body text-app-ink min-w-0 flex-1 leading-5 wrap-anywhere">{line}</p>
+            {ai.kind === "failed" ? (
+                <Button
+                    className="max-sm:min-h-11"
+                    onClick={ai.reason === "aiOff" ? onTurnOnAi : onRetryAi}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                >
+                    {ai.reason === "aiOff" ? resolve.turnOnAiAction : retry}
+                </Button>
+            ) : null}
+        </div>
+    );
 }
 
 export function ResolveStep({
     ai,
     draft,
     model,
+    onBack,
     onCancel,
     onRetryAi,
     onTurnOnAi,
@@ -205,207 +188,210 @@ export function ResolveStep({
     ai: AiStatus;
     draft: Draft;
     model: FileModel;
+    onBack: () => void;
     onCancel: () => void;
     onRetryAi: () => void;
     onTurnOnAi: () => void;
     store: DraftStore;
 }) {
     const copy = useIntlayer("dashboard-import");
-    const { columns, resolve } = copy;
+    const { columns, flow, resolve } = copy;
+    const stepLabels = useFileStepLabels();
     const [filter, setFilter] = useState<Filter>("all");
-    const { more, reset, rowProps, shown } = useShowMore(PAGE);
+    const { more, reset, shown } = useShowMore(PAGE);
     const count = (which: Exclude<Filter, "all">) => model.groups.filter((group) => filterOf(group) === which).length;
     const picks = count("pick");
     const fromAi = count("ai");
+    const matched = model.groups.filter((group) => group.found !== "none").length;
     const visible = filter === "all" ? model.groups : model.groups.filter((group) => filterOf(group) === filter);
-    const failed = ai.kind === "failed" ? ai : null;
     const unread = draft.unreadPages.length > 0 ? pageRanges(draft.unreadPages) : null;
+    const pdf = draft.source === "pdf";
+    const order = fileSteps(pdf ? "pdf" : "csv", draft.source);
+    const rails = railSteps(order, "resolve", stepLabels);
     const tabs: { count: number; label: ReactNode; value: Filter }[] = [
         { count: model.groups.length, label: resolve.all, value: "all" },
         { count: count("matched"), label: resolve.matched, value: "matched" },
         ...(fromAi > 0 ? [{ count: fromAi, label: resolve.fromAi, value: "ai" as const }] : []),
         { count: picks, label: resolve.pickCategory, value: "pick" },
     ];
-    const review = () => store.change({ step: "review" });
-    let statusLine: ReactNode = resolve.asking;
-    if (ai.kind === "answered") {
-        statusLine = resolve.sent({ count: ai.sent });
-    } else if (ai.kind === "failed") {
-        statusLine = resolve.unavailable;
+    const review = () => {
+        store.change(picks > 0 ? { leftForLater: true, step: "review" } : { step: "review" });
+    };
+    const mobileFound = (found: GroupView["found"]) => {
+        if (found === "none") {
+            return resolve.found.none;
+        }
+        if (found === "ai") {
+            return resolve.found.ai;
+        }
+        return resolve.matched;
+    };
+    let pages = "";
+    if (unread !== null) {
+        pages =
+            unread.hidden > 0
+                ? resolve.unreadPagesMore({ count: unread.hidden, pages: unread.shown }).value
+                : unread.shown;
     }
 
     return (
-        <ImportPage>
-            <ImportBar step="review" ticked="match">
-                <Button onClick={onCancel} variant="outline">
-                    {copy.cancel}
-                </Button>
-                <Button onClick={review}>{resolve.reviewCount({ count: model.rows.length })}</Button>
-            </ImportBar>
-            <ContextStrip
-                leading={
-                    <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={16} />
-                }
-                trailing={
-                    failed ? null : (
-                        <span className="text-muted-foreground text-app-label flex items-center gap-1.5">
-                            <Glyph
-                                className="text-muted-foreground"
-                                icon={ai.kind === "answered" ? CheckmarkCircle02Icon : CircleIcon}
-                                size={15}
-                            />
-                            {statusLine}
-                        </span>
-                    )
-                }
+        <FileShell
+            details={<Preparing ai={ai} draft={draft} model={model} />}
+            file={{
+                mark: <Glyph className="text-app-ink" icon={SOURCE_ICON[draft.source]} size={26} />,
+                meta: <DraftMeta draft={draft} />,
+                name: draftName(draft),
+            }}
+            onBack={onBack}
+            onCancel={onCancel}
+            phoneTitle={stepLabels.resolve}
+            step="resolve"
+            steps={rails}
+            summary={{
+                meta: flow.stepCount({ n: order.indexOf("resolve") + 1, total: order.length }),
+                name: draftName(draft),
+            }}
+        >
+            <StepTitle>{stepLabels.resolve}</StepTitle>
+            {unread === null ? null : (
+                <p className="text-app-body text-app-ink mb-4 leading-5 wrap-anywhere">
+                    {resolve.unreadPagesNotice({ pages, rows: String(model.rows.length) })}
+                </p>
+            )}
+            <StatusRow ai={ai} onRetryAi={onRetryAi} onTurnOnAi={onTurnOnAi} />
+            <AccountsFound draft={draft} model={model} store={store} />
+            <Tabs
+                className="min-w-0 gap-0"
+                onValueChange={(value) => {
+                    setFilter(tabs.find((tab) => tab.value === value)?.value ?? "all");
+                    reset();
+                }}
+                value={filter}
             >
-                <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                    <b className="min-w-0 font-medium wrap-break-word">{fileLabel(draft)}</b>
-                    <span className="text-muted-foreground dash-figure">
-                        {resolve.readRows({ count: model.rows.length + model.faulty.length })}
-                    </span>
-                </span>
-                <StepLine className="block pt-0.5" step="review" />
-            </ContextStrip>
-            <div className="mt-4 flex flex-col gap-4">
-                <Frame className="min-w-0">
-                    <Frame.Header className="min-h-10 py-0 ps-0">
-                        <Tabs
-                            className="min-w-0"
-                            onValueChange={(value) => {
-                                setFilter(tabs.find((tab) => tab.value === value)?.value ?? "all");
-                                reset();
-                            }}
-                            value={filter}
-                            variant="underline"
+                <TabsList
+                    aria-label={resolve.all.value}
+                    className="bg-app-fill rounded-app-sm h-10 w-full p-[3px]"
+                    variant="default"
+                >
+                    {tabs.map((tab) => (
+                        <TabsTrigger className={SEGMENT_TRIGGER} key={tab.value} value={tab.value}>
+                            {tab.label}
+                            <span className="dash-figure text-app-caption font-normal">{tab.count}</span>
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
+            </Tabs>
+            <div className="mt-2 min-w-0">
+                <div className="hidden @min-[44rem]:block">
+                    <Table>
+                        <TableHeader>
+                            <TableRow className="hover:bg-transparent">
+                                <TableHead className={TH}>{columns.inYourFile}</TableHead>
+                                <TableHead align="end" className={cn(TH, "w-16")}>
+                                    {columns.rows}
+                                </TableHead>
+                                <TableHead className={TH}>{columns.category}</TableHead>
+                                <TableHead align="end" className={TH}>
+                                    {columns.foundBy}
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {visible.slice(0, shown).map((group) => (
+                                <TableRow className="border-app-rule hover:bg-app-hover" key={group.key}>
+                                    <TableCell className={cn(TD, "text-app-body text-app-ink wrap-anywhere")}>
+                                        {group.label}
+                                    </TableCell>
+                                    <TableCell className={cn(TD, "dash-figure text-app-label text-end")}>
+                                        {group.rows}
+                                    </TableCell>
+                                    <TableCell className={cn(TD, "min-w-44")}>
+                                        <CategoryPick
+                                            choice={group.choice}
+                                            income={group.income}
+                                            newName={group.fromCategory ? group.name : null}
+                                            onPick={(choice) =>
+                                                store.change({
+                                                    categories: { ...draft.categories, [group.key]: choice },
+                                                })
+                                            }
+                                            quiet
+                                        />
+                                    </TableCell>
+                                    <TableCell
+                                        align="end"
+                                        className={cn(TD, "text-muted-foreground text-app-label whitespace-nowrap")}
+                                    >
+                                        {resolve.found[group.found]}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+                <ul className="@min-[44rem]:hidden">
+                    {visible.slice(0, shown).map((group) => (
+                        <li className="border-app-rule flex min-w-0 items-center gap-3 border-b py-3" key={group.key}>
+                            <div className="min-w-0 flex-1">
+                                <b className="text-app-body text-app-ink block leading-5 font-medium wrap-anywhere">
+                                    {group.label}
+                                </b>
+                                <small className="text-muted-foreground text-app-caption mt-0.5 block leading-4">
+                                    {mobileFound(group.found)}
+                                </small>
+                            </div>
+                            <span className="w-40 min-w-0 flex-none">
+                                <CategoryPick
+                                    choice={group.choice}
+                                    income={group.income}
+                                    newName={group.fromCategory ? group.name : null}
+                                    onPick={(choice) =>
+                                        store.change({ categories: { ...draft.categories, [group.key]: choice } })
+                                    }
+                                />
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+            <StepFooter
+                actions={
+                    <>
+                        <Button
+                            className="text-muted-foreground hover:text-app-ink max-sm:min-h-11"
+                            onClick={onBack}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
                         >
-                            <Tabs.List aria-label={resolve.all.value}>
-                                {tabs.map((tab) => (
-                                    <Tabs.Trigger key={tab.value} value={tab.value}>
-                                        {tab.label}
-                                        <Tabs.Badge className="dash-figure text-muted-foreground bg-transparent! px-0">
-                                            {tab.count}
-                                        </Tabs.Badge>
-                                    </Tabs.Trigger>
-                                ))}
-                            </Tabs.List>
-                        </Tabs>
-                    </Frame.Header>
-                    <Frame.Panel className="flex flex-1 flex-col">
-                        {unread ? (
-                            <Banner
-                                title={resolve.unreadPages({
-                                    pages:
-                                        unread.hidden > 0
-                                            ? resolve.unreadPagesMore({ count: unread.hidden, pages: unread.shown })
-                                                  .value
-                                            : unread.shown,
-                                })}
-                                tone="warn"
-                            >
-                                {resolve.unreadPagesWhy}
-                            </Banner>
-                        ) : null}
-                        {failed ? (
-                            <Banner
-                                action={
-                                    <Button
-                                        onClick={failed.reason === "aiOff" ? onTurnOnAi : onRetryAi}
-                                        size="sm"
-                                        variant="outline"
-                                    >
-                                        {failed.reason === "aiOff" ? resolve.turnOnAi : copy.tryAgain}
-                                    </Button>
-                                }
-                                title={resolve.unavailable}
-                                tone="warn"
-                            >
-                                {resolve.unavailableWhy[failed.reason === "timeout" ? "providerError" : failed.reason]}{" "}
-                                {resolve.stillHere}
-                            </Banner>
-                        ) : null}
-                        <Table className="max-sm:block" containerClassName="overflow-x-auto">
-                            <Table.Header className="max-sm:sr-only">
-                                <Table.Row className="border-b-0">
-                                    <Table.Head className={`${HEAD} md:w-[383px]`}>{columns.inYourFile}</Table.Head>
-                                    <Table.Head align="end" className={`${HEAD} w-16`}>
-                                        {columns.rows}
-                                    </Table.Head>
-                                    <Table.Head className={HEAD}>{columns.category}</Table.Head>
-                                    <Table.Head align="end" className={HEAD}>
-                                        {columns.foundBy}
-                                    </Table.Head>
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body className="max-sm:block">
-                                {visible.slice(0, shown).map((group, index) => (
-                                    <Table.Row
-                                        className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-y-1 max-sm:px-4 max-sm:py-2 max-sm:*:h-auto! max-sm:*:px-0!"
-                                        key={group.key}
-                                        {...rowProps(index)}
-                                    >
-                                        <Table.Cell
-                                            className={`${ROW} dash-figure text-app-label! wrap-anywhere whitespace-normal sm:max-w-44`}
-                                        >
-                                            {group.label}
-                                        </Table.Cell>
-                                        <Table.Cell
-                                            align="end"
-                                            className={`${ROW} text-muted-foreground text-app-body!`}
-                                        >
-                                            {group.rows}
-                                        </Table.Cell>
-                                        <Table.Cell className={`${ROW} max-sm:col-span-2 sm:min-w-52`}>
-                                            <CategoryPick
-                                                choice={group.choice}
-                                                income={group.income}
-                                                newName={group.fromCategory ? group.name : null}
-                                                onPick={(choice) =>
-                                                    store.change({
-                                                        categories: { ...draft.categories, [group.key]: choice },
-                                                    })
-                                                }
-                                            />
-                                        </Table.Cell>
-                                        <Table.Cell
-                                            align="end"
-                                            className={`${ROW} text-muted-foreground text-app-body! whitespace-normal max-sm:col-span-2`}
-                                        >
-                                            <FoundBy found={group.found} />
-                                        </Table.Cell>
-                                    </Table.Row>
-                                ))}
-                            </Table.Body>
-                        </Table>
-                    </Frame.Panel>
-                    <Frame.Footer className="text-app-label! flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-muted-foreground">
-                            {resolve.showing({ shown: Math.min(shown, visible.length), total: model.groups.length })}
-                        </span>
-                        <span className="flex gap-2">
-                            {shown < visible.length ? (
-                                <Button onClick={more} size="sm" variant="outline">
+                            {copy.back}
+                        </Button>
+                        <Button onClick={review} type="button" variant="default">
+                            {copy.continue}
+                        </Button>
+                    </>
+                }
+                meta={
+                    <>
+                        {picks > 0
+                            ? resolve.canBeLeft({ count: String(picks) })
+                            : resolve.matchedSummary({ matched: String(matched), total: String(model.groups.length) })}
+                        {shown < visible.length ? (
+                            <span className="ms-3 inline-flex">
+                                <Button
+                                    className="text-muted-foreground hover:text-app-ink -ms-2 h-auto! p-0!"
+                                    onClick={more}
+                                    size="sm"
+                                    type="button"
+                                    variant="ghost"
+                                >
                                     {resolve.showMore}
                                 </Button>
-                            ) : null}
-                            {picks > 0 ? (
-                                <Button
-                                    onClick={() => store.change({ leftForLater: true, step: "review" })}
-                                    size="sm"
-                                    variant="outline"
-                                >
-                                    {resolve.leaveForLater({ count: picks })}
-                                </Button>
-                            ) : null}
-                        </span>
-                    </Frame.Footer>
-                </Frame>
-                <div className="flex flex-col gap-4">
-                    <Preparing ai={ai} draft={draft} model={model} />
-                    {model.accounts.length > 0 ? <FileAccounts draft={draft} model={model} store={store} /> : null}
-                    {failed ? <OtherReasons reason={failed.reason} /> : null}
-                </div>
-            </div>
-        </ImportPage>
+                            </span>
+                        ) : null}
+                    </>
+                }
+            />
+        </FileShell>
     );
 }

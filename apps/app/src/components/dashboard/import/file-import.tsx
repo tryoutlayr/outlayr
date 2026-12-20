@@ -160,6 +160,13 @@ function Wizard({
                 ai={ai.status}
                 draft={draft}
                 model={model}
+                onBack={() => {
+                    if (draft.source === "pdf") {
+                        onDifferentFile();
+                        return;
+                    }
+                    store.change({ step: "match" });
+                }}
                 onCancel={onCancel}
                 onRetryAi={ai.retry}
                 onTurnOnAi={allowAi}
@@ -217,11 +224,7 @@ function Wizard({
             failed={failed}
             lost={lost}
             model={model}
-            onBack={() =>
-                store.change({
-                    step: draft.source === "pdf" || draft.targets.includes("account") ? "resolve" : "match",
-                })
-            }
+            onBack={() => store.change({ step: "resolve" })}
             onImport={start}
             onStartOver={onDifferentFile}
             restored={restored}

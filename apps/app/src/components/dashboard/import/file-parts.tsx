@@ -6,18 +6,66 @@ import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { heldBalance } from "@/components/dashboard/accounts/model";
+import { useDateFormat } from "@/components/dashboard/home/format";
 import { useCategoryLook, useShortDay } from "@/components/dashboard/rules/parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Pick, useCategoryOptions } from "@/components/dashboard/transactions/entry-form-parts";
 import { AccountTile } from "@/components/ledger/tiles";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
+import { readRows } from "@/lib/import-file";
 import type { CategoryChoice } from "@/lib/import-plan";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { transferAccounts } from "@/lib/transfer-create";
 
+import type { Draft } from "./draft";
 import { Card } from "./parts";
 
 export const NONE = "none";
+
+const HAS_EXTENSION = /\.[^./\\]+$/;
+
+/** The file name a person sees, with the extension its source implies. */
+export function draftName(draft: Pick<Draft, "name" | "source">) {
+    let extension = "";
+    if (draft.source === "csv") {
+        extension = ".csv";
+    } else if (draft.source === "pdf") {
+        extension = ".pdf";
+    }
+    return extension !== "" && !HAS_EXTENSION.test(draft.name) ? `${draft.name}${extension}` : draft.name;
+}
+
+/** The draft rail's second line: the date span when the file reads as dates, then the row count. */
+export function DraftMeta({ draft }: { draft: Draft }) {
+    const { ledger } = useDashboard();
+    const date = useDateFormat();
+    const { flow, match, resolve } = useIntlayer("dashboard-import");
+    const count = draft.rows.length;
+    const rows = resolve.rowsCount({ count });
+    if (draft.dateFormat === null) {
+        return (
+            <>
+                {match.dateOrderPending} · {rows}
+            </>
+        );
+    }
+    const parsed = readRows({ header: draft.header, rows: draft.rows, width: draft.header.length }, draft.targets, {
+        dateFormat: draft.dateFormat,
+        offsetAt: ledger.offsetAt,
+    });
+    const days = parsed.rows.map((row) => isoDay(row.at, ledger.offsetAt(row.at))).toSorted();
+    const [first] = days;
+    const last = days.at(-1);
+    if (first === undefined || last === undefined) {
+        return rows;
+    }
+    const range = first === last ? date.full(first) : flow.dateRange({ first: date.day(first), last: date.full(last) });
+    return (
+        <>
+            {range} · {rows}
+        </>
+    );
+}
 
 interface PickOption {
     icon?: ReactNode;
@@ -33,11 +81,11 @@ export function useEntryDay() {
     return (at: number) => short(isoDay(at, ledger.offsetAt(at)));
 }
 
-export function useAccountOptions() {
+export function useAccountOptions(plain = false) {
     const { ledger } = useDashboard();
     return transferAccounts(ledger.books).map((row) => ({
         currency: row.currency,
-        icon: <AccountTile account={accountLook(row)} size="sm" />,
+        icon: plain ? undefined : <AccountTile account={accountLook(row)} size="sm" />,
         label: row.name,
         value: row.localId,
     }));
@@ -47,6 +95,7 @@ export function AccountPick({
     disabled = false,
     extra = NO_EXTRA,
     onPick,
+    plain = false,
     placeholder,
     value,
     withCode = false,
@@ -54,18 +103,21 @@ export function AccountPick({
     disabled?: boolean;
     extra?: readonly PickOption[];
     onPick: (value: string) => void;
+    /** Account names alone, without the tile, as the wizard's rail shows them. */
+    plain?: boolean;
     placeholder?: string;
     value: string | null;
     /** Names the currency after the account, for the line where the destination is chosen. */
     withCode?: boolean;
 }) {
-    const options = useAccountOptions();
+    const options = useAccountOptions(plain);
     const named = options.map((option) => ({
         ...option,
         label: withCode ? `${option.label} · ${option.currency}` : option.label,
     }));
     return (
         <Pick
+            className={plain ? "text-app-ink" : undefined}
             disabled={disabled}
             onPick={onPick}
             options={[...named, ...extra]}
@@ -132,6 +184,7 @@ export function CategoryPick({
     income,
     newName,
     onPick,
+    quiet = false,
 }: {
     choice: CategoryChoice;
     disabled?: boolean;
@@ -139,6 +192,8 @@ export function CategoryPick({
     /** What a new category would be called, offered when no existing one fits. */
     newName: string | null;
     onPick: (choice: CategoryChoice) => void;
+    /** Borderless trigger for the Categories table, where the pick sits in a cell. */
+    quiet?: boolean;
 }) {
     const { flow, resolve } = useIntlayer("dashboard-import");
     const { ledger } = useDashboard();
@@ -166,7 +221,7 @@ export function CategoryPick({
     }
     return (
         <Pick
-            className="h-auto! min-h-7 whitespace-normal! [&_span]:wrap-anywhere [&_span]:whitespace-normal!"
+            className="h-auto! min-h-7 whitespace-normal! max-sm:min-h-11 [&_span]:wrap-anywhere [&_span]:whitespace-normal!"
             disabled={disabled}
             onPick={(next) => {
                 if (next === NONE) {
@@ -181,6 +236,7 @@ export function CategoryPick({
             }}
             options={rows}
             placeholder={resolve.pickCategory.value}
+            quiet={quiet}
             value={value}
         />
     );

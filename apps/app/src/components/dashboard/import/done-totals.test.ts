@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { balanceCheckOf, totalsByCurrency } from "./done-totals";
+import { balanceCheckOf, projectBalance, statementVerdict, totalsByCurrency } from "./done-totals";
 
 const rows = [
     { amount: 10, categoryId: "food", currency: "USD", income: false },
@@ -42,6 +42,57 @@ describe("totalsByCurrency", () => {
             ["food", 0.75],
             [null, 0.25],
         ]);
+    });
+});
+
+describe("projectBalance", () => {
+    const included = [
+        { amount: 450, currency: "USD", income: true },
+        { amount: 48.2, currency: "USD", income: false },
+        { amount: 17.8, currency: "USD", income: false },
+        { amount: 30, currency: "USD", income: false },
+        { amount: 4.5, currency: "USD", income: false },
+        { amount: 22.5, currency: "USD", income: false },
+        { amount: 27, currency: "USD", income: false },
+    ];
+
+    it("adds only the rows handed in, so a skipped row stays out", () => {
+        expect(projectBalance(1453.58, "USD", included)).toEqual({
+            after: 1753.58,
+            before: 1453.58,
+            net: 300,
+        });
+        const withoutSkipped = included.filter((row) => row.amount !== 27);
+        expect(projectBalance(1453.58, "USD", withoutSkipped)?.after).toBe(1780.58);
+    });
+
+    it("counts a duplicate the user imported anyway", () => {
+        const forced = [...included, { amount: 42, currency: "USD", income: false }];
+        expect(projectBalance(1453.58, "USD", forced)).toEqual({
+            after: 1711.58,
+            before: 1453.58,
+            net: 258,
+        });
+    });
+
+    it("leaves the balance unchanged when every row is excluded", () => {
+        expect(projectBalance(1453.58, "USD", [])).toEqual({ after: 1453.58, before: 1453.58, net: 0 });
+    });
+
+    it("refuses to add a row in another currency to the account's balance", () => {
+        expect(
+            projectBalance(1453.58, "USD", [...included, { amount: 100, currency: "VES", income: false }])
+        ).toBeNull();
+        expect(projectBalance(1453.58, "USD", [{ amount: 100, currency: null, income: false }])?.after).toBe(1353.58);
+    });
+});
+
+describe("statementVerdict", () => {
+    it("reads a difference under half a cent as a match and nothing as no statement", () => {
+        expect(statementVerdict(1753.58, null)).toBeNull();
+        expect(statementVerdict(1753.58, { end: 1753.58, start: 1453.58 })).toEqual({ end: 1753.58, off: 0 });
+        expect(statementVerdict(1753.58, { end: 1711.58, start: 1453.58 })).toEqual({ end: 1711.58, off: 42 });
+        expect(statementVerdict(1711.58, { end: 1753.58, start: 1453.58 })?.off).toBe(-42);
     });
 });
 

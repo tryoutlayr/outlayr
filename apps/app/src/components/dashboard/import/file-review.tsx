@@ -1,37 +1,38 @@
-import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
-import RefreshIcon from "@hugeicons/core-free-icons/RefreshIcon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import { Button } from "panelui-web/button";
-import { Kpi } from "panelui-web/kpi";
-import { Table } from "panelui-web/table";
-import { Tabs } from "panelui-web/tabs";
-import { useState } from "react";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import { useEventListener } from "@outlayr/shared/lifecycle";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useContext, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { heldBalance } from "@/components/dashboard/accounts/model";
-import { KpiBand } from "@/components/dashboard/accounts/parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { MerchantTile } from "@/components/ledger/tiles";
-import { Checkbox } from "@/components/ui/checkbox";
-import { FormError } from "@/components/ui/form-error";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
-import { balanceCheckable, net, tidyLabel } from "@/lib/import-file";
-import type { StatementCheck } from "@/lib/import-file";
+import { balanceCheckable } from "@/lib/import-file";
 import type { CategoryChoice } from "@/lib/import-plan";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { viewTransition } from "@/lib/motion";
 
+import { projectBalance, statementVerdict } from "./done-totals";
 import { changeIntoAccount } from "./draft";
 import type { Draft, DraftStore } from "./draft";
-import { AccountPick, CategoryPick, NONE, Pager, useEntryDay } from "./file-parts";
-import { HEAD, netTone, useRecordDay } from "./history";
+import { useFileMeta } from "./file-meta";
+import { AccountPick } from "./file-parts";
+import { useImportSteps } from "./import-steps";
 import type { FileModel, ModelRow } from "./model";
-import { Card, ContextStrip, ImportBar, ImportPage, SOURCE_ICON, StepLine } from "./parts";
+import { ImportBar, ImportOriginContext, ImportPage, SOURCE_ICON } from "./parts";
+import { rememberProjection } from "./projection-cache";
+import { Rail } from "./rail";
+import type { RailBalance, RailFact } from "./rail";
+import { ReviewCategoryPick } from "./review-category";
+import { ReviewTable, SelectAllBox } from "./review-table";
 
 const PAGE = 16;
-const ROW = "h-[52px] px-3 py-0 align-middle text-app-label! first:ps-4 last:pe-4";
 const MATCHED = 0.005;
+const NONE_ACCOUNT = "none";
 
 type Filter = "all" | "duplicates" | "new" | "pick";
 
@@ -86,206 +87,16 @@ const filterOf = (row: ModelRow): Exclude<Filter, "all"> => {
 const filterShown = (filter: Filter, duplicates: number): Filter =>
     filter === "duplicates" && duplicates === 0 ? "all" : filter;
 
-function ReviewFigure({
-    footer,
-    label,
-    tone = "",
-    value,
-}: {
-    footer: ReactNode;
-    label: ReactNode;
-    tone?: string;
-    value: ReactNode;
-}) {
-    return (
-        <Kpi className="app-rise-in gap-0">
-            <Kpi.Header>
-                <Kpi.Title>{label}</Kpi.Title>
-            </Kpi.Header>
-            <Kpi.Value className={`dash-figure mt-1 leading-6 font-semibold ${tone}`}>{value}</Kpi.Value>
-            <Kpi.Footer className="text-muted-foreground text-app-caption! mt-0.5 min-h-5">{footer}</Kpi.Footer>
-        </Kpi>
-    );
-}
-
-/** The balance check as one line in the context strip, or as the warn line on Done. */
-export function BalanceLine({
-    accountId,
-    added,
-    count,
-    missing,
-    statement,
-}: {
-    accountId: string;
-    /** What this import adds; when it is already written the account balance includes it. */
-    added: { net: number; written: boolean };
-    count: number;
-    /** Rows that didn't make it, named in the notice when they explain the gap. */
-    missing: number;
-    statement: StatementCheck;
-}) {
-    const { done, review } = useIntlayer("dashboard-import");
-    const { money } = useDisplayFormat();
-    const { ledger } = useDashboard();
-    const currency = useAccountCurrency()(accountId);
-    const account = openAccounts(ledger.books).find((row) => row.localId === accountId);
-    const balance = heldBalance(ledger, accountId);
-    const after = added.written ? balance : balance + added.net;
-    const off = after - statement.end;
-    const matches = Math.abs(off) < MATCHED;
-    const name = account?.name ?? "";
-    let notice: ReactNode = review.matchesBalance({ account: name });
-    if (matches) {
-        notice = `${money(after, currency)} · ${review.matchesBalance({ account: name })}`;
-    } else if (missing > 0) {
-        notice = done.offByRows({ amount: money(Math.abs(off), currency) });
-    } else {
-        notice = review.offBalance({ account: name, amount: money(Math.abs(off), currency) });
+function verdictOf(
+    projection: ReturnType<typeof projectBalance>,
+    statement: FileModel["statement"],
+    accountId: string | null,
+    balanced: boolean
+) {
+    if (projection === null || statement === null || accountId === null || !balanced) {
+        return null;
     }
-    return (
-        <span className="flex min-w-0 items-center gap-1.5">
-            <Glyph
-                className={`flex-none ${matches ? "text-app-income" : "text-app-warn"}`}
-                icon={matches ? Tick02Icon : AlertCircleIcon}
-                size={15}
-            />
-            <span className={`min-w-0 truncate ${matches ? "text-muted-foreground" : "text-app-warn"}`}>{notice}</span>
-            <span className="sr-only">{count}</span>
-        </span>
-    );
-}
-
-function ReviewCategory({
-    draft,
-    row,
-    store,
-    disabled,
-}: {
-    draft: Draft;
-    row: ModelRow;
-    store: DraftStore;
-    disabled: boolean;
-}) {
-    const { flow, resolve } = useIntlayer("dashboard-import");
-    return (
-        <div className="flex min-w-0 flex-col gap-0.5 py-1">
-            <CategoryPick
-                choice={row.category}
-                disabled={disabled}
-                income={row.income}
-                newName={row.fileCategory === null ? null : tidyLabel(row.fileCategory)}
-                onPick={(choice) =>
-                    store.change({ rowCategories: { ...draft.rowCategories, [String(row.index)]: choice } })
-                }
-            />
-            <span
-                className={`text-app-caption whitespace-normal ${row.found === "none" ? "text-app-warn" : "text-muted-foreground"}`}
-            >
-                {row.found === "none" ? flow.foundNone : resolve.found[row.found]}
-            </span>
-        </div>
-    );
-}
-
-function StatusCell({
-    locked,
-    onInclude,
-    onLeave,
-    row,
-}: {
-    locked: boolean;
-    onInclude: () => void;
-    onLeave: () => void;
-    row: ModelRow;
-}) {
-    const { resolve, review } = useIntlayer("dashboard-import");
-    if (row.duplicate) {
-        let action = null;
-        if (!locked) {
-            action = row.ticked ? (
-                <button
-                    className="text-muted-foreground hover:text-foreground text-app-caption cursor-pointer font-medium hover:underline"
-                    onClick={onLeave}
-                    type="button"
-                >
-                    {resolve.leaveOut}
-                </button>
-            ) : (
-                <button
-                    className="text-primary text-app-caption cursor-pointer font-medium hover:underline"
-                    onClick={onInclude}
-                    type="button"
-                >
-                    {review.importAnyway}
-                </button>
-            );
-        }
-        return (
-            <span className="flex items-center gap-2 whitespace-nowrap">
-                <span className="text-app-warn">{review.duplicate}</span>
-                {action}
-            </span>
-        );
-    }
-    if (row.ticked) {
-        return <span className="whitespace-nowrap">{review.new}</span>;
-    }
-    return (
-        <span className="flex items-center gap-2 whitespace-nowrap">
-            <span className="text-muted-foreground">{review.leftOut}</span>
-            {locked ? null : (
-                <button
-                    className="text-primary text-app-caption cursor-pointer font-medium hover:underline"
-                    onClick={onInclude}
-                    type="button"
-                >
-                    {review.include}
-                </button>
-            )}
-        </span>
-    );
-}
-
-function failedImportCopy({
-    blocked,
-    didntFinish,
-    lost,
-    partlySaved,
-    storageBlocked,
-}: {
-    blocked: boolean;
-    didntFinish: ReactNode;
-    lost: boolean;
-    partlySaved: ReactNode;
-    storageBlocked: ReactNode;
-}): ReactNode {
-    if (blocked) {
-        return storageBlocked;
-    }
-    return lost ? partlySaved : didntFinish;
-}
-
-function SelectAllBox({
-    all,
-    disabled,
-    onSelect,
-    some,
-}: {
-    all: boolean;
-    disabled: boolean;
-    onSelect: (checked: boolean) => void;
-    some: boolean;
-}) {
-    const { review } = useIntlayer("dashboard-import");
-    return (
-        <Checkbox
-            aria-label={review.selectAll.value}
-            checked={all}
-            disabled={disabled}
-            indeterminate={some && !all}
-            onCheckedChange={onSelect}
-        />
-    );
+    return statementVerdict(projection.after, statement);
 }
 
 function netTotals(rows: readonly ModelRow[]) {
@@ -295,56 +106,6 @@ function netTotals(rows: readonly ModelRow[]) {
         totals.set(row.currency, (totals.get(row.currency) ?? 0) + amount);
     }
     return totals;
-}
-
-function ReviewSummary({
-    all,
-    rows,
-    newCount,
-}: {
-    all: readonly ModelRow[];
-    rows: readonly ModelRow[];
-    newCount: number;
-}) {
-    const { columns, done, flow, match, review } = useIntlayer("dashboard-import");
-    const { money } = useDisplayFormat();
-    const importing = rows.length;
-    const excludedDuplicates = all.filter((row) => row.duplicate !== null && !row.ticked).length;
-    const netByCurrency = netTotals(rows);
-    return (
-        <KpiBand>
-            <ReviewFigure
-                footer={match.previewCount({ shown: importing, total: all.length })}
-                label={columns.entries}
-                value={importing.toLocaleString()}
-            />
-            <ReviewFigure
-                footer={
-                    excludedDuplicates > 0 ? done.duplicatesSkipped({ count: excludedDuplicates }) : done.noDuplicates
-                }
-                label={review.duplicates}
-                tone={excludedDuplicates > 0 ? "text-app-warn" : ""}
-                value={excludedDuplicates.toLocaleString()}
-            />
-            <ReviewFigure
-                footer={review.newEntries({ count: newCount })}
-                label={flow.netChange}
-                value={
-                    netByCurrency.size === 0 ? (
-                        "–"
-                    ) : (
-                        <span className="flex flex-col">
-                            {[...netByCurrency].map(([code, total]) => (
-                                <span className={netTone(total)} key={code}>
-                                    {money(total, code, "always")}
-                                </span>
-                            ))}
-                        </span>
-                    )
-                }
-            />
-        </KpiBand>
-    );
 }
 
 function useAccountLabel(model: FileModel, accountId: string | null, hasAccountColumn: boolean) {
@@ -370,6 +131,466 @@ function useAccountLabel(model: FileModel, accountId: string | null, hasAccountC
         }
         return choice?.kind === "skip" ? review.leftOut : value;
     };
+}
+
+function BalanceBlock({
+    account,
+    after,
+    before,
+    net: change,
+}: {
+    account: ReactNode;
+    after: ReactNode;
+    before: ReactNode;
+    net: ReactNode;
+}) {
+    const { rail } = useIntlayer("dashboard-import-app");
+    return (
+        <div className="min-w-0 px-1 pb-4 @min-[56rem]:hidden">
+            <b className="text-app-body block font-medium wrap-anywhere">{account}</b>
+            <div className="mt-2">
+                <div className="border-app-rule text-app-label flex min-h-10 items-center gap-3 border-b">
+                    <span className="text-muted-foreground min-w-0 flex-1">{rail.before}</span>
+                    <span className="dash-figure flex-none whitespace-nowrap">{before}</span>
+                </div>
+                <div className="border-app-rule text-app-label flex min-h-10 items-center gap-3 border-b">
+                    <span className="text-muted-foreground min-w-0 flex-1">{rail.netChange}</span>
+                    <span className="dash-figure flex-none whitespace-nowrap">{change}</span>
+                </div>
+            </div>
+            <div className="border-app-rule mt-3 flex items-baseline justify-between gap-3 border-t border-b pt-3 pb-3">
+                <span className="text-app-label">{rail.afterImport}</span>
+                <code className="dash-figure text-app-heading leading-6 font-medium">{after}</code>
+            </div>
+        </div>
+    );
+}
+
+function NoticeRow({ action, children }: { action?: ReactNode; children: ReactNode }) {
+    return (
+        <div className="border-app-rule text-app-label flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b py-2">
+            <span className="min-w-0 flex-1 wrap-anywhere">{children}</span>
+            {action}
+        </div>
+    );
+}
+
+const TABS_TRIGGER =
+    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-9 flex-1 gap-1.5 rounded-md";
+
+function netToneKind(net: number): "danger" | "default" | "income" {
+    if (net === 0) {
+        return "default";
+    }
+    return net > 0 ? "income" : "danger";
+}
+
+function tabsOf(
+    counts: { all: number; duplicates: number; new: number; pick: number },
+    review: ReturnType<typeof useIntlayer<"dashboard-import">>["review"],
+    reviewCopy: ReturnType<typeof useIntlayer<"dashboard-import-review">>
+) {
+    const tabs: { count: number; label: ReactNode; short: string; value: Filter }[] = [
+        { count: counts.all, label: review.all, short: review.all.value, value: "all" },
+        { count: counts.new, label: review.new, short: review.new.value, value: "new" },
+        { count: counts.pick, label: review.pickCategory, short: reviewCopy.review.pickShort.value, value: "pick" },
+    ];
+    if (counts.duplicates > 0) {
+        tabs.push({
+            count: counts.duplicates,
+            label: review.duplicates,
+            short: review.duplicates.value,
+            value: "duplicates",
+        });
+    }
+    return tabs;
+}
+
+function ReviewToolbar({
+    bulk,
+    editLocked,
+    entering,
+    filter,
+    mixed,
+    money,
+    onApplyCategory,
+    onExitBulk,
+    onFilter,
+    onLeaveOut,
+    pickedCount,
+    selectedNet,
+    shared,
+    tabs,
+}: {
+    bulk: boolean;
+    editLocked: boolean;
+    entering: readonly ModelRow[];
+    filter: Filter;
+    mixed: boolean;
+    money: (amount: number, currency: string, sign?: "always" | "auto") => string;
+    onApplyCategory: (choice: CategoryChoice) => void;
+    onExitBulk: () => void;
+    onFilter: (next: Filter) => void;
+    onLeaveOut: () => void;
+    pickedCount: number;
+    selectedNet: ReadonlyMap<string, number>;
+    shared: CategoryChoice | null;
+    tabs: readonly { count: number; label: ReactNode; short: string; value: Filter }[];
+}) {
+    const copy = useIntlayer("dashboard-import");
+    const reviewCopy = useIntlayer("dashboard-import-review");
+    if (!bulk) {
+        return <ReviewTabs filter={filter} locked={editLocked} onFilter={onFilter} tabs={tabs} />;
+    }
+    const picker = mixed ? (
+        <ReviewCategoryPick
+            choice={null}
+            disabled
+            income={false}
+            newName={null}
+            onPick={() => undefined}
+            placeholder={reviewCopy.review.bulkMixed.value}
+            title={reviewCopy.review.bulkEdit}
+            variant="default"
+        />
+    ) : (
+        <ReviewCategoryPick
+            choice={shared}
+            disabled={editLocked || entering.length === 0}
+            income={entering[0]?.income ?? true}
+            newName={shared?.kind === "new" ? shared.name : null}
+            onPick={onApplyCategory}
+            placeholder={copy.columns.category.value}
+            title={reviewCopy.review.bulkEdit}
+            variant="default"
+        />
+    );
+    return (
+        <div className="app-bulk-in flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 border-b py-2">
+            <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
+                <b className="text-app-body text-app-ink font-medium">{reviewCopy.review.bulkEdit}</b>
+                <span className="text-muted-foreground">{reviewCopy.review.bulkSelected({ count: pickedCount })}</span>
+                {pickedCount > 0 ? (
+                    <span className="dash-figure flex flex-col">
+                        {[...selectedNet].map(([code, total]) => (
+                            <span className={netToneLabel(total)} key={code}>
+                                {money(total, code, "always")}
+                            </span>
+                        ))}
+                    </span>
+                ) : null}
+            </span>
+            <span className="ms-auto flex flex-wrap items-center gap-2">
+                {picker}
+                <Button
+                    className="text-app-ink"
+                    disabled={editLocked}
+                    onClick={onLeaveOut}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                >
+                    {copy.review.skip}
+                </Button>
+                <Button
+                    className="text-app-ink"
+                    disabled={editLocked}
+                    onClick={onExitBulk}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                >
+                    {reviewCopy.review.exitBulk}
+                </Button>
+            </span>
+        </div>
+    );
+}
+
+function IntoPicker({ disabled, draft, store }: { disabled: boolean; draft: Draft; store: DraftStore }) {
+    const copy = useIntlayer("dashboard-import");
+    return (
+        <AccountPick
+            disabled={disabled}
+            extra={[{ label: copy.match.none.value, value: NONE_ACCOUNT }]}
+            onPick={(value) => changeIntoAccount(store, draft, value === NONE_ACCOUNT ? null : value)}
+            placeholder={copy.resolve.pickAccount.value}
+            value={draft.intoAccountId ?? NONE_ACCOUNT}
+            withCode
+        />
+    );
+}
+
+function PhoneListHeader({
+    accountPicker,
+    all,
+    disabled,
+    onSelectAll,
+    some,
+}: {
+    accountPicker?: ReactNode;
+    all: boolean;
+    disabled: boolean;
+    onSelectAll: (checked: boolean) => void;
+    some: boolean;
+}) {
+    const copy = useIntlayer("dashboard-import");
+    return (
+        <div className="border-app-rule flex min-h-11 items-center gap-3 border-b py-1 @min-[56rem]:hidden">
+            <label className="flex min-h-11 items-center gap-3">
+                <SelectAllBox
+                    all={all}
+                    disabled={disabled}
+                    label={copy.review.selectAll.value}
+                    onSelect={onSelectAll}
+                    some={some}
+                />
+                <span className="text-app-body">{copy.review.selectAll}</span>
+            </label>
+            {accountPicker}
+        </div>
+    );
+}
+
+function MetaButtons({
+    bulk,
+    disabled,
+    onBulk,
+    onClear,
+    onSelectAll,
+}: {
+    bulk: boolean;
+    disabled: boolean;
+    onBulk: () => void;
+    onClear: () => void;
+    onSelectAll: () => void;
+}) {
+    const copy = useIntlayer("dashboard-import");
+    const reviewCopy = useIntlayer("dashboard-import-review");
+    if (bulk) {
+        return (
+            <>
+                <Button
+                    className="text-app-ink"
+                    disabled={disabled}
+                    onClick={onSelectAll}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                >
+                    {reviewCopy.review.selectAllNew}
+                </Button>
+                <Button
+                    className="text-app-ink"
+                    disabled={disabled}
+                    onClick={onClear}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                >
+                    {reviewCopy.review.clearSelection}
+                </Button>
+            </>
+        );
+    }
+    return (
+        <>
+            <Button
+                className="text-app-ink"
+                disabled={disabled}
+                onClick={onSelectAll}
+                size="sm"
+                type="button"
+                variant="ghost"
+            >
+                {copy.review.selectAll}
+            </Button>
+            <Button
+                className="text-app-ink"
+                disabled={disabled}
+                onClick={onBulk}
+                size="sm"
+                type="button"
+                variant="ghost"
+            >
+                {reviewCopy.review.bulkEdit}
+            </Button>
+        </>
+    );
+}
+
+function ReviewFooter({
+    backDisabled,
+    failed,
+    importDisabled,
+    label,
+    lost,
+    meta,
+    onBack,
+    onImport,
+    onStartOver,
+    retryDisabled,
+    startOverDisabled,
+}: {
+    backDisabled: boolean;
+    failed: boolean;
+    importDisabled: boolean;
+    label: ReactNode;
+    lost: boolean;
+    meta: ReactNode;
+    onBack: () => void;
+    onImport: () => void;
+    onStartOver: () => void;
+    retryDisabled: boolean;
+    startOverDisabled: boolean;
+}) {
+    const copy = useIntlayer("dashboard-import");
+    if (lost) {
+        return (
+            <div className="flex flex-wrap items-center justify-end gap-2 py-3 [&_button]:max-sm:min-h-11">
+                <Button disabled={startOverDisabled} onClick={onStartOver} size="sm" type="button" variant="outline">
+                    {copy.match.chooseDifferent}
+                </Button>
+                <Button
+                    nativeButton={false}
+                    render={<Link search={{ tab: "history" }} to="/import" />}
+                    size="sm"
+                    variant="outline"
+                >
+                    {copy.tabs.history}
+                </Button>
+            </div>
+        );
+    }
+    if (failed) {
+        return (
+            <div className="flex flex-wrap items-center justify-end gap-2 py-3 [&_button]:max-sm:min-h-11">
+                <Button disabled={retryDisabled} onClick={onImport} type="button" variant="default">
+                    {copy.retry}
+                </Button>
+            </div>
+        );
+    }
+    return (
+        <div className="flex flex-wrap items-center gap-2 py-3">
+            <div className="me-auto hidden items-center gap-1 @min-[56rem]:flex">{meta}</div>
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-2 @min-[56rem]:flex-none [&_button]:max-sm:min-h-11">
+                <Button disabled={backDisabled} onClick={onBack} size="sm" type="button" variant="ghost">
+                    {copy.back}
+                </Button>
+                <Button disabled={importDisabled} onClick={onImport} type="button" variant="default">
+                    {label}
+                </Button>
+            </div>
+        </div>
+    );
+}
+
+function ReviewNotice({
+    blocked,
+    currency,
+    failed,
+    lost,
+    money,
+    nothing,
+    onStartOver,
+    restored,
+    startOverDisabled,
+    verdict,
+}: {
+    blocked: boolean;
+    currency: string;
+    failed: boolean;
+    lost: boolean;
+    money: (amount: number, currency: string, sign?: "always" | "auto") => string;
+    nothing: boolean;
+    onStartOver: () => void;
+    restored: boolean;
+    startOverDisabled: boolean;
+    verdict: { account: string; end: number; off: number } | null;
+}) {
+    const copy = useIntlayer("dashboard-import");
+    const reviewCopy = useIntlayer("dashboard-import-review");
+    if (lost) {
+        return <NoticeRow>{reviewCopy.review.lostBatch}</NoticeRow>;
+    }
+    if (failed) {
+        const text = blocked ? reviewCopy.review.storageBlocked : reviewCopy.review.retryInterrupted;
+        return <NoticeRow>{text}</NoticeRow>;
+    }
+    if (restored) {
+        return (
+            <NoticeRow
+                action={
+                    <Button
+                        className="text-app-ink -me-2 px-2"
+                        disabled={startOverDisabled}
+                        onClick={onStartOver}
+                        size="sm"
+                        type="button"
+                        variant="ghost"
+                    >
+                        {copy.match.chooseDifferent}
+                    </Button>
+                }
+            >
+                {reviewCopy.review.resuming}
+            </NoticeRow>
+        );
+    }
+    if (nothing) {
+        return <NoticeRow>{reviewCopy.review.nothingToImport}</NoticeRow>;
+    }
+    if (verdict === null) {
+        return null;
+    }
+    const endText = money(verdict.end, currency);
+    if (Math.abs(verdict.off) < MATCHED) {
+        return <NoticeRow>{reviewCopy.review.statementMatches({ end: endText })}</NoticeRow>;
+    }
+    const keys = verdict.off > 0 ? reviewCopy.review.statementAbove : reviewCopy.review.statementBelow;
+    return (
+        <NoticeRow>
+            {keys({ account: verdict.account, amount: money(Math.abs(verdict.off), currency), end: endText })}
+        </NoticeRow>
+    );
+}
+
+function ReviewTabs({
+    filter,
+    locked,
+    onFilter,
+    tabs,
+}: {
+    filter: Filter;
+    locked: boolean;
+    onFilter: (next: Filter) => void;
+    tabs: readonly { count: number; label: ReactNode; short: string; value: Filter }[];
+}) {
+    return (
+        <Tabs
+            className="min-w-0"
+            onValueChange={(value) => {
+                const next = tabs.find((tab) => tab.value === value);
+                if (next) {
+                    onFilter(next.value);
+                }
+            }}
+            value={filter}
+        >
+            <TabsList className="bg-app-fill rounded-app-lg w-full p-1 group-data-horizontal/tabs:h-11">
+                {tabs.map((tab) => (
+                    <TabsTrigger className={TABS_TRIGGER} disabled={locked} key={tab.value} value={tab.value}>
+                        <span className="@min-[56rem]:hidden">{tab.short}</span>
+                        <span className="hidden @min-[56rem]:inline">{tab.label}</span>
+                        <span className="dash-figure text-muted-foreground text-app-label font-normal">
+                            {tab.count}
+                        </span>
+                    </TabsTrigger>
+                ))}
+            </TabsList>
+        </Tabs>
+    );
 }
 
 export function ReviewStep({
@@ -404,13 +625,19 @@ export function ReviewStep({
     store: DraftStore;
 }) {
     const copy = useIntlayer("dashboard-import");
-    const { columns, done, flow, review, upload } = copy;
+    const { columns, flow, review, steps, title } = copy;
+    const reviewCopy = useIntlayer("dashboard-import-review");
+    const { rail: railCopy } = useIntlayer("dashboard-import-app");
     const { money } = useDisplayFormat();
-    const day = useEntryDay();
-    const recordDay = useRecordDay();
+    const { ledger } = useDashboard();
+    const navigate = useNavigate();
+    const fromData = useContext(ImportOriginContext);
     const [filter, setFilter] = useState<Filter>("all");
     const [selected, setSelected] = useState<readonly number[]>([]);
     const [page, setPage] = useState(0);
+    const [bulk, setBulk] = useState(false);
+    const [focused, setFocused] = useState<number | null>(null);
+
     const hasAccountColumn = draft.targets.includes("account");
     const accountId = hasAccountColumn ? null : draft.intoAccountId;
     const currency = useAccountCurrency()(accountId);
@@ -421,38 +648,36 @@ export function ReviewStep({
     const rows = importable(model);
     const statementRows = model.rows.filter((row) => row.balance !== null);
     const balanced = balanceCheckable([...rows, ...statementRows], currency);
-    const newCount = rows.filter((row) => row.duplicate === null).length;
-    const duplicateCount = rows.filter((row) => row.duplicate !== null).length;
+    const excludedDuplicates = model.rows.filter((row) => row.duplicate !== null && !row.ticked).length;
     const importing = rows.length;
     const label = importing === 1 ? review.importOne : review.importCount({ count: importing.toLocaleString() });
-    let retryLabel: ReactNode = copy.tryAgain;
-    if (retryCount === 1) {
-        retryLabel = done.retryOne;
-    } else if (retryCount !== null) {
-        retryLabel = done.retryRows({ count: retryCount.toLocaleString() });
-    }
     const state = importState({ failed, importing, lost, retryCount });
-    let buttonLabel: ReactNode = label;
-    if (state.retry) {
-        buttonLabel = retryLabel;
-    } else if (state.empty) {
-        buttonLabel = review.nothingSelected;
-    }
-    const tabs: { count: number; label: ReactNode; value: Filter }[] = [
-        { count: model.rows.length, label: review.all, value: "all" },
-        { count: count("new"), label: review.new, value: "new" },
-        { count: count("pick"), label: review.pickCategory, value: "pick" },
-        ...(count("duplicates") > 0
-            ? [{ count: count("duplicates"), label: review.duplicates, value: "duplicates" as const }]
-            : []),
-    ];
+    const editLocked = failed || lost;
+    const stepsRail = useImportSteps(draft.source, "review");
+    const fileMeta = useFileMeta(model.rows, model.rows.length, {
+        n: stepsRail.findIndex((step) => step.state === "current") + 1,
+        total: stepsRail.length,
+    });
+    const account =
+        accountId === null ? null : (openAccounts(ledger.books).find((row) => row.localId === accountId) ?? null);
+    const held = accountId === null ? null : heldBalance(ledger, accountId);
+    const projection = held === null || accountId === null ? null : projectBalance(held, currency, rows);
+    const verdict = verdictOf(projection, model.statement, accountId, balanced);
+
+    const tabs = tabsOf(
+        { all: model.rows.length, duplicates: count("duplicates"), new: count("new"), pick: count("pick") },
+        review,
+        reviewCopy
+    );
     const pages = Math.max(1, Math.ceil(visible.length / PAGE));
     const current = Math.min(page, pages - 1);
     const shown = visible.slice(current * PAGE, current * PAGE + PAGE);
     const chosen = new Set(selected);
     const picked = model.rows.filter((row) => chosen.has(row.index));
-    const allChosen = visible.length > 0 && visible.every((row) => chosen.has(row.index));
-    const someChosen = visible.some((row) => chosen.has(row.index));
+    const selectable = visible.filter((row) => row.duplicate === null);
+    const includedVisible = selectable.filter((row) => row.ticked);
+    const allIncluded = selectable.length > 0 && includedVisible.length === selectable.length;
+    const someIncluded = includedVisible.length > 0;
     const willImport = new Set(rows.map((row) => row.index));
     const entering = picked.filter((row) => willImport.has(row.index));
     const mixed = new Set(entering.map((row) => row.income)).size > 1;
@@ -460,32 +685,77 @@ export function ReviewStep({
     const shared =
         first && entering.every((row) => JSON.stringify(row.category) === JSON.stringify(first)) ? first : null;
 
+    useEventListener(
+        (listener: (event: KeyboardEvent) => void) => {
+            document.addEventListener("keydown", listener);
+            return () => document.removeEventListener("keydown", listener);
+        },
+        (event) => {
+            if (event.key !== "Escape" || event.defaultPrevented || !bulk || editLocked) {
+                return;
+            }
+            if (
+                event.target instanceof Element &&
+                event.target.closest("[data-slot=combobox-content], [role=dialog], [role=alertdialog]") !== null
+            ) {
+                return;
+            }
+            setBulk(false);
+            setSelected([]);
+            setFocused(null);
+        },
+        [bulk, editLocked]
+    );
+
+    const cancel = () => {
+        store.clear();
+        if (fromData) {
+            void navigate({ to: "/settings/data" });
+            return;
+        }
+        void navigate({ to: "/import", viewTransition: viewTransition("push-left", { back: true }) });
+    };
+
     const tick = (row: ModelRow, on: boolean) => {
         if (row.duplicate) {
-            store.change({
-                forced: on
-                    ? [...new Set([...draft.forced, row.index])]
-                    : draft.forced.filter((index) => index !== row.index),
-            });
             return;
         }
         store.change({
-            unticked: on ? draft.unticked.filter((index) => index !== row.index) : [...draft.unticked, row.index],
+            unticked: on
+                ? draft.unticked.filter((index) => index !== row.index)
+                : [...new Set([...draft.unticked, row.index])],
+        });
+    };
+
+    const force = (row: ModelRow, on: boolean) => {
+        store.change({
+            forced: on
+                ? [...new Set([...draft.forced, row.index])]
+                : draft.forced.filter((index) => index !== row.index),
         });
     };
 
     const select = (row: ModelRow, on: boolean) => {
-        setSelected((indexes) => (on ? [...indexes, row.index] : indexes.filter((index) => index !== row.index)));
+        setSelected((indexes) =>
+            on ? [...new Set([...indexes, row.index])] : indexes.filter((index) => index !== row.index)
+        );
     };
-    const selectAll = (on: boolean) => setSelected(on ? visible.map((row) => row.index) : []);
 
-    const failedCopy = failedImportCopy({
-        blocked,
-        didntFinish: copy.didntFinish,
-        lost,
-        partlySaved: review.partlySaved,
-        storageBlocked: review.storageBlocked,
-    });
+    const selectAll = (on: boolean) => {
+        if (bulk) {
+            setSelected(on ? selectable.map((row) => row.index) : []);
+            return;
+        }
+        const next = new Set(draft.unticked);
+        for (const row of selectable) {
+            if (on) {
+                next.delete(row.index);
+            } else {
+                next.add(row.index);
+            }
+        }
+        store.change({ unticked: [...next] });
+    };
 
     const applyCategory = (choice: CategoryChoice) => {
         store.change({
@@ -497,365 +767,284 @@ export function ReviewStep({
         setSelected([]);
     };
 
-    const pickInto = (value: string) => {
-        changeIntoAccount(store, draft, value === NONE ? null : value);
-    };
-
     const leaveOut = () => {
         const next = new Set(draft.unticked);
         for (const row of picked) {
-            if (row.duplicate) {
-                continue;
+            if (!row.duplicate) {
+                next.add(row.index);
             }
-            next.add(row.index);
         }
         store.change({
-            forced: draft.forced.filter((index) => !picked.some((row) => row.index === index)),
+            forced: draft.forced.filter((index) => !picked.some((row) => row.index === index && row.duplicate)),
             unticked: [...next],
         });
         setSelected([]);
+    };
+
+    const enterBulk = () => {
+        setBulk(true);
+        setSelected([]);
+        setFilter("all");
+        setPage(0);
+        setFocused(null);
+    };
+
+    const exitBulk = () => {
+        setBulk(false);
+        setSelected([]);
+        setFocused(null);
     };
 
     const switchFilter = (next: Filter) => {
         setFilter(next);
         setPage(0);
         setSelected([]);
+        setFocused(null);
     };
 
-    const sum = netTotals(picked);
-    const head =
-        picked.length > 0 ? (
-            <div className="app-bulk-in flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
-                <span className="text-app-label flex items-baseline gap-2">
-                    <b className="font-medium">{flow.selectedCount({ count: String(picked.length) })}</b>
-                    <span className="dash-figure text-muted-foreground flex flex-col">
-                        {[...sum].map(([code, total]) => (
-                            <span className={netTone(total)} key={code}>
-                                {money(total, code, "always")}
-                            </span>
-                        ))}
-                    </span>
-                </span>
-                <span className="ms-auto flex flex-wrap items-center gap-2">
-                    <span className="w-full min-w-0 sm:w-48">
-                        <CategoryPick
-                            choice={shared ?? { kind: "none" }}
-                            disabled={failed || mixed || entering.length === 0}
-                            income={entering[0]?.income ?? true}
-                            newName={shared?.kind === "new" ? shared.name : null}
-                            onPick={applyCategory}
-                        />
-                    </span>
-                    {mixed ? <span className="text-muted-foreground text-app-caption">{review.bulkMixed}</span> : null}
-                    <Button disabled={failed} onClick={leaveOut} size="sm" variant="outline">
-                        {copy.resolve.leaveOut}
-                    </Button>
-                    <Button onClick={() => setSelected([])} size="sm" variant="ghost">
-                        {flow.clear}
-                    </Button>
-                </span>
-            </div>
-        ) : (
-            <Tabs
-                className="min-w-0"
-                onValueChange={(value) => switchFilter(tabs.find((tab) => tab.value === value)?.value ?? "all")}
-                value={effective}
-                variant="underline"
-            >
-                <Tabs.List aria-label={review.all.value}>
-                    {tabs.map((tab) => (
-                        <Tabs.Trigger key={tab.value} value={tab.value}>
-                            {tab.label}
-                            <Tabs.Badge className="dash-figure text-muted-foreground bg-transparent! px-0">
-                                {tab.count}
-                            </Tabs.Badge>
-                        </Tabs.Trigger>
-                    ))}
-                </Tabs.List>
-            </Tabs>
-        );
+    const startImport = () => {
+        if (projection && accountId !== null) {
+            rememberProjection(draft.id, accountId, projection);
+        }
+        onImport();
+    };
+
+    const railSteps = stepsRail;
+    const railBalance: RailBalance | undefined =
+        account && projection
+            ? {
+                  account: account.name,
+                  after: money(projection.after, currency),
+                  before: {
+                      label: railCopy.before,
+                      value: money(projection.before, currency),
+                  },
+                  net: {
+                      label: flow.netChange,
+                      tone: netToneKind(projection.net),
+                      value: money(projection.net, currency, "always"),
+                  },
+              }
+            : undefined;
+    const railFacts: RailFact[] = [
+        {
+            label: reviewCopy.review.included,
+            value: reviewCopy.review.includedCount({
+                included: rows.length.toLocaleString(),
+                total: model.rows.length.toLocaleString(),
+            }),
+        },
+        {
+            label: reviewCopy.review.duplicatesSkipped,
+            value: excludedDuplicates.toLocaleString(),
+        },
+    ];
+    if (draft.source === "pdf") {
+        railFacts.push({ label: reviewCopy.done.readBy, value: copy.history.readByAi });
+    }
+
+    const rail = (
+        <Rail
+            balance={railBalance}
+            facts={railFacts}
+            file={{
+                mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
+                meta: fileMeta.meta,
+                name: fileLabel(draft),
+            }}
+            steps={railSteps}
+            summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
+        />
+    );
+
+    const selectedNet = netTotals(picked);
+    const tabsToolbar = (
+        <ReviewToolbar
+            bulk={bulk}
+            editLocked={editLocked}
+            entering={entering}
+            filter={effective}
+            mixed={mixed}
+            money={money}
+            onApplyCategory={applyCategory}
+            onExitBulk={exitBulk}
+            onFilter={switchFilter}
+            onLeaveOut={leaveOut}
+            pickedCount={picked.length}
+            selectedNet={selectedNet}
+            shared={shared}
+            tabs={tabs}
+        />
+    );
+    const verdictNotice = verdict && account ? { account: account.name, end: verdict.end, off: verdict.off } : null;
+    const meta = (
+        <MetaButtons
+            bulk={bulk}
+            disabled={editLocked || (!bulk && selectable.length === 0)}
+            onBulk={enterBulk}
+            onClear={() => setSelected([])}
+            onSelectAll={() => selectAll(true)}
+        />
+    );
 
     return (
         <ImportPage>
-            <ImportBar step="review">
-                <Button disabled={failed} onClick={onBack} variant="outline">
-                    {copy.back}
-                </Button>
-                {failed ? <FormError>{failedCopy}</FormError> : null}
-                <Button disabled={state.disabled} onClick={onImport}>
-                    {buttonLabel}
-                </Button>
-            </ImportBar>
-            <ContextStrip
-                leading={
-                    <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={16} />
+            <ImportBar
+                back={
+                    <Button
+                        aria-label={copy.back.value}
+                        className="-ms-2 size-11 flex-none"
+                        disabled={failed || lost}
+                        onClick={cancel}
+                        size="icon"
+                        type="button"
+                        variant="ghost"
+                    >
+                        <Glyph icon={ArrowLeft01Icon} size={18} />
+                    </Button>
                 }
-                trailing={
-                    accountId !== null && model.statement && balanced ? (
-                        <BalanceLine
-                            accountId={accountId}
-                            added={{ net: net(rows), written: false }}
-                            count={rows.length}
-                            missing={0}
-                            statement={model.statement}
-                        />
-                    ) : null
+                title={
+                    <>
+                        <span className="hidden @min-[56rem]:inline">{title}</span>
+                        <span className="@min-[56rem]:hidden">{steps.review}</span>
+                    </>
                 }
             >
-                <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                    {hasAccountColumn ? null : (
-                        <span className="flex items-center gap-1.5">
-                            <span className="text-muted-foreground">{columns.into}</span>
-                            <span className="w-52 min-w-0">
-                                <AccountPick
-                                    disabled={failed}
-                                    extra={[{ label: copy.match.none.value, value: NONE }]}
-                                    onPick={pickInto}
-                                    placeholder={copy.resolve.pickAccount.value}
-                                    value={draft.intoAccountId ?? NONE}
-                                    withCode
-                                />
-                            </span>
-                        </span>
-                    )}
-                    <b className="min-w-0 font-medium wrap-break-word">{fileLabel(draft)}</b>
-                    <span className="text-muted-foreground dash-figure">
-                        {review.newEntries({ count: newCount })}
-                        {duplicateCount > 0 ? (
-                            <>
-                                <span aria-hidden>, </span>
-                                {review.duplicateEntries({ count: duplicateCount })}
-                            </>
-                        ) : null}
-                    </span>
-                </span>
-                <StepLine className="block pt-0.5" step="review" />
-            </ContextStrip>
-            {restored ? (
-                <div className="text-app-label app-rise-in flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b py-2">
-                    <Glyph className="flex-none" icon={RefreshIcon} size={16} />
-                    <b className="font-medium">{review.pickingUp}</b>
-                    <span className="text-muted-foreground">{review.keptNote}</span>
-                    <Button
-                        className="ms-auto"
-                        disabled={startOverDisabled}
-                        onClick={onStartOver}
-                        size="sm"
-                        variant="outline"
-                    >
-                        {review.startOver}
-                    </Button>
-                </div>
-            ) : null}
-            <div className="mt-4">
-                <ReviewSummary all={model.rows} rows={rows} newCount={newCount} />
-            </div>
-            <div className="mt-4 flex flex-col gap-4">
-                <Card
-                    className="min-w-0 flex-1"
-                    footer={
-                        <>
-                            <Pager
-                                label={review.showing({ shown: shown.length, total: visible.length })}
-                                onNext={() => setPage(current + 1)}
-                                onPrevious={() => setPage(current - 1)}
-                                page={current}
-                                pages={pages}
-                            />
-                            {draft.source === "pdf" ? (
-                                <span className="text-muted-foreground">{upload.privacyPdf}</span>
-                            ) : null}
-                            {draft.source !== "pdf" && draft.suggestions !== null ? (
-                                <span className="text-muted-foreground">{copy.resolve.privacyLine}</span>
-                            ) : null}
-                        </>
-                    }
-                    head={<div className="flex min-h-10 w-full items-center ps-4">{head}</div>}
+                <Button
+                    className="text-app-ink max-sm:min-h-11"
+                    disabled={failed || lost}
+                    onClick={cancel}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
                 >
-                    <div data-rows-enter>
-                        <Table containerClassName="overflow-x-auto @max-4xl:hidden">
-                            <Table.Header>
-                                <Table.Row className="border-b-0">
-                                    <Table.Head className={`${HEAD} w-10`}>
-                                        <SelectAllBox
-                                            all={allChosen}
-                                            disabled={failed || visible.length === 0}
-                                            onSelect={selectAll}
-                                            some={someChosen}
-                                        />
-                                    </Table.Head>
-                                    <Table.Head className={`${HEAD} w-1/3`}>{columns.merchant}</Table.Head>
-                                    <Table.Head className={`${HEAD} max-md:hidden`}>{review.account}</Table.Head>
-                                    <Table.Head className={HEAD}>{columns.category}</Table.Head>
-                                    <Table.Head className={HEAD}>{columns.date}</Table.Head>
-                                    <Table.Head align="end" className={HEAD}>
-                                        {columns.amount}
-                                    </Table.Head>
-                                    <Table.Head className={`${HEAD} w-0`}>{columns.status}</Table.Head>
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {shown.map((row) => {
-                                    const duplicate = row.duplicate !== null;
-                                    const dim = duplicate && !row.ticked;
-                                    return (
-                                        <Table.Row
-                                            aria-selected={chosen.has(row.index)}
-                                            className={chosen.has(row.index) ? "bg-app-tint/10" : undefined}
-                                            key={row.index}
-                                        >
-                                            <Table.Cell className={ROW}>
-                                                <Checkbox
-                                                    aria-label={row.name}
-                                                    checked={chosen.has(row.index)}
-                                                    disabled={failed}
-                                                    onCheckedChange={(checked) => select(row, checked)}
-                                                />
-                                            </Table.Cell>
-                                            <Table.Cell className={`${ROW} w-1/3 max-w-0 min-w-36`}>
-                                                <span
-                                                    className={`flex min-w-0 items-center gap-2 ${dim ? "text-muted-foreground" : ""}`}
-                                                >
-                                                    <MerchantTile name={row.name} />
-                                                    <span className="min-w-0">
-                                                        <b className="text-app-body block truncate leading-4 font-medium">
-                                                            {row.name}
-                                                        </b>
-                                                        <small
-                                                            aria-hidden={row.label === row.name}
-                                                            className="dash-figure text-muted-foreground text-app-caption block truncate leading-4"
-                                                        >
-                                                            {row.label}
-                                                        </small>
-                                                        {duplicate ? (
-                                                            <small className="text-muted-foreground text-app-caption block truncate leading-4">
-                                                                {flow.alreadyInNote({
-                                                                    when: row.duplicate
-                                                                        ? recordDay.short(row.duplicate.at)
-                                                                        : "",
-                                                                })}
-                                                            </small>
-                                                        ) : null}
-                                                    </span>
-                                                </span>
-                                            </Table.Cell>
-                                            <Table.Cell className={`${ROW} max-md:hidden`}>
-                                                <span className="text-muted-foreground block max-w-40 min-w-20 wrap-anywhere whitespace-normal">
-                                                    {accountLabel(row)}
-                                                </span>
-                                            </Table.Cell>
-                                            <Table.Cell className={`${ROW} w-1/4 min-w-52 ${dim ? "opacity-50" : ""}`}>
-                                                <ReviewCategory
-                                                    draft={draft}
-                                                    row={row}
-                                                    store={store}
-                                                    disabled={dim || failed}
-                                                />
-                                            </Table.Cell>
-                                            <Table.Cell className={`${ROW} text-muted-foreground whitespace-nowrap`}>
-                                                {day(row.at)}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                align="end"
-                                                className={`${ROW} dash-figure text-app-body! whitespace-nowrap ${dim ? "text-muted-foreground/70" : netTone(row.income ? row.amount : -row.amount)}`}
-                                            >
-                                                {money(row.income ? row.amount : -row.amount, row.currency, "always")}
-                                            </Table.Cell>
-                                            <Table.Cell className={`${ROW} w-0`}>
-                                                <StatusCell
-                                                    locked={failed}
-                                                    onInclude={() => tick(row, true)}
-                                                    onLeave={() => tick(row, false)}
-                                                    row={row}
-                                                />
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    );
-                                })}
-                            </Table.Body>
-                        </Table>
-                        <div className="flex min-h-10 items-center gap-2 border-b px-4 @4xl:hidden">
-                            <SelectAllBox
-                                all={allChosen}
-                                disabled={failed || visible.length === 0}
-                                onSelect={selectAll}
-                                some={someChosen}
-                            />
-                            <span className="text-app-label text-muted-foreground">{review.selectAll}</span>
-                        </div>
-                        <ul className="divide-border divide-y @4xl:hidden">
-                            {shown.map((row) => {
-                                const duplicate = row.duplicate !== null;
-                                const dim = duplicate && !row.ticked;
-                                return (
-                                    <li
-                                        className={`flex items-start gap-3 px-4 py-3 ${chosen.has(row.index) ? "bg-app-tint/10" : ""}`}
-                                        key={row.index}
-                                    >
-                                        <Checkbox
-                                            aria-label={row.name}
-                                            checked={chosen.has(row.index)}
-                                            className="mt-0.5"
-                                            disabled={failed}
-                                            onCheckedChange={(checked) => select(row, checked)}
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex min-w-0 items-baseline gap-2">
-                                                <b
-                                                    className={`text-app-body min-w-0 flex-1 font-medium wrap-break-word ${dim ? "text-muted-foreground" : ""}`}
-                                                >
-                                                    {row.name}
-                                                </b>
-                                                <span
-                                                    className={`dash-figure flex-none whitespace-nowrap ${dim ? "text-muted-foreground/70" : netTone(row.income ? row.amount : -row.amount)}`}
-                                                >
-                                                    {money(
-                                                        row.income ? row.amount : -row.amount,
-                                                        row.currency,
-                                                        "always"
-                                                    )}
-                                                </span>
-                                            </div>
-                                            <div className="text-app-label text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-                                                <span className="dash-figure flex-none">{day(row.at)}</span>
-                                                <span aria-hidden>·</span>
-                                                <span className="min-w-0 wrap-break-word">{accountLabel(row)}</span>
-                                                <span className="ms-auto">
-                                                    <StatusCell
-                                                        locked={failed}
-                                                        onInclude={() => tick(row, true)}
-                                                        onLeave={() => tick(row, false)}
-                                                        row={row}
-                                                    />
-                                                </span>
-                                            </div>
-                                            <div className="mt-2 w-full min-w-0">
-                                                <ReviewCategory
-                                                    draft={draft}
-                                                    row={row}
-                                                    store={store}
-                                                    disabled={dim || failed}
-                                                />
-                                            </div>
-                                            {duplicate ? (
-                                                <div className="text-app-caption text-muted-foreground flex items-center gap-2">
-                                                    <span className="wrap-break-word">
-                                                        {flow.alreadyInNote({
-                                                            when: row.duplicate
-                                                                ? recordDay.short(row.duplicate.at)
-                                                                : "",
-                                                        })}
-                                                    </span>
-                                                </div>
-                                            ) : null}
-                                        </div>
-                                    </li>
-                                );
-                            })}
-                        </ul>
+                    {copy.cancel}
+                </Button>
+            </ImportBar>
+            <div className="flex min-w-0 flex-col @min-[56rem]:flex-row @min-[56rem]:items-start @min-[56rem]:gap-6">
+                {rail}
+                <section className="min-w-0 flex-1">
+                    <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
+                        <h2 className="text-app-heading leading-6 font-semibold">{steps.review}</h2>
+                        {hasAccountColumn ? (
+                            <span className="text-app-label text-muted-foreground">{review.account}</span>
+                        ) : (
+                            <span className="flex items-center gap-2">
+                                <span className="text-app-label text-muted-foreground">{columns.into}</span>
+                                <span className="w-52 min-w-0">
+                                    <IntoPicker disabled={editLocked} draft={draft} store={store} />
+                                </span>
+                            </span>
+                        )}
                     </div>
-                </Card>
+                    <ReviewNotice
+                        blocked={blocked}
+                        currency={currency}
+                        failed={failed}
+                        lost={lost}
+                        money={money}
+                        nothing={!bulk && importing === 0 && model.rows.length > 0}
+                        onStartOver={onStartOver}
+                        restored={restored}
+                        startOverDisabled={startOverDisabled}
+                        verdict={verdictNotice}
+                    />
+                    <div className="mt-4">{tabsToolbar}</div>
+                    <div className={bulk ? "mt-1" : "mt-2"}>
+                        {bulk ? null : (
+                            <PhoneListHeader
+                                accountPicker={
+                                    hasAccountColumn ? null : (
+                                        <span className="ms-auto w-44 min-w-0">
+                                            <IntoPicker disabled={editLocked} draft={draft} store={store} />
+                                        </span>
+                                    )
+                                }
+                                all={allIncluded}
+                                disabled={editLocked || selectable.length === 0}
+                                onSelectAll={selectAll}
+                                some={someIncluded}
+                            />
+                        )}
+                        <ReviewTable
+                            accountLabel={accountLabel}
+                            bulk={bulk}
+                            disabled={editLocked}
+                            focused={focused}
+                            hasAccountColumn={hasAccountColumn}
+                            onCategory={(row, choice) =>
+                                store.change({
+                                    rowCategories: { ...draft.rowCategories, [String(row.index)]: choice },
+                                })
+                            }
+                            onFocus={setFocused}
+                            onImportAnyway={(row) => force(row, true)}
+                            onSelect={select}
+                            onSelectAll={selectAll}
+                            onSkipDuplicate={(row) => force(row, false)}
+                            onTick={tick}
+                            rows={shown}
+                            selectable={selectable}
+                            selected={chosen}
+                        />
+                        {pages > 1 ? (
+                            <div className="text-muted-foreground text-app-label flex items-center justify-between gap-2 py-2">
+                                <span>{review.showing({ shown: shown.length, total: visible.length })}</span>
+                                <span className="flex gap-1.5">
+                                    <Button
+                                        aria-label={review.previous.value}
+                                        disabled={current === 0}
+                                        onClick={() => setPage(current - 1)}
+                                        size="sm"
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {review.previous}
+                                    </Button>
+                                    <Button
+                                        aria-label={review.next.value}
+                                        disabled={current >= pages - 1}
+                                        onClick={() => setPage(current + 1)}
+                                        size="sm"
+                                        type="button"
+                                        variant="outline"
+                                    >
+                                        {review.next}
+                                    </Button>
+                                </span>
+                            </div>
+                        ) : null}
+                    </div>
+                    {account && projection ? (
+                        <BalanceBlock
+                            account={account.name}
+                            after={money(projection.after, currency)}
+                            before={money(projection.before, currency)}
+                            net={money(projection.net, currency, "always")}
+                        />
+                    ) : null}
+                    <ReviewFooter
+                        backDisabled={editLocked}
+                        failed={failed}
+                        importDisabled={state.disabled || editLocked}
+                        label={label}
+                        lost={lost}
+                        meta={meta}
+                        onBack={onBack}
+                        onImport={startImport}
+                        onStartOver={onStartOver}
+                        retryDisabled={state.disabled}
+                        startOverDisabled={startOverDisabled}
+                    />
+                </section>
             </div>
         </ImportPage>
     );
+}
+
+function netToneLabel(net: number) {
+    if (net === 0) {
+        return "";
+    }
+    return net > 0 ? "text-app-income" : "text-app-danger-text";
 }

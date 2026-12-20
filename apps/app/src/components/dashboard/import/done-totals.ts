@@ -1,4 +1,5 @@
 import { balanceCheckable } from "@/lib/import-file";
+import type { StatementCheck } from "@/lib/import-file";
 
 export interface SavedRow {
     amount: number;
@@ -23,6 +24,49 @@ export interface CurrencyTotals {
     net: number;
     out: number;
     outCount: number;
+}
+
+export interface ProjectionRow {
+    amount: number;
+    currency: string | null;
+    income: boolean;
+}
+
+export interface BalanceProjection {
+    after: number;
+    before: number;
+    net: number;
+}
+
+/**
+ * The balance the account lands on after the rows land. Every included row must be in the account's currency:
+ * adding another currency's amount to this balance would invent a rate.
+ */
+export function projectBalance(
+    balance: number,
+    currency: string,
+    rows: readonly ProjectionRow[]
+): BalanceProjection | null {
+    if (!balanceCheckable(rows, currency)) {
+        return null;
+    }
+    const net = rows.reduce((sum, row) => sum + (row.income ? row.amount : -row.amount), 0);
+    return { after: balance + net, before: balance, net };
+}
+
+export interface StatementVerdict {
+    /** Signed gap between the projected balance and the statement's ending balance. */
+    off: number;
+    end: number;
+}
+
+/** A statement only speaks about one currency; null when it was never supplied. */
+export function statementVerdict(after: number, statement: StatementCheck | null): StatementVerdict | null {
+    if (statement === null) {
+        return null;
+    }
+    const off = after - statement.end;
+    return Math.abs(off) < 0.005 ? { end: statement.end, off: 0 } : { end: statement.end, off };
 }
 
 /**

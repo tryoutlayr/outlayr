@@ -1,142 +1,31 @@
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
+import { parseCsvAmount, parseCsvDate } from "@outlayr/money/csv-read";
+import { isoDay } from "@outlayr/money/ledger-zone";
 import { useNavigate } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
-import { Table } from "panelui-web/table";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { Empty } from "@/components/dashboard/home/empty";
+import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { MerchantTile } from "@/components/ledger/tiles";
-import { Pick } from "@/components/ui/pick";
-import { columnValues, FIELDS, missingNeeds, readRows, retargeted, tidyLabel } from "@/lib/import-file";
-import type { CsvFile, Target } from "@/lib/import-file";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { columnValues, decimalOf, FIELDS, ledgerInstant, missingNeeds, retargeted } from "@/lib/import-file";
+import type { CsvFile, DateRead, Target } from "@/lib/import-file";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { transferAccounts } from "@/lib/transfer-create";
+import { cn } from "@/lib/utils";
 
 import { changeIntoAccount } from "./draft";
 import type { Draft, DraftStore } from "./draft";
 import { datesOf, knownFormat } from "./file-flow";
-import { DestinationCard, useEntryDay } from "./file-parts";
-import { fileLabel } from "./file-review";
-import { HEAD } from "./history";
-import { Card, ContextStrip, ImportBar, ImportPage, SOURCE_ICON, StepLine } from "./parts";
+import { AccountPick, DraftMeta, draftName, NONE, useEntryDay } from "./file-parts";
+import { FileShell, fileSteps, railSteps, StepFooter, StepTitle, useFileStepLabels } from "./file-shell";
+import { SOURCE_ICON } from "./parts";
 
-const ROW = "h-[52px] px-3 py-0 align-middle text-app-label! first:ps-4 last:pe-4";
-const PREVIEW_ROWS = 3;
-const SAMPLE = 3;
-type Order = "dayFirst" | "monthFirst";
-
-function OrderPick({
-    chosen,
-    onPick,
-    options,
-}: {
-    chosen: string | null;
-    onPick: (format: string) => void;
-    options: { dayFirst: string; monthFirst: string };
-}) {
-    const { match } = useIntlayer("dashboard-import");
-    return (
-        <fieldset
-            aria-label={match.whichFirst.value}
-            className="bg-card rounded-app-sm m-0 inline-flex min-w-0 gap-0.5 border p-0.5"
-        >
-            {(["monthFirst", "dayFirst"] as const).map((order: Order) => {
-                const on = chosen === options[order];
-                return (
-                    <button
-                        aria-pressed={on}
-                        className={`rounded-app-xs text-app-caption h-6 px-2 font-medium transition-colors ${on ? "bg-app-fill text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
-                        key={order}
-                        onClick={() => onPick(options[order])}
-                        type="button"
-                    >
-                        {match[order]}
-                    </button>
-                );
-            })}
-        </fieldset>
-    );
-}
-
-function Preview({ draft, file, format }: { draft: Draft; file: CsvFile; format: string | null }) {
-    const { columns, match, resolve } = useIntlayer("dashboard-import");
-    const { ledger } = useDashboard();
-    const { money } = useDisplayFormat();
-    const day = useEntryDay();
-    const ready = format !== null && missingNeeds(draft.targets).length === 0;
-    const rows = ready ? readRows(file, draft.targets, { dateFormat: format, offsetAt: ledger.offsetAt }).rows : [];
-    return (
-        <Card
-            action={
-                ready ? (
-                    <span className="text-muted-foreground text-app-label">
-                        {match.previewCount({ shown: Math.min(PREVIEW_ROWS, rows.length), total: file.rows.length })}
-                    </span>
-                ) : null
-            }
-            title={match.preview}
-        >
-            {ready ? (
-                <div data-rows-enter>
-                    <Table className="max-sm:block" density="compact" containerClassName="overflow-x-auto">
-                        <Table.Header className="max-sm:sr-only">
-                            <Table.Row className="border-b-0">
-                                <Table.Head className={HEAD}>{columns.date}</Table.Head>
-                                <Table.Head className={HEAD}>{columns.merchant}</Table.Head>
-                                <Table.Head className={HEAD}>{columns.category}</Table.Head>
-                                <Table.Head align="end" className={HEAD}>
-                                    {columns.amount}
-                                </Table.Head>
-                            </Table.Row>
-                        </Table.Header>
-                        <Table.Body className="max-sm:block">
-                            {rows.slice(0, PREVIEW_ROWS).map((row) => (
-                                <Table.Row
-                                    key={row.index}
-                                    className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-1 max-sm:px-4 max-sm:py-3 max-sm:*:h-auto! max-sm:*:px-0!"
-                                >
-                                    <Table.Cell
-                                        className={`${ROW} dash-figure max-sm:text-muted-foreground max-sm:col-start-1 max-sm:row-start-3`}
-                                    >
-                                        {day(row.at)}
-                                    </Table.Cell>
-                                    <Table.Cell className={`${ROW} max-sm:col-start-1 max-sm:row-start-1`}>
-                                        <span className="flex min-w-0 items-center gap-2 font-medium">
-                                            <MerchantTile name={tidyLabel(row.label)} />
-                                            <span className="min-w-0 wrap-anywhere whitespace-normal">
-                                                {tidyLabel(row.label)}
-                                            </span>
-                                        </span>
-                                    </Table.Cell>
-                                    <Table.Cell
-                                        className={`${ROW} text-muted-foreground wrap-anywhere whitespace-normal max-sm:col-span-2 max-sm:row-start-2 sm:max-w-48`}
-                                    >
-                                        {row.category ?? resolve.noCategory}
-                                    </Table.Cell>
-                                    <Table.Cell
-                                        align="end"
-                                        className={`${ROW} dash-figure text-app-body! whitespace-nowrap max-sm:col-start-2 max-sm:row-start-1 ${row.income ? "text-app-income" : "text-app-spend"}`}
-                                    >
-                                        {money(
-                                            row.income ? row.amount : -row.amount,
-                                            row.currency ?? ledger.currency,
-                                            "always"
-                                        )}
-                                    </Table.Cell>
-                                </Table.Row>
-                            ))}
-                        </Table.Body>
-                    </Table>
-                </div>
-            ) : (
-                <Empty body={match.noPreviewHint} kind="panel" title={match.noPreview} />
-            )}
-        </Card>
-    );
-}
+const ROW_LIMIT = 150;
+const AMOUNT_FIELDS: readonly Target[] = ["amount", "amountIn", "amountOut", "balance"];
 
 function useFieldOptions() {
     const { match } = useIntlayer("dashboard-import");
@@ -144,6 +33,161 @@ function useFieldOptions() {
 }
 
 const isTarget = (value: string): value is Target => value === "skip" || FIELDS.some((field) => field === value);
+
+function orderOf(dates: DateRead | null, format: string | null) {
+    if (dates?.kind === "ambiguous") {
+        return "ambiguous";
+    }
+    if (format === null) {
+        return "none";
+    }
+    if (format.startsWith("dd")) {
+        return "dayFirst";
+    }
+    if (format.startsWith("MM")) {
+        return "monthFirst";
+    }
+    return "other";
+}
+
+function signedTone(value: number) {
+    if (value < 0) {
+        return "text-app-danger-text";
+    }
+    if (value > 0) {
+        return "text-app-income";
+    }
+    return "";
+}
+
+function dayRange(first: string, last: string) {
+    if (first === last) {
+        return first;
+    }
+    const [firstHead] = first.split(" ");
+    const parts = last.split(" ");
+    if (firstHead !== undefined && firstHead === parts[0] && parts.length > 1) {
+        return `${first} to ${parts.slice(1).join(" ")}`;
+    }
+    return `${first} to ${last}`;
+}
+
+function exampleRange({
+    dateColumn,
+    date,
+    file,
+    format,
+    ledger,
+}: {
+    dateColumn: number;
+    date: ReturnType<typeof useDateFormat>;
+    file: CsvFile;
+    format: string;
+    ledger: Ledger;
+}) {
+    const values = columnValues(file, dateColumn, file.rows.length)
+        .map((value) => value.trim())
+        .filter((value) => value !== "");
+    const days = values
+        .map((value) => {
+            const parsed = parseCsvDate(value, format);
+            if (parsed === null) {
+                return null;
+            }
+            const at = ledgerInstant(parsed, ledger.offsetAt);
+            return isoDay(at, ledger.offsetAt(at));
+        })
+        .filter((value): value is string => value !== null)
+        .toSorted();
+    const [first] = days;
+    const last = days.at(-1);
+    return first === undefined || last === undefined ? null : dayRange(date.day(first), date.day(last));
+}
+
+function FieldSelect({
+    items,
+    label,
+    onPick,
+    placeholder,
+    value,
+}: {
+    items: readonly { label: string; value: string }[];
+    label: string;
+    onPick: (target: Target) => void;
+    placeholder: string;
+    value: string | null;
+}) {
+    return (
+        <Select
+            items={items}
+            onValueChange={(next) => {
+                if (next !== null && isTarget(next)) {
+                    onPick(next);
+                }
+            }}
+            value={value}
+        >
+            <SelectTrigger aria-label={label} className="w-full">
+                <SelectValue placeholder={placeholder} />
+            </SelectTrigger>
+            <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--available-width))]">
+                {items.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
+
+function MatchAccount({
+    accountColumn,
+    accounts,
+    header,
+    intoAccount,
+    onPick,
+}: {
+    accountColumn: number;
+    accounts: readonly { localId: string; name: string }[];
+    header: readonly string[];
+    intoAccount: string | null;
+    onPick: (value: string | null) => void;
+}) {
+    const { match } = useIntlayer("dashboard-import");
+    const navigate = useNavigate();
+    if (accountColumn !== -1) {
+        return (
+            <p className="text-app-body text-app-ink leading-5 wrap-anywhere">
+                {match.fromColumn({ column: header[accountColumn] ?? match.field.account.value })}
+            </p>
+        );
+    }
+    if (accounts.length === 0) {
+        return (
+            <div className="flex flex-col items-start gap-1">
+                <b className="text-app-body text-app-ink font-medium">{match.noAccountTitle}</b>
+                <span className="text-muted-foreground text-app-label leading-5">{match.noAccountNote}</span>
+                <button
+                    className="text-app-ink focus-visible:ring-app-tint/30 rounded-app-sm text-app-label mt-1 min-h-9 text-start font-medium outline-none hover:underline focus-visible:ring-2 max-sm:min-h-11"
+                    onClick={() => navigate({ to: "/accounts" })}
+                    type="button"
+                >
+                    {match.createAccount}
+                </button>
+            </div>
+        );
+    }
+    return (
+        <AccountPick
+            extra={[{ label: match.none.value, value: NONE }]}
+            onPick={(value) => onPick(value === NONE ? null : value)}
+            plain
+            placeholder={match.intoAccount.value}
+            value={intoAccount ?? NONE}
+        />
+    );
+}
 
 export function MatchStep({
     draft,
@@ -157,27 +201,33 @@ export function MatchStep({
     store: DraftStore;
 }) {
     const copy = useIntlayer("dashboard-import");
-    const { columns, flow, match, review, upload } = copy;
+    const { columns, flow, match } = copy;
     const { ledger } = useDashboard();
-    const navigate = useNavigate();
+    const { money } = useDisplayFormat();
+    const date = useDateFormat();
+    const day = useEntryDay();
+    const stepLabels = useFileStepLabels();
     const fieldOptions = useFieldOptions();
     const file: CsvFile = { header: draft.header, rows: draft.rows, width: draft.header.length };
-    const needs = missingNeeds(draft.targets);
     const dates = datesOf(file, draft.targets);
     const dateColumn = draft.targets.indexOf("date");
+    const currencyColumn = draft.targets.indexOf("currency");
     const unreadable = dates?.kind === "unreadable";
     const ambiguous = dates?.kind === "ambiguous" ? dates : null;
     const chosen =
         ambiguous !== null && (draft.dateFormat === ambiguous.monthFirst || draft.dateFormat === ambiguous.dayFirst)
             ? draft.dateFormat
             : null;
-    const previewFormat = ambiguous ? (chosen ?? ambiguous.monthFirst) : draft.dateFormat;
+    const previewFormat = ambiguous ? (chosen ?? null) : draft.dateFormat;
+    const needs = missingNeeds(draft.targets);
     const accounts = transferAccounts(ledger.books);
-    const hasAccountColumn = draft.targets.includes("account");
-    const labelColumn = draft.targets.indexOf("merchant");
-    const categoryColumn = draft.targets.indexOf("category");
+    const accountColumn = draft.targets.indexOf("account");
     const required = 3 - needs.length;
-    const ready = needs.length === 0 && !unreadable && dates !== null;
+    const ambiguousUnset = ambiguous !== null && chosen === null;
+    const ready = needs.length === 0 && !unreadable && dates !== null && !ambiguousUnset;
+    const order = fileSteps("csv");
+    const rails = railSteps(order, "match", stepLabels);
+    const intoAccount = draft.intoAccountId ?? null;
 
     const retarget = (column: number, target: Target) => {
         const targets = retargeted(draft.targets, column, target);
@@ -194,268 +244,275 @@ export function MatchStep({
     };
 
     const proceed = () => {
-        const resolveFirst = draft.source === "pdf" || hasAccountColumn;
-        store.change({ step: resolveFirst ? "resolve" : "review" });
+        store.change({ step: "resolve" });
     };
 
-    const status = (target: Target, bad: boolean) => {
-        if (bad) {
-            return <span className="text-app-warn ms-auto whitespace-nowrap">{match.needsChoice}</span>;
+    const orderKind = orderOf(dates, draft.dateFormat);
+    let orderLabel: ReactNode = draft.dateFormat ?? "–";
+    if (orderKind === "ambiguous") {
+        if (chosen === null) {
+            orderLabel = match.needsChoice;
+        } else {
+            orderLabel = chosen === ambiguous?.dayFirst ? match.dayFirst : match.monthFirst;
         }
-        if (target === "skip") {
-            return <span className="text-muted-foreground ms-auto whitespace-nowrap">{flow.skipped}</span>;
+    } else if (orderKind === "dayFirst") {
+        orderLabel = match.dayFirst;
+    } else if (orderKind === "monthFirst") {
+        orderLabel = match.monthFirst;
+    }
+
+    const decimal = decimalOf(
+        file,
+        draft.targets.flatMap((target, column) => (AMOUNT_FIELDS.includes(target) ? [column] : []))
+    );
+    const dateText = (raw: string) => {
+        if (unreadable) {
+            return match.unknownDate;
         }
-        if (target === "balance") {
-            return <span className="text-muted-foreground ms-auto whitespace-nowrap">{review.balanceCheck}</span>;
+        if (previewFormat === null) {
+            return raw;
+        }
+        const parsed = parseCsvDate(raw, previewFormat);
+        if (parsed === null) {
+            return raw;
+        }
+        return day(ledgerInstant(parsed, ledger.offsetAt));
+    };
+    const amountText = (raw: string, target: Target, currency: string) => {
+        const value = parseCsvAmount(raw, decimal);
+        if (value === null) {
+            return { className: "", text: raw };
+        }
+        if (target === "amount" || target === "amountIn") {
+            return { className: signedTone(value), text: money(value, currency, "always") };
+        }
+        return {
+            className: target === "balance" ? signedTone(value) : "",
+            text: money(value, currency),
+        };
+    };
+
+    const notice = (() => {
+        if (!needs.length && !unreadable && ambiguous === null) {
+            return null;
+        }
+        let dayFirstExample: string | null = null;
+        let monthFirstExample: string | null = null;
+        if (ambiguous !== null && dateColumn !== -1) {
+            dayFirstExample = exampleRange({
+                date,
+                dateColumn,
+                file,
+                format: ambiguous.dayFirst,
+                ledger,
+            });
+            monthFirstExample = exampleRange({
+                date,
+                dateColumn,
+                file,
+                format: ambiguous.monthFirst,
+                ledger,
+            });
         }
         return (
-            <span className="ms-auto flex items-center gap-1.5 whitespace-nowrap">
-                <Glyph className="text-app-tint" icon={Tick02Icon} size={15} />
-                <span className="text-muted-foreground">{flow.matched}</span>
-            </span>
+            <div className="mb-4 flex min-w-0 flex-col gap-3">
+                {unreadable && dateColumn !== -1 ? (
+                    <p className="text-app-body text-app-ink leading-5 wrap-anywhere">
+                        {match.unreadableNotice({ column: draft.header[dateColumn] ?? "" })}
+                    </p>
+                ) : null}
+                {needs.length > 0 ? (
+                    <p className="text-app-body text-app-ink leading-5 wrap-anywhere">{match.chooseRequired}</p>
+                ) : null}
+                {ambiguous === null ? null : (
+                    <div className="flex min-w-0 flex-col gap-2">
+                        <p className="text-app-body text-app-ink leading-5">{match.whyAskPrompt}</p>
+                        <ToggleGroup
+                            aria-label={match.whichFirst.value}
+                            className="h-10 w-full max-sm:h-11"
+                            onValueChange={(values) => {
+                                const [value] = values;
+                                if (value === ambiguous.dayFirst || value === ambiguous.monthFirst) {
+                                    store.change({ dateFormat: value });
+                                }
+                            }}
+                            value={chosen === null ? [] : [chosen]}
+                            variant="segmented"
+                        >
+                            <ToggleGroupItem className="text-app-label h-full flex-1" value={ambiguous.dayFirst}>
+                                <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2">
+                                    <span>{match.dayFirst}</span>
+                                    {dayFirstExample === null ? null : (
+                                        <span className="text-app-muted text-app-caption font-normal">
+                                            · {dayFirstExample}
+                                        </span>
+                                    )}
+                                </span>
+                            </ToggleGroupItem>
+                            <ToggleGroupItem className="text-app-label h-full flex-1" value={ambiguous.monthFirst}>
+                                <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2">
+                                    <span>{match.monthFirst}</span>
+                                    {monthFirstExample === null ? null : (
+                                        <span className="text-app-muted text-app-caption font-normal">
+                                            · {monthFirstExample}
+                                        </span>
+                                    )}
+                                </span>
+                            </ToggleGroupItem>
+                        </ToggleGroup>
+                    </div>
+                )}
+            </div>
         );
-    };
+    })();
 
-    const rows = draft.header.map((name, column) => {
-        const target = draft.targets[column] ?? "skip";
-        const bad = column === dateColumn && unreadable;
-        return {
-            bad,
-            unordered: column === dateColumn && ambiguous !== null && chosen === null,
-            column,
-            first: columnValues(file, column, SAMPLE).filter(Boolean).join(", "),
-            name,
-            target,
-        };
-    });
-    let orderLabel: ReactNode = draft.dateFormat ?? "–";
-    if (ambiguous !== null && chosen !== null) {
-        orderLabel = chosen === ambiguous.dayFirst ? match.dayFirst : match.monthFirst;
-    }
-    const readBy =
-        draft.source === "pdf"
-            ? upload.readByAi({ seconds: Math.round((draft.readMs ?? 0) / 1000) })
-            : upload.readOnDevice;
+    const shown = draft.rows.slice(0, ROW_LIMIT);
+    const railAccount = (
+        <div className="min-w-0">
+            <h3 className="text-app-label text-app-ink mb-2 font-semibold">{match.intoAccount}</h3>
+            <MatchAccount
+                accountColumn={accountColumn}
+                accounts={accounts}
+                header={draft.header}
+                intoAccount={intoAccount}
+                onPick={(value) => changeIntoAccount(store, draft, value)}
+            />
+        </div>
+    );
 
     return (
-        <ImportPage>
-            <ImportBar step="match" title={match.title}>
-                <Button onClick={onCancel} variant="outline">
-                    {copy.cancel}
-                </Button>
-                <Button disabled={!ready || (ambiguous !== null && chosen === null)} onClick={proceed}>
-                    {copy.continue}
-                </Button>
-            </ImportBar>
-            <ContextStrip
-                leading={
-                    <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={16} />
-                }
-            >
-                <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                    <b className="min-w-0 font-medium wrap-break-word">{fileLabel(draft)}</b>
-                    <span className="text-muted-foreground dash-figure">
-                        {flow.rowsColumns
-                            ? flow.rowsColumns({
-                                  columns: String(draft.header.length),
-                                  rows: draft.rows.length.toLocaleString(),
-                              })
-                            : null}
-                    </span>
+        <FileShell
+            details={railAccount}
+            facts={[
+                {
+                    label: match.requiredFields,
+                    value: match.requiredCount({ count: String(required) }),
+                },
+                { label: match.dateOrder, value: orderLabel },
+            ]}
+            file={{
+                mark: <Glyph className="text-app-ink" icon={SOURCE_ICON[draft.source]} size={26} />,
+                meta: <DraftMeta draft={draft} />,
+                name: draftName(draft),
+            }}
+            onBack={onDifferentFile}
+            onCancel={onCancel}
+            phoneTitle={stepLabels.match}
+            step="match"
+            steps={rails}
+            summary={{
+                meta: flow.stepCount({ n: 2, total: order.length }),
+                name: draftName(draft),
+            }}
+        >
+            <StepTitle>{match.title}</StepTitle>
+            {notice}
+            <div className="mb-3 flex min-w-0 items-center justify-between gap-3 @min-[56rem]:hidden">
+                <h3 className="text-app-title text-app-ink min-w-0 font-semibold">{columns.firstRows}</h3>
+                <span className="text-muted-foreground text-app-label flex-none whitespace-nowrap">
+                    {match.required({ count: String(required) })}
                 </span>
-                <StepLine className="block pt-0.5" step="match" />
-            </ContextStrip>
-            <div className="mt-4 grid min-w-0 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_320px]">
-                <div className="flex min-w-0 flex-col gap-4">
-                    <Card
-                        action={
-                            <span
-                                className={`text-app-label ${needs.length > 0 ? "text-app-warn" : "text-muted-foreground"}`}
-                            >
-                                {match.required({ count: required })}
-                            </span>
-                        }
-                        title={match.title}
-                    >
-                        <div className="max-sm:hidden">
-                            <Table containerClassName="overflow-x-auto">
-                                <Table.Header>
-                                    <Table.Row className="border-b-0">
-                                        <Table.Head className={HEAD}>{columns.inYourFile}</Table.Head>
-                                        <Table.Head className={HEAD}>{columns.firstRows}</Table.Head>
-                                        <Table.Head className={HEAD}>{columns.goesTo}</Table.Head>
-                                        <Table.Head align="end" className={HEAD}>
-                                            {columns.status}
-                                        </Table.Head>
-                                    </Table.Row>
-                                </Table.Header>
-                                <Table.Body>
-                                    {rows.map((row) => (
-                                        <Table.Row key={`${row.name}-${row.column}`}>
-                                            <Table.Cell
-                                                className={`${ROW} text-app-body! max-w-0 align-top ${
-                                                    row.column === dateColumn && ambiguous ? "bg-app-warn/8" : ""
-                                                }`}
-                                            >
-                                                <span
-                                                    className="block font-medium wrap-anywhere whitespace-normal"
-                                                    id={`match-column-${row.column}`}
-                                                >
-                                                    {row.name}
-                                                </span>
-                                                {row.column === labelColumn && categoryColumn === -1 ? (
-                                                    <small className="text-muted-foreground text-app-caption block font-normal">
-                                                        {match.noCategoryColumn({
-                                                            column:
-                                                                draft.header[labelColumn] ?? match.field.merchant.value,
-                                                        })}
-                                                    </small>
-                                                ) : null}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                className={`${ROW} text-muted-foreground dash-figure max-w-0 font-mono wrap-anywhere whitespace-normal ${
-                                                    row.column === dateColumn && ambiguous ? "bg-app-warn/8" : ""
-                                                }`}
-                                            >
-                                                {row.first}
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                className={`${ROW} w-[210px] ${
-                                                    row.column === dateColumn && ambiguous ? "bg-app-warn/8" : ""
-                                                }`}
-                                            >
-                                                <Pick
-                                                    invalid={row.bad}
-                                                    labelledBy={`match-column-${row.column}`}
-                                                    onPick={(next) => isTarget(next) && retarget(row.column, next)}
-                                                    options={fieldOptions}
-                                                    placeholder={match.pickField.value}
-                                                    value={row.target}
-                                                />
-                                            </Table.Cell>
-                                            <Table.Cell
-                                                align="end"
-                                                className={`${ROW} ${row.column === dateColumn && ambiguous ? "bg-app-warn/8" : ""}`}
-                                            >
-                                                {status(row.target, row.bad || row.unordered)}
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    ))}
-                                    {unreadable && dateColumn !== -1 ? (
-                                        <Table.Row className="bg-app-warn/8">
-                                            <Table.Cell
-                                                className="text-app-label text-app-warn px-4 py-2.5"
-                                                colSpan={4}
-                                            >
-                                                {match.unreadableDates({ column: draft.header[dateColumn] ?? "" })}
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    ) : null}
-                                </Table.Body>
-                            </Table>
-                        </div>
-                        <ul className="divide-border divide-y sm:hidden">
-                            {rows.map((row) => (
-                                <li
-                                    className={`flex flex-col gap-2 px-4 py-3 ${row.column === dateColumn && ambiguous ? "bg-app-warn/8" : ""}`}
-                                    key={`${row.name}-${row.column}`}
-                                >
-                                    <div className="flex min-w-0 items-baseline gap-2">
-                                        <b
-                                            className="text-app-body min-w-0 flex-1 font-medium wrap-break-word"
-                                            id={`match-column-phone-${row.column}`}
+            </div>
+            <section
+                className="bg-app-group border-app-rule rounded-app-xl min-w-0 overflow-clip border"
+                data-slot="card"
+            >
+                <div className="w-full overflow-x-auto">
+                    <table className="w-full border-collapse text-start">
+                        <thead>
+                            <tr>
+                                {draft.header.map((header, column) => {
+                                    const target = draft.targets[column] ?? "skip";
+                                    return (
+                                        <th
+                                            className="border-app-rule min-w-[150px] border-b px-3 pt-3 pb-2 text-start align-top font-normal max-sm:min-w-[104px] max-sm:px-2"
+                                            key={column}
                                         >
-                                            {row.name}
-                                        </b>
-                                        {status(row.target, row.bad || row.unordered)}
-                                    </div>
-                                    <span className="text-muted-foreground dash-figure text-app-caption font-mono wrap-anywhere whitespace-normal">
-                                        {row.first}
-                                    </span>
-                                    <Pick
-                                        invalid={row.bad}
-                                        labelledBy={`match-column-phone-${row.column}`}
-                                        onPick={(next) => isTarget(next) && retarget(row.column, next)}
-                                        options={fieldOptions}
-                                        placeholder={match.pickField.value}
-                                        value={row.target}
-                                    />
-                                    {row.column === labelColumn && categoryColumn === -1 ? (
-                                        <small className="text-muted-foreground text-app-caption">
-                                            {match.noCategoryColumn({
-                                                column: draft.header[labelColumn] ?? match.field.merchant.value,
-                                            })}
-                                        </small>
-                                    ) : null}
-                                    {row.column === dateColumn && unreadable ? (
-                                        <span className="text-app-warn text-app-label leading-5">
-                                            {match.unreadableDates({ column: draft.header[dateColumn] ?? "" })}
-                                        </span>
-                                    ) : null}
-                                </li>
-                            ))}
-                        </ul>
-                    </Card>
-                    <Preview draft={draft} file={file} format={previewFormat} />
-                    {accounts.length === 0 && !hasAccountColumn ? (
-                        <p className="text-muted-foreground text-app-label px-1 leading-5">
-                            {match.noAccountNote}{" "}
-                            <button
-                                className="text-primary cursor-pointer font-medium hover:underline"
-                                onClick={() => navigate({ to: "/accounts" })}
-                                type="button"
-                            >
-                                {match.createAccount}
-                            </button>
-                        </p>
-                    ) : null}
-                </div>
-                <div className="flex min-w-0 flex-col gap-4">
-                    {hasAccountColumn ? (
-                        <Card title={match.intoAccount}>
-                            <p className="text-app-label px-4 py-3 wrap-anywhere">
-                                {match.fromColumn({
-                                    column: draft.header[draft.targets.indexOf("account")] ?? match.field.account.value,
+                                            <span className="text-muted-foreground text-app-caption mb-1.5 block leading-4 font-medium wrap-anywhere">
+                                                {header || match.pickField}
+                                            </span>
+                                            <FieldSelect
+                                                items={fieldOptions}
+                                                label={header || match.pickField.value}
+                                                onPick={(next) => retarget(column, next)}
+                                                placeholder={match.pickField.value}
+                                                value={target === "skip" ? null : target}
+                                            />
+                                        </th>
+                                    );
                                 })}
-                            </p>
-                        </Card>
-                    ) : (
-                        <DestinationCard
-                            accountId={draft.intoAccountId}
-                            onPick={(value) => changeIntoAccount(store, draft, value)}
-                        />
-                    )}
-                    <Card title={upload.file}>
-                        <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4">
-                            <span className="text-muted-foreground flex-none">{columns.date}</span>
-                            <span className="dash-figure ms-auto min-w-0 text-end wrap-break-word">{orderLabel}</span>
-                        </div>
-                        <div className="text-app-label flex min-h-9 items-center gap-3 border-b px-4">
-                            <span className="text-muted-foreground flex-none">{columns.rows}</span>
-                            <span className="dash-figure ms-auto">{draft.rows.length.toLocaleString()}</span>
-                        </div>
-                        {ambiguous ? (
-                            <div className="flex flex-col gap-2 border-b px-4 py-3">
-                                <span className="text-app-label leading-5">{match.whyAskText}</span>
-                                <OrderPick
-                                    chosen={chosen}
-                                    onPick={(dateFormat) => store.change({ dateFormat })}
-                                    options={ambiguous}
-                                />
-                                {chosen === null ? (
-                                    <span className="text-muted-foreground text-app-caption">{match.chooseOrder}</span>
-                                ) : null}
-                            </div>
-                        ) : null}
-                        <div className="text-muted-foreground text-app-label flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-                            <span className="min-w-0 wrap-break-word">{readBy}</span>
-                            <Button onClick={onDifferentFile} size="sm" variant="ghost">
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {shown.map((row, rowIndex) => (
+                                <tr className="border-app-rule border-b last:border-b-0" key={rowIndex}>
+                                    {draft.header.map((_, column) => {
+                                        const target = draft.targets[column] ?? "skip";
+                                        const raw = row[column] ?? "";
+                                        let content: ReactNode = raw;
+                                        let tone = "";
+                                        let figure = false;
+                                        if (target === "date" && column === dateColumn) {
+                                            content = dateText(raw);
+                                            figure = true;
+                                        } else if (AMOUNT_FIELDS.includes(target)) {
+                                            const currency =
+                                                (currencyColumn === -1 ? null : row[currencyColumn]?.trim()) ||
+                                                ledger.currency;
+                                            const amount = amountText(raw, target, currency);
+                                            content = amount.text;
+                                            tone = amount.className;
+                                            figure = true;
+                                        }
+                                        return (
+                                            <td
+                                                className={cn(
+                                                    "text-app-label text-app-ink h-[52px] px-3 align-middle wrap-anywhere max-sm:px-2",
+                                                    figure && "dash-figure whitespace-nowrap",
+                                                    tone
+                                                )}
+                                                key={column}
+                                            >
+                                                {content}
+                                            </td>
+                                        );
+                                    })}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <div className="mt-5 min-w-0 @min-[56rem]:hidden">{railAccount}</div>
+            <StepFooter
+                actions={
+                    <>
+                        <span className="hidden @min-[56rem]:inline-flex">
+                            <Button
+                                className="text-muted-foreground hover:text-app-ink"
+                                onClick={onDifferentFile}
+                                size="sm"
+                                type="button"
+                                variant="ghost"
+                            >
                                 {match.chooseDifferent}
                             </Button>
-                        </div>
-                    </Card>
-                </div>
-            </div>
-        </ImportPage>
+                        </span>
+                        <span className="@min-[56rem]:hidden">
+                            <Button onClick={onDifferentFile} size="sm" type="button" variant="ghost">
+                                {copy.back}
+                            </Button>
+                        </span>
+                        <Button disabled={!ready} onClick={proceed} type="button" variant="default">
+                            {copy.continue}
+                        </Button>
+                    </>
+                }
+                meta={flow.rowsColumns({
+                    columns: String(draft.header.length),
+                    rows: draft.rows.length.toLocaleString(),
+                })}
+            />
+        </FileShell>
     );
 }
