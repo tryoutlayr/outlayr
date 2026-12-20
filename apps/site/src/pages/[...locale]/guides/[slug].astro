@@ -12,7 +12,7 @@ import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { PRELOAD_SCREEN } from "@/lib/preload-screen";
 import { screenImages } from "@/lib/screens";
-import { answerTrail, article, branded, faqPage, itemList, ldJson, pageMeta, webPage } from "@/lib/seo";
+import { answerTrail, article, branded, faqPage, itemList, ldJson, metaImage, pageMeta, webPage } from "@/lib/seo";
 
 export const prerender = false;
 
@@ -32,10 +32,12 @@ const plate = screenPlate(slug);
 const screens = guide && plate ? await screenImages(plate, locale, PLATE_SIZES) : null;
 const [compared, cards] = await Promise.all([answerPages("compare", locale), pageLinks(page.related, locale)]);
 const { updated, lastEdited } = page;
+const meta = pageMeta(page.metaTitle ?? branded(page.title), page.description, { kind: "guide", locale });
 ---
 
 <Answer
-    meta={pageMeta(page.metaTitle ?? branded(page.title), page.description, { kind: "guide", locale })}
+    meta={meta}
+    ogType="article"
     scripts={[
         ldJson(
             article(locale, path, {
@@ -43,6 +45,7 @@ const { updated, lastEdited } = page;
                 datePublished: page.date,
                 description: page.description,
                 headline: page.title,
+                image: metaImage(meta),
             })
         ),
         ...(page.faq.length > 0 ? [ldJson(faqPage(page.faq, LANGUAGES[locale].lang))] : []),

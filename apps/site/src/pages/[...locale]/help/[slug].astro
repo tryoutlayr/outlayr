@@ -6,7 +6,7 @@ import Answer from "@/layouts/answer.astro";
 import { fillSnippets, help, pageLinks } from "@/lib/answers";
 import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
-import { answerTrail, article, faqPage, ldJson, pageMeta } from "@/lib/seo";
+import { answerTrail, article, faqPage, ldJson, metaImage, pageMeta } from "@/lib/seo";
 
 export const prerender = false;
 
@@ -19,10 +19,12 @@ if (data instanceof Response) {
 const page = help(await fillSnippets(data, locale));
 const cards = await pageLinks(page.related, locale);
 const path = `/help/${slug}`;
+const meta = pageMeta(page.meta.title, page.meta.description, { kind: "help", locale });
 ---
 
 <Answer
-    meta={pageMeta(page.meta.title, page.meta.description, { kind: "help", locale })}
+    meta={meta}
+    ogType="article"
     scripts={[
         ldJson(
             article(locale, path, {
@@ -30,6 +32,7 @@ const path = `/help/${slug}`;
                 datePublished: page.date,
                 description: page.meta.description,
                 headline: page.title,
+                image: metaImage(meta),
             })
         ),
         ...(page.faq.length > 0 ? [ldJson(faqPage(page.faq, LANGUAGES[locale].lang))] : []),

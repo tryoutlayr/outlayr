@@ -47,6 +47,11 @@ export function imageMeta(url: string, alt: string): MetaTag[] {
     ];
 }
 
+/** The page's own og:image, so its structured data names the same picture. */
+export function metaImage(meta: readonly MetaTag[]): string | undefined {
+    return meta.find((tag) => tag.property === "og:image")?.content;
+}
+
 export function pageMeta(title: string, description: string, card?: Parameters<typeof ogCard>[2]): MetaTag[] {
     const text = [
         { title },
@@ -256,7 +261,8 @@ export function article(
         datePublished,
         description,
         headline,
-    }: { dateModified: Date; datePublished: Date; description: string; headline: string }
+        image,
+    }: { dateModified: Date; datePublished: Date; description: string; headline: string; image?: string }
 ): WithContext<Article> {
     const url = pageUrl(path, locale);
     return {
@@ -268,7 +274,7 @@ export function article(
         datePublished: datePublished.toISOString().slice(0, 10),
         description,
         headline: headline.replace(TRAILING_PERIOD, ""),
-        image: `${SITE_URL}${LANGUAGES[locale].image}`,
+        image: image ?? `${SITE_URL}${LANGUAGES[locale].image}`,
         inLanguage: LANGUAGES[locale].lang,
         isPartOf: { "@id": WEBSITE_ID },
         mainEntityOfPage: { "@id": url, "@type": "WebPage" },

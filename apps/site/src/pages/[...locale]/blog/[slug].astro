@@ -8,7 +8,7 @@ import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { lastEdited } from "@/lib/last-edited";
 import { postDay, postData, postsIn } from "@/lib/posts";
-import { answerTrail, article, branded, faqPage, ldJson, pageMeta } from "@/lib/seo";
+import { answerTrail, article, branded, faqPage, ldJson, metaImage, pageMeta } from "@/lib/seo";
 
 export const prerender = false;
 
@@ -29,18 +29,17 @@ const post = {
     published: found.published ?? found.date,
 };
 const published = postDay(post.published);
+const meta = pageMeta(branded(post.title), post.description, {
+    day: post.date,
+    kind: "blog",
+    locale,
+    minutes: post.minutes,
+});
 ---
 
 <Base
-    meta={[
-        ...pageMeta(branded(post.title), post.description, {
-            day: post.date,
-            kind: "blog",
-            locale,
-            minutes: post.minutes,
-        }),
-        { content: post.published, property: "article:published_time" },
-    ]}
+    meta={[...meta, { content: post.published, property: "article:published_time" }]}
+    ogType="article"
     scripts={[
         ldJson(
             article(locale, `/blog/${post.slug}`, {
@@ -48,6 +47,7 @@ const published = postDay(post.published);
                 datePublished: published,
                 description: post.description,
                 headline: post.title,
+                image: metaImage(meta),
             })
         ),
         ...(post.faq.length > 0 ? [ldJson(faqPage(post.faq, LANGUAGES[locale].lang))] : []),

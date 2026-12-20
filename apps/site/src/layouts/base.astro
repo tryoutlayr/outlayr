@@ -25,6 +25,8 @@ interface Props {
     found?: boolean;
     links?: HTMLAttributes<"link">[];
     meta?: MetaTag[];
+    /** "article" on guides, blog posts, help articles and comparisons. */
+    ogType?: "article" | "website";
     scripts?: ReturnType<typeof LdJson>[];
 }
 
@@ -32,7 +34,7 @@ const WEBMCP_ORIGIN_TRIAL_TOKEN =
     "AmXsqnUfQanGf2Z3U7kIUNIS15/9h0sdWrJfGJ1okqWUu4XO/D5tck+LGejaRD+S9FRKDutkkQFKZLMHpR5KTgoAAABOeyJvcmlnaW4iOiJodHRwczovL3RyeW91dGxheXIuY29tOjQ0MyIsImZlYXR1cmUiOiJXZWJNQ1AiLCJleHBpcnkiOjE4MDYzNjQ4MDB9";
 const HTML_FILE = /\.html$/u;
 
-const { chrome = true, found = true, links = [], meta = [], scripts = [] } = Astro.props;
+const { chrome = true, found = true, links = [], meta = [], ogType = "website", scripts = [] } = Astro.props;
 const { locale } = useLocale();
 const { hero, meta: home } = useCopy("home");
 // With build.format "file" a prerendered page sees its own file name.
@@ -52,7 +54,7 @@ const all: MetaTag[] = [
     { content: "max-image-preview:large", name: "robots" },
     { content: "#ffffff", name: "theme-color" },
     { content: "Outlayr", property: "og:site_name" },
-    { content: "website", property: "og:type" },
+    { content: ogType, property: "og:type" },
     { content: LANGUAGES[locale].og, property: "og:locale" },
     { content: home.title, property: "og:title" },
     { content: home.description, property: "og:description" },

@@ -6,7 +6,7 @@ import Answer from "@/layouts/answer.astro";
 import { comparison, fillSnippets, pageLinks } from "@/lib/answers";
 import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
-import { FOUNDER_ID, answerTrail, faqPage, ldJson, pageMeta, webPage } from "@/lib/seo";
+import { FOUNDER_ID, answerTrail, faqPage, ldJson, metaImage, pageMeta, webPage } from "@/lib/seo";
 
 export const prerender = false;
 
@@ -19,10 +19,12 @@ if (data instanceof Response) {
 const page = comparison(await fillSnippets(data, locale));
 const cards = await pageLinks(page.related, locale);
 const path = `/compare/${slug}`;
+const meta = pageMeta(page.meta.title, page.meta.description, { kind: "compare", locale });
 ---
 
 <Answer
-    meta={pageMeta(page.meta.title, page.meta.description, { kind: "compare", locale })}
+    meta={meta}
+    ogType="article"
     scripts={[
         ldJson(faqPage(page.faq, LANGUAGES[locale].lang)),
         ldJson(answerTrail(locale, "compare", slug, page.title)),
@@ -31,6 +33,7 @@ const path = `/compare/${slug}`;
                 author: { "@id": FOUNDER_ID },
                 dateModified: page.lastEdited.toISOString().slice(0, 10),
                 description: page.meta.description,
+                image: metaImage(meta),
                 name: page.title,
             })
         ),
