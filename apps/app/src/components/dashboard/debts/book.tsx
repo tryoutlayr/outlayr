@@ -40,7 +40,6 @@ export const TABS: readonly Tab[] = ["open", "owesYou", "youOwe", "settled"];
 
 const GRID = "grid-cols-[15%_minmax(0,1fr)_24%_23%_28px] gap-x-1.5 px-[9px]";
 const PHONE_GRID = "grid-cols-[52px_minmax(0,1fr)_auto_28px] gap-x-2 px-1";
-const LATE_BG = "bg-[color-mix(in_oklab,var(--color-app-ink)_4%,transparent)]";
 const EXIT =
     "data-[leaving=true]:motion-safe:animate-[goal-row-exit_var(--duration-app-dissolve)_var(--ease-app-exit)_both]";
 
@@ -538,7 +537,7 @@ function RowHead({
     balance,
     dateText,
     highlight,
-    lateRing,
+    late,
     lastInGroup,
     menu,
     movementLabel,
@@ -560,7 +559,7 @@ function RowHead({
     balance: ReactNode;
     dateText: string;
     highlight: boolean;
-    lateRing: boolean;
+    late: boolean;
     lastInGroup: boolean;
     menu: ReactNode;
     movementLabel: ReactNode;
@@ -580,16 +579,11 @@ function RowHead({
         "grid items-center",
         phone ? PHONE_GRID : GRID,
         phone ? "min-h-[54px]" : "min-h-[60px]",
-        lastInGroup && "border-b-0",
-        lateRing &&
-            `${LATE_BG} rounded-app-sm after:rounded-app-sm z-10 border-b-transparent after:pointer-events-none after:absolute after:inset-0 after:z-20 after:shadow-[inset_0_0_0_1px_var(--color-app-danger-text)]`
+        lastInGroup && "border-b-0"
     );
-    let payByTone = "dash-figure text-app-label";
-    if (lateRing) {
-        payByTone = cn(payByTone, "text-app-danger-text");
-    }
+    const payByTone = cn("dash-figure text-app-label", late && "text-app-danger-text");
     return (
-        <div className={rowHead} data-late={lateRing || undefined} data-lit={highlight || undefined} data-row-head>
+        <div className={rowHead} data-lit={highlight || undefined} data-row-head>
             <button
                 aria-current={selected ? "true" : undefined}
                 aria-label={ariaLabel}
@@ -659,7 +653,6 @@ function rowView({
     const { currency } = account;
     const inFlow = debt.standing === "owesYou";
     const late = !settled && (item.late || dueBucket(item.day, today) === "late");
-    const isToday = !settled && !late && item.day === today;
     const [movement] = debt.facts.movements;
     let movementLabel: ReactNode = "–";
     if (movement !== undefined) {
@@ -690,7 +683,6 @@ function rowView({
         balance: money(item.left, currency),
         dateText,
         inFlow,
-        isToday,
         late,
         movementLabel,
         nextAmountText: money(nextAmount, currency),
@@ -744,20 +736,12 @@ function BookRow({
         sort,
         today,
     });
-    const highlight = menuOpen || view.isToday || selected;
-    const lateRing = view.late && !highlight;
-    const wrapper = cn(
-        ROW_WRAP,
-        "grid grid-rows-[1fr]",
-        entering && !leaving && "app-row-in",
-        lateRing && "has-[+[data-late=true]]:[&_[data-row-head]]:border-b-transparent",
-        EXIT
-    );
+    const highlight = menuOpen || selected;
+    const wrapper = cn(ROW_WRAP, "grid grid-rows-[1fr]", entering && !leaving && "app-row-in", EXIT);
     return (
         <div
             className={wrapper}
             data-key={item.account.account.id}
-            data-late={lateRing || undefined}
             data-leaving={leaving ? "true" : undefined}
             data-lit={highlight || undefined}
             inert={leaving || undefined}
@@ -769,7 +753,7 @@ function BookRow({
                     balance={<RowBalance amount={view.balance} inFlow={view.inFlow} settled={settled} />}
                     dateText={view.dateText}
                     highlight={highlight}
-                    lateRing={lateRing}
+                    late={view.late}
                     lastInGroup={lastInGroup}
                     menu={<DebtMenu next={askOf(item)} onOpenChange={setMenuOpen} row={debt} />}
                     movementLabel={view.movementLabel}

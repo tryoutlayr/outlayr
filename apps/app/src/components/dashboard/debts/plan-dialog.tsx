@@ -84,6 +84,10 @@ export function PlanDialog({
     // A live plan is an edit and never capped; a new one is checked against the plans of the other accounts.
     const capped = live === null && payoff.full(account.id);
     const late = day <= ledger.today;
+    const presetLabel = (months: number) => {
+        const target = addMonths(ledger.today, months);
+        return target.slice(0, 4) === ledger.today.slice(0, 4) ? date.day(target) : date.full(target);
+    };
     const preset = PLAN_MONTHS.find((months) => addMonths(ledger.today, months) === day) ?? null;
     let label: string = form.payBackBy.value;
     if (row.card) {
@@ -203,11 +207,11 @@ export function PlanDialog({
                 >
                     {PLAN_MONTHS.map((months) => (
                         <ToggleGroupItem
-                            className="text-app-label h-auto min-h-8 min-w-0 px-1 py-1.5 whitespace-nowrap"
+                            className="text-app-label h-auto min-h-8 min-w-0 px-1 py-1.5 whitespace-normal"
                             key={months}
                             value={String(months)}
                         >
-                            {date.day(addMonths(ledger.today, months))}
+                            {presetLabel(months)}
                         </ToggleGroupItem>
                     ))}
                 </ToggleGroup>

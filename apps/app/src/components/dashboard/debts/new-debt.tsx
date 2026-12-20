@@ -400,7 +400,7 @@ function HeroAmount({
     const id = useId();
     const errorId = `${id}-error`;
     return (
-        <div className="flex shrink-0 flex-col items-center justify-center pt-1 pb-1 @min-[32rem]:h-[94px] @min-[32rem]:pb-0">
+        <div className="flex h-[91px] shrink-0 flex-col items-center justify-center pt-1 pb-1 @min-[32rem]:h-[94px] @min-[32rem]:pb-0">
             <InputGroup
                 className={cn(
                     "h-auto w-auto max-w-full justify-center gap-4 rounded-none border-0 bg-transparent p-0 shadow-none",
@@ -829,11 +829,13 @@ function PersonOptionStatus({ row }: { row: DebtRow }) {
 
 function CategorySelect({
     income,
+    invalid,
     onPick,
     onTouched,
     value,
 }: {
     income: boolean;
+    invalid: boolean;
     onPick: (id: string) => void;
     onTouched: () => void;
     value: string | null;
@@ -859,6 +861,7 @@ function CategorySelect({
             value={value}
         >
             <SelectTrigger
+                aria-invalid={invalid || undefined}
                 aria-label={form.category.value}
                 className="border-app-rule text-app-body text-app-ink h-[34px] w-auto gap-1 rounded-[7px] bg-transparent px-2.5 shadow-none focus-visible:ring-2 [&_svg]:size-[14px]"
             >
@@ -1369,7 +1372,13 @@ function CategoryRow({
         <div className="border-app-rule border-t py-2" data-category-trigger>
             <div className="text-app-body flex min-h-[34px] items-center justify-between gap-2.5">
                 <span className="text-app-body text-app-ink">{income ? fields.income : fields.expense}</span>
-                <CategorySelect income={income} onPick={onPick} onTouched={onTouched} value={value} />
+                <CategorySelect
+                    income={income}
+                    invalid={showError}
+                    onPick={onPick}
+                    onTouched={onTouched}
+                    value={value}
+                />
             </div>
             {showError ? (
                 <p className="text-app-danger-text text-app-label mt-1.5" role="alert">
@@ -1695,7 +1704,7 @@ function debtChecks({
         canPreview = true;
     }
     const showAmountError = (state.touched.amount || state.tried) && amountBad;
-    const showCategoryError = (state.touched.category || state.tried) && categoryBad;
+    const showCategoryError = categoryBad && (amount > 0 || state.touched.category || state.tried);
     const showNameError = (state.touched.name || state.tried) && nameBad;
     return {
         amountBad,
@@ -2052,7 +2061,7 @@ function useDebtSubmit({
             problem: null,
             verb: state.verb,
         };
-        void write(made.rows, settles ? settledText(trimmed) : copy.toast.saved({ name: trimmed }).value, settles).then(
+        void write(made.rows, settles ? settledText(trimmed) : copy.toast.saved({ name: trimmed }).value, true).then(
             (saved) => {
                 if (!saved) {
                     reopen({

@@ -316,8 +316,6 @@ export function planLine(ledger: Ledger, row: AccountRow, movements: readonly Mo
             const startDay = dayOf(ledger, goal.dateCreated);
             const targetDay = dayOf(ledger, goal.targetDate);
             const start = goal.startAmount ?? 0;
-            // A start of zero is unknown, not a settled balance: it cannot say how far behind the plan is.
-            const knownStart = (goal.startAmount ?? 0) !== 0;
             const progress = goalProgress(
                 row.balance,
                 0,
@@ -330,20 +328,20 @@ export function planLine(ledger: Ledger, row: AccountRow, movements: readonly Mo
                 },
                 decimals
             );
-            const { standing } = progress;
-            return [
-                {
-                    behind:
-                        knownStart && standing && !standing.onPace && standing.against < 0 ? -standing.against : null,
-                    endedOn: payoffEndedOn(start, startDay, movements, row.currency),
-                    fraction: progress.fraction,
-                    goal,
-                    pace: progress.pace,
-                    reached: progress.reached,
-                    startDay,
-                    targetDay,
-                },
-            ];
+            const line: PlanLine = {
+                behind: null,
+                endedOn: payoffEndedOn(start, startDay, movements, row.currency),
+                fraction: progress.fraction,
+                goal,
+                pace: progress.pace,
+                reached: progress.reached,
+                startDay,
+                targetDay,
+            };
+            if (line.endedOn === null && start !== 0 && !progress.reached) {
+                line.behind = overdueAmount(line, start, progress.remaining, row.currency, ledger.today);
+            }
+            return [line];
         });
     return lines.find((line) => line.endedOn === null) ?? lines[0] ?? null;
 }
@@ -723,6 +721,21 @@ function stepPayment(step: number, left: number, ask: number, finalMonth: boolea
     return amount;
 }
 
+// Savings progress moves daily. A debt falls behind only after a payment on its original schedule is missed.
+function overdueAmount(line: PlanLine, start: number, remaining: number, currency: string, today: string) {
+    if (firstDueDay(line.targetDay, line.startDay) >= today) {
+        return null;
+    }
+    const original = { ...line, pace: planAsk(start, line.startDay, line.targetDay, currency) };
+    const { rows } = scheduleFor(original, Math.abs(start), currency, line.startDay);
+    const due = rows.findLast((payment) => payment.day !== null && payment.day < today);
+    if (!due) {
+        return null;
+    }
+    const unpaid = settle(remaining - due.balance, currency);
+    return unpaid > 0 ? unpaid : null;
+}
+
 /**
  * The dock's payments, built once so its rows, its "left" count, the header's monthly ask and the Pay button
  * all read the same figures. Rows follow consecutive due months: a zero ask never becomes a row, and the last
@@ -733,13 +746,16 @@ export function debtSchedule(row: DueRow, today: string): DebtSchedule | null {
     if (line === null) {
         return null;
     }
-    const { currency } = row.account.account;
+    return scheduleFor(line, row.left, row.account.account.currency, today);
+}
+
+function scheduleFor(line: PlanLine, balance: number, currency: string, today: string): DebtSchedule {
     const decimals = decimalsFor(currency);
+    const remaining = settle(balance, currency);
     const planMonthly = settle(line.pace?.perMonth ?? 0, currency);
-    const monthly = planMonthly > 0 ? planMonthly : settle(row.left, currency);
-    const progress = progressOf(line, row.left, currency);
+    const monthly = planMonthly > 0 ? planMonthly : remaining;
+    const progress = progressOf(line, balance, currency);
     const targetMonth = line.targetDay.slice(0, 7);
-    const remaining = settle(row.left, currency);
     // An expired target asks its whole remainder late, with no due day to walk forward.
     if (line.targetDay < today && remaining > 0) {
         return { monthly, progress, rows: [{ amount: remaining, balance: 0, catchUp: false, day: null }] };

@@ -600,6 +600,50 @@ describe("plan pace", () => {
             }),
         ],
     });
+
+    it.each(["2026-12-20", "2026-12-24", "2026-12-31"])(
+        "does not call a single payment due %s behind on Dec 20",
+        (target) => {
+            const at = Date.parse("2026-12-20T12:00:00Z");
+            const created = Date.parse("2026-12-10T12:00:00Z");
+            const [plan] = books.savingsGoals;
+            if (!plan) {
+                throw new Error("missing plan");
+            }
+            const current = ledgerBooks({
+                ...books,
+                accounts: [
+                    accountRow({
+                        localId: "elena",
+                        kind: "person",
+                        name: "Elena",
+                        initialBalance: -600,
+                        initialBalanceDate: created,
+                    }),
+                ],
+                savingsGoals: [{ ...plan, dateCreated: created, targetDate: Date.parse(`${target}T12:00:00Z`) }],
+            });
+            const ledger = prepareLedger(current, at);
+            const model = debtsModel(ledger, accountRows(ledger, ledgerGlance(current, at)));
+            const [due] = dueRows(ledger, model.youOwe, ledger.today);
+            if (!due) {
+                throw new Error("missing debt");
+            }
+            expect(due.account.line?.behind).toBeNull();
+            expect(debtSchedule(due, ledger.today)?.rows).toStrictEqual([
+                { amount: 600, balance: 0, catchUp: false, day: target },
+            ]);
+        }
+    );
+
+    it("counts only the unpaid portion of a past installment between due dates", () => {
+        const ledger = prepareLedger(books, Date.parse("2026-07-10T12:00:00Z"));
+        const row = { balance: -600, currency: "USD", id: "elena", name: "Elena" } as AccountRow;
+        // The first of fourteen payments fell due June 16. July 16 is still ahead.
+        expect(planLine(ledger, { ...row, balance: -570 }, [])?.behind).toBe(12.86);
+        expect(planLine(ledger, { ...row, balance: -557.14 }, [])?.behind).toBeNull();
+    });
+
     const paceIn = (tz: string) => {
         const before = process.env.TZ;
         process.env.TZ = tz;
