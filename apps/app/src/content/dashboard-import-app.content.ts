@@ -31,363 +31,6 @@ const text = (en: string, de: string, es: string, fr: string, pt: string, overri
 
 const dashboardImportApp = {
     content: {
-        accounts: {
-            asCard: text(
-                "A new card or loan",
-                "Eine neue Karte oder ein neuer Kredit",
-                "Una tarjeta o préstamo nuevo",
-                "Une nouvelle carte ou un prêt",
-                "Um cartão ou empréstimo novo",
-                {
-                    it: "Una nuova carta o un prestito",
-                    nl: "Een nieuwe kaart of lening",
-                    ja: "新しいカードまたはローン",
-                    ko: "새 카드 또는 대출",
-                }
-            ),
-            asNew: text("A new account", "Ein neues Konto", "Una cuenta nueva", "Un nouveau compte", "Uma conta nova", {
-                it: "Un nuovo conto",
-                nl: "Een nieuwe rekening",
-                ja: "新しい口座",
-                ko: "새 계좌",
-            }),
-            already: text(
-                "Already in Outlayr",
-                "Schon in Outlayr",
-                "Ya en Outlayr",
-                "Déjà dans Outlayr",
-                "Já no Outlayr",
-                { it: "Già in Outlayr", nl: "Al in Outlayr", ja: "Outlayrに登録済み", ko: "이미 Outlayr에 있음" }
-            ),
-            balance: text("Balance", "Kontostand", "Saldo", "Solde", "Saldo", {
-                it: "Saldo",
-                nl: "Saldo",
-                ja: "残高",
-                ko: "잔액",
-            }),
-            bring: text("Bring it in as", "Importieren als", "Traer como", "Importer comme", "Trazer como", {
-                it: "Importa come",
-                nl: "Importeren als",
-                ja: "取り込み方",
-                ko: "가져올 방식",
-            }),
-            entries: text("Entries", "Einträge", "Movimientos", "Opérations", "Lançamentos", {
-                "pt-PT": "Registos",
-                it: "Movimenti",
-                nl: "Transacties",
-                ja: "記録",
-                ko: "기록",
-            }),
-            goesTo: text("Goes to", "Geht nach", "Va a", "Va vers", "Vai para", {
-                it: "Va a",
-                nl: "Gaat naar",
-                ja: "振り分け先",
-                ko: "들어갈 곳",
-            }),
-            groupDeleted: text(
-                "Deleted in {app}",
-                "In {app} gelöscht",
-                "Eliminadas en {app}",
-                "Supprimés dans {app}",
-                "Excluídas no {app}",
-                {
-                    "pt-PT": "Eliminadas no {app}",
-                    it: "Eliminati in {app}",
-                    nl: "Verwijderd in {app}",
-                    ja: "{app}で削除済み",
-                    ko: "{app}에서 삭제됨",
-                }
-            ),
-            groupHidden: text(
-                "Hidden in {app}",
-                "In {app} ausgeblendet",
-                "Ocultas en {app}",
-                "Masqués dans {app}",
-                "Ocultas no {app}",
-                {
-                    it: "Nascosti in {app}",
-                    nl: "Verborgen in {app}",
-                    ja: "{app}で非表示",
-                    ko: "{app}에서 숨김",
-                }
-            ),
-            groupOpen: text(
-                "Open in {app}",
-                "In {app} offen",
-                "Abiertas en {app}",
-                "Ouverts dans {app}",
-                "Abertas no {app}",
-                {
-                    it: "Aperti in {app}",
-                    nl: "Open in {app}",
-                    ja: "{app}で表示中",
-                    ko: "{app}에서 표시 중",
-                }
-            ),
-            inMm: text("In {app}", "In {app}", "En {app}", "Dans {app}", "No {app}", {
-                it: "In {app}",
-                nl: "In {app}",
-                ja: "{app}内",
-                ko: "{app} 안",
-            }),
-            into: text("Into {name}", "In {name}", "En {name}", "Vers {name}", "Em {name}", {
-                it: "In {name}",
-                nl: "Naar {name}",
-                ja: "{name}に取り込む",
-                ko: "{name}(으)로",
-            }),
-            join: text(
-                "Or join another account",
-                "Oder mit einem anderen Konto zusammenführen",
-                "O unir a otra cuenta",
-                "Ou fusionner avec un autre compte",
-                "Ou juntar a outra conta",
-                {
-                    it: "Oppure unisci a un altro conto",
-                    nl: "Of voeg samen met een andere rekening",
-                    ja: "または別の口座に統合",
-                    ko: "또는 다른 계좌에 합치기",
-                }
-            ),
-            leave: text("Leave it out", "Weglassen", "Dejarla fuera", "Ne pas l'importer", "Deixar de fora", {
-                it: "Escludilo",
-                nl: "Laat het weg",
-                ja: "除外する",
-                ko: "제외하기",
-            }),
-            left: text("Left out", "Weggelassen", "Fuera", "Exclu", "Fora", {
-                it: "Esclusi",
-                nl: "Weggelaten",
-                ja: "除外",
-                ko: "제외됨",
-            }),
-            newCard: text(
-                "New card or loan",
-                "Neue Karte oder neuer Kredit",
-                "Tarjeta o préstamo nuevo",
-                "Nouvelle carte ou prêt",
-                "Cartão ou empréstimo novo",
-                {
-                    it: "Nuova carta o prestito",
-                    nl: "Nieuwe kaart of lening",
-                    ja: "新しいカードまたはローン",
-                    ko: "새 카드 또는 대출",
-                }
-            ),
-            newAccount: text("New", "Neu", "Nueva", "Nouveau", "Nova", {
-                it: "Nuovo",
-                nl: "Nieuw",
-                ja: "新規",
-                ko: "새 항목",
-            }),
-            noAccount: text("No account", "Kein Konto", "Sin cuenta", "Sans compte", "Sem conta", {
-                it: "Nessun conto",
-                nl: "Geen rekening",
-                ja: "口座なし",
-                ko: "계좌 없음",
-            }),
-            note: text(
-                "Each balance is checked against {app} once the import is done.",
-                "Jeder Kontostand wird mit {app} abgeglichen, sobald der Import fertig ist.",
-                "Cada saldo se compara con {app} cuando termina la importación.",
-                "Chaque solde est comparé à {app} une fois l'import terminé.",
-                "Cada saldo é conferido com {app} quando a importação termina.",
-                {
-                    it: "Ogni saldo viene confrontato con {app} al termine dell'importazione.",
-                    nl: "Elk saldo wordt na de import vergeleken met {app}.",
-                    ja: "インポートが終わると、各残高を{app}と照合します。",
-                    ko: "가져오기가 끝나면 각 잔액을 {app}와 대조해요.",
-                }
-            ),
-            noteTuCaja: text(
-                "Each account lands in the currency you choose.",
-                "Jedes Konto landet in der Währung, die du wählst.",
-                "Cada cuenta entra con la moneda que elijas.",
-                "Chaque compte arrive dans la devise que vous choisissez.",
-                "Cada conta entra na moeda que você escolher.",
-                {
-                    it: "Ogni conto arriva nella valuta che scegli.",
-                    nl: "Elke rekening komt binnen in de valuta die je kiest.",
-                    ja: "各口座は選んだ通貨で取り込まれます。",
-                    ko: "각 계좌는 선택한 통화로 들어와요.",
-                }
-            ),
-            chooseDestination: text(
-                "Choose destination",
-                "Ziel wählen",
-                "Elegir destino",
-                "Choisir la destination",
-                "Escolher destino",
-                {
-                    it: "Scegli destinazione",
-                    nl: "Kies bestemming",
-                    ja: "振り分け先を選ぶ",
-                    ko: "들어갈 곳 선택",
-                }
-            ),
-            currency: {
-                COP: text(
-                    "Colombian pesos",
-                    "Kolumbianische Pesos",
-                    "Pesos colombianos",
-                    "Pesos colombiens",
-                    "Pesos colombianos",
-                    {
-                        it: "Pesos colombiani",
-                        nl: "Colombiaanse pesos",
-                        ja: "コロンビアペソ",
-                        ko: "콜롬비아 페소",
-                    }
-                ),
-                EUR: text("Euros", "Euro", "Euros", "Euros", "Euros", {
-                    it: "Euro",
-                    nl: "Euro",
-                    ja: "ユーロ",
-                    ko: "유로",
-                }),
-                USD: text("Dollars", "Dollar", "Dólares", "Dollars", "Dólares", {
-                    it: "Dollari",
-                    nl: "Dollar",
-                    ja: "ドル",
-                    ko: "달러",
-                }),
-                VES: text("Bolívares", "Bolívares", "Bolívares", "Bolívares", "Bolívares", {
-                    it: "Bolívar",
-                    nl: "Bolívar",
-                    ja: "ボリバル",
-                    ko: "볼리바르",
-                }),
-            },
-            newIn: text("New account in", "Neues Konto in", "Cuenta nueva en", "Nouveau compte en", "Conta nova em", {
-                it: "Nuovo conto in",
-                nl: "Nieuwe rekening in",
-                ja: "新しい口座の通貨",
-                ko: "새 계좌 통화",
-            }),
-            other: text("Other", "Andere Option", "Otra opción", "Autre option", "Outra opção", {
-                it: "Altra opzione",
-                nl: "Andere optie",
-                ja: "その他",
-                ko: "기타",
-            }),
-            orphan: text(
-                "Their accounts were deleted",
-                "Ihre Konten wurden gelöscht",
-                "Sus cuentas fueron eliminadas",
-                "Leurs comptes ont été supprimés",
-                "As contas deles foram excluídas",
-                {
-                    "pt-PT": "As contas deles foram eliminadas",
-                    it: "I loro conti sono stati eliminati",
-                    nl: "Hun rekeningen zijn verwijderd",
-                    ja: "口座が削除されています",
-                    ko: "계좌가 삭제됐어요",
-                }
-            ),
-            title: text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
-                it: "Conti",
-                nl: "Rekeningen",
-                ja: "口座",
-                ko: "계좌",
-            }),
-        },
-        balances: {
-            account: text("Account", "Konto", "Cuenta", "Compte", "Conta", {
-                it: "Conto",
-                nl: "Rekening",
-                ja: "口座",
-                ko: "계좌",
-            }),
-            adds: text(
-                "Entries add up to",
-                "Einträge ergeben",
-                "Los movimientos suman",
-                "Les opérations totalisent",
-                "Os lançamentos somam",
-                {
-                    "pt-PT": "Os registos somam",
-                    it: "I movimenti sommano a",
-                    nl: "Transacties tellen op tot",
-                    ja: "記録の合計",
-                    ko: "기록 합계",
-                }
-            ),
-            match: text("Match", "Stimmt", "Igualar", "Aligner", "Igualar", {
-                it: "Corrisponde",
-                nl: "Klopt",
-                ja: "一致",
-                ko: "일치",
-            }),
-            note: text(
-                "Each balance is checked again once the import is done.",
-                "Jeder Kontostand wird noch einmal geprüft, sobald der Import fertig ist.",
-                "Cada saldo se vuelve a comprobar cuando termina la importación.",
-                "Chaque solde est revérifié une fois l'import terminé.",
-                "Cada saldo é conferido de novo quando a importação termina.",
-                {
-                    it: "Ogni saldo viene ricontrollato al termine dell'importazione.",
-                    nl: "Elk saldo wordt na de import opnieuw gecontroleerd.",
-                    ja: "インポートが終わると、各残高をもう一度確認します。",
-                    ko: "가져오기가 끝나면 각 잔액을 다시 확인해요.",
-                }
-            ),
-            off: text("Off by", "Abweichung", "Diferencia", "Écart", "Diferença", {
-                it: "Differenza",
-                nl: "Verschil",
-                ja: "差",
-                ko: "차이",
-            }),
-            opens: text(
-                "{name} opens at {opening}, so today it shows {shown}.",
-                "{name} beginnt bei {opening}, deshalb zeigt es heute {shown}.",
-                "{name} abre en {opening}, así que hoy muestra {shown}.",
-                "{name} s'ouvre à {opening}, donc il affiche {shown} aujourd'hui.",
-                "{name} abre em {opening}, então hoje mostra {shown}.",
-                {
-                    it: "{name} parte da {opening}, quindi oggi mostra {shown}.",
-                    nl: "{name} begint op {opening}, dus vandaag staat er {shown}.",
-                    ja: "{name}の初期残高は{opening}なので、今日は{shown}と表示されます。",
-                    ko: "{name}의 초기 잔액은 {opening}이라서 오늘은 {shown}(으)로 보여요.",
-                }
-            ),
-            opensZero: text(
-                "{name} opens at zero, so today it shows {shown}.",
-                "{name} beginnt bei null, deshalb zeigt es heute {shown}.",
-                "{name} abre en cero, así que hoy muestra {shown}.",
-                "{name} s'ouvre à zéro, donc il affiche {shown} aujourd'hui.",
-                "{name} abre em zero, então hoje mostra {shown}.",
-                {
-                    it: "{name} parte da zero, quindi oggi mostra {shown}.",
-                    nl: "{name} begint op nul, dus vandaag staat er {shown}.",
-                    ja: "{name}の初期残高は0なので、今日は{shown}と表示されます。",
-                    ko: "{name}의 초기 잔액은 0이라서 오늘은 {shown}(으)로 보여요.",
-                }
-            ),
-            shows: text("{app} shows", "{app} zeigt", "{app} muestra", "{app} affiche", "O {app} mostra", {
-                it: "{app} mostra",
-                nl: "{app} toont",
-                ja: "{app}の表示",
-                ko: "{app} 표시",
-            }),
-            summary: text("{n} accounts", "{n} Konten", "{n} cuentas", "{n} comptes", "{n} contas", {
-                it: "{n} conti",
-                nl: "{n} rekeningen",
-                ja: "{n}件の口座",
-                ko: "계좌 {n}개",
-            }),
-            summaryOff: text("{n} off", "{n} weichen ab", "{n} con diferencia", "{n} avec écart", "{n} com diferença", {
-                it: "{n} con differenze",
-                nl: "{n} wijken af",
-                ja: "{n}件が不一致",
-                ko: "{n}개 불일치",
-            }),
-            title: text("Balances", "Kontostände", "Saldos", "Soldes des comptes", "Saldos", {
-                it: "Saldi",
-                nl: "Saldo's",
-                ja: "残高",
-                ko: "잔액",
-            }),
-        },
         bar: {
             back: text("Back", "Zurück", "Atrás", "Retour", "Voltar", {
                 it: "Indietro",
@@ -401,6 +44,12 @@ const dashboardImportApp = {
                 ja: "キャンセル",
                 ko: "취소",
             }),
+            close: text("Close", "Schließen", "Cerrar", "Fermer", "Fechar", {
+                it: "Chiudi",
+                nl: "Sluiten",
+                ja: "閉じる",
+                ko: "닫기",
+            }),
             done: text("Done", "Fertig", "Listo", "Terminé", "Concluir", {
                 "es-ES": "Hecho",
                 it: "Fatto",
@@ -408,310 +57,107 @@ const dashboardImportApp = {
                 ja: "完了",
                 ko: "완료",
             }),
-            title: text("{app}", "{app}", "{app}", "{app}", "{app}", {
-                it: "{app}",
-                nl: "{app}",
-                ja: "{app}",
-                ko: "{app}",
+            history: text("History", "Verlauf", "Historial", "Historique", "Histórico", {
+                it: "Cronologia",
+                nl: "Geschiedenis",
+                ja: "履歴",
+                ko: "기록",
             }),
         },
-        budgets: {
-            bring: text("Bring", "Importieren", "Traer", "Importer", "Trazer", {
-                it: "Importa",
-                nl: "Meenemen",
-                ja: "取り込む",
-                ko: "가져오기",
+        rail: {
+            summary: text("Summary", "Übersicht", "Resumen", "Résumé", "Resumo", {
+                it: "Riepilogo",
+                nl: "Overzicht",
+                ja: "概要",
+                ko: "요약",
             }),
-            category: text("Category", "Kategorie", "Categoría", "Catégorie", "Categoria", {
-                it: "Categoria",
-                nl: "Categorie",
-                ja: "カテゴリ",
-                ko: "카테고리",
+            fileSummary: text(
+                "File summary",
+                "Dateiübersicht",
+                "Resumen del archivo",
+                "Résumé du fichier",
+                "Resumo do arquivo",
+                { it: "Riepilogo del file", nl: "Bestandsoverzicht", ja: "ファイルの概要", ko: "파일 요약" }
+            ),
+            before: text("Before", "Vorher", "Antes", "Avant", "Antes", {
+                it: "Prima",
+                nl: "Voor",
+                ja: "前",
+                ko: "이전",
             }),
-            from: text("From", "Von", "Desde", "Depuis", "De", { it: "Da", nl: "Van", ja: "元", ko: "출처" }),
-            fromLimits: text(
-                "From {app} limits",
-                "Aus den Limits von {app}",
-                "De los límites de {app}",
-                "Des limites de {app}",
-                "Dos limites do {app}",
-                {
-                    it: "Dai limiti di {app}",
-                    nl: "Uit de limieten van {app}",
-                    ja: "{app}の上限から",
-                    ko: "{app} 한도에서",
-                }
-            ),
-            fromName: text("From {name}", "Von {name}", "Desde {name}", "Depuis {name}", "De {name}", {
-                it: "Da {name}",
-                nl: "Van {name}",
-                ja: "{name}から",
-                ko: "{name}에서",
+            netChange: text("Net change", "Nettoveränderung", "Cambio neto", "Variation nette", "Variação líquida", {
+                it: "Variazione netta",
+                nl: "Nettoverschil",
+                ja: "純増減",
+                ko: "순변동",
             }),
-            hint: text(
-                "They start this month, so what you already spent in it counts.",
-                "Sie beginnen diesen Monat, deshalb zählt, was du darin schon ausgegeben hast.",
-                "Empiezan este mes, así que lo que ya gastaste cuenta.",
-                "Ils démarrent ce mois-ci, donc ce que vous avez déjà dépensé compte.",
-                "Começam neste mês, então o que você já gastou conta.",
-                {
-                    "pt-PT": "Começam neste mês, então o que já gastou conta.",
-                    it: "Partono da questo mese, quindi conta quello che hai già speso.",
-                    nl: "Ze beginnen deze maand, dus wat je er al in uitgaf telt mee.",
-                    ja: "今月から始まるので、今月すでに使った分も含まれます。",
-                    ko: "이번 달부터 시작하므로 이미 쓴 금액도 포함돼요.",
-                }
+            afterImport: text(
+                "After import",
+                "Nach dem Import",
+                "Después de importar",
+                "Après l'import",
+                "Depois da importação",
+                { it: "Dopo l'importazione", nl: "Na het importeren", ja: "インポート後", ko: "가져오기 후" }
             ),
-            limit: text("Limit", "Limit", "Límite", "Limite", "Limite", {
-                it: "Limite",
-                nl: "Limiet",
-                ja: "上限",
-                ko: "한도",
+            stepPath: text(
+                "{step} / {page}",
+                "{step} / {page}",
+                "{step} / {page}",
+                "{step} / {page}",
+                "{step} / {page}",
+                { it: "{step} / {page}", nl: "{step} / {page}", ja: "{step} / {page}", ko: "{step} / {page}" }
+            ),
+            comesOver: text(
+                "Comes over",
+                "Wird übernommen",
+                "Qué se importa",
+                "Ce qui est importé",
+                "O que vem junto",
+                { it: "Cosa viene importato", nl: "Wat meekomt", ja: "取り込まれるもの", ko: "가져오는 항목" }
+            ),
+            imported: text("Imported", "Importiert", "Importado", "Importé", "Importado", {
+                it: "Importato",
+                nl: "Geïmporteerd",
+                ja: "インポート済み",
+                ko: "가져옴",
             }),
-            used: text("Spent", "Ausgegeben", "Gastado", "Dépensé", "Gasto", {
-                it: "Speso",
-                nl: "Uitgegeven",
-                ja: "支出",
-                ko: "지출",
+            undone: text("Undone", "Rückgängig", "Deshecho", "Annulé", "Desfeito", {
+                it: "Annullato",
+                nl: "Ongedaan gemaakt",
+                ja: "取り消し済み",
+                ko: "되돌림",
             }),
-            spent: text(
-                "Spent in {month}",
-                "Ausgegeben im {month}",
-                "Gastado en {month}",
-                "Dépensé en {month}",
-                "Gasto em {month}",
-                { it: "Speso a {month}", nl: "Uitgegeven in {month}", ja: "{month}の支出", ko: "{month} 지출" }
-            ),
-            title: text(
-                "Monthly budgets",
-                "Monatliche Budgets",
-                "Presupuestos mensuales",
-                "Budgets mensuels",
-                "Orçamentos mensais",
-                { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
-            ),
-            total: text(
-                "{n} budgets, {amount} a month",
-                "{n} Budgets, {amount} im Monat",
-                "{n} presupuestos, {amount} al mes",
-                "{n} budgets, {amount} par mois",
-                "{n} orçamentos, {amount} por mês",
-                {
-                    it: "{n} budget, {amount} al mese",
-                    nl: "{n} budgetten, {amount} per maand",
-                    ja: "予算{n}件、月{amount}",
-                    ko: "예산 {n}개, 월 {amount}",
-                }
-            ),
-        },
-        categories: {
-            count: text("{n} of {total}", "{n} von {total}", "{n} de {total}", "{n} sur {total}", "{n} de {total}", {
-                it: "{n} di {total}",
-                nl: "{n} van {total}",
-                ja: "{n}/{total}",
-                ko: "{total}개 중 {n}개",
+            readBy: text("Read by", "Gelesen von", "Leído por", "Lu par", "Lido por", {
+                it: "Letto da",
+                nl: "Gelezen door",
+                ja: "読み取り元",
+                ko: "읽은 곳",
+            }),
+            thisDevice: text("This device", "Dieses Gerät", "Este dispositivo", "Cet appareil", "Este dispositivo", {
+                it: "Questo dispositivo",
+                nl: "Dit apparaat",
+                ja: "この端末",
+                ko: "이 기기",
             }),
             entries: text("Entries", "Einträge", "Movimientos", "Opérations", "Lançamentos", {
-                "pt-PT": "Registos",
                 it: "Movimenti",
                 nl: "Transacties",
                 ja: "記録",
                 ko: "기록",
             }),
-            expenses: text("Expenses", "Ausgaben", "Gastos", "Dépenses", "Despesas", {
-                it: "Spese",
-                nl: "Uitgaven",
-                ja: "支出",
-                ko: "지출",
-            }),
-            goesTo: text("Goes to", "Geht nach", "Va a", "Va vers", "Vai para", {
-                it: "Va a",
-                nl: "Gaat naar",
-                ja: "振り分け先",
-                ko: "들어갈 곳",
-            }),
-            how: text("How", "Wie", "Cómo", "Comment", "Como", { it: "Come", nl: "Hoe", ja: "方法", ko: "방법" }),
-            inParent: text("In {parent}", "In {parent}", "En {parent}", "Dans {parent}", "Em {parent}", {
-                it: "In {parent}",
-                nl: "In {parent}",
-                ja: "{parent}内",
-                ko: "{parent} 안",
-            }),
-            income: text("Income", "Einnahmen", "Ingresos", "Revenus", "Receitas", {
-                it: "Entrate",
-                nl: "Inkomsten",
-                ja: "収入",
-                ko: "수입",
-            }),
-            inMm: text("In {app}", "In {app}", "En {app}", "Dans {app}", "No {app}", {
-                it: "In {app}",
-                nl: "In {app}",
-                ja: "{app}内",
-                ko: "{app} 안",
-            }),
-            left: text("Left out", "Weggelassen", "Fuera", "Exclue", "Fora", {
-                it: "Esclusi",
-                nl: "Weggelaten",
-                ja: "除外",
-                ko: "제외됨",
-            }),
-            leave: text("Leave it out", "Weglassen", "Dejarla fuera", "Ne pas l'importer", "Deixar de fora", {
-                it: "Escludilo",
-                nl: "Laat het weg",
-                ja: "除外する",
-                ko: "제외하기",
-            }),
-            matched: text("Matched", "Zugeordnet", "Emparejada", "Associée", "Associada", {
-                it: "Abbinati",
-                nl: "Gekoppeld",
-                ja: "一致",
-                ko: "일치",
-            }),
-            mine: text("Mine", "Meine", "Las mías", "Les miennes", "As minhas", {
-                it: "Mie",
-                nl: "Mijn",
-                ja: "自分の",
-                ko: "내 것",
-            }),
-            newCategory: text(
-                "New category",
-                "Neue Kategorie",
-                "Categoría nueva",
-                "Nouvelle catégorie",
-                "Categoria nova",
-                { it: "Nuova categoria", nl: "Nieuwe categorie", ja: "新しいカテゴリ", ko: "새 카테고리" }
+            rowsInBackup: text(
+                "Rows in backup",
+                "Zeilen in der Sicherung",
+                "Filas en la copia",
+                "Lignes dans la sauvegarde",
+                "Linhas na cópia",
+                { it: "Righe nel backup", nl: "Rijen in de back-up", ja: "バックアップ内の行", ko: "백업 행" }
             ),
-            newTag: text("New", "Neu", "Nueva", "Nouvelle", "Nova", {
-                it: "Nuovo",
-                nl: "Nieuw",
-                ja: "新規",
-                ko: "새 항목",
-            }),
-            noEntries: text("No entries", "Keine Einträge", "Sin movimientos", "Aucune opération", "Sem lançamentos", {
-                "pt-PT": "Sem registos",
-                it: "Nessun movimento",
-                nl: "Geen transacties",
-                ja: "記録なし",
-                ko: "기록 없음",
-            }),
-            note: text(
-                "Each one is matched to one of Outlayr's by meaning and keeps its name, unless several land on the same one.",
-                "Jede wird nach Bedeutung einer Kategorie von Outlayr zugeordnet und behält ihren Namen, es sei denn, mehrere landen in derselben.",
-                "Cada una se empareja con una de Outlayr por significado y conserva su nombre, salvo que varias caigan en la misma.",
-                "Chacune est associée à une catégorie d'Outlayr selon son sens et garde son nom, sauf si plusieurs tombent sur la même.",
-                "Cada uma é associada a uma do Outlayr pelo significado e mantém o nome, a menos que várias caiam na mesma.",
-                {
-                    it: "Ognuna viene abbinata a una di Outlayr in base al significato e mantiene il suo nome, a meno che più categorie finiscano nella stessa.",
-                    nl: "Elke categorie wordt op betekenis gekoppeld aan een van Outlayr en houdt haar naam, tenzij er meerdere op dezelfde uitkomen.",
-                    ja: "それぞれ意味でOutlayrのカテゴリに対応づけ、名前はそのまま使います。複数が同じカテゴリになる場合は除きます。",
-                    ko: "각 항목은 의미에 따라 Outlayr 카테고리와 연결되고 이름은 그대로 유지돼요. 여러 개가 같은 곳에 연결되면 예외예요.",
-                }
-            ),
-            other: text(
-                "Or another category",
-                "Oder eine andere Kategorie",
-                "O en otra categoría",
-                "Ou une autre catégorie",
-                "Ou em outra categoria",
-                {
-                    it: "Oppure un'altra categoria",
-                    nl: "Of een andere categorie",
-                    ja: "または別のカテゴリ",
-                    ko: "또는 다른 카테고리",
-                }
-            ),
-            outlayrs: text("Outlayr's", "Von Outlayr", "Las de Outlayr", "Celles d'Outlayr", "As do Outlayr", {
-                it: "Di Outlayr",
-                nl: "Van Outlayr",
-                ja: "Outlayr",
-                ko: "Outlayr",
-            }),
-            putIn: text("Put it in", "Ablegen in", "Poner en", "Placer dans", "Colocar em", {
-                it: "Mettila in",
-                nl: "Zet het in",
-                ja: "入れる先",
-                ko: "넣을 곳",
-            }),
-            title: text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                it: "Categorie",
-                nl: "Categorieën",
-                ja: "カテゴリ",
-                ko: "카테고리",
-            }),
-            under: text(
-                "Under {parent}",
-                "Unter {parent}",
-                "Dentro de {parent}",
-                "Sous {parent}",
-                "Dentro de {parent}",
-                { it: "Sotto {parent}", nl: "Onder {parent}", ja: "{parent}の下", ko: "{parent} 아래" }
-            ),
-            use: text(
-                "Use categories",
-                "Kategorien verwenden",
-                "Usar categorías",
-                "Utiliser les catégories",
-                "Usar categorias",
-                { it: "Usa le categorie", nl: "Categorieën gebruiken", ja: "カテゴリを使う", ko: "카테고리 사용" }
-            ),
-        },
-        done: {
             accounts: text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
                 it: "Conti",
                 nl: "Rekeningen",
                 ja: "口座",
                 ko: "계좌",
-            }),
-            account: text("Account", "Konto", "Cuenta", "Compte", "Conta", {
-                it: "Conto",
-                nl: "Rekening",
-                ja: "口座",
-                ko: "계좌",
-            }),
-            adjusted: text(
-                "Opening balance adjusted",
-                "Anfangssaldo angepasst",
-                "Saldo inicial ajustado",
-                "Solde d'ouverture ajusté",
-                "Saldo inicial ajustado",
-                {
-                    it: "Saldo iniziale rettificato",
-                    nl: "Beginsaldo aangepast",
-                    ja: "初期残高を調整済み",
-                    ko: "초기 잔액 조정됨",
-                }
-            ),
-            balancesAll: text(
-                "Balances, all {n} match",
-                "Kontostände, alle {n} stimmen",
-                "Saldos, los {n} coinciden",
-                "Soldes, les {n} concordent",
-                "Saldos, os {n} batem",
-                {
-                    it: "Saldi, tutti e {n} corrispondono",
-                    nl: "Saldo's, alle {n} kloppen",
-                    ja: "残高、{n}件すべて一致",
-                    ko: "잔액, {n}개 모두 일치",
-                }
-            ),
-            balancesSome: text(
-                "Balances, {n} of {total} match",
-                "Kontostände, {n} von {total} stimmen",
-                "Saldos, {n} de {total} coinciden",
-                "Soldes, {n} sur {total} concordent",
-                "Saldos, {n} de {total} batem",
-                {
-                    it: "Saldi, {n} su {total} corrispondono",
-                    nl: "Saldo's, {n} van {total} kloppen",
-                    ja: "残高、{total}件中{n}件が一致",
-                    ko: "잔액, {total}개 중 {n}개 일치",
-                }
-            ),
-            budgets: text("Budgets", "Budgets", "Presupuestos", "Budgets", "Orçamentos", {
-                it: "Budget",
-                nl: "Budgetten",
-                ja: "予算",
-                ko: "예산",
             }),
             categories: text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
                 it: "Categorie",
@@ -719,142 +165,26 @@ const dashboardImportApp = {
                 ja: "カテゴリ",
                 ko: "카테고리",
             }),
-            entries: text("Entries", "Einträge", "Movimientos", "Opérations", "Lançamentos", {
-                "pt-PT": "Registos",
-                it: "Movimenti",
-                nl: "Transacties",
-                ja: "記録",
-                ko: "기록",
+        },
+        steps: {
+            upload: text("Upload", "Hochladen", "Subir", "Importer", "Enviar", {
+                it: "Carica",
+                nl: "Uploaden",
+                ja: "アップロード",
+                ko: "업로드",
             }),
-            inOutlayr: text("In Outlayr", "In Outlayr", "En Outlayr", "Dans Outlayr", "No Outlayr", {
-                it: "In Outlayr",
-                nl: "In Outlayr",
-                ja: "Outlayr内",
-                ko: "Outlayr에 있음",
+            overview: text("Overview", "Übersicht", "Resumen", "Aperçu", "Visão geral", {
+                it: "Panoramica",
+                nl: "Overzicht",
+                ja: "概要",
+                ko: "개요",
             }),
-            matchesMm: text(
-                "Matches {app}",
-                "Stimmt mit {app} überein",
-                "Coincide con {app}",
-                "Concorde avec {app}",
-                "Bate com {app}",
-                {
-                    it: "Corrisponde a {app}",
-                    nl: "Komt overeen met {app}",
-                    ja: "{app}と一致",
-                    ko: "{app}와 일치",
-                }
-            ),
-            movedIn: text(
-                "Moved in, {day}",
-                "Übernommen, {day}",
-                "Importado el {day}",
-                "Importé le {day}",
-                "Importado em {day}",
-                { it: "Importato, {day}", nl: "Overgezet, {day}", ja: "移行済み、{day}", ko: "옮김, {day}" }
-            ),
-            noCheck: text(
-                "{app} kept no balances to check.",
-                "{app} hat keine Kontostände zum Prüfen gespeichert.",
-                "{app} no guardó saldos para comprobar.",
-                "{app} n'a gardé aucun solde à vérifier.",
-                "O {app} não guardou saldos para conferir.",
-                {
-                    it: "{app} non aveva saldi da controllare.",
-                    nl: "{app} had geen saldo's om te controleren.",
-                    ja: "{app}には確認できる残高がありませんでした。",
-                    ko: "확인할 {app} 잔액이 없었어요.",
-                }
-            ),
-            openTransactions: text(
-                "Open transactions",
-                "Einträge öffnen",
-                "Abrir movimientos",
-                "Ouvrir les opérations",
-                "Abrir lançamentos",
-                {
-                    "pt-PT": "Abrir registos",
-                    it: "Apri i movimenti",
-                    nl: "Transacties openen",
-                    ja: "記録を開く",
-                    ko: "기록 열기",
-                }
-            ),
-            shows: text("{app} shows", "{app} zeigt", "{app} muestra", "{app} affiche", "O {app} mostra", {
-                it: "{app} mostra",
-                nl: "{app} toont",
-                ja: "{app}の表示",
-                ko: "{app} 표시",
+            done: text("Done", "Fertig", "Listo", "Terminé", "Concluído", {
+                it: "Fatto",
+                nl: "Klaar",
+                ja: "完了",
+                ko: "완료",
             }),
-            undo: text(
-                "Undo import",
-                "Import rückgängig machen",
-                "Deshacer importación",
-                "Annuler l'import",
-                "Desfazer importação",
-                {
-                    it: "Annulla importazione",
-                    nl: "Import ongedaan maken",
-                    ja: "インポートを取り消す",
-                    ko: "가져오기 취소",
-                }
-            ),
-            undoBody: text(
-                "{n} entries from {day}. Removes everything this import added. What you logged since stays.",
-                "{n} Einträge vom {day}. Entfernt alles, was dieser Import hinzugefügt hat. Was du seitdem erfasst hast, bleibt.",
-                "{n} movimientos del {day}. Quita todo lo que agregó esta importación. Lo que registraste después se queda.",
-                "{n} opérations du {day}. Supprime tout ce que cet import a ajouté. Ce que vous avez saisi depuis reste.",
-                "{n} lançamentos de {day}. Remove tudo o que esta importação adicionou. O que você registrou depois fica.",
-                {
-                    "es-ES":
-                        "{n} movimientos del {day}. Quita todo lo que añadió esta importación. Lo que registraste después se queda.",
-                    "pt-PT":
-                        "{n} registos de {day}. Remove tudo o que esta importação adicionou. O que registou depois fica.",
-                    it: "{n} movimenti dal {day}. Rimuove tutto ciò che questa importazione ha aggiunto. Quello che hai registrato dopo resta.",
-                    nl: "{n} transacties vanaf {day}. Haalt alles weg wat deze import heeft toegevoegd. Wat je sindsdien hebt vastgelegd blijft.",
-                    ja: "{day}からの記録{n}件。このインポートで追加した記録をすべて削除します。その後に記録したものは残ります。",
-                    ko: "{day}부터의 기록 {n}건. 이번 가져오기로 추가된 기록을 모두 지워요. 그 뒤에 기록한 내용은 그대로 남아요.",
-                }
-            ),
-            undoConfirm: text(
-                "Undo the {app} import?",
-                "Den {app}-Import rückgängig machen?",
-                "¿Deshacer la importación de {app}?",
-                "Annuler l'import {app} ?",
-                "Desfazer a importação do {app}?",
-                {
-                    it: "Annullare l'importazione da {app}?",
-                    nl: "De import van {app} ongedaan maken?",
-                    ja: "{app}のインポートを取り消しますか？",
-                    ko: "{app} 가져오기를 취소할까요?",
-                }
-            ),
-            undoFailed: text(
-                "Couldn't undo the import. Try again.",
-                "Der Import konnte nicht rückgängig gemacht werden. Versuch es noch mal.",
-                "No se pudo deshacer la importación. Inténtalo de nuevo.",
-                "Impossible d'annuler l'import. Réessayez.",
-                "Não foi possível desfazer a importação. Tente de novo.",
-                {
-                    it: "Non siamo riusciti ad annullare l'importazione. Riprova.",
-                    nl: "De import kon niet ongedaan worden gemaakt. Probeer het opnieuw.",
-                    ja: "インポートを取り消せませんでした。もう一度お試しください。",
-                    ko: "가져오기를 취소하지 못했어요. 다시 시도해 주세요.",
-                }
-            ),
-            undoTitle: text(
-                "Undo {app} import",
-                "{app}-Import rückgängig machen",
-                "Deshacer importación de {app}",
-                "Annuler l'import {app}",
-                "Desfazer importação do {app}",
-                {
-                    it: "Annulla importazione da {app}",
-                    nl: "Import van {app} ongedaan maken",
-                    ja: "{app}のインポートを取り消す",
-                    ko: "{app} 가져오기 취소",
-                }
-            ),
             undone: text(
                 "Import undone",
                 "Import rückgängig gemacht",
@@ -865,111 +195,61 @@ const dashboardImportApp = {
                     it: "Importazione annullata",
                     nl: "Import ongedaan gemaakt",
                     ja: "インポートを取り消しました",
-                    ko: "가져오기를 취소했어요",
+                    ko: "가져오기를 되돌렸어요",
                 }
             ),
-        },
-        failed: {
-            retry: text("Try again", "Versuch es noch mal", "Intentar de nuevo", "Réessayer", "Tentar de novo", {
-                it: "Riprova",
-                nl: "Opnieuw proberen",
-                ja: "再試行",
-                ko: "다시 시도",
-            }),
-        },
-        importing: {
-            accounts: text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
-                it: "Conti",
-                nl: "Rekeningen",
-                ja: "口座",
-                ko: "계좌",
-            }),
-            balance: text(
-                "Balance check",
-                "Kontostandprüfung",
-                "Comprobación de saldos",
-                "Vérification des soldes",
-                "Conferência de saldos",
-                { it: "Controllo del saldo", nl: "Saldocontrole", ja: "残高チェック", ko: "잔액 확인" }
-            ),
-            body: text(
-                "Writing {n} entries. Keep this tab open.",
-                "{n} Einträge werden geschrieben. Lass diesen Tab offen.",
-                "Escribiendo {n} movimientos. Mantén esta pestaña abierta.",
-                "Écriture de {n} opérations. Gardez cet onglet ouvert.",
-                "Gravando {n} lançamentos. Mantenha esta aba aberta.",
-                {
-                    "pt-PT": "A gravar {n} registos. Mantenha esta aba aberta.",
-                    it: "Scrittura di {n} movimenti. Tieni aperta questa scheda.",
-                    nl: "{n} transacties schrijven. Laat dit tabblad open.",
-                    ja: "{n}件の記録を書き込み中です。このタブを開いたままにしてください。",
-                    ko: "기록 {n}건을 저장하는 중이에요. 이 탭을 열어 두세요.",
-                }
-            ),
-            budgets: text(
-                "Monthly budgets",
-                "Monatliche Budgets",
-                "Presupuestos mensuales",
-                "Budgets mensuels",
-                "Orçamentos mensais",
-                { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
-            ),
-            categories: text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                it: "Categorie",
-                nl: "Categorieën",
-                ja: "カテゴリ",
-                ko: "카테고리",
-            }),
-            entries: text("Entries", "Einträge", "Movimientos", "Opérations", "Lançamentos", {
-                "pt-PT": "Registos",
-                it: "Movimenti",
-                nl: "Transacties",
-                ja: "記録",
-                ko: "기록",
-            }),
-            heading: text("Importing", "Import läuft", "Importando", "Import en cours", "Importando", {
-                "pt-PT": "A importar",
-                it: "Importazione",
-                nl: "Importeren",
-                ja: "インポート中",
-                ko: "가져오는 중",
-            }),
-            steps: text("Steps", "Schritte", "Pasos", "Étapes", "Etapas", {
-                it: "Passaggi",
-                nl: "Stappen",
-                ja: "手順",
-                ko: "단계",
-            }),
-            title: text("Importing…", "Import läuft…", "Importando…", "Import en cours…", "Importando…", {
-                "pt-PT": "A importar…",
-                it: "Importazione…",
-                nl: "Importeren…",
-                ja: "インポート中…",
-                ko: "가져오는 중…",
-            }),
-            writing: text("Writing", "Schreiben", "Escribiendo", "Écriture", "Gravando", {
-                "pt-PT": "A gravar",
-                it: "Scrittura",
-                nl: "Schrijven",
-                ja: "書き込み中",
-                ko: "저장 중",
-            }),
         },
         intro: {
-            bluecoins: {
-                choose: text(
-                    "Choose the file",
-                    "Datei auswählen",
-                    "Elegir el archivo",
-                    "Choisir le fichier",
-                    "Escolher o arquivo",
+            note: text(
+                "Review everything before importing. You can undo the latest import from History.",
+                "Prüfe alles vor dem Importieren. Du kannst den letzten Import im Verlauf rückgängig machen.",
+                "Revisa todo antes de importar. Puedes deshacer la última importación desde el Historial.",
+                "Vérifiez tout avant d'importer. Vous pouvez annuler le dernier import depuis l'historique.",
+                "Revise tudo antes de importar. Você pode desfazer a última importação no Histórico.",
+                {
+                    it: "Controlla tutto prima di importare. Puoi annullare l'ultima importazione dalla Cronologia.",
+                    nl: "Controleer alles voordat je importeert. Je kunt de laatste import ongedaan maken via Geschiedenis.",
+                    ja: "インポートする前にすべて確認できます。最後のインポートは履歴から取り消せます。",
+                    ko: "가져오기 전에 모든 내용을 확인하세요. 마지막 가져오기는 기록에서 되돌릴 수 있어요.",
+                }
+            ),
+            getFile: text(
+                "Get the file",
+                "Datei holen",
+                "Consigue el archivo",
+                "Obtenir le fichier",
+                "Obter o arquivo",
+                { it: "Ottieni il file", nl: "Bestand ophalen", ja: "ファイルを用意", ko: "파일 준비" }
+            ),
+            comesOver: text(
+                "Comes over",
+                "Wird übernommen",
+                "Qué se importa",
+                "Ce qui est importé",
+                "O que vem junto",
+                { it: "Cosa viene importato", nl: "Wat meekomt", ja: "取り込まれるもの", ko: "가져오는 항목" }
+            ),
+            moneyManager: {
+                title: text(
+                    "Back up Money Manager",
+                    "Money Manager sichern",
+                    "Respalda Money Manager",
+                    "Sauvegardez Money Manager",
+                    "Faça backup do Money Manager",
                     {
-                        "pt-PT": "Escolher o ficheiro",
-                        it: "Scegli il file",
-                        nl: "Kies het bestand",
-                        ja: "ファイルを選ぶ",
-                        ko: "파일 선택",
+                        it: "Esegui il backup di Money Manager",
+                        nl: "Maak een back-up van Money Manager",
+                        ja: "Money Managerをバックアップ",
+                        ko: "Money Manager 백업하기",
                     }
+                ),
+                choose: text(
+                    "Choose file",
+                    "Datei auswählen",
+                    "Elegir archivo",
+                    "Choisir un fichier",
+                    "Escolher arquivo",
+                    { it: "Scegli file", nl: "Bestand kiezen", ja: "ファイルを選ぶ", ko: "파일 선택" }
                 ),
                 drop: text(
                     "Drop the backup here",
@@ -984,23 +264,165 @@ const dashboardImportApp = {
                         ko: "백업을 여기에 놓으세요",
                     }
                 ),
-                fileHint: text(
-                    "The file starts with Bluecoins and ends in .fydb",
-                    "Die Datei beginnt mit Bluecoins und endet auf .fydb",
-                    "El archivo empieza con Bluecoins y termina en .fydb",
-                    "Le fichier commence par Bluecoins et se termine par .fydb",
-                    "O arquivo começa com Bluecoins e termina em .fydb",
+                release: text(
+                    "Release to read the backup",
+                    "Loslassen, um die Sicherung zu lesen",
+                    "Suelta para leer la copia",
+                    "Relâchez pour lire la sauvegarde",
+                    "Solte para ler a cópia",
                     {
-                        "es-ES": "El archivo empieza con Bluecoins y termina en .fydb",
-                        it: "Il file inizia con Bluecoins e termina in .fydb",
-                        nl: "Het bestand begint met Bluecoins en eindigt op .fydb",
-                        ja: "ファイル名はBluecoinsで始まり、.fydbで終わります",
-                        ko: "파일 이름은 Bluecoins로 시작하고 .fydb로 끝나요",
+                        it: "Rilascia per leggere il backup",
+                        nl: "Laat los om de back-up te lezen",
+                        ja: "離してバックアップを読み取る",
+                        ko: "놓으면 백업을 읽어요",
                     }
                 ),
                 steps: [
                     text(
-                        "In Bluecoins, open Settings › Data Management › Phone Storage.",
+                        "Open Settings in Money Manager by Orange Dog.",
+                        "Öffne die Einstellungen in Money Manager von Orange Dog.",
+                        "Abre Ajustes en Money Manager de Orange Dog.",
+                        "Ouvrez Paramètres dans Money Manager par Orange Dog.",
+                        "Abra Configurações no Money Manager da Orange Dog.",
+                        {
+                            it: "Apri Impostazioni in Money Manager di Orange Dog.",
+                            nl: "Open Instellingen in Money Manager van Orange Dog.",
+                            ja: "Money Manager by Orange Dogの設定を開きます。",
+                            ko: "Money Manager by Orange Dog의 설정을 여세요.",
+                        }
+                    ),
+                    text(
+                        "Choose Backup and create a .mmbackup file.",
+                        "Wähle Backup und erstelle eine .mmbackup-Datei.",
+                        "Elige Respaldo y crea un archivo .mmbackup.",
+                        "Choisissez Sauvegarde et créez un fichier .mmbackup.",
+                        "Escolha Backup e crie um arquivo .mmbackup.",
+                        {
+                            it: "Scegli Backup e crea un file .mmbackup.",
+                            nl: "Kies Back-up en maak een .mmbackup-bestand.",
+                            ja: "バックアップを選んで.mmbackupファイルを作成します。",
+                            ko: "백업을 선택해 .mmbackup 파일을 만드세요.",
+                        }
+                    ),
+                    text(
+                        "Send the file to this computer.",
+                        "Sende die Datei an diesen Computer.",
+                        "Envía el archivo a esta computadora.",
+                        "Envoyez le fichier sur cet ordinateur.",
+                        "Envie o arquivo para este computador.",
+                        {
+                            it: "Invia il file a questo computer.",
+                            nl: "Stuur het bestand naar deze computer.",
+                            ja: "ファイルをこのコンピューターに送ります。",
+                            ko: "파일을 이 컴퓨터로 보내세요.",
+                        }
+                    ),
+                ],
+                items: [
+                    text(
+                        "Entries and transfers",
+                        "Einträge und Umbuchungen",
+                        "Movimientos y transferencias",
+                        "Opérations et virements",
+                        "Lançamentos e transferências",
+                        {
+                            it: "Movimenti e trasferimenti",
+                            nl: "Transacties en overboekingen",
+                            ja: "記録と振替",
+                            ko: "기록과 이체",
+                            "pt-PT": "Registos e transferências",
+                        }
+                    ),
+                    text(
+                        "Accounts and balances",
+                        "Konten und Kontostände",
+                        "Cuentas y saldos",
+                        "Comptes et soldes",
+                        "Contas e saldos",
+                        { it: "Conti e saldi", nl: "Rekeningen en saldo's", ja: "口座と残高", ko: "계좌와 잔액" }
+                    ),
+                    text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
+                        it: "Categorie",
+                        nl: "Categorieën",
+                        ja: "カテゴリ",
+                        ko: "카테고리",
+                    }),
+                    text(
+                        "Monthly budgets",
+                        "Monatliche Budgets",
+                        "Presupuestos mensuales",
+                        "Budgets mensuels",
+                        "Orçamentos mensais",
+                        { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
+                    ),
+                    text(
+                        "Currencies and rates",
+                        "Währungen und Kurse",
+                        "Monedas y tasas",
+                        "Devises et taux",
+                        "Moedas e taxas",
+                        {
+                            "es-ES": "Monedas y Tipos de cambio",
+                            it: "Valute e tassi",
+                            nl: "Valuta en koersen",
+                            ja: "通貨とレート",
+                            ko: "통화와 환율",
+                        }
+                    ),
+                ],
+            },
+            bluecoins: {
+                title: text(
+                    "Back up Bluecoins",
+                    "Bluecoins sichern",
+                    "Respalda Bluecoins",
+                    "Sauvegardez Bluecoins",
+                    "Faça backup do Bluecoins",
+                    {
+                        "es-ES": "Primero haz una copia de Bluecoins",
+                        it: "Esegui il backup di Bluecoins",
+                        nl: "Maak een back-up van Bluecoins",
+                        ja: "Bluecoinsをバックアップ",
+                        ko: "Bluecoins 백업하기",
+                    }
+                ),
+                choose: text(
+                    "Choose file",
+                    "Datei auswählen",
+                    "Elegir archivo",
+                    "Choisir un fichier",
+                    "Escolher arquivo",
+                    { it: "Scegli file", nl: "Bestand kiezen", ja: "ファイルを選ぶ", ko: "파일 선택" }
+                ),
+                drop: text(
+                    "Drop the backup here",
+                    "Lege die Sicherung hier ab",
+                    "Suelta la copia aquí",
+                    "Déposez la sauvegarde ici",
+                    "Solte a cópia aqui",
+                    {
+                        it: "Trascina qui il backup",
+                        nl: "Zet de back-up hier neer",
+                        ja: "バックアップをここにドロップ",
+                        ko: "백업을 여기에 놓으세요",
+                    }
+                ),
+                release: text(
+                    "Release to read the backup",
+                    "Loslassen, um die Sicherung zu lesen",
+                    "Suelta para leer la copia",
+                    "Relâchez pour lire la sauvegarde",
+                    "Solte para ler a cópia",
+                    {
+                        it: "Rilascia per leggere il backup",
+                        nl: "Laat los om de back-up te lezen",
+                        ja: "離してバックアップを読み取る",
+                        ko: "놓으면 백업을 읽어요",
+                    }
+                ),
+                steps: [
+                    text(
+                        "Open Settings › Data Management › Phone Storage.",
                         "In Bluecoins, öffne Einstellungen › Datenmanagement › Telefonspeicher.",
                         "En Bluecoins, abre Ajustes › Gestión de datos › Almacenamiento del teléfono.",
                         "Dans Bluecoins, ouvrez Paramètres › Gestion des données › Stockage du téléphone.",
@@ -1028,17 +450,16 @@ const dashboardImportApp = {
                         }
                     ),
                     text(
-                        "Choose the backup below. Bluecoins saves it in Downloads › Bluecoins.",
-                        "Wähle unten die Sicherung. Bluecoins legt sie in Downloads › Bluecoins ab.",
-                        "Elige la copia abajo. Bluecoins la guarda en Downloads › Bluecoins.",
-                        "Choisissez la sauvegarde ci-dessous. Bluecoins l'enregistre dans Downloads › Bluecoins.",
-                        "Escolha a cópia abaixo. O Bluecoins a guarda em Downloads › Bluecoins.",
+                        "Find the .fydb file in Downloads › Bluecoins.",
+                        "Finde die .fydb-Datei in Downloads › Bluecoins.",
+                        "Encuentra el archivo .fydb en Descargas › Bluecoins.",
+                        "Trouvez le fichier .fydb dans Téléchargements › Bluecoins.",
+                        "Encontre o arquivo .fydb em Downloads › Bluecoins.",
                         {
-                            "es-ES": "Elige la copia abajo. Bluecoins la guarda en Downloads › Bluecoins.",
-                            it: "Scegli il backup qui sotto. Bluecoins lo salva in Downloads › Bluecoins.",
-                            nl: "Kies hieronder de back-up. Bluecoins bewaart hem in Downloads › Bluecoins.",
-                            ja: "下のバックアップを選びます。BluecoinsはDownloads › Bluecoinsに保存します。",
-                            ko: "아래에서 백업을 선택하세요. Bluecoins는 Downloads › Bluecoins에 저장합니다.",
+                            it: "Trova il file .fydb in Download › Bluecoins.",
+                            nl: "Vind het .fydb-bestand in Downloads › Bluecoins.",
+                            ja: "Downloads › Bluecoinsにある.fydbファイルを見つけます。",
+                            ko: "Downloads › Bluecoins에서 .fydb 파일을 찾으세요.",
                         }
                     ),
                 ],
@@ -1050,11 +471,11 @@ const dashboardImportApp = {
                         "Opérations et virements",
                         "Lançamentos e transferências",
                         {
-                            "pt-PT": "Registos e transferências",
                             it: "Movimenti e trasferimenti",
                             nl: "Transacties en overboekingen",
                             ja: "記録と振替",
                             ko: "기록과 이체",
+                            "pt-PT": "Registos e transferências",
                         }
                     ),
                     text(
@@ -1086,165 +507,28 @@ const dashboardImportApp = {
                         }
                     ),
                 ],
-                title: text(
-                    "Back up Bluecoins first",
-                    "Sichere zuerst Bluecoins",
-                    "Primero haz una copia de Bluecoins",
-                    "Sauvegardez d'abord Bluecoins",
-                    "Faça um backup do Bluecoins primeiro",
-                    {
-                        "es-ES": "Primero haz una copia de Bluecoins",
-                        it: "Fai prima un backup di Bluecoins",
-                        nl: "Maak eerst een back-up van Bluecoins",
-                        ja: "まずBluecoinsをバックアップ",
-                        ko: "먼저 Bluecoins 백업하기",
-                    }
-                ),
-            },
-            moneyPro: {
-                choose: text(
-                    "Choose the file",
-                    "Datei auswählen",
-                    "Elegir el archivo",
-                    "Choisir le fichier",
-                    "Escolher o arquivo",
-                    {
-                        "pt-PT": "Escolher o ficheiro",
-                        it: "Scegli il file",
-                        nl: "Kies het bestand",
-                        ja: "ファイルを選ぶ",
-                        ko: "파일 선택",
-                    }
-                ),
-                drop: text(
-                    "Drop the report here",
-                    "Lege den Bericht hier ab",
-                    "Suelta el reporte aquí",
-                    "Déposez le rapport ici",
-                    "Solte o relatório aqui",
-                    {
-                        it: "Trascina qui il report",
-                        nl: "Zet het rapport hier neer",
-                        ja: "レポートをここにドロップ",
-                        ko: "보고서를 여기에 놓으세요",
-                    }
-                ),
-                fileHint: text(
-                    "The Transactions report, saved as a PDF",
-                    "Der Transaktionsbericht, gespeichert als PDF",
-                    "El reporte de transacciones, guardado en PDF",
-                    "Le rapport des transactions, enregistré en PDF",
-                    "O relatório de transações, salvo em PDF",
-                    {
-                        it: "Il report delle transazioni, salvato in PDF",
-                        nl: "Het transactierapport, opgeslagen als pdf",
-                        ja: "取引レポートをPDFで保存したもの",
-                        ko: "PDF로 저장한 거래 보고서",
-                    }
-                ),
-                steps: [
-                    text(
-                        "In Money Pro, open Reports and choose Transactions.",
-                        "Öffne in Money Pro Berichte und wähle Transaktionen.",
-                        "En Money Pro, abre Informes y elige Transacciones.",
-                        "Dans Money Pro, ouvrez Rapports et choisissez Transactions.",
-                        "No Money Pro, abra Relatórios e escolha Transações.",
-                        {
-                            it: "In Money Pro, apri Report e scegli Transazioni.",
-                            nl: "Open in Money Pro Rapporten en kies Transacties.",
-                            ja: "Money Proでレポートを開き、取引を選びます。",
-                            ko: "Money Pro에서 보고서를 열고 거래를 선택하세요.",
-                        }
-                    ),
-                    text(
-                        "Pick every date and export it as a PDF.",
-                        "Wähle alle Daten und exportiere sie als PDF.",
-                        "Elige todas las fechas y expórtalo en PDF.",
-                        "Choisissez toutes les dates et exportez-le en PDF.",
-                        "Escolha todas as datas e exporte em PDF.",
-                        {
-                            it: "Scegli tutte le date ed esporta in PDF.",
-                            nl: "Kies alle datums en exporteer als pdf.",
-                            ja: "すべての日付を選び、PDFで書き出します。",
-                            ko: "모든 날짜를 고르고 PDF로 내보내세요.",
-                        }
-                    ),
-                    text(
-                        "Save the file and choose it below.",
-                        "Speichere die Datei und wähle sie unten aus.",
-                        "Guarda el archivo y selecciónalo abajo.",
-                        "Enregistrez le fichier et choisissez-le ci-dessous.",
-                        "Salve o arquivo e escolha-o abaixo.",
-                        {
-                            it: "Salva il file e sceglilo qui sotto.",
-                            nl: "Sla het bestand op en kies het hieronder.",
-                            ja: "ファイルを保存し、下から選んでください。",
-                            ko: "파일을 저장한 뒤 아래에서 선택하세요.",
-                        }
-                    ),
-                ],
-                items: [
-                    text(
-                        "Entries and transfers",
-                        "Einträge und Umbuchungen",
-                        "Movimientos y transferencias",
-                        "Opérations et virements",
-                        "Lançamentos e transferências",
-                        {
-                            "pt-PT": "Registos e transferências",
-                            it: "Movimenti e trasferimenti",
-                            nl: "Transacties en overboekingen",
-                            ja: "記録と振替",
-                            ko: "기록과 이체",
-                        }
-                    ),
-                    text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
-                        it: "Conti",
-                        nl: "Rekeningen",
-                        ja: "口座",
-                        ko: "계좌",
-                    }),
-                    text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                        it: "Categorie",
-                        nl: "Categorieën",
-                        ja: "カテゴリ",
-                        ko: "카테고리",
-                    }),
-                    text("Currencies", "Währungen", "Monedas", "Devises", "Moedas", {
-                        it: "Valute",
-                        nl: "Valuta",
-                        ja: "通貨",
-                        ko: "통화",
-                    }),
-                ],
-                title: text(
-                    "Export your transactions first",
-                    "Exportiere zuerst deine Transaktionen",
-                    "Primero exporta tus transacciones",
-                    "Exportez d'abord vos transactions",
-                    "Primeiro exporte suas transações",
-                    {
-                        it: "Esporta prima le tue transazioni",
-                        nl: "Exporteer eerst je transacties",
-                        ja: "先に取引をエクスポートしてください",
-                        ko: "먼저 거래 내역을 내보내세요",
-                    }
-                ),
             },
             tuCaja: {
-                choose: text(
-                    "Choose the file",
-                    "Datei auswählen",
-                    "Elegir el archivo",
-                    "Choisir le fichier",
-                    "Escolher o arquivo",
+                title: text(
+                    "Export from Tu Caja",
+                    "Aus Tu Caja exportieren",
+                    "Exporta desde Tu Caja",
+                    "Exporter depuis Tu Caja",
+                    "Exportar do Tu Caja",
                     {
-                        "pt-PT": "Escolher o ficheiro",
-                        it: "Scegli il file",
-                        nl: "Kies het bestand",
-                        ja: "ファイルを選ぶ",
-                        ko: "파일 선택",
+                        it: "Esporta da Tu Caja",
+                        nl: "Exporteer uit Tu Caja",
+                        ja: "Tu Cajaからエクスポート",
+                        ko: "Tu Caja에서 내보내기",
                     }
+                ),
+                choose: text(
+                    "Choose file",
+                    "Datei auswählen",
+                    "Elegir archivo",
+                    "Choisir un fichier",
+                    "Escolher arquivo",
+                    { it: "Scegli file", nl: "Bestand kiezen", ja: "ファイルを選ぶ", ko: "파일 선택" }
                 ),
                 drop: text(
                     "Drop the export here",
@@ -1259,22 +543,22 @@ const dashboardImportApp = {
                         ko: "내보낸 파일을 여기에 놓으세요",
                     }
                 ),
-                fileHint: text(
-                    "The file starts with transacciones and ends in .xlsx",
-                    "Die Datei beginnt mit transacciones und endet auf .xlsx",
-                    "El archivo empieza con transacciones y termina en .xlsx",
-                    "Le fichier commence par transacciones et se termine par .xlsx",
-                    "O arquivo começa com transacciones e termina em .xlsx",
+                release: text(
+                    "Release to read the export",
+                    "Loslassen, um den Export zu lesen",
+                    "Suelta para leer la exportación",
+                    "Relâchez pour lire l'export",
+                    "Solte para ler a exportação",
                     {
-                        it: "Il file inizia con transacciones e termina in .xlsx",
-                        nl: "Het bestand begint met transacciones en eindigt op .xlsx",
-                        ja: "ファイル名はtransaccionesで始まり、.xlsxで終わります",
-                        ko: "파일 이름이 transacciones로 시작하고 .xlsx로 끝나요",
+                        it: "Rilascia per leggere l'esportazione",
+                        nl: "Laat los om de export te lezen",
+                        ja: "離してエクスポートを読み取る",
+                        ko: "놓으면 내보내기 파일을 읽어요",
                     }
                 ),
                 steps: [
                     text(
-                        "In Tu Caja, open Export transactions.",
+                        "Open Export transactions in Tu Caja.",
                         "Öffne in Tu Caja den Punkt Transaktionen exportieren.",
                         "En Tu Caja, abre Exportar transacciones.",
                         "Dans Tu Caja, ouvrez Export des transactions.",
@@ -1287,7 +571,7 @@ const dashboardImportApp = {
                         }
                     ),
                     text(
-                        "Pick every date and export it as Excel.",
+                        "Choose all dates and export to Excel.",
                         "Wähle alle Daten und exportiere als Excel.",
                         "Elige todas las fechas y expórtalo en Excel.",
                         "Choisissez toutes les dates et exportez-le en Excel.",
@@ -1300,16 +584,16 @@ const dashboardImportApp = {
                         }
                     ),
                     text(
-                        "Save the file and choose it below.",
-                        "Speichere die Datei und wähle sie unten aus.",
-                        "Guarda el archivo y selecciónalo abajo.",
-                        "Enregistrez le fichier et choisissez-le ci-dessous.",
-                        "Salve o arquivo e escolha-o abaixo.",
+                        "Save transacciones.xlsx on this computer.",
+                        "Speichere transacciones.xlsx auf diesem Computer.",
+                        "Guarda transacciones.xlsx en esta computadora.",
+                        "Enregistrez transacciones.xlsx sur cet ordinateur.",
+                        "Salve transacciones.xlsx neste computador.",
                         {
-                            it: "Salva il file e sceglilo qui sotto.",
-                            nl: "Sla het bestand op en kies het hieronder.",
-                            ja: "ファイルを保存し、下から選んでください。",
-                            ko: "파일을 저장한 뒤 아래에서 선택하세요.",
+                            it: "Salva transacciones.xlsx su questo computer.",
+                            nl: "Sla transacciones.xlsx op deze computer op.",
+                            ja: "transacciones.xlsxをこのコンピューターに保存します。",
+                            ko: "transacciones.xlsx를 이 컴퓨터에 저장하세요.",
                         }
                     ),
                 ],
@@ -1321,11 +605,11 @@ const dashboardImportApp = {
                         "Opérations et virements",
                         "Lançamentos e transferências",
                         {
-                            "pt-PT": "Registos e transferências",
                             it: "Movimenti e trasferimenti",
                             nl: "Transacties en overboekingen",
                             ja: "記録と振替",
                             ko: "기록과 이체",
+                            "pt-PT": "Registos e transferências",
                         }
                     ),
                     text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
@@ -1347,207 +631,460 @@ const dashboardImportApp = {
                         ko: "통화",
                     }),
                 ],
-                title: text(
-                    "Export your transactions first",
-                    "Exportiere zuerst deine Transaktionen",
-                    "Primero exporta tus transacciones",
-                    "Exportez d'abord vos transactions",
-                    "Primeiro exporte suas transações",
-                    {
-                        it: "Esporta prima le tue transazioni",
-                        nl: "Exporteer eerst je transacties",
-                        ja: "先に取引をエクスポートしてください",
-                        ko: "먼저 거래 내역을 내보내세요",
-                    }
-                ),
             },
-            backupTitle: text(
-                "Make a backup first",
-                "Zuerst ein Backup erstellen",
-                "Haz un respaldo primero",
-                "Faites d'abord une sauvegarde",
-                "Faça um backup primeiro",
-                {
-                    it: "Fai prima un backup",
-                    nl: "Maak eerst een back-up",
-                    ja: "まずバックアップを作成",
-                    ko: "먼저 백업 만들기",
-                }
-            ),
-            choose: text(
-                "Choose the backup",
-                "Backup wählen",
-                "Elegir el respaldo",
-                "Choisir la sauvegarde",
-                "Escolher o backup",
-                {
-                    "pt-PT": "Escolher a cópia",
-                    it: "Scegli il backup",
-                    nl: "Kies de back-up",
-                    ja: "バックアップを選択",
-                    ko: "백업 선택",
-                }
-            ),
-            comesOver: text(
-                "Comes over",
-                "Wird übernommen",
-                "Qué se importa",
-                "Ce qui est importé",
-                "O que vem junto",
-                { it: "Cosa viene importato", nl: "Wat meekomt", ja: "取り込まれるもの", ko: "가져오는 항목" }
-            ),
-            drop: text(
-                "Drop your backup here",
-                "Lege dein Backup hier ab",
-                "Suelta tu respaldo aquí",
-                "Déposez votre sauvegarde ici",
-                "Solte seu backup aqui",
-                {
-                    it: "Trascina qui il tuo backup",
-                    nl: "Zet je back-up hier neer",
-                    ja: "バックアップをここにドロップ",
-                    ko: "백업을 여기에 놓으세요",
-                }
-            ),
-            dropHint: text(
-                "The file ends in .mmbackup",
-                "Die Datei endet auf .mmbackup",
-                "El archivo termina en .mmbackup",
-                "Le fichier se termine par .mmbackup",
-                "O arquivo termina em .mmbackup",
-                {
-                    "pt-PT": "O ficheiro termina em .mmbackup",
-                    it: "Il file termina con .mmbackup",
-                    nl: "Het bestand eindigt op .mmbackup",
-                    ja: "ファイル名は.mmbackupで終わります",
-                    ko: "파일 이름이 .mmbackup으로 끝나요",
-                }
-            ),
-            items: [
-                text(
-                    "Entries and transfers",
-                    "Einträge und Umbuchungen",
-                    "Movimientos y transferencias",
-                    "Opérations et virements",
-                    "Lançamentos e transferências",
+            moneyPro: {
+                title: text(
+                    "Export from Money Pro",
+                    "Aus Money Pro exportieren",
+                    "Exporta desde Money Pro",
+                    "Exporter depuis Money Pro",
+                    "Exportar do Money Pro",
                     {
-                        "pt-PT": "Registos e transferências",
-                        it: "Movimenti e trasferimenti",
-                        nl: "Transacties en overboekingen",
-                        ja: "記録と振替",
-                        ko: "기록과 이체",
+                        it: "Esporta da Money Pro",
+                        nl: "Exporteer uit Money Pro",
+                        ja: "Money Proからエクスポート",
+                        ko: "Money Pro에서 내보내기",
                     }
                 ),
-                text(
-                    "Accounts and balances",
-                    "Konten und Kontostände",
-                    "Cuentas y saldos",
-                    "Comptes et soldes",
-                    "Contas e saldos",
-                    { it: "Conti e saldi", nl: "Rekeningen en saldo's", ja: "口座と残高", ko: "계좌와 잔액" }
+                choose: text(
+                    "Choose file",
+                    "Datei auswählen",
+                    "Elegir archivo",
+                    "Choisir un fichier",
+                    "Escolher arquivo",
+                    { it: "Scegli file", nl: "Bestand kiezen", ja: "ファイルを選ぶ", ko: "파일 선택" }
                 ),
-                text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                    it: "Categorie",
-                    nl: "Categorieën",
-                    ja: "カテゴリ",
-                    ko: "카테고리",
-                }),
-                text(
-                    "Monthly budgets",
-                    "Monatliche Budgets",
-                    "Presupuestos mensuales",
-                    "Budgets mensuels",
-                    "Orçamentos mensais",
-                    { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
-                ),
-                text(
-                    "Currencies and rates",
-                    "Währungen und Kurse",
-                    "Monedas y tasas",
-                    "Devises et taux",
-                    "Moedas e taxas",
+                drop: text(
+                    "Drop the report here",
+                    "Lege den Bericht hier ab",
+                    "Suelta el reporte aquí",
+                    "Déposez le rapport ici",
+                    "Solte o relatório aqui",
                     {
-                        "es-ES": "Monedas y Tipos de cambio",
-                        it: "Valute e tassi",
-                        nl: "Valuta en koersen",
-                        ja: "通貨とレート",
-                        ko: "통화와 환율",
+                        it: "Trascina qui il report",
+                        nl: "Zet het rapport hier neer",
+                        ja: "レポートをここにドロップ",
+                        ko: "보고서를 여기에 놓으세요",
                     }
                 ),
-            ],
-            nothingFinal: text(
-                "Nothing is final",
-                "Nichts ist endgültig",
-                "Nada es definitivo",
-                "Rien n'est définitif",
-                "Nada é definitivo",
-                { it: "Niente è definitivo", nl: "Niets is definitief", ja: "確定はしません", ko: "확정되는 건 없어요" }
+                release: text(
+                    "Release to read the report",
+                    "Loslassen, um den Bericht zu lesen",
+                    "Suelta para leer el informe",
+                    "Relâchez pour lire le rapport",
+                    "Solte para ler o relatório",
+                    {
+                        it: "Rilascia per leggere il report",
+                        nl: "Laat los om het rapport te lezen",
+                        ja: "離してレポートを読み取る",
+                        ko: "놓으면 보고서를 읽어요",
+                    }
+                ),
+                steps: [
+                    text(
+                        "Open Reports › Transactions in Money Pro.",
+                        "Öffne in Money Pro Berichte und wähle Transaktionen.",
+                        "En Money Pro, abre Informes y elige Transacciones.",
+                        "Dans Money Pro, ouvrez Rapports et choisissez Transactions.",
+                        "No Money Pro, abra Relatórios e escolha Transações.",
+                        {
+                            it: "In Money Pro, apri Report e scegli Transazioni.",
+                            nl: "Open in Money Pro Rapporten en kies Transacties.",
+                            ja: "Money Proでレポートを開き、取引を選びます。",
+                            ko: "Money Pro에서 보고서를 열고 거래를 선택하세요.",
+                        }
+                    ),
+                    text(
+                        "Choose all dates and export as a PDF.",
+                        "Wähle alle Daten und exportiere sie als PDF.",
+                        "Elige todas las fechas y expórtalo en PDF.",
+                        "Choisissez toutes les dates et exportez-le en PDF.",
+                        "Escolha todas as datas e exporte em PDF.",
+                        {
+                            it: "Scegli tutte le date ed esporta in PDF.",
+                            nl: "Kies alle datums en exporteer als pdf.",
+                            ja: "すべての日付を選び、PDFで書き出します。",
+                            ko: "모든 날짜를 고르고 PDF로 내보내세요.",
+                        }
+                    ),
+                    text(
+                        "Save the report on this computer.",
+                        "Speichere die Datei und wähle sie unten aus.",
+                        "Guarda el archivo y selecciónalo abajo.",
+                        "Enregistrez le fichier et choisissez-le ci-dessous.",
+                        "Salve o arquivo e escolha-o abaixo.",
+                        {
+                            it: "Salva il file e sceglilo qui sotto.",
+                            nl: "Sla het bestand op en kies het hieronder.",
+                            ja: "ファイルを保存し、下から選んでください。",
+                            ko: "파일을 저장한 뒤 아래에서 선택하세요.",
+                        }
+                    ),
+                ],
+                items: [
+                    text(
+                        "Entries and transfers",
+                        "Einträge und Umbuchungen",
+                        "Movimientos y transferencias",
+                        "Opérations et virements",
+                        "Lançamentos e transferências",
+                        {
+                            it: "Movimenti e trasferimenti",
+                            nl: "Transacties en overboekingen",
+                            ja: "記録と振替",
+                            ko: "기록과 이체",
+                            "pt-PT": "Registos e transferências",
+                        }
+                    ),
+                    text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
+                        it: "Conti",
+                        nl: "Rekeningen",
+                        ja: "口座",
+                        ko: "계좌",
+                    }),
+                    text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
+                        it: "Categorie",
+                        nl: "Categorieën",
+                        ja: "カテゴリ",
+                        ko: "카테고리",
+                    }),
+                    text("Currencies", "Währungen", "Monedas", "Devises", "Moedas", {
+                        it: "Valute",
+                        nl: "Valuta",
+                        ja: "通貨",
+                        ko: "통화",
+                    }),
+                ],
+            },
+        },
+        reading: {
+            title: text(
+                "Reading {app}…",
+                "{app} wird gelesen…",
+                "Leyendo {app}…",
+                "Lecture de {app}…",
+                "Lendo {app}…",
+                { it: "Lettura di {app}…", nl: "{app} lezen…", ja: "{app}を読み込み中…", ko: "{app} 읽는 중…" }
             ),
-            nothingFinalBody: text(
-                "You check everything before it's written, and you can undo the import from History.",
-                "Du prüfst alles, bevor es geschrieben wird, und kannst den Import im Verlauf rückgängig machen.",
-                "Revisas todo antes de que se escriba, y puedes deshacer la importación desde el Historial.",
-                "Vous vérifiez tout avant l'écriture, et vous pouvez annuler l'import depuis l'Historique.",
-                "Você confere tudo antes de gravar e pode desfazer a importação pelo Histórico.",
+            local: text(
+                "Read on this device",
+                "Auf diesem Gerät gelesen",
+                "Se lee en este dispositivo",
+                "Lu sur cet appareil",
+                "Lido neste dispositivo",
                 {
-                    "pt-PT": "Confere tudo antes de gravar e pode desfazer a importação pelo Histórico.",
-                    it: "Controlli tutto prima che venga scritto e puoi annullare l'importazione dalla Cronologia.",
-                    nl: "Je controleert alles voordat het wordt weggeschreven, en je kunt de import ongedaan maken via Geschiedenis.",
-                    ja: "書き込む前にすべて確認でき、インポートは履歴から取り消せます。",
-                    ko: "저장하기 전에 모두 확인할 수 있고, 가져오기는 내역에서 취소할 수 있어요.",
+                    it: "Letto su questo dispositivo",
+                    nl: "Op dit apparaat gelezen",
+                    ja: "このデバイスで読み取り",
+                    ko: "이 기기에서 읽음",
                 }
             ),
-            steps: [
-                text(
-                    "In Money Manager, open Settings and find Backup.",
-                    "Öffne in Money Manager die Einstellungen und such nach Backup.",
-                    "En Money Manager, abre Ajustes y busca Respaldo.",
-                    "Dans Money Manager, ouvrez Réglages et trouvez Sauvegarde.",
-                    "No Money Manager, abra Ajustes e encontre Backup.",
-                    {
-                        it: "In Money Manager, apri Impostazioni e cerca Backup.",
-                        nl: "Open in Money Manager de Instellingen en zoek Back-up.",
-                        ja: "Money Managerで設定を開き、バックアップを探します。",
-                        ko: "Money Manager에서 설정을 열고 백업을 찾으세요.",
-                    }
-                ),
-                text(
-                    "Create a backup and share it to this computer.",
-                    "Erstelle ein Backup und teile es an diesen Computer.",
-                    "Crea un respaldo y pásalo a esta computadora.",
-                    "Créez une sauvegarde et transférez-la sur cet ordinateur.",
-                    "Crie um backup e passe-o para este computador.",
-                    {
-                        "es-ES": "Crea un respaldo y pásalo a esta ordenador.",
-                        it: "Crea un backup e condividilo con questo computer.",
-                        nl: "Maak een back-up en deel die met deze computer.",
-                        ja: "バックアップを作成し、このコンピュータに共有します。",
-                        ko: "백업을 만들어 이 컴퓨터로 공유하세요.",
-                    }
-                ),
-                text(
-                    "Drop it below, or choose it.",
-                    "Lege es unten ab oder wähle es aus.",
-                    "Suéltalo abajo, o elígelo.",
-                    "Déposez-la ci-dessous, ou choisissez-la.",
-                    "Solte-o abaixo, ou escolha-o.",
-                    {
-                        it: "Rilascialo qui sotto o sceglilo.",
-                        nl: "Zet hem hieronder neer, of kies hem.",
-                        ja: "下にドロップするか、ファイルを選択してください。",
-                        ko: "아래에 놓거나 파일을 선택하세요.",
-                    }
-                ),
-            ],
+            next: text("Up next", "Als Nächstes", "A continuación", "Ensuite", "A seguir", {
+                it: "Prossimo",
+                nl: "Hierna",
+                ja: "次に",
+                ko: "다음",
+            }),
+            nextBody: text(
+                "Check accounts, categories and balances before anything is written.",
+                "Prüfe Konten, Kategorien und Salden, bevor etwas geschrieben wird.",
+                "Revisa cuentas, categorías y saldos antes de escribir nada.",
+                "Vérifiez les comptes, catégories et soldes avant toute écriture.",
+                "Confira contas, categorias e saldos antes de gravar qualquer coisa.",
+                {
+                    it: "Controlla conti, categorie e saldi prima di scrivere qualsiasi cosa.",
+                    nl: "Controleer rekeningen, categorieën en saldi voordat er iets wordt opgeslagen.",
+                    ja: "書き込む前に口座、カテゴリ、残高を確認します。",
+                    ko: "기록하기 전에 계좌, 카테고리, 잔액을 확인하세요.",
+                    "pt-PT": "Confere contas, categorias e saldos antes de gravar qualquer coisa.",
+                }
+            ),
+        },
+        wrong: {
+            title: text(
+                "Choose a different file",
+                "Andere Datei wählen",
+                "Elegir otro archivo",
+                "Choisir un autre fichier",
+                "Escolher outro arquivo",
+                {
+                    it: "Scegli un altro file",
+                    nl: "Kies een ander bestand",
+                    ja: "別のファイルを選ぶ",
+                    ko: "다른 파일 선택",
+                    "pt-PT": "Escolher outro ficheiro",
+                }
+            ),
+            chooseOther: text(
+                "Choose a different file",
+                "Andere Datei wählen",
+                "Elegir otro archivo",
+                "Choisir un autre fichier",
+                "Escolher outro arquivo",
+                {
+                    it: "Scegli un altro file",
+                    nl: "Kies een ander bestand",
+                    ja: "別のファイルを選ぶ",
+                    ko: "다른 파일 선택",
+                    "pt-PT": "Escolher outro ficheiro",
+                }
+            ),
+            notRead: text("Not read", "Nicht gelesen", "Sin leer", "Non lu", "Não lido", {
+                it: "Non letto",
+                nl: "Niet gelezen",
+                ja: "未読み取り",
+                ko: "읽지 않음",
+            }),
+            bluecoinsTitle: text(
+                "This isn't a Bluecoins backup",
+                "Das ist keine Bluecoins-Sicherung",
+                "Esto no es una copia de Bluecoins",
+                "Ce n'est pas une sauvegarde Bluecoins",
+                "Isto não é um backup do Bluecoins",
+                {
+                    it: "Questo non è un backup di Bluecoins",
+                    nl: "Dit is geen Bluecoins-back-up",
+                    ja: "これはBluecoinsのバックアップではありません",
+                    ko: "Bluecoins 백업이 아니에요",
+                    "pt-PT": "Isto não é uma cópia do Bluecoins",
+                }
+            ),
+            bluecoinsBody: text(
+                "Use the original .fydb file from Bluecoins.",
+                "Verwende die ursprüngliche .fydb-Datei von Bluecoins.",
+                "Usa el archivo .fydb original de Bluecoins.",
+                "Utilisez le fichier .fydb d'origine de Bluecoins.",
+                "Use o arquivo .fydb original do Bluecoins.",
+                {
+                    it: "Usa il file .fydb originale di Bluecoins.",
+                    nl: "Gebruik het originele .fydb-bestand van Bluecoins.",
+                    ja: "Bluecoinsの元の.fydbファイルを使ってください。",
+                    ko: "Bluecoins의 원본 .fydb 파일을 사용하세요.",
+                    "pt-PT":
+                        "No Bluecoins, abra Configurações › Gestão de Dados › Armazenamento do Telefone, faça uma nova cópia e escolha esse ficheiro .fydb.",
+                }
+            ),
+            tuCajaTitle: text(
+                "This isn't a Tu Caja export",
+                "Das ist kein Tu Caja-Export",
+                "Esta no es una exportación de Tu Caja",
+                "Ce n'est pas un export Tu Caja",
+                "Esta não é uma exportação do Tu Caja",
+                {
+                    it: "Non è un'esportazione di Tu Caja",
+                    nl: "Dit is geen Tu Caja-export",
+                    ja: "Tu Cajaのエクスポートではありません",
+                    ko: "Tu Caja 내보내기 파일이 아니에요",
+                }
+            ),
+            tuCajaBody: text(
+                "Use the original .xlsx file from Tu Caja.",
+                "Verwende die ursprüngliche .xlsx-Datei von Tu Caja.",
+                "Usa el archivo .xlsx original de Tu Caja.",
+                "Utilisez le fichier .xlsx d'origine de Tu Caja.",
+                "Use o arquivo .xlsx original do Tu Caja.",
+                {
+                    it: "Usa il file .xlsx originale di Tu Caja.",
+                    nl: "Gebruik het originele .xlsx-bestand van Tu Caja.",
+                    ja: "Tu Cajaの元の.xlsxファイルを使ってください。",
+                    ko: "Tu Caja의 원본 .xlsx 파일을 사용하세요.",
+                }
+            ),
+            moneyProTitle: text(
+                "This isn't a Money Pro report",
+                "Das ist kein Money-Pro-Bericht",
+                "Esto no es un reporte de Money Pro",
+                "Ce n'est pas un rapport Money Pro",
+                "Isto não é um relatório do Money Pro",
+                {
+                    it: "Questo non è un report di Money Pro",
+                    nl: "Dit is geen Money Pro-rapport",
+                    ja: "これはMoney Proのレポートではありません",
+                    ko: "Money Pro 보고서가 아니에요",
+                }
+            ),
+            moneyProBody: text(
+                "Use the original .pdf file from Money Pro.",
+                "Verwende die ursprüngliche .pdf-Datei von Money Pro.",
+                "Usa el archivo .pdf original de Money Pro.",
+                "Utilisez le fichier .pdf d'origine de Money Pro.",
+                "Use o arquivo .pdf original do Money Pro.",
+                {
+                    it: "Usa il file .pdf originale di Money Pro.",
+                    nl: "Gebruik het originele .pdf-bestand van Money Pro.",
+                    ja: "Money Proの元の.pdfファイルを使ってください。",
+                    ko: "Money Pro의 원본 .pdf 파일을 사용하세요.",
+                }
+            ),
+            moneyManagerTitle: text(
+                "This isn't a Money Manager backup",
+                "Das ist kein Money-Manager-Backup",
+                "Esto no es un respaldo de Money Manager",
+                "Ce n'est pas une sauvegarde Money Manager",
+                "Este não é um backup do Money Manager",
+                {
+                    it: "Questo non è un backup di Money Manager",
+                    nl: "Dit is geen back-up van Money Manager",
+                    ja: "Money Managerのバックアップではありません",
+                    ko: "Money Manager 백업이 아니에요",
+                }
+            ),
+            moneyManagerBody: text(
+                "Use the original .mmbackup file from Money Manager.",
+                "Verwende die ursprüngliche .mmbackup-Datei von Money Manager.",
+                "Usa el archivo .mmbackup original de Money Manager.",
+                "Utilisez le fichier .mmbackup d'origine de Money Manager.",
+                "Use o arquivo .mmbackup original do Money Manager.",
+                {
+                    it: "Usa il file .mmbackup originale di Money Manager.",
+                    nl: "Gebruik het originele .mmbackup-bestand van Money Manager.",
+                    ja: "Money Managerの元の.mmbackupファイルを使ってください。",
+                    ko: "Money Manager의 원본 .mmbackup 파일을 사용하세요.",
+                    "pt-PT": "O Outlayr lê o ficheiro .mmbackup criado pelo Money Manager da Orange Dog.",
+                }
+            ),
+            realbyteTitle: text(
+                "This is a Realbyte backup",
+                "Das ist eine Realbyte-Sicherung",
+                "Esta es una copia de Realbyte",
+                "Ceci est une sauvegarde Realbyte",
+                "Esta é uma cópia do Realbyte",
+                {
+                    it: "Questo è un backup di Realbyte",
+                    nl: "Dit is een Realbyte-back-up",
+                    ja: "これはRealbyteのバックアップです",
+                    ko: "Realbyte 백업이에요",
+                    "pt-PT": "Esta cópia é de outro Money Manager",
+                }
+            ),
+            realbyteBody: text(
+                "Only Money Manager by Orange Dog is supported.",
+                "Nur Money Manager von Orange Dog wird unterstützt.",
+                "Solo se admite Money Manager de Orange Dog.",
+                "Seul Money Manager par Orange Dog est pris en charge.",
+                "Só o Money Manager da Orange Dog é compatível.",
+                {
+                    it: "È supportato solo Money Manager di Orange Dog.",
+                    nl: "Alleen Money Manager van Orange Dog wordt ondersteund.",
+                    ja: "Money Manager by Orange Dogのみ対応しています。",
+                    ko: "Money Manager by Orange Dog만 지원해요.",
+                    "pt-PT": "Vem do Money Manager da Realbyte. O Outlayr lê cópias do Money Manager da Orange Dog.",
+                }
+            ),
+            newerTitle: text(
+                "This backup is from a newer version",
+                "Dieses Backup stammt von einer neueren Version",
+                "Este respaldo es de una versión más nueva",
+                "Cette sauvegarde vient d'une version plus récente",
+                "Este backup é de uma versão mais nova",
+                {
+                    it: "Questo backup proviene da una versione più recente",
+                    nl: "Deze back-up komt van een nieuwere versie",
+                    ja: "このバックアップは新しいバージョンのものです",
+                    ko: "이 백업은 더 최신 버전에서 만들어졌어요",
+                }
+            ),
+            newerBody: text(
+                "Reload Outlayr, then retry.",
+                "Lade Outlayr neu und versuche es dann erneut.",
+                "Recarga Outlayr y vuelve a intentarlo.",
+                "Rechargez Outlayr, puis réessayez.",
+                "Recarregue o Outlayr e tente novamente.",
+                {
+                    it: "Ricarica Outlayr e riprova.",
+                    nl: "Herlaad Outlayr en probeer het opnieuw.",
+                    ja: "Outlayrを再読み込みしてから再試行してください。",
+                    ko: "Outlayr를 새로고침한 뒤 다시 시도하세요.",
+                }
+            ),
+            damagedTitle: text(
+                "This backup can't be read",
+                "Dieses Backup kann nicht gelesen werden",
+                "Este respaldo no se puede leer",
+                "Cette sauvegarde est illisible",
+                "Este backup não pode ser lido",
+                {
+                    it: "Impossibile leggere questo backup",
+                    nl: "Deze back-up kan niet worden gelezen",
+                    ja: "このバックアップは読み取れません",
+                    ko: "이 백업을 읽을 수 없어요",
+                }
+            ),
+            damagedBody: text(
+                "Choose a fresh export.",
+                "Wähle einen neuen Export.",
+                "Elige una exportación nueva.",
+                "Choisissez un export récent.",
+                "Escolha uma exportação nova.",
+                {
+                    it: "Scegli un'esportazione recente.",
+                    nl: "Kies een nieuwe export.",
+                    ja: "新しいエクスポートを選んでください。",
+                    ko: "새 내보내기 파일을 선택하세요.",
+                }
+            ),
+            tuCajaDamagedTitle: text(
+                "This export can't be read",
+                "Dieser Export kann nicht gelesen werden",
+                "Esta exportación no se puede leer",
+                "Cet export est illisible",
+                "Não é possível ler esta exportação",
+                {
+                    it: "Impossibile leggere questa esportazione",
+                    nl: "Deze export kan niet worden gelezen",
+                    ja: "このエクスポートは読み取れません",
+                    ko: "이 내보내기 파일을 읽을 수 없어요",
+                }
+            ),
+            moneyProDamagedTitle: text(
+                "This report can't be read",
+                "Dieser Bericht kann nicht gelesen werden",
+                "Este informe no se puede leer",
+                "Ce rapport est illisible",
+                "Não é possível ler este relatório",
+                {
+                    it: "Impossibile leggere questo report",
+                    nl: "Dit rapport kan niet worden gelezen",
+                    ja: "このレポートは読み取れません",
+                    ko: "이 보고서를 읽을 수 없어요",
+                }
+            ),
+            moneyProDamagedBody: text(
+                "Export Transactions as a PDF in Money Pro.",
+                "Exportiere Transaktionen in Money Pro als PDF.",
+                "Exporta Transacciones como PDF en Money Pro.",
+                "Exportez Transactions en PDF dans Money Pro.",
+                "Exporte Transações como PDF no Money Pro.",
+                {
+                    it: "Esporta Transazioni come PDF in Money Pro.",
+                    nl: "Exporteer Transacties als PDF in Money Pro.",
+                    ja: "Money Proで取引をPDFとしてエクスポートしてください。",
+                    ko: "Money Pro에서 거래 내역을 PDF로 내보내세요.",
+                }
+            ),
         },
         overview: {
+            comingOver: text(
+                "Coming over",
+                "Wird übernommen",
+                "Lo que se importa",
+                "Ce qui est importé",
+                "O que vem junto",
+                { it: "Cosa verrà importato", nl: "Wat er meekomt", ja: "取り込まれる内容", ko: "가져올 내용" }
+            ),
             accounts: text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
                 it: "Conti",
                 nl: "Rekeningen",
                 ja: "口座",
                 ko: "계좌",
             }),
-            accountsDetail: text(
+            accountsOpen: text("{open} open", "{open} offen", "{open} abiertas", "{open} ouvertes", "{open} abertas", {
+                it: "{open} aperte",
+                nl: "{open} open",
+                ja: "{open}件表示",
+                ko: "{open}개 활성",
+            }),
+            accountsOpenHidden: text(
                 "{open} open, {hidden} hidden",
                 "{open} offen, {hidden} ausgeblendet",
                 "{open} abiertas, {hidden} ocultas",
@@ -1560,20 +1097,32 @@ const dashboardImportApp = {
                     ko: "표시 {open}개, 숨김 {hidden}개",
                 }
             ),
-            budgets: text(
-                "Monthly budgets",
-                "Monatliche Budgets",
-                "Presupuestos mensuales",
-                "Budgets mensuels",
-                "Orçamentos mensais",
-                { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
+            accountsNeedCurrencyOne: text(
+                "{n} needs a currency",
+                "{n} braucht eine Währung",
+                "{n} necesita una moneda",
+                "{n} a besoin d'une devise",
+                "{n} precisa de uma moeda",
+                {
+                    it: "{n} richiede una valuta",
+                    nl: "{n} heeft een valuta nodig",
+                    ja: "{n}件は通貨が必要です",
+                    ko: "{n}개에 통화가 필요해요",
+                }
             ),
-            budgetsDetail: text("{n} budgets", "{n} Budgets", "{n} presupuestos", "{n} budgets", "{n} orçamentos", {
-                it: "{n} budget",
-                nl: "{n} budgetten",
-                ja: "予算{n}件",
-                ko: "예산 {n}개",
-            }),
+            accountsNeedCurrencyOther: text(
+                "{n} need a currency",
+                "{n} brauchen eine Währung",
+                "{n} necesitan una moneda",
+                "{n} ont besoin d'une devise",
+                "{n} precisam de uma moeda",
+                {
+                    it: "{n} richiedono una valuta",
+                    nl: "{n} hebben een valuta nodig",
+                    ja: "{n}件は通貨が必要です",
+                    ko: "{n}개에 통화가 필요해요",
+                }
+            ),
             categories: text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
                 it: "Categorie",
                 nl: "Categorieën",
@@ -1581,7 +1130,7 @@ const dashboardImportApp = {
                 ko: "카테고리",
             }),
             categoriesDetail: text(
-                "{matched} matched, {created} new",
+                "{matched} matched · {created} new",
                 "{matched} zugeordnet, {created} neu",
                 "{matched} emparejadas, {created} nuevas",
                 "{matched} associées, {created} nouvelles",
@@ -1593,14 +1142,55 @@ const dashboardImportApp = {
                     ko: "일치 {matched}개, 새 항목 {created}개",
                 }
             ),
-            comingOver: text(
-                "Coming over",
-                "Wird übernommen",
-                "Lo que se importa",
-                "Ce qui est importé",
-                "O que vem junto",
-                { it: "Cosa verrà importato", nl: "Wat er meekomt", ja: "取り込まれる内容", ko: "가져올 내용" }
+            budgets: text(
+                "Monthly budgets",
+                "Monatliche Budgets",
+                "Presupuestos mensuales",
+                "Budgets mensuels",
+                "Orçamentos mensais",
+                { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
             ),
+            budgetsDetail: text(
+                "Start this month",
+                "Beginnt diesen Monat",
+                "Empieza este mes",
+                "Commence ce mois-ci",
+                "Começa neste mês",
+                { it: "Inizia questo mese", nl: "Begint deze maand", ja: "今月から開始", ko: "이번 달 시작" }
+            ),
+            balances: text("Balances", "Kontostände", "Saldos", "Soldes des comptes", "Saldos", {
+                it: "Saldi",
+                nl: "Saldo's",
+                ja: "残高",
+                ko: "잔액",
+            }),
+            balanceDetail: text(
+                "Compared with {app}",
+                "Verglichen mit {app}",
+                "Comparado con {app}",
+                "Comparé à {app}",
+                "Comparado com {app}",
+                { it: "Confrontato con {app}", nl: "Vergeleken met {app}", ja: "{app}と比較", ko: "{app}와 비교" }
+            ),
+            balanceMatch: text(
+                "{n} of {total} match",
+                "{n} von {total} stimmen",
+                "{n} de {total} coinciden",
+                "{n} sur {total} correspondent",
+                "{n} de {total} coincidem",
+                {
+                    it: "{n} su {total} corrispondono",
+                    nl: "{n} van {total} kloppen",
+                    ja: "{n}/{total}件が一致",
+                    ko: "{total}개 중 {n}개 일치",
+                }
+            ),
+            currency: text("Currency", "Währung", "Moneda", "Devise", "Moeda", {
+                it: "Valuta",
+                nl: "Valuta",
+                ja: "通貨",
+                ko: "통화",
+            }),
             currencies: text("Currencies", "Währungen", "Monedas", "Devises", "Moedas", {
                 it: "Valute",
                 nl: "Valuta",
@@ -1621,47 +1211,61 @@ const dashboardImportApp = {
                     ko: "{app} 환율로 {list}",
                 }
             ),
-            deletedAccounts: text(
-                "Deleted accounts",
-                "Gelöschte Konten",
-                "Cuentas eliminadas",
-                "Comptes supprimés",
-                "Contas excluídas",
+            range: text("{from} to {to}", "{from} nach {to}", "{from} a {to}", "{from} à {to}", "{from} a {to}", {
+                it: "Da {from} a {to}",
+                nl: "{from} naar {to}",
+                ja: "{from}から{to}",
+                ko: "{from}에서 {to}(으)로",
+            }),
+            starting: text("Starting from", "Ab", "Empezando desde", "À partir de", "Começando de", {
+                it: "Si parte da",
+                nl: "Beginnend bij",
+                ja: "開始日",
+                ko: "시작 시점",
+                "pt-PT": "A começar de",
+            }),
+            startingAll: text(
+                "Everything in the backup",
+                "Alles im Backup",
+                "Todo lo del respaldo",
+                "Tout le contenu de la sauvegarde",
+                "Tudo do backup",
                 {
-                    "pt-PT": "Contas eliminadas",
-                    it: "Conti eliminati",
-                    nl: "Verwijderde rekeningen",
-                    ja: "削除された口座",
-                    ko: "삭제된 계좌",
+                    it: "Tutto quello che c'è nel backup",
+                    nl: "Alles in de back-up",
+                    ja: "バックアップの全件",
+                    ko: "백업에 있는 모든 항목",
                 }
             ),
-            deletedEntries: text(
-                "Deleted entries",
-                "Gelöschte Einträge",
-                "Movimientos eliminados",
-                "Opérations supprimées",
-                "Lançamentos excluídos",
+            noOverlapDetail: text(
+                "No dates overlap.",
+                "Keine Daten überschneiden sich.",
+                "No hay fechas que coincidan.",
+                "Aucune date ne se chevauche.",
+                "Nenhuma data se sobrepõe.",
                 {
-                    "pt-PT": "Registos eliminados",
-                    it: "Movimenti eliminati",
-                    nl: "Verwijderde transacties",
-                    ja: "削除された記録",
-                    ko: "삭제된 기록",
+                    it: "Nessuna data si sovrappone.",
+                    nl: "Geen datums overlappen.",
+                    ja: "日付の重複はありません。",
+                    ko: "겹치는 날짜가 없어요.",
                 }
             ),
-            entries: text("{n} entries", "{n} Einträge", "{n} movimientos", "{n} opérations", "{n} lançamentos", {
-                "pt-PT": "{n} registos",
-                it: "{n} movimenti",
-                nl: "{n} transacties",
-                ja: "{n}件の記録",
-                ko: "기록 {n}건",
-            }),
-            leftBehind: text("Left behind", "Zurückgelassen", "Lo que se queda", "Ce qui reste", "O que fica", {
-                it: "Lasciati indietro",
-                nl: "Achtergelaten",
-                ja: "取り込まないもの",
-                ko: "가져오지 않는 항목",
-            }),
+            matchesCount: text(
+                "{n} matches",
+                "{n} Treffer",
+                "{n} coincidencias",
+                "{n} correspondances",
+                "{n} correspondências",
+                { it: "{n} corrispondenze", nl: "{n} overeenkomsten", ja: "{n}件一致", ko: "{n}개 일치" }
+            ),
+            pendingCurrency: text(
+                "Pending currency",
+                "Währung ausstehend",
+                "Moneda pendiente",
+                "Devise en attente",
+                "Moeda pendente",
+                { it: "Valuta in attesa", nl: "Valuta in afwachting", ja: "通貨待ち", ko: "통화 대기 중" }
+            ),
             needs: text(
                 "Needs a look",
                 "Braucht einen Blick",
@@ -1670,17 +1274,76 @@ const dashboardImportApp = {
                 "Precisa de atenção",
                 { it: "Da controllare", nl: "Even bekijken", ja: "要確認", ko: "확인 필요" }
             ),
-            noCategory: text(
-                "{n} with no category",
-                "{n} ohne Kategorie",
-                "{n} sin categoría",
-                "{n} sans catégorie",
-                "{n} sem categoria",
+            noCategory: text("No category", "Keine Kategorie", "Sin categoría", "Sans catégorie", "Sem categoria", {
+                it: "Nessuna categoria",
+                nl: "Geen categorie",
+                ja: "カテゴリなし",
+                ko: "카테고리 없음",
+            }),
+            entries: text("{n} entries", "{n} Einträge", "{n} movimientos", "{n} opérations", "{n} lançamentos", {
+                it: "{n} movimenti",
+                nl: "{n} transacties",
+                ja: "{n}件の記録",
+                ko: "기록 {n}건",
+                "pt-PT": "{n} registos",
+            }),
+            entriesOne: text("1 entry", "1 Eintrag", "1 movimiento", "1 opération", "1 lançamento", {
+                it: "1 movimento",
+                nl: "1 transactie",
+                ja: "1件の記録",
+                ko: "기록 1건",
+                "pt-PT": "1 registo",
+            }),
+            pairsOne: text(
+                "1 pair looks like a transfer",
+                "1 Paar sieht wie eine Überweisung aus",
+                "1 par parece una transferencia",
+                "1 paire ressemble à un transfert",
+                "1 par parece uma transferência",
                 {
-                    it: "{n} senza categoria",
-                    nl: "{n} zonder categorie",
-                    ja: "{n}件がカテゴリなし",
-                    ko: "{n}건은 카테고리 없음",
+                    it: "1 coppia sembra un trasferimento",
+                    nl: "1 paar lijkt op een overboeking",
+                    ja: "1組が振替のようです",
+                    ko: "1쌍이 이체처럼 보여요",
+                }
+            ),
+            pairsOther: text(
+                "{n} pairs look like transfers",
+                "{n} Paare sehen wie Überweisungen aus",
+                "{n} pares parecen transferencias",
+                "{n} paires ressemblent à des transferts",
+                "{n} pares parecem transferências",
+                {
+                    it: "{n} coppie sembrano trasferimenti",
+                    nl: "{n} paren lijken op overboekingen",
+                    ja: "{n}組が振替のようです",
+                    ko: "{n}쌍이 이체처럼 보여요",
+                }
+            ),
+            offOne: text(
+                "{name} is {amount} off",
+                "{name} weicht um {amount} ab",
+                "{name} difiere en {amount}",
+                "{name} diffère de {amount}",
+                "{name} está {amount} fora",
+                {
+                    it: "{name} differisce di {amount}",
+                    nl: "{name} wijkt {amount} af",
+                    ja: "{name}は{amount}ずれています",
+                    ko: "{name}이(가) {amount} 차이 나요",
+                }
+            ),
+            offOneDetail: text(
+                "Review the opening balance.",
+                "Prüfe den Eröffnungssaldo.",
+                "Revisa el saldo inicial.",
+                "Vérifiez le solde d'ouverture.",
+                "Revise o saldo inicial.",
+                {
+                    it: "Controlla il saldo iniziale.",
+                    nl: "Controleer het beginsaldo.",
+                    ja: "開始残高を確認してください。",
+                    ko: "시작 잔액을 확인하세요.",
                 }
             ),
             offMany: text(
@@ -1709,256 +1372,819 @@ const dashboardImportApp = {
                     ko: "계좌 {n}개가 맞지 않아요",
                 }
             ),
-            offOne: text(
-                "{name} doesn't add up",
-                "{name} stimmt nicht",
-                "{name} no cuadra",
-                "{name} ne concorde pas",
-                "{name} não bate",
+            unreadSkipOne: text(
+                "Skipping 1 unreadable row",
+                "1 unlesbare Zeile wird übersprungen",
+                "Se omite 1 fila ilegible",
+                "1 ligne illisible ignorée",
+                "Ignorando 1 linha ilegível",
                 {
-                    it: "{name} non quadra",
-                    nl: "{name} klopt niet",
-                    ja: "{name}が合いません",
-                    ko: "{name}이(가) 맞지 않아요",
+                    it: "Salto 1 riga illeggibile",
+                    nl: "1 onleesbare rij wordt overgeslagen",
+                    ja: "読み取れない1行をスキップ",
+                    ko: "읽을 수 없는 1개 행 건너뜀",
                 }
             ),
-            offOneDetail: text(
-                "Off by {amount}",
-                "Abweichung von {amount}",
-                "Diferencia de {amount}",
-                "Écart de {amount}",
-                "Diferença de {amount}",
-                { it: "Differenza di {amount}", nl: "{amount} verschil", ja: "{amount}の差", ko: "{amount} 차이" }
-            ),
-            pairs: text(
-                "{n} look like transfers",
-                "{n} sehen nach Umbuchungen aus",
-                "{n} parecen transferencias",
-                "{n} ressemblent à des virements",
-                "{n} parecem transferências",
+            unreadSkipOther: text(
+                "Skipping {n} unreadable rows",
+                "{n} unlesbare Zeilen werden übersprungen",
+                "Se omiten {n} filas ilegibles",
+                "{n} lignes illisibles ignorées",
+                "Ignorando {n} linhas ilegíveis",
                 {
-                    it: "{n} sembrano trasferimenti",
-                    nl: "{n} lijken op overboekingen",
-                    ja: "{n}件が振替に見えます",
-                    ko: "이체로 보이는 항목 {n}건",
+                    it: "Salto {n} righe illeggibili",
+                    nl: "{n} onleesbare rijen worden overgeslagen",
+                    ja: "読み取れない{n}行をスキップ",
+                    ko: "읽을 수 없는 {n}개 행 건너뜀",
                 }
             ),
-            range: text("{from} to {to}", "{from} nach {to}", "{from} a {to}", "{from} à {to}", "{from} a {to}", {
-                it: "Da {from} a {to}",
-                nl: "{from} naar {to}",
-                ja: "{from}から{to}",
-                ko: "{from}에서 {to}(으)로",
+            chooseCurrency: text(
+                "Choose a currency for {name}",
+                "Wähle eine Währung für {name}",
+                "Elige una moneda para {name}",
+                "Choisissez une devise pour {name}",
+                "Escolha uma moeda para {name}",
+                {
+                    it: "Scegli una valuta per {name}",
+                    nl: "Kies een valuta voor {name}",
+                    ja: "{name}の通貨を選んでください",
+                    ko: "{name}의 통화를 선택하세요",
+                }
+            ),
+            chooseCurrencyMany: text(
+                "Choose a currency for {n} accounts",
+                "Wähle eine Währung für {n} Konten",
+                "Elige una moneda para {n} cuentas",
+                "Choisissez une devise pour {n} comptes",
+                "Escolha uma moeda para {n} contas",
+                {
+                    it: "Scegli una valuta per {n} conti",
+                    nl: "Kies een valuta voor {n} rekeningen",
+                    ja: "{n}件の口座の通貨を選んでください",
+                    ko: "{n}개 계좌의 통화를 선택하세요",
+                }
+            ),
+            undoBody: text(
+                "You can undo the latest import in History.",
+                "Du kannst den letzten Import im Verlauf rückgängig machen.",
+                "Puedes deshacer la última importación en el Historial.",
+                "Vous pouvez annuler le dernier import dans l'historique.",
+                "Você pode desfazer a última importação no Histórico.",
+                {
+                    it: "Puoi annullare l'ultima importazione nella Cronologia.",
+                    nl: "Je mag de laatste import ongedaan maken via Geschiedenis.",
+                    ja: "最後のインポートは履歴から取り消せます。",
+                    ko: "마지막 가져오기는 기록에서 되돌릴 수 있어요.",
+                    "pt-PT": "Pode desfazer em Importar, Histórico.",
+                }
+            ),
+            importOne: text(
+                "Import 1 entry",
+                "1 Eintrag importieren",
+                "Importar 1 movimiento",
+                "Importer 1 opération",
+                "Importar 1 lançamento",
+                {
+                    it: "Importa 1 movimento",
+                    nl: "1 transactie importeren",
+                    ja: "1件インポート",
+                    ko: "1개 항목 가져오기",
+                }
+            ),
+            importCount: text(
+                "Import {count} entries",
+                "{count} Einträge importieren",
+                "Importar {count} movimientos",
+                "Importer {count} opérations",
+                "Importar {count} lançamentos",
+                {
+                    it: "Importa {count} movimenti",
+                    nl: "{count} transacties importeren",
+                    ja: "{count}件をインポート",
+                    ko: "{count}개 항목 가져오기",
+                }
+            ),
+        },
+        accounts: {
+            title: text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
+                it: "Conti",
+                nl: "Rekeningen",
+                ja: "口座",
+                ko: "계좌",
             }),
-            reminders: text("Reminders", "Erinnerungen", "Recordatorios", "Rappels", "Lembretes", {
-                it: "Promemoria",
-                nl: "Herinneringen",
-                ja: "リマインダー",
-                ko: "리마인더",
+            chooseCurrencyTitle: text(
+                "Choose a currency",
+                "Wähle eine Währung",
+                "Elige una moneda",
+                "Choisissez une devise",
+                "Escolha uma moeda",
+                { it: "Scegli una valuta", nl: "Kies een valuta", ja: "通貨を選んでください", ko: "통화를 선택하세요" }
+            ),
+            chooseCurrency: text(
+                "Choose currency",
+                "Währung wählen",
+                "Elegir moneda",
+                "Choisir une devise",
+                "Escolher moeda",
+                { it: "Scegli valuta", nl: "Valuta kiezen", ja: "通貨を選ぶ", ko: "통화 선택" }
+            ),
+            chooseDestination: text(
+                "Choose destination",
+                "Ziel wählen",
+                "Elegir destino",
+                "Choisir la destination",
+                "Escolher destino",
+                { it: "Scegli destinazione", nl: "Kies bestemming", ja: "振り分け先を選ぶ", ko: "들어갈 곳 선택" }
+            ),
+            account: text("Account", "Konto", "Cuenta", "Compte", "Conta", {
+                it: "Conto",
+                nl: "Rekening",
+                ja: "口座",
+                ko: "계좌",
             }),
-            setUp: text(
-                "Set up for you",
-                "Für dich eingerichtet",
-                "Preparado para ti",
-                "Préparé pour vous",
-                "Preparado para você",
+            entries: text("Entries", "Einträge", "Movimientos", "Opérations", "Lançamentos", {
+                it: "Movimenti",
+                nl: "Transacties",
+                ja: "記録",
+                ko: "기록",
+                "pt-PT": "Registos",
+            }),
+            balance: text("Balance", "Kontostand", "Saldo", "Solde", "Saldo", {
+                it: "Saldo",
+                nl: "Saldo",
+                ja: "残高",
+                ko: "잔액",
+            }),
+            bring: text("Bring it in as", "Importieren als", "Traer como", "Importer comme", "Trazer como", {
+                it: "Importa come",
+                nl: "Importeren als",
+                ja: "取り込み方",
+                ko: "가져올 방식",
+            }),
+            groupOpen: text(
+                "Open in {app}",
+                "In {app} offen",
+                "Abiertas en {app}",
+                "Ouverts dans {app}",
+                "Abertas no {app}",
+                { it: "Aperti in {app}", nl: "Open in {app}", ja: "{app}で表示中", ko: "{app}에서 표시 중" }
+            ),
+            groupHidden: text(
+                "Hidden in {app}",
+                "In {app} ausgeblendet",
+                "Ocultas en {app}",
+                "Masqués dans {app}",
+                "Ocultas no {app}",
+                { it: "Nascosti in {app}", nl: "Verborgen in {app}", ja: "{app}で非表示", ko: "{app}에서 숨김" }
+            ),
+            groupDeleted: text(
+                "Deleted in {app}",
+                "In {app} gelöscht",
+                "Eliminadas en {app}",
+                "Supprimés dans {app}",
+                "Excluídas no {app}",
                 {
-                    "pt-PT": "Preparado para si",
-                    it: "Impostati per te",
-                    nl: "Voor je ingesteld",
-                    ja: "自動で設定",
-                    ko: "자동으로 설정됨",
+                    it: "Eliminati in {app}",
+                    nl: "Verwijderd in {app}",
+                    ja: "{app}で削除済み",
+                    ko: "{app}에서 삭제됨",
+                    "pt-PT": "Eliminadas no {app}",
                 }
             ),
-            starting: text("Starting from", "Ab", "Empezando desde", "À partir de", "Começando de", {
-                "pt-PT": "A começar de",
+            asNew: text("A new account", "Ein neues Konto", "Una cuenta nueva", "Un nouveau compte", "Uma conta nova", {
+                it: "Un nuovo conto",
+                nl: "Een nieuwe rekening",
+                ja: "新しい口座",
+                ko: "새 계좌",
+            }),
+            asCard: text(
+                "A new card or loan",
+                "Eine neue Karte oder ein neuer Kredit",
+                "Una tarjeta o préstamo nuevo",
+                "Une nouvelle carte ou un prêt",
+                "Um cartão ou empréstimo novo",
+                {
+                    it: "Una nuova carta o un prestito",
+                    nl: "Een nieuwe kaart of lening",
+                    ja: "新しいカードまたはローン",
+                    ko: "새 카드 또는 대출",
+                }
+            ),
+            newShort: text("New account", "Neues Konto", "Cuenta nueva", "Nouveau compte", "Conta nova", {
+                it: "Nuovo conto",
+                nl: "Nieuwe rekening",
+                ja: "新しい口座",
+                ko: "새 계좌",
+            }),
+            newCardShort: text(
+                "New card or loan",
+                "Neue Karte oder Kredit",
+                "Tarjeta o préstamo nuevo",
+                "Nouvelle carte ou prêt",
+                "Cartão ou empréstimo novo",
+                {
+                    it: "Nuova carta o prestito",
+                    nl: "Nieuwe kaart of lening",
+                    ja: "新しいカードまたはローン",
+                    ko: "새 카드 또는 대출",
+                }
+            ),
+            joinName: text(
+                "Join {name}",
+                "Mit {name} zusammenführen",
+                "Unir a {name}",
+                "Fusionner avec {name}",
+                "Juntar a {name}",
+                { it: "Unisci a {name}", nl: "Samenvoegen met {name}", ja: "{name}に統合", ko: "{name}에 합치기" }
+            ),
+            skip: text("Skip", "Überspringen", "Omitir", "Ignorer", "Ignorar", {
+                it: "Salta",
+                nl: "Overslaan",
+                ja: "スキップ",
+                ko: "건너뛰기",
+            }),
+            newCurrency: text(
+                "New · {currency}",
+                "Neu · {currency}",
+                "Nueva · {currency}",
+                "Nouveau · {currency}",
+                "Nova · {currency}",
+                {
+                    it: "Nuovo · {currency}",
+                    nl: "Nieuw · {currency}",
+                    ja: "新規 · {currency}",
+                    ko: "새 계좌 · {currency}",
+                }
+            ),
+            currency: {
+                COP: text(
+                    "Colombian pesos",
+                    "Kolumbianische Pesos",
+                    "Pesos colombianos",
+                    "Pesos colombiens",
+                    "Pesos colombianos",
+                    { it: "Pesos colombiani", nl: "Colombiaanse pesos", ja: "コロンビアペソ", ko: "콜롬비아 페소" }
+                ),
+                EUR: text("Euros", "Euro", "Euros", "Euros", "Euros", {
+                    it: "Euro",
+                    nl: "Euro",
+                    ja: "ユーロ",
+                    ko: "유로",
+                }),
+                USD: text("Dollars", "Dollar", "Dólares", "Dollars", "Dólares", {
+                    it: "Dollari",
+                    nl: "Dollar",
+                    ja: "ドル",
+                    ko: "달러",
+                }),
+                VES: text("Bolívares", "Bolívares", "Bolívares", "Bolívares", "Bolívares", {
+                    it: "Bolívar",
+                    nl: "Bolívar",
+                    ja: "ボリバル",
+                    ko: "볼리바르",
+                }),
+            },
+            other: text("Other", "Andere Option", "Otra opción", "Autre option", "Outra opção", {
+                it: "Altra opzione",
+                nl: "Andere optie",
+                ja: "その他",
+                ko: "기타",
+            }),
+            noteTuCaja: text(
+                "Each account uses the currency you choose.",
+                "Jedes Konto nutzt die Währung, die du wählst.",
+                "Cada cuenta usa la moneda que elijas.",
+                "Chaque compte utilise la devise que vous choisissez.",
+                "Cada conta usa a moeda que você escolher.",
+                {
+                    it: "Ogni conto usa la valuta che scegli.",
+                    nl: "Elke rekening gebruikt de valuta die je kiest.",
+                    ja: "各口座は選んだ通貨を使います。",
+                    ko: "각 계좌는 선택한 통화를 사용해요.",
+                }
+            ),
+            balanceCheck: text(
+                "Balance check",
+                "Saldenprüfung",
+                "Revisión de saldos",
+                "Vérification des soldes",
+                "Conferência de saldos",
+                { it: "Controllo saldi", nl: "Saldocontrole", ja: "残高チェック", ko: "잔액 확인" }
+            ),
+            compared: text(
+                "Accounts compared",
+                "Konten verglichen",
+                "Cuentas comparadas",
+                "Comptes comparés",
+                "Contas comparadas",
+                { it: "Conti confrontati", nl: "Rekeningen vergeleken", ja: "比較した口座", ko: "비교한 계좌" }
+            ),
+            checkedAgain: text(
+                "Balances are checked again after import.",
+                "Die Salden werden nach dem Import erneut geprüft.",
+                "Los saldos se revisan de nuevo después de importar.",
+                "Les soldes sont vérifiés à nouveau après l'import.",
+                "Os saldos são conferidos novamente após a importação.",
+                {
+                    it: "I saldi vengono ricontrollati dopo l'importazione.",
+                    nl: "De saldi worden na het importeren opnieuw gecontroleerd.",
+                    ja: "インポート後に残高をもう一度確認します。",
+                    ko: "가져오기 후 잔액을 다시 확인해요.",
+                }
+            ),
+            matchOf: text(
+                "{matches} of {total} match",
+                "{matches} von {total} stimmen",
+                "{matches} de {total} coinciden",
+                "{matches} sur {total} correspondent",
+                "{matches} de {total} coincidem",
+                {
+                    it: "{matches} su {total} corrispondono",
+                    nl: "{matches} van {total} kloppen",
+                    ja: "{total}件中{matches}件が一致",
+                    ko: "{total}개 중 {matches}개 일치",
+                }
+            ),
+            summary: text("{n} accounts", "{n} Konten", "{n} cuentas", "{n} comptes", "{n} contas", {
+                it: "{n} conti",
+                nl: "{n} rekeningen",
+                ja: "{n}件の口座",
+                ko: "계좌 {n}개",
+            }),
+        },
+        categories: {
+            title: text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
+                it: "Categorie",
+                nl: "Categorieën",
+                ja: "カテゴリ",
+                ko: "카테고리",
+            }),
+            use: text(
+                "Use categories",
+                "Kategorien verwenden",
+                "Usar categorías",
+                "Utiliser les catégories",
+                "Usar categorias",
+                { it: "Usa le categorie", nl: "Categorieën gebruiken", ja: "カテゴリを使う", ko: "카테고리 사용" }
+            ),
+            outlayrs: text("Outlayr's", "Von Outlayr", "Las de Outlayr", "Celles d'Outlayr", "As do Outlayr", {
+                it: "Di Outlayr",
+                nl: "Van Outlayr",
+                ja: "Outlayr",
+                ko: "Outlayr",
+            }),
+            mine: text("Mine", "Meine", "Las mías", "Les miennes", "As minhas", {
+                it: "Mie",
+                nl: "Mijn",
+                ja: "自分の",
+                ko: "내 것",
+            }),
+            expenses: text("Expenses", "Ausgaben", "Gastos", "Dépenses", "Despesas", {
+                it: "Spese",
+                nl: "Uitgaven",
+                ja: "支出",
+                ko: "지출",
+            }),
+            income: text("Income", "Einnahmen", "Ingresos", "Revenus", "Receitas", {
+                it: "Entrate",
+                nl: "Inkomsten",
+                ja: "収入",
+                ko: "수입",
+            }),
+            inMm: text("In {app}", "In {app}", "En {app}", "Dans {app}", "No {app}", {
+                it: "In {app}",
+                nl: "In {app}",
+                ja: "{app}内",
+                ko: "{app} 안",
+            }),
+            entries: text("Entries", "Einträge", "Movimientos", "Opérations", "Lançamentos", {
+                it: "Movimenti",
+                nl: "Transacties",
+                ja: "記録",
+                ko: "기록",
+                "pt-PT": "Registos",
+            }),
+            goesTo: text("Goes to", "Geht nach", "Va a", "Va vers", "Vai para", {
+                it: "Va a",
+                nl: "Gaat naar",
+                ja: "振り分け先",
+                ko: "들어갈 곳",
+            }),
+            how: text("How", "Wie", "Cómo", "Comment", "Como", { it: "Come", nl: "Hoe", ja: "方法", ko: "방법" }),
+            matched: text("Matched", "Zugeordnet", "Emparejada", "Associée", "Associada", {
+                it: "Abbinati",
+                nl: "Gekoppeld",
+                ja: "一致",
+                ko: "일치",
+            }),
+            newTag: text("New", "Neu", "Nueva", "Nouvelle", "Nova", {
+                it: "Nuovo",
+                nl: "Nieuw",
+                ja: "新規",
+                ko: "새 항목",
+            }),
+            inParent: text("In {parent}", "In {parent}", "En {parent}", "Dans {parent}", "Em {parent}", {
+                it: "In {parent}",
+                nl: "In {parent}",
+                ja: "{parent}内",
+                ko: "{parent} 안",
+            }),
+            left: text("Left out", "Weggelassen", "Fuera", "Exclue", "Fora", {
+                it: "Esclusi",
+                nl: "Weggelaten",
+                ja: "除外",
+                ko: "제외됨",
+            }),
+            noEntries: text("No entries", "Keine Einträge", "Sin movimientos", "Aucune opération", "Sem lançamentos", {
+                it: "Nessun movimento",
+                nl: "Geen transacties",
+                ja: "記録なし",
+                ko: "기록 없음",
+                "pt-PT": "Sem registos",
+            }),
+            leave: text("Skip", "Überspringen", "Omitir", "Ignorer", "Ignorar", {
+                it: "Salta",
+                nl: "Overslaan",
+                ja: "スキップ",
+                ko: "건너뛰기",
+            }),
+            newCategory: text(
+                "New category",
+                "Neue Kategorie",
+                "Categoría nueva",
+                "Nouvelle catégorie",
+                "Categoria nova",
+                { it: "Nuova categoria", nl: "Nieuwe categorie", ja: "新しいカテゴリ", ko: "새 카테고리" }
+            ),
+            resetNote: text(
+                "Changing the category set also resets category and budget choices.",
+                "Änderst du das Kategorienset, werden auch Kategorie- und Budgetauswahl zurückgesetzt.",
+                "Cambiar el conjunto de categorías también restablece las opciones de categorías y presupuestos.",
+                "Changer l'ensemble des catégories réinitialise aussi les choix de catégories et de budgets.",
+                "Mudar o conjunto de categorias também reinicia as escolhas de categorias e orçamentos.",
+                {
+                    it: "Cambiare il set di categorie reseta anche le scelte di categorie e budget.",
+                    nl: "Het wijzigen van de categorieset zet ook categorie- en budgetkeuzes terug.",
+                    ja: "カテゴリセットを変えると、カテゴリと予算の選択もリセットされます。",
+                    ko: "카테고리 세트를 바꾸면 카테고리와 예산 선택도 초기화돼요.",
+                }
+            ),
+        },
+        uncategorized: {
+            title: text("No category", "Keine Kategorie", "Sin categoría", "Sans catégorie", "Sem categoria", {
+                it: "Nessuna categoria",
+                nl: "Geen categorie",
+                ja: "カテゴリなし",
+                ko: "카테고리 없음",
+            }),
+            makeTransfers: text(
+                "Make them transfers",
+                "Zu Umbuchungen machen",
+                "Convertirlas en transferencias",
+                "En faire des virements",
+                "Transformar em transferências",
+                {
+                    it: "Trasformali in trasferimenti",
+                    nl: "Maak er overboekingen van",
+                    ja: "振替にする",
+                    ko: "이체로 만들기",
+                }
+            ),
+            pairsHint: text(
+                "Same day and amount, opposite accounts.",
+                "Gleicher Tag und Betrag, entgegengesetzte Konten.",
+                "Mismo día y monto, cuentas opuestas.",
+                "Même jour et montant, comptes opposés.",
+                "Mesmo dia e valor, contas opostas.",
+                {
+                    "es-ES": "Mismo día e importe, sale de una cuenta y entra en otra.",
+                    it: "Stesso giorno e importo, conti opposti.",
+                    nl: "Zelfde dag en bedrag, omgekeerde rekeningen.",
+                    ja: "同じ日付と金額、反対の口座。",
+                    ko: "같은 날짜와 금액, 반대 계좌예요.",
+                }
+            ),
+            treatAlike: text(
+                "Treat them like the rest",
+                "Wie den Rest behandeln",
+                "Tratarlas como el resto",
+                "Les traiter comme le reste",
+                "Tratar como o resto",
+                {
+                    it: "Trattali come gli altri",
+                    nl: "Behandel ze zoals de rest",
+                    ja: "ほかと同じように扱う",
+                    ko: "나머지와 똑같이 처리",
+                }
+            ),
+            treatAlikeHint: text(
+                "Keep each side as a separate entry.",
+                "Behalte jede Seite als eigenen Eintrag.",
+                "Mantén cada lado como un movimiento separado.",
+                "Gardez chaque côté comme une opération distincte.",
+                "Mantenha cada lado como um lançamento separado.",
+                {
+                    it: "Mantieni ogni lato come movimento separato.",
+                    nl: "Houd elke kant als aparte transactie.",
+                    ja: "両方を別々の記録として残します。",
+                    ko: "각각을 별도의 항목으로 유지해요.",
+                }
+            ),
+            date: text("Date", "Datum", "Fecha", "Date", "Data", { it: "Data", nl: "Datum", ja: "日付", ko: "날짜" }),
+            from: text("From", "Von", "Desde", "De", "De", { it: "Da", nl: "Van", ja: "元", ko: "출처" }),
+            to: text("To", "Nach", "Hasta", "Vers", "Para", { it: "A", nl: "Naar", ja: "振替先", ko: "받는 곳" }),
+            amount: text("Amount", "Betrag", "Monto", "Montant", "Valor", {
+                "es-ES": "Importe",
+                it: "Importo",
+                nl: "Bedrag",
+                ja: "金額",
+                ko: "금액",
+            }),
+            more: text("{n} more", "{n} weitere", "{n} más", "{n} de plus", "mais {n}", {
+                it: "Altri {n}",
+                nl: "{n} meer",
+                ja: "ほか{n}件",
+                ko: "{n}건 더",
+            }),
+            rest: text("The other {n}", "Die anderen {n}", "Los otros {n}", "Les {n} autres", "Os outros {n}", {
+                it: "Gli altri {n}",
+                nl: "De andere {n}",
+                ja: "残りの{n}件",
+                ko: "나머지 {n}건",
+            }),
+            leave: text(
+                "Leave them without a category",
+                "Ohne Kategorie lassen",
+                "Dejarlos sin categoría",
+                "Les laisser sans catégorie",
+                "Deixá-los sem categoria",
+                {
+                    it: "Lasciali senza categoria",
+                    nl: "Laat ze zonder categorie",
+                    ja: "カテゴリなしで残す",
+                    ko: "카테고리 없이 두기",
+                }
+            ),
+            leaveHint: text(
+                "They still count in totals and balances.",
+                "Sie zählen trotzdem in Summen und Kontoständen.",
+                "Igual cuentan en los totales y saldos.",
+                "Ils comptent quand même dans les totaux et les soldes.",
+                "Continuam contando nos totais e saldos.",
+                {
+                    it: "Contano comunque nei totali e nei saldi.",
+                    nl: "Ze tellen nog steeds mee in totalen en saldo's.",
+                    ja: "合計と残高には含まれます。",
+                    ko: "합계와 잔액에는 계속 포함돼요.",
+                    "pt-PT": "Continuam a contar nos totais e saldos.",
+                }
+            ),
+            other: text(
+                "Use Other and Other income",
+                "Other und Other income verwenden",
+                "Usar Other y Other income",
+                "Utiliser Other et Other income",
+                "Usar Other e Other income",
+                {
+                    it: "Usa Other e Other income",
+                    nl: "Other en Other income gebruiken",
+                    ja: "OtherとOther incomeを使う",
+                    ko: "Other와 Other income 사용하기",
+                }
+            ),
+            otherHint: text(
+                "Separate expenses from income.",
+                "Trenne Ausgaben von Einnahmen.",
+                "Separa gastos de ingresos.",
+                "Séparez dépenses et revenus.",
+                "Separe despesas de receitas.",
+                {
+                    it: "Separa spese ed entrate.",
+                    nl: "Scheid uitgaven van inkomsten.",
+                    ja: "支出と収入を分けます。",
+                    ko: "지출과 수입을 나눠요.",
+                }
+            ),
+        },
+        budgets: {
+            title: text(
+                "Monthly budgets",
+                "Monatliche Budgets",
+                "Presupuestos mensuales",
+                "Budgets mensuels",
+                "Orçamentos mensais",
+                { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
+            ),
+            category: text("Category", "Kategorie", "Categoría", "Catégorie", "Categoria", {
+                it: "Categoria",
+                nl: "Categorie",
+                ja: "カテゴリ",
+                ko: "카테고리",
+            }),
+            spent: text("Spent", "Ausgegeben", "Gastado", "Dépensé", "Gasto", {
+                it: "Speso",
+                nl: "Uitgegeven",
+                ja: "支出",
+                ko: "지출",
+            }),
+            used: text("Used", "Genutzt", "Usado", "Utilisé", "Usado", {
+                it: "Usato",
+                nl: "Gebruikt",
+                ja: "使用率",
+                ko: "사용률",
+            }),
+            limit: text("Limit", "Limit", "Límite", "Limite", "Limite", {
+                it: "Limite",
+                nl: "Limiet",
+                ja: "上限",
+                ko: "한도",
+            }),
+            bring: text("Bring", "Importieren", "Traer", "Importer", "Trazer", {
+                it: "Importa",
+                nl: "Meenemen",
+                ja: "取り込む",
+                ko: "가져오기",
+            }),
+            total: text(
+                "{n} selected · {amount} per month",
+                "{n} ausgewählt · {amount} pro Monat",
+                "{n} seleccionados · {amount} al mes",
+                "{n} sélectionnés · {amount} par mois",
+                "{n} selecionados · {amount} por mês",
+                {
+                    it: "{n} selezionati · {amount} al mese",
+                    nl: "{n} geselecteerd · {amount} per maand",
+                    ja: "{n}件選択 · 毎月{amount}",
+                    ko: "{n}개 선택 · 월 {amount}",
+                }
+            ),
+            hint: text(
+                "Budgets start this month. {month} spending already counts.",
+                "Budgets starten diesen Monat. Ausgaben im {month} zählen bereits.",
+                "Los presupuestos empiezan este mes. El gasto de {month} ya cuenta.",
+                "Les budgets commencent ce mois-ci. Les dépenses de {month} comptent déjà.",
+                "Os orçamentos começam neste mês. Os gastos de {month} já contam.",
+                {
+                    it: "I budget iniziano questo mese. La spesa di {month} conta già.",
+                    nl: "Budgetten beginnen deze maand. Uitgaven in {month} tellen al mee.",
+                    ja: "予算は今月から始まります。{month}の支出もすでに含まれます。",
+                    ko: "예산은 이번 달부터 시작해요. {month} 지출도 이미 반영돼요.",
+                }
+            ),
+        },
+        balances: {
+            title: text("Balances", "Kontostände", "Saldos", "Soldes des comptes", "Saldos", {
+                it: "Saldi",
+                nl: "Saldo's",
+                ja: "残高",
+                ko: "잔액",
+            }),
+            account: text("Account", "Konto", "Cuenta", "Compte", "Conta", {
+                it: "Conto",
+                nl: "Rekening",
+                ja: "口座",
+                ko: "계좌",
+            }),
+            shows: text("{app} shows", "{app} zeigt", "{app} muestra", "{app} affiche", "O {app} mostra", {
+                it: "{app} mostra",
+                nl: "{app} toont",
+                ja: "{app}の表示",
+                ko: "{app} 표시",
+            }),
+            adds: text(
+                "Entries add up to",
+                "Einträge ergeben",
+                "Los movimientos suman",
+                "Les opérations totalisent",
+                "Os lançamentos somam",
+                {
+                    it: "I movimenti sommano a",
+                    nl: "Transacties tellen op tot",
+                    ja: "記録の合計",
+                    ko: "기록 합계",
+                    "pt-PT": "Os registos somam",
+                }
+            ),
+            off: text("Off by", "Abweichung", "Diferencia", "Écart", "Diferença", {
+                it: "Differenza",
+                nl: "Verschil",
+                ja: "差",
+                ko: "차이",
+            }),
+            match: text("Match", "Stimmt", "Igualar", "Aligner", "Igualar", {
+                it: "Corrisponde",
+                nl: "Klopt",
+                ja: "一致",
+                ko: "일치",
+            }),
+            differsOne: text(
+                "{n} account differs",
+                "{n} Konto weicht ab",
+                "{n} cuenta difiere",
+                "{n} compte diffère",
+                "{n} conta difere",
+                {
+                    it: "{n} conto differisce",
+                    nl: "{n} rekening wijkt af",
+                    ja: "{n}件の口座が異なります",
+                    ko: "{n}개 계좌가 달라요",
+                }
+            ),
+            differsOther: text(
+                "{n} accounts differ",
+                "{n} Konten weichen ab",
+                "{n} cuentas difieren",
+                "{n} comptes diffèrent",
+                "{n} contas diferem",
+                {
+                    it: "{n} conti differiscono",
+                    nl: "{n} rekeningen wijken af",
+                    ja: "{n}件の口座が異なります",
+                    ko: "{n}개 계좌가 달라요",
+                }
+            ),
+            allMatch: text(
+                "All balances match",
+                "Alle Salden stimmen",
+                "Todos los saldos coinciden",
+                "Tous les soldes correspondent",
+                "Todos os saldos coincidem",
+                {
+                    it: "Tutti i saldi corrispondono",
+                    nl: "Alle saldi kloppen",
+                    ja: "すべての残高が一致",
+                    ko: "모든 잔액이 일치해요",
+                }
+            ),
+            opens: text(
+                "Open {name} at {opening}",
+                "{name} bei {opening} eröffnen",
+                "Abrir {name} en {opening}",
+                "Ouvrir {name} à {opening}",
+                "Abrir {name} com {opening}",
+                {
+                    it: "Apri {name} a {opening}",
+                    nl: "{name} openen op {opening}",
+                    ja: "{name}を{opening}で開始",
+                    ko: "{name}을(를) {opening}로 시작",
+                }
+            ),
+            matchDetail: text(
+                "Its balance will match {app} at {shown}.",
+                "Sein Saldo stimmt dann mit {app} bei {shown} überein.",
+                "Su saldo coincidirá con {app} en {shown}.",
+                "Son solde correspondra à {app} à {shown}.",
+                "O saldo vai bater com {app} em {shown}.",
+                {
+                    it: "Il saldo corrisponderà a {app} a {shown}.",
+                    nl: "Het saldo komt dan overeen met {app} op {shown}.",
+                    ja: "残高は{app}の{shown}と一致します。",
+                    ko: "잔액이 {app}의 {shown}과 일치하게 돼요.",
+                }
+            ),
+            opensZero: text(
+                "Open {name} at zero",
+                "{name} bei null eröffnen",
+                "Abrir {name} en cero",
+                "Ouvrir {name} à zéro",
+                "Abrir {name} em zero",
+                {
+                    it: "Apri {name} a zero",
+                    nl: "{name} openen op nul",
+                    ja: "{name}を0で開始",
+                    ko: "{name}을(를) 0으로 시작",
+                }
+            ),
+            opensZeroDetail: text(
+                "The entries leave {shown} in Outlayr.",
+                "Die Einträge lassen {shown} in Outlayr.",
+                "Los movimientos dejan {shown} en Outlayr.",
+                "Les opérations laissent {shown} dans Outlayr.",
+                "Os lançamentos deixam {shown} no Outlayr.",
+                {
+                    it: "I movimenti lasciano {shown} in Outlayr.",
+                    nl: "De transacties laten {shown} in Outlayr achter.",
+                    ja: "記録によりOutlayrの残高は{shown}になります。",
+                    ko: "항목을 반영하면 Outlayr에 {shown}이(가) 남아요.",
+                }
+            ),
+            matching: text(
+                "Matching balances",
+                "Passende Salden",
+                "Saldos que coinciden",
+                "Soldes correspondants",
+                "Saldos correspondentes",
+                { it: "Saldi corrispondenti", nl: "Overeenkomende saldi", ja: "一致する残高", ko: "일치하는 잔액" }
+            ),
+        },
+        start: {
+            title: text("Starting from", "Ab", "Empezando desde", "À partir de", "Começando de", {
                 it: "Si parte da",
                 nl: "Beginnend bij",
                 ja: "開始日",
                 ko: "시작 시점",
+                "pt-PT": "A começar de",
             }),
-            startingAll: text(
-                "Everything in the backup",
-                "Alles im Backup",
-                "Todo lo del respaldo",
-                "Tout le contenu de la sauvegarde",
-                "Tudo do backup",
-                {
-                    it: "Tutto quello che c'è nel backup",
-                    nl: "Alles in de back-up",
-                    ja: "バックアップの全件",
-                    ko: "백업에 있는 모든 항목",
-                }
-            ),
-            startingCutoff: text(
-                "Up to {day}, Outlayr has the rest",
-                "Bis {day}, den Rest hat Outlayr",
-                "Hasta el {day}, Outlayr tiene el resto",
-                "Jusqu'au {day}, Outlayr a le reste",
-                "Até {day}, o Outlayr tem o resto",
-                {
-                    it: "Fino al {day}, il resto lo ha già Outlayr",
-                    nl: "Tot {day}, de rest heeft Outlayr al",
-                    ja: "{day}まで。残りはOutlayrにあります",
-                    ko: "{day}까지만. 나머지는 Outlayr에 있어요",
-                }
-            ),
-            startingSkip: text(
-                "Everything, matches skipped",
-                "Alles, Übereinstimmungen übersprungen",
-                "Todo, sin las coincidencias",
-                "Tout, sans les doublons",
-                "Tudo, sem as coincidências",
-                {
-                    it: "Tutto, corrispondenze escluse",
-                    nl: "Alles, overeenkomsten overgeslagen",
-                    ja: "すべて、一致分はスキップ",
-                    ko: "모두, 일치 항목은 건너뛰기",
-                }
-            ),
-            unreadRows: text(
-                "Rows Outlayr couldn't read",
-                "Zeilen, die Outlayr nicht lesen konnte",
-                "Filas que Outlayr no pudo leer",
-                "Lignes qu'Outlayr n'a pas pu lire",
-                "Linhas que o Outlayr não conseguiu ler",
-                {
-                    it: "Righe che Outlayr non è riuscito a leggere",
-                    nl: "Rijen die Outlayr niet kon lezen",
-                    ja: "Outlayrが読み取れなかった行",
-                    ko: "Outlayr가 읽지 못한 행",
-                }
-            ),
-            unresolvedOne: text(
-                "Choose where {n} account goes before importing.",
-                "Wähle, wohin {n} Konto geht, bevor du importierst.",
-                "Elige a dónde va {n} cuenta antes de importar.",
-                "Choisissez où va {n} compte avant d'importer.",
-                "Escolha para onde vai {n} conta antes de importar.",
-                {
-                    it: "Scegli dove va {n} conto prima di importare.",
-                    nl: "Kies waar {n} rekening heen gaat voordat je importeert.",
-                    ja: "{n}件の口座の振り分け先を選んでからインポートしてください。",
-                    ko: "가져오기 전에 {n}개 계좌의 들어갈 곳을 선택하세요.",
-                }
-            ),
-            unresolvedOther: text(
-                "Choose where {n} accounts go before importing.",
-                "Wähle, wohin {n} Konten gehen, bevor du importierst.",
-                "Elige a dónde van {n} cuentas antes de importar.",
-                "Choisissez où vont {n} comptes avant d'importer.",
-                "Escolha para onde vão {n} contas antes de importar.",
-                {
-                    it: "Scegli dove vanno {n} conti prima di importare.",
-                    nl: "Kies waar {n} rekeningen heen gaan voordat je importeert.",
-                    ja: "{n}件の口座の振り分け先を選んでからインポートしてください。",
-                    ko: "가져오기 전에 {n}개 계좌의 들어갈 곳을 선택하세요.",
-                }
-            ),
-            undo: text("Undo", "Rückgängig", "Deshacer", "Annuler", "Desfazer", {
-                it: "Annulla",
-                nl: "Ongedaan maken",
-                ja: "元に戻す",
-                ko: "실행 취소",
-            }),
-            undoBody: text(
-                "You can undo it from Import, History.",
-                "Du kannst es unter Import, Verlauf rückgängig machen.",
-                "Puedes deshacerlo desde Importar, Historial.",
-                "Vous pouvez l'annuler depuis Importer, Historique.",
-                "Você pode desfazer em Importar, Histórico.",
-                {
-                    "pt-PT": "Pode desfazer em Importar, Histórico.",
-                    it: "Puoi annullarla da Importa, Cronologia.",
-                    nl: "Je kunt het ongedaan maken via Importeren, Geschiedenis.",
-                    ja: "インポートの履歴から取り消せます。",
-                    ko: "가져오기의 내역에서 취소할 수 있어요.",
-                }
-            ),
-        },
-        reading: {
-            file: text("File", "Datei", "Archivo", "Fichier", "Arquivo", {
-                "pt-PT": "Ficheiro",
-                it: "File",
-                nl: "Bestand",
-                ja: "ファイル",
-                ko: "파일",
-            }),
-            local: text(
-                "Read on this device",
-                "Auf diesem Gerät gelesen",
-                "Se lee en este dispositivo",
-                "Lu sur cet appareil",
-                "Lido neste dispositivo",
-                {
-                    it: "Letto su questo dispositivo",
-                    nl: "Op dit apparaat gelezen",
-                    ja: "このデバイスで読み取り",
-                    ko: "이 기기에서 읽음",
-                }
-            ),
-            next: text("Comes next", "Als Nächstes", "Lo que sigue", "La suite", "O que vem a seguir", {
-                it: "Poi",
-                nl: "Hierna",
-                ja: "このあと",
-                ko: "다음 단계",
-            }),
-            nextBody: text(
-                "You check accounts, categories and balances before anything is written.",
-                "Du prüfst Konten, Kategorien und Kontostände, bevor etwas geschrieben wird.",
-                "Revisas cuentas, categorías y saldos antes de que se escriba nada.",
-                "Vous vérifiez comptes, catégories et soldes avant toute écriture.",
-                "Você confere contas, categorias e saldos antes de gravar qualquer coisa.",
-                {
-                    "pt-PT": "Confere contas, categorias e saldos antes de gravar qualquer coisa.",
-                    it: "Controlli conti, categorie e saldi prima che venga scritto qualcosa.",
-                    nl: "Je controleert rekeningen, categorieën en saldo's voordat er iets wordt weggeschreven.",
-                    ja: "書き込む前に、口座、カテゴリ、残高を確認できます。",
-                    ko: "무엇이든 저장하기 전에 계좌, 카테고리, 잔액을 확인해요.",
-                }
-            ),
-            reading: text(
-                "Reading the backup…",
-                "Backup wird gelesen…",
-                "Leyendo el respaldo…",
-                "Lecture de la sauvegarde…",
-                "Lendo o backup…",
-                {
-                    "pt-PT": "A ler a cópia…",
-                    it: "Lettura del backup…",
-                    nl: "De back-up lezen…",
-                    ja: "バックアップを読み取り中…",
-                    ko: "백업을 읽는 중…",
-                }
-            ),
-            title: text(
-                "Open the backup",
-                "Backup öffnen",
-                "Abrir el respaldo",
-                "Ouvrir la sauvegarde",
-                "Abrir o backup",
-                { it: "Apri il backup", nl: "Open de back-up", ja: "バックアップを開く", ko: "백업 열기" }
-            ),
-        },
-        start: {
-            all: text("Bring everything", "Alles übernehmen", "Traer todo", "Tout importer", "Trazer tudo", {
-                it: "Importa tutto",
-                nl: "Alles meenemen",
-                ja: "すべて取り込む",
-                ko: "모두 가져오기",
-            }),
-            allHint: text(
-                "Those days may count twice.",
-                "Diese Tage könnten doppelt zählen.",
-                "Esos días podrían contarse dos veces.",
-                "Ces jours pourraient compter deux fois.",
-                "Esses dias podem contar duas vezes.",
-                {
-                    it: "Quei giorni potrebbero contare due volte.",
-                    nl: "Die dagen tellen mogelijk dubbel.",
-                    ja: "その期間は二重に数えられる可能性があります。",
-                    ko: "그 기간은 이중으로 집계될 수 있어요.",
-                }
-            ),
             both: text(
                 "Both have entries from {day}",
                 "Beide haben Einträge ab dem {day}",
@@ -1966,11 +2192,11 @@ const dashboardImportApp = {
                 "Les deux ont des opérations depuis le {day}",
                 "Ambos têm lançamentos desde {day}",
                 {
-                    "pt-PT": "Ambos têm registos desde {day}",
                     it: "Entrambi hanno movimenti dal {day}",
                     nl: "Beide hebben transacties vanaf {day}",
                     ja: "どちらにも{day}からの記録があります",
                     ko: "둘 다 {day}부터 기록이 있어요",
+                    "pt-PT": "Ambos têm registos desde {day}",
                 }
             ),
             cutoff: text(
@@ -1987,64 +2213,18 @@ const dashboardImportApp = {
                 }
             ),
             cutoffHint: text(
-                "Your Outlayr entries from then stay as they are.",
-                "Deine Outlayr-Einträge ab dann bleiben, wie sie sind.",
-                "Tus movimientos de Outlayr desde entonces quedan como están.",
-                "Vos opérations Outlayr à partir de là restent telles quelles.",
-                "Seus lançamentos do Outlayr a partir daí ficam como estão.",
+                "Keep the entries already in Outlayr.",
+                "Behalte die bereits in Outlayr vorhandenen Einträge.",
+                "Mantén los movimientos que ya tienes en Outlayr.",
+                "Conservez les opérations déjà présentes dans Outlayr.",
+                "Mantenha os lançamentos que já están no Outlayr.",
                 {
+                    it: "Mantieni i movimenti già presenti in Outlayr.",
+                    nl: "Behoud de transacties die al in Outlayr staan.",
+                    ja: "Outlayrにすでにある記録はそのまま残します。",
+                    ko: "Outlayr에 이미 있는 항목은 그대로 둬요.",
                     "pt-PT": "Seus registos do Outlayr a partir daí ficam como estão.",
-                    it: "I tuoi movimenti di Outlayr di allora restano come sono.",
-                    nl: "Je transacties in Outlayr van die tijd blijven zoals ze zijn.",
-                    ja: "その時点以降のOutlayrの記録はそのまま残ります。",
-                    ko: "그때부터 Outlayr에 있던 기록은 그대로 유지돼요.",
                 }
-            ),
-            entries: text("{n} entries", "{n} Einträge", "{n} movimientos", "{n} opérations", "{n} lançamentos", {
-                "pt-PT": "{n} registos",
-                it: "{n} movimenti",
-                nl: "{n} transacties",
-                ja: "{n}件の記録",
-                ko: "기록 {n}건",
-            }),
-            from: text("From {day}", "Ab dem {day}", "Desde el {day}", "À partir du {day}", "A partir de {day}", {
-                it: "Dal {day}",
-                nl: "Vanaf {day}",
-                ja: "{day}から",
-                ko: "{day}부터",
-            }),
-            inMm: text("In {app}", "In {app}", "En {app}", "Dans {app}", "No {app}", {
-                it: "In {app}",
-                nl: "In {app}",
-                ja: "{app}内",
-                ko: "{app} 안",
-            }),
-            inOutlayr: text("In Outlayr", "In Outlayr", "En Outlayr", "Dans Outlayr", "No Outlayr", {
-                it: "In Outlayr",
-                nl: "In Outlayr",
-                ja: "Outlayr内",
-                ko: "Outlayr에 있음",
-            }),
-            question: text(
-                "What should happen to those days?",
-                "Was soll mit diesen Tagen passieren?",
-                "¿Qué pasa con esos días?",
-                "Que faire de ces jours ?",
-                "O que fazer com esses dias?",
-                {
-                    it: "Cosa deve succedere a quei giorni?",
-                    nl: "Wat moet er met die dagen gebeuren?",
-                    ja: "その期間はどうしますか？",
-                    ko: "그 기간은 어떻게 할까요?",
-                }
-            ),
-            same: text(
-                "Same in both",
-                "In beiden gleich",
-                "Iguales en ambos",
-                "Identiques dans les deux",
-                "Iguais nos dois",
-                { it: "Uguali in entrambi", nl: "Gelijk in beide", ja: "両方で同じ", ko: "양쪽이 같음" }
             ),
             skip: text(
                 "Bring everything, skip matches",
@@ -2060,640 +2240,353 @@ const dashboardImportApp = {
                 }
             ),
             skipHint: text(
-                "Same account, day, amount and currency count as a match. Found: {n}.",
-                "Gleiches Konto, gleicher Tag, Betrag und gleiche Währung zählen als Übereinstimmung. Gefunden: {n}.",
-                "Misma cuenta, día, monto y moneda cuentan como coincidencia. Encontradas: {n}.",
-                "Même compte, jour, montant et devise comptent comme un doublon. Trouvés : {n}.",
-                "Mesma conta, dia, valor e moeda contam como coincidência. Encontradas: {n}.",
+                "Match account, date, amount and currency.",
+                "Konto, Datum, Betrag und Währung stimmen überein.",
+                "Coinciden cuenta, fecha, monto y moneda.",
+                "Même compte, date, montant et devise.",
+                "Mesma conta, data, valor e moeda.",
                 {
-                    "es-ES": "Misma cuenta, día, importe y moneda cuentan como coincidencia. Encontradas: {n}.",
-                    it: "Stesso conto, stesso giorno, importo e valuta contano come corrispondenza. Trovati: {n}.",
-                    nl: "Dezelfde rekening, dezelfde dag, hetzelfde bedrag en dezelfde valuta tellen als overeenkomst. Gevonden: {n}.",
-                    ja: "口座、日付、金額、通貨が同じものは一致とみなします。見つかった件数：{n}。",
-                    ko: "계좌, 날짜, 금액, 통화가 같으면 일치로 봐요. 찾은 수: {n}.",
+                    it: "Stesso conto, data, importo e valuta.",
+                    nl: "Zelfde rekening, datum, bedrag en valuta.",
+                    ja: "口座、日付、金額、通貨が一致します。",
+                    ko: "계좌, 날짜, 금액, 통화가 같아요.",
                 }
             ),
             skipHintPending: text(
-                "Same account, day, amount and currency count as a match. Counted once every account has a currency.",
-                "Gleiches Konto, gleicher Tag, Betrag und gleiche Währung zählen als Übereinstimmung. Gezählt, sobald jedes Konto eine Währung hat.",
-                "Misma cuenta, día, monto y moneda cuentan como coincidencia. Se cuentan cuando cada cuenta tenga moneda.",
-                "Même compte, jour, montant et devise comptent comme un doublon. Comptés une fois que chaque compte a une devise.",
-                "Mesma conta, dia, valor e moeda contam como coincidência. Contadas quando cada conta tiver moeda.",
+                "Counted once every account has a currency.",
+                "Gezählt, sobald jedes Konto eine Währung hat.",
+                "Se cuenta cuando cada cuenta tenga una moneda.",
+                "Compté dès que chaque compte a une devise.",
+                "Contado quando cada conta tiver uma moeda.",
                 {
                     "es-ES":
                         "Misma cuenta, día, importe y moneda cuentan como coincidencia. Se cuentan cuando cada cuenta tenga moneda.",
-                    it: "Stesso conto, stesso giorno, importo e valuta contano come corrispondenza. Contati quando ogni conto ha una valuta.",
-                    nl: "Dezelfde rekening, dezelfde dag, hetzelfde bedrag en dezelfde valuta tellen als overeenkomst. Geteld zodra elke rekening een valuta heeft.",
-                    ja: "口座、日付、金額、通貨が同じものは一致とみなします。すべての口座の通貨が決まると数えます。",
-                    ko: "계좌, 날짜, 금액, 통화가 같으면 일치로 봐요. 모든 계좌의 통화를 정하면 세어요.",
+                    it: "Contato quando ogni conto ha una valuta.",
+                    nl: "Geteld zodra elke rekening een valuta heeft.",
+                    ja: "すべての口座に通貨が設定されると数えます。",
+                    ko: "모든 계좌에 통화가 정해지면 집계해요.",
                 }
             ),
-            title: text("Starting from", "Ab", "Empezando desde", "À partir de", "Começando de", {
-                "pt-PT": "A começar de",
-                it: "Si parte da",
-                nl: "Beginnend bij",
-                ja: "開始日",
-                ko: "시작 시점",
+            all: text("Bring everything", "Alles übernehmen", "Traer todo", "Tout importer", "Trazer tudo", {
+                it: "Importa tutto",
+                nl: "Alles meenemen",
+                ja: "すべて取り込む",
+                ko: "모두 가져오기",
             }),
-            why: text(
-                "Why it matters",
-                "Warum das wichtig ist",
-                "Por qué importa",
-                "Pourquoi c'est important",
-                "Por que importa",
-                { it: "Perché conta", nl: "Waarom het ertoe doet", ja: "重要な理由", ko: "중요한 이유" }
-            ),
-            whyBody: text(
-                "Importing a day twice doubles what you spent. The default keeps the entries you already logged here.",
-                "Wird ein Tag doppelt importiert, verdoppelt sich, was du ausgegeben hast. Die Standardeinstellung behält die Einträge, die du hier schon erfasst hast.",
-                "Importar un día dos veces duplica lo que gastaste. Lo predeterminado conserva los movimientos que ya registraste aquí.",
-                "Importer un jour deux fois double vos dépenses. Par défaut, on garde les opérations déjà saisies ici.",
-                "Importar um dia duas vezes dobra o que você gastou. O padrão mantém os lançamentos que você já registrou aqui.",
+            allHint: text(
+                "Overlapping days may count twice.",
+                "Überlappende Tage können doppelt zählen.",
+                "Los días que se solapan pueden contar dos veces.",
+                "Les jours qui se chevauchent peuvent compter deux fois.",
+                "Os dias sobrepostos podem contar duas vezes.",
                 {
-                    "pt-PT":
-                        "Importar um dia duas vezes dobra o que gastou. O padrão mantém os registos que já registou aqui.",
-                    it: "Importare un giorno due volte raddoppia ciò che hai speso. L'impostazione predefinita mantiene i movimenti che hai già registrato qui.",
-                    nl: "Een dag twee keer importeren verdubbelt wat je hebt uitgegeven. De standaardkeuze houdt de transacties die je hier al hebt vastgelegd.",
-                    ja: "同じ日を2回インポートすると、支出が二重になります。デフォルトでは、ここに記録済みのものを残します。",
-                    ko: "같은 날을 두 번 가져오면 지출이 두 배가 돼요. 기본값은 여기에 이미 기록한 내용을 남겨요.",
+                    it: "I giorni sovrapposti possono contare due volte.",
+                    nl: "Overlappende dagen kunnen dubbel tellen.",
+                    ja: "重なる日は二重に数えられる場合があります。",
+                    ko: "겹치는 날짜는 두 번 집계될 수 있어요.",
+                }
+            ),
+            overlap: text("Overlap", "Überlappung", "Solapamiento", "Chevauchement", "Sobreposição", {
+                it: "Sovrapposizione",
+                nl: "Overlap",
+                ja: "重複",
+                ko: "겹침",
+            }),
+            date: text("Date", "Datum", "Fecha", "Date", "Data", { it: "Data", nl: "Datum", ja: "日付", ko: "날짜" }),
+            outlayrLabel: text("Outlayr", "Outlayr", "Outlayr", "Outlayr", "Outlayr", {
+                it: "Outlayr",
+                nl: "Outlayr",
+                ja: "Outlayr",
+                ko: "Outlayr",
+            }),
+            same: text(
+                "Same in both",
+                "In beiden gleich",
+                "Iguales en ambos",
+                "Identiques dans les deux",
+                "Iguais nos dois",
+                { it: "Uguali in entrambi", nl: "Gelijk in beide", ja: "両方で同じ", ko: "양쪽이 같음" }
+            ),
+            note: text(
+                "A repeated day can inflate spending. Leave out matches to keep existing entries.",
+                "Ein doppelter Tag kann die Ausgaben aufblähen. Lass Übereinstimmungen weg, um vorhandene Einträge zu behalten.",
+                "Un día repetido puede inflar el gasto. Omite las coincidencias para conservar lo que ya tienes.",
+                "Un jour en double peut gonfler les dépenses. Ignorez les correspondances pour garder l'existant.",
+                "Um dia repetido pode inflar os gastos. Ignore as correspondências para manter o que já existe.",
+                {
+                    it: "Un giorno ripetuto può gonfiare la spesa. Salta le corrispondenze per tenere i movimenti esistenti.",
+                    nl: "Een dubbele dag kan de uitgaven opblazen. Sla overeenkomsten over om bestaande transacties te houden.",
+                    ja: "同じ日が重なると支出が膨らむことがあります。一致を省いて既存の記録を残してください。",
+                    ko: "같은 날이 겹치면 지출이 부풀려질 수 있어요. 기존 항목을 유지하려면 일치하는 항목을 건너뛰세요.",
                 }
             ),
         },
-        uncategorized: {
+        done: {
+            title: text("Done", "Fertig", "Listo", "Terminé", "Concluir", {
+                "es-ES": "Hecho",
+                it: "Fatto",
+                nl: "Klaar",
+                ja: "完了",
+                ko: "완료",
+            }),
+            entries: text("Entries", "Einträge", "Movimientos", "Opérations", "Lançamentos", {
+                it: "Movimenti",
+                nl: "Transacties",
+                ja: "記録",
+                ko: "기록",
+                "pt-PT": "Registos",
+            }),
+            accounts: text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
+                it: "Conti",
+                nl: "Rekeningen",
+                ja: "口座",
+                ko: "계좌",
+            }),
+            categories: text(
+                "New categories",
+                "Neue Kategorien",
+                "Categorías nuevas",
+                "Nouvelles catégories",
+                "Novas categorias",
+                { it: "Nuove categorie", nl: "Nieuwe categorieën", ja: "新しいカテゴリ", ko: "새 카테고리" }
+            ),
+            budgets: text("Budgets", "Budgets", "Presupuestos", "Budgets", "Orçamentos", {
+                it: "Budget",
+                nl: "Budgetten",
+                ja: "予算",
+                ko: "예산",
+            }),
             account: text("Account", "Konto", "Cuenta", "Compte", "Conta", {
                 it: "Conto",
                 nl: "Rekening",
                 ja: "口座",
                 ko: "계좌",
             }),
-            amount: text("Amount", "Betrag", "Monto", "Montant", "Valor", {
-                "es-ES": "Importe",
-                it: "Importo",
-                nl: "Bedrag",
-                ja: "金額",
-                ko: "금액",
+            status: text("Status", "Status", "Estado", "Statut", "Status", {
+                it: "Stato",
+                nl: "Status",
+                ja: "状態",
+                ko: "상태",
             }),
-            date: text("Date", "Datum", "Fecha", "Date", "Data", { it: "Data", nl: "Datum", ja: "日付", ko: "날짜" }),
-            from: text("From", "Von", "Desde", "De", "De", { it: "Da", nl: "Van", ja: "元", ko: "출처" }),
-            hide: text("Hide", "Ausblenden", "Ocultar", "Masquer", "Ocultar", {
-                it: "Nascondi",
-                nl: "Verbergen",
-                ja: "非表示",
-                ko: "숨기기",
+            matches: text("Matches", "Stimmt", "Coincide", "Correspond", "Confere", {
+                it: "Corrisponde",
+                nl: "Klopt",
+                ja: "一致",
+                ko: "일치",
             }),
-            leave: text(
-                "Leave them without one",
-                "Ohne Kategorie lassen",
-                "Dejarlos sin categoría",
-                "Les laisser sans catégorie",
-                "Deixar sem categoria",
+            adjusted: text(
+                "Opening adjusted",
+                "Eröffnung angepasst",
+                "Apertura ajustada",
+                "Ouverture ajustée",
+                "Abertura ajustada",
+                { it: "Apertura adattata", nl: "Opening aangepast", ja: "開始残高を調整", ko: "시작 잔액 조정됨" }
+            ),
+            differs: text(
+                "Off by {amount}",
+                "{amount} daneben",
+                "Difiere en {amount}",
+                "Écart de {amount}",
+                "Diferença de {amount}",
+                { it: "Scostamento di {amount}", nl: "{amount} ernaast", ja: "{amount}ずれ", ko: "{amount} 차이" }
+            ),
+            noCheckTitle: text(
+                "No balances to check",
+                "Keine Salden zu prüfen",
+                "No hay saldos por revisar",
+                "Aucun solde à vérifier",
+                "Nenhum saldo para conferir",
                 {
-                    it: "Lasciali senza categoria",
-                    nl: "Laat ze zonder categorie",
-                    ja: "カテゴリなしのままにする",
-                    ko: "카테고리 없이 두기",
+                    it: "Nessun saldo da controllare",
+                    nl: "Geen saldi om te controleren",
+                    ja: "確認する残高はありません",
+                    ko: "확인할 잔액이 없어요",
                 }
             ),
-            leaveHint: text(
-                "They still count in totals and balances.",
-                "Sie zählen trotzdem in Summen und Kontoständen.",
-                "Igual cuentan en los totales y saldos.",
-                "Ils comptent quand même dans les totaux et les soldes.",
-                "Continuam contando nos totais e saldos.",
+            noCheck: text(
+                "{app} didn't include account balances.",
+                "{app} enthielt keine Kontosalden.",
+                "{app} no incluyó saldos de cuentas.",
+                "{app} n'a pas inclus de soldes de comptes.",
+                "{app} não incluiu saldos das contas.",
                 {
-                    "pt-PT": "Continuam a contar nos totais e saldos.",
-                    it: "Contano comunque nei totali e nei saldi.",
-                    nl: "Ze tellen nog steeds mee in totalen en saldo's.",
-                    ja: "合計と残高には含まれます。",
-                    ko: "합계와 잔액에는 계속 포함돼요.",
+                    it: "{app} non include i saldi dei conti.",
+                    nl: "{app} bevatte geen rekeningstanden.",
+                    ja: "{app}には口座残高が含まれていませんでした。",
+                    ko: "{app}에 계좌 잔액이 포함되지 않았어요.",
                 }
             ),
-            makeTransfers: text(
-                "Make them transfers",
-                "Zu Umbuchungen machen",
-                "Convertirlas en transferencias",
-                "En faire des virements",
-                "Transformar em transferências",
+            undoNotice: text(
+                "Undo keeps later entries",
+                "Rückgängig lassen spätere Einträge stehen",
+                "Deshacer conserva los movimientos posteriores",
+                "Annuler conserve les opérations suivantes",
+                "Desfazer mantém os lançamentos posteriores",
                 {
-                    it: "Trasformali in trasferimenti",
-                    nl: "Maak er overboekingen van",
-                    ja: "振替にする",
-                    ko: "이체로 만들기",
+                    it: "Annulla mantiene i movimenti successivi",
+                    nl: "Ongedaan maken laat latere transacties staan",
+                    ja: "取り消しても後の記録は残ります",
+                    ko: "되돌려도 이후 항목은 남아요",
                 }
             ),
-            more: text("{n} more", "{n} weitere", "{n} más", "{n} de plus", "mais {n}", {
-                it: "Altri {n}",
-                nl: "{n} meer",
-                ja: "ほか{n}件",
-                ko: "{n}건 더",
-            }),
-            noNote: text("No note", "Keine Notiz", "Sin nota", "Sans note", "Sem nota", {
-                it: "Nessuna nota",
-                nl: "Geen notitie",
-                ja: "メモなし",
-                ko: "메모 없음",
-            }),
-            note: text("Note", "Notiz", "Nota", "Note", "Nota", { it: "Nota", nl: "Notitie", ja: "メモ", ko: "메모" }),
-            other: text(
-                "Put them in Other",
-                "In Sonstiges ablegen",
-                "Ponerlos en Otros",
-                "Les mettre dans Autre",
-                "Colocar em Outros",
-                { it: "Mettili in Altro", nl: "Zet ze in Overig", ja: "「その他」に入れる", ko: "기타로 넣기" }
-            ),
-            otherHint: text(
-                "Expenses go to Other, income to Other income.",
-                "Ausgaben kommen in Sonstiges, Einnahmen in Sonstige Einnahmen.",
-                "Los gastos van a Otros, los ingresos a Otros ingresos.",
-                "Les dépenses vont dans Autre, les revenus dans Autres revenus.",
-                "As despesas vão para Outros, as receitas para Outras receitas.",
+            undo: text(
+                "Undo import",
+                "Import rückgängig machen",
+                "Deshacer importación",
+                "Annuler l'import",
+                "Desfazer importação",
                 {
-                    it: "Le spese vanno in Altro, le entrate in Altre entrate.",
-                    nl: "Uitgaven gaan naar Overig, inkomsten naar Overige inkomsten.",
-                    ja: "支出は「その他」、収入は「その他の収入」に入ります。",
-                    ko: "지출은 기타로, 수입은 기타 수입으로 들어가요.",
+                    it: "Annulla importazione",
+                    nl: "Import ongedaan maken",
+                    ja: "インポートを取り消す",
+                    ko: "가져오기 취소",
                 }
             ),
-            pairs: text(
-                "{n} pairs look like a transfer",
-                "{n} Paare sehen nach einer Umbuchung aus",
-                "{n} pares parecen una transferencia",
-                "{n} paires ressemblent à un virement",
-                "{n} pares parecem uma transferência",
+            undoConfirm: text(
+                "Undo the {app} import?",
+                "Den {app}-Import rückgängig machen?",
+                "¿Deshacer la importación de {app}?",
+                "Annuler l'import {app} ?",
+                "Desfazer a importação do {app}?",
                 {
-                    it: "{n} coppie sembrano un trasferimento",
-                    nl: "{n} paren lijken op een overboeking",
-                    ja: "{n}組が振替に見えます",
-                    ko: "{n}쌍이 이체로 보여요",
+                    it: "Annullare l'importazione da {app}?",
+                    nl: "De import van {app} ongedaan maken?",
+                    ja: "{app}のインポートを取り消しますか？",
+                    ko: "{app} 가져오기를 취소할까요?",
                 }
             ),
-            pairsHint: text(
-                "Same day and amount, out of one account and into another.",
-                "Gleicher Tag und Betrag, von einem Konto raus und auf ein anderes rein.",
-                "Mismo día y monto, sale de una cuenta y entra en otra.",
-                "Même jour et même montant, sortant d'un compte et entrant dans un autre.",
-                "Mesmo dia e valor, sai de uma conta e entra em outra.",
+            undoBody: text(
+                "Remove the {n} entries, accounts and categories imported on {day}? Later entries stay.",
+                "Die {n} Einträge, Konten und Kategorien vom {day} entfernen? Spätere Einträge bleiben.",
+                "¿Quitar los {n} movimientos, cuentas y categorías importados el {day}? Lo posterior se queda.",
+                "Supprimer les {n} opérations, comptes et catégories importés le {day} ? Les opérations suivantes restent.",
+                "Remover os {n} lançamentos, contas e categorias importados em {day}? Os lançamentos posteriores ficam.",
                 {
-                    "es-ES": "Mismo día e importe, sale de una cuenta y entra en otra.",
-                    it: "Stesso giorno e importo, in uscita da un conto e in entrata in un altro.",
-                    nl: "Dezelfde dag en hetzelfde bedrag, van de ene rekening naar de andere.",
-                    ja: "同じ日と金額で、ある口座から出て別の口座に入っています。",
-                    ko: "같은 날 같은 금액이 한 계좌에서 나가 다른 계좌로 들어갔어요.",
-                }
-            ),
-            rest: text("The other {n}", "Die anderen {n}", "Los otros {n}", "Les {n} autres", "Os outros {n}", {
-                it: "Gli altri {n}",
-                nl: "De andere {n}",
-                ja: "残りの{n}件",
-                ko: "나머지 {n}건",
-            }),
-            show: text("Show", "Anzeigen", "Mostrar", "Afficher", "Mostrar", {
-                it: "Mostra",
-                nl: "Tonen",
-                ja: "表示",
-                ko: "표시",
-            }),
-            subtitle: text(
-                "Expenses {expense}, income {income}",
-                "Ausgaben {expense}, Einnahmen {income}",
-                "Gastos {expense}, ingresos {income}",
-                "Dépenses {expense}, revenus {income}",
-                "Despesas {expense}, receitas {income}",
-                {
-                    it: "Spese {expense}, entrate {income}",
-                    nl: "Uitgaven {expense}, inkomsten {income}",
-                    ja: "支出{expense}、収入{income}",
-                    ko: "지출 {expense}, 수입 {income}",
-                }
-            ),
-            title: text("No category", "Keine Kategorie", "Sin categoría", "Sans catégorie", "Sem categoria", {
-                it: "Nessuna categoria",
-                nl: "Geen categorie",
-                ja: "カテゴリなし",
-                ko: "카테고리 없음",
-            }),
-            to: text("To", "Nach", "Hasta", "Vers", "Para", { it: "A", nl: "Naar", ja: "振替先", ko: "받는 곳" }),
-            treatAlike: text(
-                "Treat them like the rest",
-                "Wie den Rest behandeln",
-                "Tratarlas como el resto",
-                "Les traiter comme le reste",
-                "Tratar como o resto",
-                {
-                    it: "Trattali come gli altri",
-                    nl: "Behandel ze zoals de rest",
-                    ja: "ほかと同じように扱う",
-                    ko: "나머지와 똑같이 처리",
-                }
-            ),
-        },
-        wrong: {
-            bluecoinsBody: text(
-                "In Bluecoins, open Settings › Data Management › Phone Storage, make a new backup and choose that .fydb file.",
-                "Öffne in Bluecoins Einstellungen › Datenmanagement › Telefonspeicher, erstelle eine neue Sicherung und wähle diese .fydb-Datei.",
-                "En Bluecoins, abre Ajustes › Gestión de datos › Almacenamiento del teléfono, haz una copia nueva y elige ese archivo .fydb.",
-                "Dans Bluecoins, ouvrez Paramètres › Gestion des données › Stockage du téléphone, faites une nouvelle sauvegarde et choisissez ce fichier .fydb.",
-                "No Bluecoins, abra Configurações › Gestão de Dados › Armazenamento do Telefone, faça um novo backup e escolha esse arquivo .fydb.",
-                {
+                    "es-ES":
+                        "{n} movimientos del {day}. Quita todo lo que añadió esta importación. Lo que registraste después se queda.",
+                    it: "Rimuovere i {n} movimenti, conti e categorie importati il {day}? I movimenti successivi restano.",
+                    nl: "De {n} transacties, rekeningen en categorieën van {day} verwijderen? Latere transacties blijven.",
+                    ja: "{day}にインポートした{n}件の記録、口座、カテゴリを削除しますか？後の記録は残ります。",
+                    ko: "{day}에 가져온 {n}개 항목, 계좌, 카테고리를 삭제할까요? 이후 항목은 남아요.",
                     "pt-PT":
-                        "No Bluecoins, abra Configurações › Gestão de Dados › Armazenamento do Telefone, faça uma nova cópia e escolha esse ficheiro .fydb.",
-                    it: "In Bluecoins, apri Impostazioni › Gestione dati › Memoria del telefono, crea un nuovo backup e scegli quel file .fydb.",
-                    nl: "Open in Bluecoins Instellingen › Gegevensbeheer › Telefoonopslag, maak een nieuwe back-up en kies dat .fydb-bestand.",
-                    ja: "Bluecoinsで設定 › データ管理 › 端末ストレージを開き、新しいバックアップを作成して、その.fydbファイルを選んでください。",
-                    ko: "Bluecoins에서 설정 › 데이터 관리 › 휴대폰 저장소를 열고 새 백업을 만든 뒤 그 .fydb 파일을 선택하세요.",
+                        "{n} registos de {day}. Remove tudo o que esta importação adicionou. O que registou depois fica.",
                 }
             ),
-            bluecoinsTitle: text(
-                "This isn't a Bluecoins backup",
-                "Das ist keine Bluecoins-Sicherung",
-                "Esto no es una copia de Bluecoins",
-                "Ce n'est pas une sauvegarde Bluecoins",
-                "Isto não é um backup do Bluecoins",
+            undoFailedTitle: text(
+                "Couldn't undo the import",
+                "Der Import konnte nicht rückgängig gemacht werden",
+                "No se pudo deshacer la importación",
+                "Impossible d'annuler l'import",
+                "Não foi possível desfazer a importação",
                 {
-                    "pt-PT": "Isto não é uma cópia do Bluecoins",
-                    it: "Questo non è un backup di Bluecoins",
-                    nl: "Dit is geen Bluecoins-back-up",
-                    ja: "これはBluecoinsのバックアップではありません",
-                    ko: "Bluecoins 백업이 아니에요",
+                    it: "Impossibile annullare l'importazione",
+                    nl: "De import kon niet ongedaan worden gemaakt",
+                    ja: "インポートを取り消せませんでした",
+                    ko: "가져오기를 되돌리지 못했어요",
                 }
             ),
-            moneyProBody: text(
-                "In Money Pro, open Reports › Transactions, export it as a PDF and choose that file.",
-                "Öffne in Money Pro Berichte › Transaktionen, exportiere sie als PDF und wähle diese Datei.",
-                "En Money Pro, abre Informes › Transacciones, expórtalo en PDF y elige ese archivo.",
-                "Dans Money Pro, ouvrez Rapports › Transactions, exportez-le en PDF et choisissez ce fichier.",
-                "No Money Pro, abra Relatórios › Transações, exporte em PDF e escolha esse arquivo.",
+            undoFailedBody: text(
+                "Retry in a moment.",
+                "Versuche es gleich noch einmal.",
+                "Vuelve a intentarlo en un momento.",
+                "Réessayez dans un instant.",
+                "Tente novamente daqui a pouco.",
                 {
-                    it: "In Money Pro, apri Report › Transazioni, esportalo in PDF e scegli quel file.",
-                    nl: "Open in Money Pro Rapporten › Transacties, exporteer het als pdf en kies dat bestand.",
-                    ja: "Money Proでレポート › 取引を開き、PDFで書き出してそのファイルを選んでください。",
-                    ko: "Money Pro에서 보고서 › 거래를 열고 PDF로 내보낸 뒤 그 파일을 선택하세요.",
+                    it: "Riprova tra un momento.",
+                    nl: "Probeer het zo opnieuw.",
+                    ja: "少ししてから再試行してください。",
+                    ko: "잠시 후 다시 시도하세요.",
                 }
             ),
-            moneyProTitle: text(
-                "This isn't a Money Pro report",
-                "Das ist kein Money-Pro-Bericht",
-                "Esto no es un reporte de Money Pro",
-                "Ce n'est pas un rapport Money Pro",
-                "Isto não é um relatório do Money Pro",
+            openTransactions: text(
+                "Open transactions",
+                "Einträge öffnen",
+                "Abrir movimientos",
+                "Ouvrir les opérations",
+                "Abrir lançamentos",
                 {
-                    it: "Questo non è un report di Money Pro",
-                    nl: "Dit is geen Money Pro-rapport",
-                    ja: "これはMoney Proのレポートではありません",
-                    ko: "Money Pro 보고서가 아니에요",
+                    it: "Apri i movimenti",
+                    nl: "Transacties openen",
+                    ja: "記録を開く",
+                    ko: "기록 열기",
+                    "pt-PT": "Abrir registos",
                 }
             ),
-            chooseOther: text(
-                "Choose a different file",
-                "Andere Datei wählen",
-                "Elegir otro archivo",
-                "Choisir un autre fichier",
-                "Escolher outro arquivo",
+            undone: text(
+                "Import undone",
+                "Import rückgängig gemacht",
+                "Importación deshecha",
+                "Import annulé",
+                "Importação desfeita",
                 {
-                    "pt-PT": "Escolher outro ficheiro",
-                    it: "Scegli un altro file",
-                    nl: "Kies een ander bestand",
-                    ja: "別のファイルを選ぶ",
-                    ko: "다른 파일 선택",
+                    it: "Importazione annullata",
+                    nl: "Import ongedaan gemaakt",
+                    ja: "インポートを取り消しました",
+                    ko: "가져오기를 취소했어요",
                 }
             ),
-            damaged: text("Damaged", "Beschädigt", "Dañado", "Endommagé", "Danificado", {
-                it: "Danneggiato",
-                nl: "Beschadigd",
-                ja: "破損",
-                ko: "손상됨",
-            }),
-            damagedBody: text(
-                "Make a new backup and try again.",
-                "Erstelle ein neues Backup und versuch es noch mal.",
-                "Haz un respaldo nuevo e inténtalo de nuevo.",
-                "Faites une nouvelle sauvegarde et réessayez.",
-                "Faça um novo backup e tente de novo.",
+            undoneMessage: text(
+                "The imported entries and accounts were removed.",
+                "Die importierten Einträge und Konten wurden entfernt.",
+                "Se quitaron los movimientos y cuentas importados.",
+                "Les opérations et comptes importés ont été supprimés.",
+                "Os lançamentos e contas importados foram removidos.",
                 {
-                    it: "Crea un nuovo backup e riprova.",
-                    nl: "Maak een nieuwe back-up en probeer het opnieuw.",
-                    ja: "バックアップを作り直して、もう一度お試しください。",
-                    ko: "새 백업을 만들고 다시 시도해 주세요.",
-                }
-            ),
-            damagedTitle: text(
-                "This backup can't be read",
-                "Dieses Backup kann nicht gelesen werden",
-                "Este respaldo no se puede leer",
-                "Cette sauvegarde est illisible",
-                "Este backup não pode ser lido",
-                {
-                    it: "Impossibile leggere questo backup",
-                    nl: "Deze back-up kan niet worden gelezen",
-                    ja: "このバックアップは読み取れません",
-                    ko: "이 백업을 읽을 수 없어요",
-                }
-            ),
-            file: text("File", "Datei", "Archivo", "Fichier", "Arquivo", {
-                "pt-PT": "Ficheiro",
-                it: "File",
-                nl: "Bestand",
-                ja: "ファイル",
-                ko: "파일",
-            }),
-            newer: text(
-                "Newer version",
-                "Neuere Version",
-                "Versión más nueva",
-                "Version plus récente",
-                "Versão mais nova",
-                { it: "Versione più recente", nl: "Nieuwere versie", ja: "新しいバージョン", ko: "더 최신 버전" }
-            ),
-            newerBody: text(
-                "Reload Outlayr, then try again.",
-                "Lade Outlayr neu und versuch es noch mal.",
-                "Recarga Outlayr e inténtalo de nuevo.",
-                "Rechargez Outlayr, puis réessayez.",
-                "Recarregue o Outlayr e tente de novo.",
-                {
-                    it: "Ricarica Outlayr, poi riprova.",
-                    nl: "Laad Outlayr opnieuw en probeer het dan nog eens.",
-                    ja: "Outlayrを再読み込みして、もう一度お試しください。",
-                    ko: "Outlayr를 새로고침한 뒤 다시 시도해 주세요.",
-                }
-            ),
-            newerTitle: text(
-                "This backup is from a newer version",
-                "Dieses Backup stammt von einer neueren Version",
-                "Este respaldo es de una versión más nueva",
-                "Cette sauvegarde vient d'une version plus récente",
-                "Este backup é de uma versão mais nova",
-                {
-                    it: "Questo backup proviene da una versione più recente",
-                    nl: "Deze back-up komt van een nieuwere versie",
-                    ja: "このバックアップは新しいバージョンのものです",
-                    ko: "이 백업은 더 최신 버전에서 만들어졌어요",
-                }
-            ),
-            notExportBody: text(
-                "Export your transactions from {app} again and choose that file.",
-                "Exportiere deine Transaktionen erneut aus {app} und wähle diese Datei.",
-                "Exporta tus transacciones de {app} otra vez y elige ese archivo.",
-                "Exportez à nouveau vos transactions depuis {app} et choisissez ce fichier.",
-                "Exporte suas transações do {app} de novo e escolha esse arquivo.",
-                {
-                    it: "Esporta di nuovo le tue transazioni da {app} e scegli quel file.",
-                    nl: "Exporteer je transacties opnieuw uit {app} en kies dat bestand.",
-                    ja: "{app}から取引をもう一度エクスポートし、そのファイルを選んでください。",
-                    ko: "{app}에서 거래 내역을 다시 내보내고 그 파일을 선택하세요.",
-                }
-            ),
-            notExportTitle: text(
-                "This isn't a {app} export",
-                "Das ist kein {app}-Export",
-                "Este archivo no es una exportación de {app}",
-                "Ce n'est pas un export {app}",
-                "Este arquivo não é uma exportação do {app}",
-                {
-                    it: "Questo non è un'esportazione di {app}",
-                    nl: "Dit is geen export van {app}",
-                    ja: "{app}のエクスポートではありません",
-                    ko: "{app} 내보내기 파일이 아니에요",
-                }
-            ),
-            notBackupBody: text(
-                "Outlayr reads the .mmbackup file that Money Manager by Orange Dog creates.",
-                "Outlayr liest die .mmbackup-Datei, die Money Manager von Orange Dog erstellt.",
-                "Outlayr lee el archivo .mmbackup que crea Money Manager de Orange Dog.",
-                "Outlayr lit le fichier .mmbackup que crée Money Manager d'Orange Dog.",
-                "O Outlayr lê o arquivo .mmbackup criado pelo Money Manager da Orange Dog.",
-                {
-                    "pt-PT": "O Outlayr lê o ficheiro .mmbackup criado pelo Money Manager da Orange Dog.",
-                    it: "Outlayr legge il file .mmbackup creato da Money Manager di Orange Dog.",
-                    nl: "Outlayr leest het .mmbackup-bestand dat Money Manager van Orange Dog maakt.",
-                    ja: "Outlayrは、Orange DogのMoney Managerが作成する.mmbackupファイルを読み取ります。",
-                    ko: "Outlayr는 Orange Dog의 Money Manager가 만드는 .mmbackup 파일을 읽어요.",
-                }
-            ),
-            notBackupTitle: text(
-                "This isn't a Money Manager backup",
-                "Das ist kein Money-Manager-Backup",
-                "Esto no es un respaldo de Money Manager",
-                "Ce n'est pas une sauvegarde Money Manager",
-                "Este não é um backup do Money Manager",
-                {
-                    it: "Questo non è un backup di Money Manager",
-                    nl: "Dit is geen back-up van Money Manager",
-                    ja: "Money Managerのバックアップではありません",
-                    ko: "Money Manager 백업이 아니에요",
-                }
-            ),
-            notRead: text(
-                "Not read, {size}",
-                "Nicht gelesen, {size}",
-                "Sin leer, {size}",
-                "Non lu, {size}",
-                "Não lido, {size}",
-                {
-                    it: "Non letto, {size}",
-                    nl: "Niet gelezen, {size}",
-                    ja: "未読み取り、{size}",
-                    ko: "읽지 않음, {size}",
-                }
-            ),
-            reasons: text("Other reasons", "Andere Gründe", "Otros motivos", "Autres raisons", "Outros motivos", {
-                it: "Altri motivi",
-                nl: "Andere redenen",
-                ja: "その他の理由",
-                ko: "기타 이유",
-            }),
-            realbyteBody: text(
-                "It comes from Realbyte's Money Manager. Outlayr reads backups from Money Manager by Orange Dog.",
-                "Sie stammt aus Money Manager von Realbyte. Outlayr liest Backups von Money Manager von Orange Dog.",
-                "Viene de Money Manager de Realbyte. Outlayr lee respaldos de Money Manager de Orange Dog.",
-                "Elle vient de Money Manager de Realbyte. Outlayr lit les sauvegardes de Money Manager d'Orange Dog.",
-                "Ele vem do Money Manager da Realbyte. O Outlayr lê backups do Money Manager da Orange Dog.",
-                {
-                    "pt-PT": "Vem do Money Manager da Realbyte. O Outlayr lê cópias do Money Manager da Orange Dog.",
-                    it: "Proviene da Money Manager di Realbyte. Outlayr legge i backup di Money Manager di Orange Dog.",
-                    nl: "Hij komt van Money Manager van Realbyte. Outlayr leest back-ups van Money Manager van Orange Dog.",
-                    ja: "RealbyteのMoney Managerのものです。OutlayrはOrange DogのMoney Managerのバックアップを読み取ります。",
-                    ko: "Realbyte의 Money Manager에서 만든 파일이에요. Outlayr는 Orange Dog의 Money Manager 백업을 읽어요.",
-                }
-            ),
-            realbyteTitle: text(
-                "This backup is from a different Money Manager",
-                "Dieses Backup stammt aus einem anderen Money Manager",
-                "Este respaldo es de otro Money Manager",
-                "Cette sauvegarde vient d'un autre Money Manager",
-                "Este backup é de outro Money Manager",
-                {
-                    "pt-PT": "Esta cópia é de outro Money Manager",
-                    it: "Questo backup proviene da un altro Money Manager",
-                    nl: "Deze back-up komt van een andere Money Manager",
-                    ja: "このバックアップは別のMoney Managerのものです",
-                    ko: "이 백업은 다른 Money Manager에서 만들어졌어요",
-                }
-            ),
-            title: text(
-                "Can't read this file",
-                "Diese Datei kann nicht gelesen werden",
-                "No se puede leer este archivo",
-                "Impossible de lire ce fichier",
-                "Não foi possível ler este arquivo",
-                {
-                    "pt-PT": "Não foi possível ler este ficheiro",
-                    it: "Impossibile leggere questo file",
-                    nl: "Kan dit bestand niet lezen",
-                    ja: "このファイルを読み取れません",
-                    ko: "이 파일을 읽을 수 없어요",
+                    it: "I movimenti e i conti importati sono stati rimossi.",
+                    nl: "De geïmporteerde transacties en rekeningen zijn verwijderd.",
+                    ja: "インポートした記録と口座を削除しました。",
+                    ko: "가져온 항목과 계좌를 삭제했어요.",
                 }
             ),
         },
-        shell: {
-            skipped: text("Skipped", "Übersprungen", "Omitidos", "Ignorés", "Ignorados", {
-                it: "Saltati",
-                nl: "Overgeslagen",
-                ja: "スキップ",
-                ko: "건너뜀",
+        importing: {
+            progress: text(
+                "Importing {n} entries…",
+                "{n} Einträge werden importiert…",
+                "Importando {n} movimientos…",
+                "Import de {n} opérations…",
+                "Importando {n} lançamentos…",
+                {
+                    it: "Importazione di {n} movimenti…",
+                    nl: "{n} transacties importeren…",
+                    ja: "{n}件をインポート中…",
+                    ko: "{n}개 항목 가져오는 중…",
+                }
+            ),
+            body: text(
+                "Keep this tab open while they're saved.",
+                "Lass diesen Tab offen, während gespeichert wird.",
+                "Mantén esta pestaña abierta mientras se guardan.",
+                "Gardez cet onglet ouvert pendant l'enregistrement.",
+                "Mantenha esta aba aberta enquanto são salvos.",
+                {
+                    it: "Tieni questa scheda aperta durante il salvataggio.",
+                    nl: "Houd dit tabblad open terwijl het wordt opgeslagen.",
+                    ja: "保存中はこのタブを開いたままにしてください。",
+                    ko: "저장하는 동안 이 탭을 열어 두세요.",
+                }
+            ),
+        },
+        failed: {
+            title: text(
+                "Import didn't finish",
+                "Import nicht abgeschlossen",
+                "La importación no terminó",
+                "L'import ne s'est pas terminé",
+                "A importação não terminou",
+                {
+                    it: "L'importazione non è terminata",
+                    nl: "Import is niet afgerond",
+                    ja: "インポートが完了しませんでした",
+                    ko: "가져오기가 끝나지 않았어요",
+                }
+            ),
+            retry: text("Retry", "Erneut versuchen", "Reintentar", "Réessayer", "Tentar novamente", {
+                it: "Riprova",
+                nl: "Opnieuw proberen",
+                ja: "再試行",
+                ko: "다시 시도",
             }),
-            importHome: text("Import", "Import", "Importar", "Import", "Importar", {
-                it: "Importa",
-                nl: "Import",
-                ja: "インポート",
-                ko: "가져오기",
-            }),
-            change: text("Change", "Ändern", "Cambiar", "Modifier", "Mudar", {
-                it: "Cambia",
-                nl: "Wijzigen",
-                ja: "変更",
-                ko: "변경",
-            }),
-            entriesTransfers: text(
-                "Entries and transfers",
-                "Einträge und Umbuchungen",
-                "Movimientos y transferencias",
-                "Opérations et virements",
-                "Lançamentos e transferências",
-                {
-                    it: "Movimenti e trasferimenti",
-                    nl: "Transacties en overboekingen",
-                    ja: "記録と振替",
-                    ko: "기록과 이체",
-                }
-            ),
-            accountsBalances: text(
-                "Accounts and balances",
-                "Konten und Salden",
-                "Cuentas y saldos",
-                "Comptes et soldes",
-                "Contas e saldos",
-                {
-                    it: "Conti e saldi",
-                    nl: "Rekeningen en saldo's",
-                    ja: "口座と残高",
-                    ko: "계좌와 잔액",
-                }
-            ),
-            noneStop: text(
-                "None of these stop the import",
-                "Nichts davon hält den Import auf",
-                "Nada de esto detiene la importación",
-                "Rien de cela n'arrête l'import",
-                "Nada disso impede a importação",
-                {
-                    it: "Niente di questo blocca l'importazione",
-                    nl: "Niets hiervan houdt de import tegen",
-                    ja: "どれもインポートを止めません",
-                    ko: "어느 것도 가져오기를 막지 않아요",
-                }
-            ),
-            overlapTitle: text(
-                "Both have entries from {day}",
-                "Beide haben Einträge ab {day}",
-                "Ambos tienen movimientos desde {day}",
-                "Les deux ont des opérations depuis {day}",
-                "Ambos têm lançamentos desde {day}",
-                {
-                    it: "Entrambi hanno movimenti dal {day}",
-                    nl: "Beide hebben transacties vanaf {day}",
-                    ja: "{day}以降の記録が両方にあります",
-                    ko: "{day}부터 기록이 양쪽에 있어요",
-                }
-            ),
-            railEntries: text("Entries", "Einträge", "Movimientos", "Opérations", "Lançamentos", {
-                it: "Movimenti",
-                nl: "Transacties",
-                ja: "記録",
-                ko: "기록",
-            }),
-            railFirst: text(
-                "First entry",
-                "Erster Eintrag",
-                "Primer movimiento",
-                "Première opération",
-                "Primeiro lançamento",
-                {
-                    it: "Primo movimento",
-                    nl: "Eerste transactie",
-                    ja: "最初の記録",
-                    ko: "첫 기록",
-                }
-            ),
-            railSkipped: text(
-                "Skipped from {day}",
-                "Ab {day} übersprungen",
-                "Omitidos desde {day}",
-                "Ignorés depuis {day}",
-                "Ignorados desde {day}",
-                {
-                    it: "Saltati dal {day}",
-                    nl: "Overgeslagen vanaf {day}",
-                    ja: "{day}以降はスキップ",
-                    ko: "{day} 이후 건너뜀",
-                }
-            ),
-            rowsInFile: text(
-                "Rows in file",
-                "Zeilen in der Datei",
-                "Filas en el archivo",
-                "Lignes du fichier",
-                "Linhas no arquivo",
-                {
-                    it: "Righe nel file",
-                    nl: "Rijen in bestand",
-                    ja: "ファイル内の行",
-                    ko: "파일의 행",
-                }
-            ),
-            thisImport: text("This import", "Dieser Import", "Esta importación", "Cet import", "Esta importação", {
-                it: "Questa importazione",
-                nl: "Deze import",
-                ja: "このインポート",
-                ko: "이번 가져오기",
-            }),
-            whyMatters: text(
-                "Why it matters",
-                "Warum das zählt",
-                "Por qué importa",
-                "Pourquoi c'est utile",
-                "Por que importa",
-                {
-                    it: "Perché conta",
-                    nl: "Waarom het telt",
-                    ja: "大切な理由",
-                    ko: "중요한 이유",
-                }
-            ),
-            whyMattersLine: text(
-                "Nothing is written until you bring them over, so you can look around first.",
-                "Nichts wird geschrieben, bis du es übernimmst. Du kannst dich erst umsehen.",
-                "No se escribe nada hasta que lo traigas, así que puedes mirar primero.",
-                "Rien n'est écrit tant que vous n'importez pas, vous pouvez d'abord regarder.",
-                "Nada é gravado até você trazer, então pode olhar primeiro.",
-                {
-                    it: "Nulla viene scritto finché non importi, puoi dare prima un'occhiata.",
-                    nl: "Er wordt niets geschreven tot je het overbrengt, dus je kunt eerst rondkijken.",
-                    ja: "取り込むまで何も書き込まれないので、先に中身を確認できます。",
-                    ko: "가져오기 전에는 아무것도 기록되지 않으니 먼저 둘러볼 수 있어요.",
-                }
-            ),
         },
     },
     key: "dashboard-import-app",

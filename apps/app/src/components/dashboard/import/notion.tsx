@@ -6,26 +6,25 @@ import type { IconSvgElement } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
-import { Dialog } from "panelui-web/dialog";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { useIntlayer } from "react-intlayer";
+import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogContent } from "@/components/ui/dialog-content";
-import { FormError } from "@/components/ui/form-error";
-import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { RadioGroup } from "@/components/ui/radio";
 import { authClient } from "@/lib/auth-client";
 import { convexClient } from "@/lib/convex";
 import { errorCode } from "@/lib/error-ref";
 import { csvFromArchive, csvFromNotionTables, isZip } from "@/lib/import-archive";
 import { viewTransition } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
+import { usePhoneDialog, ImportDialog } from "./dialogs";
 import { handOff } from "./hand-off";
-import { FilePicker } from "./parts";
+import { FilePicker, Notice, SourceTile } from "./parts";
 
 const SOURCES_KEY = ["notion", "sources"] as const;
 const SOURCES_FRESH_MS = 60_000;
@@ -117,64 +116,70 @@ export function useExportUpload(onError: (message: string) => void) {
     };
 }
 
-function ConnectBody({ onClose }: { onClose: () => void }) {
+function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }) {
     const { cancel, notion } = useIntlayer("dashboard-import");
     const [way, setWay] = useState<"connect" | "upload">("connect");
     const [failed, setFailed] = useState<string | null>(null);
     const upload = useExportUpload(setFailed);
     return (
-        <>
-            <Dialog.Header>
-                <Dialog.Title>{notion.title}</Dialog.Title>
-                <Dialog.Description className="text-app-label! leading-5">{notion.text}</Dialog.Description>
-            </Dialog.Header>
-            <Dialog.Body>
-                <RadioGroup
-                    aria-label={notion.title.value}
-                    className="gap-2"
-                    onValueChange={(next) => setWay(next === "upload" ? "upload" : "connect")}
-                    value={way}
-                >
-                    <RadioGroup.Card value="connect">
-                        <RadioGroup.CardBody>
-                            <RadioGroup.CardTitle>{notion.connect}</RadioGroup.CardTitle>
-                            <RadioGroup.CardDescription>{notion.connectHint}</RadioGroup.CardDescription>
-                        </RadioGroup.CardBody>
-                    </RadioGroup.Card>
-                    <RadioGroup.Card value="upload">
-                        <RadioGroup.CardBody>
-                            <RadioGroup.CardTitle>{notion.uploadExport}</RadioGroup.CardTitle>
-                            <RadioGroup.CardDescription>{notion.uploadExportHint}</RadioGroup.CardDescription>
-                        </RadioGroup.CardBody>
-                    </RadioGroup.Card>
-                </RadioGroup>
-                {failed ? <FormError className="pt-3">{failed}</FormError> : null}
-            </Dialog.Body>
-            <Dialog.Footer className="flex gap-3 *:flex-1">
-                <Button onClick={onClose} variant="secondary">
-                    {cancel}
-                </Button>
-                <FilePicker accept=".zip,application/zip" onFile={(file) => upload(file)}>
-                    {(open) => (
-                        <Button
-                            onClick={async () => {
-                                setFailed(null);
-                                if (way === "upload") {
-                                    open();
-                                    return;
-                                }
-                                const { error } = await connect();
-                                if (error) {
-                                    setFailed(notion.connectFailed.value);
-                                }
-                            }}
-                        >
-                            {way === "upload" ? notion.continueUpload : notion.connectNotion}
-                        </Button>
-                    )}
-                </FilePicker>
-            </Dialog.Footer>
-        </>
+        <ImportDialog
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="ghost">
+                        {cancel}
+                    </Button>
+                    <FilePicker accept=".zip,application/zip" onFile={(file) => upload(file)}>
+                        {(pick) => (
+                            <Button
+                                onClick={async () => {
+                                    setFailed(null);
+                                    if (way === "upload") {
+                                        pick();
+                                        return;
+                                    }
+                                    const { error } = await connect();
+                                    if (error) {
+                                        setFailed(notion.connectFailed.value);
+                                    }
+                                }}
+                                type="button"
+                                variant="default"
+                            >
+                                {way === "upload" ? notion.continueUpload : notion.connectNotion}
+                            </Button>
+                        )}
+                    </FilePicker>
+                </>
+            }
+            onClose={onClose}
+            open={open}
+            title={notion.title}
+        >
+            <div className="flex items-start gap-3 max-sm:hidden">
+                <SourceTile size="sm" source="notion" />
+                <p className="text-app-body text-app-ink min-w-0 leading-5">{notion.text}</p>
+            </div>
+            <RadioGroup
+                aria-label={notion.title.value}
+                className="gap-1.5"
+                onValueChange={(next) => setWay(next === "upload" ? "upload" : "connect")}
+                value={way}
+            >
+                <RadioGroup.Card className="border-transparent bg-transparent dark:bg-transparent" value="connect">
+                    <RadioGroup.CardBody>
+                        <RadioGroup.CardTitle>{notion.connectNotion}</RadioGroup.CardTitle>
+                        <RadioGroup.CardDescription>{notion.connectHint}</RadioGroup.CardDescription>
+                    </RadioGroup.CardBody>
+                </RadioGroup.Card>
+                <RadioGroup.Card className="border-transparent bg-transparent dark:bg-transparent" value="upload">
+                    <RadioGroup.CardBody>
+                        <RadioGroup.CardTitle>{notion.uploadChoice}</RadioGroup.CardTitle>
+                        <RadioGroup.CardDescription>{notion.uploadExportHint}</RadioGroup.CardDescription>
+                    </RadioGroup.CardBody>
+                </RadioGroup.Card>
+            </RadioGroup>
+            {failed ? <Notice className="px-0" title={failed} /> : null}
+        </ImportDialog>
     );
 }
 
@@ -185,37 +190,190 @@ function MoreRow({
     tone = "",
 }: {
     children: ReactNode;
-    icon: IconSvgElement;
+    icon?: IconSvgElement;
     onClick: () => void;
     tone?: string;
 }) {
     return (
         <button
-            className={`hover:bg-app-fill/60 text-app-label flex h-11 w-full items-center gap-2.5 border-t text-start font-medium ${tone}`}
+            className={cn(
+                "hover:bg-app-hover focus-visible:ring-app-tint/60 text-app-label flex min-h-11 w-full min-w-0 items-center gap-3 px-1 text-start font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                tone
+            )}
             onClick={onClick}
             type="button"
         >
-            <Glyph className={tone || "text-muted-foreground"} icon={icon} size={16} />
-            {children}
+            <span className="min-w-0 flex-1 wrap-anywhere">{children}</span>
+            {icon ? (
+                <Glyph className={cn("flex-none max-sm:hidden", tone ? "" : "text-app-ink")} icon={icon} size={16} />
+            ) : null}
         </button>
     );
 }
 
-function DatabasesBody({ notion: state, onClose }: { notion: ReturnType<typeof useNotion>; onClose: () => void }) {
-    const { cancel, notion, tryAgain } = useIntlayer("dashboard-import");
+function useKeptFailure(error: Error | null, pending: boolean) {
+    const [kept, setKept] = useState<Error | null>(error);
+    if (error !== null) {
+        if (error !== kept) {
+            setKept(error);
+        }
+    } else if (!pending && kept !== null) {
+        setKept(null);
+    }
+    return error ?? kept;
+}
+
+interface NotionSource {
+    columns: readonly string[];
+    id: string;
+    ledger: boolean;
+    title: string;
+}
+
+function SourcesSection({
+    blank,
+    chosen,
+    countLabel,
+    errorText,
+    flip,
+    loading,
+    loadingText,
+    sources,
+}: {
+    blank: boolean;
+    chosen: ReadonlySet<string>;
+    countLabel?: string;
+    errorText?: ReactNode;
+    flip: (id: string) => void;
+    loading: boolean;
+    loadingText: ReactNode;
+    sources: readonly NotionSource[];
+}) {
+    const { notion } = useIntlayer("dashboard-import");
+    return (
+        <div>
+            <div className="border-app-rule flex h-10 items-center justify-between gap-3 border-b">
+                <h3 className="text-app-body text-app-ink font-semibold">{notion.databases}</h3>
+                {countLabel ? (
+                    <span className="dash-figure text-app-label text-muted-foreground">{countLabel}</span>
+                ) : null}
+            </div>
+            {loading ? (
+                <div className="border-app-rule text-app-body text-app-ink border-b px-1 py-3">{loadingText}</div>
+            ) : null}
+            {errorText ? (
+                <div className="border-app-rule text-app-body text-app-ink border-b px-1 py-3">{errorText}</div>
+            ) : null}
+            {blank ? (
+                <div className="border-app-rule text-app-body text-app-ink border-b px-1 py-3">
+                    {notion.noDatabases}
+                </div>
+            ) : null}
+            {sources.length > 0 ? (
+                <ul className="divide-app-rule border-app-rule divide-y border-b">
+                    {sources.map((source) => (
+                        <li key={source.id}>
+                            <label
+                                className={cn(
+                                    "flex min-h-14 items-center gap-3 py-2.5",
+                                    source.ledger ? "cursor-pointer" : "cursor-default"
+                                )}
+                                htmlFor={`notion-source-${source.id}`}
+                            >
+                                <span className={cn("min-w-0 flex-1", !source.ledger && "opacity-55")}>
+                                    <b className="text-app-body block font-medium wrap-anywhere">{source.title}</b>
+                                    <small className="text-muted-foreground text-app-label block wrap-anywhere">
+                                        {source.ledger ? source.columns.join(", ") : notion.noDateAmount}
+                                    </small>
+                                </span>
+                                <Checkbox
+                                    checked={source.ledger && chosen.has(source.id)}
+                                    className={cn("me-1 after:-inset-3", !source.ledger && "opacity-55")}
+                                    disabled={!source.ledger}
+                                    id={`notion-source-${source.id}`}
+                                    onCheckedChange={() => flip(source.id)}
+                                />
+                            </label>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+        </div>
+    );
+}
+
+function MoreSection({
+    onConnect,
+    onDisconnect,
+    onUpload,
+}: {
+    onConnect: () => void;
+    onDisconnect: () => void;
+    onUpload: (file: File) => void;
+}) {
+    const { notion } = useIntlayer("dashboard-import");
+    const phone = usePhoneDialog();
+    return (
+        <div>
+            <div className={cn("border-app-rule flex h-10 items-center border-b", phone && "h-3 border-b-0")}>
+                <h3 className={cn("text-app-body text-app-ink font-semibold", phone && "sr-only")}>{notion.more}</h3>
+            </div>
+            <div className="divide-app-rule border-app-rule divide-y border-b">
+                <MoreRow icon={LinkSquare02Icon} onClick={onConnect}>
+                    {notion.shareMore}
+                </MoreRow>
+                <FilePicker accept=".zip,application/zip" onFile={onUpload}>
+                    {(pick) => (
+                        <MoreRow icon={Upload04Icon} onClick={pick}>
+                            {notion.uploadExport}
+                        </MoreRow>
+                    )}
+                </FilePicker>
+                <MoreRow icon={Unlink01Icon} onClick={onDisconnect} tone="text-app-danger-text">
+                    {notion.disconnect}
+                </MoreRow>
+            </div>
+        </div>
+    );
+}
+
+function DatabasesDialog({
+    notion: state,
+    onClose,
+    open,
+}: {
+    notion: ReturnType<typeof useNotion>;
+    onClose: () => void;
+    open: boolean;
+}) {
+    const { cancel, notion, retry } = useIntlayer("dashboard-import");
+    const { locale } = useLocale();
+    const { ledger } = useDashboard();
     const client = useQueryClient();
     const start = useStartFile();
     const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState<NotionFailure | null>(null);
     const upload = useExportUpload((message) => setFailed({ action: "upload", message }));
-    const { data, error, isFetching, isPending, refetch } = state.sources;
+    const { data, error, isPending, refetch } = state.sources;
+    const failure = useKeptFailure(error, isPending);
     const cached = data !== undefined;
     const sources = data?.sources ?? [];
     const ledgers = sources.filter((source) => source.ledger);
     const chosen = picked ?? new Set(ledgers.map((source) => source.id));
-    const load = useKeptFailure(error, isPending);
-    const trouble = load.error ? troubleOf(load.error) : null;
+    const trouble = failure ? troubleOf(failure) : null;
+    const waiting = trouble !== null && !cached;
+    const stale = trouble !== null && cached;
+    const blank = data !== undefined && sources.length === 0;
+    const loading = isPending && !cached && failure === null;
+    const withList = sources.length > 0;
+    const time = new Intl.DateTimeFormat(locale === "en" ? "en-US" : locale, {
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        month: "short",
+    });
+    const updated = (at: number) => time.format(new Date(at + ledger.offsetAt(at)));
     const flip = (id: string) =>
         setPicked(() => {
             const next = new Set(chosen);
@@ -240,11 +398,7 @@ function DatabasesBody({ notion: state, onClose }: { notion: ReturnType<typeof u
             return "started" as const;
         });
         if (!outcome.ok) {
-            const caught = outcome.error;
-            setFailed({
-                action: "import",
-                message: notion.error[caught instanceof Error ? troubleOf(caught) : "unavailable"].value,
-            });
+            setFailed({ action: "import", message: notion.error.read.value });
             setBusy(false);
             return;
         }
@@ -262,119 +416,88 @@ function DatabasesBody({ notion: state, onClose }: { notion: ReturnType<typeof u
             onClose();
         });
         if (!outcome.ok) {
-            const caught = outcome.error;
-            setFailed({
-                action: "disconnect",
-                message: notion.error[caught instanceof Error ? troubleOf(caught) : "unavailable"].value,
-            });
+            setFailed({ action: "disconnect", message: notion.error.disconnect.value });
         }
     };
 
-    let importLabel: ReactNode = chosen.size === 1 ? notion.importOne : notion.importDatabases({ count: chosen.size });
-    if (busy) {
-        importLabel = notion.reading;
-    } else if (failed?.action === "import") {
-        importLabel = tryAgain;
+    const openRead = () => read();
+    const openDisconnect = () => disconnect();
+
+    let primaryLabel: ReactNode = notion.importSelected;
+    if (chosen.size === 1) {
+        primaryLabel = notion.importOne;
+    } else if (chosen.size > 1) {
+        primaryLabel = notion.importDatabases({ count: chosen.size });
     }
+    let primaryDisabled = busy || chosen.size === 0;
+    let primaryAction: () => void = openRead;
+    if (busy) {
+        primaryLabel = notion.reading;
+        primaryDisabled = true;
+    } else if (blank) {
+        primaryLabel = notion.shareMorePages;
+        primaryDisabled = false;
+        primaryAction = connect;
+    } else if (waiting && trouble !== null) {
+        primaryLabel = trouble === "revoked" ? notion.connectAgain : retry;
+        primaryDisabled = false;
+        primaryAction = trouble === "revoked" ? connect : () => refetch();
+    } else if (loading) {
+        primaryLabel = notion.reading;
+        primaryDisabled = true;
+    } else if (failed?.action === "import") {
+        primaryLabel = retry;
+    }
+
+    let errorText: ReactNode;
+    if (waiting && trouble !== null) {
+        errorText = notion.error[trouble];
+    }
+    const countLabel =
+        withList && !loading && !waiting ? notion.countOf({ picked: chosen.size, total: sources.length }) : undefined;
     return (
-        <>
-            <Dialog.Header>
-                <Dialog.Title>{data?.workspaceName ?? notion.workspace}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body className="gap-0">
-                <div className="text-app-label flex h-8 items-center border-b font-medium">
-                    {notion.databases}
-                    {ledgers.length > 0 ? (
-                        <span className="dash-figure text-muted-foreground ml-auto">
-                            {notion.countOf({ picked: chosen.size, total: sources.length })}
-                        </span>
-                    ) : null}
+        <ImportDialog
+            footer={
+                <>
+                    <Button onClick={onClose} type="button" variant="ghost">
+                        {cancel}
+                    </Button>
+                    <Button
+                        aria-busy={busy || undefined}
+                        disabled={primaryDisabled}
+                        onClick={primaryAction}
+                        type="button"
+                        variant="default"
+                    >
+                        {primaryLabel}
+                    </Button>
+                </>
+            }
+            onClose={onClose}
+            open={open}
+            title={data?.workspaceName ?? notion.workspace}
+        >
+            <SourcesSection
+                blank={blank}
+                chosen={chosen}
+                countLabel={countLabel}
+                errorText={errorText}
+                flip={flip}
+                loading={loading}
+                loadingText={notion.loading}
+                sources={sources}
+            />
+            <MoreSection onConnect={connect} onDisconnect={openDisconnect} onUpload={upload} />
+            {stale ? (
+                <div className="border-app-rule text-app-body text-app-ink border-y px-1 py-3">
+                    <b className="block font-medium">{notion.staleTitle}</b>
+                    <small className="text-app-label text-muted-foreground mt-0.5 block">
+                        {notion.staleDetail({ when: updated(state.sources.dataUpdatedAt) })}
+                    </small>
                 </div>
-                {isPending ? <p className="text-muted-foreground text-app-label py-4">{notion.loading}</p> : null}
-                {trouble && !cached ? (
-                    <div className="app-rise-in py-3">
-                        <LoadError
-                            action={
-                                trouble === "revoked" ? (
-                                    <Button onClick={() => connect()} size="sm" variant="outline">
-                                        {notion.connectNotion}
-                                    </Button>
-                                ) : undefined
-                            }
-                            error={load.error ?? error ?? new Error(notion.error[trouble].value)}
-                            kind="dock"
-                            onRetry={() => refetch()}
-                            retrying={load.retrying}
-                            title={notion.error[trouble]}
-                        />
-                    </div>
-                ) : null}
-                {trouble && cached ? (
-                    <StaleLine
-                        action={
-                            trouble === "revoked" ? (
-                                <Button onClick={() => connect()} size="sm" variant="outline">
-                                    {notion.connectNotion}
-                                </Button>
-                            ) : undefined
-                        }
-                        at={state.sources.dataUpdatedAt}
-                        error={load.error ?? error ?? new Error(notion.error[trouble].value)}
-                        onRetry={() => refetch()}
-                        retrying={isFetching}
-                    />
-                ) : null}
-                {data && sources.length === 0 ? (
-                    <p className="text-muted-foreground text-app-label py-4">{notion.noDatabases}</p>
-                ) : null}
-                <ul className="max-h-72 overflow-y-auto">
-                    {sources.map((source) => (
-                        <li className="border-b last:border-0" key={source.id}>
-                            <label
-                                className={`flex items-center gap-3 py-3 ${source.ledger ? "cursor-pointer" : "opacity-50"}`}
-                                htmlFor={`notion-source-${source.id}`}
-                            >
-                                <Checkbox
-                                    id={`notion-source-${source.id}`}
-                                    checked={source.ledger && chosen.has(source.id)}
-                                    disabled={!source.ledger}
-                                    onCheckedChange={() => flip(source.id)}
-                                />
-                                <span className="min-w-0">
-                                    <b className="text-app-body block font-medium wrap-anywhere">{source.title}</b>
-                                    <small className="text-muted-foreground text-app-label block wrap-anywhere">
-                                        {source.ledger ? source.columns.join(", ") : notion.noDateAmount}
-                                    </small>
-                                </span>
-                            </label>
-                        </li>
-                    ))}
-                </ul>
-                <p className="text-app-label mt-4 flex h-8 items-center font-medium">{notion.more}</p>
-                <MoreRow icon={LinkSquare02Icon} onClick={() => connect()}>
-                    {notion.shareMore}
-                </MoreRow>
-                <FilePicker accept=".zip,application/zip" onFile={(file) => upload(file)}>
-                    {(open) => (
-                        <MoreRow icon={Upload04Icon} onClick={open}>
-                            {notion.uploadExport}
-                        </MoreRow>
-                    )}
-                </FilePicker>
-                <MoreRow icon={Unlink01Icon} onClick={() => disconnect()} tone="text-destructive">
-                    {notion.disconnect}
-                </MoreRow>
-                {failed ? <FormError className="pt-3">{failed.message}</FormError> : null}
-            </Dialog.Body>
-            <Dialog.Footer className="flex gap-3 *:flex-1">
-                <Button onClick={onClose} variant="secondary">
-                    {cancel}
-                </Button>
-                <Button aria-busy={busy} disabled={busy || chosen.size === 0} onClick={() => read()}>
-                    {importLabel}
-                </Button>
-            </Dialog.Footer>
-        </>
+            ) : null}
+            {failed ? <Notice className="px-0" title={failed.message} /> : null}
+        </ImportDialog>
     );
 }
 
@@ -384,15 +507,9 @@ export function NotionDialog({ onClose, open }: { onClose: () => void; open: boo
     if (!allowed) {
         return null;
     }
-    return (
-        <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent size={notion.connected ? "lg" : "md"}>
-                {notion.connected ? (
-                    <DatabasesBody notion={notion} onClose={onClose} />
-                ) : (
-                    <ConnectBody onClose={onClose} />
-                )}
-            </DialogContent>
-        </Dialog>
+    return notion.connected ? (
+        <DatabasesDialog notion={notion} onClose={onClose} open={open} />
+    ) : (
+        <ConnectDialog onClose={onClose} open={open} />
     );
 }

@@ -1,397 +1,278 @@
-import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
-import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import BalanceScaleIcon from "@hugeicons/core-free-icons/BalanceScaleIcon";
-import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
-import { skipMatchCount, writtenBalanceGaps, writtenSnapshot } from "@outlayr/importer/plan";
-import type { StartChoice } from "@outlayr/importer/types";
-import { Button } from "panelui-web/button";
-import { Kpi } from "panelui-web/kpi";
+import { skipMatchCount } from "@outlayr/importer/plan";
 import type { ReactNode } from "react";
-import { useIntlayer } from "react-intlayer";
+import { useIntlayer, useLocale } from "react-intlayer";
 
-import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { KpiBand } from "@/components/dashboard/accounts/parts";
-import { useDateFormat, useMonthYear } from "@/components/dashboard/home/format";
+import { useDateFormat } from "@/components/dashboard/home/format";
+import { Button } from "@/components/ui/button";
+import { currencyOptionsFor } from "@/lib/currency-pick";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
-import { Card, ContextStrip, ImportPage, SOURCE_ICON } from "../parts";
-import { fill, IMPORT_APP_NAMES, planOf, planSize } from "./model";
+import { fill, IMPORT_APP_NAMES, planOf, planSize, balanceCheck } from "./model";
 import type { Draft, Screen } from "./model";
-import { AppImportBar, RadioLine, RadioQuestion } from "./parts";
-
-const WARN = "text-app-warn";
-
-const START_KINDS = ["cutoff", "skipMatches", "all"] as const;
-const startKind = (value: string): StartChoice["kind"] => START_KINDS.find((kind) => kind === value) ?? "all";
+import { ActionBar, AppScreen, BarButton, DraftRail, LineRow, Notice, ScreenTitle, SectionHead } from "./parts";
 
 interface Props {
     draft: Draft;
+    onBack: () => void;
     onCancel: () => void;
     onImport: () => void;
     onOpen: (screen: Screen) => void;
-    onStart: (start: StartChoice) => void;
 }
 
-function FrameRow({
-    count,
-    detail,
-    onClick,
-    title,
+function SectionBody({ children }: { children: ReactNode }) {
+    return <div className="min-w-0">{children}</div>;
+}
+
+function NoticeList({
+    balance,
+    draft,
+    onOpen,
 }: {
-    count: ReactNode;
-    detail?: ReactNode;
-    onClick?: () => void;
-    title: ReactNode;
+    balance: ReturnType<typeof balanceCheck>;
+    draft: Draft;
+    onOpen: (screen: Screen) => void;
 }) {
-    const body = (
+    const { money } = useDisplayFormat();
+    const { accounts: accountsCopy, overview } = useIntlayer("dashboard-import-app");
+    const { analysis } = draft;
+    const unresolved = draft.unresolvedAccounts.length;
+    const [gap] = balance.gaps;
+    const gapAccount = analysis.accounts.find((account) => account.uid === gap?.accountUid);
+    const firstUnresolved = analysis.accounts.find((account) => draft.unresolvedAccounts.includes(account.uid));
+    return (
         <>
-            <span className="min-w-0 flex-1">
-                <b className="text-app-body block leading-5 font-medium">{title}</b>
-                {detail ? (
-                    <small className="text-muted-foreground text-app-label block leading-5 wrap-anywhere">
-                        {detail}
-                    </small>
-                ) : null}
-            </span>
-            <span className="dash-figure text-app-body text-muted-foreground flex-none">{count}</span>
-            {onClick ? <Glyph className="text-muted-foreground flex-none" icon={ArrowRight01Icon} size={15} /> : null}
+            {gap && balance.gaps.length === 1 ? (
+                <Notice
+                    action={
+                        <Button onClick={() => onOpen("balances")} size="sm" type="button" variant="ghost">
+                            {overview.balances}
+                        </Button>
+                    }
+                    detail={overview.offOneDetail}
+                    title={fill(overview.offOne.value, {
+                        amount: money(Math.abs(gap.stored - gap.computed), gap.currency),
+                        name: gapAccount?.title ?? "",
+                    })}
+                />
+            ) : null}
+            {balance.gaps.length > 1 ? (
+                <Notice
+                    action={
+                        <Button onClick={() => onOpen("balances")} size="sm" type="button" variant="ghost">
+                            {overview.balances}
+                        </Button>
+                    }
+                    detail={fill(overview.offManyDetail.value, { n: balance.gaps.length })}
+                    title={overview.offMany}
+                />
+            ) : null}
+            {unresolved > 0 ? (
+                <Notice
+                    action={
+                        <Button onClick={() => onOpen("accounts")} size="sm" type="button" variant="ghost">
+                            {accountsCopy.title}
+                        </Button>
+                    }
+                    title={
+                        unresolved === 1 && firstUnresolved !== undefined
+                            ? fill(overview.chooseCurrency.value, { name: firstUnresolved.title })
+                            : fill(overview.chooseCurrencyMany.value, { n: unresolved })
+                    }
+                />
+            ) : null}
+            {analysis.unreadRowCount > 0 ? (
+                <Notice
+                    title={fill(
+                        (analysis.unreadRowCount === 1 ? overview.unreadSkipOne : overview.unreadSkipOther).value,
+                        { n: analysis.unreadRowCount }
+                    )}
+                />
+            ) : null}
         </>
     );
-    const base = "flex w-full min-w-0 items-center gap-3 border-b px-4 py-3 text-start last:border-b-0";
-    if (onClick) {
-        return (
-            <button className={`${base} hover:bg-app-fill/50 transition-colors`} onClick={onClick} type="button">
-                {body}
-            </button>
-        );
-    }
-    return <div className={base}>{body}</div>;
 }
 
-function OverviewFigure({
-    footer,
-    label,
-    tone = "",
-    value,
-}: {
-    footer: ReactNode;
-    label: ReactNode;
-    tone?: string;
-    value: ReactNode;
-}) {
-    return (
-        <Kpi className="app-rise-in gap-0">
-            <Kpi.Header>
-                <Kpi.Title>{label}</Kpi.Title>
-            </Kpi.Header>
-            <Kpi.Value className={`dash-figure mt-1 truncate leading-6 font-semibold ${tone}`}>{value}</Kpi.Value>
-            <Kpi.Footer className="text-muted-foreground text-app-caption! mt-0.5 min-h-5">{footer}</Kpi.Footer>
-        </Kpi>
-    );
-}
-
-export function Overview({ draft, onCancel, onImport, onOpen, onStart }: Props) {
-    const { money } = useDisplayFormat();
-    const { bar, intro, overview, shell, start: startCopy } = useIntlayer("dashboard-import-app");
-    const { review, upload } = useIntlayer("dashboard-import");
+export function Overview({ draft, onBack, onCancel, onImport, onOpen }: Props) {
+    const { bar, overview, start: startCopy, steps } = useIntlayer("dashboard-import-app");
     const date = useDateFormat();
-    const monthYear = useMonthYear();
+    const { locale } = useLocale();
     const { analysis, choices } = draft;
     const app = IMPORT_APP_NAMES[draft.app];
     const plan = planOf(draft);
     const count = planSize(plan);
-    // Count what the written snapshot leaves out, not the plan's size: a paired entry pair becomes one transfer.
-    const written = writtenSnapshot(draft.snapshot, analysis, choices, draft.ledger);
-    const skipped =
-        draft.snapshot.entries.length +
-        draft.snapshot.transfers.length -
-        written.entries.length -
-        written.transfers.length;
     const unresolved = draft.unresolvedAccounts.length;
     const counted = unresolved === 0;
     const matches = skipMatchCount(draft.snapshot, analysis, choices, draft.ledger);
     const uncategorized = analysis.uncategorized.expense + analysis.uncategorized.income;
-    const gaps = writtenBalanceGaps(draft.snapshot, analysis, choices, draft.ledger);
-    const [gap] = gaps;
-    const gapAccount = analysis.accounts.find((account) => account.uid === gap?.accountUid);
+    const pairs = analysis.uncategorized.pairs.length;
+    const balance = balanceCheck(draft);
     const open = analysis.accounts.filter((account) => account.group === "open").length;
     const hidden = analysis.accounts.filter((account) => account.group === "hidden").length;
     const targets = Object.values(choices.categories).filter((target) => target.kind !== "skip");
     const created = targets.filter((target) => target.kind === "new" || target.kind === "sub").length;
     const budgets = Object.values(choices.budgets).filter(Boolean).length;
-    const needsCount =
-        Number(uncategorized > 0) + Number(analysis.uncategorized.pairs.length > 0) + Number(gaps.length > 0);
-    const day = analysis.overlap ? date.full(analysis.overlap.outlayrFirstDay) : "";
-    const range =
-        analysis.firstDay && analysis.lastDay
-            ? fill(overview.range.value, {
-                  from: monthYear(analysis.firstDay),
-                  to: monthYear(analysis.lastDay),
-              })
-            : null;
-    return (
-        <ImportPage>
-            <AppImportBar backLabel={bar.cancel} onBack={onCancel} title={fill(bar.title.value, { app })}>
-                <Button disabled={count === 0 || unresolved > 0} onClick={onImport}>
-                    {count === 1 ? review.importOne : review.importCount({ count: count.toLocaleString() })}
-                </Button>
-                {unresolved > 0 ? (
-                    <span className="text-app-warn text-app-caption">
-                        {fill((unresolved === 1 ? overview.unresolvedOne : overview.unresolvedOther).value, {
-                            n: unresolved,
-                        })}
-                    </span>
-                ) : null}
-            </AppImportBar>
-            <ContextStrip
-                leading={<Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.app]} size={16} />}
+    const { defaultCurrency } = draft.snapshot;
+    const currencyName = currencyOptionsFor([defaultCurrency], locale)[0]?.label ?? defaultCurrency;
+    const dayFull = analysis.overlap ? date.full(analysis.overlap.outlayrFirstDay) : "";
+    const accountsDetail =
+        hidden > 0
+            ? fill(overview.accountsOpenHidden.value, { hidden, open })
+            : fill(overview.accountsOpen.value, { open });
+    let accountsValue: ReactNode = analysis.accounts.length.toLocaleString();
+    if (unresolved > 0) {
+        accountsValue = fill(
+            (unresolved === 1 ? overview.accountsNeedCurrencyOne : overview.accountsNeedCurrencyOther).value,
+            { n: unresolved }
+        );
+    }
+    let startRow: ReactNode;
+    if (analysis.overlap === null) {
+        startRow = <LineRow detail={overview.noOverlapDetail} title={overview.startingAll} />;
+    } else if (choices.start.kind === "cutoff") {
+        startRow = (
+            <LineRow
+                detail={startCopy.cutoffHint}
+                onClick={() => onOpen("start")}
+                title={fill(startCopy.cutoff.value, {
+                    app,
+                    day: date.day(analysis.overlap.outlayrFirstDay),
+                })}
+            />
+        );
+    } else if (choices.start.kind === "skipMatches") {
+        startRow = (
+            <LineRow
+                detail={fill(startCopy.both.value, { day: dayFull })}
+                onClick={() => onOpen("start")}
+                title={startCopy.skip}
                 trailing={
-                    <span className="text-muted-foreground text-app-label">
-                        {intro.nothingFinal}. {overview.undoBody}
-                    </span>
+                    counted
+                        ? fill(overview.matchesCount.value, { n: matches.toLocaleString() })
+                        : overview.pendingCurrency
                 }
-            >
-                <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                    <b className="min-w-0 font-medium wrap-break-word">{draft.name}</b>
-                    {range ? <span className="text-muted-foreground dash-figure">{range}</span> : null}
-                </span>
-            </ContextStrip>
-            <div className="mt-4">
-                <KpiBand stacked={false}>
-                    <OverviewFigure
-                        footer={shell.entriesTransfers}
-                        label={shell.railEntries}
-                        value={count.toLocaleString()}
+            />
+        );
+    } else {
+        startRow = <LineRow detail={startCopy.allHint} onClick={() => onOpen("start")} title={startCopy.all} />;
+    }
+    const hasNeeds =
+        uncategorized > 0 || pairs > 0 || balance.gaps.length > 0 || unresolved > 0 || analysis.unreadRowCount > 0;
+    const importLabel =
+        count === 1 ? overview.importOne : fill(overview.importCount.value, { count: count.toLocaleString() });
+    return (
+        <AppScreen
+            bar={{
+                actions: <BarButton onClick={onCancel}>{bar.cancel}</BarButton>,
+                onBack,
+                phoneTitle: steps.overview,
+                title: app,
+            }}
+            rail={<DraftRail draft={draft} />}
+        >
+            <ScreenTitle className="hidden @min-[56rem]:block">{steps.overview}</ScreenTitle>
+            <SectionHead title={overview.comingOver} />
+            <SectionBody>
+                <LineRow
+                    detail={accountsDetail}
+                    onClick={() => onOpen("accounts")}
+                    title={overview.accounts}
+                    trailing={accountsValue}
+                />
+                <LineRow
+                    detail={fill(overview.categoriesDetail.value, { created, matched: targets.length - created })}
+                    onClick={() => onOpen("categories")}
+                    title={overview.categories}
+                    trailing={targets.length.toLocaleString()}
+                />
+                {budgets > 0 ? (
+                    <LineRow
+                        detail={overview.budgetsDetail}
+                        onClick={() => onOpen("budgets")}
+                        title={overview.budgets}
+                        trailing={budgets.toLocaleString()}
                     />
-                    <OverviewFigure
-                        footer={fill(overview.accountsDetail.value, { hidden, open })}
-                        label={overview.accounts}
-                        value={analysis.accounts.length.toLocaleString()}
-                    />
-                    <OverviewFigure
-                        footer={fill(overview.categoriesDetail.value, {
-                            created,
-                            matched: targets.length - created,
+                ) : null}
+                {balance.compared.length > 0 ? (
+                    <LineRow
+                        detail={fill(overview.balanceDetail.value, { app })}
+                        onClick={() => onOpen("balances")}
+                        title={overview.balances}
+                        trailing={fill(overview.balanceMatch.value, {
+                            n: balance.matchCount,
+                            total: balance.compared.length,
                         })}
-                        label={overview.categories}
-                        value={targets.length.toLocaleString()}
                     />
-                </KpiBand>
+                ) : null}
+                <LineRow detail={currencyName} title={overview.currency} trailing={defaultCurrency} />
+                {analysis.currencies.length > 1 ? (
+                    <LineRow
+                        detail={fill(overview.currenciesDetail.value, {
+                            app,
+                            list: analysis.currencies.join(", "),
+                        })}
+                        onClick={() => onOpen("balances")}
+                        title={overview.currencies}
+                        trailing={analysis.currencies.length.toLocaleString()}
+                    />
+                ) : null}
+            </SectionBody>
+            <div className="mt-6">
+                <SectionHead title={overview.starting} />
+                <SectionBody>{startRow}</SectionBody>
             </div>
-            <div className="mt-4 grid flex-1 grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1fr)_320px]">
-                <div className="flex min-w-0 flex-col gap-4 @4xl:*:last:flex-1">
-                    <Card title={overview.comingOver}>
-                        <FrameRow
-                            count={count.toLocaleString()}
-                            detail={range}
-                            onClick={() => onOpen("accounts")}
-                            title={shell.entriesTransfers}
-                        />
-                        <FrameRow
-                            count={analysis.accounts.length.toLocaleString()}
-                            detail={fill(overview.accountsDetail.value, { hidden, open })}
-                            onClick={() => onOpen("accounts")}
-                            title={shell.accountsBalances}
-                        />
-                        <FrameRow
-                            count={targets.length.toLocaleString()}
-                            detail={fill(overview.categoriesDetail.value, {
-                                created,
-                                matched: targets.length - created,
-                            })}
-                            onClick={() => onOpen("categories")}
-                            title={overview.categories}
-                        />
-                        {budgets > 0 ? (
-                            <FrameRow
-                                count={budgets.toLocaleString()}
-                                detail={fill(overview.budgetsDetail.value, { n: budgets })}
-                                onClick={() => onOpen("budgets")}
-                                title={overview.budgets}
+            {hasNeeds ? (
+                <div className="mt-6">
+                    <SectionHead title={overview.needs} />
+                    {uncategorized > 0 || pairs > 0 ? (
+                        <SectionBody>
+                            <LineRow
+                                detail={
+                                    pairs > 0
+                                        ? fill((pairs === 1 ? overview.pairsOne : overview.pairsOther).value, {
+                                              n: pairs,
+                                          })
+                                        : undefined
+                                }
+                                onClick={() => onOpen("uncategorized")}
+                                title={overview.noCategory}
+                                trailing={
+                                    uncategorized === 1
+                                        ? overview.entriesOne
+                                        : fill(overview.entries.value, { n: uncategorized.toLocaleString() })
+                                }
                             />
-                        ) : null}
-                        {analysis.currencies.length > 1 ? (
-                            <FrameRow
-                                count={analysis.currencies.length.toLocaleString()}
-                                detail={fill(overview.currenciesDetail.value, {
-                                    app,
-                                    list: analysis.currencies.join(", "),
-                                })}
-                                onClick={() => onOpen("balances")}
-                                title={overview.currencies}
-                            />
-                        ) : null}
-                    </Card>
-                    {needsCount > 0 ? (
-                        <Card
-                            action={<span className="text-muted-foreground text-app-label!">{shell.noneStop}</span>}
-                            className="app-rise-in"
-                            title={overview.needs}
-                        >
-                            {uncategorized > 0 ? (
-                                <button
-                                    className="hover:bg-app-fill/50 flex w-full items-center gap-3 border-b px-4 py-3 text-start transition-colors"
-                                    onClick={() => onOpen("uncategorized")}
-                                    type="button"
-                                >
-                                    <Glyph className={`flex-none ${WARN}`} icon={AlertCircleIcon} size={16} />
-                                    <span className="text-app-body min-w-0 flex-1">
-                                        {fill(overview.noCategory.value, { n: uncategorized.toLocaleString() })}
-                                    </span>
-                                    <span className="text-primary text-app-label flex-none">{shell.change}</span>
-                                    <Glyph
-                                        className="text-muted-foreground flex-none"
-                                        icon={ArrowRight01Icon}
-                                        size={15}
-                                    />
-                                </button>
-                            ) : null}
-                            {analysis.uncategorized.pairs.length > 0 ? (
-                                <button
-                                    className="hover:bg-app-fill/50 flex w-full items-center gap-3 border-b px-4 py-3 text-start transition-colors"
-                                    onClick={() => onOpen("uncategorized")}
-                                    type="button"
-                                >
-                                    <Glyph className={`flex-none ${WARN}`} icon={Tag01Icon} size={16} />
-                                    <span className="text-app-body min-w-0 flex-1">
-                                        {fill(overview.pairs.value, { n: analysis.uncategorized.pairs.length })}
-                                    </span>
-                                    <span className="text-primary text-app-label flex-none">{shell.change}</span>
-                                    <Glyph
-                                        className="text-muted-foreground flex-none"
-                                        icon={ArrowRight01Icon}
-                                        size={15}
-                                    />
-                                </button>
-                            ) : null}
-                            {gap && gaps.length === 1 ? (
-                                <button
-                                    className="hover:bg-app-fill/50 flex w-full items-center gap-3 border-b px-4 py-3 text-start transition-colors last:border-b-0"
-                                    onClick={() => onOpen("balances")}
-                                    type="button"
-                                >
-                                    <Glyph className={`flex-none ${WARN}`} icon={BalanceScaleIcon} size={16} />
-                                    <span className="min-w-0 flex-1">
-                                        <b className="text-app-body block leading-5 font-medium">
-                                            {fill(overview.offOne.value, { name: gapAccount?.title ?? "" })}
-                                        </b>
-                                        <small className="text-muted-foreground text-app-label block">
-                                            {fill(overview.offOneDetail.value, {
-                                                amount: money(Math.abs(gap.stored - gap.computed), gap.currency),
-                                            })}
-                                        </small>
-                                    </span>
-                                    <span className="text-primary text-app-label flex-none">{shell.change}</span>
-                                    <Glyph
-                                        className="text-muted-foreground flex-none"
-                                        icon={ArrowRight01Icon}
-                                        size={15}
-                                    />
-                                </button>
-                            ) : null}
-                            {gaps.length > 1 ? (
-                                <button
-                                    className="hover:bg-app-fill/50 flex w-full items-center gap-3 px-4 py-3 text-start transition-colors"
-                                    onClick={() => onOpen("balances")}
-                                    type="button"
-                                >
-                                    <Glyph className={`flex-none ${WARN}`} icon={BalanceScaleIcon} size={16} />
-                                    <span className="min-w-0 flex-1">
-                                        <b className="text-app-body block leading-5 font-medium">{overview.offMany}</b>
-                                        <small className="text-muted-foreground text-app-label block">
-                                            {fill(overview.offManyDetail.value, { n: gaps.length })}
-                                        </small>
-                                    </span>
-                                    <span className="text-primary text-app-label flex-none">{shell.change}</span>
-                                    <Glyph
-                                        className="text-muted-foreground flex-none"
-                                        icon={ArrowRight01Icon}
-                                        size={15}
-                                    />
-                                </button>
-                            ) : null}
-                        </Card>
+                        </SectionBody>
                     ) : null}
-                    {analysis.overlap ? (
-                        <Card
-                            action={
-                                counted ? (
-                                    <span className="dash-figure text-muted-foreground text-app-label!">
-                                        {matches.toLocaleString()}
-                                    </span>
-                                ) : null
-                            }
-                            title={fill(startCopy.both.value, { day })}
-                        >
-                            <RadioQuestion
-                                name="app-overlap"
-                                onValue={(next) => onStart({ kind: startKind(next) })}
-                                value={choices.start.kind}
-                            >
-                                <RadioLine hint={startCopy.cutoffHint} value="cutoff">
-                                    {fill(startCopy.cutoff.value, { app, day })}
-                                </RadioLine>
-                                <RadioLine
-                                    hint={
-                                        unresolved === 0
-                                            ? fill(startCopy.skipHint.value, {
-                                                  n: matches.toLocaleString(),
-                                              })
-                                            : startCopy.skipHintPending
-                                    }
-                                    value="skipMatches"
-                                >
-                                    {startCopy.skip}
-                                </RadioLine>
-                                <RadioLine hint={startCopy.allHint} value="all">
-                                    {startCopy.all}
-                                </RadioLine>
-                            </RadioQuestion>
-                            <div className="border-t px-4 py-2">
-                                <Button onClick={() => onOpen("start")} size="sm" variant="ghost">
-                                    {shell.change}
-                                </Button>
-                            </div>
-                        </Card>
-                    ) : null}
+                    <NoticeList balance={balance} draft={draft} onOpen={onOpen} />
                 </div>
-                <div className="flex min-w-0 flex-col gap-4">
-                    <div className="text-app-label flex min-h-9 items-center gap-3 border-b">
-                        <span className="text-muted-foreground flex-1">{upload.file}</span>
-                        <span className="max-w-48 min-w-0 text-end wrap-break-word">{draft.name}</span>
-                    </div>
-                    <div className="text-app-label flex min-h-9 items-center gap-3 border-b">
-                        <span className="text-muted-foreground flex-1">{shell.railEntries}</span>
-                        <span className="dash-figure">{count.toLocaleString()}</span>
-                    </div>
-                    {analysis.overlap && skipped > 0 && counted ? (
-                        <div className="text-app-label flex min-h-9 items-center gap-3 border-b">
-                            <span className="text-muted-foreground flex-1">
-                                {choices.start.kind === "cutoff"
-                                    ? fill(shell.railSkipped.value, { day })
-                                    : shell.skipped}
-                            </span>
-                            <span className="dash-figure">{skipped.toLocaleString()}</span>
-                        </div>
-                    ) : null}
-                    {analysis.unreadRowCount > 0 ? (
-                        <div className="text-app-label flex min-h-9 items-center gap-3 border-b">
-                            <span className="text-muted-foreground flex-1">{overview.unreadRows}</span>
-                            <span className="dash-figure">{analysis.unreadRowCount.toLocaleString()}</span>
-                        </div>
-                    ) : null}
-                    <div className="text-app-label flex min-h-9 items-center gap-3 border-b">
-                        <span className="text-muted-foreground flex-1">{shell.railFirst}</span>
-                        <span className="dash-figure text-muted-foreground">
-                            {analysis.firstDay ? monthYear(analysis.firstDay) : "–"}
-                        </span>
-                    </div>
-                    <div>
-                        <h2 className="text-app-label pb-1 font-medium">{startCopy.why}</h2>
-                        <p className="text-muted-foreground text-app-label leading-5">{startCopy.whyBody}</p>
-                    </div>
-                </div>
-            </div>
-        </ImportPage>
+            ) : null}
+            <ActionBar
+                actions={
+                    <Button
+                        className="max-sm:min-h-11"
+                        disabled={count === 0 || unresolved > 0}
+                        onClick={onImport}
+                        type="button"
+                        variant="default"
+                    >
+                        {importLabel}
+                    </Button>
+                }
+                meta={
+                    <>
+                        <span className="hidden @min-[56rem]:inline">{overview.undoBody}</span>
+                        <Button
+                            className="-ms-3 @min-[56rem]:hidden"
+                            onClick={onBack}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                        >
+                            {bar.back}
+                        </Button>
+                    </>
+                }
+            />
+        </AppScreen>
     );
 }

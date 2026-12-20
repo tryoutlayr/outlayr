@@ -1,6 +1,6 @@
-import { analyzeSnapshot } from "@outlayr/importer/analysis";
+import { analyzeSnapshot, matchedEntryUids } from "@outlayr/importer/analysis";
 import type { ImportApp } from "@outlayr/importer/import-app";
-import { buildImportPlan } from "@outlayr/importer/plan";
+import { buildImportPlan, writtenBalanceGaps } from "@outlayr/importer/plan";
 import { withAccountCurrency, withAccountTarget } from "@outlayr/importer/sources/tu-caja";
 import type {
     AccountTarget,
@@ -12,6 +12,7 @@ import type {
     ImportSnapshot,
     OutlayrLedgerState,
 } from "@outlayr/importer/types";
+import { isoDay } from "@outlayr/money/ledger-zone";
 
 /** Rial is not offered on web, so only these reach the wizard. */
 export type WebImportApp = Extract<ImportApp, "moneyManager" | "tuCaja" | "bluecoins" | "moneyPro">;
@@ -53,7 +54,9 @@ export function withAccountDestination(
         },
         snapshot,
         unresolvedAccounts:
-            currency === null ? draft.unresolvedAccounts : draft.unresolvedAccounts.filter((other) => other !== uid),
+            currency === null && target.kind !== "skip"
+                ? draft.unresolvedAccounts
+                : draft.unresolvedAccounts.filter((other) => other !== uid),
     };
 }
 
@@ -118,4 +121,89 @@ export function spentThisMonth(draft: Draft, today: string) {
         spent.set(entry.categoryUid, (spent.get(entry.categoryUid) ?? 0) + amount);
     }
     return spent;
+}
+
+/** Accounts the import will compare against a stated source balance, and the gaps it would adjust. */
+export function balanceCheck(draft: Draft) {
+    const plan = planOf(draft);
+    const compared = plan.accounts.filter((account) => account.expectedBalance !== null);
+    const gaps = writtenBalanceGaps(draft.snapshot, draft.analysis, draft.choices, draft.ledger);
+    const gapUids = new Set(gaps.map((gap) => gap.accountUid));
+    const matching = compared.filter((account) => !gapUids.has(account.key));
+    return { compared, gaps, matching, matchCount: matching.length };
+}
+
+function resolveTarget(uid: string, choices: ImportChoices["accounts"], seen = new Set<string>()): string | null {
+    if (seen.has(uid)) {
+        return null;
+    }
+    seen.add(uid);
+    const choice = choices[uid];
+    if (choice === undefined || choice.kind === "skip") {
+        return null;
+    }
+    if (choice.kind === "merge") {
+        return resolveTarget(choice.intoUid, choices, seen);
+    }
+    return uid;
+}
+
+function landingTargets(choices: ImportChoices) {
+    const targets = new Map<string, string | null>();
+    for (const [uid, choice] of Object.entries(choices.accounts)) {
+        if (choice.kind === "skip") {
+            continue;
+        }
+        const resolved = resolveTarget(uid, choices.accounts);
+        const target = resolved === null ? undefined : choices.accounts[resolved];
+        if (target?.kind === "existing") {
+            targets.set(uid, target.accountId);
+        } else if (target?.kind === "new") {
+            targets.set(uid, null);
+        }
+    }
+    return targets;
+}
+
+/** Overlapping days with their source, Outlayr and matched counts for the Starting from screen. */
+export function overlapRows(draft: Draft) {
+    const { overlap } = draft.analysis;
+    if (overlap === null) {
+        return [];
+    }
+    const matched = matchedEntryUids(
+        draft.snapshot,
+        draft.ledger,
+        overlap.outlayrFirstDay,
+        landingTargets(draft.choices)
+    );
+    const dayOf = (at: number) => isoDay(at, draft.ledger.offsetAt(at));
+    const sourceByDay = new Map<string, number>();
+    for (const entry of draft.snapshot.entries) {
+        if (entry.day >= overlap.outlayrFirstDay) {
+            sourceByDay.set(entry.day, (sourceByDay.get(entry.day) ?? 0) + 1);
+        }
+    }
+    const outlayrByDay = new Map<string, number>();
+    for (const entry of draft.ledger.entries) {
+        const day = dayOf(entry.date);
+        if (day >= overlap.outlayrFirstDay) {
+            outlayrByDay.set(day, (outlayrByDay.get(day) ?? 0) + 1);
+        }
+    }
+    const sameByDay = new Map<string, number>();
+    const sourceDay = new Map(draft.snapshot.entries.map((entry) => [entry.uid, entry.day]));
+    for (const uid of matched) {
+        const day = sourceDay.get(uid);
+        if (day !== undefined) {
+            sameByDay.set(day, (sameByDay.get(day) ?? 0) + 1);
+        }
+    }
+    const days = [...new Set([...sourceByDay.keys(), ...outlayrByDay.keys()])].sort();
+    return days.map((day) => ({
+        day,
+        outlayr: outlayrByDay.get(day) ?? 0,
+        same: sameByDay.get(day) ?? 0,
+        source: sourceByDay.get(day) ?? 0,
+    }));
 }

@@ -1,15 +1,30 @@
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import { Button } from "panelui-web/button";
-import { Frame } from "panelui-web/frame";
+import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { Button } from "@/components/ui/button";
 import type { AppImportReadError } from "@/lib/app-import/read-backup";
+import { cn } from "@/lib/utils";
 
-import { Card, DROPZONE, DropTile, FilePicker, ImportPage, fileSize, useFileDrop } from "../parts";
+import { Rail } from "../rail";
+import type { RailProps } from "../rail";
 import { fill, IMPORT_APP_NAMES } from "./model";
 import type { WebImportApp } from "./model";
-import { AppContextStrip, AppImportBar, NavRow } from "./parts";
+import {
+    AppScreen,
+    AppSourceMark,
+    BarButton,
+    FilePicker,
+    fileSize,
+    GetFileSteps,
+    LineRow,
+    Notice,
+    RailChecklist,
+    ScreenTitle,
+    StepNote,
+    useFileDrop,
+} from "./parts";
 
 const MONEY_MANAGER_ACCEPT = ".mmbackup";
 const TU_CAJA_ACCEPT = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -30,6 +45,26 @@ const FORMAT = {
     moneyPro: ".pdf",
 } as const satisfies Record<WebImportApp, string>;
 
+function useIntroCopy(app: WebImportApp) {
+    const { intro } = useIntlayer("dashboard-import-app");
+    return {
+        bluecoins: intro.bluecoins,
+        moneyManager: intro.moneyManager,
+        moneyPro: intro.moneyPro,
+        tuCaja: intro.tuCaja,
+    }[app];
+}
+
+function useStepLabels() {
+    const { steps } = useIntlayer("dashboard-import-app");
+    return { done: steps.done.value, overview: steps.overview.value, upload: steps.upload.value };
+}
+
+interface ShownCopy {
+    body: ReactNode;
+    title: ReactNode;
+}
+
 export function Intro({
     app,
     onCancel,
@@ -39,109 +74,67 @@ export function Intro({
     onCancel: () => void;
     onFile: (file: File) => void;
 }) {
-    const { bar, intro } = useIntlayer("dashboard-import-app");
-    const { history } = useIntlayer("dashboard-import");
+    const { bar, intro, reading } = useIntlayer("dashboard-import-app");
+    const copy = useIntroCopy(app);
+    const steps = useStepLabels();
     const drop = useFileDrop(onFile);
     const appName = IMPORT_APP_NAMES[app];
-    const copy = {
-        bluecoins: {
-            choose: intro.bluecoins.choose,
-            drop: intro.bluecoins.drop,
-            hint: intro.bluecoins.fileHint,
-            items: intro.bluecoins.items,
-            steps: intro.bluecoins.steps,
-            title: intro.bluecoins.title,
+    const rail: RailProps = {
+        details: <RailChecklist items={copy.items} />,
+        file: {
+            mark: <AppSourceMark app={app} size={26} />,
+            meta: reading.local.value,
+            name: appName,
         },
-        moneyManager: {
-            choose: intro.choose,
-            drop: intro.drop,
-            hint: intro.dropHint,
-            items: intro.items,
-            steps: intro.steps,
-            title: intro.backupTitle,
-        },
-        moneyPro: {
-            choose: intro.moneyPro.choose,
-            drop: intro.moneyPro.drop,
-            hint: intro.moneyPro.fileHint,
-            items: intro.moneyPro.items,
-            steps: intro.moneyPro.steps,
-            title: intro.moneyPro.title,
-        },
-        tuCaja: {
-            choose: intro.tuCaja.choose,
-            drop: intro.tuCaja.drop,
-            hint: intro.tuCaja.fileHint,
-            items: intro.tuCaja.items,
-            steps: intro.tuCaja.steps,
-            title: intro.tuCaja.title,
-        },
-    }[app];
+        steps: [
+            { label: steps.upload, state: "current" },
+            { label: steps.overview, state: "upcoming" },
+            { label: steps.done, state: "upcoming" },
+        ],
+        summary: { meta: reading.local.value, name: appName },
+    };
     return (
-        <ImportPage>
-            <AppImportBar
-                backLabel={history.allSources}
-                onBack={onCancel}
-                title={fill(bar.title.value, { app: appName })}
-            />
-            <div className="mt-4 grid min-w-0 items-start gap-4 @4xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-                <Card title={copy.title}>
-                    <ol className="divide-border divide-y">
-                        {copy.steps.map((step, index) => (
-                            <li className="text-app-body flex min-h-14 items-center gap-3 px-4 font-medium" key={index}>
-                                <span className="bg-app-fill dash-figure rounded-app-sm text-app-caption flex size-8 flex-none items-center justify-center border font-medium">
-                                    {index + 1}
-                                </span>
-                                <span className="min-w-0 wrap-break-word">{step}</span>
-                            </li>
-                        ))}
-                    </ol>
-                </Card>
-                <div className="flex min-w-0 flex-col gap-4">
-                    <Frame className="min-w-0">
-                        <Frame.Panel>
-                            <FilePicker accept={ACCEPT[app]} onFile={onFile}>
-                                {(open) => (
-                                    <div className="p-4" {...drop.props}>
-                                        <div
-                                            className={`${DROPZONE} h-56 ${drop.over ? "border-primary bg-primary/6" : ""}`}
-                                        >
-                                            <DropTile />
-                                            <b className="text-app-body font-semibold">{copy.drop}</b>
-                                            <small className="text-muted-foreground text-app-label mt-1.5 wrap-break-word">
-                                                {appName} · {FORMAT[app]}
-                                            </small>
-                                            <small className="text-muted-foreground text-app-caption mt-1 max-w-xs text-center leading-4 wrap-break-word">
-                                                {copy.hint}
-                                            </small>
-                                            <Button className="mt-4" onClick={open}>
-                                                {copy.choose}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                )}
-                            </FilePicker>
-                        </Frame.Panel>
-                    </Frame>
-                    <Card title={intro.comesOver}>
-                        <ul className="divide-border divide-y">
-                            {copy.items.map((item, index) => (
-                                <li
-                                    className="text-app-label flex min-h-9 items-center justify-between gap-3 px-4"
-                                    key={index}
-                                >
-                                    <span className="min-w-0 wrap-break-word">{item}</span>
-                                    <Glyph className="text-muted-foreground flex-none" icon={Tick02Icon} size={14} />
-                                </li>
-                            ))}
-                        </ul>
-                    </Card>
-                </div>
+        <AppScreen
+            bar={{
+                actions: <BarButton onClick={onCancel}>{bar.cancel}</BarButton>,
+                onBack: onCancel,
+                title: appName,
+            }}
+            rail={<Rail {...rail} />}
+        >
+            <ScreenTitle>{copy.title}</ScreenTitle>
+            <div className="min-w-0" {...drop.props}>
+                <FilePicker accept={ACCEPT[app]} onFile={onFile}>
+                    {(open) => (
+                        <div
+                            className={cn(
+                                "rounded-app-lg focus-within:outline-primary flex min-h-[240px] flex-col items-center justify-center border border-dashed px-4 text-center transition-colors focus-within:outline-2 focus-within:-outline-offset-2",
+                                drop.over
+                                    ? "border-primary bg-primary/6 outline-primary outline-2 -outline-offset-2"
+                                    : "border-app-strong"
+                            )}
+                        >
+                            <Glyph icon={Upload04Icon} size={28} />
+                            <b className="text-app-title mt-4 block font-medium wrap-anywhere">
+                                {drop.over ? copy.release : copy.drop}
+                            </b>
+                            <small className="text-muted-foreground text-app-caption mt-1 block wrap-anywhere">
+                                {appName} · {FORMAT[app]}
+                            </small>
+                            {drop.over ? null : (
+                                <Button className="mt-4" onClick={open} type="button" variant="default">
+                                    {copy.choose}
+                                </Button>
+                            )}
+                        </div>
+                    )}
+                </FilePicker>
             </div>
-            <Card className="mt-4" title={intro.nothingFinal}>
-                <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">{intro.nothingFinalBody}</p>
-            </Card>
-        </ImportPage>
+            <div className="mt-6">
+                <GetFileSteps steps={copy.steps} title={intro.getFile} />
+            </div>
+            <StepNote>{intro.note}</StepNote>
+        </AppScreen>
     );
 }
 
@@ -156,20 +149,43 @@ export function Reading({
     onCancel: () => void;
     size: number;
 }) {
-    const { bar, reading } = useIntlayer("dashboard-import-app");
+    const { bar, intro, reading } = useIntlayer("dashboard-import-app");
+    const copy = useIntroCopy(app);
+    const steps = useStepLabels();
+    const appName = IMPORT_APP_NAMES[app];
+    const rail: RailProps = {
+        details: <RailChecklist items={copy.items} />,
+        file: {
+            mark: <AppSourceMark app={app} size={26} />,
+            meta: reading.local.value,
+            name: appName,
+        },
+        steps: [
+            { label: steps.upload, state: "current" },
+            { label: steps.overview, state: "upcoming" },
+            { label: steps.done, state: "upcoming" },
+        ],
+        summary: { meta: reading.local.value, name: appName },
+    };
     return (
-        <ImportPage>
-            <AppImportBar onBack={onCancel} title={fill(bar.title.value, { app: IMPORT_APP_NAMES[app] })} />
-            <AppContextStrip name={name} note={`${fileSize(size)}, ${reading.local}`} source={app} />
-            <div className="mt-4 flex flex-col gap-4">
-                <Card title={reading.file}>
-                    <NavRow title={reading.reading} />
-                </Card>
-                <Card title={reading.next}>
-                    <p className="text-muted-foreground text-app-label px-4 py-3 leading-5">{reading.nextBody}</p>
-                </Card>
-            </div>
-        </ImportPage>
+        <AppScreen
+            bar={{
+                actions: <BarButton onClick={onCancel}>{bar.cancel}</BarButton>,
+                onBack: onCancel,
+                title: appName,
+            }}
+            rail={<Rail {...rail} />}
+        >
+            <ScreenTitle>{fill(reading.title.value, { app: appName })}</ScreenTitle>
+            <LineRow
+                leading={<AppSourceMark app={app} size={24} />}
+                detail={reading.local}
+                title={name}
+                trailing={fileSize(size)}
+            />
+            <Notice detail={reading.nextBody} title={reading.next} />
+            <StepNote>{intro.note}</StepNote>
+        </AppScreen>
     );
 }
 
@@ -188,65 +204,80 @@ export function WrongFile({
     onFile: (file: File) => void;
     size: number;
 }) {
-    const { bar, wrong } = useIntlayer("dashboard-import-app");
+    const { bar, intro, wrong, reading } = useIntlayer("dashboard-import-app");
+    const copy = useIntroCopy(app);
+    const steps = useStepLabels();
     const appName = IMPORT_APP_NAMES[app];
     const accept = ACCEPT[app];
-    const copy = {
-        damaged: { body: wrong.damagedBody, title: wrong.damagedTitle },
-        newer: { body: wrong.newerBody, title: wrong.newerTitle },
-        notBackup: { body: wrong.notBackupBody, title: wrong.notBackupTitle },
-        notExport: {
-            body: fill(wrong.notExportBody.value, { app: appName }),
-            title: fill(wrong.notExportTitle.value, { app: appName }),
-        },
-        realbyte: { body: wrong.realbyteBody, title: wrong.realbyteTitle },
-    }[error.kind];
-    let override: typeof copy | null = null;
-    if ((error.kind === "damaged" || error.kind === "notExport") && (app === "moneyPro" || app === "bluecoins")) {
-        const body = app === "moneyPro" ? wrong.moneyProBody : wrong.bluecoinsBody;
-        const notExportTitle = app === "moneyPro" ? wrong.moneyProTitle : wrong.bluecoinsTitle;
-        const title = error.kind === "damaged" ? wrong.damagedTitle : notExportTitle;
-        override = { body, title };
+    let shown: ShownCopy = { body: wrong.damagedBody, title: wrong.damagedTitle };
+    if (error.kind === "notBackup") {
+        shown = { body: wrong.moneyManagerBody, title: wrong.moneyManagerTitle };
+    } else if (error.kind === "realbyte") {
+        shown = { body: wrong.realbyteBody, title: wrong.realbyteTitle };
+    } else if (error.kind === "newer") {
+        shown = { body: wrong.newerBody, title: wrong.newerTitle };
+    } else if (error.kind === "notExport") {
+        if (app === "bluecoins") {
+            shown = { body: wrong.bluecoinsBody, title: wrong.bluecoinsTitle };
+        } else if (app === "tuCaja") {
+            shown = { body: wrong.tuCajaBody, title: wrong.tuCajaTitle };
+        } else if (app === "moneyPro") {
+            shown = { body: wrong.moneyProBody, title: wrong.moneyProTitle };
+        } else {
+            shown = { body: wrong.moneyManagerBody, title: wrong.moneyManagerTitle };
+        }
+    } else if (app === "moneyPro") {
+        shown = { body: wrong.moneyProDamagedBody, title: wrong.moneyProDamagedTitle };
+    } else if (app === "tuCaja") {
+        shown = { body: wrong.damagedBody, title: wrong.tuCajaDamagedTitle };
     }
-    const shown = override ?? copy;
+    const rail: RailProps = {
+        details: <RailChecklist items={copy.items} />,
+        file: {
+            mark: <AppSourceMark app={app} size={26} />,
+            meta: reading.local.value,
+            name: appName,
+        },
+        steps: [
+            { label: steps.upload, state: "current" },
+            { label: steps.overview, state: "upcoming" },
+            { label: steps.done, state: "upcoming" },
+        ],
+        summary: { meta: reading.local.value, name: appName },
+    };
     return (
-        <ImportPage>
-            <AppImportBar onBack={onCancel} title={fill(bar.title.value, { app: appName })} />
-            <AppContextStrip name={name} note={wrong.notRead.value.replace("{size}", fileSize(size))} source={app} />
-            <div className="mt-4 flex flex-col gap-4">
-                <Card title={wrong.title}>
-                    <div className="p-5">
-                        <div className={`${DROPZONE} h-72`}>
-                            <DropTile bad />
-                            <b className="text-app-body font-semibold">{shown.title}</b>
-                            <small className="text-muted-foreground text-app-label mt-1.5 mb-4 max-w-sm leading-5">
-                                {shown.body}
-                            </small>
-                            <FilePicker accept={accept} onFile={onFile}>
-                                {(open) => <Button onClick={open}>{wrong.chooseOther}</Button>}
-                            </FilePicker>
-                        </div>
-                    </div>
-                </Card>
-                {error.kind === "notBackup" ? (
-                    <Card title={wrong.reasons}>
-                        <ul className="divide-border divide-y">
-                            {[
-                                { hint: wrong.damagedBody, label: wrong.damaged },
-                                { hint: wrong.newerBody, label: wrong.newer },
-                            ].map(({ hint, label }) => (
-                                <li
-                                    className="text-app-label flex min-h-9 items-center justify-between gap-3 px-4 py-1.5"
-                                    key={label.value}
-                                >
-                                    <span className="text-muted-foreground flex-none">{label}</span>
-                                    <span className="text-end">{hint}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </Card>
-                ) : null}
+        <AppScreen
+            bar={{
+                actions: <BarButton onClick={onCancel}>{bar.cancel}</BarButton>,
+                onBack: onCancel,
+                title: appName,
+            }}
+            rail={<Rail {...rail} />}
+        >
+            <ScreenTitle>{wrong.title}</ScreenTitle>
+            <LineRow
+                leading={<AppSourceMark app={app} size={24} />}
+                detail={wrong.notRead}
+                title={name}
+                trailing={fileSize(size)}
+            />
+            <Notice
+                action={
+                    <FilePicker accept={accept} onFile={onFile}>
+                        {(open) => (
+                            <Button onClick={open} type="button" variant="default">
+                                {wrong.chooseOther}
+                            </Button>
+                        )}
+                    </FilePicker>
+                }
+                detail={shown.body}
+                title={shown.title}
+            />
+            <div className="mt-6">
+                <GetFileSteps steps={copy.steps} title={intro.getFile} />
             </div>
-        </ImportPage>
+            <StepNote>{intro.note}</StepNote>
+        </AppScreen>
     );
 }

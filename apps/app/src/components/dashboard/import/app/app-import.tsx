@@ -245,6 +245,7 @@ export function AppImport({ app }: { app: WebImportApp }) {
                     draft={phase.draft}
                     entryCount={phase.entryCount}
                     imported={phase.imported}
+                    onExit={leave}
                     onUndo={() => undo(phase.imported)}
                     recordId={phase.recordId}
                     undone={phase.undone}
@@ -283,16 +284,10 @@ export function AppImport({ app }: { app: WebImportApp }) {
                     return (
                         <Overview
                             draft={draft}
-                            onCancel={() => setPhase({ kind: "intro" })}
+                            onBack={() => setPhase({ kind: "intro" })}
+                            onCancel={leave}
                             onImport={() => run(draft)}
                             onOpen={(next) => setPhase({ draft, kind: "review", screen: next })}
-                            onStart={(start) =>
-                                setPhase({
-                                    draft: { ...draft, choices: { ...draft.choices, start } },
-                                    kind: "review",
-                                    screen: "overview",
-                                })
-                            }
                         />
                     );
                 }

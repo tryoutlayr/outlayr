@@ -13,7 +13,6 @@ import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
 import type { IconSvgElement } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { Frame } from "panelui-web/frame";
 import { createContext, useContext, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -30,6 +29,7 @@ import tuCajaLogo from "@/assets/import-sources/tu-caja-72.webp?no-inline";
 import tuCajaLogoLarge from "@/assets/import-sources/tu-caja-144.webp?no-inline";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
+import { cn } from "@/lib/utils";
 
 import type { ImportSource } from "./store";
 
@@ -107,16 +107,18 @@ export function ImportBar({
                     </Link>
                 </div>
             ) : null}
-            <div className="flex min-h-16 flex-wrap items-center gap-x-6 gap-y-2 py-3">
+            <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 {back}
                 <h1 className="text-app-heading min-w-0 leading-6 font-semibold wrap-anywhere">
                     {title ?? copy.title}
                 </h1>
                 {step ? <Stepper step={step} ticked={ticked} /> : null}
                 {tabs}
-                <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2 [&_button]:max-w-full [&_button]:whitespace-normal">
-                    {children}
-                </div>
+                {children ? (
+                    <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2 [&_button]:max-w-full [&_button]:whitespace-normal">
+                        {children}
+                    </div>
+                ) : null}
             </div>
             <StatusBars />
         </div>
@@ -179,24 +181,28 @@ export function Card({
     title?: ReactNode;
 }) {
     return (
-        <Frame className={`min-w-0 ${className}`} variant="plain">
+        <section
+            className={cn("bg-app-group border-app-rule rounded-app-xl min-w-0 overflow-clip border", className)}
+            data-slot="card"
+        >
             {head || title || action ? (
-                <Frame.Header className={head ? "min-h-10 py-0 ps-0" : ""}>
-                    {head ?? (
-                        <Frame.Title as="h2" className={action ? "row-span-2 self-center" : ""}>
-                            {title}
-                        </Frame.Title>
+                <div
+                    className={cn(
+                        "flex min-h-11 items-center gap-3 px-4",
+                        head ? "py-0" : "border-app-rule border-b pt-3 pb-2.5"
                     )}
-                    {action ? <Frame.Action className="justify-self-end">{action}</Frame.Action> : null}
-                </Frame.Header>
+                >
+                    {head ?? <h2 className="text-app-title min-w-0 flex-1 leading-6 font-semibold">{title}</h2>}
+                    {action ? <div className="ms-auto justify-self-end">{action}</div> : null}
+                </div>
             ) : null}
-            {children ? <Frame.Panel className="relative flex flex-1 flex-col">{children}</Frame.Panel> : null}
+            {children ? <div className="relative flex flex-1 flex-col">{children}</div> : null}
             {footer ? (
-                <Frame.Footer className="text-app-label! flex flex-wrap items-center justify-between gap-2">
+                <div className="border-app-rule text-app-label text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5">
                     {footer}
-                </Frame.Footer>
+                </div>
             ) : null}
-        </Frame>
+        </section>
     );
 }
 
@@ -222,10 +228,11 @@ const TILE = {
     lg: "size-12 rounded-app-md",
     md: "size-10 rounded-app-md",
     sm: "size-6 rounded-app-xs",
+    xs: "size-5 rounded-app-xs",
 } as const;
 
-const GLYPH = { lg: 22, md: 18, sm: 13 } as const;
-const PIXEL = { lg: 48, md: 40, sm: 24 } as const;
+const GLYPH = { lg: 24, md: 20, sm: 19, xs: 16 } as const;
+const PIXEL = { lg: 48, md: 40, sm: 24, xs: 20 } as const;
 
 export function SourceTile({ size = "md", source }: { size?: keyof typeof TILE; source: ImportSource }) {
     const logo = SOURCE_LOGO[source];
@@ -244,9 +251,7 @@ export function SourceTile({ size = "md", source }: { size?: keyof typeof TILE; 
         );
     }
     return (
-        <span
-            className={`bg-app-fill flex flex-none items-center justify-center ${TILE[size]} ${source === "pdf" ? "text-primary" : "text-muted-foreground"}`}
-        >
+        <span className={`text-muted-foreground flex flex-none items-center justify-center ${TILE[size]}`}>
             <Glyph icon={SOURCE_ICON[source]} size={GLYPH[size]} />
         </span>
     );
@@ -288,38 +293,80 @@ export function Banner({
     );
 }
 
+/** A plain inline notice between rules, as used inside dialogs and detail panels. */
+export function Notice({
+    action,
+    children,
+    className = "",
+    detail,
+    title,
+}: {
+    action?: ReactNode;
+    children?: ReactNode;
+    className?: string;
+    detail?: ReactNode;
+    title: ReactNode;
+}) {
+    return (
+        <output className={cn("border-app-rule flex items-center gap-3 border-y px-1 py-3 text-start", className)}>
+            <div className="text-app-body min-w-0 flex-1">
+                <b className="text-app-ink block font-medium wrap-anywhere">{title}</b>
+                {detail ? (
+                    <span className="text-app-label text-muted-foreground mt-0.5 block leading-5 wrap-anywhere">
+                        {detail}
+                    </span>
+                ) : null}
+                {children}
+            </div>
+            {action}
+        </output>
+    );
+}
+
 const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
+
+const sourceOf = (target: EventTarget | null) =>
+    target instanceof HTMLElement ? (target.closest<HTMLElement>("[data-source]")?.dataset.source ?? null) : null;
 
 /** Counts enter and leave, since dragging across a child fires a leave on the parent. */
 export function useFileDrop(onFile: (file: File, target: EventTarget) => void) {
     const depth = useRef(0);
     const [over, setOver] = useState(false);
+    const [overSource, setOverSource] = useState<string | null>(null);
     return {
         over,
+        overSource,
         props: {
             onDragEnter: (event: DragEvent) => {
                 if (hasFiles(event)) {
                     event.preventDefault();
                     depth.current += 1;
                     setOver(true);
+                    setOverSource(sourceOf(event.target));
                 }
             },
             onDragLeave: () => {
                 depth.current = Math.max(0, depth.current - 1);
                 if (depth.current === 0) {
                     setOver(false);
+                    setOverSource(null);
                 }
             },
             onDragOver: (event: DragEvent) => {
                 if (hasFiles(event)) {
                     event.preventDefault();
                     event.dataTransfer.dropEffect = "copy";
+                    const source = sourceOf(event.target);
+                    if (source !== overSource) {
+                        setOverSource(source);
+                    }
                 }
             },
             onDrop: (event: DragEvent) => {
                 event.preventDefault();
                 depth.current = 0;
                 setOver(false);
+                setOverSource(null);
                 const [file] = event.dataTransfer.files;
                 if (file) {
                     onFile(file, event.target);
