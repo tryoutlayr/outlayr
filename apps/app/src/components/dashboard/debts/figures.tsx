@@ -35,6 +35,7 @@ export function Stat({
     );
 }
 
+/** The shared plan progress bar: a quiet ink fill over the app track. */
 export function Progress({
     className = "",
     label,
@@ -42,7 +43,7 @@ export function Progress({
     tone = "bg-app-tint",
 }: {
     className?: string;
-    label: string;
+    label?: string;
     share: number;
     tone?: string;
 }) {
@@ -50,14 +51,46 @@ export function Progress({
     const width = Math.round(clamped * 100);
     const percent = wholePercentFormat(useNumberLocale());
     return (
-        <span className={`flex min-w-0 items-center gap-2.5 ${className}`}>
-            <span aria-hidden className="bg-app-fill flex h-2 min-w-0 flex-1 overflow-hidden rounded-full">
-                <i className={`app-segment-in block h-full rounded-full ${tone}`} style={{ width: `${width}%` }} />
-            </span>
-            <span className="dash-figure text-muted-foreground text-app-caption w-8 shrink-0 text-end tabular-nums">
-                <span className="sr-only">{label} </span>
-                {percent(clamped)}
+        <span className={`bg-app-fill block h-1.5 w-full overflow-hidden rounded-full ${className}`}>
+            <i className={`block h-full rounded-full ${tone}`} style={{ width: `${width}%` }} />
+            <span className="sr-only">
+                {label ?? ""} {percent(clamped)}
             </span>
         </span>
     );
 }
+
+export function FigureRow({
+    className = "",
+    label,
+    note,
+    value,
+}: {
+    className?: string;
+    label: ReactNode;
+    note?: ReactNode;
+    value: ReactNode;
+}) {
+    return (
+        <div className={`flex min-h-11 items-center gap-3 ${className}`}>
+            <span className="flex min-w-0 flex-col">
+                <span className="text-app-label truncate">{label}</span>
+                {note === undefined ? null : (
+                    <span className="text-muted-foreground text-app-caption min-w-0 truncate">{note}</span>
+                )}
+            </span>
+            <span className="dash-figure text-app-label ms-auto shrink-0 font-medium tabular-nums">{value}</span>
+        </div>
+    );
+}
+
+export function PairRow({ className = "", label, value }: { className?: string; label: ReactNode; value: ReactNode }) {
+    return (
+        <div className={`flex min-h-9 items-center justify-between gap-3 ${className}`}>
+            <span className="text-muted-foreground min-w-0 truncate">{label}</span>
+            <span className="dash-figure shrink-0 text-end font-medium tabular-nums">{value}</span>
+        </div>
+    );
+}
+
+export { FigureRow as Row, PairRow as Pair };

@@ -7,6 +7,7 @@ import { accountRow, docOf, ledgerBooks, outsideMoveRow } from "../../../lib/tes
 import { accountRows } from "../accounts/model";
 import type { AccountRow } from "../accounts/model";
 import {
+    debtAsks,
     debtSchedule,
     debtsModel,
     dueBucket,
@@ -293,6 +294,30 @@ describe("due dates", () => {
             "Ana",
             "Luis",
         ]);
+    });
+
+    it("exposes the window asks with a stable account id, late first and chronological, and totals read off them", () => {
+        const rows = dueRows(
+            ledger,
+            [
+                row("Later", 200, "youOwe", { perMonth: 50, start: "2026-12-01", target: "2027-06-30" }),
+                row("Late", 120, "owesYou", { perMonth: 120, start: "2026-11-01", target: "2026-12-02" }),
+                row("Ana", 120, "owesYou", { perMonth: 60, start: "2026-11-01", target: "2026-12-20" }),
+            ],
+            today
+        );
+        const asks = debtAsks(ledger, rows, today);
+        expect(asks.map((ask) => [ask.accountId, ask.owesYou, ask.late, ask.source, ask.value])).toStrictEqual([
+            ["Late", true, true, "plan", 120],
+            ["Ana", true, false, "plan", 120],
+            ["Later", false, false, "plan", 50],
+        ]);
+        const window = payWindow(ledger, rows, today);
+        expect(window.get.total).toBe(asks.filter((ask) => ask.owesYou).reduce((total, ask) => total + ask.value, 0));
+        expect(window.pay.total).toBe(asks.filter((ask) => !ask.owesYou).reduce((total, ask) => total + ask.value, 0));
+        expect(window.get.late).toBe(
+            asks.filter((ask) => ask.owesYou && ask.late).reduce((total, ask) => total + ask.value, 0)
+        );
     });
 
     it("orders the dock by who owes exactly as the table groups it", () => {

@@ -15,6 +15,21 @@ export interface Feature {
 }
 
 export const features = {
+    debts: {
+        link: "/debts",
+        proves: "Debts opens on the deadline book with its next 30 days rail, a row opens its schedule in the inspector, and the full page runs the person's balance.",
+        says: ["debts", "who owes me", "what do I owe"],
+        steps: [
+            { see: "Camila Pérez" },
+            { see: "Next 30 days" },
+            { press: 'text="Sofía Rojas"' },
+            { see: "Payoff plan" },
+            { see: "$320 of $800 paid" },
+            { press: 'text="Open full page"' },
+            { see: "Running balance" },
+            { see: "$320 of $800 paid" },
+        ],
+    },
     budgets: {
         link: "/budgets",
         proves: "Budgets opens on the month's limits with spending against each, and Annual plan opens the plan for the year.",

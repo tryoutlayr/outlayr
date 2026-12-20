@@ -1,18 +1,20 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import { Button } from "panelui-web/button";
-import { Chip } from "panelui-web/chip";
-import { Input } from "panelui-web/input";
-import { Menu } from "panelui-web/menu";
-import { Select } from "panelui-web/select";
+import { HugeiconsIcon } from "@hugeicons/react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { Glyph } from "@/components/dashboard/accounts/glyph";
 import type { AccountRow } from "@/components/dashboard/accounts/model";
-import { AccountTile } from "@/components/ledger/tiles";
+import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import { MenuContent } from "@/components/ui/menu-content";
-import { SelectContent } from "@/components/ui/select-content";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle";
 
 export const FOOTER_PILL = "h-auto min-h-9 min-w-0 px-3 py-2 text-center whitespace-normal";
 export const LABEL = "data-invalid:text-foreground has-[[aria-invalid=true]]:text-foreground";
@@ -48,7 +50,7 @@ export function DayField({
     );
 }
 
-/** An account, or None for money that moved outside every account. */
+/** An account, or Outside Outlayr for money that moved outside every account. */
 export function AccountPick({
     label,
     onPick,
@@ -60,27 +62,33 @@ export function AccountPick({
     rows: readonly AccountRow[];
     value: string | null;
 }) {
-    const { form } = useIntlayer("dashboard-debts");
-    const picked = rows.find((row) => row.id === value);
+    const { detail } = useIntlayer("dashboard-debts");
+    const items = [
+        { label: detail.outside.value, value: NONE },
+        ...rows.map((row) => ({ label: row.name, value: row.id })),
+    ];
     return (
         <Select
-            items={[
-                { label: form.none.value, value: NONE },
-                ...rows.map((row) => ({ label: row.name, value: row.id })),
-            ]}
-            onValueChange={(next) => next !== null && onPick(next === NONE ? null : next)}
+            items={items}
+            onValueChange={(next) => {
+                if (next !== null) {
+                    onPick(next === NONE ? null : next);
+                }
+            }}
             value={value ?? NONE}
         >
-            <Select.Trigger aria-label={label} className={picked ? "" : "text-muted-foreground"}>
-                {picked ? <AccountTile account={picked.look} size="sm" /> : null}
-                <Select.Value />
-            </Select.Trigger>
+            <SelectTrigger aria-label={label} className="w-full">
+                <SelectValue />
+            </SelectTrigger>
             <SelectContent>
-                <Select.Item value={NONE}>{form.none}</Select.Item>
+                <SelectItem value={NONE}>{detail.outside}</SelectItem>
                 {rows.map((row) => (
-                    <Select.Item icon={<AccountTile account={row.look} size="sm" />} key={row.id} value={row.id}>
-                        {row.name}
-                    </Select.Item>
+                    <SelectItem className="data-selected:bg-app-fill" key={row.id} value={row.id}>
+                        <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                            <span className="min-w-0 truncate">{row.name}</span>
+                            <span className="text-app-muted text-app-caption font-mono">{row.currency}</span>
+                        </span>
+                    </SelectItem>
                 ))}
             </SelectContent>
         </Select>
@@ -102,15 +110,22 @@ export function Pick({
     pressed: boolean;
     size?: "lg" | "md" | "sm";
 }) {
+    let toggleSize: "lg" | "default" | "sm" = "sm";
+    if (size === "lg") {
+        toggleSize = "lg";
+    } else if (size === "md") {
+        toggleSize = "default";
+    }
     return (
-        <Chip
-            className="dash-figure max-w-full min-w-0 font-sans [&>[data-slot=chip-check]]:hidden"
-            onClick={onPress}
+        <Toggle
+            className="dash-figure h-auto max-w-full min-w-0 px-3 py-1.5 font-sans whitespace-normal"
+            onPressedChange={onPress}
             pressed={pressed}
-            size={size}
+            size={toggleSize}
+            variant="outline"
         >
             {children}
-        </Chip>
+        </Toggle>
     );
 }
 
@@ -143,8 +158,8 @@ export function PersonField({
     const picked = matchPerson(people, text);
     return (
         <>
-            <Input.Group className="has-[input[aria-invalid=true]]:ring-3">
-                <Input
+            <InputGroup className="has-[[data-slot][aria-invalid=true]]:ring-3">
+                <InputGroupInput
                     aria-invalid={invalid || undefined}
                     aria-label={label}
                     autoComplete="off"
@@ -153,32 +168,32 @@ export function PersonField({
                     value={text}
                 />
                 {people.length > 0 ? (
-                    <Input.Addon align="end" className="pe-1!">
-                        <Menu>
-                            <Menu.Trigger
-                                aria-label={form.people.value}
+                    <InputGroupAddon align="inline-end" className="pe-1!">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
                                 render={
-                                    <Button className="text-muted-foreground size-7" size="icon-sm" variant="ghost" />
+                                    <Button
+                                        aria-label={form.people.value}
+                                        className="text-app-muted size-7"
+                                        size="icon-sm"
+                                        type="button"
+                                        variant="ghost"
+                                    />
                                 }
                             >
-                                <Glyph icon={ArrowDown01Icon} size={16} />
-                            </Menu.Trigger>
-                            <MenuContent
-                                align="end"
-                                alignOffset={-6}
-                                className="z-60 max-h-70 w-60 overflow-y-auto"
-                                sideOffset={8}
-                            >
+                                <HugeiconsIcon icon={ArrowDown01Icon} size={16} />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="z-60 max-h-70 w-60 overflow-y-auto">
                                 {people.map((person) => (
-                                    <Menu.Item key={person.id} onClick={() => onText(person.name)}>
+                                    <DropdownMenuItem key={person.id} onClick={() => onText(person.name)}>
                                         <span className="truncate">{person.name}</span>
-                                    </Menu.Item>
+                                    </DropdownMenuItem>
                                 ))}
-                            </MenuContent>
-                        </Menu>
-                    </Input.Addon>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </InputGroupAddon>
                 ) : null}
-            </Input.Group>
+            </InputGroup>
             {quick.length > 0 ? (
                 <Chips>
                     {quick.map((person) => (

@@ -358,6 +358,181 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
             localId: "recurring",
             fields: { value: JSON.stringify({ dismissed: [], paused: [pause] }) },
         });
+        // The Debts fixture: one card, six open people and one settled person, all dated relative to today.
+        type TransferFields = Extract<PushRow, { table: "transfers" }>["fields"];
+        const debtDay = (offset: number) => today + offset * DAY_MS;
+        const debtDate = (offset: number) => debtDay(offset) + 12 * 3_600_000;
+        const debtMonth = (at: number) => {
+            const d = new Date(at);
+            return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+        };
+        let debtSort = 3;
+        const addAccount = (
+            localId: string,
+            name: string,
+            currency: string,
+            extra: Record<string, number | string | null> = {}
+        ) => {
+            rows.push({
+                ...meta,
+                table: "accounts",
+                localId,
+                fields: {
+                    ...appearance,
+                    currency,
+                    dateCreated: start,
+                    initialBalance: 0,
+                    initialBalanceDate: today - 1200 * DAY_MS,
+                    initialBalanceUsd: 0,
+                    kind: "person",
+                    name,
+                    sortOrder: debtSort,
+                    ...extra,
+                } as Extract<PushRow, { table: "accounts" }>["fields"],
+            });
+            debtSort += 1;
+        };
+        const addTransfer = (
+            localId: string,
+            fromAccountId: string,
+            toAccountId: string,
+            amount: number,
+            offset: number,
+            note: string
+        ) => {
+            const date = debtDate(offset);
+            const fields: TransferFields = {
+                date,
+                dateCreated: start,
+                day: debtDay(offset),
+                exchangeRate: null,
+                exchangeRateType: null,
+                fromAccountId,
+                fromAmount: amount,
+                fromAmountUsd: amount,
+                fromCurrency: "USD",
+                month: debtMonth(date),
+                note,
+                toAccountId,
+                toAmount: amount,
+                toAmountUsd: amount,
+                toCurrency: "USD",
+            };
+            rows.push({ ...meta, table: "transfers", localId, fields });
+        };
+        const addPlan = (
+            localId: string,
+            accountId: string,
+            startAmount: number,
+            createdOffset: number,
+            targetOffset: number
+        ) => {
+            const created = debtDate(createdOffset);
+            rows.push({
+                ...meta,
+                table: "savingsGoals",
+                localId,
+                fields: {
+                    accountId,
+                    currency: "USD",
+                    dateCreated: created,
+                    exchangeRate: null,
+                    name: "Payoff plan",
+                    sortOrder: 0,
+                    startAmount,
+                    startAmountUsd: startAmount,
+                    targetAmount: 0,
+                    targetAmountUsd: 0,
+                    targetDate: debtDate(targetOffset),
+                },
+            });
+        };
+
+        addAccount("person-camila", "Camila Pérez", "USD");
+        addAccount("person-tomas", "Tomás Gil", "USD");
+        addAccount("person-casa", "Casa Norte", "USD");
+        addAccount("person-sofia", "Sofía Rojas", "USD");
+        addAccount("person-diego", "Diego León", "USD");
+        addAccount("person-luis", "Luis Vera", "VES");
+        addAccount("person-valeria", "Valeria Díaz", "USD");
+        rows.push({
+            ...meta,
+            table: "accounts",
+            localId: "card-visa",
+            fields: {
+                ...appearance,
+                creditLimit: 3000,
+                currency: "USD",
+                dateCreated: start,
+                initialBalance: -310,
+                initialBalanceDate: today - 1200 * DAY_MS,
+                initialBalanceUsd: -310,
+                kind: "liability",
+                name: "Visa Platinum",
+                sortOrder: debtSort,
+                statementDay: 15,
+            },
+        });
+
+        // Camila: lent $86 on Dec 10, payoff plan missed Dec 16.
+        addTransfer("debt-camila-lent", "a0", "person-camila", 86, -9, "Dinner");
+        addPlan("plan-camila", "person-camila", 86, -9, -3);
+        // Tomás: sold on credit $140, due Dec 23.
+        transaction("debt-tomas-sold", 140, debtDate(-11), "Camera lens", {
+            accountId: "person-tomas",
+            amount: 140,
+            amountUsd: 140,
+            categoryId: "c0",
+            income: true,
+        });
+        addPlan("plan-tomas", "person-tomas", 140, -11, 4);
+        // Casa Norte: bought on credit $180, due Dec 29.
+        transaction("debt-casa-bought", 141, debtDate(-9), "Repair", {
+            accountId: "person-casa",
+            amount: 180,
+            amountUsd: 180,
+            categoryId: "c1",
+            income: false,
+        });
+        addPlan("plan-casa", "person-casa", -180, -9, 10);
+        // Sofía: borrowed $800 Oct 24, paid back $160 Oct 30 and Nov 24, $160 a month by Mar 24.
+        addTransfer("debt-sofia-borrowed", "person-sofia", "a0", 800, -56, "Moving costs");
+        addTransfer("debt-sofia-paid-1", "a0", "person-sofia", 160, -50, "");
+        addTransfer("debt-sofia-paid-2", "a0", "person-sofia", 160, -25, "");
+        addPlan("plan-sofia", "person-sofia", -800, -56, 95);
+        // Diego: borrowed $65, no plan.
+        addTransfer("debt-diego-borrowed", "person-diego", "a0", 65, -8, "Taxi");
+        // Luis: lent Bs 9,600 outside Outlayr, no plan.
+        rows.push({
+            deletedAt: null,
+            updatedAt: debtDate(-4),
+            table: "outsideMoves",
+            localId: "debt-luis-lent",
+            fields: {
+                accountId: "person-luis",
+                adjustment: false,
+                amount: 9600,
+                amountUsd: 24,
+                date: debtDate(-4),
+                note: "Groceries",
+            },
+        });
+        // Valeria: lent $50, paid back outside Outlayr, settled.
+        addTransfer("debt-valeria-lent", "a0", "person-valeria", 50, -17, "Tickets");
+        rows.push({
+            deletedAt: null,
+            updatedAt: debtDate(-7),
+            table: "outsideMoves",
+            localId: "debt-valeria-paid",
+            fields: {
+                accountId: "person-valeria",
+                adjustment: false,
+                amount: -50,
+                amountUsd: -50,
+                date: debtDate(-7),
+                note: "",
+            },
+        });
         // Three steady charges nobody marked recurring, so the Detected queue has candidates to review.
         for (const [name, index, amount, accountId, categoryId] of [
             ["Figma", 82, 12, "a0", "c5"],

@@ -434,37 +434,61 @@ const sumMain = (values: readonly number[], currency: string) =>
         decimalsFor(currency)
     );
 
-interface WindowAsk {
+export interface DebtAsk {
+    /** The person or card account the ask belongs to, stable across steps and re-renders. */
+    accountId: string;
+    card: boolean;
     day: string | null;
     exact: boolean;
     /** Late catch-up asks carry a null day, so they count as late money wherever their plan's target sits. */
     late: boolean;
     name: string;
     owesYou: boolean;
+    /** Whether the ask is a payoff-plan row or a card installment row. */
+    source: "installment" | "plan";
     value: number;
 }
 
-/** The schedule rows that land in the window, as the dock draws them. */
-function windowAsks(ledger: Ledger, rows: readonly DueRow[], today: string, through: string): WindowAsk[] {
-    const asks: WindowAsk[] = [];
+/** The schedule rows that land in the window, as the rail draws them. Late first, then chronological. */
+export function debtAsks(
+    ledger: Ledger,
+    rows: readonly DueRow[],
+    today: string,
+    days: number = PAY_WINDOW_DAYS
+): DebtAsk[] {
+    return scheduleWindowAsks(ledger, rows, today, addDays(today, days)).toSorted(
+        (a, b) =>
+            Number(b.late) - Number(a.late) ||
+            (a.day ?? "9999-99-99").localeCompare(b.day ?? "9999-99-99", "en") ||
+            a.name.localeCompare(b.name, "en") ||
+            a.accountId.localeCompare(b.accountId, "en")
+    );
+}
+
+function scheduleWindowAsks(ledger: Ledger, rows: readonly DueRow[], today: string, through: string): DebtAsk[] {
+    const asks: DebtAsk[] = [];
     for (const row of rows) {
-        const { currency } = row.account.account;
+        const { account } = row.account;
+        const { currency } = account;
         const schedule = debtSchedule(row, today);
         if (schedule === null) {
             // A card without a payoff plan still bills its installments; one with a plan already counts them.
             if (row.account.card) {
-                for (const plan of plansOn(ledger, row.account.account.id)) {
+                for (const plan of plansOn(ledger, account.id)) {
                     for (const payment of plan.rows) {
                         if (payment.remaining <= 0 || payment.day > through) {
                             continue;
                         }
                         const main = inMain(ledger, payment.remaining, plan.currency);
                         asks.push({
+                            accountId: account.id,
+                            card: true,
                             day: payment.day,
                             exact: main.exact,
                             late: payment.day < today,
-                            name: row.account.account.name,
+                            name: account.name,
                             owesYou: false,
+                            source: "installment",
                             value: main.value,
                         });
                     }
@@ -479,11 +503,14 @@ function windowAsks(ledger: Ledger, rows: readonly DueRow[], today: string, thro
             }
             const main = inMain(ledger, payment.amount, currency);
             asks.push({
+                accountId: account.id,
+                card: row.account.card,
                 day: payment.day,
                 exact: main.exact,
                 late,
-                name: row.account.account.name,
+                name: account.name,
                 owesYou: row.account.standing === "owesYou",
+                source: "plan",
                 value: main.value,
             });
         }
@@ -498,7 +525,7 @@ export function payWindow(
     today: string,
     days: number = PAY_WINDOW_DAYS
 ): PayWindow {
-    const asks = windowAsks(ledger, rows, today, addDays(today, days));
+    const asks = debtAsks(ledger, rows, today, days);
     const pay = asks.filter((ask) => !ask.owesYou);
     const get = asks.filter((ask) => ask.owesYou);
     const [next] = get
