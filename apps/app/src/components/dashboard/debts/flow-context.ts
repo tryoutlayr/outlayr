@@ -2,7 +2,9 @@ import { createContext, useContext } from "react";
 
 export type NewVerb = "borrowed" | "bought" | "lent" | "sold";
 
-export type PayDay = "endOfMonth" | "friday" | "tomorrow";
+export type PlanChoice = "keep" | "move";
+
+export type NewDebtProblem = "rateMissing" | "saveFailed";
 
 export interface MoveValues {
     accountId?: string | null;
@@ -18,22 +20,14 @@ export interface NewDebtValues {
     move: MoveValues;
     name: string;
     note: string;
+    planChoice?: PlanChoice | null;
     planDay: string | null;
+    problem?: NewDebtProblem | null;
     verb: NewVerb;
-}
-
-export interface OweValues {
-    amount: number | null;
-    categoryId: string | null;
-    move: MoveValues;
-    name: string;
-    note: string;
-    payDay: PayDay | null;
 }
 
 export type DebtFlow =
     | { draft?: NewDebtValues; kind: "new"; personId: string | null; verb: NewVerb }
-    | { draft?: OweValues; kind: "owe" }
     | { accountId: string; amount?: number; kind: "delete" | "pay" | "plan" | "rename" | "settle" };
 
 export const DebtFlowsContext = createContext<{ open: (flow: DebtFlow) => void; reopen: (flow: DebtFlow) => void }>({
