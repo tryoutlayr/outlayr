@@ -139,7 +139,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Best Finanzguru alternative](https://tryoutlayr.com/blog/finanzguru-alternative): finanzblick, Outbank, Outlayr, Actual Budget and Firefly III compared on EUR pricing, PSD2 bank sync and privacy, in English and German only
 - [YNAB vs EveryDollar](https://tryoutlayr.com/blog/ynab-vs-everydollar): $109/yr against $79.99/yr Premium, free manual budgets, bank sync and CSV export compared, with Outlayr as an open source third option, in 7 steps
 - [Best zero-based budget app](https://tryoutlayr.com/blog/zero-based-budget-app): YNAB, EveryDollar, Goodbudget, Actual Budget and Outlayr compared on price, envelopes and rollover, and setting up a zero-based budget in 7 steps
-- [Installment tracker app](https://tryoutlayr.com/blog/installment-tracker-app): tracking Klarna, Affirm, Afterpay, card installments and Cashea/Krece due dates on one calendar with reminders and no bank login, in 7 steps, in English only
+- [Installment tracker app](https://tryoutlayr.com/blog/installment-tracker-app): tracking Klarna, Affirm, Afterpay, card installments and Cashea/Krece due dates on one calendar with reminders and no bank login, in 7 steps
+- [Debt payoff tracker](https://tryoutlayr.com/blog/debt-payoff-tracker): Undebt.it, Debt Payoff Planner, YNAB, spreadsheets and Outlayr compared on price and bank linking, snowball vs avalanche, and payoff plans with a target date in 7 steps
+- [Budget app for freelancers](https://tryoutlayr.com/blog/budget-app-for-freelancers): Outlayr, YNAB, Monarch, Wave and QuickBooks Solopreneur compared for irregular income, tax set-asides, multi-currency clients and separate Personal and Freelance ledgers, in 7 steps
 - [The Latte Factor: Do Small Expenses Really Add Up? A 7-Step Check](https://tryoutlayr.com/blog/gastos-hormiga): What the latte factor is, why people argue about it, and 7 steps to find your small expenses, add them up and set a cap. With a checklist and a comparison.
 - [Student Budget App: How to Pick One and Set It Up in 7 Steps](https://tryoutlayr.com/blog/student-budget-app): Pick a student budget app that's free to start, works without linking your bank and handles a semester lump sum. 7 steps, a checklist and a comparison.
 
@@ -228,7 +230,9 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Monarch vs Copilot](https://tryoutlayr.com/es/blog/monarch-vs-copilot): the Monarch vs Copilot comparison in Spanish, prices, Android, couples sharing and bank sync, with Outlayr as a free-to-start option, in 7 steps
 - [YNAB vs EveryDollar](https://tryoutlayr.com/es/blog/ynab-vs-everydollar): the YNAB vs EveryDollar comparison in Spanish, prices, free manual budgets and bank sync, with Outlayr as an open source option, in 7 steps
 - [App de presupuesto base cero](https://tryoutlayr.com/es/blog/zero-based-budget-app): the zero-based budget app comparison in Spanish, YNAB, EveryDollar, Goodbudget, Actual Budget and Outlayr, in 7 steps
-- [App para controlar cuotas](https://tryoutlayr.com/es/blog/app-para-controlar-cuotas): tracking Cashea, Krece, Klarna and meses sin intereses installments on one calendar with reminders and screenshot import, in 7 steps, in Spanish only
+- [App para controlar cuotas](https://tryoutlayr.com/es/blog/app-para-controlar-cuotas): tracking Cashea, Krece, Klarna and meses sin intereses installments on one calendar with reminders and screenshot import, in 7 steps
+- [Control de deudas](https://tryoutlayr.com/es/blog/debt-payoff-tracker): the debt payoff tracker comparison in Spanish, Undebt.it, Debt Payoff Planner, YNAB, spreadsheets and Outlayr, snowball vs avalanche, in 7 steps
+- [App de presupuesto para freelancers](https://tryoutlayr.com/es/blog/budget-app-for-freelancers): the budget app for freelancers comparison in Spanish, irregular income, tax set-asides, multi-currency clients and separate ledgers, in 7 steps
 - [Gastos hormiga: qué son, ejemplos y cómo controlarlos en 7 pasos](https://tryoutlayr.com/es/blog/gastos-hormiga): Qué son los gastos hormiga, ejemplos comunes en México y cómo detectarlos y controlarlos en 7 pasos, con checklist y una comparación de formas de anotarlos.
 - [App de presupuesto para estudiantes: elige y configura en 7 pasos](https://tryoutlayr.com/es/blog/student-budget-app): Elige una app de presupuesto para estudiantes: gratis al empezar, sin vincular el banco y que aguante un reembolso del semestre. 7 pasos, lista y comparación.
 
@@ -258,6 +262,7 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Pagamento mínimo do cartão: o que acontece e quanto custa](https://tryoutlayr.com/pt/blog/pago-minimo-tarjeta): what paying only the minimum costs, a worked example against fixed payments, and 7 steps to a payoff date
 - [Gastos formiga: o que são, exemplos e como controlar em 7 passos](https://tryoutlayr.com/pt/blog/gastos-hormiga): O que são gastos formiga (ou formiguinha), exemplos no Brasil e 7 passos para achar, somar e controlar, com lista e comparação de jeitos de anotar.
 - [App de orçamento para estudantes: escolha e configure em 7 passos](https://tryoutlayr.com/pt/blog/student-budget-app): Escolha uma app de orçamento para estudantes grátis no começo, que funcione sem ligar o banco e aguente um reembolso do semestre. 7 passos, lista e comparação.
+- [Alternativas ao Mobills e Organizze](https://tryoutlayr.com/pt/blog/alternativas-mobills-organizze): Mobills and Organizze alternatives for Brazilian readers, Outlayr, Minhas Economias and Wisecash compared on prices, Open Finance and free plans, with a 7-step migration
 
 ## Pages in French
 
@@ -283,6 +288,7 @@ Outlayr, the app by danestves LLC, is not affiliated with Outlayr, Inc. (outlayr
 - [Paiement minimum de la carte de crédit](https://tryoutlayr.com/fr/blog/pago-minimo-tarjeta): what paying only the minimum costs, a worked example against fixed payments, and 7 steps to a payoff date
 - [Petites dépenses du quotidien : 7 étapes pour les maîtriser](https://tryoutlayr.com/fr/blog/gastos-hormiga): Que sont les petites dépenses du quotidien, des exemples et 7 étapes pour les repérer, les additionner et les plafonner, avec une liste et une comparaison.
 - [Application budget étudiant : la choisir et la régler en 7 étapes](https://tryoutlayr.com/fr/blog/student-budget-app): Choisissez une application budget étudiant gratuite au départ, qui marche sans lien bancaire et tient un remboursement de semestre. 7 étapes, liste et comparatif.
+- [Alternatives à Bankin' et Linxo](https://tryoutlayr.com/fr/blog/alternatives-bankin-linxo): Bankin' and Linxo alternatives for French readers, Outlayr, Finary and Actual Budget compared on prices, DSP2 bank sync and privacy, with a 7-step migration
 
 ## Pages in German
 
