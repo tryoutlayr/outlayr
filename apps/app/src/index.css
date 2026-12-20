@@ -1648,3 +1648,112 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 [data-goal-reached] .app-goal-badge-in {
     animation: app-badge-tick var(--duration-app-dissolve) var(--ease-app-dissolve) 200ms both;
 }
+
+/* Installments: one-shot reveal, segmented fill and Sheet step, all token-timed and reduced-motion safe. */
+.app-ins-fill {
+    transform-origin: 0 50%;
+    transition: width 240ms var(--ease-app-dissolve);
+}
+
+.app-ins-sheet {
+    transition-property: opacity, translate;
+    transition-duration: var(--duration-app-slide);
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.app-ins-sheet[data-starting-style] {
+    opacity: 0;
+    translate: 100% 0;
+}
+
+.app-ins-sheet[data-ending-style] {
+    opacity: 0;
+    translate: 100% 0;
+    transition-duration: var(--duration-app-dissolve);
+    transition-timing-function: var(--ease-app-exit);
+}
+
+.app-ins-drawer {
+    transition-duration: var(--duration-app-slide) !important;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .app-ins-fill {
+        animation: app-grow-in var(--duration-app-reveal) cubic-bezier(0.2, 0, 0, 1) both;
+    }
+
+    .app-ins-row {
+        animation: app-rise-in var(--duration-app-dissolve) cubic-bezier(0.2, 0, 0, 1) both;
+        animation-delay: min(120ms, calc(var(--i, 0) * 24ms));
+    }
+
+    .app-ins-step {
+        animation: app-dissolve-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-ins-fill,
+    .app-ins-row,
+    .app-ins-step,
+    .app-ins-sheet,
+    .app-ins-drawer {
+        animation: none !important;
+        transition: none !important;
+        translate: none !important;
+    }
+}
+
+/* Purchase: new schedule rows rise once, departing rows lift out, and the preview track settles once per edit. */
+@media (prefers-reduced-motion: no-preference) {
+    .app-purchase-row {
+        animation: app-purchase-row-in 180ms var(--ease-app-dissolve) both;
+    }
+
+    .app-purchase-row-out {
+        animation: app-purchase-row-out 120ms var(--ease-app-exit) both;
+    }
+
+    .app-purchase-track {
+        transition: grid-template-columns 200ms var(--ease-app-dissolve);
+    }
+
+    .app-purchase-track .app-ins-fill {
+        transition-duration: 200ms;
+    }
+}
+
+@keyframes app-purchase-row-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes app-purchase-row-out {
+    to {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-purchase-row,
+    .app-purchase-row-out,
+    .app-purchase-track,
+    .app-purchase-track .app-ins-fill {
+        animation: none;
+        transition: none;
+        transform: none;
+    }
+
+    .app-purchase-row-out {
+        display: none;
+    }
+}

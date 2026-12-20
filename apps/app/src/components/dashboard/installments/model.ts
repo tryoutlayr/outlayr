@@ -381,6 +381,56 @@ export function monthTotals(
     });
 }
 
+export interface TrackSegment {
+    fill: number;
+    id: string;
+    overdue: boolean;
+    sequence: number;
+}
+
+export interface PlanTrack {
+    /** Share of every scheduled installment already covered, 0 to 1. */
+    coverage: number;
+    segments: readonly TrackSegment[];
+}
+
+const share = (covered: number, owed: number) => (owed <= 0 ? 1 : Math.min(1, Math.max(0, covered / owed)));
+
+/** One segment per scheduled installment; the upfront row is separate and late fees ride on their row. */
+export function planTrack(view: Pick<PlanView, "rows">): PlanTrack {
+    const scheduled = view.rows
+        .filter((row) => row.sequence > 0)
+        .toSorted((a, b) => a.sequence - b.sequence || a.dueAt - b.dueAt || a.id.localeCompare(b.id, "en"));
+    const segments = scheduled.map((row): TrackSegment => {
+        let fill = 0;
+        if (row.status === "paid") {
+            fill = 1;
+        } else if (row.status === "partial") {
+            fill = share(row.covered, row.owed);
+        }
+        return { fill, id: row.id, overdue: row.overdue, sequence: row.sequence };
+    });
+    const covered = segments.reduce((total, segment) => total + segment.fill, 0);
+    return { coverage: segments.length === 0 ? 0 : covered / segments.length, segments };
+}
+
+export interface ComingGroup {
+    key: "overdue" | "coming";
+    rows: readonly ComingRow[];
+}
+
+/** Overdue rows first, once each, then the selected month's open dates. Empty groups are left out. */
+export function comingGroups(rows: readonly ComingRow[], month: string, today: string): ComingGroup[] {
+    const overdue = rows.filter(({ row }) => row.day < today);
+    const coming = rows.filter(({ row }) => row.day >= today && row.day.slice(0, 7) === month);
+    return (
+        [
+            { key: "overdue" as const, rows: overdue },
+            { key: "coming" as const, rows: coming },
+        ] as const
+    ).filter((group) => group.rows.length > 0);
+}
+
 /** The last open day across every active plan, or null when nothing is left. */
 export function debtFree(rows: readonly ComingRow[]): string | null {
     return rows.reduce<string | null>(

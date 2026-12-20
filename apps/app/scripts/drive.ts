@@ -24,7 +24,7 @@ import {
     watchPage,
 } from "./chrome";
 import type { PageWatch, Tab } from "./chrome";
-import { fixtureImportScript, fixtureRows, retrying, seedLedger } from "./fixture-ledger";
+import { fixtureImportScript, fixtureRows, retrying, seedLedger, seedVesRate } from "./fixture-ledger";
 
 const APP_DIR = resolvePath(import.meta.dirname, "..");
 const BACKEND_DIR = resolvePath(APP_DIR, "../../packages/backend");
@@ -416,7 +416,10 @@ try {
     const { convexUrl, siteUrl } = await backend();
     const account = await signUp(siteUrl);
     console.log(`Signed up ${account.email}; seeding its ledger...`);
-    await seedLedger(new ConvexHttpClient(convexUrl, { auth: account.token }), fixtureRows({ features: true }));
+    const seeded = new ConvexHttpClient(convexUrl, { auth: account.token });
+    await seedLedger(seeded, fixtureRows({ features: true }));
+    // Only drive runs against the local deployment whose admin key the rate seed reads.
+    await seedVesRate(seeded);
     const origin = await startWeb(convexUrl, siteUrl);
     const { browserUrl } = await launchChrome(["--lang=en-US", "--accept-lang=en-US"]);
     const tab = await openTab(browserUrl);

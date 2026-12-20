@@ -13,7 +13,17 @@ import {
     transferRow,
 } from "@/lib/test-ledger";
 
-import { cadenceOf, freshTarget, installmentsSummary, monthTotals, owingAfter, planViews, visibleRows } from "./model";
+import {
+    cadenceOf,
+    comingGroups,
+    freshTarget,
+    installmentsSummary,
+    monthTotals,
+    owingAfter,
+    planTrack,
+    planViews,
+    visibleRows,
+} from "./model";
 import type { ComingRow, InstallmentView, PlanView } from "./model";
 
 const NOW = Date.parse("2026-11-10T15:00:00Z");
@@ -332,6 +342,70 @@ describe("month strip", () => {
         );
         // Summed first, 0.0012 rounds to 0.001; rounding each at three decimals would read 0.002.
         expect(totals[0]).toMatchObject({ total: 0.001 });
+    });
+});
+
+describe("payment track", () => {
+    const trackRow = (
+        id: string,
+        sequence: number,
+        amount: number,
+        status: InstallmentView["status"],
+        covered: number,
+        fee = 0
+    ): InstallmentView => ({
+        ...installmentView(id, "2026-12-01", amount, sequence, fee),
+        covered,
+        owed: amount + fee,
+        remaining: amount + fee - covered,
+        status,
+    });
+
+    it("maps each scheduled installment to one equal segment and leaves upfront out", () => {
+        const track = planTrack({
+            rows: [
+                trackRow("upfront", 0, 60, "paid", 60),
+                trackRow("one", 1, 30, "paid", 30),
+                trackRow("two", 2, 30, "unpaid", 0),
+                trackRow("three", 3, 30, "unpaid", 0),
+            ],
+        });
+        expect(track.segments.map((segment) => segment.sequence)).toEqual([1, 2, 3]);
+        expect(track.coverage).toBeCloseTo(1 / 3);
+    });
+
+    it("fills a partial segment by covered over owed including its fee, without adding a fee segment", () => {
+        const track = planTrack({ rows: [trackRow("one", 1, 100, "partial", 55, 10)] });
+        expect(track.segments).toHaveLength(1);
+        expect(track.segments[0]?.fill).toBeCloseTo(0.5);
+        expect(track.coverage).toBeCloseTo(0.5);
+    });
+});
+
+describe("coming groups", () => {
+    const coming = (day: string): ComingRow => ({
+        plan: planView(day),
+        row: installmentView(`i-${day}`, day, 100, 1),
+    });
+
+    it("carries overdue rows forward once and keeps only the selected month below them", () => {
+        const rows = [coming("2026-12-15"), coming("2026-12-20"), coming("2027-01-15")];
+        const december = comingGroups(rows, "2026-12", "2026-12-19");
+        expect(december.map((group) => [group.key, group.rows.map(({ row }) => row.day)])).toEqual([
+            ["overdue", ["2026-12-15"]],
+            ["coming", ["2026-12-20"]],
+        ]);
+        const january = comingGroups(rows, "2027-01", "2026-12-19");
+        expect(january.map((group) => [group.key, group.rows.map(({ row }) => row.day)])).toEqual([
+            ["overdue", ["2026-12-15"]],
+            ["coming", ["2027-01-15"]],
+        ]);
+    });
+
+    it("leaves out a group with no rows", () => {
+        const rows = [coming("2026-12-20")];
+        expect(comingGroups(rows, "2026-12", "2026-12-19").map((group) => group.key)).toEqual(["coming"]);
+        expect(comingGroups(rows, "2027-02", "2026-12-19")).toEqual([]);
     });
 });
 

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 // The synthetic ledger the benchmark and the feature driver seed: three USD accounts, twelve categories and
@@ -5,13 +7,33 @@ import { setTimeout as sleep } from "node:timers/promises";
 // for: as many monthly category limits as a free plan holds, and two entries that pin this month and the last.
 import type { PushRow } from "@outlayr/backend/confect/sync";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { utcDateString } from "@outlayr/money/dates";
 import { FREE_BUDGETS } from "@outlayr/money/free-limits";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import type { ConvexHttpClient } from "convex/browser";
+import { ConvexHttpClient } from "convex/browser";
+import { makeFunctionReference } from "convex/server";
 
 import type { ImportRecord } from "../src/components/dashboard/import/store";
 
+declare module "convex/browser" {
+    interface ConvexHttpClient {
+        setAdminAuth: (token: string) => void;
+    }
+}
+
 const DAY_MS = 86_400_000;
+const LOCAL_CONVEX_CONFIG = resolve(import.meta.dirname, "../../../packages/backend/.convex/local/default/config.json");
+const VES_PER_USD = 400;
+const upsertRates = makeFunctionReference<
+    "mutation",
+    {
+        date: string;
+        fetchedAt: number;
+        rates: { quote: string; rate: number; rateType: "official" }[];
+        source: "cotizave";
+    },
+    null
+>("exchangeRates:upsertRates");
 // Pushes of 200 rows hit the 1s mutation limit on a busy machine.
 const BATCH = 50;
 const TRIES = 5;
@@ -85,13 +107,23 @@ export async function retrying<Result>(work: () => Promise<Result>, retry: (erro
 // Convex stops a function at its time limit and rolls its writes back, which a loaded local backend hits now and then.
 const timedOut = (error: unknown) => error instanceof Error && error.message.includes("Function execution timed out");
 
+const fixtureToday = () => Math.floor(Date.now() / DAY_MS) * DAY_MS;
+
+function localAdminKey() {
+    const config: { adminKey?: unknown } = JSON.parse(readFileSync(LOCAL_CONVEX_CONFIG, "utf-8"));
+    if (typeof config.adminKey !== "string") {
+        throw new TypeError(`No adminKey in ${LOCAL_CONVEX_CONFIG}`);
+    }
+    return config.adminKey;
+}
+
 export function fixtureRows({ features = false }: { features?: boolean } = {}) {
-    const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+    const today = fixtureToday();
     const start = today - 1200 * DAY_MS;
     const appearance = { customColor: null, emoji: null, icon: null, imageColor: null, imageKey: null };
     const meta = { deletedAt: null, updatedAt: start };
     const rows: PushRow[] = [];
-    for (const [i, name] of ["Checking", "Cash", "Savings"].entries()) {
+    for (const [i, name] of ["Checking", "Visa Platinum", "Amex Gold"].entries()) {
         rows.push({
             ...meta,
             table: "accounts",
@@ -103,6 +135,7 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
                 initialBalance: 250,
                 initialBalanceDate: start,
                 initialBalanceUsd: 250,
+                kind: i === 0 ? "asset" : "liability",
                 name,
                 sortOrder: i,
             },
@@ -346,8 +379,283 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
                 );
             }
         }
+        // Installment sample ledger: six active plans, one paid off, and a VES account at 400 per dollar.
+        for (const [localId, name, currency] of [
+            ["a5", "Cashea", "USD"],
+            ["a6", "Mercantil", "VES"],
+        ] as const) {
+            rows.push({
+                ...meta,
+                table: "accounts",
+                localId,
+                fields: {
+                    ...appearance,
+                    currency,
+                    dateCreated: start,
+                    initialBalance: 0,
+                    initialBalanceDate: start,
+                    initialBalanceUsd: 0,
+                    kind: currency === "USD" ? "liability" : "asset",
+                    name,
+                    sortOrder: Number(localId.slice(1)),
+                },
+            });
+        }
+        for (const [localId, name, sortOrder] of [
+            ["c12", "Electronics", 12],
+            ["c13", "Books", 13],
+        ] as const) {
+            rows.push({
+                ...meta,
+                table: "categories",
+                localId,
+                fields: {
+                    color: "#456789",
+                    dateCreated: start,
+                    emoji: null,
+                    icon: null,
+                    income: false,
+                    name,
+                    parentId: null,
+                    sortOrder,
+                },
+            });
+        }
+        const todayDate = new Date(today);
+        const dayOfOffset = (offset: number) => {
+            const d = new Date(today + offset * DAY_MS);
+            return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12);
+        };
+        const monthDay = (offset: number, day: number) =>
+            Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth() + offset, day, 12);
+        const plan = (localId: string, accountId: string, transactionId: string, dateCreated: number) =>
+            rows.push({
+                ...meta,
+                table: "installmentPlans",
+                localId,
+                fields: { accountId, dateCreated, transactionId },
+            });
+        const installment = (localId: string, planId: string, sequence: number, amount: number, dueDate: number) =>
+            rows.push({
+                ...meta,
+                table: "installments",
+                localId,
+                fields: { amount, dueDate, planId, sequence },
+            });
+        const purchase = (
+            localId: string,
+            accountId: string,
+            categoryId: string,
+            date: number,
+            note: string,
+            amount: number,
+            currency: "USD" | "VES" = "USD"
+        ) =>
+            transaction(localId, 130, date, note, {
+                accountId,
+                amount,
+                amountUsd: currency === "VES" ? amount / 400 : amount,
+                categoryId,
+                currency,
+                exchangeRate: currency === "VES" ? 400 : null,
+                exchangeRateType: currency === "VES" ? "official" : null,
+                income: false,
+            });
+        const payment = (
+            localId: string,
+            planId: string,
+            toAccountId: string,
+            day: number,
+            usd: number,
+            original = usd,
+            currency: "USD" | "VES" = "USD"
+        ) => {
+            const d = new Date(day);
+            rows.push({
+                ...meta,
+                updatedAt: day,
+                table: "transfers",
+                localId,
+                fields: {
+                    date: day,
+                    dateCreated: day,
+                    day: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()),
+                    exchangeRate: currency === "VES" ? 400 : null,
+                    exchangeRateType: currency === "VES" ? "official" : null,
+                    fromAccountId: "a0",
+                    fromAmount: usd,
+                    fromAmountUsd: usd,
+                    fromCurrency: "USD",
+                    installmentPlanId: planId,
+                    month: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1),
+                    note: "",
+                    toAccountId,
+                    toAmount: original,
+                    toAmountUsd: usd,
+                    toCurrency: currency,
+                },
+            });
+        };
+        const schedule = (
+            planId: string,
+            accountId: string,
+            purchaseId: string,
+            name: string,
+            categoryId: string,
+            purchaseAt: number,
+            currency: "USD" | "VES",
+            rowsIn: readonly { amount: number; day: number; sequence: number }[]
+        ) => {
+            purchase(
+                purchaseId,
+                accountId,
+                categoryId,
+                purchaseAt,
+                name,
+                rowsIn.reduce((sum, r) => sum + r.amount, 0),
+                currency
+            );
+            plan(planId, accountId, purchaseId, purchaseAt);
+            for (const row of rowsIn) {
+                installment(`${planId}-${row.sequence}`, planId, row.sequence, row.amount, row.day);
+            }
+        };
+
+        schedule(
+            "macbook",
+            "a1",
+            "buy-macbook",
+            "MacBook Air",
+            "c12",
+            dayOfOffset(-113),
+            "USD",
+            [-3, -2, -1, 0, 1, 2].map((month, index) => ({
+                amount: 200,
+                day: monthDay(month, 15),
+                sequence: index + 1,
+            }))
+        );
+        for (const [index, month] of [-3, -2, -1].entries()) {
+            payment(`pay-macbook-${index + 1}`, "macbook", "a1", monthDay(month, 15), 200);
+        }
+        payment("pay-macbook-4", "macbook", "a1", dayOfOffset(-7), 80);
+
+        schedule(
+            "iphone",
+            "a2",
+            "buy-iphone",
+            "iPhone 16",
+            "c12",
+            dayOfOffset(-188),
+            "USD",
+            [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map((month, index) => ({
+                amount: 75,
+                day: monthDay(month, 20),
+                sequence: index + 1,
+            }))
+        );
+        for (const [index, month] of [-6, -5, -4, -3, -2, -1].entries()) {
+            payment(`pay-iphone-${index + 1}`, "iphone", "a2", monthDay(month, 20), 75);
+        }
+
+        schedule(
+            "design-books",
+            "a1",
+            "buy-books",
+            "Design books",
+            "c13",
+            dayOfOffset(-12),
+            "USD",
+            [-5, 2, 9, 16].map((offset, index) => ({
+                amount: 15,
+                day: dayOfOffset(offset),
+                sequence: index + 1,
+            }))
+        );
+        payment("pay-books-1", "design-books", "a1", dayOfOffset(-5), 15);
+
+        schedule(
+            "dining-table",
+            "a6",
+            "buy-table",
+            "Dining table",
+            "c12",
+            dayOfOffset(-102),
+            "VES",
+            [-3, -2, -1, 0, 1, 2].map((month, index) => ({
+                amount: 16_000,
+                day: monthDay(month, 22),
+                sequence: index + 1,
+            }))
+        );
+        for (const [index, month] of [-3, -2, -1].entries()) {
+            payment(`pay-table-${index + 1}`, "dining-table", "a6", monthDay(month, 22), 40, 16_000, "VES");
+        }
+
+        schedule("headphones", "a5", "buy-headphones", "Headphones", "c12", dayOfOffset(-24), "USD", [
+            { amount: 60, day: dayOfOffset(-24), sequence: 0 },
+            { amount: 30, day: dayOfOffset(-10), sequence: 1 },
+            { amount: 30, day: dayOfOffset(4), sequence: 2 },
+            { amount: 30, day: dayOfOffset(18), sequence: 3 },
+        ]);
+        payment("pay-headphones-0", "headphones", "a5", dayOfOffset(-24), 60);
+        payment("pay-headphones-1", "headphones", "a5", dayOfOffset(-10), 30);
+
+        schedule(
+            "flights",
+            "a2",
+            "buy-flights",
+            "Flights to Bogotá",
+            "c12",
+            dayOfOffset(-99),
+            "USD",
+            [-3, -2, -1, 0].map((month, index) => ({
+                amount: 65,
+                day: monthDay(month, 27),
+                sequence: index + 1,
+            }))
+        );
+        for (const [index, month] of [-3, -2, -1].entries()) {
+            payment(`pay-flights-${index + 1}`, "flights", "a2", monthDay(month, 27), 65);
+        }
+
+        schedule(
+            "studio-monitor",
+            "a1",
+            "buy-monitor",
+            "Studio monitor",
+            "c12",
+            dayOfOffset(-84),
+            "USD",
+            [-2, -1, 0].map((month, index) => ({
+                amount: 100,
+                day: monthDay(month, 8),
+                sequence: index + 1,
+            }))
+        );
+        for (const [index, month] of [-2, -1, 0].entries()) {
+            payment(`pay-monitor-${index + 1}`, "studio-monitor", "a1", monthDay(month, 8), 100);
+        }
     }
     return rows;
+}
+
+// The rate table is global and only writable through the internal upsert, so the local fixture uses the
+// local deployment's admin key.
+export async function seedVesRate(client: ConvexHttpClient) {
+    const admin = new ConvexHttpClient(client.url);
+    admin.setAdminAuth(localAdminKey());
+    const today = fixtureToday();
+    await retrying(
+        () =>
+            admin.mutation(upsertRates, {
+                date: utcDateString(today),
+                fetchedAt: Date.now(),
+                rates: [{ quote: "VES", rate: VES_PER_USD, rateType: "official" }],
+                source: "cotizave",
+            }),
+        timedOut
+    );
 }
 
 /** Pushes the rows into the signed-in account's empty ledger. */

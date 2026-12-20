@@ -54,6 +54,12 @@ export const features = {
             { see: "Open in Transactions" },
         ],
     },
+    installments: {
+        link: "/installments",
+        proves: "Installments opens on the Plans list with a payment track per plan, a plan opens its schedule beside the list in the Sheet, and the full plan page keeps the same figures.",
+        says: ["installments", "my purchases in installments", "what payments are due"],
+        steps: [{ see: "MacBook Air" }, { press: 'text="MacBook Air"' }, { see: "Open plan" }],
+    },
     goals: {
         link: "/goals",
         proves: "Goals lists each goal against its account balance, and a row opens its finish date and history beside the list.",
