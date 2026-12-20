@@ -54,9 +54,7 @@ export function withAccountDestination(
         },
         snapshot,
         unresolvedAccounts:
-            currency === null && target.kind !== "skip"
-                ? draft.unresolvedAccounts
-                : draft.unresolvedAccounts.filter((other) => other !== uid),
+            currency === null ? draft.unresolvedAccounts : draft.unresolvedAccounts.filter((other) => other !== uid),
     };
 }
 
@@ -123,12 +121,19 @@ export function spentThisMonth(draft: Draft, today: string) {
     return spent;
 }
 
+export function destinationGaps(draft: Draft) {
+    return writtenBalanceGaps(draft.snapshot, draft.analysis, draft.choices, draft.ledger).map((gap) => ({
+        ...gap,
+        destination: resolveTarget(gap.accountUid, draft.choices.accounts),
+    }));
+}
+
 /** Accounts the import will compare against a stated source balance, and the gaps it would adjust. */
 export function balanceCheck(draft: Draft) {
     const plan = planOf(draft);
     const compared = plan.accounts.filter((account) => account.expectedBalance !== null);
-    const gaps = writtenBalanceGaps(draft.snapshot, draft.analysis, draft.choices, draft.ledger);
-    const gapUids = new Set(gaps.map((gap) => gap.accountUid));
+    const gaps = destinationGaps(draft);
+    const gapUids = new Set(gaps.map((gap) => gap.destination));
     const matching = compared.filter((account) => !gapUids.has(account.key));
     return { compared, gaps, matching, matchCount: matching.length };
 }

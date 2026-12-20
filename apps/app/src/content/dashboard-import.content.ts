@@ -1545,19 +1545,6 @@ const dashboardImport = {
                 ja: "列を対応づける",
                 ko: "열 연결",
             }),
-            unknownDate: t({
-                en: "unknown",
-                de: "unbekannt",
-                es: "desconocida",
-                "es-ES": "desconocida",
-                fr: "inconnue",
-                pt: "desconhecida",
-                "pt-PT": "desconhecida",
-                it: "sconosciuta",
-                nl: "onbekend",
-                ja: "不明",
-                ko: "알 수 없음",
-            }),
             unreadableNotice: insert(
                 t({
                     en: "{{column}} isn't a date. Choose another column.",

@@ -44,7 +44,13 @@ function NoticeList({
             {gap && balance.gaps.length === 1 ? (
                 <Notice
                     action={
-                        <Button onClick={() => onOpen("balances")} size="sm" type="button" variant="ghost">
+                        <Button
+                            data-edit="balance-notice"
+                            onClick={() => onOpen("balances")}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                        >
                             {overview.balances}
                         </Button>
                     }
@@ -58,7 +64,13 @@ function NoticeList({
             {balance.gaps.length > 1 ? (
                 <Notice
                     action={
-                        <Button onClick={() => onOpen("balances")} size="sm" type="button" variant="ghost">
+                        <Button
+                            data-edit="balance-notice"
+                            onClick={() => onOpen("balances")}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                        >
                             {overview.balances}
                         </Button>
                     }
@@ -69,7 +81,13 @@ function NoticeList({
             {unresolved > 0 ? (
                 <Notice
                     action={
-                        <Button onClick={() => onOpen("accounts")} size="sm" type="button" variant="ghost">
+                        <Button
+                            data-edit="account-notice"
+                            onClick={() => onOpen("accounts")}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                        >
                             {accountsCopy.title}
                         </Button>
                     }

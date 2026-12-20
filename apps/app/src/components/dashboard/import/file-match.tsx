@@ -1,4 +1,4 @@
-import { parseCsvAmount, parseCsvDate } from "@outlayr/money/csv-read";
+import { parseCsvAmount } from "@outlayr/money/csv-read";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -10,8 +10,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { columnValues, decimalOf, FIELDS, ledgerInstant, missingNeeds, retargeted } from "@/lib/import-file";
+import { decimalOf, FIELDS, readRows, missingNeeds, retargeted } from "@/lib/import-file";
 import type { CsvFile, DateRead, Target } from "@/lib/import-file";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { transferAccounts } from "@/lib/transfer-create";
@@ -20,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { changeIntoAccount } from "./draft";
 import type { Draft, DraftStore } from "./draft";
 import { datesOf, knownFormat } from "./file-flow";
-import { AccountPick, DraftMeta, draftName, NONE, useEntryDay } from "./file-parts";
+import { AccountPick, DraftMeta, draftName, NONE } from "./file-parts";
 import { FileShell, fileSteps, railSteps, StepFooter, StepTitle, useFileStepLabels } from "./file-shell";
 import { SOURCE_ICON } from "./parts";
 
@@ -60,50 +59,6 @@ function signedTone(value: number) {
     return "";
 }
 
-function dayRange(first: string, last: string) {
-    if (first === last) {
-        return first;
-    }
-    const [firstHead] = first.split(" ");
-    const parts = last.split(" ");
-    if (firstHead !== undefined && firstHead === parts[0] && parts.length > 1) {
-        return `${first} to ${parts.slice(1).join(" ")}`;
-    }
-    return `${first} to ${last}`;
-}
-
-function exampleRange({
-    dateColumn,
-    date,
-    file,
-    format,
-    ledger,
-}: {
-    dateColumn: number;
-    date: ReturnType<typeof useDateFormat>;
-    file: CsvFile;
-    format: string;
-    ledger: Ledger;
-}) {
-    const values = columnValues(file, dateColumn, file.rows.length)
-        .map((value) => value.trim())
-        .filter((value) => value !== "");
-    const days = values
-        .map((value) => {
-            const parsed = parseCsvDate(value, format);
-            if (parsed === null) {
-                return null;
-            }
-            const at = ledgerInstant(parsed, ledger.offsetAt);
-            return isoDay(at, ledger.offsetAt(at));
-        })
-        .filter((value): value is string => value !== null)
-        .toSorted();
-    const [first] = days;
-    const last = days.at(-1);
-    return first === undefined || last === undefined ? null : dayRange(date.day(first), date.day(last));
-}
-
 function FieldSelect({
     items,
     label,
@@ -127,7 +82,7 @@ function FieldSelect({
             }}
             value={value}
         >
-            <SelectTrigger aria-label={label} className="w-full max-sm:h-11!">
+            <SelectTrigger data-edit={label} aria-label={label} className="w-full max-sm:h-11!">
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent className="w-(--anchor-width) max-w-[min(22rem,var(--available-width))]">
@@ -182,7 +137,6 @@ function MatchAccount({
         <AccountPick
             extra={[{ label: match.none.value, value: NONE }]}
             onPick={(value) => onPick(value === NONE ? null : value)}
-            plain
             placeholder={match.intoAccount.value}
             value={intoAccount ?? NONE}
         />
@@ -205,7 +159,7 @@ export function MatchStep({
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const date = useDateFormat();
-    const day = useEntryDay();
+
     const stepLabels = useFileStepLabels();
     const fieldOptions = useFieldOptions();
     const file: CsvFile = { header: draft.header, rows: draft.rows, width: draft.header.length };
@@ -218,7 +172,7 @@ export function MatchStep({
         ambiguous !== null && (draft.dateFormat === ambiguous.monthFirst || draft.dateFormat === ambiguous.dayFirst)
             ? draft.dateFormat
             : null;
-    const previewFormat = ambiguous ? (chosen ?? null) : draft.dateFormat;
+
     const needs = missingNeeds(draft.targets);
     const accounts = transferAccounts(ledger.books);
     const accountColumn = draft.targets.indexOf("account");
@@ -265,19 +219,6 @@ export function MatchStep({
         file,
         draft.targets.flatMap((target, column) => (AMOUNT_FIELDS.includes(target) ? [column] : []))
     );
-    const dateText = (raw: string) => {
-        if (unreadable) {
-            return match.unknownDate;
-        }
-        if (previewFormat === null) {
-            return raw;
-        }
-        const parsed = parseCsvDate(raw, previewFormat);
-        if (parsed === null) {
-            return raw;
-        }
-        return day(ledgerInstant(parsed, ledger.offsetAt));
-    };
     const amountText = (raw: string, target: Target, currency: string) => {
         const value = parseCsvAmount(raw, decimal);
         if (value === null) {
@@ -296,24 +237,18 @@ export function MatchStep({
         if (!needs.length && !unreadable && ambiguous === null) {
             return null;
         }
-        let dayFirstExample: string | null = null;
-        let monthFirstExample: string | null = null;
-        if (ambiguous !== null && dateColumn !== -1) {
-            dayFirstExample = exampleRange({
-                date,
-                dateColumn,
-                file,
-                format: ambiguous.dayFirst,
-                ledger,
-            });
-            monthFirstExample = exampleRange({
-                date,
-                dateColumn,
-                file,
-                format: ambiguous.monthFirst,
-                ledger,
-            });
-        }
+        const exampleRange = (dateFormat: string) => {
+            const { rows } = readRows(file, draft.targets, { dateFormat, offsetAt: ledger.offsetAt });
+            const days = rows.map(({ at }) => isoDay(at, ledger.offsetAt(at))).toSorted();
+            const [first] = days;
+            const last = days.at(-1);
+            if (!first || !last) {
+                return null;
+            }
+            return first === last ? date.day(first) : flow.dateRange({ first: date.day(first), last: date.day(last) });
+        };
+        const dayFirstExample = ambiguous && exampleRange(ambiguous.dayFirst);
+        const monthFirstExample = ambiguous && exampleRange(ambiguous.monthFirst);
         return (
             <div className="mb-4 flex min-w-0 flex-col gap-3">
                 {unreadable && dateColumn !== -1 ? (
@@ -339,7 +274,11 @@ export function MatchStep({
                             value={chosen === null ? [] : [chosen]}
                             variant="segmented"
                         >
-                            <ToggleGroupItem className="text-app-label h-full flex-1" value={ambiguous.dayFirst}>
+                            <ToggleGroupItem
+                                data-edit={ambiguous.dayFirst}
+                                className="text-app-label h-full flex-1"
+                                value={ambiguous.dayFirst}
+                            >
                                 <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2">
                                     <span>{match.dayFirst}</span>
                                     {dayFirstExample === null ? null : (
@@ -349,7 +288,11 @@ export function MatchStep({
                                     )}
                                 </span>
                             </ToggleGroupItem>
-                            <ToggleGroupItem className="text-app-label h-full flex-1" value={ambiguous.monthFirst}>
+                            <ToggleGroupItem
+                                data-edit={ambiguous.monthFirst}
+                                className="text-app-label h-full flex-1"
+                                value={ambiguous.monthFirst}
+                            >
                                 <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-2">
                                     <span>{match.monthFirst}</span>
                                     {monthFirstExample === null ? null : (
@@ -388,7 +331,7 @@ export function MatchStep({
                     label: match.requiredFields,
                     value: match.requiredCount({ count: String(required) }),
                 },
-                { label: match.dateOrder, value: orderLabel },
+                { label: match.dateOrder, value: <span className="font-sans">{orderLabel}</span> },
             ]}
             file={{
                 mark: <Glyph className="text-app-ink" icon={SOURCE_ICON[draft.source]} size={26} />,
@@ -453,7 +396,6 @@ export function MatchStep({
                                         let tone = "";
                                         let figure = false;
                                         if (target === "date" && column === dateColumn) {
-                                            content = dateText(raw);
                                             figure = true;
                                         } else if (AMOUNT_FIELDS.includes(target)) {
                                             const currency =

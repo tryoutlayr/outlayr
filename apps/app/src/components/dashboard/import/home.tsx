@@ -226,6 +226,7 @@ function ResumeNotice({ draft }: { draft: { id: string; name: string; source: "c
                 </span>
             </div>
             <Button
+                className="max-sm:min-h-11"
                 onClick={() =>
                     navigate({
                         search: { kind: draft.source === "pdf" ? "pdf" : "csv" },

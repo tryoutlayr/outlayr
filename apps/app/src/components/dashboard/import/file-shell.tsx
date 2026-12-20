@@ -1,8 +1,7 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
-import { useOnMount } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { createContext, useContext, useRef } from "react";
+import { createContext, useContext } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -62,6 +61,7 @@ export function FileShell({
     actions,
     backDisabled,
     balance,
+    busy = false,
     cancelDisabled,
     children,
     details,
@@ -78,6 +78,7 @@ export function FileShell({
     actions?: ReactNode;
     backDisabled?: boolean;
     balance?: RailProps["balance"];
+    busy?: boolean;
     cancelDisabled?: boolean;
     children: ReactNode;
     details?: RailProps["details"];
@@ -94,11 +95,6 @@ export function FileShell({
     const copy = useIntlayer("dashboard-import");
     const fromData = useContext(ImportOriginContext);
     const direction = useContext(FileStepDirectionContext);
-    const heading = useRef<HTMLHeadingElement | null>(null);
-    useOnMount(() => {
-        heading.current?.closest<HTMLElement>('[data-scroll-restoration-id="dashboard-content"]')?.scrollTo(0, 0);
-        heading.current?.focus({ preventScroll: true });
-    });
     let trailing: ReactNode = null;
     if (actions) {
         trailing = (
@@ -122,7 +118,7 @@ export function FileShell({
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
             <div>
-                {fromData ? (
+                {fromData && !busy ? (
                     <div className="border-app-rule flex min-h-12 min-w-0 items-center gap-2 border-b">
                         <Link
                             className="text-app-body text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 items-center gap-1.5 outline-none focus-visible:ring-2"
@@ -148,8 +144,7 @@ export function FileShell({
                         </Button>
                     ) : null}
                     <h1
-                        className="text-app-heading min-w-0 leading-6 font-semibold tracking-[-0.02em] wrap-anywhere outline-none"
-                        ref={heading}
+                        className="min-w-0 text-[18px] leading-6 font-semibold tracking-[-0.02em] wrap-anywhere outline-none"
                         tabIndex={-1}
                     >
                         <span className="hidden @min-[56rem]:inline">{copy.title}</span>
@@ -182,7 +177,11 @@ export function FileShell({
 
 export function StepTitle({ children }: { children: ReactNode }) {
     return (
-        <h2 className="text-app-heading text-app-ink mb-4 hidden leading-6 font-semibold tracking-[-0.02em] wrap-anywhere @min-[56rem]:block">
+        <h2
+            data-step-title
+            tabIndex={-1}
+            className="text-app-ink mb-4 hidden text-[17px] leading-6 font-semibold tracking-[-0.02em] wrap-anywhere outline-none @min-[56rem]:block"
+        >
             {children}
         </h2>
     );

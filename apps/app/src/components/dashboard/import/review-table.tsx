@@ -153,7 +153,7 @@ export function ReviewTable({
                                     bulk={bulk}
                                     columnsCount={columnsCount}
                                     day={day(row.at)}
-                                    disabled={disabled}
+                                    disabled={disabled || row.skippedAccount}
                                     focused={isLit(row)}
                                     hasAccountColumn={hasAccountColumn}
                                     index={index}
@@ -200,7 +200,7 @@ export function ReviewTable({
                                 {bulk ? (
                                     <BulkCheck
                                         checked={chosen}
-                                        disabled={disabled}
+                                        disabled={disabled || row.skippedAccount}
                                         duplicate={duplicate}
                                         name={row.name}
                                         onSelect={(checked) => onSelect(row, checked)}
@@ -208,7 +208,7 @@ export function ReviewTable({
                                 ) : (
                                     <InclusionCheck
                                         checked={ticked}
-                                        disabled={disabled}
+                                        disabled={disabled || row.skippedAccount}
                                         duplicate={duplicate}
                                         name={row.name}
                                         onTick={(checked) => onTick(row, checked)}
@@ -232,7 +232,7 @@ export function ReviewTable({
                                 <div className="mt-1 flex min-w-0 items-center gap-2">
                                     <ReviewCategoryPick
                                         choice={row.category}
-                                        disabled={disabled || (duplicate && !ticked)}
+                                        disabled={disabled || row.skippedAccount || (duplicate && !ticked)}
                                         income={row.income}
                                         newName={row.fileCategory === null ? null : tidyLabel(row.fileCategory)}
                                         onOpenChange={(open) => onFocus(open ? row.index : null)}
@@ -244,6 +244,9 @@ export function ReviewTable({
                                         {day(row.at)}
                                     </span>
                                 </div>
+                                {bulk ? (
+                                    <span className="text-muted-foreground text-app-label block">{statusOf(row)}</span>
+                                ) : null}
                                 {hasAccountColumn ? (
                                     <span className="text-muted-foreground text-app-label mt-1 block wrap-anywhere">
                                         {accountLabel(row)}
@@ -258,7 +261,7 @@ export function ReviewTable({
                                         </span>
                                         <Button
                                             className="text-app-ink self-start max-sm:min-h-11"
-                                            disabled={disabled}
+                                            disabled={disabled || row.skippedAccount}
                                             onClick={() =>
                                                 duplicateChosen ? onSkipDuplicate(row) : onImportAnyway(row)
                                             }

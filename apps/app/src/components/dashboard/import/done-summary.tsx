@@ -141,7 +141,9 @@ export function DoneFigures({
                             value={written}
                         />
                     </span>
-                    <span className="text-muted-foreground text-app-caption mt-1 block">{duplicateNote}</span>
+                    <span className="text-muted-foreground text-app-caption dash-figure mt-1 block">
+                        {duplicateNote}
+                    </span>
                 </div>
                 <div className="border-app-rule min-w-0 border-l px-5 py-4">
                     <span className="text-app-label text-app-ink block">{copy.flow.received}</span>
@@ -405,19 +407,21 @@ function LatestEntries({ currency, entries }: { currency: string; entries: reado
                     className={cn(
                         ROW_WRAP,
                         IMPORT_ROW,
-                        "border-app-rule flex min-h-[68px] items-center gap-4 border-b py-3 last:border-b-0"
+                        "border-app-rule flex min-h-14 items-center gap-3 border-b px-3 py-2 last:border-b-0 max-sm:px-0.5"
                     )}
                     key={entry.localId}
                     style={importRowStyle(index)}
                 >
-                    <span className="dash-figure text-muted-foreground text-app-label w-14 flex-none whitespace-nowrap">
+                    <span className="dash-figure text-muted-foreground text-app-label flex-none whitespace-nowrap">
                         {day(entry.date)}
                     </span>
                     <span className="min-w-0 flex-1">
                         <b className="text-app-body text-app-ink block font-medium wrap-anywhere">{entry.note}</b>
-                        <small className="text-muted-foreground text-app-caption block">
-                            <CategoryLabel id={entry.categoryId} />
-                        </small>
+                        {entry.categoryId === null ? null : (
+                            <small className="text-muted-foreground text-app-caption block">
+                                <CategoryLabel id={entry.categoryId} />
+                            </small>
+                        )}
                     </span>
                     <span
                         className={cn(

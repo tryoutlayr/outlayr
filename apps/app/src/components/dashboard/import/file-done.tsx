@@ -310,11 +310,12 @@ export function ImportingStep({
               }
             : undefined;
     const shown = model.rows.slice(0, 16);
-    const selectable = shown.filter((row) => row.duplicate === null);
+    const selectable = shown.filter((row) => !row.skippedAccount && row.duplicate === null);
     const lockedAccountLabel = (row: ModelRow) => row.fileAccount ?? account?.name ?? copy.match.none.value;
     return (
         <FileShell
             balance={balance}
+            busy
             facts={facts}
             file={{
                 mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
@@ -328,7 +329,9 @@ export function ImportingStep({
         >
             <section className="min-w-0 flex-1">
                 <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
-                    <h2 className="text-app-heading leading-6 font-semibold">{copy.steps.review}</h2>
+                    <h2 data-step-title tabIndex={-1} className="text-[17px] leading-6 font-semibold outline-none">
+                        {copy.steps.review}
+                    </h2>
                     <span className="text-app-label flex items-center gap-2">
                         <span className="text-muted-foreground">{copy.columns.into}</span>
                         <span>{account?.name ?? ""}</span>
@@ -1000,6 +1003,7 @@ function DoneLoaded({
                     </Button>
                 </>
             }
+            busy={saving}
             details={undoBlock}
             facts={railFacts}
             file={{
@@ -1019,7 +1023,9 @@ function DoneLoaded({
             <section className="min-w-0 flex-1">
                 <div className={undone ? "app-rise-in" : undefined} key={undone ? "undone" : "done"}>
                     <h2
-                        className={`text-app-heading hidden pb-3 leading-6 font-semibold @min-[56rem]:block ${undone ? "border-app-rule mb-4 border-b" : "mb-4"}`}
+                        data-step-title
+                        tabIndex={-1}
+                        className={`hidden pb-3 text-[17px] leading-6 font-semibold outline-none @min-[56rem]:block ${undone ? "border-app-rule mb-4 border-b" : "mb-4"}`}
                     >
                         {heading}
                     </h2>

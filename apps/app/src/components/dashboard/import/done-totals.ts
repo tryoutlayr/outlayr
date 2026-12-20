@@ -27,6 +27,7 @@ export interface CurrencyTotals {
 }
 
 interface ProjectionRow {
+    at: number;
     amount: number;
     currency: string | null;
     income: boolean;
@@ -45,12 +46,14 @@ export interface BalanceProjection {
 export function projectBalance(
     balance: number,
     currency: string,
-    rows: readonly ProjectionRow[]
+    rows: readonly ProjectionRow[],
+    now: number
 ): BalanceProjection | null {
-    if (!balanceCheckable(rows, currency)) {
+    const eligible = rows.filter((row) => row.at <= now);
+    if (!balanceCheckable(eligible, currency)) {
         return null;
     }
-    const net = rows.reduce((sum, row) => sum + (row.income ? row.amount : -row.amount), 0);
+    const net = eligible.reduce((sum, row) => sum + (row.income ? row.amount : -row.amount), 0);
     return { after: balance + net, before: balance, net };
 }
 

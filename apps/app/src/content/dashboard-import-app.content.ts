@@ -137,14 +137,6 @@ const dashboardImportApp = {
                 ja: "記録",
                 ko: "기록",
             }),
-            rowsInBackup: text(
-                "Rows in backup",
-                "Zeilen in der Sicherung",
-                "Filas en la copia",
-                "Lignes dans la sauvegarde",
-                "Linhas na cópia",
-                { it: "Righe nel backup", nl: "Rijen in de back-up", ja: "バックアップ内の行", ko: "백업 행" }
-            ),
             accounts: text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
                 it: "Conti",
                 nl: "Rekeningen",

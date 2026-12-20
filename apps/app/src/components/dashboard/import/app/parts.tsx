@@ -74,7 +74,10 @@ function AppBar({ actions, backDisabled = false, onBack, phoneTitle, title }: Ap
                 >
                     <Glyph icon={ArrowLeft01Icon} size={17} />
                 </Button>
-                <h1 className="text-app-heading min-w-0 leading-6 font-semibold tracking-[-0.02em] wrap-anywhere">
+                <h1
+                    tabIndex={-1}
+                    className="min-w-0 text-[18px] leading-6 font-semibold tracking-[-0.02em] wrap-anywhere outline-none"
+                >
                     {phoneTitle === undefined ? (
                         title
                     ) : (
@@ -112,8 +115,11 @@ export function AppScreen({ bar, children, rail }: { bar: AppBarProps; children:
 export function ScreenTitle({ children, className = "" }: { children: ReactNode; className?: string }) {
     return (
         <h2
+            data-step-title
+            tabIndex={-1}
             className={cn(
-                "text-app-heading mt-3 mb-6 leading-6 font-semibold tracking-[-0.025em] wrap-anywhere",
+                "outline-none",
+                "mt-3 mb-6 text-[17px] leading-6 font-semibold tracking-[-0.025em] wrap-anywhere",
                 className
             )}
         >
@@ -185,6 +191,7 @@ export function LineRow({
                     base,
                     "hover:bg-app-hover focus-visible:ring-app-tint/30 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
                 )}
+                data-edit={String(title)}
                 onClick={onClick}
                 type="button"
             >
@@ -398,8 +405,8 @@ export function DraftRail({
     const list: RailFact[] = facts
         ? [
               {
-                  label: analysis.unreadRowCount > 0 ? rail.rowsInBackup : rail.entries,
-                  value: (analysis.unreadRowCount > 0 ? sourceCount : analysis.entryCount).toLocaleString(),
+                  label: rail.entries,
+                  value: sourceCount.toLocaleString(),
               },
               { label: rail.accounts, value: analysis.accounts.length.toLocaleString() },
               { label: rail.categories, value: analysis.categories.length.toLocaleString() },

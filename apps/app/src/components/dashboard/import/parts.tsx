@@ -1,8 +1,8 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import Csv01Icon from "@hugeicons/core-free-icons/Csv01Icon";
 import DatabaseBackupIcon from "@hugeicons/core-free-icons/DatabaseBackupIcon";
 import Download04Icon from "@hugeicons/core-free-icons/Download04Icon";
 import File01Icon from "@hugeicons/core-free-icons/File01Icon";
-import Note01Icon from "@hugeicons/core-free-icons/Note01Icon";
 import Notion01Icon from "@hugeicons/core-free-icons/Notion01Icon";
 import PackageIcon from "@hugeicons/core-free-icons/PackageIcon";
 import Pdf01Icon from "@hugeicons/core-free-icons/Pdf01Icon";
@@ -61,9 +61,7 @@ export function ImportBar({
             ) : null}
             <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 {back}
-                <h1 className="text-app-heading min-w-0 leading-6 font-semibold wrap-anywhere">
-                    {title ?? copy.title}
-                </h1>
+                <h1 className="min-w-0 text-[18px] leading-6 font-semibold wrap-anywhere">{title ?? copy.title}</h1>
                 {tabs}
                 {children ? (
                     <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2 [&_button]:max-w-full [&_button]:whitespace-normal">
@@ -82,7 +80,7 @@ export function ImportPage({ children }: { children: ReactNode }) {
 
 export const SOURCE_ICON: Record<ImportSource, IconSvgElement> = {
     bluecoins: DatabaseBackupIcon,
-    csv: Note01Icon,
+    csv: Csv01Icon,
     moneyManager: Wallet01Icon,
     moneyPro: Pdf01Icon,
     notion: Notion01Icon,

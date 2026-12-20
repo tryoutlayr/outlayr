@@ -163,6 +163,7 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
                     value: currency,
                 };
             });
+            const resolved = !draft.unresolvedAccounts.includes(view.uid);
             const otherOptions: PickOption[] = [
                 { label: copy.asCard, short: copy.newCardShort, value: "liability" },
                 { label: copy.skip, value: "skip" },
@@ -171,7 +172,8 @@ export function Accounts({ draft, onAccountDestination, onBack, onChoices }: Pro
             actions.skip = () => onAccountDestination(view.uid, null, { kind: "skip" });
             const groups: PickGroup[] = [
                 { label: "", options: [...ledgerOptions, ...currencyOptions] },
-                { label: copy.other.value, options: otherOptions },
+                // Left out, an account's entries still come in, so they need its currency first.
+                ...(resolved ? [{ label: copy.other.value, options: otherOptions }] : []),
             ];
             return {
                 actions,

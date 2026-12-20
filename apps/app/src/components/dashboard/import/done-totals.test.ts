@@ -46,29 +46,38 @@ describe("totalsByCurrency", () => {
 });
 
 describe("projectBalance", () => {
+    const project = (selection: Parameters<typeof projectBalance>[2]) => projectBalance(1453.58, "USD", selection, 1);
+    it("includes rows through ledger now but leaves future spending out of the held balance", () => {
+        expect(
+            project([
+                { at: 1, amount: 20, currency: "USD", income: true },
+                { at: 2, amount: 10, currency: "USD", income: false },
+            ])?.net
+        ).toBe(20);
+    });
     const included = [
-        { amount: 450, currency: "USD", income: true },
-        { amount: 48.2, currency: "USD", income: false },
-        { amount: 17.8, currency: "USD", income: false },
-        { amount: 30, currency: "USD", income: false },
-        { amount: 4.5, currency: "USD", income: false },
-        { amount: 22.5, currency: "USD", income: false },
-        { amount: 27, currency: "USD", income: false },
+        { at: 1, amount: 450, currency: "USD", income: true },
+        { at: 1, amount: 48.2, currency: "USD", income: false },
+        { at: 1, amount: 17.8, currency: "USD", income: false },
+        { at: 1, amount: 30, currency: "USD", income: false },
+        { at: 1, amount: 4.5, currency: "USD", income: false },
+        { at: 1, amount: 22.5, currency: "USD", income: false },
+        { at: 1, amount: 27, currency: "USD", income: false },
     ];
 
     it("adds only the rows handed in, so a skipped row stays out", () => {
-        expect(projectBalance(1453.58, "USD", included)).toEqual({
+        expect(project(included)).toEqual({
             after: 1753.58,
             before: 1453.58,
             net: 300,
         });
         const withoutSkipped = included.filter((row) => row.amount !== 27);
-        expect(projectBalance(1453.58, "USD", withoutSkipped)?.after).toBe(1780.58);
+        expect(project(withoutSkipped)?.after).toBe(1780.58);
     });
 
     it("counts a duplicate the user imported anyway", () => {
-        const forced = [...included, { amount: 42, currency: "USD", income: false }];
-        expect(projectBalance(1453.58, "USD", forced)).toEqual({
+        const forced = [...included, { at: 1, amount: 42, currency: "USD", income: false }];
+        expect(project(forced)).toEqual({
             after: 1711.58,
             before: 1453.58,
             net: 258,
@@ -76,14 +85,12 @@ describe("projectBalance", () => {
     });
 
     it("leaves the balance unchanged when every row is excluded", () => {
-        expect(projectBalance(1453.58, "USD", [])).toEqual({ after: 1453.58, before: 1453.58, net: 0 });
+        expect(project([])).toEqual({ after: 1453.58, before: 1453.58, net: 0 });
     });
 
     it("refuses to add a row in another currency to the account's balance", () => {
-        expect(
-            projectBalance(1453.58, "USD", [...included, { amount: 100, currency: "VES", income: false }])
-        ).toBeNull();
-        expect(projectBalance(1453.58, "USD", [{ amount: 100, currency: null, income: false }])?.after).toBe(1353.58);
+        expect(project([...included, { at: 1, amount: 100, currency: "VES", income: false }])).toBeNull();
+        expect(project([{ at: 1, amount: 100, currency: null, income: false }])?.after).toBe(1353.58);
     });
 });
 

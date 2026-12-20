@@ -21,7 +21,6 @@ import { cn } from "@/lib/utils";
 import { useRowsEnter } from "../use-rows-enter";
 import { ImportConfirm } from "./dialogs";
 import { totalsByCurrency } from "./done-totals";
-import { CategoryShown } from "./file-parts";
 import { SourceTile } from "./parts";
 import { IMPORT_ROW, importRowStyle } from "./row-motion";
 import { undoable } from "./store";
@@ -283,7 +282,7 @@ const READ_BY: Record<ImportSource, "readByAi" | "readByDevice" | "readByNotion"
 
 function DetailRow({ children, label, mono = false }: { children: ReactNode; label: ReactNode; mono?: boolean }) {
     return (
-        <div className="text-app-label border-app-rule flex min-h-11 items-center gap-3 border-b py-2 last:border-0">
+        <div className="text-app-label border-app-rule flex min-h-9 items-center gap-3 border-b py-1.5 last:border-0 max-sm:min-h-11">
             <span className="text-muted-foreground min-w-0 flex-1">{label}</span>
             <span
                 className={cn(
@@ -407,19 +406,16 @@ export function HistoryDetail({
                             >
                                 {entries.map((row, index) => (
                                     <li
-                                        className={cn(ROW_WRAP, IMPORT_ROW, "flex min-w-0 items-baseline gap-2 py-2.5")}
+                                        className={cn(
+                                            ROW_WRAP,
+                                            IMPORT_ROW,
+                                            "flex min-h-9 min-w-0 items-center gap-2 py-1.5"
+                                        )}
                                         key={row.localId}
                                         style={importRowStyle(index)}
                                     >
-                                        <span className="min-w-0 flex-1">
-                                            <b className="text-app-body text-app-ink block font-medium wrap-break-word">
-                                                {row.note || "–"}
-                                            </b>
-                                            <small className="text-app-caption text-muted-foreground flex flex-wrap items-center gap-x-1.5">
-                                                <CategoryShown id={row.categoryId} />
-                                                <span aria-hidden>·</span>
-                                                <span className="dash-figure">{day.short(row.date)}</span>
-                                            </small>
+                                        <span className="text-app-body text-app-ink min-w-0 flex-1 truncate">
+                                            {row.note || "–"}
                                         </span>
                                         <span
                                             className={cn(

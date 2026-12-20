@@ -1,4 +1,3 @@
-import Note01Icon from "@hugeicons/core-free-icons/Note01Icon";
 import Pdf02Icon from "@hugeicons/core-free-icons/Pdf02Icon";
 import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { Link } from "@tanstack/react-router";
@@ -74,8 +73,8 @@ function useProblemText() {
 function Choose({ kind, open }: { kind: Kind; open: () => void }) {
     const { upload } = useIntlayer("dashboard-import");
     return (
-        <Button className="mt-4 max-sm:min-h-11" onClick={open} type="button" variant="default">
-            <Glyph icon={kind === "pdf" ? Pdf02Icon : Note01Icon} size={16} />
+        <Button data-edit="file" className="mt-4 max-sm:min-h-11" onClick={open} type="button" variant="default">
+            <Glyph icon={kind === "pdf" ? Pdf02Icon : SOURCE_ICON.csv} size={16} />
             {kind === "pdf" ? upload.choosePdf : upload.chooseCsv}
         </Button>
     );
@@ -146,7 +145,6 @@ function IntoAccount({
                 disabled={disabled}
                 extra={[{ label: match.none.value, value: NONE }]}
                 onPick={(value) => onPick(value === NONE ? null : value)}
-                plain
                 placeholder={match.intoAccount.value}
                 value={accountId ?? NONE}
             />

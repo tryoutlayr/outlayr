@@ -342,7 +342,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                 value={filters.span}
             />
             {anyFilter ? (
-                <Button onClick={clear} size="sm" type="button" variant="ghost">
+                <Button className="max-sm:min-h-11" onClick={clear} size="sm" type="button" variant="ghost">
                     {history.clearFilters}
                 </Button>
             ) : null}
@@ -357,7 +357,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                 </div>
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center">
                     <p className="text-app-body text-app-ink">{history.noMatch}</p>
-                    <Button onClick={clear} size="sm" type="button" variant="outline">
+                    <Button className="max-sm:min-h-11" onClick={clear} size="sm" type="button" variant="outline">
                         {history.clearFilters}
                     </Button>
                 </div>

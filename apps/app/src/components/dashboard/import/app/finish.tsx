@@ -1,5 +1,4 @@
 import Undo02Icon from "@hugeicons/core-free-icons/Undo02Icon";
-import { writtenBalanceGaps } from "@outlayr/importer/plan";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import { useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
@@ -28,7 +27,7 @@ import { cn } from "@/lib/utils";
 import { Rail } from "../rail";
 import { useImportHistory, undoable } from "../store";
 import { useImportStore } from "../undo";
-import { fill, IMPORT_APP_NAMES, planOf, planSize } from "./model";
+import { fill, IMPORT_APP_NAMES, planOf, planSize, destinationGaps } from "./model";
 import type { Draft, WebImportApp } from "./model";
 import {
     ActionBar,
@@ -121,7 +120,13 @@ export function Failed({ draft, onRetry }: { draft: Draft; onRetry: () => void }
             <div role="alert">
                 <Notice
                     action={
-                        <Button className="max-sm:min-h-11" onClick={onRetry} type="button" variant="default">
+                        <Button
+                            className="max-sm:min-h-11"
+                            data-recovery
+                            onClick={onRetry}
+                            type="button"
+                            variant="default"
+                        >
                             {failed.retry}
                         </Button>
                     }
@@ -245,13 +250,13 @@ export function Done({ app, at, draft, entryCount, imported, onExit, onUndo, rec
         const row = rows.find((candidate) => candidate.id === id);
         return row ? [{ expected, row }] : [];
     });
-    const gaps = writtenBalanceGaps(draft.snapshot, draft.analysis, draft.choices, draft.ledger);
+    const gaps = destinationGaps(draft);
     const adjustedIds = new Set(
         gaps.flatMap((gap) => {
             if (draft.choices.matchBalances[gap.accountUid] === false) {
                 return [];
             }
-            const id = imported.accountKeys[gap.accountUid];
+            const id = gap.destination === null ? undefined : imported.accountKeys[gap.destination];
             return id === undefined ? [] : [id];
         })
     );

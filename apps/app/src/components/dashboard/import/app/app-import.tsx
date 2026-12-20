@@ -7,6 +7,7 @@ import { countBucket } from "@outlayr/money/count-bucket";
 import { captureConsented } from "@outlayr/shared/analytics";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { useMatch, useNavigate } from "@tanstack/react-router";
+import type { Dispatch, SetStateAction } from "react";
 import { useRef, useState } from "react";
 
 import { usePresetLabel } from "@/components/dashboard/settings/categories/preset-label";
@@ -24,6 +25,7 @@ import { openPaywall } from "@/lib/paywall-trigger";
 
 import { takeHandOff } from "../hand-off";
 import { importStore, undoable } from "../store";
+import { WizardFocus } from "../wizard-focus";
 import { Accounts } from "./accounts";
 import { Categories } from "./categories";
 import { Balances, Budgets, Start, Uncategorized } from "./extras";
@@ -60,13 +62,30 @@ const IMPORT_SOURCE = {
 } as const satisfies Record<WebImportApp, string>;
 
 export function AppImport({ app }: { app: WebImportApp }) {
+    const [phase, setPhase] = useState<Phase>({ kind: "intro" });
+    const step = phase.kind === "review" ? phase.screen : phase.kind;
+    return (
+        <WizardFocus back={step === "overview" || step === "intro"} step={step}>
+            <AppSteps app={app} phase={phase} setPhase={setPhase} />
+        </WizardFocus>
+    );
+}
+
+function AppSteps({
+    app,
+    phase,
+    setPhase,
+}: {
+    app: WebImportApp;
+    phase: Phase;
+    setPhase: Dispatch<SetStateAction<Phase>>;
+}) {
     const navigate = useNavigate();
     const dashboard = useDashboard();
     const committer = useLedgerCommitter();
     const presetLabel = usePresetLabel();
     const userId = useMatch({ from: "/_account/_app", select: (match) => match.loaderData?.userId });
     const locked = useProLocked();
-    const [phase, setPhase] = useState<Phase>({ kind: "intro" });
     const record = useRef<string | null>(null);
 
     const leave = () => navigate({ to: "/import", viewTransition: viewTransition("push-left", { back: true }) });

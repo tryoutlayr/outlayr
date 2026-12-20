@@ -10,8 +10,6 @@ import { accountRows } from "@/components/dashboard/accounts/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { keptImported } from "@/lib/app-import/extras";
-import { undoAppImportRows } from "@/lib/app-import/writes";
-import { undoRows } from "@/lib/import-writes";
 import { useLanded } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
@@ -20,7 +18,7 @@ import { draftStore } from "./draft";
 import { isInFlight, markInFlight, reconciledRepair, reconciledUndo, syncedIds } from "./repair";
 import { importStore, undoable } from "./store";
 import type { ImportRecord, ImportStore } from "./store";
-import { balanceAfterRemoval, removedValue } from "./undo-value";
+import { balanceAfterRemoval, removedValue, undoPlan } from "./undo-value";
 
 function useUserId() {
     return useMatch({ from: "/_account/_app", select: (match) => match.loaderData?.userId });
@@ -36,14 +34,15 @@ export function useDraftStore() {
     return userId ? draftStore(userId) : null;
 }
 
-/** The one account an import went into, with its balance now: the undo dialog shows where it lands after. */
-function useImportAccount(record: Pick<ImportRecord, "accountIds"> | null) {
-    const { ledger, overview } = useDashboard();
-    if (record === null || record.accountIds.length !== 1) {
-        return null;
-    }
-    const [id] = record.accountIds;
-    return accountRows(ledger, overview).find((row) => row.id === id) ?? null;
+function planFor(ledger: Parameters<typeof undoPlan>[0], target: ImportRecord, at: number) {
+    const kept =
+        target.source === "moneyManager" ||
+        target.source === "tuCaja" ||
+        target.source === "bluecoins" ||
+        target.source === "moneyPro"
+            ? keptImported(target.id)
+            : null;
+    return undoPlan(ledger, target, kept, at);
 }
 
 function useUndoImport() {
@@ -65,35 +64,8 @@ function useUndoImport() {
             return;
         }
         const now = Date.now();
-        const books = committer.current();
-        const kept =
-            target.source === "moneyManager" ||
-            target.source === "tuCaja" ||
-            target.source === "bluecoins" ||
-            target.source === "moneyPro"
-                ? keptImported(target.id)
-                : null;
-        const { rows } = kept
-            ? undoAppImportRows(books, kept, now)
-            : undoRows(
-                  books.books,
-                  {
-                      accountIds: target.createdAccountIds,
-                      categoryIds: target.createdCategoryIds,
-                      entryIds: target.entryIds,
-                  },
-                  now
-              );
-        const entryIds = new Set(kept?.entryIds ?? target.entryIds);
-        const removedCount = books.books.transactions.filter(
-            (row) => row.deletedAt === null && entryIds.has(row.localId)
-        ).length;
-        const onlyAccountId = target.accountIds.length === 1 ? target.accountIds[0] : null;
-        const accountName =
-            onlyAccountId === null
-                ? null
-                : (books.books.accounts.find((row) => row.deletedAt === null && row.localId === onlyAccountId)?.name ??
-                  null);
+        const { rows, count: removedCount, account } = planFor(committer.current(), target, now);
+        const accountName = account?.name;
         let description: string | undefined;
         if (removedCount > 0) {
             description = accountName
@@ -157,18 +129,12 @@ export function UndoDialog({ record, trigger }: { record: ImportRecord; trigger:
     const phone = usePhoneDialog();
     const [open, setOpen] = useState(false);
     const undo = useUndoImport();
-    const account = useImportAccount(record);
-    const { ledger } = useDashboard();
+    const { ledger, overview } = useDashboard();
     const { money } = useDisplayFormat();
-    const kept = keptImported(record.id);
-    const entryIds = new Set(kept?.entryIds ?? record.entryIds);
-    const transferIds = new Set(kept?.transferIds);
-    // Attempted repairs keep their ids, but only rows the ledger actually holds are removed, as in `undoRows`.
-    const liveEntryIds = ledger.books.transactions
-        .filter((row) => row.deletedAt === null && entryIds.has(row.localId))
-        .map((row) => row.localId);
-    const removed = account ? removedValue(ledger, account.id, [...liveEntryIds, ...transferIds]) : 0;
-    const removedCount = liveEntryIds.length;
+    const plan = planFor(ledger, record, ledger.now);
+    const account = plan.account && accountRows(ledger, overview).find((row) => row.id === plan.account?.localId);
+    const removed = account ? removedValue(ledger, account.id, plan.ids) : 0;
+    const removedCount = plan.count;
     const description = phone ? record.name : flow.undoBody({ file: record.name });
     return (
         <ImportConfirm

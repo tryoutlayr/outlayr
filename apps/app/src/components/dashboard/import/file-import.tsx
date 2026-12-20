@@ -35,6 +35,7 @@ import { useNotionAllowed } from "./notion";
 import { ImportOriginContext } from "./parts";
 import { recoveredImport, syncedIds } from "./repair";
 import { useDraftStore, useImportStore } from "./undo";
+import { WizardFocus } from "./wizard-focus";
 
 type Kind = "csv" | "pdf";
 
@@ -239,6 +240,12 @@ function Wizard({
     );
 }
 
+// A handoff must not replace the frozen plan before its landed rows have been reconciled.
+function interrupted(store: DraftStore) {
+    const { draft } = store.snapshot();
+    return draft && (store.pending(draft.id) !== null || store.pendingLost(draft.id));
+}
+
 const draftSource = (handed: HandOff["source"]): DraftSource => (handed === "notion" ? "notion" : "csv");
 
 export function FileImport({ fromData = false, kind }: { fromData?: boolean; kind: Kind }) {
@@ -278,7 +285,7 @@ export function FileImport({ fromData = false, kind }: { fromData?: boolean; kin
         });
 
     const read = async (file: File, source: DraftSource) => {
-        if (!store) {
+        if (!store || interrupted(store)) {
             return;
         }
         const pdf = isPdf(file);
@@ -298,7 +305,7 @@ export function FileImport({ fromData = false, kind }: { fromData?: boolean; kin
             source,
             today: ledger.today,
         });
-        if (turn !== reading.current) {
+        if (turn !== reading.current || interrupted(store)) {
             return;
         }
         if (!outcome.ok) {
@@ -340,12 +347,15 @@ export function FileImport({ fromData = false, kind }: { fromData?: boolean; kin
         setDirection(order.indexOf(step) > order.indexOf(shownStep) ? "next" : "prev");
         setShownStep(step);
     }
+    const focusStep = run.kind === "importing" ? "importing" : step;
     const wrap = (view: ReactNode) => (
         <ImportOriginContext value={fromData}>
             <FileStepDirectionContext value={direction}>
-                <div className="flex min-h-full min-w-0 flex-1 flex-col" key={step}>
-                    {view}
-                </div>
+                <WizardFocus back={direction === "prev"} step={failed ? "failed" : focusStep}>
+                    <div className="flex min-h-full min-w-0 flex-1 flex-col" key={step}>
+                        {view}
+                    </div>
+                </WizardFocus>
             </FileStepDirectionContext>
         </ImportOriginContext>
     );
@@ -366,9 +376,9 @@ export function FileImport({ fromData = false, kind }: { fromData?: boolean; kin
     // A reload left a plan whose commit failed; rows that landed need a record before the draft is cleared.
     const startOver = () => {
         const held = draft && store ? store.pending(draft.id) : null;
-        if (held && draft && records) {
+        if (held && draft) {
             // The record is rebuilt from the synced ledger, and a send still in flight would land after it.
-            if (!landed || sending > 0) {
+            if (!records || !landed || sending > 0) {
                 return;
             }
             const recovered = recoveredImport(

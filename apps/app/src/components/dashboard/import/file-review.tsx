@@ -43,8 +43,7 @@ export const fileLabel = (draft: Pick<Draft, "name" | "source">) => {
 
 /** Rows bound for an account the user chose to leave out never get written. */
 export function importable(model: FileModel) {
-    const skipped = new Set(model.accounts.flatMap((row) => (row.choice.kind === "skip" ? [row.value] : [])));
-    return model.rows.filter((row) => row.ticked && (row.fileAccount === null || !skipped.has(row.fileAccount)));
+    return model.rows.filter((row) => row.ticked);
 }
 
 /** A lost plan cannot be replayed with the same ids, so a fresh Import stays off until the person starts over. */
@@ -82,7 +81,8 @@ export function useReviewProjection(draft: Draft, model: FileModel) {
     const account =
         accountId === null ? null : (openAccounts(ledger.books).find((row) => row.localId === accountId) ?? null);
     const held = accountId === null ? null : heldBalance(ledger, accountId);
-    const projection = held === null || accountId === null ? null : projectBalance(held, currency, importable(model));
+    const projection =
+        held === null || accountId === null ? null : projectBalance(held, currency, importable(model), ledger.now);
     return { account, currency, projection };
 }
 
@@ -260,7 +260,7 @@ function ReviewToolbar({
             newName={null}
             onPick={() => undefined}
             placeholder={reviewCopy.review.bulkMixed.value}
-            title={reviewCopy.review.bulkEdit}
+            title={reviewCopy.review.bulkEdit.value}
             variant="default"
         />
     ) : (
@@ -271,7 +271,7 @@ function ReviewToolbar({
             newName={shared?.kind === "new" ? shared.name : null}
             onPick={onApplyCategory}
             placeholder={copy.columns.category.value}
-            title={reviewCopy.review.bulkEdit}
+            title={reviewCopy.review.bulkEdit.value}
             variant="default"
         />
     );
@@ -326,7 +326,6 @@ function IntoPicker({ disabled, draft, store }: { disabled: boolean; draft: Draf
             onPick={(value) => changeIntoAccount(store, draft, value === NONE_ACCOUNT ? null : value)}
             placeholder={copy.resolve.pickAccount.value}
             value={draft.intoAccountId ?? NONE_ACCOUNT}
-            withCode
         />
     );
 }
@@ -455,29 +454,33 @@ function ReviewFooter({
     startOverDisabled: boolean;
 }) {
     const copy = useIntlayer("dashboard-import");
-    if (lost) {
+    if (failed || lost) {
         return (
             <div className="flex flex-wrap items-center justify-end gap-2 py-3 [&_button]:max-sm:min-h-11">
-                <Button disabled={startOverDisabled} onClick={onStartOver} size="sm" type="button" variant="outline">
-                    {copy.match.chooseDifferent}
-                </Button>
                 <Button
-                    nativeButton={false}
-                    render={<Link search={{ tab: "history" }} to="/import" />}
+                    data-recovery={lost || retryDisabled || undefined}
+                    disabled={startOverDisabled}
+                    onClick={onStartOver}
                     size="sm"
+                    type="button"
                     variant="outline"
                 >
-                    {copy.tabs.history}
+                    {copy.match.chooseDifferent}
                 </Button>
-            </div>
-        );
-    }
-    if (failed) {
-        return (
-            <div className="flex flex-wrap items-center justify-end gap-2 py-3 [&_button]:max-sm:min-h-11">
-                <Button disabled={retryDisabled} onClick={onImport} type="button" variant="default">
-                    {copy.retry}
-                </Button>
+                {lost ? (
+                    <Button
+                        nativeButton={false}
+                        render={<Link search={{ tab: "history" }} to="/import" />}
+                        size="sm"
+                        variant="outline"
+                    >
+                        {copy.tabs.history}
+                    </Button>
+                ) : (
+                    <Button data-recovery disabled={retryDisabled} onClick={onImport} type="button" variant="default">
+                        {copy.retry}
+                    </Button>
+                )}
             </div>
         );
     }
@@ -683,7 +686,7 @@ export function ReviewStep({
     const shown = visible.slice(current * PAGE, current * PAGE + PAGE);
     const chosen = new Set(selected);
     const picked = model.rows.filter((row) => chosen.has(row.index));
-    const selectable = visible.filter((row) => row.duplicate === null);
+    const selectable = visible.filter((row) => !row.skippedAccount && row.duplicate === null);
     const includedVisible = selectable.filter((row) => row.ticked);
     const allIncluded = selectable.length > 0 && includedVisible.length === selectable.length;
     const someIncluded = includedVisible.length > 0;
@@ -889,7 +892,7 @@ export function ReviewStep({
                 meta: fileMeta.meta,
                 name: fileLabel(draft),
             }}
-            onBack={cancel}
+            onBack={onBack}
             onCancel={cancel}
             phoneTitle={steps.review}
             step="review"
@@ -898,7 +901,9 @@ export function ReviewStep({
         >
             <section className="min-w-0 flex-1">
                 <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
-                    <h2 className="text-app-heading leading-6 font-semibold">{steps.review}</h2>
+                    <h2 data-step-title tabIndex={-1} className="text-[17px] leading-6 font-semibold outline-none">
+                        {steps.review}
+                    </h2>
                     {hasAccountColumn ? (
                         <span className="text-app-label text-muted-foreground">{review.account}</span>
                     ) : (

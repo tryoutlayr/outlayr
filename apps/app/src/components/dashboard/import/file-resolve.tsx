@@ -13,10 +13,11 @@ import { cn } from "@/lib/utils";
 
 import type { AiRefusal } from "./ai";
 import type { Draft, DraftStore } from "./draft";
-import { AccountPick, CategoryPick, DraftMeta, draftName } from "./file-parts";
+import { AccountPick, DraftMeta, draftName } from "./file-parts";
 import { FileShell, fileSteps, railSteps, StepFooter, StepTitle, useFileStepLabels } from "./file-shell";
 import type { FileModel, GroupView } from "./model";
 import { SOURCE_ICON } from "./parts";
+import { ReviewCategoryPick } from "./review-category";
 
 export type AiStatus = { kind: "answered"; sent: number } | { kind: "asking" } | { kind: "failed"; reason: AiRefusal };
 
@@ -24,7 +25,7 @@ type Filter = "ai" | "all" | "matched" | "pick";
 
 const PAGE = 15;
 const TH = "text-app-muted text-app-label h-10 px-3 font-medium";
-const TD = "px-3 py-3 align-middle";
+const TD = "h-[46px] px-3 py-1 align-middle";
 const SEGMENT_TRIGGER =
     "text-app-label text-muted-foreground data-active:text-app-ink h-full flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
 
@@ -132,11 +133,11 @@ function AccountsFound({ draft, model, store }: { draft: Draft; model: FileModel
                         </div>
                         <span className="w-44 min-w-0 flex-none max-sm:w-36">
                             <AccountPick
+                                editKey={account.value}
                                 extra={extra}
                                 onPick={(value) =>
                                     store.change({ accounts: { ...draft.accounts, [account.value]: choiceOf(value) } })
                                 }
-                                plain
                                 placeholder={resolve.pickAccount.value}
                                 value={pickValue(account.choice, account.picked)}
                             />
@@ -287,13 +288,9 @@ export function ResolveStep({
                         <TableHeader>
                             <TableRow className="hover:bg-transparent">
                                 <TableHead className={TH}>{columns.inYourFile}</TableHead>
-                                <TableHead align="end" className={cn(TH, "w-16")}>
-                                    {columns.rows}
-                                </TableHead>
+                                <TableHead className={cn(TH, "w-16")}>{columns.rows}</TableHead>
                                 <TableHead className={TH}>{columns.category}</TableHead>
-                                <TableHead align="end" className={TH}>
-                                    {columns.foundBy}
-                                </TableHead>
+                                <TableHead className={TH}>{columns.foundBy}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -302,11 +299,13 @@ export function ResolveStep({
                                     <TableCell className={cn(TD, "text-app-body text-app-ink wrap-anywhere")}>
                                         {group.label}
                                     </TableCell>
-                                    <TableCell className={cn(TD, "dash-figure text-app-label text-end")}>
+                                    <TableCell className={cn(TD, "dash-figure text-app-label text-start")}>
                                         {group.rows}
                                     </TableCell>
                                     <TableCell className={cn(TD, "min-w-44")}>
-                                        <CategoryPick
+                                        <ReviewCategoryPick
+                                            editKey={group.key}
+                                            title={group.label}
                                             choice={group.choice}
                                             income={group.income}
                                             newName={group.fromCategory ? group.name : null}
@@ -315,11 +314,9 @@ export function ResolveStep({
                                                     categories: { ...draft.categories, [group.key]: choice },
                                                 })
                                             }
-                                            quiet
                                         />
                                     </TableCell>
                                     <TableCell
-                                        align="end"
                                         className={cn(TD, "text-muted-foreground text-app-label whitespace-nowrap")}
                                     >
                                         {resolve.found[group.found]}
@@ -341,7 +338,9 @@ export function ResolveStep({
                                 </small>
                             </div>
                             <span className="w-40 min-w-0 flex-none">
-                                <CategoryPick
+                                <ReviewCategoryPick
+                                    editKey={group.key}
+                                    title={group.label}
                                     choice={group.choice}
                                     income={group.income}
                                     newName={group.fromCategory ? group.name : null}

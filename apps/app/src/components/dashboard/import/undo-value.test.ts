@@ -5,8 +5,8 @@ import { heldBalance } from "@/components/dashboard/accounts/model";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { LedgerBooks } from "@/lib/ledger-books";
 
-import { accountRow, transactionRow } from "../../../lib/test-ledger";
-import { balanceAfterRemoval, removedValue } from "./undo-value";
+import { accountRow, transactionRow, transferRow } from "../../../lib/test-ledger";
+import { balanceAfterRemoval, removedValue, undoPlan } from "./undo-value";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-12-04T15:00:00Z");
@@ -88,4 +88,26 @@ describe("removedValue", () => {
 
         expect(balanceAfterRemoval(heldBalance(ledger, "visa"), removed)).toBe(0);
     });
+});
+
+it("counts live transfers and omits an ambiguous undo destination even when all entries share one account", () => {
+    const record = { createdAccountIds: [], createdCategoryIds: [], entryIds: ["normal", "missing"] };
+    const transfer = transferRow({ ...envelope("move"), fromAccountId: "visa", toAccountId: "cash" });
+    const ledger = prepareLedger({ ...books, transfers: [transfer] }, NOW);
+    const kept = {
+        accountIds: [],
+        accountKeys: {},
+        budgetIds: [],
+        categoryIds: [],
+        entryIds: record.entryIds,
+        expectedBalances: {},
+        renamedCategories: [],
+        transferIds: ["move", "missing-transfer"],
+    };
+    const plan = undoPlan(ledger, record, kept, NOW);
+    expect(plan.count).toBe(2);
+    expect(plan.account).toBeUndefined();
+    const single = undoPlan(ledger, record, null, NOW);
+    expect(single.count).toBe(1);
+    expect(single.account?.localId).toBe("visa");
 });

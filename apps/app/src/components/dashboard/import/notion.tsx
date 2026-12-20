@@ -372,6 +372,7 @@ function DatabasesDialog({
         hour: "numeric",
         minute: "2-digit",
         month: "short",
+        timeZone: "UTC",
     });
     const updated = (at: number) => time.format(new Date(at + ledger.offsetAt(at)));
     const flip = (id: string) =>

@@ -2,7 +2,6 @@ import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { useState } from "react";
-import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -20,6 +19,7 @@ import {
     ComboboxTrigger,
 } from "@/components/ui/combobox";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
 import type { CategoryChoice } from "@/lib/import-plan";
 import { pickMatches } from "@/lib/pick-match";
 import { cn } from "@/lib/utils";
@@ -84,7 +84,7 @@ function useCategoryItems(choice: CategoryChoice | null, income: boolean, newNam
 }
 
 const QUIET_TRIGGER =
-    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-auto min-h-11 @min-[40rem]:min-h-8 max-w-full min-w-0 justify-start gap-1 rounded-app-sm px-1 text-start font-normal";
+    "text-app-body text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover h-auto min-h-11 @min-[40rem]:min-h-8 w-full max-w-full min-w-0 justify-between gap-1 rounded-app-sm px-1 text-start font-normal";
 const BULK_TRIGGER =
     "border-app-rule bg-app-input text-app-body text-app-ink hover:bg-app-input data-popup-open:border-app-strong h-app-control w-40 max-w-full min-h-0 max-sm:min-h-11 justify-between gap-2 rounded-app-sm px-3 text-left font-normal shadow-(--shadow-app-panel)";
 
@@ -95,6 +95,7 @@ const BULK_TRIGGER =
 export function ReviewCategoryPick({
     choice,
     disabled = false,
+    editKey,
     income,
     newName,
     onOpenChange,
@@ -105,13 +106,14 @@ export function ReviewCategoryPick({
 }: {
     choice: CategoryChoice | null;
     disabled?: boolean;
+    editKey?: string;
     income: boolean;
     newName: string | null;
     onOpenChange?: (open: boolean) => void;
     onPick: (choice: CategoryChoice) => void;
     placeholder?: string;
     /** Drawer heading on phones: the row's merchant, or the bulk action. */
-    title?: ReactNode;
+    title: string;
     variant?: "default" | "quiet";
 }) {
     const copy = useIntlayer("dashboard-import");
@@ -126,13 +128,18 @@ export function ReviewCategoryPick({
     const shown = selected?.label ?? placeholder ?? "";
     const triggerClass = cn(variant === "quiet" ? QUIET_TRIGGER : BULK_TRIGGER, variant === "quiet" && "shadow-none");
 
+    const label = [columns.category.value, title, shown].filter(Boolean).join(", ");
     if (phone) {
+        const filtered = items.filter((item) => pickMatches(item, query));
         return (
             <>
                 <Button
+                    aria-label={label}
+                    data-edit={editKey}
                     className={triggerClass}
                     disabled={disabled}
                     onClick={() => {
+                        setQuery("");
                         setOpen(true);
                         onOpenChange?.(true);
                     }}
@@ -156,7 +163,7 @@ export function ReviewCategoryPick({
                     <DrawerContent className="app-shell bg-app-float text-app-ink border-app-rule rounded-t-app-2xl max-h-[90dvh]">
                         <div className="flex shrink-0 items-center gap-2 px-4 pt-1 pb-3">
                             <DrawerTitle className="text-app-title text-app-ink min-w-0 flex-1 text-left leading-6 font-semibold wrap-anywhere whitespace-normal">
-                                {title ?? columns.category}
+                                {title}
                             </DrawerTitle>
                             <Button
                                 aria-label={copy.close.value}
@@ -172,17 +179,24 @@ export function ReviewCategoryPick({
                                 <Glyph icon={Cancel01Icon} size={18} />
                             </Button>
                         </div>
+                        <div className="shrink-0 px-4 pb-3">
+                            <Input
+                                aria-label={reviewCopy.searchCategories.value}
+                                className="min-h-11"
+                                onChange={(event) => setQuery(event.target.value)}
+                                placeholder={reviewCopy.searchCategories.value}
+                                type="search"
+                                value={query}
+                            />
+                        </div>
                         <div className="min-h-0 flex-1 overflow-y-auto">
-                            <div className="px-4 pb-4">
-                                <span className="text-app-label text-app-ink block pb-2 font-medium">
-                                    {columns.category}
-                                </span>
-                                <div className="border-app-rule bg-app-input text-app-body rounded-app-sm flex min-h-11 items-center border px-3">
-                                    {shown}
-                                </div>
-                            </div>
+                            {filtered.length === 0 ? (
+                                <p className="text-app-label text-muted-foreground px-4 pb-4">
+                                    {reviewCopy.noCategories}
+                                </p>
+                            ) : null}
                             <ul className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-                                {items.map((item) => (
+                                {filtered.map((item) => (
                                     <li key={item.value}>
                                         <button
                                             className="border-app-rule text-app-body text-app-ink flex min-h-11 w-full items-center justify-between gap-3 border-b py-2 text-start"
@@ -243,7 +257,8 @@ export function ReviewCategoryPick({
             value={selected}
         >
             <ComboboxTrigger
-                aria-label={columns.category.value}
+                aria-label={label}
+                data-edit={editKey}
                 render={
                     <Button
                         className={triggerClass}

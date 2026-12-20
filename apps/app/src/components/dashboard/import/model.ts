@@ -53,6 +53,7 @@ export interface ModelRow extends Omit<FileRow, "category" | "currency">, PlanRo
     fileCategory: string | null;
     found: Found;
     key: string;
+    skippedAccount: boolean;
     ticked: boolean;
 }
 
@@ -153,6 +154,7 @@ export function useFileModel(draft: Draft, asked: readonly Suggestion[]): FileMo
             category: rowPick ?? view?.choice ?? { kind: "none" as const },
             currency: row.currency ?? (accountId === null ? null : currencyOf.get(accountId)) ?? ledger.currency,
             fileAccount: row.account,
+            skippedAccount: choice?.kind === "skip",
             fileCategory: row.category,
             found: rowPick ? ("you" as const) : (view?.found ?? "none"),
             key,
@@ -172,7 +174,7 @@ export function useFileModel(draft: Draft, asked: readonly Suggestion[]): FileMo
             income: row.income,
         }));
     const duplicates = matchDuplicates(
-        planned.filter((row) => !row.newAccount),
+        planned.filter((row) => !row.newAccount && !row.skippedAccount),
         existing,
         ledger.offsetAt
     );
@@ -183,7 +185,7 @@ export function useFileModel(draft: Draft, asked: readonly Suggestion[]): FileMo
         return {
             ...row,
             duplicate,
-            ticked: duplicate === null ? !unticked.has(row.index) : forced.has(row.index),
+            ticked: !row.skippedAccount && (duplicate === null ? !unticked.has(row.index) : forced.has(row.index)),
         };
     });
     return {
