@@ -566,7 +566,6 @@ export function PurchaseForm({
     const [firstDueKey, setFirstDueKey] = useState(start.firstDueKey);
     const [attempted, setAttempted] = useState(false);
     const [appBlocked, setAppBlocked] = useState(false);
-    const [saving, setSaving] = useState(false);
     const priceDraft = useAmountDraft();
     const upfrontDraft = useAmountDraft();
     const eachDraft = useAmountDraft();
@@ -619,7 +618,7 @@ export function PurchaseForm({
         upfrontDraftPending: upfrontDraft.pending,
     });
     const showSchedule = !pending && !blocked && !plan.eachTooSmall;
-    const saveDisabled = saving || !showSchedule;
+    const saveDisabled = !showSchedule;
     const empty = price <= 0;
     const placeholderDays = empty
         ? placeholderDueDays({
@@ -676,7 +675,7 @@ export function PurchaseForm({
     const save = () => {
         countField.commit();
         setAttempted(true);
-        if (saving || pending || nameMissing || !account || !plan.schedule || blocked || plan.eachTooSmall) {
+        if (pending || nameMissing || !account || !plan.schedule || blocked || plan.eachTooSmall) {
             return;
         }
         const rows = purchaseRows(ledger, {
@@ -698,13 +697,10 @@ export function PurchaseForm({
                   paidBefore: plan.paidBefore,
               })
             : [];
-        setSaving(true);
         void committer.commit([...rows, ...fees], { failed: purchase.saveFailed.value }).then((saved) => {
             if (saved) {
-                onClose();
                 return;
             }
-            setSaving(false);
             reopen({
                 accountId,
                 draft: {
@@ -722,6 +718,7 @@ export function PurchaseForm({
                 seed,
             });
         });
+        onClose();
     };
 
     return (
