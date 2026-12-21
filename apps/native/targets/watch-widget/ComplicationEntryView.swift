@@ -38,16 +38,10 @@ struct ComplicationEntryView: View {
         ZStack {
             AccessoryWidgetBackground()
             if let budget {
-                Circle()
-                    .stroke(Color.primary.opacity(0.2), lineWidth: 2.5)
-                Circle()
-                    .trim(from: 0, to: budget.spent)
-                    .stroke(style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .widgetAccentable()
-                figureStack(budget.remaining, budget.remainingCaption, color: remainingColor)
+                paceRing(budget, count: 20, width: 3)
+                figureStack(compact(budget.remaining), budget.remainingCaption, color: remainingColor)
             } else {
-                figureStack(snapshot.todaySpent, snapshot.todayLabel, color: .primary)
+                figureStack(compact(snapshot.todaySpent), snapshot.todayLabel, color: .primary)
             }
         }
         .padding(1.5)
@@ -83,16 +77,16 @@ struct ComplicationEntryView: View {
     @ViewBuilder
     private var corner: some View {
         if let budget {
-            figure(budget.remaining, size: 15, color: remainingColor)
-                .widgetAccentable()
+            // The curved label takes only text or a system gauge, so the segments sit in the corner disc.
+            paceRing(budget, count: 12, width: 4)
+                .padding(3)
                 .widgetLabel {
-                    Gauge(value: budget.spent) {
-                        Text(budget.remainingCaption)
-                    }
-                    .gaugeStyle(.accessoryLinearCapacity)
+                    Text("\(budget.remaining) \(budget.remainingCaption)")
+                        .monospacedDigit()
+                        .foregroundStyle(remainingColor)
                 }
         } else {
-            figure(snapshot.todaySpent, size: 15, color: .primary)
+            figure(compact(snapshot.todaySpent), size: 15, color: .primary)
                 .widgetAccentable()
                 .widgetLabel {
                     Text(snapshot.todayLabel)
@@ -109,6 +103,23 @@ struct ComplicationEntryView: View {
             Text("\(snapshot.todaySpent) \(snapshot.todayLabel)")
                 .monospacedDigit()
         }
+    }
+
+    /// A round slot fits about six characters, so a longer amount drops its minor units: $1,018.59 reads $1,018.
+    private func compact(_ text: String) -> String {
+        guard text.count > 6, let decimal = snapshot.money?.decimal, !decimal.isEmpty else { return text }
+        var end = text.endIndex
+        while let range = text.range(of: decimal, options: .backwards, range: text.startIndex..<end) {
+            let before = range.lowerBound > text.startIndex ? text[text.index(before: range.lowerBound)] : nil
+            // Only a separator between digits, so the dot in a symbol like "Bs." stays.
+            if before?.isNumber == true, text[range.upperBound...].first?.isNumber == true {
+                let whole = text[..<range.lowerBound]
+                guard whole.contains(where: { $0.isNumber && $0 != "0" }) else { return text }
+                return String(whole) + text[range.upperBound...].drop(while: \.isNumber)
+            }
+            end = range.lowerBound
+        }
+        return text
     }
 
     private func figure(_ text: String, size: CGFloat, color: Color) -> some View {
@@ -143,6 +154,36 @@ struct ComplicationEntryView: View {
             Spacer(minLength: 4)
             figure(value, size: 14, color: color)
                 .widgetAccentable(accent)
+        }
+    }
+
+    /// The rectangular pace bar bent into a ring: whole segments only, plus a tick for time elapsed.
+    private func paceRing(_ budget: ComplicationSnapshot.Budget, count: Int, width: CGFloat) -> some View {
+        let filled = min(Int((budget.spent * Double(count)).rounded(.down)), count)
+        let gap = 0.012
+        return GeometryReader { geometry in
+            let radius = min(geometry.size.width, geometry.size.height) / 2 - width / 2
+            ZStack {
+                ForEach(0..<count, id: \.self) { index in
+                    let start = Double(index) / Double(count)
+                    let segment = Circle()
+                        .inset(by: width / 2)
+                        .trim(from: start + gap, to: start + 1 / Double(count) - gap)
+                        .stroke(style: StrokeStyle(lineWidth: width))
+                        .rotationEffect(.degrees(-90))
+                    if index < filled {
+                        segment.foregroundStyle(Color.primary).widgetAccentable()
+                    } else {
+                        segment.foregroundStyle(Color.primary.opacity(0.2))
+                    }
+                }
+                Rectangle()
+                    .fill(Color.primary)
+                    .frame(width: 1.5, height: width + 3)
+                    .offset(y: -radius)
+                    .rotationEffect(.degrees(360 * budget.elapsed))
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
     }
 
@@ -188,12 +229,16 @@ struct LogComplicationView: View {
                     .font(.system(size: 22, weight: .semibold))
                     .widgetAccentable()
             } else {
+                // The app's plus button: a solid disc with the plus cut out, so tinted faces keep it legible.
                 ZStack {
-                    AccessoryWidgetBackground()
+                    Circle().fill(Color.primary)
                     Image(systemName: "plus")
-                        .font(.system(size: 24, weight: .semibold))
-                        .widgetAccentable()
+                        .font(.system(size: 22, weight: .semibold))
+                        .blendMode(.destinationOut)
                 }
+                .compositingGroup()
+                .widgetAccentable()
+                .padding(2)
             }
         }
         .widgetURL(URL(string: "outlayr-watch://log"))

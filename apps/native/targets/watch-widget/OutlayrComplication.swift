@@ -28,8 +28,13 @@ struct ComplicationSnapshot: Decodable {
         }
     }
 
+    struct Money: Decodable {
+        let decimal: String
+    }
+
     let todayLabel: String
     let todaySpent: String
+    let money: Money?
     let zeroSpent: String?
     let budget: Budget?
     let week: Week?
@@ -44,6 +49,7 @@ struct ComplicationSnapshot: Decodable {
         return ComplicationSnapshot(
             todayLabel: todayLabel,
             todaySpent: zeroSpent ?? todaySpent,
+            money: money,
             zeroSpent: zeroSpent,
             budget: budget,
             week: week?.shifted(by: days),
@@ -68,6 +74,7 @@ struct ComplicationSnapshot: Decodable {
     static let sample = ComplicationSnapshot(
         todayLabel: "TODAY",
         todaySpent: "$44.70",
+        money: Money(decimal: "."),
         zeroSpent: "$0.00",
         budget: Budget(
             present: true,

@@ -53,8 +53,16 @@ struct WaitingView: View {
         VStack(alignment: .leading, spacing: 10) {
             Kicker("Outlayr")
             Text("Open Outlayr on your iPhone")
-                .font(.system(size: 16))
+                .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Grid.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Hairline()
+            // The empty ledger: the segments Today fills once the phone sends a snapshot.
+            HStack(spacing: 2) {
+                ForEach(0..<28, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 1).fill(Grid.hairline).frame(height: 10)
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
