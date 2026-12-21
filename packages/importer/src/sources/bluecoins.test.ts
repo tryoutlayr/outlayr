@@ -511,7 +511,10 @@ describe("readBluecoinsSnapshot on other files", () => {
     it("says notExport for a SQLite database without the Bluecoins tables", () => {
         const db = new DatabaseSync(":memory:");
         db.exec("CREATE TABLE something_else (id INTEGER)");
-        expect(read(db)).toStrictEqual({ error: { kind: "notExport" }, ok: false });
+        expect(read(db)).toStrictEqual({
+            error: { detail: "missing_required_tables", kind: "notExport" },
+            ok: false,
+        });
     });
 
     it("says damaged when a Bluecoins table cannot be read", () => {
@@ -520,6 +523,9 @@ describe("readBluecoinsSnapshot on other files", () => {
             CREATE TABLE ACCOUNTSTABLE (accountsTableID INTEGER, accountName TEXT);
             CREATE TABLE TRANSACTIONSTABLE (transactionsTableID INTEGER);
         `);
-        expect(read(db)).toStrictEqual({ error: { kind: "damaged" }, ok: false });
+        expect(read(db)).toStrictEqual({
+            error: { detail: "unreadable_database", kind: "damaged" },
+            ok: false,
+        });
     });
 });

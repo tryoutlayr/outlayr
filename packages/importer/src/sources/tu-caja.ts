@@ -20,7 +20,15 @@ export interface TuCajaReading {
     currencyGuesses: Record<string, string | null>;
 }
 
-export type TuCajaReadError = { kind: "notExport" } | { kind: "damaged" };
+export type TuCajaReadError =
+    | { kind: "notExport"; detail: "not_xlsx" | "empty_sheet" | "missing_required_headers" }
+    | { kind: "damaged"; detail: "corrupt_file" | "too_large" };
+
+const XLSX_REJECTION = {
+    damaged: { detail: "corrupt_file", kind: "damaged" },
+    notXlsx: { detail: "not_xlsx", kind: "notExport" },
+    tooLarge: { detail: "too_large", kind: "damaged" },
+} as const satisfies Record<string, TuCajaReadError>;
 
 export type TuCajaReadResult = { ok: true; reading: TuCajaReading } | { ok: false; error: TuCajaReadError };
 
@@ -225,13 +233,13 @@ function readCategories(
 export function readTuCajaExport(bytes: Uint8Array, fallbackCurrency: string): TuCajaReadResult {
     const read = readFirstXlsxSheet(bytes);
     if (!read.ok) {
-        return { error: { kind: read.reason === "notXlsx" ? "notExport" : "damaged" }, ok: false };
+        return { error: XLSX_REJECTION[read.reason], ok: false };
     }
 
     const [header, ...rows] = read.sheet.rows;
     const numericRows = read.sheet.numericRows.slice(1);
     if (header == null) {
-        return { error: { kind: "notExport" }, ok: false };
+        return { error: { detail: "empty_sheet", kind: "notExport" }, ok: false };
     }
 
     const columns = new Map<string, number>();
@@ -242,7 +250,7 @@ export function readTuCajaExport(bytes: Uint8Array, fallbackCurrency: string): T
         }
     }
     if (REQUIRED_HEADERS.some((name) => !columns.has(name))) {
-        return { error: { kind: "notExport" }, ok: false };
+        return { error: { detail: "missing_required_headers", kind: "notExport" }, ok: false };
     }
 
     const amountColumn = columns.get("monto");

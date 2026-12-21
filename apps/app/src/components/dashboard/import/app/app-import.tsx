@@ -1,5 +1,6 @@
 import { analyzeSnapshot } from "@outlayr/importer/analysis";
 import { defaultChoices } from "@outlayr/importer/defaults";
+import { importFailedProperties } from "@outlayr/importer/import-failure";
 import { skipMatchCount } from "@outlayr/importer/plan";
 import { importCapsPassed } from "@outlayr/importer/pro-caps";
 import type { AccountTarget, ImportChoices } from "@outlayr/importer/types";
@@ -95,8 +96,11 @@ function AppSteps({
         const ledger = outlayrLedgerState(dashboard.ledger, presetLabel);
         const reading = await readBackupFile(file, app, ledger.currency);
         if (!reading.ok) {
-            // The kind only, never the file's contents: docs/operations/importer-triage.md queries this by source.
-            captureConsented("import_failed", { reason: reading.error.kind, source: IMPORT_SOURCE[app] });
+            // The file's shape and the reader's stage, never its name or contents: docs/operations/importer-triage.md.
+            captureConsented("import_failed", {
+                ...importFailedProperties({ mimeType: file.type, name: file.name, size: file.size }, reading.error),
+                source: IMPORT_SOURCE[app],
+            });
             setPhase({ error: reading.error, kind: "wrong", name: file.name, size: file.size });
             return;
         }

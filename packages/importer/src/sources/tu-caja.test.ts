@@ -144,11 +144,11 @@ describe("readTuCajaExport", () => {
                 "USD"
             )
         ).toStrictEqual({
-            error: { kind: "notExport" },
+            error: { detail: "missing_required_headers", kind: "notExport" },
             ok: false,
         });
         expect(readTuCajaExport(strToU8("Nombre,Monto\nAlimentación,60"), "USD")).toStrictEqual({
-            error: { kind: "notExport" },
+            error: { detail: "not_xlsx", kind: "notExport" },
             ok: false,
         });
     });

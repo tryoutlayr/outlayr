@@ -30,7 +30,9 @@ export class AppImportFileError extends Schema.TaggedError<AppImportFileError>()
 
 export interface BackupSource {
     app: ImportApp;
+    mimeType?: string;
     name: string;
+    size?: number;
     uri: string;
 }
 
@@ -55,7 +57,15 @@ export const pickBackupFile = Effect.fn("AppImportFile.pick")(function* pickBack
         })
     );
     const asset = result.canceled ? null : result.assets[0];
-    return asset == null ? null : ({ app, name: asset.name, uri: asset.uri } satisfies BackupSource);
+    return asset == null
+        ? null
+        : ({
+              app,
+              mimeType: asset.mimeType,
+              name: asset.name,
+              size: asset.size,
+              uri: asset.uri,
+          } satisfies BackupSource);
 });
 
 export const readBackupFile = Effect.fn("AppImportFile.read")(function* readBackupFile(
@@ -86,7 +96,7 @@ export const readBackupFile = Effect.fn("AppImportFile.read")(function* readBack
     }
     if (source.app === "bluecoins") {
         if (!isSqliteFile(bytes)) {
-            return { error: { kind: "notExport" }, ok: false } satisfies BackupReading;
+            return { error: { detail: "not_sqlite", kind: "notExport" }, ok: false } satisfies BackupReading;
         }
         return yield* Effect.sync((): BackupReading => {
             let database: ReturnType<typeof deserializeDatabaseSync> | null = null;
@@ -98,7 +108,7 @@ export const readBackupFile = Effect.fn("AppImportFile.read")(function* readBack
                     ? ({ currencyGuesses: {}, ok: true, snapshot: reading.snapshot } satisfies BackupReading)
                     : reading;
             } catch {
-                return { error: { kind: "damaged" }, ok: false };
+                return { error: { detail: "unreadable_database", kind: "damaged" }, ok: false };
             } finally {
                 database?.closeSync();
             }
@@ -125,7 +135,7 @@ export const readBackupFile = Effect.fn("AppImportFile.read")(function* readBack
                 snapshot: readMoneyManagerSnapshot((sql) => opened.getAllSync<object>(sql), archive.version),
             };
         } catch {
-            return { error: { kind: "damaged" }, ok: false };
+            return { error: { detail: "unreadable_database", kind: "damaged" }, ok: false };
         } finally {
             database?.closeSync();
         }

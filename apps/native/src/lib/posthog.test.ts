@@ -63,3 +63,13 @@ test("keeps a cold link for a consenting device without turning on crash reports
         { event: "app_link_opened", properties: { cold_start: true, target: "backup_file" } },
     ]);
 });
+
+test("starts neither client on a Test Lab device, whatever the robot consented to", async () => {
+    vi.doMock("@/lib/test-lab", () => ({ isTestLab: true }));
+    const client = await import("./posthog");
+    client.startPostHog(true, true);
+    expect(client.posthog).toBeNull();
+    expect(client.crashReporter).toBeNull();
+    expect(sent).toStrictEqual([]);
+    vi.doUnmock("@/lib/test-lab");
+});

@@ -7,6 +7,7 @@
         "./analysis": "./src/analysis.ts",
         "./defaults": "./src/defaults.ts",
         "./import-app": "./src/import-app.ts",
+        "./import-failure": "./src/import-failure.ts",
         "./matching": "./src/matching.ts",
         "./plan": "./src/plan.ts",
         "./pro-caps": "./src/pro-caps.ts",

@@ -1,6 +1,7 @@
 import { analyzeSnapshot } from "@outlayr/importer/analysis";
 import { defaultChoices } from "@outlayr/importer/defaults";
 import type { ImportApp } from "@outlayr/importer/import-app";
+import { importFailedProperties } from "@outlayr/importer/import-failure";
 import { buildImportPlan } from "@outlayr/importer/plan";
 import { countBucket } from "@outlayr/money/count-bucket";
 import * as Effect from "effect/Effect";
@@ -41,8 +42,11 @@ export const loadAppImportBackupCommand = createCommand({
         const ledger = yield* readLedgerState(input.db);
         const reading = yield* readBackupFile(source, ledger.currency);
         if (!reading.ok) {
-            // The kind only, never the file's contents: docs/operations/importer-triage.md queries this by source.
-            posthog?.capture("import_failed", { reason: reading.error.kind, source: IMPORT_SOURCE[source.app] });
+            // The file's shape and the reader's stage, never its name or contents: docs/operations/importer-triage.md.
+            posthog?.capture("import_failed", {
+                ...importFailedProperties(source, reading.error),
+                source: IMPORT_SOURCE[source.app],
+            });
             appImportSession.fail({ error: reading.error, fileName: source.name });
             return { error: reading.error, fileName: source.name, kind: "failed" } satisfies BackupLoad;
         }

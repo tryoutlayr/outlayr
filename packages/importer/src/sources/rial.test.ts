@@ -99,7 +99,10 @@ describe(readRialExport, () => {
     it("rejects a CSV that is not a Rial export", () => {
         const result = readRialExport("Date,Category,Amount\n2026-01-05,Food,10.00\n");
         expect(result.ok).toBeFalsy();
-        expect(result.ok ? null : result.error).toStrictEqual({ kind: "notExport" });
+        expect(result.ok ? null : result.error).toStrictEqual({
+            detail: "missing_required_headers",
+            kind: "notExport",
+        });
     });
 
     it("converts a shared expense from its own share on both currency sides", () => {
@@ -167,7 +170,7 @@ describe(readRialExport, () => {
     it("rejects a Rial header with no movement it can read", () => {
         const result = readRialExport(`${HEADER}\n${MOVEMENTS[4]}\n${FOOTER.join("\n")}\n`);
         expect(result.ok).toBeFalsy();
-        expect(result.ok ? null : result.error).toStrictEqual({ kind: "notExport" });
+        expect(result.ok ? null : result.error).toStrictEqual({ detail: "no_rows", kind: "notExport" });
     });
 });
 

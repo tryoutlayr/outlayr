@@ -7,6 +7,7 @@ import type { SourceAccount, SourceCategory, SourceEntry, ImportSnapshot, Source
 
 export interface RialReadError {
     kind: "notExport";
+    detail: "empty_file" | "missing_required_headers" | "no_rows";
 }
 
 export type RialReading = { ok: true; snapshot: ImportSnapshot } | { ok: false; error: RialReadError };
@@ -90,8 +91,8 @@ interface TransferRow extends Row {
     direction: Direction;
 }
 
-function notExport(): RialReading {
-    return { error: { kind: "notExport" }, ok: false };
+function notExport(detail: RialReadError["detail"]): RialReading {
+    return { error: { detail, kind: "notExport" }, ok: false };
 }
 
 function columnsOf(header: readonly string[]): Map<Column, number> {
@@ -577,12 +578,12 @@ function asMovement({ direction, ...row }: TransferRow): Movement {
 export function readRialExport(text: string): RialReading {
     const [header, ...rows] = parseCsv(text);
     if (header == null) {
-        return notExport();
+        return notExport("empty_file");
     }
     const columns = columnsOf(header);
     const hasAmount = columns.has("amountBs") || columns.has("amountUsd");
     if (!hasAmount || REQUIRED.some((column) => !columns.has(column))) {
-        return notExport();
+        return notExport("missing_required_headers");
     }
 
     const { movements, transfers: transferRows, unreadRowCount } = readRows(rows, columns);
@@ -604,7 +605,7 @@ export function readRialExport(text: string): RialReading {
     const entryRows = [...movements, ...converted].sort((left, right) => left.index - right.index);
     const { categories, entries } = buildEntries(entryRows, byName);
     if (entries.length === 0 && transfers.length === 0) {
-        return notExport();
+        return notExport("no_rows");
     }
 
     return {

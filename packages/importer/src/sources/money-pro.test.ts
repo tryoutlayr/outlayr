@@ -417,7 +417,10 @@ describe("readMoneyProReport", () => {
 
     it("answers notExport for a PDF that is not a Money Pro report", () => {
         const pdf = buildPdf([[text(36, 100, "Hola mundo"), rule(120)]]);
-        expect(readMoneyProReport(pdf, "VES")).toStrictEqual({ error: { kind: "notExport" }, ok: false });
+        expect(readMoneyProReport(pdf, "VES")).toStrictEqual({
+            error: { detail: "missing_report_header", kind: "notExport" },
+            ok: false,
+        });
     });
 
     it("refuses a report cut short anywhere, even after its last page", () => {
@@ -607,7 +610,10 @@ describe("readMoneyProReport", () => {
             ],
             ["flate", "corrupt"]
         );
-        expect(readMoneyProReport(pdf, "VES")).toStrictEqual({ error: { kind: "damaged" }, ok: false });
+        expect(readMoneyProReport(pdf, "VES")).toStrictEqual({
+            error: { detail: "corrupt_file", kind: "damaged" },
+            ok: false,
+        });
     });
 
     it("reads a bare dollar as USD when the fallback's ISO code appears in the report", () => {

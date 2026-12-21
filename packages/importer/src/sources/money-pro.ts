@@ -7,7 +7,15 @@ import type { PdfPage } from "../pdf-read";
 import type { ImportSnapshot, SourceAccount, SourceCategory, SourceEntry, SourceTransfer } from "../types";
 import { isoDay } from "./iso-day";
 
-export type MoneyProReadError = { kind: "notExport" } | { kind: "damaged" };
+export type MoneyProReadError =
+    | { kind: "notExport"; detail: "not_pdf" | "missing_report_header" | "no_rows" }
+    | { kind: "damaged"; detail: "corrupt_file" | "too_large" };
+
+const PDF_REJECTION = {
+    damaged: { detail: "corrupt_file", kind: "damaged" },
+    notPdf: { detail: "not_pdf", kind: "notExport" },
+    tooLarge: { detail: "too_large", kind: "damaged" },
+} as const satisfies Record<string, MoneyProReadError>;
 
 export type MoneyProReadResult = { ok: true; snapshot: ImportSnapshot } | { ok: false; error: MoneyProReadError };
 
@@ -565,7 +573,7 @@ function fillDollars(entries: SourceEntry[], transfers: readonly SourceTransfer[
 export function readMoneyProReport(bytes: Uint8Array, fallbackCurrency: string): MoneyProReadResult {
     const read = readPdfPages(bytes);
     if (!read.ok) {
-        return { error: { kind: read.reason === "notPdf" ? "notExport" : "damaged" }, ok: false };
+        return { error: PDF_REJECTION[read.reason], ok: false };
     }
 
     const entries: EntryDraft[] = [];
@@ -786,7 +794,7 @@ export function readMoneyProReport(bytes: Uint8Array, fallbackCurrency: string):
     }
 
     if (!sawHeader) {
-        return { error: { kind: "notExport" }, ok: false };
+        return { error: { detail: "missing_report_header", kind: "notExport" }, ok: false };
     }
 
     const drafts: (EntryDraft | TransferDraft)[] = [...entries, ...transfers].sort(
@@ -939,7 +947,7 @@ export function readMoneyProReport(bytes: Uint8Array, fallbackCurrency: string):
     fillDollars(sourceEntries, sourceTransfers, fallbackCurrency);
 
     if (sourceEntries.length === 0 && sourceTransfers.length === 0) {
-        return { error: { kind: "notExport" }, ok: false };
+        return { error: { detail: "no_rows", kind: "notExport" }, ok: false };
     }
 
     return {

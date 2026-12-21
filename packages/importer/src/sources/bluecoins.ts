@@ -7,7 +7,9 @@ import type { SqliteCell } from "./sqlite-row";
 
 export { isSqliteFile } from "./sqlite-file";
 
-export type BluecoinsReadError = { kind: "notExport" } | { kind: "damaged" };
+export type BluecoinsReadError =
+    | { kind: "notExport"; detail: "not_sqlite" | "missing_required_tables" }
+    | { kind: "damaged"; detail: "unreadable_database" };
 
 export type BluecoinsReading = { ok: true; snapshot: ImportSnapshot } | { ok: false; error: BluecoinsReadError };
 
@@ -70,10 +72,6 @@ function optionalTable(all: SqlAll, sql: string): Row[] {
 
 function ids(rows: readonly Row[], column: string): Row[] {
     return [...rows].sort((left, right) => (numberOrNull(left[column]) ?? 0) - (numberOrNull(right[column]) ?? 0));
-}
-
-function notExport(): BluecoinsReading {
-    return { error: { kind: "notExport" }, ok: false };
 }
 
 function mostCommon(values: readonly string[]): string | null {
@@ -400,11 +398,11 @@ export function readBluecoinsSnapshot(all: SqlAll): BluecoinsReading {
     try {
         tables = readTable(all, "SELECT name FROM sqlite_master WHERE type = 'table'");
     } catch {
-        return { error: { kind: "damaged" }, ok: false };
+        return { error: { detail: "unreadable_database", kind: "damaged" }, ok: false };
     }
     const names = new Set(tables.map((row) => text(row.name).trim().toUpperCase()));
     if (REQUIRED_TABLES.some((name) => !names.has(name))) {
-        return notExport();
+        return { error: { detail: "missing_required_tables", kind: "notExport" }, ok: false };
     }
 
     try {
@@ -538,6 +536,6 @@ export function readBluecoinsSnapshot(all: SqlAll): BluecoinsReading {
             },
         };
     } catch {
-        return { error: { kind: "damaged" }, ok: false };
+        return { error: { detail: "unreadable_database", kind: "damaged" }, ok: false };
     }
 }

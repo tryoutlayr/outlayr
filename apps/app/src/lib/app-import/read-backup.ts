@@ -12,14 +12,19 @@ import type { ImportSnapshot } from "@outlayr/importer/types";
 
 import type { WebImportApp } from "@/components/dashboard/import/app/model";
 
-export type AppImportReadError = MoneyManagerArchiveError | TuCajaReadError | BluecoinsReadError | MoneyProReadError;
+export type AppImportReadError =
+    | MoneyManagerArchiveError
+    | TuCajaReadError
+    | BluecoinsReadError
+    | MoneyProReadError
+    | { kind: "damaged"; detail: "unreadable_file" };
 
 /** `currencyGuesses` is empty for the sources whose accounts already name their currency. */
 export type BackupReading =
     | { ok: true; currencyGuesses: Record<string, string | null>; snapshot: ImportSnapshot }
     | { ok: false; error: AppImportReadError };
 
-const DAMAGED: BackupReading = { error: { kind: "damaged" }, ok: false };
+const UNREADABLE_DATABASE: BackupReading = { error: { detail: "unreadable_database", kind: "damaged" }, ok: false };
 
 /** Lets the "Reading" screen paint before a synchronous unzip or query holds the thread. */
 const paint = () =>
@@ -70,7 +75,7 @@ async function readMoneyManager(bytes: Uint8Array): Promise<BackupReading> {
             database.close();
         }
     } catch {
-        return DAMAGED;
+        return UNREADABLE_DATABASE;
     }
 }
 
@@ -89,7 +94,7 @@ async function readTuCaja(bytes: Uint8Array, fallbackCurrency: string): Promise<
 async function readBluecoins(bytes: Uint8Array): Promise<BackupReading> {
     // The wizard was opened for Bluecoins, so a file without the SQLite header is simply the wrong one.
     if (!isSqliteFile(bytes)) {
-        return { error: { kind: "notExport" }, ok: false };
+        return { error: { detail: "not_sqlite", kind: "notExport" }, ok: false };
     }
     await paint();
     try {
@@ -101,7 +106,7 @@ async function readBluecoins(bytes: Uint8Array): Promise<BackupReading> {
             database.close();
         }
     } catch {
-        return DAMAGED;
+        return UNREADABLE_DATABASE;
     }
 }
 
@@ -110,7 +115,7 @@ export async function readBackupFile(file: File, app: WebImportApp, fallbackCurr
     try {
         bytes = new Uint8Array(await file.arrayBuffer());
     } catch {
-        return DAMAGED;
+        return { error: { detail: "unreadable_file", kind: "damaged" }, ok: false };
     }
     if (app === "tuCaja") {
         return readTuCaja(bytes, fallbackCurrency);

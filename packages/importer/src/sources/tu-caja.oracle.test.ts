@@ -825,10 +825,16 @@ function workbookBytes({ format, columns, duplicate }: Workbook) {
 
 function workbookModel({ format, columns }: Workbook) {
     if (format === "truncated" || format === "oversized") {
-        return { ok: false, error: { kind: "damaged" } };
+        return { ok: false, error: { detail: format === "truncated" ? "corrupt_file" : "too_large", kind: "damaged" } };
     }
-    if (format !== "xlsx" || required.some((c) => !columns.includes(c))) {
-        return { ok: false, error: { kind: "notExport" } };
+    if (format !== "xlsx") {
+        return { ok: false, error: { detail: "not_xlsx", kind: "notExport" } };
+    }
+    if (columns.length === 0) {
+        return { ok: false, error: { detail: "empty_sheet", kind: "notExport" } };
+    }
+    if (required.some((c) => !columns.includes(c))) {
+        return { ok: false, error: { detail: "missing_required_headers", kind: "notExport" } };
     }
     return {
         ok: true,

@@ -5,10 +5,10 @@ import { strFromU8, unzipSync } from "fflate";
 import { isSqliteFile } from "../sqlite-file";
 
 export type MoneyManagerArchiveError =
-    | { kind: "notBackup" }
-    | { kind: "realbyte" }
-    | { kind: "damaged" }
-    | { kind: "newer"; version: number };
+    | { kind: "notBackup"; detail: "not_zip" | "missing_database" }
+    | { kind: "realbyte"; detail: "sqlite_file" }
+    | { kind: "damaged"; detail: "corrupt_zip" | "invalid_meta" | "unreadable_database" }
+    | { kind: "newer"; detail: "newer_version"; version: number };
 
 const ZIP_SCAN = 64;
 
@@ -60,28 +60,28 @@ function metaVersion(bytes: Uint8Array | undefined): number | "damaged" {
 
 export function readMoneyManagerArchive(bytes: Uint8Array): MoneyManagerArchive {
     if (isSqliteFile(bytes)) {
-        return { error: { kind: "realbyte" }, ok: false };
+        return { error: { detail: "sqlite_file", kind: "realbyte" }, ok: false };
     }
     const offset = findZipOffset(bytes);
     if (offset < 0) {
-        return { error: { kind: "notBackup" }, ok: false };
+        return { error: { detail: "not_zip", kind: "notBackup" }, ok: false };
     }
     let entries: Record<string, Uint8Array>;
     try {
         entries = unzipSync(bytes.subarray(offset));
     } catch {
-        return { error: { kind: "damaged" }, ok: false };
+        return { error: { detail: "corrupt_zip", kind: "damaged" }, ok: false };
     }
     const database = entries["MyFinance.db"];
     if (database == null) {
-        return { error: { kind: "notBackup" }, ok: false };
+        return { error: { detail: "missing_database", kind: "notBackup" }, ok: false };
     }
     const version = metaVersion(entries.backup_meta);
     if (version === "damaged") {
-        return { error: { kind: "damaged" }, ok: false };
+        return { error: { detail: "invalid_meta", kind: "damaged" }, ok: false };
     }
     if (version > 1) {
-        return { error: { kind: "newer", version }, ok: false };
+        return { error: { detail: "newer_version", kind: "newer", version }, ok: false };
     }
     return { database, ok: true, version };
 }

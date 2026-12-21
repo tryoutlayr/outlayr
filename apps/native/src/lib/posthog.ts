@@ -8,6 +8,7 @@ import { scrubQueryParams } from "@/domain/exception-scrub";
 import { dropLaunchUrl } from "@/domain/launch-url-scrub";
 import { ENV } from "@/env";
 import { purchaseListener } from "@/lib/purchase-listener";
+import { isTestLab } from "@/lib/test-lab";
 
 const CRASH_STORAGE_PREFIX = "outlayr.crash.";
 
@@ -64,7 +65,8 @@ export function startPostHog(share: boolean, crash: boolean) {
         launchTarget = undefined;
     }
     const token = ENV.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN;
-    if (__DEV__ || !token || posthog !== null) {
+    // Play's pre-launch robots tap through onboarding and would count as real installs and crashes.
+    if (__DEV__ || isTestLab || !token || posthog !== null) {
         return;
     }
     posthog = new PostHog(token, {

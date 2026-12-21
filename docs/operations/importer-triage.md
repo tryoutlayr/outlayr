@@ -2,13 +2,13 @@
 
 ## Finding failing imports
 
-When an app backup cannot be read, the app and the web app send `import_failed` with the source app and the reader's error kind (`notExport`, `notBackup`, `damaged`, `realbyte`, `newer`). It carries nothing from the file. Like every usage event, it is only sent with **Share analytics** on. Rank the last week in PostHog SQL:
+When an app backup cannot be read, the app and the web app send `import_failed` with the source app, the reader's error kind as `reason` (`notExport`, `notBackup`, `damaged`, `realbyte`, `newer`) and the stage that refused it as `rejection_detail` (`missing_required_headers`, `not_pdf`, `no_rows`, `too_large` and so on; each reader's error type lists its own). It also carries `file_extension` (a known extension, `other` or `none`), and `mime_type` and `file_size_bytes` when the platform reports them; the app's share sheet hand-over does not. Never the file's name or contents. Like every usage event, it is only sent with **Share analytics** on. Rank the last week in PostHog SQL:
 
 ```sql
-SELECT properties.source AS source, properties.reason AS reason, count() AS failures
+SELECT properties.source AS source, properties.rejection_detail AS detail, properties.file_extension AS extension, count() AS failures
 FROM events
 WHERE event = 'import_failed' AND timestamp > now() - INTERVAL 7 DAY
-GROUP BY source, reason
+GROUP BY source, detail, extension
 ORDER BY failures DESC
 ```
 
