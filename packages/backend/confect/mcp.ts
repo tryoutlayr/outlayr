@@ -227,7 +227,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { destructiveHint: false, idempotentHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(CreateGoalInput)).fields,
                         description:
-                            "Create a savings goal for an asset account, or a payoff plan for a liability with a debt or a person account with any balance. An account has one payoff plan; change it with update_goal. Use accountId from account_balances. The targetDate is a future YYYY-MM-DD in the user's time zone. Savings targetAmount is in the account currency; payoff targets zero. Requires ledger:read and ledger:goals:read. Reuse idempotencyKey on retry; a key stays matched to its request for 30 days.",
+                            "Create a savings goal for an asset account, or a payoff plan for a liability with a debt or a person account with any balance. An account has one payoff plan; change it with update_goal. Use accountId from account_balances. The targetDate is a future YYYY-MM-DD in the user's time zone. A payoff plan needs one; omit it for a savings goal with no deadline, which the web app shows and the mobile app hides until it has a date. Savings targetAmount is in the account currency; payoff targets zero. Requires ledger:read and ledger:goals:read. Reuse idempotencyKey on retry; a key stays matched to its request for 30 days.",
                         handler: (ctx, args, user) => {
                             requireScopes(user, READ, GOALS);
                             return ctx.runMutation(internal.mcpManagement.createGoal, { ...args, user });
@@ -241,7 +241,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { openWorldHint: false },
                         args: SchemaToValidator.compileSchema(Schema.Struct(UpdateGoalInput)).fields,
                         description:
-                            "Change a goal's name, target or deadline while preserving its starting balance. Use goalId and expectedVersion from list_goals. An updated deadline must be a future YYYY-MM-DD. Requires ledger:read and ledger:goals:read.",
+                            "Change a goal's name, target or deadline while preserving its starting balance. Use goalId and expectedVersion from list_goals. Omit targetDate to keep the deadline, pass a future YYYY-MM-DD to change it, or pass null to clear it from a savings goal. The mobile app hides a goal with no deadline until it has a date. A payoff plan always needs a deadline. Requires ledger:read and ledger:goals:read.",
                         handler: (ctx, args, user) => {
                             requireScopes(user, READ, GOALS);
                             return ctx.runMutation(internal.mcpManagement.updateGoal, { ...args, user });

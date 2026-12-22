@@ -2778,7 +2778,48 @@ describe("a savings goal from a build that predates the start anchor", () => {
         expect(row.targetDate.getTime()).toBe(9000);
     });
 
-    it("tombstones a dateless goal rather than keeping a copy the server has lost", async () => {
+    it("leaves out a dateless goal without queueing a delete, and shows it once it has a date", async () => {
+        const db = makeDb();
+        await withAccount(db);
+        await Effect.runPromise(Meta.set(db, "syncEnabled", true));
+        const queuedGoals = () => db.select().from(outbox).where(eq(outbox.tableName, "savingsGoals"));
+
+        await Effect.runPromise(applyPulledRows(db, { cursor: 1, rows: [legacyGoal()] }));
+        await Effect.runPromise(
+            applyPulledRows(db, { cursor: 2, rows: [{ ...legacyGoal({ targetDate: null }), seq: 2, updatedAt: 6000 }] })
+        );
+        await expect(db.select().from(savingsGoals)).resolves.toStrictEqual([]);
+        await expect(queuedGoals()).resolves.toStrictEqual([]);
+
+        await Effect.runPromise(
+            applyPulledRows(db, { cursor: 3, rows: [{ ...legacyGoal(), seq: 3, updatedAt: 7000 }] })
+        );
+        const [goal] = await db.select().from(savingsGoals);
+        expect(goal).toMatchObject({ deletedAt: null, targetDate: AT(9000) });
+    });
+
+    it("brings back a dated goal over the tombstone an older build wrote for it", async () => {
+        const db = makeDb();
+        await withAccount(db);
+        await db.insert(savingsGoals).values({
+            accountId: "acct-1",
+            currency: "USD",
+            dateCreated: AT(1000),
+            deletedAt: AT(8000),
+            id: "goal-1",
+            name: "Emergency fund",
+            targetAmount: 5000,
+            targetDate: AT(0),
+            updatedAt: AT(8000),
+        });
+
+        await Effect.runPromise(applyPulledRows(db, { cursor: 1, rows: [legacyGoal()] }));
+
+        const [goal] = await db.select().from(savingsGoals);
+        expect(goal).toMatchObject({ deletedAt: null, targetDate: AT(9000) });
+    });
+
+    it("applies the rest of a page that holds a dateless goal", async () => {
         const db = makeDb();
         await withAccount(db);
 
@@ -2789,12 +2830,7 @@ describe("a savings goal from a build that predates the start anchor", () => {
             })
         );
 
-        const [goal] = await db.select().from(savingsGoals);
-        if (goal === undefined) {
-            throw new Error("expected goal");
-        }
-        expect(goal.deletedAt).not.toBeNull();
-        expect(applied.applied).toBe(2);
+        expect(applied.applied).toBe(1);
         const [kept] = await db.select().from(transactions);
         if (kept === undefined) {
             throw new Error("expected kept");

@@ -74,7 +74,7 @@ Send `Authorization: Bearer <access_token>` with every request to `{origin}/mcp`
 - `create_category` and `update_category`: create, rename or move categories. Set a color with `color` (#RRGGBB), or choose an `icon` or `emoji`. Pass null to clear an artwork field.
 - `create_budget` and `update_budget`: create budgets or change their amount, currency, period, start date or rollover.
 - `list_goals`: savings and payoff targets, linked accounts and current progress.
-- `create_goal` and `update_goal`: create a savings goal or payoff plan, or change its name, target or deadline.
+- `create_goal` and `update_goal`: create a savings goal or payoff plan, or change its name, target or deadline. A savings goal can have no deadline: leave out `targetDate` when creating, or pass null to clear it. The mobile app hides a goal with no deadline until it has a date.
 - `search_merchants`: find descriptions in synced entry history. Management access also shows matching personal rules. Follow `nextCursor` until it is null.
 - `set_merchant_rule`: remember the name and default category to use when `log_entry` receives a matching description. An explicit entry category takes precedence for filing. A matching rule can still replace the note with the merchant display name. Set `icon` or an `imageKey` for a photo already uploaded and confirmed in your Outlayr account. Omit either field to keep it or pass null to clear it.
 - `list_merchant_rules` and `remove_merchant_rule`: view or remove personal rules by ID, without changing past entries. Listing needs `ledger:read` and `ledger:manage`; removing needs `ledger:manage`.

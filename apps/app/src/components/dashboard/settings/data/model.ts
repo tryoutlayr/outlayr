@@ -270,7 +270,7 @@ const WIRE_DEFAULTS: Partial<Record<SyncedTable, Change>> = {
     accounts: { kind: "asset" },
     categories: { customName: false },
     outsideMoves: { adjustment: false },
-    savingsGoals: { startAmount: 0, startAmountUsd: 0, targetDate: 0 },
+    savingsGoals: { startAmount: 0, startAmountUsd: 0 },
     transactions: { uncleared: false, unreviewed: false },
 };
 

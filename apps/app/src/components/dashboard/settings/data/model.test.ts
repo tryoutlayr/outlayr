@@ -193,6 +193,25 @@ describe("archivePushes", () => {
         expect(archivePushes(file, server, NOW)).toEqual([]);
     });
 
+    it("restores a goal with no deadline without inventing a 1970 one", () => {
+        const goal = row("savingsGoals", "g1", {
+            accountId: "a1",
+            currency: "USD",
+            dateCreated: NOW - 9000,
+            name: "Trip",
+            sortOrder: 0,
+            targetAmount: 1000,
+            targetAmountUsd: 1000,
+            targetDate: null,
+        });
+        const deleted = { ...goal, deletedAt: DELETED_AT, localId: "g2" };
+        const pushes = archivePushes(fileOf([goal, deleted]), [{ ...goal, localId: "g2" }], NOW);
+        expect(pushes).toMatchObject([
+            { deletedAt: null, fields: { targetDate: null }, localId: "g1" },
+            { deletedAt: DELETED_AT, fields: { targetDate: null }, localId: "g2" },
+        ]);
+    });
+
     it("brings back an erased ledger, past the erase's era", () => {
         const file = fileOf([entry("e1")]);
         const erased = entry("e1", { amount: 0, date: 0, note: "" }, { deletedAt: NOW - 1, updatedAt: NOW - 1 });

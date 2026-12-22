@@ -35,6 +35,7 @@ import {
     occurrenceSlotSql,
     outbox,
     outsidePayments,
+    savingsGoals,
     tags,
     transactions,
     transactionAttachments,
@@ -522,8 +523,10 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
     let { cursor } = page;
     for (const row of usable) {
         const local = existing.get(row.table)?.get(row.localId);
+        // A zero date marks a goal this device could not store, never a delete the reader made.
+        const unstorable = row.table === "savingsGoals" && toEpoch(local?.targetDate) === 0;
         const localVersion =
-            local === undefined
+            local === undefined || unstorable
                 ? null
                 : {
                       deletedAt: toEpoch(local.deletedAt),
@@ -569,14 +572,9 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
             row.table === "transactions"
                 ? yield* resolveOccurrence(db, row, local, now, corrected, carriedLeads, purchases)
                 : row;
-        const outcome = yield* writeRow(
-            db,
-            resolved,
-            local,
-            now,
-            dated ? calendar : null,
-            carriedLeads.get(row.localId)
-        );
+        const outcome = isDatelessGoal(row)
+            ? yield* leaveOutGoal(db, row, local)
+            : yield* writeRow(db, resolved, local, now, dated ? calendar : null, carriedLeads.get(row.localId));
         if (outcome === "unchanged") {
             continue;
         }
@@ -1154,6 +1152,22 @@ const reconcileDuplicates = Effect.fn("SyncCore.reconcileDuplicates")(function* 
     }
 });
 
+const isDatelessGoal = (row: PulledRow) =>
+    row.table === "savingsGoals" && row.deletedAt === null && row.fields.targetDate == null;
+
+// `targetDate` is NOT NULL here, so a goal with no deadline is left out. A tombstone would delete it everywhere.
+const leaveOutGoal = Effect.fn("SyncCore.leaveOutGoal")(function* leaveOutGoal(
+    db: Database,
+    row: PulledRow,
+    local: Row | undefined
+) {
+    if (local === undefined) {
+        return "unchanged" as const;
+    }
+    yield* query("write", () => db.delete(savingsGoals).where(eq(savingsGoals.id, row.localId)));
+    return "verbatim" as const;
+});
+
 const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
     db: Database,
     row: PulledRow,
@@ -1165,10 +1179,8 @@ const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
     const spec = SYNCED_SPECS[row.table];
 
     const lostCategory = row.table === "budgets" && (yield* resolveBudgetCategory(db, row, now));
-    // A NOT NULL `targetDate` an older peer cleared is written as a queued tombstone, converging both on deleted.
-    const datelessGoal = row.table === "savingsGoals" && row.deletedAt === null && row.fields.targetDate == null;
     const lostTagPair = row.table === "transactionTags" && (yield* resolveTagLink(db, row, now));
-    const rewritten = lostCategory || datelessGoal || lostTagPair;
+    const rewritten = lostCategory || lostTagPair;
 
     const values = {
         ...toLocalFields(spec, row.fields),

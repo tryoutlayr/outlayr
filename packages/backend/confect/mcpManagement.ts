@@ -131,7 +131,7 @@ export const CreateGoalInput = {
     kind: GoalKind,
     name: Name,
     targetAmount: Schema.optional(Schema.Number),
-    targetDate: Schema.String,
+    targetDate: Schema.optional(Schema.String),
 };
 export const UpdateGoalInput = {
     expectedVersion: Version,
@@ -139,7 +139,7 @@ export const UpdateGoalInput = {
     patch: Schema.Struct({
         name: Schema.optional(Name),
         targetAmount: Schema.optional(Schema.Number),
-        targetDate: Schema.optional(Schema.String),
+        targetDate: Schema.optional(Schema.NullOr(Schema.String)),
     }),
 };
 

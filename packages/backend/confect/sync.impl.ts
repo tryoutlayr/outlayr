@@ -360,6 +360,10 @@ function pushVerdict(
     if (existing === null) {
         return "accept";
     }
+    // Older phone builds cannot store a goal with no deadline, so they tombstone it with a zero date on pull.
+    if (row.table === "savingsGoals" && row.deletedAt !== null && row.fields.targetDate === 0) {
+        return "skip";
+    }
     const policyTieDecision = transactionPolicyTieDecision(row, existing);
     if (policyTieDecision !== null) {
         return policyTieDecision === "incoming" ? "accept" : { winner: existing, newer: false };

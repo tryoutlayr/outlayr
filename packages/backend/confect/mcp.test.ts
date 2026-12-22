@@ -578,6 +578,76 @@ describe("the MCP server", () => {
         expect(goal).toMatchObject({ balance: 500, currency: "USD", exact: true, progress: 0.5, remaining: 500 });
     });
 
+    it("creates a savings goal with no deadline, and clears one without moving the target or start", async () => {
+        const t = setup();
+        const owner = await seedProUser(t);
+        const user = {
+            connectionId: "test",
+            scopes: ["ledger:goals:read", "ledger:manage", "ledger:read"],
+            userId: owner.userId,
+        };
+        await seedSavings(t, owner, []);
+        const targetDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+        const args = { accountId: "savings", kind: "savings", name: "Trip", targetAmount: 1000 } as const;
+        const open = await t.mutation(internal.mcpManagement.createGoal, { ...args, idempotencyKey: "open", user });
+        expect(open).toMatchObject({ monthlyPace: null, onTrack: null, progress: 0.5, targetDate: null });
+
+        const dated = await t.mutation(internal.mcpManagement.createGoal, {
+            ...args,
+            idempotencyKey: "dated",
+            targetDate,
+            user,
+        });
+        const renamed = await t.mutation(internal.mcpManagement.updateGoal, {
+            expectedVersion: dated.version,
+            goalId: dated.id,
+            patch: { name: "Japan" },
+            user,
+        });
+        expect(renamed.targetDate).toBe(targetDate);
+        const manager = await connect(t, owner.userId, user.scopes);
+        const cleared = await manager("tools/call", {
+            arguments: { expectedVersion: renamed.version, goalId: dated.id, patch: { targetDate: null } },
+            name: "update_goal",
+        });
+        expect(cleared.body.result?.isError).toBeFalsy();
+        const { goals } = await t.query(internal.mcpManagement.listGoals, { user });
+        expect(goals.find((goal) => goal.id === dated.id)).toMatchObject({
+            name: "Japan",
+            startAmount: 500,
+            targetAmount: 1000,
+            targetDate: null,
+        });
+    });
+
+    it("refuses a payoff plan with no deadline", async () => {
+        const t = setup();
+        const owner = await seedProUser(t);
+        const user = { connectionId: "test", scopes: ["ledger:manage"], userId: owner.userId };
+        await seedSavings(t, owner, []);
+        await t.run(async (ctx) => {
+            const account = await ctx.db.query("accounts").first();
+            if (account) {
+                await ctx.db.patch(account._id, { kind: "person" });
+            }
+        });
+        const plan = { accountId: "savings", idempotencyKey: "payoff", kind: "payoff", name: "Repay", user } as const;
+        await expect(t.mutation(internal.mcpManagement.createGoal, plan)).rejects.toThrow("needs a target date");
+        const saved = await t.mutation(internal.mcpManagement.createGoal, {
+            ...plan,
+            idempotencyKey: "dated",
+            targetDate: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+        });
+        await expect(
+            t.mutation(internal.mcpManagement.updateGoal, {
+                expectedVersion: saved.version,
+                goalId: saved.id,
+                patch: { targetDate: null },
+                user,
+            })
+        ).rejects.toThrow("needs a target date");
+    });
+
     it("keeps a goal deadline on the requested day when local midnight is skipped", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date("2027-08-01T12:00:00Z"));

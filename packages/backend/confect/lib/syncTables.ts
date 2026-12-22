@@ -170,7 +170,7 @@ export const savingsGoalFields = {
     startAmountUsd: Schema.optional(Schema.NullOr(Schema.Number)),
     targetAmount: Schema.Number,
     targetAmountUsd: Schema.NullOr(Schema.Number),
-    /** Nullable for the same reason; `isReplicated` refuses a dateless row instead. */
+    /** Null is a goal with no deadline. Phones cannot store one, so their sync leaves it out. */
     targetDate: Schema.NullOr(Schema.Number),
 };
 

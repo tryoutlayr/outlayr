@@ -118,7 +118,7 @@ export const SYNCED_SPECS = {
     budgetPlans: synced(budgetPlans, budgetPlans.id),
     savingsGoals: synced(savingsGoals, savingsGoals.id, {
         // Start amounts default to 0, never null: null means unconvertible and would withhold the goal's progress.
-        // `targetDate: 0` only lets a dateless goal be written as a tombstone (see `writeRow`).
+        // `targetDate: 0` only lets a deleted dateless goal's tombstone be written; `leaveOutGoal` handles a live one.
         defaults: { startAmount: 0, startAmountUsd: 0, targetDate: 0 },
     }),
     tags: synced(tags, tags.id),

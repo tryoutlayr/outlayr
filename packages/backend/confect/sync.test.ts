@@ -716,6 +716,36 @@ describe("push conflict resolution", () => {
         expect(stored[0].deletedAt).toBe(100);
     });
 
+    it("keeps a goal with no deadline when an older phone build tombstones it, but not when a person deletes it", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const goal = {
+            deletedAt: null,
+            fields: {
+                accountId: "acct-1",
+                currency: "USD",
+                dateCreated: 1000,
+                name: "Emergency fund",
+                sortOrder: 0,
+                targetAmount: 5000,
+                targetAmountUsd: 5000,
+                targetDate: null,
+            },
+            localId: "goal-1",
+            table: "savingsGoals",
+            updatedAt: 1000,
+        } satisfies Arm<"savingsGoals">;
+        const stored = () => t.run((ctx) => ctx.db.query("savingsGoals").unique());
+
+        await pushAs(t, owner, DEVICE_A, [goal]);
+        const dateless = { ...goal, deletedAt: 9000, fields: { ...goal.fields, targetDate: 0 }, updatedAt: 9000 };
+        await expect(pushAs(t, owner, DEVICE_B, [dateless])).resolves.toMatchObject({ accepted: 0, skipped: 1 });
+        await expect(stored()).resolves.toMatchObject({ deletedAt: null, targetDate: null });
+
+        await pushAs(t, owner, DEVICE_A, [{ ...goal, deletedAt: 9500, updatedAt: 9500 }]);
+        await expect(stored()).resolves.toMatchObject({ deletedAt: 9500 });
+    });
+
     it("a restore lands on its tombstone and reaches the next pull with its marker", async () => {
         const t = harness();
         const owner = await seedProUser(t);

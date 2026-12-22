@@ -134,7 +134,10 @@ function targetOf(amount: number | undefined, currency: string, payoff: boolean)
         : Effect.fail(managementError("The target rounds to zero in this currency."));
 }
 
-function targetDateOf(date: string, now: number, offsetAt: OffsetAt) {
+function targetDateOf(date: string | null, payoff: boolean, now: number, offsetAt: OffsetAt) {
+    if (date === null) {
+        return payoff ? Effect.fail(managementError("A payoff plan needs a target date.")) : Effect.succeed(null);
+    }
     const midnight = wallMidnight(date);
     const today = isoDay(now, offsetAt(now));
     const invalid = Effect.fail(managementError("Use a future target date in YYYY-MM-DD form."));
@@ -160,7 +163,7 @@ export const createGoal = FunctionImpl.make(spec, "createGoal", (args) =>
             args.kind,
             args.name.trim(),
             args.targetAmount ?? null,
-            args.targetDate,
+            args.targetDate ?? null,
         ]);
         const rows = yield* goalRows(userId);
         const existing = rows.find((row) => row.localId === id);
@@ -198,7 +201,7 @@ export const createGoal = FunctionImpl.make(spec, "createGoal", (args) =>
         }
         const { currency } = account;
         const targetAmount = yield* targetOf(args.targetAmount, currency, payoff);
-        const targetDate = yield* targetDateOf(args.targetDate, now, offsetAt);
+        const targetDate = yield* targetDateOf(args.targetDate ?? null, payoff, now, offsetAt);
         const startAmount = account.balance;
         const lookup = yield* writeRates();
         const rateDate = DateTime.toDate(DateTime.makeUnsafe(now));
@@ -281,7 +284,7 @@ export const updateGoal = FunctionImpl.make(spec, "updateGoal", (args) =>
         const targetDate =
             patch.targetDate === undefined
                 ? row.targetDate
-                : yield* targetDateOf(patch.targetDate, now, yield* zoneOffset(userId, now));
+                : yield* targetDateOf(patch.targetDate, isPayoffPlan(row), now, yield* zoneOffset(userId, now));
         if (name === row.name && targetAmount === row.targetAmount && targetDate === row.targetDate) {
             return yield* savedGoal(userId, row);
         }
