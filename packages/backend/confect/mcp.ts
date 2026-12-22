@@ -20,6 +20,12 @@ import { runEdge, runEdgeSync } from "./lib/runEdge";
 import { sha256Hex } from "./lib/sha256Hex";
 import { DeleteEntryInput, DeletedEntry, LogEntryInput, LoggedEntry, Tags, UpdateEntryInput } from "./mcpEntries";
 import {
+    ImportTransactionsInput,
+    ImportTransactionsResult,
+    PreviewImportInput,
+    PreviewImportResult,
+} from "./mcpImport";
+import {
     AccountBalances,
     BudgetStatus,
     CardStatement,
@@ -367,6 +373,45 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         ].join(" "),
                         handler: (ctx, args, user) => ctx.runMutation(internal.mcpEntries.logEntry, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(LoggedEntry),
+                        scope: WRITE,
+                    })
+                ),
+                preview_import: statesLedgerDay(
+                    tool({
+                        annotations: { readOnlyHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(PreviewImportInput)).fields,
+                        description: [
+                            "Checks a batch of up to 100 statement rows before anything is written. Preview first, show the user the ready rows, the likely duplicates with their matches, and the unresolved rows with their problems, and import only what the user approves.",
+                            "`rows` is 1 to 100 rows; split a longer statement into batches and import each before previewing the next. Each row has a unique `rowId` of 1 to 200 characters, `kind`, positive `amount`, and required `date` (YYYY-MM-DD in the user's time zone); optional `currency` defaults to the user's main currency, then USD, and optional `note` is the statement description.",
+                            "`account` or `accountId` as a name or stable ID; null or omitted means no account. IDs win over names.",
+                            "`category` or `categoryId` as a name or stable ID; IDs win over names. Omitted, Outlayr infers from a merchant rule, then where the same note was last filed. Pass `category: null` (or `categoryId: null`) to leave a category blank and never infer one. An unresolved row with no match is listed instead of guessed.",
+                            "Leave out transfers between the user's own accounts; use log_transfer for those.",
+                            "Likely duplicates match the ledger by accounting day, amount, currency, kind and an equal or missing account, or within 3 days with the same merchant notes; a row matching an earlier row in the batch with the same day, amount, currency, kind, account and note is also flagged. Best matches come first, up to 5 each.",
+                            "Returns `ready`, `duplicates`, and `unresolved`; each item in `ready` and `duplicates` carries a normalized `row` to pass back unchanged to import_transactions.",
+                            "Previewing is free; importing needs Outlayr Pro.",
+                        ].join(" "),
+                        handler: (ctx, args, user) => {
+                            requireScopes(user, READ, WRITE);
+                            return ctx.runQuery(internal.mcpEntries.previewImport, { ...args, user });
+                        },
+                        returns: SchemaToValidator.compileSchema(PreviewImportResult),
+                        scope: WRITE,
+                    })
+                ),
+                import_transactions: statesLedgerDay(
+                    tool({
+                        annotations: { destructiveHint: false, idempotentHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(ImportTransactionsInput)).fields,
+                        description: [
+                            "Imports the rows the user approved after preview_import. Preview first and show the user the ready rows, duplicates and unresolved rows; import only the rows the user approved.",
+                            "Pass each approved `row` from preview_import unchanged in `rows`, with `allowDuplicate: true` only on a row the user approved despite a likely duplicate; any flagged row without it refuses the whole batch.",
+                            "`idempotencyKey` is 1 to 200 characters. On a retry reuse the same idempotencyKey and rows: a row already saved is not written again, and a row the user deleted since stays deleted.",
+                            "Every new row is checked again against the same rules, and any problem or unapproved duplicate refuses the whole batch without writing anything. Leave out transfers between the user's own accounts; use log_transfer for those. To leave a category blank, pass `category: null` (or `categoryId: null`) when previewing; the approved row then carries `categoryId: null`.",
+                            "Importing needs Outlayr Pro; previewing does not. Returns the number `imported` and each row's `id`, `version` and status: imported, alreadyImported or deletedSince.",
+                        ].join(" "),
+                        handler: (ctx, args, user) =>
+                            ctx.runMutation(internal.mcpEntries.importEntries, { ...args, user }),
+                        returns: SchemaToValidator.compileSchema(ImportTransactionsResult),
                         scope: WRITE,
                     })
                 ),

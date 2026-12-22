@@ -86,10 +86,12 @@ Send `Authorization: Bearer <access_token>` with every request to `{origin}/mcp`
 - `upcoming_charges`: subscriptions and other recurring entries with their next charge, plus the monthly cost.
 - `list_tags`: the person's tags, each with its ID and how many live entries carry it.
 - `log_entry`: adds one expense or income, optionally repeating (`repeat` with `every`, `interval` and `until`) and tagged with up to 10 `tags`. `merchantId` reuses an existing merchant's name and artwork, and `details` holds a separate note.
+- `preview_import`: checks a batch of up to 100 statement rows without writing anything, returning ready rows to import, likely duplicates with their matches, and unresolved rows with their problems. Pass `category: null` to leave a category blank and never infer one; leave transfers between their own accounts to `log_transfer`. Previewing is free.
+- `import_transactions`: imports only the rows the person approved from `preview_import`, passing each approved `row` unchanged, with `allowDuplicate: true` for duplicates they approve. Any problem or unapproved duplicate refuses the whole batch. Retrying with the same `idempotencyKey` and rows does not write a row twice or bring back a deleted entry. Importing needs Outlayr Pro.
 - `update_entry`: changes an entry's amount, currency, kind, merchant, note, details, category, account or date, and returns its new version. Changing the merchant keeps the category.
 - `delete_entry`: deletes an entry and the rows that go with it, such as a linked transfer or an installment purchase.
 
-Reuse an idempotency key when retrying a create. Send the version from the latest read as `expectedVersion` when updating.
+Reuse an idempotency key when retrying a create. Reuse the same `idempotencyKey` and rows when retrying `import_transactions`. Send the version from the latest read as `expectedVersion` when updating.
 
 Reading is free on every plan. Tools that add, change, or delete need Outlayr Pro, except `remove_merchant_rule`, so people keep control of their rules after Pro ends. On the free plan those tools return an error saying so, with where to upgrade. The read tools see what the person's devices last synced.
 

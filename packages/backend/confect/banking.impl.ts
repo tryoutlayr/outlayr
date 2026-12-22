@@ -80,6 +80,7 @@ import { outboundHttp } from "./lib/http";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { stateOf } from "./lib/mailState";
 import { needsReview, needsReviewAlert } from "./lib/reviewPush";
+import { sameMerchant } from "./lib/sameMerchant";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { emitEntriesFiled } from "./lib/webhookEvents";
 import type { FiledEntry } from "./lib/webhookEvents";
@@ -1469,14 +1470,6 @@ const keptRateType = (row: TransactionsDoc) =>
     row.exchangeRateType === "custom" || row.exchangeRateType === "official" || row.exchangeRateType === "eur_reference"
         ? row.exchangeRateType
         : null;
-
-// `merchantKey` folds the descriptor enough that "ACME*Coffee" still names the row "Coffee" the user logged.
-// Whole tokens only: a shared word is not the same merchant ("Pineapple" is not "Apple").
-const sameMerchant = (left: string, right: string) => {
-    const a = merchantKey(left);
-    const b = merchantKey(right);
-    return a !== "" && b !== "" && (containsTokens(a, b) || containsTokens(b, a));
-};
 
 const writeBankRecord = Effect.fn("Banking.writeBankRecord")(function* writeBankRecord(
     filing: Filing,

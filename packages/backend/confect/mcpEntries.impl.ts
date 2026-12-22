@@ -3,7 +3,6 @@ import { deletionPlan } from "@outlayr/money/entry-deletion";
 import { entryRow } from "@outlayr/money/entry-row";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
-import type { RateLookup } from "@outlayr/money/rates";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import * as Clock from "effect/Clock";
@@ -28,6 +27,7 @@ import transfersTable from "./_generated/tables/transfers";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { dieAsConvexError } from "./lib/convexError";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
+import { entryAmount, insertEntryRow, loadMerchantMemory, newestMatchingCategory } from "./lib/mcpEntryWrite";
 import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
 import { artworkOf, findMerchantRule, merchantLook, ruleLook } from "./lib/merchantRules";
 import type { MerchantLook } from "./lib/merchantRules";
@@ -40,7 +40,6 @@ import {
     dayInstant,
     EntryNeedsPro,
     entryInstant,
-    fold,
     IdempotencyKeyReused,
     InvalidAmount,
     InvalidTagName,
@@ -49,7 +48,6 @@ import {
     linkedTagNames,
     MAX_TAGS,
     MCP_DEVICE_ID,
-    MEMORY_WINDOW,
     named,
     normalizeTagName,
     repeatEvery,
@@ -61,36 +59,9 @@ import {
     UnknownName,
 } from "./mcpEntries";
 import spec from "./mcpEntries.spec";
+import { importEntries, previewImport } from "./mcpImportFunctions";
 import { setting, zoneOffset } from "./mcpLedger.impl";
 import { isPro } from "./revenuecat";
-
-const filedBefore = Effect.fn("McpEntries.filedBefore")(function* filedBefore(
-    userId: string,
-    note: string,
-    income: boolean,
-    live: ReadonlySet<string>
-) {
-    if (note === "") {
-        return null;
-    }
-    const reader = yield* DatabaseReader;
-    // ponytail: merchant memory reads the newest 500 rows; add a by_user_and_note index if that misses old merchants.
-    const recent = yield* reader
-        .table(transactionsTable)
-        .index("by_user_and_seq", (q) => q.eq("userId", userId), "desc")
-        .take(MEMORY_WINDOW);
-    const newest = recent
-        .filter(
-            (row) =>
-                row.deletedAt === null &&
-                row.income === income &&
-                row.categoryId !== null &&
-                live.has(row.categoryId) &&
-                fold(row.note) === fold(note)
-        )
-        .reduce<TransactionsDoc | null>((best, row) => (best === null || row.date > best.date ? row : best), null);
-    return newest?.categoryId ?? null;
-});
 
 interface PickedMerchant {
     categoryId: string | null;
@@ -120,8 +91,9 @@ const entryCategory = Effect.fn("McpEntries.category")(function* entryCategory(
     } else if (args.category) {
         category = yield* named(categories, args.category, `${args.kind} category`);
     } else if (!category) {
-        const remembered = yield* filedBefore(
-            args.user.userId,
+        const recent = descriptor === "" ? [] : yield* loadMerchantMemory((yield* MutationCtx).db, args.user.userId);
+        const remembered = newestMatchingCategory(
+            recent,
             descriptor,
             args.kind === "income",
             new Set(categories.map((row) => row.localId))
@@ -376,20 +348,6 @@ const listTags = FunctionImpl.make(spec, "listTags", ({ user }) =>
     }).pipe(Effect.orDie)
 );
 
-const entryAmount = Effect.fn("McpEntries.entryAmount")(function* entryAmount(raw: number, currency: string) {
-    if (!Number.isFinite(raw)) {
-        return yield* new InvalidAmount({ reason: "notANumber" });
-    }
-    const amount = roundMoney(Math.abs(raw), decimalsFor(currency));
-    if (amount === 0) {
-        return yield* new InvalidAmount({ reason: "zero" });
-    }
-    if (amount > MAX_AMOUNT) {
-        return yield* new InvalidAmount({ reason: "tooLarge" });
-    }
-    return amount;
-});
-
 const logEntry = FunctionImpl.make(
     spec,
     "logEntry",
@@ -397,7 +355,6 @@ const logEntry = FunctionImpl.make(
         function* logEntry(args) {
             const ctx = yield* MutationCtx;
             const reader = yield* DatabaseReader;
-            const writer = yield* DatabaseWriter;
             const { userId } = args.user;
             if (!(yield* isPro(ctx, userId))) {
                 return yield* new EntryNeedsPro();
@@ -494,76 +451,28 @@ const logEntry = FunctionImpl.make(
                 tags,
             };
 
-            const lookup: RateLookup = (quote, rateType, day) =>
-                Effect.promise(() =>
-                    ctx.db
-                        .query("exchangeRates")
-                        .withIndex("by_quote_and_rateType_and_date", (q) =>
-                            q.eq("quote", quote).eq("rateType", rateType).lte("date", day)
-                        )
-                        .order("desc")
-                        .first()
-                );
+            const lookup = yield* writeRates();
             const counter = yield* seqCounter(userId);
-            const row = yield* entryRow(
-                lookup,
-                localId,
-                {
-                    accountId: account?.localId ?? null,
-                    amount,
-                    categoryId: category.localId,
-                    currency,
-                    date: DateTime.toDate(DateTime.makeUnsafe(date)),
-                    details,
-                    income,
-                    note,
-                    onceRecurring: repeat !== null,
-                    recurringCoefficient: repeat?.interval ?? 1,
-                    recurringEndDate: endInstant === null ? null : DateTime.toDate(DateTime.makeUnsafe(endInstant)),
-                    recurringType: repeat?.type ?? RECURRING_TYPE.none,
-                },
-                {
-                    calendar: zoneCalendar(offsetAt),
-                    categoryName: category.name,
-                    currency,
-                    now: DateTime.toDate(DateTime.makeUnsafe(now)),
-                }
-            );
-            yield* writer.table(transactionsTable).insert({
-                ...look,
-                accountId: row.accountId,
-                amount: row.amount,
-                amountUsd: row.amountUsd,
-                categoryId: row.categoryId,
-                createdBy: userId,
-                currency: row.currency,
+            const row = yield* insertEntryRow({
+                accountId: account?.localId ?? null,
+                amount,
+                categoryId: category.localId,
+                categoryName: category.name,
+                currency,
                 date,
-                day: row.day.getTime(),
-                deletedAt: null,
-                details: row.details,
-                deviceId: MCP_DEVICE_ID,
-                exchangeRate: row.exchangeRate,
-                exchangeRateType: row.exchangeRateType,
-                feeForId: null,
-                feeRate: null,
-                income: row.income,
-                installmentId: null,
+                details,
+                income,
                 localId,
-                month: row.month.getTime(),
-                note: row.note,
-                onceRecurring: row.onceRecurring,
-                paidVia: null,
-                receipt: null,
-                occurrencePeriod: null,
-                recurringAnchorDay: row.recurringAnchorDay,
-                recurringCoefficient: row.recurringCoefficient,
-                recurringEndDate: row.recurringEndDate === null ? null : row.recurringEndDate.getTime(),
-                recurringType: row.recurringType,
+                look,
+                lookup,
+                note,
+                now,
+                offsetAt,
+                onceRecurring: repeat !== null,
+                recurringCoefficient: repeat?.interval ?? 1,
+                recurringEndDate: endInstant,
+                recurringType: repeat?.type ?? RECURRING_TYPE.none,
                 seq: counter.nextSeq,
-                transferId: null,
-                uncleared: false,
-                unreviewed: false,
-                updatedAt: now,
                 userId,
             });
             const nextSeq = yield* writeTags(userId, localId, tagLinks, counter.nextSeq + 1, now);
@@ -1083,6 +992,8 @@ const deleteEntry = FunctionImpl.make(
 
 export default GroupImpl.make(spec).pipe(
     Layer.provide(logEntry),
+    Layer.provide(previewImport),
+    Layer.provide(importEntries),
     Layer.provide(listTags),
     Layer.provide(updateEntry),
     Layer.provide(deleteEntry),

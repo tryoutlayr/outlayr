@@ -16,6 +16,8 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  */
 export default {
 ["logEntry"]: RegisteredConvexFunction.register({ ...definitions["logEntry"], handler: forward(definitions["logEntry"].handler) }),
+["previewImport"]: RegisteredConvexFunction.register({ ...definitions["previewImport"], handler: forward(definitions["previewImport"].handler) }),
+["importEntries"]: RegisteredConvexFunction.register({ ...definitions["importEntries"], handler: forward(definitions["importEntries"].handler) }),
 ["listTags"]: RegisteredConvexFunction.register({ ...definitions["listTags"], handler: forward(definitions["listTags"].handler) }),
 ["updateEntry"]: RegisteredConvexFunction.register({ ...definitions["updateEntry"], handler: forward(definitions["updateEntry"].handler) }),
 ["deleteEntry"]: RegisteredConvexFunction.register({ ...definitions["deleteEntry"], handler: forward(definitions["deleteEntry"].handler) }),

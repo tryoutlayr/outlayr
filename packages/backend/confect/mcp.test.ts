@@ -191,7 +191,10 @@ async function seedSavings(t: Client, owner: SeededIdentity, settings: readonly 
 
 describe("the MCP server", () => {
     it("declares scopes and annotations for every tool", () => {
-        expect(mcp.lint()).toStrictEqual([]);
+        // Its inferred categories come from merchant rules, which a read-only connection must not see.
+        expect(mcp.lint()).toStrictEqual([
+            expect.stringContaining('"preview_import" is read-only but requires the write-like scope'),
+        ]);
     });
 
     it("shares the caller's person only while every device on the account shares analytics", async () => {
@@ -303,6 +306,80 @@ describe("the MCP server", () => {
         expect(logged.body.result?.isError).toBeUndefined();
         expect(mine.body.result?.content[0]?.text).toContain("Blue Bottle");
         expect(theirs.body.result?.content[0]?.text).toBe("[]");
+    });
+
+    it("previews and imports over /mcp, keeping preview free and both tools away from read-only tokens", async () => {
+        const t = setup();
+        const owner = await seedProUser(t);
+        await seedCategory(t, owner, "coffee", "Coffee");
+        const call = await connect(t, owner.userId);
+
+        const previewed = await call("tools/call", {
+            arguments: {
+                rows: [
+                    {
+                        amount: 4.5,
+                        category: "Coffee",
+                        date: "2026-10-08",
+                        kind: "expense",
+                        note: "Blue Bottle",
+                        rowId: "http-1",
+                    },
+                ],
+            },
+            name: "preview_import",
+        });
+        expect(previewed.body.result?.isError).toBeUndefined();
+        const previewResult = JSON.parse(previewed.body.result?.content[0]?.text ?? "{}") as {
+            ready: { row: unknown }[];
+        };
+        const [ready] = previewResult.ready;
+        expect(ready).toBeDefined();
+
+        const imported = await call("tools/call", {
+            arguments: { idempotencyKey: "http-import", rows: [ready?.row] },
+            name: "import_transactions",
+        });
+        expect(imported.body.result?.isError).toBeUndefined();
+        expect(JSON.parse(imported.body.result?.content[0]?.text ?? "{}")).toMatchObject({
+            imported: 1,
+            rows: [{ rowId: "http-1", status: "imported" }],
+        });
+        const recent = await call("tools/call", { arguments: {}, name: "recent_transactions" });
+        expect(recent.body.result?.content[0]?.text).toContain("Blue Bottle");
+
+        const free = await seedAuthUser(t);
+        await seedCategory(t, free, "coffee", "Coffee");
+        const freeCall = await connect(t, free.userId);
+        const freePreview = await freeCall("tools/call", {
+            arguments: {
+                rows: [
+                    {
+                        amount: 2,
+                        category: "Coffee",
+                        date: "2026-10-08",
+                        kind: "expense",
+                        rowId: "free-1",
+                    },
+                ],
+            },
+            name: "preview_import",
+        });
+        expect(freePreview.body.result?.isError).toBeUndefined();
+        const freeResult = JSON.parse(freePreview.body.result?.content[0]?.text ?? "{}") as {
+            ready: { row: unknown }[];
+        };
+        const freeImport = await freeCall("tools/call", {
+            arguments: { idempotencyKey: "free-import", rows: [freeResult.ready[0]?.row] },
+            name: "import_transactions",
+        });
+        expect(freeImport.body.result?.isError).toBeTruthy();
+        expect(freeImport.body.result?.content[0]?.text).toContain("needs Outlayr Pro, a paid plan");
+
+        const readOnly = await connect(t, owner.userId, ["ledger:read"]);
+        const listed = await readOnly("tools/list");
+        expect(JSON.stringify(listed.body)).not.toContain("preview_import");
+        expect(JSON.stringify(listed.body)).not.toContain("import_transactions");
     });
 
     it("keeps reads free after Pro lapses but refuses changes other than removing merchant rules", async () => {
