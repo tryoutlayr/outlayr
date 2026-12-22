@@ -20,13 +20,16 @@ import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
 
 type MenuSymbol = NonNullable<ActionMenuItem["icon"]>;
 
-export interface AddMenuRow {
+export interface AddRow {
     description?: string;
-    glyph: IconSvgElement;
     icon: MenuSymbol;
     id: string;
     label: string;
     onPress: () => void;
+}
+
+export interface AddMenuRow extends AddRow {
+    glyph: IconSvgElement;
 }
 
 export interface AddMenuGroup {

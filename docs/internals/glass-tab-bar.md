@@ -23,6 +23,16 @@ Tried side by side on the Log on 2026-12-22 (iOS 27.0, expo-router 58.0.34, reac
   spreads `useTabScroll`. The SwiftUI Accounts list collapses the bar but does not scroll to the top.
 - With VoiceOver on the bar never collapses.
 
+## The add button
+
+- It always adds. What it adds is the open screen's choice, through `useAddMenu` (`src/navigation/add-menu.ts`). A
+  screen in a tab that never calls it has no button, so a pushed detail or Settings starts without one.
+- One button serves every tab, so it holds still through a tab switch and only its menu changes.
+- The open screen is read from the tabs' navigation state. Focus would be wrong: the sheet a menu row opens takes it,
+  and the button would leave while its own sheet rises.
+- With a single row, a pressable over the menu runs it. Swapping the SwiftUI menu for a button redraws the glass.
+- Where the system bar stays, the Log keeps its floating button and Balances its header +.
+
 ## Glass traps
 
 - Clear glass over other glass brightens what is behind it: in light mode it turns white. The lens uses the dark

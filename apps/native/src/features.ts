@@ -422,6 +422,12 @@ export const features = {
         says: ["plan my budget", "the yearly plan", "what I have left each month"],
         steps: [{ see: "LEFT EACH MONTH" }],
     },
+    "balances-add-limit": {
+        link: "/balances?view=categories",
+        proves: "The + on Balances offers a category limit, from the header or beside the iPhone tab bar.",
+        says: ["add a budget", "add a category limit", "the add button on Balances"],
+        steps: [{ press: 'label="Add to Balances"' }, { press: 'label="Category limit"' }, { see: "Groceries" }],
+    },
     balances: {
         link: "/balances",
         proves: "The Balances tab opens on accounts and budgets.",
@@ -673,6 +679,12 @@ export const features = {
             { see: "Restaurant" },
             { see: "Groceries" },
         ],
+    },
+    "add-on-explore": {
+        link: "/explore",
+        proves: "On an iPhone with Liquid Glass, the + beside the tab bar opens the entry menu on Explore.",
+        says: ["the floating add button", "add an expense from Explore"],
+        steps: [{ see: "Manage money" }, { press: 'label="Add"' }, { see: "Speak an entry" }],
     },
     "explore-pins": {
         link: "/explore",

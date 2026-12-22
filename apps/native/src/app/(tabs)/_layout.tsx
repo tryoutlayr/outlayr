@@ -1,5 +1,6 @@
 import { NativeTabs } from "expo-router/native-tabs";
 
+import { DockedAddButton } from "@/components/floating-add-button";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useOverBudgetCount } from "@/data/budgets";
 import { useReviewCount } from "@/data/review-queue";
@@ -52,7 +53,12 @@ export default function TabLayout() {
                     <NativeTabs.Trigger.Label>{t("nav.tab.explore")}</NativeTabs.Trigger.Label>
                 </NativeTabs.Trigger>
             </NativeTabs>
-            {glass ? <GlassTabBar badges={{ "(transactions)": toReview, balances: overBudget }} /> : null}
+            {glass ? (
+                <>
+                    <DockedAddButton />
+                    <GlassTabBar badges={{ "(transactions)": toReview, balances: overBudget }} />
+                </>
+            ) : null}
         </TourProvider>
     );
 }

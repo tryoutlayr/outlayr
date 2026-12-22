@@ -13,6 +13,7 @@ import { Ori } from "@/components/ori";
 import { Text, TextInput } from "@/components/text";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
+import { useAddMenu } from "@/navigation/add-menu";
 import { trackExploreItem } from "@/navigation/analytics";
 import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
 import { useTabScroll } from "@/navigation/tab-bar";
@@ -291,6 +292,7 @@ export function Explore() {
     const columns = useColumns(gutter);
     const scrollRef = useRef<ScrollViewInstance>(null);
     const tabScroll = useTabScroll("(explore)", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
+    useAddMenu("log");
     const [query, setQuery] = useState("");
     const sections = useExploreSections(query);
     const featured = query.trim() === "";

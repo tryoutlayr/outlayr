@@ -4,13 +4,13 @@ import type { Dictionary } from "intlayer";
 const tour = {
     content: {
         "tour.balances": t({
-            en: "Tap + to add a budget, a goal or a debt.",
-            de: "Tippe auf +, um ein Budget, ein Sparziel oder eine Schuld hinzuzufügen.",
-            es: "Toca + para agregar un presupuesto, una meta o una deuda.",
-            "es-ES": "Toca + para añadir un presupuesto, una meta o una deuda.",
-            fr: "Touchez + pour ajouter un budget, un objectif ou une dette.",
-            pt: "Toque em + para adicionar um orçamento, uma meta ou uma dívida.",
-            "pt-PT": "Toque em + para adicionar um orçamento, um objetivo ou uma dívida.",
+            en: "Tap + to add an account, a debt or a goal, or a limit in Categories.",
+            de: "Tippe auf +, um ein Konto, eine Schuld oder ein Sparziel hinzuzufügen, oder ein Limit unter Kategorien.",
+            es: "Toca + para agregar una cuenta, una deuda o una meta, o un límite en Categorías.",
+            "es-ES": "Toca + para añadir una cuenta, una deuda o una meta, o un límite en Categorías.",
+            fr: "Touchez + pour ajouter un compte, une dette ou un objectif, ou une limite dans Catégories.",
+            pt: "Toque em + para adicionar uma conta, uma dívida ou uma meta, ou um limite em Categorias.",
+            "pt-PT": "Toque em + para adicionar uma conta, uma dívida ou um objetivo, ou um limite em Categorias.",
         }),
         "tour.done": t({
             en: "Done",

@@ -11,9 +11,11 @@ import { useNow } from "@/data/use-now";
 import { balancesViewFor, storedBalancesView } from "@/domain/balances";
 import type { BalancesView } from "@/domain/balances";
 import { useTranslation } from "@/i18n/context";
+import { useAddMenu } from "@/navigation/add-menu";
 import { useBalancesTracking } from "@/navigation/analytics";
+import { useGlassTabBar } from "@/navigation/tab-bar";
 import { Accounts } from "@/screens/accounts";
-import { useAddMenu } from "@/screens/accounts/add-menu";
+import { addToolbarMenu, useBalancesAddSections } from "@/screens/accounts/add-menu";
 import { SILENT } from "@/state/atom-command";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -57,7 +59,7 @@ export function Balances() {
     };
     const toggle = { onChange: select, view };
 
-    const addMenu = useAddMenu({
+    const sections = useBalancesAddSections({
         onCategoryLimit: () => {
             holdTour();
             select("categories");
@@ -84,6 +86,10 @@ export function Balances() {
             });
         },
     });
+    const docked = useGlassTabBar();
+    const addLabel = t("balances.add.prompt");
+    useAddMenu(docked ? { label: addLabel, sections: sections[view] } : null);
+    const addMenu = docked ? null : addToolbarMenu(addLabel, [...sections.accounts, ...sections.categories]);
 
     return (
         <>

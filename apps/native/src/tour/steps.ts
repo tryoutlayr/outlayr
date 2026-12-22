@@ -7,7 +7,7 @@ import type { TourId } from "./tour-state";
 
 export type TourStepTarget =
     | { id: string; kind: "registered" }
-    /** `registered` wins when a screen has mounted the chip the slot only estimates. */
+    /** `registered` wins when a view that can be measured is mounted in place of the one the slot estimates. */
     | { kind: "slot"; registered?: string; slot: TourSlotId };
 
 export interface TourStep {
@@ -29,7 +29,11 @@ export const LOG_STEPS: readonly TourStep[] = [
 ];
 
 export const SPOTLIGHT_STEPS: Record<Exclude<TourId, "log">, TourStep> = {
-    balances: { copy: "tour.balances", id: "balances", target: { kind: "slot", slot: "balances.add" } },
+    balances: {
+        copy: "tour.balances",
+        id: "balances",
+        target: { kind: "slot", registered: "balances.add", slot: "balances.add" },
+    },
     insights: { copy: "tour.insights", id: "insights", target: { id: "insights.everything", kind: "registered" } },
     settings: { copy: "tour.settings", id: "settings", target: { id: "settings.integrations", kind: "registered" } },
     subscriptions: {

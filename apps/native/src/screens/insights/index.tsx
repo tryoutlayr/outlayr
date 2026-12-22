@@ -6,6 +6,7 @@ import { Platform, ScrollView, View } from "react-native";
 
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
+import { cn } from "@/components/tw";
 import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useNetWorth } from "@/data/accounts";
@@ -22,8 +23,9 @@ import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
+import { useAddMenu } from "@/navigation/add-menu";
 import { useWideScreen } from "@/navigation/screen-frame";
-import { useTabScroll } from "@/navigation/tab-bar";
+import { useGlassTabBar, useTabScroll } from "@/navigation/tab-bar";
 import { SILENT } from "@/state/atom-command";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -211,6 +213,9 @@ export function Insights() {
     const everything = useTourTarget("insights.everything", 22, reveal);
     // The sample sheet renders without `EverythingElse`, so the spotlight waits for a real ledger.
     useTourAutoStart("insights", result.hasHistory);
+    const docked = useGlassTabBar();
+    // The sample has its own button for the first entry.
+    useAddMenu(result.hasHistory ? "log" : null);
 
     if (!result.hasHistory) {
         return <InsightsSample onAddTransaction={() => router.push("/transactions/create")} title={padTitle} />;
@@ -392,7 +397,7 @@ export function Insights() {
 
             <ScrollView
                 className="bg-background"
-                contentContainerClassName={wide ? "px-6 pb-6" : "pb-6"}
+                contentContainerClassName={cn(wide && "px-6", docked ? "pb-20" : "pb-6")}
                 contentInsetAdjustmentBehavior="automatic"
                 {...tabScroll}
                 onScroll={(event) => {

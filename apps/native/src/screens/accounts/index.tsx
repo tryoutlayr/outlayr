@@ -245,7 +245,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                                 </HStack>
                             </Section>
                         ) : null}
-                        <TabListClearance />
+                        <TabListClearance button />
                     </List>
                 </Host>
             )}
