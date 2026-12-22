@@ -160,6 +160,7 @@ carryCampaign();
 
 const whenIdle = window.requestIdleCallback ?? window.setTimeout;
 whenIdle(() => import("./analytics"));
-if (document.modelContext) {
+// Some visits load the page in a hidden cross-origin iframe, where Chrome denies registering tools.
+if (document.modelContext && window === window.top) {
     void import("./webmcp");
 }
