@@ -4,7 +4,7 @@ import mcpTest from "@convex-dev/mcp/test";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
 import type { FunctionArgs } from "convex/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
@@ -119,6 +119,14 @@ const plan = (localId: string, amount: number, dueDays: readonly string[]): Push
 ];
 
 const LAPTOP = plan("laptop", 100, ["2026-11-01", "2026-12-01", "2027-01-01"]);
+
+// Otherwise the first test loads the server's modules inside its own five seconds.
+beforeAll(async () => {
+    vi.stubEnv("CONVEX_SITE_URL", "https://example.convex.site");
+    const t = convexTest(schema, modules);
+    mcpTest.register(t);
+    await t.fetch("/mcp", { method: "POST" });
+});
 
 beforeEach(() => {
     vi.stubEnv("CONVEX_SITE_URL", "https://example.convex.site");
