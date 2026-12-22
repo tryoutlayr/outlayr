@@ -89,6 +89,7 @@ export default {
             builtByIndies: "On BuiltByIndies",
             debutYard: "Featured on DebutYard",
             launchedTools: "Featured on launched.tools · Reviewed",
+            launchFree: "Listed on LaunchFree",
             peerPush: "Trending on PeerPush",
             productHunt: "On Product Hunt",
             sellWithBoost: "Listed on Sell With boost",

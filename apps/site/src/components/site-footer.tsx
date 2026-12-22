@@ -38,6 +38,7 @@ const LISTINGS = [
         key: "builtByIndies",
         logo: "/listings/builtbyindies.webp",
     },
+    { href: "https://launchfree.io/listings/outlayr.html", key: "launchFree", logo: "/listings/launchfree.svg" },
 ] as const;
 
 const SOCIALS = [
@@ -165,24 +166,6 @@ export function SiteFooter({
                                 </li>
                             ))}
                         </ul>
-                        <a
-                            className="ld-foot-badge"
-                            href="https://launchfree.io/listings/outlayr.html"
-                            rel="noopener noreferrer"
-                            target="_blank"
-                        >
-                            {(["light", "dark"] as const).map((theme) => (
-                                <img
-                                    alt="Listed on The Runway - LaunchFree.io"
-                                    className={theme === "light" ? "dark:hidden" : "hidden dark:block"}
-                                    height={56}
-                                    key={theme}
-                                    loading="lazy"
-                                    src={`/listings/launchfree-${theme}.svg`}
-                                    width={250}
-                                />
-                            ))}
-                        </a>
                     </div>
                     <nav aria-label={footer.nav} className="ld-foot-cols">
                         <Column links={product} step={1} title={footer.product} />
