@@ -353,6 +353,16 @@
     color: var(--color-foreground);
 }
 
+.ld-foot-badge {
+    display: inline-block;
+    margin-top: 16px;
+}
+
+.ld-foot-badge img {
+    max-width: 100%;
+    height: auto;
+}
+
 .ld-foot-logo {
     display: inline-block;
     width: 14px;
