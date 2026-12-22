@@ -1,5 +1,6 @@
 import type { CategoryBranch } from "@outlayr/backend/confect/lib/ledgerPrompt";
 import type { ProposedDraft, VoiceDraft } from "@outlayr/backend/confect/lib/voiceDraft";
+import type { VoiceTurn } from "@outlayr/backend/confect/voiceEntry.spec";
 import { decimalsFor } from "@outlayr/money/currency";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
@@ -222,30 +223,42 @@ export function resolveVoiceDraft(
         : resolveEntry(ledger, sent, draft, dateText, at);
 }
 
-interface TurnMessage {
-    order: number;
-    parts: readonly { output?: unknown; state?: string; type: string }[];
-    role: string;
-    status: string;
-    text: string;
-}
+export type VoiceFailure =
+    | "denied"
+    | "insecure"
+    | "noMicrophone"
+    | "failed"
+    | "offline"
+    | "provider"
+    | "silent"
+    | "unauthenticated"
+    | "notConfigured"
+    | "notEntitled"
+    | "rateLimited"
+    | "timeout"
+    | "unclear";
 
-const DRAFT_PART = "tool-proposeDraft";
+export type TurnAnswer =
+    | { kind: "pending" }
+    | { kind: "failed"; reason: "provider" | "unclear"; transcript: string }
+    | { kind: "proposed"; proposed: ProposedDraft };
 
-export type TurnAnswer = { kind: "pending" } | { kind: "failed" } | { kind: "proposed"; proposed: ProposedDraft };
-
-/** The assistant's answer to the turn at `order`, as `proposeDraft` returned it. */
-export function answerAt(messages: readonly TurnMessage[], order: number): TurnAnswer {
-    const answer = messages.find((message) => message.role === "assistant" && message.order === order);
-    if (answer === undefined) {
+/** The assistant's answer to the turn at `order`, ignoring provisional previews. */
+export function answerAt(turns: readonly VoiceTurn[], order: number): TurnAnswer {
+    const turn = turns.find((message) => message.order === order && !message.provisional);
+    if (turn === undefined) {
         return { kind: "pending" };
     }
-    const part = answer.parts.find((each) => each.type === DRAFT_PART && each.state === "output-available");
-    if (part !== undefined) {
-        // SAFETY: the part is the `ProposedDraft` the server's `proposeDraft` tool returned.
-        return { kind: "proposed", proposed: part.output as ProposedDraft };
+    if (turn.failed) {
+        return { kind: "failed", reason: "provider", transcript: turn.said };
     }
-    return answer.status === "failed" ? { kind: "failed" } : { kind: "pending" };
+    if (turn.proposed === null) {
+        return { kind: "pending" };
+    }
+    if (turn.proposed.draft === null) {
+        return { kind: "failed", reason: "unclear", transcript: turn.said };
+    }
+    return { kind: "proposed", proposed: turn.proposed };
 }
 
 // The recorder meters in dBFS (-160 silence to 0 clipping); speech in a quiet room sits between -40 and -10.
@@ -259,6 +272,67 @@ export function meterToLevel(rms: number): number {
     }
     return Math.min(1, Math.max(0, (db - METER_FLOOR_DB) / (METER_CEILING_DB - METER_FLOOR_DB)));
 }
+
+// Keep in sync with packages/backend/confect/voiceEntry.ts so a changed amount never reuses a preview.
+const words = (text: string) =>
+    text
+        .toLowerCase()
+        .replaceAll(/[.,!?;:…。、！？](?=\s|$)/gu, "")
+        .trim()
+        .replaceAll(/\s+/gu, " ");
+
+export const sameWords = (a: string, b: string) => words(a) === words(b);
+
+export function shouldPreview(
+    text: string,
+    probability: number | undefined,
+    previous: string | null,
+    previews: number
+) {
+    return (
+        probability !== undefined &&
+        probability >= 0.5 &&
+        previews < 4 &&
+        text.trim() !== "" &&
+        (previous === null || !sameWords(previous, text))
+    );
+}
+
+export interface VoiceTakeMetrics {
+    startedAt: number;
+    listeningAt: number | null;
+    firstWordsAt: number | null;
+    lastSpeechAt: number | null;
+    finishAt: number | null;
+    endedBy: "tap" | "silence" | "limit" | null;
+    path: "stream" | "clip";
+    streamFailure: "offline" | "provider" | "silent" | "unauthenticated" | null;
+    previews: number;
+    surface: "web";
+}
+
+export type VoiceTakeResult = "cancelled" | "drafted" | VoiceFailure;
+
+export function voiceTakeProperties(take: VoiceTakeMetrics, result: VoiceTakeResult, now: number) {
+    const reason = result === "cancelled" || result === "drafted" ? null : result;
+    const draftedAt = result === "drafted" ? now : null;
+    return {
+        outcome: reason === null || reason === "silent" || reason === "unclear" ? result : "failed",
+        reason,
+        ended_by: take.endedBy,
+        path: take.path,
+        stream_failure: take.streamFailure,
+        previews: take.previews,
+        start_ms: take.listeningAt === null ? null : take.listeningAt - take.startedAt,
+        first_words_ms: take.firstWordsAt === null ? null : take.firstWordsAt - take.startedAt,
+        last_speech_to_draft_ms:
+            draftedAt === null || take.lastSpeechAt === null ? null : draftedAt - take.lastSpeechAt,
+        finish_to_draft_ms: draftedAt === null || take.finishAt === null ? null : draftedAt - take.finishAt,
+        surface: take.surface,
+    };
+}
+
+export type VoiceTakeProperties = ReturnType<typeof voiceTakeProperties>;
 
 // The phone's silence judge (apps/native/src/domain/voice-entry.ts), so a take ends after the same pause.
 const SPEECH_OVER_ROOM = 0.14;

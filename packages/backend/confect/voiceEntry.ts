@@ -5,8 +5,10 @@ import { SYMBOL_CURRENCY, WORD_CURRENCY } from "@outlayr/money/voice-currency";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Infer, ObjectType } from "convex/values";
+import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { components, internal } from "../convex/_generated/api";
@@ -60,14 +62,8 @@ export function failure(status: Exclude<SpeakStatus, "ok">, transcript: string |
 
 /** Only the JSON shape: the model's output stays untrusted until `normalizeDraft`. */
 export const ModelOutput = Schema.Struct({
-    accountName: Schema.NullOr(Schema.String),
-    amount: Schema.NullOr(Schema.Finite),
-    categoryName: Schema.NullOr(Schema.String),
+    found: Schema.Boolean,
     correction: Schema.Boolean,
-    currency: Schema.NullOr(Schema.String),
-    date: Schema.NullOr(Schema.String),
-    details: Schema.NullOr(Schema.String),
-    domain: Schema.NullOr(Schema.String),
     fields: Schema.Array(
         Schema.Literals([
             "accountName",
@@ -82,16 +78,22 @@ export const ModelOutput = Schema.Struct({
             "toAccountName",
         ])
     ),
-    found: Schema.Boolean,
     kind: Schema.NullOr(Schema.Literals(["expense", "income", "transfer"])),
+    amount: Schema.NullOr(Schema.Finite),
+    currency: Schema.NullOr(Schema.String),
     merchant: Schema.NullOr(Schema.String),
+    accountName: Schema.NullOr(Schema.String),
+    categoryName: Schema.NullOr(Schema.String),
+    date: Schema.NullOr(Schema.String),
+    details: Schema.NullOr(Schema.String),
+    domain: Schema.NullOr(Schema.String),
     // Optional: a required field the model skips would fail the whole answer.
     parentCategoryName: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    recurrence: Schema.NullOr(Schema.Struct({ every: Schema.Finite, unit: RecurrenceUnit })),
+    toAccountName: Schema.NullOr(Schema.String),
     quotes: Schema.optionalKey(
         Schema.NullOr(Schema.Array(Schema.Struct({ field: Schema.Literals(QUOTE_FIELDS), text: Schema.String })))
     ),
-    recurrence: Schema.NullOr(Schema.Struct({ every: Schema.Finite, unit: RecurrenceUnit })),
-    toAccountName: Schema.NullOr(Schema.String),
 });
 
 export type ModelOutput = typeof ModelOutput.Type;
@@ -126,7 +128,7 @@ export const VOICE_INSTRUCTIONS = [
     'For example, "no, eran quince" changes only amount. "Also ten for lunch" starts a new expense with amount, merchant and categoryName.',
     'Resolve relative dates ("yesterday", "last Friday", "this morning") against today and weekday as YYYY-MM-DD.',
     "When a currency is spoken, include currency in fields and return its code, even for the ledger currency. Use USDT for Tether and USDC for USD Coin. If ambiguous, set found false.",
-    "amount is the number of major units spoken, always positive.",
+    'amount is the number of major units spoken, always positive. The transcriber can write a price as a clock time: with no other amount said, "14:50 for lunch" is 14.50. Beside another amount it is a time.',
     'kind is "income" only for money received (salary, a refund, a payment from someone); "transfer" when the money moved between two of their own accounts ("moved 500 from Checking to Savings", "paid the Amex from Checking"); everything else is "expense".',
     "merchant is the place or person the money went to or came from, in its own spelling, 1–4 words, never the amount or the date. With none said, use a two- or three-word description of the purchase. For a transfer, merchant is null.",
     "details is anything else worth keeping (what was bought, who it was for); null when the merchant already says it all.",
@@ -294,6 +296,28 @@ export function proposeDraft(
     return { draft, quotes: draft === null ? [] : normalizeQuotes(output.quotes, sentence) };
 }
 
+const decodePartial = Schema.decodeUnknownOption(ModelOutput);
+
+export function partialDraft(
+    fields: Schema.JsonObject,
+    context: LedgerContext,
+    sentence: string,
+    previous?: VoiceDraft
+) {
+    // Until its currency is known, an amount would show in the ledger's.
+    if (!Object.hasOwn(fields, "currency")) {
+        return null;
+    }
+    const output = decodePartial({ ...draftFields(), kind: null, ...fields });
+    if (Option.isNone(output)) {
+        return null;
+    }
+    // A correction can explicitly clear a field. A value still in flight must not clear it.
+    const arrived = output.value.fields.filter((key) => Object.hasOwn(fields, key));
+    const proposed = proposeDraft({ ...output.value, fields: arrived }, context, sentence, previous);
+    return proposed.draft === null ? null : proposed;
+}
+
 export function turnMessages(
     previous: { draft: VoiceDraft; said: string } | null,
     transcript: string,
@@ -322,9 +346,15 @@ export function turnMessages(
     ];
 }
 
+// The phone records M4A and the browser sends WAV; some transcribers pick their decoder by name.
+const clipFile = (audio: ArrayBuffer) =>
+    new TextDecoder().decode(audio.slice(0, 4)) === "RIFF"
+        ? new File([audio], "clip.wav", { type: "audio/wav" })
+        : new File([audio], "clip.m4a", { type: "audio/mp4" });
+
 export const transcribeClip = Effect.fn("VoiceEntry.transcribeClip")(
     function* transcribeClip(model: SpeechModel, audio: ArrayBuffer, language: string | undefined) {
-        const text = yield* transcribe(model, new File([audio], "clip.m4a", { type: "audio/mp4" }), {
+        const text = yield* transcribe(model, clipFile(audio), {
             language,
             timeout: Duration.millis(TRANSCRIBE_TIMEOUT_MS),
         });
@@ -377,22 +407,116 @@ const latestTurns = (db: QueryCtx["db"], threadId: Id<"voiceThreads">, count: nu
             .take(count)
     ).pipe(Effect.map((turns) => turns.toReversed()));
 
+const words = (text: string) =>
+    text
+        .toLowerCase()
+        .replaceAll(/[.,!?;:…。、！？](?=\s|$)/gu, "")
+        .trim()
+        .replaceAll(/\s+/gu, " ");
+
+export const sameWords = (left: string, right: string) => words(left) === words(right);
+
+export const liveCredit = Effect.fn("VoiceEntry.liveCredit")(function* liveCredit(
+    db: MutationCtx["db"],
+    threadId: string,
+    takeId?: string
+) {
+    const now = yield* Clock.currentTimeMillis;
+    if (takeId === undefined) {
+        const credits = yield* Effect.promise(() =>
+            db
+                .query("voiceStreamCredits")
+                .withIndex("by_threadId", (q) => q.eq("threadId", threadId))
+                .take(MAX_STREAM_CREDITS)
+        );
+        return credits.find((credit) => now - credit._creationTime < THREAD_TTL_MS) ?? null;
+    }
+    const id = db.normalizeId("voiceStreamCredits", takeId);
+    const credit = id === null ? null : yield* Effect.promise(() => db.get(id));
+    return credit?.threadId === threadId && now - credit._creationTime < THREAD_TTL_MS ? credit : null;
+});
+
+const previousDraft = Effect.fn("VoiceEntry.previousDraft")(function* previousDraft(
+    db: QueryCtx["db"],
+    threadId: Id<"voiceThreads">,
+    order: number
+) {
+    const recent = yield* Effect.promise(() =>
+        db
+            .query("voiceTurns")
+            .withIndex("by_threadId_and_order", (q) => q.eq("threadId", threadId).lt("order", order))
+            .filter((q) => q.neq(q.field("provisional"), true))
+            .order("desc")
+            .take(CONTEXT_TURNS)
+    );
+    const last = recent.find((item) => item.proposed?.draft != null);
+    return last?.proposed?.draft ? { draft: last.proposed.draft, said: last.said } : null;
+});
+
 export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     ctx: MutationCtx,
-    turn: { readonly said: string; readonly threadId: string }
+    turn: {
+        readonly context: string;
+        readonly mode: "preview" | "final" | "clip";
+        readonly said: string;
+        readonly threadId: string;
+        readonly takeId?: string | undefined;
+    }
 ) {
-    const thread = yield* threadIn(ctx.db, turn.threadId);
-    if (thread === null) {
+    const { db } = ctx;
+    const { context, mode, said, threadId } = turn;
+    const thread = yield* threadIn(db, threadId);
+    if (thread === null || thread.userId !== (yield* liveIdentity(ctx))?.tokenIdentifier) {
         return null;
     }
-    const recent = yield* latestTurns(ctx.db, thread._id, CONTEXT_TURNS);
-    const order = (recent.at(-1)?.order ?? -1) + 1;
-    const turnId = yield* Effect.promise(() =>
-        ctx.db.insert("voiceTurns", { order, said: turn.said, threadId: thread._id })
-    );
-    const last = recent.findLast((item) => item.proposed?.draft != null);
-    const previous = last?.proposed?.draft ? { draft: last.proposed.draft, said: last.said } : null;
-    return { order, previous, turnId };
+    const provisional = mode === "preview";
+    // A clip has already paid before transcription. Older text clients spend the oldest live credit.
+    const credit = mode === "clip" ? null : yield* liveCredit(db, threadId, turn.takeId);
+    if (mode !== "clip" && credit === null) {
+        return null;
+    }
+    const previews = credit?.previews ?? 0;
+    if (provisional && previews >= 4) {
+        return null;
+    }
+    const takeId = turn.takeId ?? (previews > 0 ? credit?._id : undefined);
+    const existing =
+        takeId === undefined
+            ? null
+            : yield* Effect.promise(() =>
+                  db
+                      .query("voiceTurns")
+                      .withIndex("by_takeId", (q) => q.eq("takeId", takeId))
+                      .unique()
+              );
+    // The same words mean another date or account once midnight passes or the ledger changes.
+    const reuse =
+        existing !== null &&
+        existing.context === context &&
+        sameWords(existing.said, said) &&
+        (provisional || !existing.failed);
+    if (credit !== null) {
+        if (!provisional) {
+            yield* Effect.promise(() => db.delete(credit._id));
+        } else if (!reuse) {
+            yield* Effect.promise(() => db.patch(credit._id, { previews: previews + 1 }));
+        }
+    }
+    if (existing && reuse) {
+        if (!provisional) {
+            yield* Effect.promise(() => db.patch(existing._id, { provisional: false, said }));
+        }
+        return { attempt: existing.attempt ?? 0, order: existing.order, previous: null, reuse, turnId: existing._id };
+    }
+    const attempt = (existing?.attempt ?? 0) + 1;
+    const order = existing?.order ?? ((yield* latestTurns(db, thread._id, 1))[0]?.order ?? -1) + 1;
+    const previous = yield* previousDraft(db, thread._id, order);
+    const data = { attempt, context, order, provisional, said, takeId, threadId: thread._id };
+    if (existing) {
+        yield* Effect.promise(() => db.replace(existing._id, data));
+    }
+    const turnId = existing?._id ?? (yield* Effect.promise(() => db.insert("voiceTurns", data)));
+    return { attempt, order, previous, reuse: false, turnId };
 });
 
 export const clearStreamCredits = Effect.fn("VoiceEntry.clearStreamCredits")(function* clearStreamCredits(
@@ -441,7 +565,15 @@ export const readTurns = Effect.fn("VoiceEntry.readTurns")(function* readTurns(c
         return [];
     }
     const turns = yield* latestTurns(ctx.db, thread._id, TURNS_SHOWN);
-    return turns.map(({ order, proposed, said }) => ({ order, proposed: proposed ?? null, said }));
+    return turns.map(({ failed, order, partial, proposed, provisional, said, takeId }) => ({
+        failed,
+        order,
+        partial,
+        proposed: proposed ?? null,
+        provisional,
+        said,
+        takeId,
+    }));
 });
 
 export function uiMessagesOf(turn: Doc<"voiceTurns">) {
@@ -519,6 +651,7 @@ const readUiTurns = Effect.fn("VoiceEntry.listTurns")(function* readUiTurns(
         ctx.db
             .query("voiceTurns")
             .withIndex("by_threadId_and_order", (q) => q.eq("threadId", thread._id))
+            .filter((q) => q.neq(q.field("provisional"), true))
             .order("desc")
             .paginate(args.paginationOpts)
     );

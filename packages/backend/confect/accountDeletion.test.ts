@@ -1000,10 +1000,12 @@ describe("writes during account deletion", () => {
     );
 
     it("does not leave stream credits when a grant arrives after the thread is forgotten", async () => {
-        const { t, userId } = await preparedAccount();
+        const { client, t, userId } = await preparedAccount();
         const threadId = await t.run((ctx) => ctx.db.insert("voiceThreads", { userId }));
         await t.mutation(internal.voiceEntry.forgetUser, { userId });
-        await t.mutation(internal.voiceEntry.grantStream, { threadId });
+        await expect(
+            client.mutation(internal.voiceEntry.admitStream, { realtime: true, threadId })
+        ).resolves.not.toMatchObject({ status: "ok" });
         await expect(t.run((ctx) => ctx.db.query("voiceStreamCredits").first())).resolves.toBeNull();
     });
 

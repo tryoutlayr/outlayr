@@ -48,6 +48,7 @@ import type { HapticEvent } from "@/domain/haptics";
 import { paywallHref } from "@/domain/paywall-trigger";
 import type { LastEntry } from "@/domain/reminder";
 import {
+    localIsoDate,
     heardSegments,
     resolveVoiceDraft,
     savableEntry,
@@ -59,7 +60,14 @@ import {
 import type { ResolvedVoiceDraft, ResolvedVoiceEntry, ResolvedVoiceTransfer, VoiceTurn } from "@/domain/voice-entry";
 import { createLiveParser } from "@/domain/voice-live";
 import type { LiveContext } from "@/domain/voice-live";
-import { overlayLive, sentenceFromLive, sentenceFromResolved, withCorrection } from "@/domain/voice-sentence";
+import {
+    guessedMerchant,
+    overlayArriving,
+    overlayLive,
+    sentenceFromLive,
+    sentenceFromResolved,
+    withCorrection,
+} from "@/domain/voice-sentence";
 import type { VoiceSentence } from "@/domain/voice-sentence";
 import { useAiGate } from "@/hooks/use-ai-gate";
 import { useCapturePool } from "@/hooks/use-capture-pool";
@@ -70,7 +78,7 @@ import type { VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { languageSubtag } from "@/i18n/languages";
-import type { VoiceDraft, VoiceQuote } from "@/lib/cloud-ai";
+import type { ThreadTurn, VoiceDraft, VoiceQuote } from "@/lib/cloud-ai";
 import { useMirror, useWhen } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { saveTransferCommand } from "@/state/accounts-commands";
@@ -366,7 +374,7 @@ function sentenceOf({ earlier, live, previous, resolved }: SentenceParts): Voice
         return withCorrection(sentenceFromResolved(resolved), previous && sentenceFromResolved(previous));
     }
     const base = earlier && sentenceFromResolved(earlier);
-    return live && base ? overlayLive(base, live) : (live ?? base);
+    return live && base ? withCorrection(overlayLive(base, live), base) : (live ?? base);
 }
 
 function useHandoffHaptics(kind: VoicePhase["kind"]) {
@@ -562,6 +570,7 @@ function useVoiceSentence({
     currency,
     heard,
     partial,
+    pending,
     phase,
     resolved,
     turns,
@@ -570,18 +579,20 @@ function useVoiceSentence({
     currency: string;
     heard: string | null;
     partial: string;
+    pending: ThreadTurn | undefined;
     phase: VoicePhase;
     resolved: ResolvedVoiceDraft | null;
     turns: VoiceTurn[];
 }) {
     const { language } = useLanguage();
+    const [now] = useState(() => new Date());
     const [parse] = useState(() =>
         createLiveParser({
             accounts: context.accounts,
             categories: context.categories,
             currency,
             language,
-            now: new Date(),
+            now,
             zone: context.zone,
         })
     );
@@ -590,8 +601,19 @@ function useVoiceSentence({
     const previous = phase.kind === "review" ? resolvedBefore(context, turns, phase.order) : null;
     const spokenText = phase.kind === "listening" ? partial : heard;
     const heardWords = saying && spokenText !== null && spokenText.trim() !== "" ? spokenText : null;
-    const live =
-        heardWords === null ? null : sentenceFromLive(parse(heardWords, { final: phase.kind !== "listening" }));
+    const guessed =
+        heardWords === null
+            ? null
+            : sentenceFromLive(parse(heardWords, { final: phase.kind !== "listening" }), guessedMerchant(pending));
+    // A preview may have read older words, and its amount must not cover the one just heard.
+    const draft = pending?.provisional ? null : pending?.partial?.draft;
+    const live = draft
+        ? overlayArriving(
+              guessed,
+              sentenceFromResolved(resolveVoiceDraft({ ...context, draft, now }), "guessed"),
+              draft.date !== localIsoDate(now, context.zone)
+          )
+        : guessed;
     return { heardWords, sentence: sentenceOf({ earlier, live, previous, resolved }) };
 }
 
@@ -714,6 +736,7 @@ function useVoiceRecorder(db: Database, onboarding: boolean) {
         // A full pool already reports a failed phase. Onboarding has no ledger paywall route.
         pool: onboarding ? { ...pool, openPaywall: () => undefined } : pool,
         request,
+        surface: onboarding ? "onboarding" : "log",
         zone: context.zone,
     });
     const { phase } = recording;
@@ -773,7 +796,7 @@ function VoiceThreadScreen() {
     const t = useTranslation();
     const haptics = useHaptics();
     const { accounts, context, currency, live, proposal, recording } = useVoiceRecorder(db, false);
-    const { cancel, finish, heard, level, listenAgain, partial, phase, spoke, turns } = recording;
+    const { cancel, finish, heard, level, listenAgain, partial, pending, phase, spoke, turns } = recording;
     const [saving, setSaving] = useState(false);
     const accountPickerRef = useRef<BottomSheetModal>(null);
     const newAccountRef = useRef<BottomSheetModal>(null);
@@ -894,7 +917,16 @@ function VoiceThreadScreen() {
     const transfer = resolved?.kind === "transfer" ? resolved : null;
     const spoken = entry?.spokenAccount ?? null;
     const saying = SAYING.has(phase.kind);
-    const { heardWords, sentence } = useVoiceSentence({ context, currency, heard, partial, phase, resolved, turns });
+    const { heardWords, sentence } = useVoiceSentence({
+        context,
+        currency,
+        heard,
+        partial,
+        pending,
+        phase,
+        resolved,
+        turns,
+    });
     useHandoffHaptics(phase.kind);
     const savableFiling = entry && stillCurrent(entry, live) ? savableEntry(entry) : null;
 

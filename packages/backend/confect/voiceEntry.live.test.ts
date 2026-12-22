@@ -42,10 +42,10 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
             today: "2026-09-03",
         };
         const say = async (transcript: string) => {
-            await t.run(async (ctx) => {
-                await ctx.db.insert("voiceStreamCredits", { threadId });
-            });
-            return asUser.action(api.voiceEntry.speakText, { ...context, transcript });
+            const takeId = await t.run((ctx) => ctx.db.insert("voiceStreamCredits", { threadId }));
+            const args = { ...context, takeId, transcript };
+            await expect(asUser.action(api.voiceEntry.previewText, args)).resolves.toMatchObject({ status: "ok" });
+            return asUser.action(api.voiceEntry.speakText, args);
         };
 
         await expect(say("Twelve fifty at Starbucks yesterday on the Amex")).resolves.toMatchObject({ status: "ok" });
@@ -80,5 +80,9 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
             recurrence: null,
         });
         expect(third?.proposed?.draft).not.toMatchObject({ merchant: "Starbucks" });
+
+        await expect(say("14:50 For lunch at Chipotle.")).resolves.toMatchObject({ status: "ok" });
+        const fourth = (await asUser.query(api.voiceEntry.turns, { threadId })).at(3);
+        expect(fourth?.proposed?.draft).toMatchObject({ amount: 14.5, merchant: "Chipotle" });
     }, 120_000);
 });

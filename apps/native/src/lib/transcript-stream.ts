@@ -16,14 +16,14 @@ export class TranscriptStreamError extends Schema.TaggedError<TranscriptStreamEr
 }) {}
 
 export type TranscriptEvent =
-    | { readonly kind: "partial"; readonly text: string }
+    | { readonly kind: "partial"; readonly text: string; readonly turnProbability?: number }
     | { readonly kind: "delta"; readonly text: string }
     | { readonly kind: "committed"; readonly text: string }
     | { readonly kind: "failed"; readonly error: TranscriptStreamError };
 
 export interface TranscriptProtocol {
     readonly sampleRate: number;
-    readonly connect: () => WebSocket;
+    readonly connect: () => Pick<WebSocket, "addEventListener" | "close" | "send">;
     readonly chunk: (pcm: Uint8Array) => string;
     readonly commit: () => string;
     readonly read: (data: string) => TranscriptEvent | null;
@@ -60,20 +60,20 @@ export function pcmToBase64(pcm: Uint8Array): string {
 
 const isTextFrame = Schema.is(Schema.String);
 
-const COMMIT_TIMEOUT_MS = 10_000;
+const COMMIT_TIMEOUT_MS = 3000;
 const OPEN_TIMEOUT_MS = 5000;
 
 export interface TranscriptStreamOptions {
     /** Everything heard so far: committed segments plus the one in progress. */
-    onPartial: (text: string) => void;
+    onPartial: (text: string, turnProbability?: number) => void;
     onError: (error: TranscriptStreamError) => void;
 }
 
 export interface TranscriptStream {
     /** Little-endian PCM16 mono at the protocol's `sampleRate`. Chunks sent before the socket opens are held. */
     send: (pcm: Uint8Array) => void;
-    /** Commits what was said and resolves with the committed text. Rejects with a `TranscriptStreamError`. */
-    finish: () => Promise<string>;
+    /** Null means send the backup clip. Silence still rejects. */
+    finish: () => Promise<string | null>;
     close: () => void;
 }
 
@@ -88,7 +88,7 @@ export function openTranscriptStream(
     let failure: TranscriptStreamError | null = null;
     let finishing: {
         reject: (error: TranscriptStreamError) => void;
-        resolve: (text: string) => void;
+        resolve: (text: string | null) => void;
         timer: ReturnType<typeof setTimeout>;
     } | null = null;
     let closed = false;
@@ -98,21 +98,30 @@ export function openTranscriptStream(
             return;
         }
         failure = error;
+        clearTimeout(openTimer);
+        held.length = 0;
         if (finishing) {
             clearTimeout(finishing.timer);
-            finishing.reject(error);
+            if (error.reason === "silent") {
+                finishing.reject(error);
+            } else {
+                finishing.resolve(null);
+            }
             finishing = null;
-        } else {
-            onError(error);
         }
+        onError(error);
         socket.close();
     };
 
     const write = (message: string) => {
-        if (opened && socket.readyState === WebSocket.OPEN) {
-            socket.send(message);
-        } else {
+        if (!opened) {
             held.push(message);
+            return;
+        }
+        try {
+            socket.send(message);
+        } catch {
+            fail(new TranscriptStreamError({ message: "The transcription socket failed.", reason: "offline" }));
         }
     };
 
@@ -123,14 +132,18 @@ export function openTranscriptStream(
 
     socket.addEventListener("open", () => {
         clearTimeout(openTimer);
-        opened = true;
-        for (const message of held.splice(0)) {
-            socket.send(message);
+        if (closed || failure) {
+            return;
         }
+        opened = true;
+        for (const message of held) {
+            write(message);
+        }
+        held.length = 0;
     });
 
     socket.addEventListener("message", (message) => {
-        if (closed) {
+        if (closed || failure) {
             return;
         }
         const event = isTextFrame(message.data) ? protocol.read(message.data) : null;
@@ -142,9 +155,10 @@ export function openTranscriptStream(
             return;
         }
         heard = hear(heard, event);
-        onPartial(heardText(heard));
+        onPartial(heardText(heard), event.kind === "partial" ? event.turnProbability : undefined);
         if (event.kind === "committed" && finishing) {
             clearTimeout(finishing.timer);
+            closed = true;
             finishing.resolve(heard.committed.join(" "));
             finishing = null;
         }
@@ -171,12 +185,11 @@ export function openTranscriptStream(
         },
         finish: () => {
             if (failure) {
-                return Promise.reject(failure);
+                return failure.reason === "silent" ? Promise.reject(failure) : Promise.resolve(null);
             }
-            return new Promise<string>((resolve, reject) => {
+            return new Promise<string | null>((resolve, reject) => {
                 const timer = setTimeout(() => {
-                    finishing = null;
-                    reject(new TranscriptStreamError({ message: "The commit timed out.", reason: "provider" }));
+                    fail(new TranscriptStreamError({ message: "The commit timed out.", reason: "provider" }));
                 }, COMMIT_TIMEOUT_MS);
                 finishing = { reject, resolve, timer };
                 write(protocol.commit());

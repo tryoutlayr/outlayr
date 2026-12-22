@@ -25,7 +25,7 @@ import { openPaywall } from "@/lib/paywall-trigger";
 import { ledgerToday, promptLedger, resolveVoiceDraft } from "@/lib/voice-entry";
 import type { ResolvedVoiceDraft } from "@/lib/voice-entry";
 import { convexVoiceTransport, createVoiceTake } from "@/lib/voice-take";
-import type { VoiceFailure, VoiceTake } from "@/lib/voice-take";
+import type { ArrivingDraft, VoiceFailure, VoiceTake } from "@/lib/voice-take";
 
 import { useCategoryName, useDateFormat } from "../home/format";
 import { useWide } from "../insights/use-wide";
@@ -54,7 +54,16 @@ function Consent({ onAllow, onClose }: { onAllow: () => void; onClose: () => voi
     );
 }
 
-function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDraft }) {
+/** With `arriving`, a row waits for its field instead of showing an empty value the model may still fill. */
+function Review({
+    arriving,
+    heard,
+    resolved,
+}: {
+    arriving?: ArrivingDraft;
+    heard: string;
+    resolved: ResolvedVoiceDraft;
+}) {
     const { ledger } = useDashboard();
     const voice = useIntlayer("dashboard-voice");
     const { detail, form } = useIntlayer("dashboard-transactions");
@@ -63,6 +72,14 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
     const date = useDateFormat();
     const categoryName = useCategoryName();
     const accountOf = (id: string | null) => ledger.books.accounts.find((row) => row.localId === id);
+    const draft = arriving?.draft;
+    const arrived = {
+        account: draft?.kind !== "entry" || draft.accountName !== null,
+        category: draft?.kind !== "entry" || draft.categoryName !== null,
+        date: arriving?.dated ?? true,
+        from: draft?.kind !== "transfer" || draft.fromAccountName !== null,
+        to: draft?.kind !== "transfer" || draft.toAccountName !== null,
+    };
     if (resolved.kind === "transfer") {
         const { values } = resolved;
         const sent = parseAmount(values.sentText, decimalsFor(resolved.currency)) ?? 0;
@@ -85,11 +102,13 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
                     <Line label={form.amount}>
                         <span className="font-mono font-medium tabular-nums">{money(sent, resolved.currency)}</span>
                     </Line>
-                    <Line label={detail.from}>{side(values.fromId)}</Line>
-                    <Line label={detail.to}>{side(values.toId)}</Line>
-                    <Line label={form.date}>
-                        <span className="font-mono tabular-nums">{date.full(values.dateText.slice(0, 10))}</span>
-                    </Line>
+                    {arrived.from ? <Line label={detail.from}>{side(values.fromId)}</Line> : null}
+                    {arrived.to ? <Line label={detail.to}>{side(values.toId)}</Line> : null}
+                    {arrived.date ? (
+                        <Line label={form.date}>
+                            <span className="font-mono tabular-nums">{date.full(values.dateText.slice(0, 10))}</span>
+                        </Line>
+                    ) : null}
                     {values.note.trim() ? (
                         <Line label={form.note}>
                             <span className="text-muted-foreground">{values.note}</span>
@@ -115,29 +134,37 @@ function Review({ heard, resolved }: { heard: string; resolved: ResolvedVoiceDra
                         {money(values.income ? amount : -amount, values.currency, "always")}
                     </span>
                 </Line>
-                <Line label={columns.columns.category}>
-                    {category?.name ? (
-                        <span className="min-w-0 truncate font-medium wrap-anywhere">
-                            <span
-                                aria-hidden
-                                className="me-1.5 inline-block size-2 shrink-0 rounded-full align-middle"
-                                style={{ backgroundColor: dot }}
-                            />
-                            {categoryName({ id: category.localId, name: category.name })}
-                        </span>
-                    ) : (
-                        <span className="text-muted-foreground wrap-anywhere">
-                            {resolved.newCategory ? `${resolved.newCategory} · ${voice.newCategory.value}` : form.none}
-                        </span>
-                    )}
-                </Line>
-                <Line label={columns.columns.account}>
-                    {account ? <AccountTile account={accountLook(account)} size="sm" /> : null}
-                    <span className="truncate font-medium">{account?.name ?? columns.noAccount}</span>
-                </Line>
-                <Line label={form.date}>
-                    <span className="font-mono tabular-nums">{date.full(values.dateText.slice(0, 10))}</span>
-                </Line>
+                {arrived.category ? (
+                    <Line label={columns.columns.category}>
+                        {category?.name ? (
+                            <span className="min-w-0 truncate font-medium wrap-anywhere">
+                                <span
+                                    aria-hidden
+                                    className="me-1.5 inline-block size-2 shrink-0 rounded-full align-middle"
+                                    style={{ backgroundColor: dot }}
+                                />
+                                {categoryName({ id: category.localId, name: category.name })}
+                            </span>
+                        ) : (
+                            <span className="text-muted-foreground wrap-anywhere">
+                                {resolved.newCategory
+                                    ? `${resolved.newCategory} · ${voice.newCategory.value}`
+                                    : form.none}
+                            </span>
+                        )}
+                    </Line>
+                ) : null}
+                {arrived.account ? (
+                    <Line label={columns.columns.account}>
+                        {account ? <AccountTile account={accountLook(account)} size="sm" /> : null}
+                        <span className="truncate font-medium">{account?.name ?? columns.noAccount}</span>
+                    </Line>
+                ) : null}
+                {arrived.date ? (
+                    <Line label={form.date}>
+                        <span className="font-mono tabular-nums">{date.full(values.dateText.slice(0, 10))}</span>
+                    </Line>
+                ) : null}
             </div>
         </>
     );
@@ -160,6 +187,8 @@ function useVoiceTake(start: boolean) {
     const phase = useSyncExternalStore(take.subscribe, take.snapshot, take.snapshot);
     useWhen(start, () => {
         take.start();
+        // Consent can be taken back in another tab while this one records.
+        return take.cancel;
     });
     // A hidden tab keeps the mic open, so the take ends with what it heard.
     useEventListener(
@@ -262,7 +291,18 @@ function VoiceBody({ onClose }: { onClose: () => void }) {
         }
         case "sending": {
             status = voice.state.thinking;
-            body = phase.text ? <p className="text-app-title font-medium">{phase.text}</p> : null;
+            if (phase.arriving) {
+                const { arriving } = phase;
+                body = (
+                    <Review
+                        arriving={arriving}
+                        heard={phase.text ?? ""}
+                        resolved={resolveVoiceDraft(ledger, arriving.sent, arriving.draft, arriving.at)}
+                    />
+                );
+            } else {
+                body = phase.text ? <p className="text-app-title font-medium">{phase.text}</p> : null;
+            }
             foot = close;
             break;
         }

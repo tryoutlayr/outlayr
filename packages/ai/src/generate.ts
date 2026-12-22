@@ -1,4 +1,4 @@
-import { chat, fromSpecTokenUsage, getProviderExecutedMetadata, maxIterations } from "@tanstack/ai";
+import { chat, fromSpecTokenUsage, getProviderExecutedMetadata, maxIterations, parsePartialJSON } from "@tanstack/ai";
 import type { JSONSchema, ModelMessage, StreamChunk } from "@tanstack/ai";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -57,13 +57,53 @@ export function closedJsonSchema(schema: Schema.Decoder<unknown>): JSONSchema {
     return Object.keys(definitions).length === 0 ? root : { ...root, $defs: definitions };
 }
 
+const isJsonObject = Schema.is(Schema.JsonObject);
+
+type OnPartial = (fields: Schema.JsonObject) => void;
+
+async function streamObject(options: ReturnType<typeof callOptions>, outputSchema: JSONSchema, onPartial: OnPartial) {
+    const chunks = chat({ ...options, outputSchema, stream: true });
+    let raw = "";
+    let reported = 0;
+    let messageId: string | undefined;
+    let answer: unknown;
+    for await (const chunk of chunks) {
+        if (chunk.type === "RUN_ERROR") {
+            throw Object.assign(new Error(chunk.message), { code: chunk.code });
+        }
+        if (chunk.type === "CUSTOM" && chunk.name === "structured-output.start") {
+            ({ messageId } = chunk.value);
+        }
+        if (chunk.type === "CUSTOM" && chunk.name === "structured-output.complete") {
+            answer = chunk.value.object;
+        }
+        if (chunk.type !== "TEXT_MESSAGE_CONTENT" || chunk.messageId !== messageId) {
+            continue;
+        }
+        raw += chunk.delta;
+        const parsed: unknown = parsePartialJSON(raw);
+        if (isJsonObject(parsed)) {
+            // The parser repairs unfinished strings, numbers and arrays. Only a following key seals a value.
+            const complete = Object.entries(parsed).slice(0, -1);
+            if (complete.length > reported) {
+                reported = complete.length;
+                onPartial(Object.fromEntries(complete));
+            }
+        }
+    }
+    return answer;
+}
+
 export const generateObject = Effect.fn("Ai.generateObject")(function* generateObject<
     S extends Schema.Decoder<unknown>,
->(model: TextModel, schema: S, prompt: Prompt) {
+>(model: TextModel, schema: S, prompt: Prompt & { readonly onPartial?: OnPartial }) {
     const outputSchema = closedJsonSchema(schema);
-    const answer = yield* call(prompt, (abortController) =>
-        chat({ ...callOptions(model, prompt, abortController), outputSchema, stream: false })
-    );
+    const answer = yield* call(prompt, (abortController) => {
+        const options = callOptions(model, prompt, abortController);
+        return prompt.onPartial
+            ? streamObject(options, outputSchema, prompt.onPartial)
+            : chat({ ...options, outputSchema, stream: false });
+    });
     return yield* Schema.decodeUnknownEffect(schema)(answer).pipe(
         Effect.mapError((cause) => failedCall("invalidResponse", cause))
     );

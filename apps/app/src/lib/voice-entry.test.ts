@@ -1,5 +1,6 @@
 import { namesWithinBudget } from "@outlayr/backend/confect/lib/ledgerPrompt";
 import type { VoiceDraft } from "@outlayr/backend/confect/lib/voiceDraft";
+import type { VoiceTurn } from "@outlayr/backend/confect/voiceEntry.spec";
 import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
@@ -7,7 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { prepareLedger } from "./dashboard-series-ledger";
 import { wallText } from "./entry-writes";
 import { accountRow, categoryRow, ledgerBooks } from "./test-ledger";
-import { answerAt, ledgerToday, promptLedger, resolveVoiceDraft } from "./voice-entry";
+import { answerAt, ledgerToday, promptLedger, resolveVoiceDraft, sameWords, shouldPreview } from "./voice-entry";
 
 // 22:30 on Nov 7 in Caracas (UTC-4), already Nov 8 in UTC.
 const LATE = Date.parse("2026-11-08T02:30:00Z");
@@ -165,32 +166,58 @@ describe("promptLedger", () => {
     });
 });
 
+describe("voice previews", () => {
+    it("ignores sentence punctuation and case across languages without changing the amount or time", () => {
+        expect(sameWords("  DOCE,  dólares.\nAyer…  ", "doce dólares ayer")).toBe(true);
+        expect(sameWords("昨日。 コーヒー！", "昨日 コーヒー")).toBe(true);
+        expect(sameWords("1.200", "1200")).toBe(false);
+        expect(sameWords("12,50", "1250")).toBe(false);
+        expect(sameWords("14:50", "1450")).toBe(false);
+    });
+
+    it("previews only changed words at a likely turn boundary, at most four times", () => {
+        expect(shouldPreview("12,50", undefined, null, 0)).toBe(false);
+        expect(shouldPreview("12,50", 0.49, null, 0)).toBe(false);
+        expect(shouldPreview("   ", 1, null, 0)).toBe(false);
+        expect(shouldPreview("12,50.", 0.9, "12,50", 3)).toBe(false);
+        expect(shouldPreview("12,50", 0.5, "1250", 3)).toBe(true);
+        expect(shouldPreview("12,50", 1, "1250", 4)).toBe(false);
+    });
+});
+
 describe("answerAt", () => {
-    const proposed = { draft: entry() };
-    const message = (
-        order: number,
-        parts: { output?: unknown; state?: string; type: string }[],
-        status = "success"
-    ) => ({
+    const draft = entry();
+    const proposed = { draft, quotes: [] };
+    const turn = (order: number, patch: Partial<VoiceTurn> = {}): VoiceTurn => ({
         order,
-        parts,
-        role: "assistant",
-        status,
-        text: "",
+        proposed,
+        said: "coffee five dollars",
+        ...patch,
     });
 
-    it("reads the draft answering this turn, not an earlier one", () => {
+    it("reads the draft answering this turn, ignoring a provisional preview", () => {
         const turns = [
-            message(0, [{ output: { draft: null }, state: "output-available", type: "tool-proposeDraft" }]),
-            message(1, [{ output: proposed, state: "output-available", type: "tool-proposeDraft" }]),
+            turn(0, { proposed: { draft: entry({ merchant: "Earlier" }), quotes: [] } }),
+            turn(1, { provisional: true, proposed: null }),
+            turn(2),
         ];
-        expect(answerAt(turns, 1)).toEqual({ kind: "proposed", proposed });
+        expect(answerAt(turns, 2)).toEqual({ kind: "proposed", proposed });
+        expect(answerAt([turn(1, { provisional: true, partial: proposed, proposed: null })], 1)).toEqual({
+            kind: "pending",
+        });
     });
 
-    it("waits while the tool is still running and fails a failed turn", () => {
-        const running = [message(1, [{ state: "input-available", type: "tool-proposeDraft" }], "streaming")];
-        const failed = [message(1, [], "failed")];
-        expect(answerAt(running, 1)).toEqual({ kind: "pending" });
-        expect(answerAt(failed, 1)).toEqual({ kind: "failed" });
+    it("waits while the model is still writing and keeps the heard text on failures", () => {
+        expect(answerAt([turn(1, { partial: proposed, proposed: null })], 1)).toEqual({ kind: "pending" });
+        expect(answerAt([turn(1, { proposed: { draft: null } })], 1)).toEqual({
+            kind: "failed",
+            reason: "unclear",
+            transcript: "coffee five dollars",
+        });
+        expect(answerAt([turn(1, { failed: true, partial: proposed, proposed: null })], 1)).toEqual({
+            kind: "failed",
+            reason: "provider",
+            transcript: "coffee five dollars",
+        });
     });
 });

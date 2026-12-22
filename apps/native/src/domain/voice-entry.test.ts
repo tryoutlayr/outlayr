@@ -1,3 +1,4 @@
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { namedZone } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it, vi, test } from "vite-plus/test";
 
@@ -10,12 +11,19 @@ import {
     MAX_RECORDING_MS,
     NO_SPEECH_TIMEOUT_MS,
     resolveVoiceDraft,
+    sameWords,
+    shouldPreview,
+    turnResult,
+    voiceTurnsOf,
+    voiceTakeProperties,
     savableEntry,
     savableTransfer,
     spokenDateToLocal,
     startSilenceWatch,
     TRAILING_SILENCE_MS,
 } from "./voice-entry";
+import { guessedMerchant, overlayArriving } from "./voice-sentence";
+import type { VoiceSentence } from "./voice-sentence";
 
 const NOW = new Date(2026, 8, 3, 14, 30, 0);
 
@@ -405,4 +413,134 @@ test("sends the Caracas day and resolves yesterday at Caracas noon after Madrid 
         zone,
     });
     expect(yesterday.date).toStrictEqual(new Date("2026-12-13T16:00:00Z"));
+});
+
+describe("voice previews", () => {
+    it("ignores sentence punctuation and case across languages without changing the amount or time", () => {
+        expect(sameWords("  DOCE,  dólares.\nAyer…  ", "doce dólares ayer")).toBe(true);
+        expect(sameWords("昨日。 コーヒー！", "昨日 コーヒー")).toBe(true);
+        expect(sameWords("1.200", "1200")).toBe(false);
+        expect(sameWords("12,50", "1250")).toBe(false);
+        expect(sameWords("14:50", "1450")).toBe(false);
+    });
+
+    it("reserves the remaining preview for changed words at a likely turn boundary", () => {
+        expect(shouldPreview("12,50", undefined, null, 0)).toBe(false);
+        expect(shouldPreview("12,50", 0.49, null, 0)).toBe(false);
+        expect(shouldPreview("   ", 1, null, 0)).toBe(false);
+        expect(shouldPreview("12,50.", 0.9, "12,50", 3)).toBe(false);
+        expect(shouldPreview("12,50", 0.5, "1250", 3)).toBe(true);
+        expect(shouldPreview("12,50", 1, "1250", 4)).toBe(false);
+    });
+
+    const turn = { order: 1, proposed: { draft: DRAFT }, said: "twelve fifty at Starbucks" };
+
+    it("keeps a complete preview and an incomplete final out of review and correction history", () => {
+        const preview = { ...turn, provisional: true };
+        const incomplete = { ...turn, partial: turn.proposed, proposed: null };
+        expect(turnResult(preview)).toBeNull();
+        expect(turnResult(incomplete)).toBeNull();
+        expect(voiceTurnsOf([preview])).toStrictEqual([]);
+        expect(voiceTurnsOf([incomplete])).toStrictEqual([{ kind: "said", order: 1, text: turn.said }]);
+        expect(turnResult(turn)).toMatchObject({ draft: DRAFT, kind: "review" });
+    });
+
+    it("keeps the transcript on a failed final parse and ignores a failed preview", () => {
+        const failed = { ...turn, failed: true, partial: turn.proposed, proposed: null };
+        expect(turnResult({ ...failed, provisional: true })).toBeNull();
+        expect(turnResult(failed)).toStrictEqual({ kind: "failed", reason: "provider", transcript: turn.said });
+        expect(turnResult({ ...turn, proposed: { draft: null } })).toMatchObject({ reason: "unclear" });
+    });
+
+    it("does not put an invented description or a quote still being written into the live merchant slot", () => {
+        const preview = { ...turn, provisional: true };
+        const quoted = { draft: DRAFT, quotes: [{ field: "merchant" as const, text: "Starbucks" }] };
+        expect(guessedMerchant(preview)).toBeNull();
+        expect(guessedMerchant({ ...preview, partial: quoted, proposed: null })).toBeNull();
+        expect(guessedMerchant({ ...preview, proposed: quoted })).toMatchObject({
+            mark: "guessed",
+            value: "Starbucks",
+        });
+    });
+});
+
+describe("voice take telemetry", () => {
+    const take = {
+        startedAt: 1000,
+        listeningAt: 1100,
+        firstWordsAt: 1350,
+        lastSpeechAt: 2400,
+        finishAt: 3600,
+        endedBy: "silence",
+        path: "clip",
+        previews: 2,
+        streamFailure: "offline",
+        surface: "onboarding",
+        lastPreview: "private speech",
+        takeId: "private credit",
+    } as const;
+
+    it("reports a recovered clip as drafted without leaking the take or preview into analytics", () => {
+        expect(voiceTakeProperties(take, "drafted", 4000)).toStrictEqual({
+            outcome: "drafted",
+            reason: null,
+            ended_by: "silence",
+            path: "clip",
+            stream_failure: "offline",
+            previews: 2,
+            start_ms: 100,
+            first_words_ms: 350,
+            last_speech_to_draft_ms: 1600,
+            finish_to_draft_ms: 400,
+            surface: "onboarding",
+        });
+    });
+
+    it("does not count a cancelled or unsuccessful take toward draft latency", () => {
+        expect(voiceTakeProperties(take, "cancelled", 4000)).toMatchObject({
+            outcome: "cancelled",
+            reason: null,
+            finish_to_draft_ms: null,
+            last_speech_to_draft_ms: null,
+        });
+        expect(voiceTakeProperties(take, "timeout", 4000)).toMatchObject({
+            outcome: "failed",
+            reason: "timeout",
+            finish_to_draft_ms: null,
+        });
+        expect(voiceTakeProperties(take, "unclear", 4000)).toMatchObject({ outcome: "unclear" });
+        expect(voiceTakeProperties(take, "silent", 4000)).toMatchObject({ outcome: "silent" });
+    });
+});
+
+describe("overlayArriving", () => {
+    const blank: VoiceSentence = {
+        account: null,
+        amount: null,
+        category: null,
+        currency: null,
+        date: null,
+        from: null,
+        kind: null,
+        merchant: null,
+        recurrence: null,
+        to: null,
+        wasCurrency: null,
+    };
+    const guess = <T>(value: T) => ({ mark: "guessed" as const, value, was: null });
+    const yesterday = guess(new Date(2026, 11, 21));
+    const today = guess(new Date(2026, 11, 22));
+
+    it("keeps a heard date and schedule while the draft still holds its defaults", () => {
+        const recurrence = guess({ coefficient: 1, type: RECURRING_TYPE.monthly });
+        const heard = { ...blank, date: yesterday, kind: "subscription" as const, recurrence };
+        const arriving = { ...blank, amount: guess(15.99), date: today, kind: "expense" as const };
+        expect(overlayArriving(heard, arriving, false)).toMatchObject({
+            amount: { value: 15.99 },
+            date: yesterday,
+            kind: "subscription",
+            recurrence,
+        });
+        expect(overlayArriving(heard, arriving, true).date).toBe(today);
+    });
 });

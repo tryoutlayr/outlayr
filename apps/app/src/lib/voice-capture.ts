@@ -26,8 +26,11 @@ const CURRENCY_KEYTERMS = [
 ];
 const CHUNKS_PER_SECOND = 10;
 const PCM16_MAX = 32_767;
-const COMMIT_TIMEOUT_MS = 10_000;
+const COMMIT_TIMEOUT_MS = 3000;
 const OPEN_TIMEOUT_MS = 5000;
+const MAX_CLIP_BYTES = 900_000;
+const WAV_HEADER_BYTES = 44;
+const CLIP_SAMPLE_RATE = 8000;
 
 export type MicFailure = "denied" | "insecure" | "noMicrophone" | "failed";
 const ScribeFailure = Schema.Literals(["offline", "provider", "silent", "unauthenticated"]);
@@ -57,7 +60,11 @@ const ServerErrorType = Schema.Literals([
 
 const ServerMessage = Schema.Union([
     Schema.Struct({ message_type: Schema.Literal("session_started") }),
-    Schema.Struct({ message_type: Schema.Literal("partial_transcript"), text: Schema.String }),
+    Schema.Struct({
+        message_type: Schema.Literal("partial_transcript"),
+        text: Schema.String,
+        turn_probability: Schema.optional(Schema.Number),
+    }),
     Schema.Struct({ message_type: Schema.Literal("committed_transcript"), text: Schema.String }),
     Schema.Struct({ message_type: Schema.Literal("committed_transcript_with_timestamps"), text: Schema.String }),
     Schema.Struct({ error: Schema.optional(Schema.String), message_type: ServerErrorType }),
@@ -124,8 +131,8 @@ const chunkMessage = (pcm: Uint8Array, commit: boolean) =>
 export interface ScribeStream {
     /** Little-endian PCM16 mono at 16 kHz. Chunks sent before the socket opens are held, then flushed in order. */
     send: (pcm: Uint8Array) => void;
-    /** Commits what was said and resolves with the whole text. Rejects with a `ScribeError`. */
-    finish: () => Promise<string>;
+    /** Null means send the backup clip. Silence still rejects. */
+    finish: () => Promise<string | null>;
     close: () => void;
 }
 
@@ -134,7 +141,7 @@ export function openScribeStream(options: {
     language: string;
     onError: (error: ScribeError) => void;
     /** Everything heard so far: committed segments plus the one in progress. */
-    onPartial: (text: string) => void;
+    onPartial: (text: string, turnProbability?: number) => void;
     token: string;
 }): ScribeStream {
     const socket = new WebSocket(scribeUrl(options.token, options.language));
@@ -142,28 +149,41 @@ export function openScribeStream(options: {
     const committed: string[] = [];
     let failure: ScribeError | null = null;
     let closed = false;
-    let finishing: { reject: (error: ScribeError) => void; resolve: (text: string) => void; timer: number } | null =
-        null;
+    let opened = false;
+    let finishing: {
+        reject: (error: ScribeError) => void;
+        resolve: (text: string | null) => void;
+        timer: number;
+    } | null = null;
 
     const fail = (error: ScribeError) => {
         if (failure || closed) {
             return;
         }
         failure = error;
+        clearTimeout(openTimer);
+        held.length = 0;
         if (finishing) {
             clearTimeout(finishing.timer);
-            finishing.reject(error);
+            if (error.reason === "silent") {
+                finishing.reject(error);
+            } else {
+                finishing.resolve(null);
+            }
             finishing = null;
-        } else {
-            options.onError(error);
         }
+        options.onError(error);
         socket.close();
     };
     const write = (message: string) => {
-        if (socket.readyState === WebSocket.OPEN) {
-            socket.send(message);
-        } else {
+        if (!opened) {
             held.push(message);
+            return;
+        }
+        try {
+            socket.send(message);
+        } catch {
+            fail(new ScribeError({ message: "The transcription socket failed.", reason: "offline" }));
         }
     };
     const openTimer = setTimeout(
@@ -173,18 +193,26 @@ export function openScribeStream(options: {
 
     socket.addEventListener("open", () => {
         clearTimeout(openTimer);
-        for (const message of held.splice(0)) {
-            socket.send(message);
+        if (closed || failure) {
+            return;
         }
+        opened = true;
+        for (const message of held) {
+            write(message);
+        }
+        held.length = 0;
     });
     socket.addEventListener("message", (event) => {
-        const decoded = closed ? Option.none() : decodeServerMessage(event.data);
+        if (closed || failure) {
+            return;
+        }
+        const decoded = decodeServerMessage(event.data);
         if (Option.isNone(decoded)) {
             return;
         }
         const message = decoded.value;
         if (message.message_type === "partial_transcript") {
-            options.onPartial([...committed, message.text.trim()].join(" ").trim());
+            options.onPartial([...committed, message.text.trim()].join(" ").trim(), message.turn_probability);
         } else if (message.message_type === "committed_transcript") {
             const text = message.text.trim();
             if (text) {
@@ -193,6 +221,7 @@ export function openScribeStream(options: {
             }
             if (finishing) {
                 clearTimeout(finishing.timer);
+                closed = true;
                 finishing.resolve(committed.join(" "));
                 finishing = null;
             }
@@ -209,9 +238,11 @@ export function openScribeStream(options: {
     socket.addEventListener("error", () =>
         fail(new ScribeError({ message: "The transcription socket failed.", reason: "offline" }))
     );
-    socket.addEventListener("close", () =>
-        fail(new ScribeError({ message: "The transcription socket closed.", reason: "offline" }))
-    );
+    socket.addEventListener("close", () => {
+        if (!closed && !failure) {
+            fail(new ScribeError({ message: "The transcription socket closed.", reason: "offline" }));
+        }
+    });
 
     return {
         close: () => {
@@ -219,18 +250,18 @@ export function openScribeStream(options: {
             clearTimeout(openTimer);
             if (finishing) {
                 clearTimeout(finishing.timer);
+                finishing.resolve(null);
                 finishing = null;
             }
             socket.close();
         },
         finish: () => {
             if (failure) {
-                return Promise.reject(failure);
+                return failure.reason === "silent" ? Promise.reject(failure) : Promise.resolve(null);
             }
-            return new Promise<string>((resolve, reject) => {
+            return new Promise<string | null>((resolve, reject) => {
                 const timer = window.setTimeout(() => {
-                    finishing = null;
-                    reject(new ScribeError({ message: "The commit timed out.", reason: "provider" }));
+                    fail(new ScribeError({ message: "The commit timed out.", reason: "provider" }));
                 }, COMMIT_TIMEOUT_MS);
                 finishing = { reject, resolve, timer };
                 write(chunkMessage(new Uint8Array(0), true));
@@ -242,6 +273,60 @@ export function openScribeStream(options: {
             }
         },
     };
+}
+
+function wavBytes(samples: Int16Array, sampleRate: number): ArrayBuffer {
+    const dataBytes = samples.length * 2;
+    const buffer = new ArrayBuffer(WAV_HEADER_BYTES + dataBytes);
+    const view = new DataView(buffer);
+    const writeTag = (at: number, tag: string) => {
+        for (let index = 0; index < 4; index += 1) {
+            view.setUint8(at + index, tag.codePointAt(index) ?? 0);
+        }
+    };
+    writeTag(0, "RIFF");
+    view.setUint32(4, 36 + dataBytes, true);
+    writeTag(8, "WAVE");
+    writeTag(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeTag(36, "data");
+    view.setUint32(40, dataBytes, true);
+    for (let at = 0; at < samples.length; at += 1) {
+        view.setInt16(WAV_HEADER_BYTES + at * 2, samples[at] ?? 0, true);
+    }
+    return buffer;
+}
+
+/** Builds the WAV `speak` accepts from the take's 16 kHz PCM16 chunks, halving the rate when over the server cap. */
+export function wavClip(chunks: readonly Uint8Array[]): ArrayBuffer {
+    const totalBytes = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+    const count = Math.floor(totalBytes / 2);
+    const samples = new Int16Array(count);
+    let sampleAt = 0;
+    for (const chunk of chunks) {
+        const view = new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+        for (let at = 0; at + 1 < chunk.byteLength && sampleAt < count; at += 2) {
+            samples[sampleAt] = view.getInt16(at, true);
+            sampleAt += 1;
+        }
+    }
+    if (WAV_HEADER_BYTES + count * 2 <= MAX_CLIP_BYTES) {
+        return wavBytes(samples, SCRIBE_SAMPLE_RATE);
+    }
+    // The server refuses clips over 900 KB, and a 45 s take at 16 kHz is 1.44 MB.
+    const reduced = new Int16Array(Math.floor(samples.length / 2));
+    for (let at = 0; at < reduced.length; at += 1) {
+        const left = samples[at * 2] ?? 0;
+        const right = samples[at * 2 + 1] ?? 0;
+        reduced[at] = Math.round((left + right) / 2);
+    }
+    return wavBytes(reduced, CLIP_SAMPLE_RATE);
 }
 
 // Posts each render quantum to the page; the page batches them into chunks, so the audio thread does no work.
@@ -295,6 +380,16 @@ function micFailureNamed(name: string): MicFailure {
  * Asks for the microphone before anything is spent: a refusal must not cost a capture. getUserMedia exists only on
  * HTTPS and localhost, so a plain-HTTP address answers `insecure` instead of a permission prompt.
  */
+/** False when the browser will ask, or cannot say. */
+export async function microphoneAllowed(): Promise<boolean> {
+    try {
+        const { state } = await navigator.permissions.query({ name: "microphone" });
+        return state === "granted";
+    } catch {
+        return false;
+    }
+}
+
 export async function openMicrophone(): Promise<{ mic: Microphone; ok: true } | { ok: false; reason: MicFailure }> {
     if (!globalThis.isSecureContext || globalThis.navigator?.mediaDevices?.getUserMedia === undefined) {
         return { ok: false, reason: "insecure" };

@@ -38,11 +38,20 @@ export const voiceEntryArgs = {
     ...ledgerArgs,
     /** AAC in an MP4 container, as the client records it. */
     audio: Schema.instanceOf(ArrayBuffer),
+    /** The take whose stream broke: its capture is already counted, so the clip spends that credit. */
+    takeId: Schema.optional(Schema.String),
 };
 
 export const MAX_TRANSCRIPT_LENGTH = 1000;
 
-export const speakTextArgs = { ...ledgerArgs, transcript: Schema.String };
+export const speakTextArgs = {
+    ...ledgerArgs,
+    /** From `openStream`. Lets the final transcript reuse the draft a preview already started. */
+    takeId: Schema.optional(Schema.String),
+    transcript: Schema.String,
+};
+
+export const previewTextArgs = { ...ledgerArgs, takeId: Schema.String, transcript: Schema.String };
 
 const checkedLedgerFields = {
     currency: CurrencyCode,
@@ -62,10 +71,17 @@ export const SpeakTextInput = Schema.Struct({
     transcript: Schema.String.check(Schema.isMaxLength(MAX_TRANSCRIPT_LENGTH)),
 }).check(withinNameBudget);
 
+export const PreviewTextInput = Schema.Struct({
+    ...previewTextArgs,
+    ...checkedLedgerFields,
+    transcript: Schema.String.check(Schema.isMaxLength(MAX_TRANSCRIPT_LENGTH)),
+}).check(withinNameBudget);
+
 export const openStreamArgs = {
     aiConsent: Schema.optional(Schema.Number),
     shareAnalytics: Schema.optional(Schema.Boolean),
-    threadId: Schema.String,
+    /** Left out for a first take: the thread is opened in the same call. */
+    threadId: Schema.optional(Schema.String),
 };
 
 export const StreamSession = Schema.Union([
@@ -84,6 +100,9 @@ export type StreamSession = typeof StreamSession.Type;
 export const OpenStreamResult = Schema.Struct({
     session: Schema.NullOr(StreamSession),
     status: SpeakStatus,
+    /** The counted capture. Set even when the provider token failed, so the take can still be sent as a clip. */
+    takeId: Schema.optional(Schema.NullOr(Schema.String)),
+    threadId: Schema.optional(Schema.NullOr(Schema.String)),
     /** Single-use, valid 15 minutes: the phone opens the ElevenLabs realtime socket with it. */
     token: Schema.NullOr(Schema.String),
 });
@@ -107,14 +126,23 @@ export const StartThreadResult = Schema.Struct({
 export type StartThreadResult = typeof StartThreadResult.Type;
 
 export const VoiceTurn = Schema.Struct({
+    /** The parse failed after `speakText` had already answered, so no draft is coming. */
+    failed: Schema.optional(Schema.Boolean),
     order: Schema.Number,
+    /** The draft so far while the model is still writing. Never savable. */
+    partial: Schema.optional(ProposedDraft),
     proposed: Schema.NullOr(ProposedDraft),
+    /** A preview of a sentence that may still go on. */
+    provisional: Schema.optional(Schema.Boolean),
     said: Schema.String,
+    takeId: Schema.optional(Schema.String),
 });
 
 export type VoiceTurn = typeof VoiceTurn.Type;
 
 const BegunTurn = Schema.Struct({
+    attempt: Schema.Number,
+    reuse: Schema.Boolean,
     previous: Schema.NullOr(Schema.Struct({ draft: VoiceDraft, said: Schema.String })),
     order: Schema.Number,
     turnId: Id("voiceTurns"),
@@ -148,14 +176,28 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ said: Schema.String, threadId: Schema.String }),
+            args: () => ({
+                context: Schema.String,
+                mode: Schema.Literals(["preview", "final", "clip"]),
+                said: Schema.String,
+                takeId: Schema.optional(Schema.String),
+                threadId: Schema.String,
+            }),
             name: "beginTurn",
             returns: () => Schema.NullOr(BegunTurn),
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ proposed: ProposedDraft, turnId: Id("voiceTurns") }),
+            args: () => ({
+                attempt: Schema.Number,
+                result: Schema.Union([
+                    Schema.Struct({ partial: ProposedDraft }),
+                    Schema.Struct({ proposed: ProposedDraft }),
+                    Schema.Struct({ failed: Schema.Literal(true) }),
+                ]),
+                turnId: Id("voiceTurns"),
+            }),
             name: "answerTurn",
             returns: () => Schema.Null,
         })
@@ -183,15 +225,28 @@ export default GroupSpec.make()
         FunctionSpec.publicAction({ args: () => speakTextArgs, name: "speakText", returns: () => SpeakResult })
     )
     .addFunction(
+        FunctionSpec.publicAction({ args: () => previewTextArgs, name: "previewText", returns: () => SpeakResult })
+    )
+    .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ threadId: Schema.String }),
-            name: "grantStream",
-            returns: () => Schema.Null,
+            args: () => ({ realtime: Schema.Boolean, threadId: Schema.optional(Schema.String) }),
+            name: "admitStream",
+            returns: () =>
+                Schema.Union([
+                    Schema.Struct({
+                        status: Schema.Literal("ok"),
+                        takeId: Schema.NullOr(Schema.String),
+                        threadId: Schema.String,
+                    }),
+                    Schema.Struct({
+                        status: Schema.Literals(["invalid", "notEntitled", "rateLimited", "unauthenticated"]),
+                    }),
+                ]),
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ threadId: Schema.String }),
+            args: () => ({ takeId: Schema.String, threadId: Schema.String }),
             name: "spendStream",
             returns: () => Schema.Boolean,
         })

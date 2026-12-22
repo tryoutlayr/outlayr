@@ -1,3 +1,4 @@
+import { isRateLimitError } from "@convex-dev/rate-limiter";
 import { generateObject } from "@outlayr/ai/generate";
 import type { TextModel } from "@outlayr/ai/model";
 import { resolveSpeechModel } from "@outlayr/ai/speech";
@@ -6,8 +7,10 @@ import type { UserIdentity } from "convex/server";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 
 import refs from "./_generated/refs";
@@ -25,10 +28,12 @@ import voiceStreamCreditsTable from "./_generated/tables/voiceStreamCredits";
 import voiceTurnsTable from "./_generated/tables/voiceTurns";
 import { openAiGate, refuse } from "./lib/aiGate";
 import { liveIdentity } from "./lib/auth";
-import { admitCapture, withinCaptureAllowance } from "./lib/captures";
+import { admitCapture, captureLimiter, withinCaptureAllowance } from "./lib/captures";
 import { outboundHttp } from "./lib/http";
 import type { LedgerContext } from "./lib/ledgerPrompt";
-import { fixedBurst } from "./lib/limits";
+import { fixedBurst, perUserBurst } from "./lib/limits";
+import { sha256Hex } from "./lib/sha256Hex";
+import type { ProposedDraft } from "./lib/voiceDraft";
 import { isPro } from "./revenuecat";
 import {
     beginTurn,
@@ -37,10 +42,12 @@ import {
     ENDED_THREAD_GRACE_MS,
     failure,
     listTurns,
+    liveCredit,
     MAX_STREAM_CREDITS,
     ModelOutput,
     ownsThread,
     PARSE_TIMEOUT_MS,
+    partialDraft,
     proposeDraft,
     rateLimiter,
     readTurns,
@@ -50,8 +57,9 @@ import {
     turnMessages,
     VOICE_INSTRUCTIONS,
 } from "./voiceEntry";
-import spec, { SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
+import spec, { PreviewTextInput, SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
 
+const isPreviewTextInput = Schema.is(PreviewTextInput);
 const isVoiceEntryInput = Schema.is(VoiceEntryInput);
 const isSpeakTextInput = Schema.is(SpeakTextInput);
 
@@ -66,32 +74,86 @@ const ledgerContext = (args: Pick<LedgerContext, "accounts" | "categoryTree" | "
 
 const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     readonly context: LedgerContext;
+    readonly mode: "preview" | "final" | "clip";
     readonly model: TextModel;
+    readonly takeId?: string | undefined;
     readonly text: string;
     readonly threadId: string;
 }) {
-    const { context, model, text, threadId } = turn;
+    const { context, mode, model, takeId, text, threadId } = turn;
     const { runMutation } = yield* MutationRunner;
-    const begun = yield* runMutation(refs.internal.voiceEntry.beginTurn, { said: text, threadId });
+    const begun = yield* runMutation(refs.internal.voiceEntry.beginTurn, {
+        context: yield* sha256Hex(JSON.stringify(context)),
+        mode,
+        said: text,
+        takeId,
+        threadId,
+    });
     if (begun === null) {
         return failure("invalid", text);
     }
+    const success = { order: begun.order, status: "ok" as const, transcript: text };
+    if (begun.reuse) {
+        return success;
+    }
+
+    const { attempt, previous, turnId } = begun;
+    // Only the newest draft matters while the preceding write is in flight.
+    const partials = yield* Queue.sliding<ProposedDraft | null>(1);
+    const writer = yield* Effect.forkChild(
+        Effect.gen(function* writePartials() {
+            while (true) {
+                const partial = yield* Queue.take(partials);
+                if (partial === null) {
+                    return;
+                }
+                // Losing a live field is harmless; the finished draft still has to land.
+                yield* runMutation(refs.internal.voiceEntry.answerTurn, { attempt, result: { partial }, turnId }).pipe(
+                    Effect.catchCause(() => Effect.void)
+                );
+            }
+        })
+    );
     const answered = yield* generateObject(model, ModelOutput, {
-        messages: turnMessages(begun.previous, text, context),
+        messages: turnMessages(previous, text, context),
+        onPartial(fields) {
+            const draft = partialDraft(fields, context, text, previous?.draft);
+            if (draft !== null) {
+                Queue.offerUnsafe(partials, draft);
+            }
+        },
         system: VOICE_INSTRUCTIONS,
         timeout: Duration.millis(PARSE_TIMEOUT_MS),
-    }).pipe(
-        Effect.map(Option.some),
-        Effect.catchTags({ ModelCallError: () => Effect.succeed(Option.none<ModelOutput>()) })
+    }).pipe(Effect.option);
+    yield* Queue.offer(partials, null);
+    yield* Fiber.join(writer);
+    const result = Option.isNone(answered)
+        ? { failed: true as const }
+        : { proposed: proposeDraft(answered.value, context, text, previous?.draft) };
+    yield* runMutation(refs.internal.voiceEntry.answerTurn, { attempt, result, turnId });
+    return Option.isNone(answered) ? failure("providerError", text) : success;
+});
+
+const threadAllowed = Effect.fn("VoiceEntry.threadAllowed")(function* threadAllowed(
+    identity: UserIdentity,
+    pro: boolean
+) {
+    const ctx = yield* MutationCtx;
+    const perUser = yield* Effect.promise(() =>
+        rateLimiter.limit(ctx, "voiceThreadPerUser", {
+            config: fixedBurst("voiceThread", pro),
+            key: identity.tokenIdentifier,
+        })
     );
-    if (Option.isNone(answered)) {
-        return failure("providerError", text);
-    }
-    yield* runMutation(refs.internal.voiceEntry.answerTurn, {
-        proposed: proposeDraft(answered.value, context, text, begun.previous?.draft),
-        turnId: begun.turnId,
-    });
-    return { order: begun.order, status: "ok" as const, transcript: text };
+    return perUser.ok && (yield* Effect.promise(() => rateLimiter.limit(ctx, "voiceThreadGlobal"))).ok;
+});
+
+const createThread = Effect.fn("VoiceEntry.createThread")(function* createThread(identity: UserIdentity) {
+    const ctx = yield* MutationCtx;
+    const threadId = yield* Effect.promise(() => ctx.db.insert("voiceThreads", { userId: identity.tokenIdentifier }));
+    const scheduler = yield* Scheduler;
+    yield* scheduler.runAfter(Duration.millis(THREAD_TTL_MS), refs.internal.voiceEntry.expireThread, { threadId });
+    return threadId;
 });
 
 const startThread = FunctionImpl.make(
@@ -102,27 +164,11 @@ const startThread = FunctionImpl.make(
         if (identity === null) {
             return { status: "unauthenticated" as const, threadId: null };
         }
-        const ctx = yield* MutationCtx;
-        const pro = yield* isPro(ctx, identity.subject);
-        const perUser = yield* Effect.promise(() =>
-            rateLimiter.limit(ctx, "voiceThreadPerUser", {
-                config: fixedBurst("voiceThread", pro),
-                key: identity.tokenIdentifier,
-            })
-        );
-        if (!perUser.ok) {
+        const pro = yield* isPro(yield* MutationCtx, identity.subject);
+        if (!(yield* threadAllowed(identity, pro))) {
             return { status: "rateLimited" as const, threadId: null };
         }
-        const global = yield* Effect.promise(() => rateLimiter.limit(ctx, "voiceThreadGlobal"));
-        if (!global.ok) {
-            return { status: "rateLimited" as const, threadId: null };
-        }
-        const threadId = yield* Effect.promise(() =>
-            ctx.db.insert("voiceThreads", { userId: identity.tokenIdentifier })
-        );
-        const scheduler = yield* Scheduler;
-        yield* scheduler.runAfter(Duration.millis(THREAD_TTL_MS), refs.internal.voiceEntry.expireThread, { threadId });
-        return { status: "ok" as const, threadId };
+        return { status: "ok" as const, threadId: yield* createThread(identity) };
     }, Effect.orDie)
 );
 
@@ -180,6 +226,17 @@ const endThread = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const admitVoiceCapture = Effect.fn("VoiceEntry.admitVoiceCapture")(function* admitVoiceCapture(
+    identity: UserIdentity
+) {
+    const ctx = yield* MutationCtx;
+    return yield* admitCapture(
+        ctx,
+        identity,
+        Effect.promise(() => rateLimiter.limit(ctx, "voiceEntryGlobal"))
+    );
+});
+
 const admit = FunctionImpl.make(
     spec,
     "admit",
@@ -188,12 +245,7 @@ const admit = FunctionImpl.make(
         if (identity === null) {
             return "notEntitled" as const;
         }
-        const ctx = yield* MutationCtx;
-        return yield* admitCapture(
-            ctx,
-            identity,
-            Effect.promise(() => rateLimiter.limit(ctx, "voiceEntryGlobal"))
-        );
+        return yield* admitVoiceCapture(identity);
     }, Effect.orDie)
 );
 
@@ -215,11 +267,20 @@ const speak = FunctionImpl.make(
                     if (!isVoiceEntryInput(args)) {
                         return yield* refuse("invalid");
                     }
-                    const owner = yield* ownsThread(ctx, args.threadId);
-                    if (owner === null) {
+                    const { runMutation } = yield* MutationRunner;
+                    if (args.takeId !== undefined) {
+                        const spent = yield* runMutation(refs.internal.voiceEntry.spendStream, {
+                            takeId: args.takeId,
+                            threadId: args.threadId,
+                        });
+                        if (!spent) {
+                            return yield* refuse("invalid");
+                        }
+                        return { speech: resolved.value };
+                    }
+                    if ((yield* ownsThread(ctx, args.threadId)) === null) {
                         return yield* refuse("invalid");
                     }
-                    const { runMutation } = yield* MutationRunner;
                     yield* withinCaptureAllowance(ctx, caller, {
                         admit: runMutation(refs.internal.voiceEntry.admit),
                         burst: "voiceEntry",
@@ -237,7 +298,9 @@ const speak = FunctionImpl.make(
 
             return yield* parseTurn({
                 context: ledgerContext(args),
+                mode: "clip",
                 model,
+                takeId: args.takeId,
                 text: heard.text,
                 threadId: args.threadId,
             });
@@ -247,48 +310,72 @@ const speak = FunctionImpl.make(
     )
 );
 
-const grantStream = FunctionImpl.make(
-    spec,
-    "grantStream",
-    Effect.fn("VoiceEntry.grantStream")(function* grantStream({ threadId }) {
-        if ((yield* threadOwner((yield* MutationCtx).db, threadId)) === null) {
-            return null;
+const issueCredit = Effect.fn("VoiceEntry.issueCredit")(function* issueCredit(threadId: string) {
+    const reader = yield* DatabaseReader;
+    const writer = yield* DatabaseWriter;
+    const now = yield* Clock.currentTimeMillis;
+    const credits = yield* reader
+        .table(voiceStreamCreditsTable)
+        .index("by_threadId", (q) => q.eq("threadId", threadId))
+        .take(MAX_STREAM_CREDITS);
+    const overflow = credits.length + 1 - MAX_STREAM_CREDITS;
+    for (const [at, credit] of credits.entries()) {
+        if (at < overflow || now - credit._creationTime >= THREAD_TTL_MS) {
+            yield* writer.table(voiceStreamCreditsTable).delete(credit._id);
         }
-        const reader = yield* DatabaseReader;
-        const writer = yield* DatabaseWriter;
-        const now = yield* Clock.currentTimeMillis;
-        const credits = yield* reader
-            .table(voiceStreamCreditsTable)
-            .index("by_threadId", (q) => q.eq("threadId", threadId))
-            .take(MAX_STREAM_CREDITS);
-        const overflow = credits.length + 1 - MAX_STREAM_CREDITS;
-        for (const [at, credit] of credits.entries()) {
-            if (at < overflow || now - credit._creationTime >= THREAD_TTL_MS) {
-                yield* writer.table(voiceStreamCreditsTable).delete(credit._id);
-            }
-        }
-        yield* writer.table(voiceStreamCreditsTable).insert({ threadId });
-        return null;
-    }, Effect.orDie)
-);
+    }
+    return yield* writer.table(voiceStreamCreditsTable).insert({ threadId });
+});
 
 const spendStream = FunctionImpl.make(
     spec,
     "spendStream",
-    Effect.fn("VoiceEntry.spendStream")(function* spendStream({ threadId }) {
-        const reader = yield* DatabaseReader;
-        const writer = yield* DatabaseWriter;
-        const now = yield* Clock.currentTimeMillis;
-        const credits = yield* reader
-            .table(voiceStreamCreditsTable)
-            .index("by_threadId", (q) => q.eq("threadId", threadId))
-            .take(MAX_STREAM_CREDITS);
-        const oldest = credits.find((credit) => now - credit._creationTime < THREAD_TTL_MS);
-        if (oldest === undefined) {
+    Effect.fn("VoiceEntry.spendStream")(function* spendStream({ takeId, threadId }) {
+        const ctx = yield* MutationCtx;
+        if ((yield* ownsThread(ctx, threadId)) === null) {
             return false;
         }
-        yield* writer.table(voiceStreamCreditsTable).delete(oldest._id);
+        const credit = yield* liveCredit(ctx.db, threadId, takeId);
+        if (credit === null) {
+            return false;
+        }
+        yield* Effect.promise(() => ctx.db.delete(credit._id));
         return true;
+    }, Effect.orDie)
+);
+
+const admitStream = FunctionImpl.make(
+    spec,
+    "admitStream",
+    Effect.fn("VoiceEntry.admitStream")(function* admitStream({ realtime, threadId }) {
+        const ctx = yield* MutationCtx;
+        const identity = yield* liveIdentity(ctx);
+        if (identity === null) {
+            return { status: "unauthenticated" as const };
+        }
+        if (threadId !== undefined && (yield* threadOwner(ctx.db, threadId)) !== identity.tokenIdentifier) {
+            return { status: "invalid" as const };
+        }
+        const pro = (threadId === undefined || realtime) && (yield* isPro(ctx, identity.subject));
+        if (threadId === undefined && !(yield* threadAllowed(identity, pro))) {
+            return { status: "rateLimited" as const };
+        }
+        if (realtime) {
+            const config = yield* perUserBurst("voiceEntry", pro);
+            const burst = yield* Effect.promise(() =>
+                captureLimiter.limit(ctx, "voiceEntryPerUser", { config, key: identity.tokenIdentifier })
+            );
+            if (!burst.ok) {
+                return { status: "rateLimited" as const };
+            }
+            const status = yield* admitVoiceCapture(identity);
+            if (status !== "ok") {
+                return { status };
+            }
+        }
+        const id = threadId ?? (yield* createThread(identity));
+        const takeId = realtime ? yield* issueCredit(id) : null;
+        return { status: "ok" as const, takeId, threadId: id };
     }, Effect.orDie)
 );
 
@@ -299,89 +386,73 @@ const openStream = FunctionImpl.make(
         function* openStream(args) {
             const ctx = yield* ActionCtx;
             const { admitted: realtime } = yield* openAiGate(ctx, {
-                admit: Effect.fn("VoiceEntry.openStreamRungs")(function* openStreamRungs(caller: UserIdentity) {
+                admit: Effect.fn("VoiceEntry.openStreamRungs")(function* openStreamRungs() {
                     const speech = yield* resolveSpeechModel();
-                    if (Option.isNone(speech)) {
-                        return yield* refuse("notConfigured");
-                    }
-                    const owner = yield* ownsThread(ctx, args.threadId);
-                    if (owner === null) {
-                        return yield* refuse("invalid");
-                    }
-                    if (Option.isNone(speech.value.realtime)) {
-                        return speech.value.realtime;
-                    }
-                    const { runMutation } = yield* MutationRunner;
-                    yield* withinCaptureAllowance(ctx, caller, {
-                        admit: runMutation(refs.internal.voiceEntry.admit),
-                        burst: "voiceEntry",
-                    });
-                    return speech.value.realtime;
+                    return Option.isNone(speech) ? yield* refuse("notConfigured") : speech.value.realtime;
                 }),
                 args,
                 route: route({ feature: "voice_entry" }),
                 sessionId: args.threadId,
             });
-            if (Option.isNone(realtime)) {
-                return { session: { kind: "clip" as const }, status: "ok" as const, token: null };
-            }
             const { runMutation } = yield* MutationRunner;
-            // The capture is already counted, so the credit is granted before the token fetch can fail.
-            yield* runMutation(refs.internal.voiceEntry.grantStream, { threadId: args.threadId });
-            return yield* realtime.value.pipe(
-                Effect.map((session) => ({
-                    session,
-                    status: "ok" as const,
-                    token: session.kind === "elevenlabs" ? session.token : null,
-                })),
-                Effect.catchTags({
-                    ModelCallError: () =>
-                        Effect.succeed({ session: null, status: "providerError" as const, token: null }),
-                }),
-                Effect.provide(outboundHttp)
+            // Before the token, so a caller out of captures cannot keep asking the provider for tokens.
+            const admitted = yield* runMutation(refs.internal.voiceEntry.admitStream, {
+                realtime: Option.isSome(realtime),
+                threadId: args.threadId,
+            }).pipe(
+                // A global refusal throws to roll back the free allowance in the same transaction.
+                Effect.catchDefect((cause) => (isRateLimitError(cause) ? refuse("rateLimited") : Effect.die(cause))),
+                Effect.flatMap((result) => (result.status === "ok" ? Effect.succeed(result) : refuse(result.status)))
             );
+            const session = Option.isNone(realtime)
+                ? { kind: "clip" as const }
+                : yield* realtime.value.pipe(
+                      Effect.provide(outboundHttp),
+                      Effect.catchTags({ ModelCallError: () => Effect.succeed(null) })
+                  );
+            return {
+                ...admitted,
+                session,
+                status: session === null ? ("providerError" as const) : admitted.status,
+                token: session?.kind === "elevenlabs" ? session.token : null,
+            };
         },
         Effect.catchTags({ AiRefused: ({ status }) => Effect.succeed({ session: null, status, token: null }) }),
         Effect.orDie
     )
 );
 
-const speakText = FunctionImpl.make(
-    spec,
-    "speakText",
-    Effect.fn("VoiceEntry.speakText")(
-        function* speakText(args) {
-            const ctx = yield* ActionCtx;
-            const { model } = yield* openAiGate(ctx, {
-                admit: Effect.fn("VoiceEntry.speakTextRungs")(function* speakTextRungs() {
-                    if (!isSpeakTextInput(args)) {
-                        return yield* refuse("invalid");
-                    }
-                    const owner = yield* ownsThread(ctx, args.threadId);
-                    if (owner === null) {
-                        return yield* refuse("invalid");
-                    }
-                    return owner;
-                }),
-                args,
-                route: route({ feature: "voice_entry" }),
-                sessionId: args.threadId,
-            });
-            const text = args.transcript.trim();
-            if (text.length === 0) {
-                return failure("unclear");
-            }
-            const { runMutation } = yield* MutationRunner;
-            const spent = yield* runMutation(refs.internal.voiceEntry.spendStream, { threadId: args.threadId });
-            if (!spent) {
-                return failure("invalid");
-            }
-            return yield* parseTurn({ context: ledgerContext(args), model, text, threadId: args.threadId });
-        },
-        Effect.catchTags({ AiRefused: ({ status }) => Effect.succeed(failure(status)) }),
-        Effect.orDie
-    )
+const textTurn = Effect.fn("VoiceEntry.textTurn")(
+    function* textTurn(args: typeof SpeakTextInput.Type, mode: "preview" | "final") {
+        const ctx = yield* ActionCtx;
+        const { model } = yield* openAiGate(ctx, {
+            admit: () =>
+                (mode === "preview" ? isPreviewTextInput(args) : isSpeakTextInput(args))
+                    ? Effect.void
+                    : refuse("invalid"),
+            args,
+            route: route({ feature: "voice_entry" }),
+            sessionId: args.threadId,
+        });
+        const text = args.transcript.trim();
+        if (text.length === 0) {
+            return failure((yield* ownsThread(ctx, args.threadId)) === null ? "invalid" : "unclear");
+        }
+        return yield* parseTurn({
+            context: ledgerContext(args),
+            mode,
+            model,
+            takeId: args.takeId,
+            text,
+            threadId: args.threadId,
+        });
+    },
+    Effect.catchTags({ AiRefused: ({ status }) => Effect.succeed(failure(status)) }),
+    Effect.orDie
 );
+
+const speakText = FunctionImpl.make(spec, "speakText", (args) => textTurn(args, "final"));
+const previewText = FunctionImpl.make(spec, "previewText", (args) => textTurn(args, "preview"));
 
 const turns = FunctionImpl.make(
     spec,
@@ -410,10 +481,12 @@ const beginTurnMutation = FunctionImpl.make(
 const answerTurn = FunctionImpl.make(
     spec,
     "answerTurn",
-    Effect.fn("VoiceEntry.answerTurn")(function* answerTurn({ proposed, turnId }) {
-        const turn = yield* (yield* DatabaseReader).table(voiceTurnsTable).get(turnId).pipe(Effect.option);
-        if (Option.isSome(turn)) {
-            yield* (yield* DatabaseWriter).table(voiceTurnsTable).patch(turnId, { proposed });
+    Effect.fn("VoiceEntry.answerTurn")(function* answerTurn({ attempt, result, turnId }) {
+        const { db } = yield* MutationCtx;
+        const turn = yield* Effect.promise(() => db.get(turnId));
+        if (turn?.attempt === attempt && !turn.proposed && !turn.failed) {
+            const patch = "partial" in result ? result : { ...result, partial: undefined };
+            yield* (yield* DatabaseWriter).table(voiceTurnsTable).patch(turnId, patch);
         }
         return null;
     }, Effect.orDie)
@@ -447,9 +520,10 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(endThread),
     Layer.provide(admit),
     Layer.provide(speak),
+    Layer.provide(admitStream),
     Layer.provide(openStream),
+    Layer.provide(previewText),
     Layer.provide(speakText),
-    Layer.provide(grantStream),
     Layer.provide(spendStream),
     Layer.provide(turns),
     Layer.provide(threadOwnerQuery),

@@ -28,6 +28,7 @@ export default {
 ["speak"]: RegisteredConvexFunction.register({ ...definitions["speak"], handler: forward(definitions["speak"].handler) }),
 ["openStream"]: RegisteredConvexFunction.register({ ...definitions["openStream"], handler: forward(definitions["openStream"].handler) }),
 ["speakText"]: RegisteredConvexFunction.register({ ...definitions["speakText"], handler: forward(definitions["speakText"].handler) }),
-["grantStream"]: RegisteredConvexFunction.register({ ...definitions["grantStream"], handler: forward(definitions["grantStream"].handler) }),
+["previewText"]: RegisteredConvexFunction.register({ ...definitions["previewText"], handler: forward(definitions["previewText"].handler) }),
+["admitStream"]: RegisteredConvexFunction.register({ ...definitions["admitStream"], handler: forward(definitions["admitStream"].handler) }),
 ["spendStream"]: RegisteredConvexFunction.register({ ...definitions["spendStream"], handler: forward(definitions["spendStream"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../voiceEntry.spec")["default"]>;

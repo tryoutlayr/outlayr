@@ -4,6 +4,8 @@ import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { useQueries } from "convex/react";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -12,8 +14,16 @@ import type { RefObject } from "react";
 import type { SharedValue } from "react-native-reanimated";
 
 import { countCaptureFill } from "@/data/autolog-cap-core";
-import { judgeSilence, localIsoDate, startSilenceWatch, voiceTurnsOf } from "@/domain/voice-entry";
-import type { SilenceWatch, VoiceTurn } from "@/domain/voice-entry";
+import {
+    judgeSilence,
+    localIsoDate,
+    startSilenceWatch,
+    shouldPreview,
+    turnResult,
+    voiceTurnsOf,
+    voiceTakeProperties,
+} from "@/domain/voice-entry";
+import type { SilenceWatch, VoiceTurn, VoiceFailure, VoiceTakeMetrics } from "@/domain/voice-entry";
 import type { CapturePool } from "@/hooks/use-capture-pool";
 import { useRealtimeTranscript } from "@/hooks/use-realtime-transcript";
 import type { RealtimeStart, RealtimeTranscript, Take } from "@/hooks/use-realtime-transcript";
@@ -23,17 +33,16 @@ import { VOICE_TURNS_QUERY, voiceThreadTransport } from "@/lib/cloud-ai";
 import type {
     SpeakRefusal,
     SpeakRequest,
-    ThreadRefusal,
     ThreadTurn,
     VoiceDraft,
     VoiceQuote,
     VoiceThreadTransport,
 } from "@/lib/cloud-ai";
 import type { CloudError } from "@/lib/cloud-error";
-import { useLatest, useOnMount } from "@/lib/lifecycle";
+import { useLatest, useOnMount, useLayoutMirror } from "@/lib/lifecycle";
+import { researchClient } from "@/lib/posthog";
 import { voiceKeyterms } from "@/lib/realtime-scribe";
 import { TranscriptStreamError } from "@/lib/transcript-stream";
-import type { TranscriptFailureReason } from "@/lib/transcript-stream";
 import { timedCaptureCommand, VOICE_SPEAK_TIMEOUT } from "@/state/capture-commands";
 import { fromCommand, voidFlowCommand } from "@/state/entry-commands";
 import { logged } from "@/state/entry-save";
@@ -49,17 +58,10 @@ const streamCommand = timedCaptureCommand<Effect.Success<ReturnType<VoiceThreadT
     timeout: VOICE_SPEAK_TIMEOUT,
 });
 
-export type VoiceFailure =
-    | "denied"
-    | "silent"
-    | "unclear"
-    | "offline"
-    | "timeout"
-    | "notConfigured"
-    | "unauthenticated"
-    | "rateLimited"
-    | "notEntitled"
-    | "provider";
+export type { VoiceFailure } from "@/domain/voice-entry";
+
+/** Longer than the server's own 10 s limit on a parse. */
+const DRAFT_TIMEOUT = Duration.seconds(12);
 
 export type VoicePhase<Context = unknown> =
     | { kind: "starting" }
@@ -75,7 +77,8 @@ interface UseVoiceEntryArgs<Context> {
     language: string;
     pool?: CapturePool;
     zone?: LedgerZone;
-    request: Omit<SpeakRequest, "audio" | "threadId" | "today">;
+    request: Omit<SpeakRequest, "audio" | "takeId" | "threadId" | "today">;
+    surface: VoiceTakeMetrics["surface"];
     transport?: VoiceThreadTransport;
 }
 
@@ -90,6 +93,7 @@ export interface UseVoiceEntryResult<Context> {
     phase: VoicePhase<Context>;
     spoke: boolean;
     turns: VoiceTurn[];
+    pending: ThreadTurn | undefined;
 }
 
 const NO_TURNS: readonly ThreadTurn[] = [];
@@ -105,47 +109,16 @@ const FAILURE_FOR = {
     unclear: "silent",
 } as const satisfies Record<SpeakRefusal, VoiceFailure>;
 
-const THREAD_FAILURE_FOR = {
-    invalidResponse: "provider",
-    rateLimited: "rateLimited",
-    unauthenticated: "unauthenticated",
-} as const satisfies Record<ThreadRefusal, VoiceFailure>;
-
-// The transcriber's quota and rate limits are the provider's account, not the user's captures,
-// so they read as a provider fault.
-const STREAM_FAILURE_FOR = {
-    offline: "offline",
-    provider: "provider",
-    quotaExceeded: "provider",
-    rateLimited: "provider",
-    silent: "silent",
-    unauthenticated: "unauthenticated",
-} as const satisfies Record<TranscriptFailureReason, VoiceFailure>;
-
-const streamFailureOf = (error: TranscriptStreamError): VoiceFailure => STREAM_FAILURE_FOR[error.reason];
-
 function settledPhaseOf<Context>(phase: VoicePhase<Context>, turns: readonly ThreadTurn[]): VoicePhase<Context> {
     if (phase.kind !== "thinking") {
         return phase;
     }
-    const turn = turns.find(({ order }) => order === phase.order);
-    if (turn === undefined || turn.proposed === null) {
-        return phase;
-    }
-    if (turn.proposed.draft === null) {
-        return { kind: "failed", reason: "unclear", transcript: turn.said };
-    }
-    return {
-        context: phase.context,
-        draft: turn.proposed.draft,
-        kind: "review",
-        order: phase.order,
-        quotes: turn.proposed.quotes ?? [],
-    };
+    const result = turnResult(turns.find(({ order }) => order === phase.order));
+    return result?.kind === "review" ? { ...result, context: phase.context } : (result ?? phase);
 }
 
 function heardIn(phase: VoicePhase, turns: readonly ThreadTurn[]): string | null {
-    const said = (order: number) => turns.find((turn) => turn.order === order)?.said ?? null;
+    const said = (order: number) => turns.find((turn) => !turn.provisional && turn.order === order)?.said ?? null;
     switch (phase.kind) {
         case "sending": {
             return phase.text;
@@ -165,17 +138,31 @@ function heardIn(phase: VoicePhase, turns: readonly ThreadTurn[]): string | null
     }
 }
 
+interface ActiveTake extends VoiceTakeMetrics {
+    lastPreview: string | null;
+    takeId: string | null;
+}
+
+function endTake(ref: RefObject<ActiveTake | null>, result: "cancelled" | "drafted" | VoiceFailure) {
+    const take = ref.current;
+    if (take === null) {
+        return;
+    }
+    ref.current = null;
+    researchClient()?.capture("voice_take_ended", voiceTakeProperties(take, result, Date.now()));
+}
+
 interface VoicePorts<Context> {
     api: VoiceThreadTransport;
-    disposedRef: RefObject<boolean>;
-    endingRef: RefObject<number | null>;
+    activeRef: RefObject<ActiveTake | null>;
     latest: RefObject<{
         context: Context;
         request: UseVoiceEntryArgs<Context>["request"];
         zone: LedgerZone;
     }>;
     pool: CapturePool | undefined;
-    resentRef: RefObject<Take | null>;
+    setTakeId: (id: string | null) => void;
+    surface: UseVoiceEntryArgs<Context>["surface"];
     setPhase: (phase: VoicePhase<Context>) => void;
     setSpoke: (spoke: boolean) => void;
     setThreadId: (threadId: string | null) => void;
@@ -188,11 +175,13 @@ interface VoicePorts<Context> {
 }
 
 function supersedeTake({
+    activeRef,
     speakAbortRef,
     takeRef,
     transcriptRef,
     watchRef,
-}: Pick<VoicePorts<unknown>, "speakAbortRef" | "takeRef" | "transcriptRef" | "watchRef">) {
+}: Pick<VoicePorts<unknown>, "activeRef" | "speakAbortRef" | "takeRef" | "transcriptRef" | "watchRef">) {
+    endTake(activeRef, "cancelled");
     takeRef.current += 1;
     watchRef.current = null;
     speakAbortRef.current?.abort();
@@ -216,165 +205,172 @@ function fail<Context>(
     reason: VoiceFailure,
     transcript: string | null = null
 ) {
-    if (take === ports.takeRef.current) {
+    if (take === ports.takeRef.current && ports.activeRef.current) {
+        endTake(ports.activeRef, reason);
         ports.setPhase({ kind: "failed", reason, transcript });
     }
 }
 
-const openThread = Effect.fn("VoiceEntry.openThread")(function* openThread<Context>(
-    ports: VoicePorts<Context>,
-    take: number
-) {
-    const { api, disposedRef, setThreadId, threadRef } = ports;
-    const started = yield* api.start().pipe(Effect.exit);
-    if (Exit.isFailure(started)) {
-        if (!disposedRef.current) {
-            fail(ports, take, "offline");
-        }
-        return null;
-    }
-    const opened = started.value;
-    if (disposedRef.current) {
-        if (opened.ok) {
-            yield* api.end(opened.threadId).pipe(Effect.catchCause(() => Effect.void));
-        }
-        return null;
-    }
-    if (!opened.ok) {
-        fail(ports, take, THREAD_FAILURE_FOR[opened.reason]);
-        return null;
-    }
-    threadRef.current = opened.threadId;
-    setThreadId(opened.threadId);
-    return opened.threadId;
-});
-
-const openTakeStream: <Context>(
-    ports: VoicePorts<Context>,
-    take: number,
-    retried?: boolean
-) => Effect.Effect<StreamSession | null> = Effect.fn("VoiceEntry.openTakeStream")(function* openTakeStreamFor<Context>(
-    ports: VoicePorts<Context>,
-    take: number,
-    retried = false
-) {
-    const { api, speakAbortRef, takeRef, threadRef } = ports;
-    const id = threadRef.current ?? (yield* openThread(ports, take));
-    if (id === null || take !== takeRef.current) {
-        return null;
-    }
-    const controller = new AbortController();
-    speakAbortRef.current = controller;
-    const result = yield* fromCommand(streamCommand, {
-        call: api.openStream({ threadId: id }),
-        signal: controller.signal,
-    }).pipe(Effect.exit);
-    if (take !== takeRef.current) {
-        return null;
-    }
-    if (Exit.isFailure(result)) {
-        fail(ports, take, "offline");
-        return null;
-    }
-    const settled = Option.getOrNull(result.value);
-    if (settled === null) {
-        fail(ports, take, "timeout");
-        return null;
-    }
-    if (settled.ok) {
-        return settled.session;
-    }
-    if (settled.reason === "invalid" && !retried) {
-        // The server sweeps threads idle for an hour: reopen once on a fresh thread.
-        dropThread(ports);
-        return yield* openTakeStream(ports, take, true);
-    }
-    const reason = FAILURE_FOR[settled.reason];
-    yield* trackCapturesWall(reason, ports.pool?.db);
-    fail(ports, take, reason);
-    return null;
-});
-
-const sendTake: <Context>(ports: VoicePorts<Context>, take: number, said: Take, id: string) => Effect.Effect<void> =
-    Effect.fn("VoiceEntry.sendTake")(function* sendTakeTo<Context>(
+const openTakeStream: <Context>(ports: VoicePorts<Context>, take: number) => Effect.Effect<StreamSession | null> =
+    Effect.fn("VoiceEntry.openTakeStream")(function* openTakeStreamFor<Context>(
         ports: VoicePorts<Context>,
-        take: number,
-        said: Take,
-        id: string
+        take: number
     ) {
-        const { api, latest, resentRef, setPhase, speakAbortRef, takeRef } = ports;
-        const { context: sentContext, request: sentRequest, zone } = latest.current;
+        const { api, speakAbortRef, takeRef, threadRef } = ports;
+        const id = threadRef.current;
+        if (take !== takeRef.current) {
+            return null;
+        }
         const controller = new AbortController();
-        speakAbortRef.current = controller;
-        const request = { ...sentRequest, threadId: id, today: localIsoDate(yield* DateTime.nowAsDate, zone) };
-        const result = yield* fromCommand(speakCommand, {
-            call:
-                said.kind === "transcript"
-                    ? api.speakText({ ...request, transcript: said.text })
-                    : api.speak({ ...request, audio: said.audio }),
+        // A fresh thread may still need closing after cancellation, so wait for its id.
+        if (id !== null) {
+            speakAbortRef.current = controller;
+        }
+        const result = yield* fromCommand(streamCommand, {
+            call: api.openStream(id === null ? {} : { threadId: id }),
             signal: controller.signal,
         }).pipe(Effect.exit);
-        if (take !== takeRef.current) {
-            return;
+        if (take !== takeRef.current || !ports.activeRef.current) {
+            const opened = Exit.isSuccess(result) ? Option.getOrNull(result.value) : null;
+            if (id === null && opened?.ok) {
+                yield* api.end(opened.threadId).pipe(Effect.catchCause(() => Effect.void));
+            }
+            return null;
         }
         if (Exit.isFailure(result)) {
             fail(ports, take, "offline");
-            return;
+            return null;
         }
         const settled = Option.getOrNull(result.value);
         if (settled === null) {
-            // The request may still land a draft on this thread, so a retry must not speak into it.
-            dropThread(ports);
             fail(ports, take, "timeout");
-            return;
+            return null;
         }
         if (settled.ok) {
-            if (ports.pool !== undefined) {
-                const at = yield* Clock.currentTimeMillis;
-                yield* countCaptureFill(ports.pool.db, at).pipe(Effect.catchCause(() => Effect.void));
+            const active = ports.activeRef.current;
+            threadRef.current = settled.threadId;
+            ports.setThreadId(settled.threadId);
+            active.takeId = settled.takeId;
+            ports.setTakeId(settled.takeId);
+            if (settled.session.kind === "clip") {
+                active.path = "clip";
             }
-            const text = said.kind === "transcript" ? said.text : (settled.transcript ?? "");
-            setPhase({ context: sentContext, kind: "thinking", order: settled.order, text });
-            return;
+            if (settled.providerFailed) {
+                active.streamFailure = "provider";
+            }
+            return settled.session;
         }
-        if (settled.reason === "invalid" && resentRef.current !== said) {
-            resentRef.current = said;
+        if (settled.reason === "invalid" && id !== null) {
+            // The server sweeps threads idle for an hour: reopen once on a fresh thread.
             dropThread(ports);
-            const reopened = yield* openThread(ports, take);
-            if (reopened !== null && take === takeRef.current) {
-                yield* sendTake(ports, take, said, reopened);
-            }
-            return;
+            return yield* openTakeStream(ports, take);
+        }
+        if (settled.reason === "providerError") {
+            ports.activeRef.current.streamFailure = "provider";
         }
         const reason = FAILURE_FOR[settled.reason];
         yield* trackCapturesWall(reason, ports.pool?.db);
-        fail(ports, take, reason, settled.transcript);
+        fail(ports, take, reason);
+        return null;
     });
+
+const sendTake = Effect.fn("VoiceEntry.sendTake")(function* sendTake<Context>(
+    ports: VoicePorts<Context>,
+    take: number,
+    said: Take
+) {
+    const { api, latest, setPhase, speakAbortRef, takeRef } = ports;
+    const id = ports.threadRef.current;
+    const active = ports.activeRef.current;
+    if (id === null || !active || take !== takeRef.current) {
+        return;
+    }
+    const { context: sentContext, request: sentRequest, zone } = latest.current;
+    const controller = new AbortController();
+    speakAbortRef.current = controller;
+    const request: Omit<SpeakRequest, "audio"> = {
+        ...sentRequest,
+        threadId: id,
+        today: localIsoDate(yield* DateTime.nowAsDate, zone),
+    };
+    if (active.takeId !== null) {
+        request.takeId = active.takeId;
+    }
+    const result = yield* fromCommand(speakCommand, {
+        call:
+            said.kind === "transcript"
+                ? api.speakText({ ...request, transcript: said.text })
+                : api.speak({ ...request, audio: said.audio }),
+        signal: controller.signal,
+    }).pipe(Effect.exit);
+    if (take !== takeRef.current) {
+        return;
+    }
+    if (Exit.isFailure(result)) {
+        fail(ports, take, "offline");
+        return;
+    }
+    const settled = Option.getOrNull(result.value);
+    if (settled === null) {
+        // The request may still land a draft on this thread, so a retry must not speak into it.
+        dropThread(ports);
+        fail(ports, take, "timeout");
+        return;
+    }
+    if (settled.ok) {
+        if (ports.pool !== undefined) {
+            const at = yield* Clock.currentTimeMillis;
+            yield* countCaptureFill(ports.pool.db, at).pipe(Effect.catchCause(() => Effect.void));
+        }
+        if (take !== takeRef.current) {
+            return;
+        }
+        const text = said.kind === "transcript" ? said.text : (settled.transcript ?? "");
+        setPhase({ context: sentContext, kind: "thinking", order: settled.order, text });
+        // A reused preview answers through the thread, so if its server call died nothing else would end the wait.
+        yield* Effect.sleep(DRAFT_TIMEOUT);
+        if (take === takeRef.current && ports.activeRef.current === active) {
+            dropThread(ports);
+            fail(ports, take, "timeout", text);
+        }
+        return;
+    }
+    if (settled.reason === "invalid") {
+        // Reopening to resend would count a second capture, so the next take starts on a fresh thread instead.
+        dropThread(ports);
+    }
+    const reason = FAILURE_FOR[settled.reason];
+    yield* trackCapturesWall(reason, ports.pool?.db);
+    fail(ports, take, reason, settled.transcript);
+});
 
 const trimmedTake = (said: Take): Take => (said.kind === "transcript" ? { ...said, text: said.text.trim() } : said);
 
 const finishTake = Effect.fn("VoiceEntry.finishTake")(function* finishTake<Context>(
     ports: VoicePorts<Context>,
     take: number,
-    outcome: "send" | "silent" | "discard"
+    endedBy: NonNullable<VoiceTakeMetrics["endedBy"]>,
+    silent = false
 ) {
-    const { endingRef, setPhase, takeRef, threadRef, transcriptRef, watchRef } = ports;
+    const { activeRef, setPhase, takeRef, transcriptRef, watchRef } = ports;
     // Claimed before the first yield: a second tap or the silence judge would race this for one stream.
-    if (endingRef.current === take) {
+    const active = activeRef.current;
+    if (!active || take !== takeRef.current || active.finishAt !== null) {
         return;
     }
-    endingRef.current = take;
+    active.endedBy = endedBy;
+    active.finishAt = Date.now();
+    active.lastSpeechAt = watchRef.current?.lastSpeechAt ?? null;
     watchRef.current = null;
-    if (outcome !== "send") {
+    if (silent) {
         transcriptRef.current.cancel();
-        if (outcome === "silent") {
-            fail(ports, take, "silent");
-        }
+        fail(ports, take, "silent");
         return;
     }
-    setPhase({ kind: "sending", text: null });
+    setPhase({ kind: "sending", text: transcriptRef.current.partial || null });
     const finished = yield* Effect.tryPromise({
-        catch: (error): VoiceFailure => (error instanceof TranscriptStreamError ? streamFailureOf(error) : "provider"),
+        catch: (error): VoiceFailure =>
+            error instanceof TranscriptStreamError && error.reason === "silent" ? "silent" : "provider",
         try: () => transcriptRef.current.finish(),
     }).pipe(
         Effect.map((said) => ({ ok: true as const, said: trimmedTake(said) })),
@@ -392,11 +388,10 @@ const finishTake = Effect.fn("VoiceEntry.finishTake")(function* finishTake<Conte
         fail(ports, take, "silent");
         return;
     }
-    setPhase({ kind: "sending", text: said.kind === "transcript" ? said.text : null });
-    const id = threadRef.current ?? (yield* openThread(ports, take));
-    if (id !== null && take === takeRef.current) {
-        yield* sendTake(ports, take, said, id);
+    if (said.kind === "transcript") {
+        setPhase({ kind: "sending", text: said.text });
     }
+    yield* sendTake(ports, take, said);
 });
 
 function hearLevel<Context>(ports: VoicePorts<Context>, sample: number, at: number) {
@@ -411,37 +406,95 @@ function hearLevel<Context>(ports: VoicePorts<Context>, sample: number, at: numb
     }
     watchRef.current = judged.watch;
     if (judged.verdict !== "keep") {
-        start(finishTake(ports, takeRef.current, judged.verdict === "nothingSaid" ? "silent" : "send"));
+        start(
+            finishTake(
+                ports,
+                takeRef.current,
+                judged.verdict === "tooLong" ? "limit" : "silence",
+                judged.verdict === "nothingSaid"
+            )
+        );
     }
 }
 
-function streamFailed<Context>(ports: VoicePorts<Context>, error: TranscriptStreamError) {
-    const { endingRef, takeRef, transcriptRef, watchRef } = ports;
-    // Past `finish` the stream's own promise carries the failure.
-    if (watchRef.current === null) {
+function hearPartial<Context>(ports: VoicePorts<Context>, text: string, probability?: number) {
+    const active = ports.activeRef.current;
+    const threadId = ports.threadRef.current;
+    if (!active || !text.trim()) {
         return;
     }
-    const take = takeRef.current;
-    endingRef.current = take;
-    watchRef.current = null;
-    transcriptRef.current.cancel();
-    fail(ports, take, streamFailureOf(error));
+    active.firstWordsAt ??= Date.now();
+    if (
+        // Scribe can write a word into silence, so nothing is read before the microphone hears a voice.
+        ports.watchRef.current?.lastSpeechAt == null ||
+        !threadId ||
+        !active.takeId ||
+        !shouldPreview(text, probability, active.lastPreview, active.previews)
+    ) {
+        return;
+    }
+    active.lastPreview = text;
+    active.previews += 1;
+    const { request, zone } = ports.latest.current;
+    const args = {
+        ...request,
+        threadId,
+        takeId: active.takeId,
+        today: localIsoDate(new Date(), zone),
+        transcript: text,
+    };
+    ports.start(ports.api.previewText(args).pipe(Effect.catchCause(() => Effect.void)));
+}
+
+function streamFailed<Context>(ports: VoicePorts<Context>, error: TranscriptStreamError) {
+    const active = ports.activeRef.current;
+    if (!active) {
+        return;
+    }
+    active.streamFailure = error.reason;
+    if (error.reason !== "silent") {
+        active.path = "clip";
+    } else if (ports.watchRef.current) {
+        fail(ports, ports.takeRef.current, "silent");
+        supersedeTake(ports);
+    }
 }
 
 const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>(ports: VoicePorts<Context>) {
     const { setPhase, setSpoke, takeRef, transcriptRef, watchRef } = ports;
     supersedeTake(ports);
+    ports.setTakeId(null);
+    ports.activeRef.current = {
+        startedAt: Date.now(),
+        listeningAt: null,
+        firstWordsAt: null,
+        lastSpeechAt: null,
+        finishAt: null,
+        endedBy: null,
+        path: "stream",
+        streamFailure: null,
+        previews: 0,
+        lastPreview: null,
+        takeId: null,
+        surface: ports.surface,
+    };
     if (ports.pool?.full) {
-        setPhase({ kind: "failed", reason: "notEntitled", transcript: null });
+        fail(ports, takeRef.current, "notEntitled");
         ports.pool.openPaywall();
         return;
     }
     const take = takeRef.current;
     setPhase({ kind: "starting" });
+    // Opening the stream counts a capture, so it waits for a permission the person can still refuse.
+    const allowed = yield* Deferred.make<boolean>();
     // The mic may open after the stream call failed, and a take the stream lost must not report listening.
-    let abandoned = false;
     const listening = duringHandoff(
-        Effect.promise(() => transcriptRef.current.open().catch((): RealtimeStart => "failed"))
+        Effect.promise(() =>
+            transcriptRef.current
+                .open(() => Deferred.doneUnsafe(allowed, Effect.succeed(true)))
+                .catch((): RealtimeStart => "failed")
+                .finally(() => Deferred.doneUnsafe(allowed, Effect.succeed(false)))
+        )
     ).pipe(
         Effect.flatMap((began) =>
             Effect.gen(function* startListening() {
@@ -450,15 +503,16 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
                 if (take !== takeRef.current) {
                     return;
                 }
-                if (abandoned) {
+                const active = ports.activeRef.current;
+                if (!active) {
                     transcriptRef.current.cancel();
                     return;
                 }
                 if (began !== "started") {
-                    abandoned = true;
                     fail(ports, take, began === "denied" ? "denied" : "provider");
                     return;
                 }
+                active.listeningAt = at;
                 watchRef.current = startSilenceWatch(at);
                 setSpoke(false);
                 setPhase({ kind: "listening" });
@@ -468,13 +522,8 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
     const opened = yield* Effect.all(
         {
             listening,
-            session: openTakeStream(ports, take).pipe(
-                Effect.map((session) => {
-                    if (session === null) {
-                        abandoned = true;
-                    }
-                    return session;
-                })
+            session: Deferred.await(allowed).pipe(
+                Effect.flatMap((yes) => (yes ? openTakeStream(ports, take) : Effect.succeed(null)))
             ),
         },
         { concurrency: "unbounded" }
@@ -482,7 +531,7 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
     if (take !== takeRef.current) {
         return;
     }
-    if (abandoned || opened.session === null) {
+    if (!ports.activeRef.current || opened.session === null) {
         // Bumps the take, so a `finish` that raced the stream call cannot land with its own generic failure.
         supersedeTake(ports);
         return;
@@ -502,6 +551,7 @@ export function useVoiceEntry<Context>({
     language,
     pool,
     request,
+    surface,
     zone = DEVICE_ZONE,
     transport,
 }: UseVoiceEntryArgs<Context>): UseVoiceEntryResult<Context> {
@@ -511,10 +561,9 @@ export function useVoiceEntry<Context>({
     /** Bumped by every cancel/listenAgain so a stop racing a start cannot land on the wrong take. */
     const takeRef = useRef(0);
     const watchRef = useRef<SilenceWatch | null>(null);
-    const endingRef = useRef<number | null>(null);
     const threadRef = useRef<string | null>(null);
-    const resentRef = useRef<Take | null>(null);
-    const disposedRef = useRef(false);
+    const [takeId, setTakeId] = useState<string | null>(null);
+    const activeRef = useRef<ActiveTake | null>(null);
     const speakAbortRef = useRef<AbortController | null>(null);
     const runFlow = useAtomCommand(voidFlowCommand);
     const start = <E>(flow: Effect.Effect<void, E>) => {
@@ -525,7 +574,13 @@ export function useVoiceEntry<Context>({
     const transcript = useRealtimeTranscript({
         keyterms: voiceKeyterms(request),
         language,
-        onError: (error) => streamFailed(portsRef.current, error),
+        onMicError: () => {
+            const { current } = portsRef;
+            fail(current, current.takeRef.current, "provider");
+            supersedeTake(current);
+        },
+        onPartial: (text, probability) => hearPartial(portsRef.current, text, probability),
+        onStreamError: (error) => streamFailed(portsRef.current, error),
         onLevel: (sample, at) => hearLevel(portsRef.current, sample, at),
     });
     const transcriptRef = useLatest(transcript);
@@ -533,17 +588,17 @@ export function useVoiceEntry<Context>({
     const threadTurns: readonly ThreadTurn[] | Error | undefined = useQueries(
         threadId === null ? {} : { turns: { args: { threadId }, query: VOICE_TURNS_QUERY } }
     ).turns;
-    const thread = Array.isArray(threadTurns) ? threadTurns : NO_TURNS;
+    const thread: readonly ThreadTurn[] = Array.isArray(threadTurns) ? threadTurns : NO_TURNS;
 
     const latest = useLatest({ context, request, zone });
 
     const ports: VoicePorts<Context> = {
         api,
-        disposedRef,
-        endingRef,
+        activeRef,
         latest,
         pool,
-        resentRef,
+        setTakeId,
+        surface,
         setPhase,
         setSpoke,
         setThreadId,
@@ -558,14 +613,12 @@ export function useVoiceEntry<Context>({
 
     useOnMount(() => {
         let disposed = false;
-        disposedRef.current = false;
         queueMicrotask(() => {
             if (!disposed) {
                 start(startTake(ports));
             }
         });
         return () => {
-            disposedRef.current = true;
             const id = threadRef.current;
             if (id !== null) {
                 start(api.end(id).pipe(Effect.catchCause(() => Effect.void)));
@@ -580,13 +633,23 @@ export function useVoiceEntry<Context>({
         setPhase(settledPhase);
     }
 
+    useLayoutMirror([settledPhase], () => {
+        if (settledPhase.kind === "review" || settledPhase.kind === "failed") {
+            endTake(activeRef, settledPhase.kind === "review" ? "drafted" : settledPhase.reason);
+        }
+    });
+
     const turns = voiceTurnsOf(thread);
+    const pending =
+        phase.kind === "thinking"
+            ? thread.find((turn) => turn.order === phase.order)
+            : thread.find((turn) => turn.takeId === takeId);
 
     const heard = heardIn(settledPhase, thread);
 
     const finish = () => {
         if (phase.kind === "listening") {
-            start(finishTake(ports, takeRef.current, "send"));
+            start(finishTake(ports, takeRef.current, "tap"));
         }
     };
 
@@ -606,6 +669,7 @@ export function useVoiceEntry<Context>({
         listenAgain,
         partial: transcript.partial,
         phase: settledPhase,
+        pending,
         spoke,
         turns,
     };

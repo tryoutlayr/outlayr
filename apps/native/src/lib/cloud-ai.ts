@@ -10,7 +10,7 @@ import type {
     ReceiptItem as ReceiptItemSchema,
     ScanStatus as ScanStatusSchema,
 } from "@outlayr/backend/confect/receiptScan.spec";
-import { OpenStreamResult, SpeakResult, StartThreadResult } from "@outlayr/backend/confect/voiceEntry.spec";
+import { OpenStreamResult, SpeakResult } from "@outlayr/backend/confect/voiceEntry.spec";
 import type { SpeakStatus, StreamSession } from "@outlayr/backend/confect/voiceEntry.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import * as Effect from "effect/Effect";
@@ -219,6 +219,7 @@ export interface SpeakRequest {
     categoryTree: CategoryBranch[];
     currency: string;
     language?: string;
+    takeId?: string;
     threadId: string;
     today: string;
 }
@@ -234,28 +235,26 @@ export interface SpeakTextRequest extends Omit<SpeakRequest, "audio"> {
 }
 
 export type OpenStreamOutcome =
-    | { readonly ok: true; readonly session: StreamSession }
+    | {
+          readonly ok: true;
+          readonly session: StreamSession;
+          readonly takeId: string | null;
+          readonly threadId: string;
+          readonly providerFailed: boolean;
+      }
     | { readonly ok: false; readonly reason: SpeakRefusal };
-
-export type ThreadRefusal = Exclude<StartThreadResult["status"], "ok"> | "invalidResponse";
-
-export type ThreadOutcome =
-    | { readonly ok: true; readonly threadId: string }
-    | { readonly ok: false; readonly reason: ThreadRefusal };
 
 export interface VoiceThreadTransport {
     end: (threadId: string) => Effect.Effect<null, CloudError>;
-    openStream: (args: Pick<SpeakRequest, "threadId">) => Effect.Effect<OpenStreamOutcome, CloudError>;
+    openStream: (args: { threadId?: string }) => Effect.Effect<OpenStreamOutcome, CloudError>;
+    previewText: (args: SpeakTextRequest & { takeId: string }) => Effect.Effect<void, CloudError>;
     speak: (args: SpeakRequest) => Effect.Effect<SpeakOutcome, CloudError>;
     speakText: (args: SpeakTextRequest) => Effect.Effect<SpeakOutcome, CloudError>;
-    start: () => Effect.Effect<ThreadOutcome, CloudError>;
 }
 
 const decodeSpeakResult = Schema.decodeUnknownOption(SpeakResult);
 
 const decodeOpenStreamResult = Schema.decodeUnknownOption(OpenStreamResult);
-
-const decodeStartThreadResult = Schema.decodeUnknownOption(StartThreadResult);
 
 function speakOutcome({ order, status, transcript }: SpeakResult): SpeakOutcome {
     if (status !== "ok") {
@@ -264,18 +263,17 @@ function speakOutcome({ order, status, transcript }: SpeakResult): SpeakOutcome 
     return order === null ? { ok: false, reason: "invalidResponse", transcript } : { ok: true, order, transcript };
 }
 
-function openStreamOutcome({ session, status }: OpenStreamResult): OpenStreamOutcome {
+function openStreamOutcome({ session, status, takeId, threadId }: OpenStreamResult): OpenStreamOutcome {
+    if (status === "providerError" && takeId && threadId) {
+        return { ok: true, providerFailed: true, session: { kind: "clip" }, takeId, threadId };
+    }
     if (status !== "ok") {
         return { ok: false, reason: status };
     }
-    return session === null ? INVALID_RESPONSE : { ok: true, session };
-}
-
-function threadOutcome({ status, threadId }: StartThreadResult): ThreadOutcome {
-    if (status !== "ok") {
-        return { ok: false, reason: status };
+    if (!threadId || !session || (session.kind !== "clip" && !takeId)) {
+        return INVALID_RESPONSE;
     }
-    return threadId === null ? INVALID_RESPONSE : { ok: true, threadId };
+    return { ok: true, providerFailed: false, session, takeId: takeId ?? null, threadId };
 }
 
 export function voiceThreadTransport(): VoiceThreadTransport {
@@ -308,14 +306,7 @@ export function voiceThreadTransport(): VoiceThreadTransport {
                     })
                 )
             ),
-        start: () =>
-            cloudMutation(api.voiceEntry.startThread, {}).pipe(
-                Effect.map((reply) =>
-                    Option.match(decodeStartThreadResult(reply), {
-                        onNone: () => INVALID_RESPONSE,
-                        onSome: threadOutcome,
-                    })
-                )
-            ),
+        previewText: (args) =>
+            cloudAction(api.voiceEntry.previewText, { ...args, ...aiConsentArgs() }).pipe(Effect.asVoid),
     };
 }

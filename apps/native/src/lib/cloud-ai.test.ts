@@ -67,6 +67,28 @@ describe("receiptScanTransport", () => {
 });
 
 describe("voiceThreadTransport", () => {
+    it("keeps the counted take for clip fallback only when the failed open granted a credit", async () => {
+        const refused = { session: null, status: "providerError", threadId: "thread", token: null };
+        reply.mockResolvedValueOnce({ ...refused, takeId: "credit" }).mockResolvedValueOnce(refused);
+        const open = () => Effect.runPromise(voiceThreadTransport().openStream({}));
+        await expect(open()).resolves.toMatchObject({
+            ok: true,
+            session: { kind: "clip" },
+            takeId: "credit",
+            threadId: "thread",
+        });
+        await expect(open()).resolves.toStrictEqual({ ok: false, reason: "providerError" });
+    });
+
+    it("accepts an uncounted clip session without a take id", async () => {
+        reply.mockResolvedValue({ session: { kind: "clip" }, status: "ok", threadId: "thread", token: null });
+        await expect(Effect.runPromise(voiceThreadTransport().openStream({}))).resolves.toMatchObject({
+            ok: true,
+            session: { kind: "clip" },
+            takeId: null,
+        });
+    });
+
     it("keeps the transcript when an ok reply landed no turn", async () => {
         reply.mockResolvedValue({ order: null, status: "ok", transcript: "coffee five dollars" });
 

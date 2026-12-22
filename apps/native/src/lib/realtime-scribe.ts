@@ -48,7 +48,11 @@ const ServerErrorType = Schema.Literals([
 
 const ServerMessage = Schema.Union([
     Schema.Struct({ message_type: Schema.Literal("session_started") }),
-    Schema.Struct({ message_type: Schema.Literal("partial_transcript"), text: Schema.String }),
+    Schema.Struct({
+        message_type: Schema.Literal("partial_transcript"),
+        text: Schema.String,
+        turn_probability: Schema.optional(Schema.Number),
+    }),
     Schema.Struct({ message_type: Schema.Literal("committed_transcript"), text: Schema.String }),
     Schema.Struct({
         message_type: Schema.Literal("committed_transcript_with_timestamps"),
@@ -152,7 +156,7 @@ export function readScribeMessage(data: string): TranscriptEvent | null {
             return null;
         }
         case "partial_transcript": {
-            return { kind: "partial", text: message.text };
+            return { kind: "partial", text: message.text, turnProbability: message.turn_probability };
         }
         case "committed_transcript": {
             return { kind: "committed", text: message.text };

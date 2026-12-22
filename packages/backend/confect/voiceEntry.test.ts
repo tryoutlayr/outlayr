@@ -29,6 +29,7 @@ import {
     normalizeQuotes,
     PROPOSE_DRAFT_TOOL,
     rateLimiter,
+    sameWords,
     THREAD_TTL_MS,
     transcribeClip,
 } from "./voiceEntry";
@@ -39,6 +40,14 @@ vi.mock(import("@outlayr/ai/model"), async (importOriginal) => ({
 }));
 
 const modules = import.meta.glob("../convex/**/*.ts");
+
+function gate() {
+    let release = () => {};
+    const wait = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    return { release, wait };
+}
 
 function stubModel(...responses: FakeResponseStep[]) {
     const fake = fakeModel(responses, { feature: "voice_entry", repeat: true });
@@ -87,6 +96,7 @@ const sayInto = (t: Harness, threadId: string, said: string, turns = 1) =>
     });
 
 afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -587,6 +597,9 @@ describe("openStream + speakText credits", () => {
                     scribeCalls.push(new Headers(init?.headers).get("xi-api-key"));
                     return Response.json({ token: "sut_test" });
                 }
+                if (String(input).includes("/v1/speech-to-text")) {
+                    return Response.json({ text: TEXT_ARGS.transcript });
+                }
                 return new Response("down", { status: 500 });
             })
         );
@@ -603,8 +616,238 @@ describe("openStream + speakText credits", () => {
         if (threadId === null) {
             throw new Error("Expected a thread for a signed-in caller");
         }
-        return { asUser, t, threadId };
+        const key = await asUser.run(async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier);
+        if (!key) {
+            throw new Error("Expected an authenticated identity");
+        }
+        const remaining = () =>
+            t.run(async (ctx) => (await captureLimiter.getValue(ctx, "capturesFree", { key })).value);
+        return { asUser, key, remaining, t, threadId };
     }
+
+    async function take() {
+        stubProviders();
+        const { asUser, remaining, t, threadId: other } = await signedIn();
+        const { takeId, threadId } = await asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION });
+        if (!takeId || !threadId) {
+            throw new Error("Expected an admitted take");
+        }
+        const text = { ...TEXT_ARGS, takeId, threadId };
+        const clip = { ...BASE_ARGS, aiConsent: AI_CONSENT_VERSION, audio: CLIP, language: "en-US", takeId, threadId };
+        const preview = (transcript = text.transcript) =>
+            asUser.action(api.voiceEntry.previewText, { ...text, transcript });
+        const final = (transcript = text.transcript) =>
+            asUser.action(api.voiceEntry.speakText, { ...text, transcript });
+        const turns = () => asUser.query(api.voiceEntry.turns, { threadId });
+        return { asUser, clip, final, other, preview, remaining, t, takeId, text, threadId, turns };
+    }
+
+    it("keeps punctuation inside amounts and times when comparing words", () => {
+        expect(sameWords("1.200", "1,200")).toBeFalsy();
+        expect(sameWords("14:50", "1450")).toBeFalsy();
+        expect(sameWords("  Café。  HOY！", "café hoy")).toBeTruthy();
+    });
+
+    it("reuses the preview despite casing, pauses and sentence punctuation", async () => {
+        stubModel(answers(MODEL_ANSWER), fails());
+        const { final, preview, turns } = await take();
+        await expect(preview("   ")).resolves.toMatchObject({ status: "unclear" });
+        await preview("Twelve fifty. At Starbucks!");
+        await expect(turns()).resolves.toMatchObject([{ provisional: true, proposed: { draft: { amount: 12.5 } } }]);
+        await expect(preview()).resolves.toMatchObject({ order: 0, status: "ok" });
+        await expect(final()).resolves.toMatchObject({ order: 0, status: "ok" });
+        await expect(turns()).resolves.toMatchObject([
+            { provisional: false, said: TEXT_ARGS.transcript, proposed: { draft: { amount: 12.5 } } },
+        ]);
+    });
+
+    it("reads the sentence again when midnight passes between the preview and the commit", async () => {
+        stubModel(answers({ ...MODEL_ANSWER, amount: 11 }), answers({ ...MODEL_ANSWER, amount: 12.5 }));
+        const { asUser, final, preview, takeId, threadId, turns } = await take();
+        await preview();
+        await expect(
+            asUser.action(api.voiceEntry.speakText, { ...TEXT_ARGS, takeId, threadId, today: "2026-09-04" })
+        ).resolves.toMatchObject({ order: 0, status: "ok" });
+        await expect(turns()).resolves.toMatchObject([{ proposed: { draft: { amount: 12.5 } } }]);
+        await expect(final()).resolves.toMatchObject({ status: "invalid" });
+    });
+
+    it("publishes a normalized partial while the model is still answering, then clears it", async () => {
+        const blocked = gate();
+        const { adapter, model } = fakeModel([answers({ ...MODEL_ANSWER, accountName: "amex" })]);
+        Object.assign(adapter, { supportsCombinedToolsAndSchema: () => true });
+        const stream = adapter.chatStream.bind(adapter);
+        vi.spyOn(adapter, "chatStream").mockImplementation(async function* holdCompletion(options) {
+            for await (const chunk of stream(options)) {
+                if (chunk.type === "TEXT_MESSAGE_END") {
+                    await blocked.wait;
+                }
+                yield chunk;
+            }
+        });
+        vi.mocked(resolveTextModel).mockReturnValue(Effect.succeed(Option.some(model)));
+        const { preview, turns } = await take();
+        const pending = preview();
+        try {
+            await vi.waitFor(async () => {
+                await expect(turns()).resolves.toMatchObject([
+                    {
+                        partial: { draft: { accountName: "Amex", amount: 12.5, merchant: "Starbucks" } },
+                        proposed: null,
+                        provisional: true,
+                    },
+                ]);
+            });
+        } finally {
+            blocked.release();
+            await pending;
+        }
+        const [finished] = await turns();
+        expect(finished?.partial).toBeUndefined();
+        expect(finished?.proposed?.draft).toMatchObject({ amount: 12.5 });
+    });
+
+    it("a late preview cannot replace the corrected amount or resurrect a partial", async () => {
+        const started = gate();
+        const blocked = gate();
+        stubModel(
+            async () => {
+                started.release();
+                await blocked.wait;
+                return answers(MODEL_ANSWER);
+            },
+            answers({ ...MODEL_ANSWER, amount: 15 })
+        );
+        const { final, preview, turns } = await take();
+        const pending = preview();
+        await started.wait;
+        const committed = await final("fifteen at Starbucks");
+        blocked.release();
+        await pending;
+        expect(committed).toMatchObject({ order: 0, status: "ok" });
+        const rows = await turns();
+        expect(rows).toMatchObject([{ proposed: { draft: { amount: 15 } }, provisional: false }]);
+        expect(rows[0]?.partial).toBeUndefined();
+    });
+
+    it("a reused in-flight attempt can still signal failure to the subscriber", async () => {
+        const started = gate();
+        const blocked = gate();
+        stubModel(async () => {
+            started.release();
+            await blocked.wait;
+            return fails();
+        });
+        const { final, preview, turns } = await take();
+        const pending = preview();
+        await started.wait;
+        const committed = await final();
+        blocked.release();
+        await pending;
+        expect(committed).toMatchObject({ order: 0, status: "ok" });
+        await expect(turns()).resolves.toMatchObject([{ failed: true, proposed: null, provisional: false }]);
+    });
+
+    it("retries a failed preview on commit even if the words match", async () => {
+        stubModel(fails(), answers(MODEL_ANSWER));
+        const { final, preview, turns } = await take();
+        await expect(preview()).resolves.toMatchObject({ status: "providerError" });
+        await expect(final()).resolves.toMatchObject({ order: 0, status: "ok" });
+        const [turn] = await turns();
+        expect(turn?.failed).toBeUndefined();
+        expect(turn?.proposed?.draft).toMatchObject({ amount: 12.5 });
+    });
+
+    it("limits a take to four distinct previews but still parses its final words", async () => {
+        stubModel(answers(MODEL_ANSWER));
+        const { final, preview, turns } = await take();
+        for (const words of ["a", "A.", "b", "c", "d"]) {
+            await expect(preview(words)).resolves.toMatchObject({ order: 0, status: "ok" });
+        }
+        await expect(preview("e")).resolves.toMatchObject({ status: "invalid" });
+        await expect(final()).resolves.toMatchObject({ order: 0, status: "ok" });
+        await expect(turns()).resolves.toMatchObject([{ provisional: false, said: TEXT_ARGS.transcript }]);
+    });
+
+    it("rejects a different thread, another caller and a spent credit before preview or transcription", async () => {
+        stubModel(answers(MODEL_ANSWER));
+        const { asUser, clip, final, other, t, text } = await take();
+        const stranger = authenticatedAs(t, await seedAuthUser(t));
+        const refused = async (caller: typeof asUser, threadId: string) => {
+            await expect(caller.action(api.voiceEntry.previewText, { ...text, threadId })).resolves.toMatchObject({
+                status: "invalid",
+            });
+            await expect(caller.action(api.voiceEntry.speak, { ...clip, threadId })).resolves.toMatchObject({
+                status: "invalid",
+            });
+        };
+        await refused(asUser, other);
+        await refused(stranger, text.threadId);
+        await expect(final()).resolves.toMatchObject({ status: "ok" });
+        await refused(asUser, text.threadId);
+    });
+
+    it("does not transcribe twice after the provider fails on a fallback clip", async () => {
+        const { asUser, clip, preview } = await take();
+        vi.stubGlobal("fetch", async () => new Response("down", { status: 401 }));
+        await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "providerError" });
+        await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "invalid" });
+        await expect(preview()).resolves.toMatchObject({ status: "invalid" });
+    });
+
+    it("never spends a newer credit in place of an expired take", async () => {
+        const { asUser, clip, final, preview, threadId } = await take();
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.advanceTimersByTime(THREAD_TTL_MS + 1);
+        await expect(preview()).resolves.toMatchObject({ status: "invalid" });
+        await asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId });
+        await expect(final()).resolves.toMatchObject({ status: "invalid" });
+        await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "invalid" });
+    });
+
+    it("a clip without a take still counts a capture and produces a draft", async () => {
+        stubProviders();
+        stubModel(answers(MODEL_ANSWER));
+        const { asUser, remaining, threadId } = await signedIn();
+        const result = await asUser.action(api.voiceEntry.speak, {
+            ...BASE_ARGS,
+            aiConsent: AI_CONSENT_VERSION,
+            audio: CLIP,
+            threadId,
+        });
+        expect(result).toMatchObject({ order: 0, status: "ok", transcript: TEXT_ARGS.transcript });
+        await expect(remaining()).resolves.toBe(FREE_CAPTURE_CONFIG.rate - 1);
+    });
+
+    it("a broken stream uses its original capture and preview exactly once for the clip", async () => {
+        stubModel(answers(MODEL_ANSWER), fails());
+        const { asUser, clip, preview, remaining, turns } = await take();
+        const before = await remaining();
+        await preview();
+        await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ order: 0, status: "ok" });
+        await expect(remaining()).resolves.toBe(before);
+        await expect(turns()).resolves.toMatchObject([{ provisional: false, proposed: { draft: { amount: 12.5 } } }]);
+        await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "invalid" });
+    });
+
+    it("a provisional draft is invisible to old clients and never supplies a correction", async () => {
+        const requests = stubModel(
+            answers(MODEL_ANSWER),
+            answers({ ...MODEL_ANSWER, correction: true, fields: ["amount"] })
+        );
+        const { asUser, preview, text, threadId, turns } = await take();
+        await preview();
+        await expect(
+            asUser.query(api.voiceEntry.listTurns, { paginationOpts: { cursor: null, numItems: 10 }, threadId })
+        ).resolves.toMatchObject({ page: [] });
+        const { takeId } = await asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId });
+        if (!takeId) {
+            throw new Error("Expected a second take");
+        }
+        await asUser.action(api.voiceEntry.speakText, { ...text, takeId, transcript: "no, fifteen" });
+        expect(requests[1]?.messages).toHaveLength(1);
+        expect((await turns())[1]?.proposed?.draft).toBeNull();
+    });
 
     it("speakText refuses a thread that no openStream admitted", async () => {
         stubProviders();
@@ -623,6 +866,8 @@ describe("openStream + speakText credits", () => {
         ).resolves.toStrictEqual({
             session: { kind: "elevenlabs", model: "scribe_v3_live", token: "sut_test" },
             status: "ok",
+            takeId: expect.any(String),
+            threadId,
             token: "sut_test",
         });
         expect(scribeCalls).toStrictEqual(["test-elevenlabs-key"]);
@@ -637,7 +882,7 @@ describe("openStream + speakText credits", () => {
     it("a fresh credit still pays on a thread holding twenty stale ones", async () => {
         stubProviders();
         const { asUser, t, threadId } = await signedIn();
-        vi.useFakeTimers();
+        vi.useFakeTimers({ toFake: ["Date"] });
         await t.run(async (ctx) => {
             for (let credit = 0; credit < 20; credit += 1) {
                 await ctx.db.insert("voiceStreamCredits", { threadId });
@@ -669,20 +914,38 @@ describe("openStream + speakText credits", () => {
         ).resolves.toMatchObject({ status: "invalid" });
     });
 
-    it("openStream refuses without calling ElevenLabs once the free capture pool is spent", async () => {
-        const scribeCalls = stubProviders();
-        const { asUser, t, threadId } = await signedIn();
-        const tokenIdentifier = await asUser.run(async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier);
-        if (!tokenIdentifier) {
-            throw new Error("Expected an authenticated identity");
-        }
-        await t.run((ctx) =>
-            captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key: tokenIdentifier })
-        );
+    it("a spent allowance leaves no new thread or credit and asks the provider for no token", async () => {
+        const tokens = stubProviders();
+        const { asUser, key, t } = await signedIn();
+        await t.run((ctx) => captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key }));
+        await expect(
+            asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION })
+        ).resolves.toStrictEqual({ session: null, status: "notEntitled", token: null });
+        expect(tokens).toHaveLength(0);
+        await expect(t.run((ctx) => ctx.db.query("voiceThreads").collect())).resolves.toHaveLength(1);
+        await expect(t.run((ctx) => ctx.db.query("voiceStreamCredits").collect())).resolves.toHaveLength(0);
+    });
+
+    it("rolls back the free capture when global admission fails", async () => {
+        stubProviders();
+        const { asUser, remaining, t, threadId } = await signedIn();
+        const before = await remaining();
+        vi.spyOn(rateLimiter, "limit").mockResolvedValueOnce({ ok: false, retryAfter: 1000 });
         await expect(
             asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId })
-        ).resolves.toStrictEqual({ session: null, status: "notEntitled", token: null });
-        expect(scribeCalls).toHaveLength(0);
+        ).resolves.toMatchObject({ session: null, status: "rateLimited", token: null });
+        await expect(remaining()).resolves.toBe(before);
+        await expect(t.run((ctx) => ctx.db.query("voiceStreamCredits").collect())).resolves.toHaveLength(0);
+    });
+
+    it("does not fetch a token before consent or sign-in", async () => {
+        const tokens = stubProviders();
+        const { asUser, t } = await signedIn();
+        await expect(asUser.action(api.voiceEntry.openStream, {})).resolves.toMatchObject({ status: "notConfigured" });
+        await expect(t.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION })).resolves.toMatchObject({
+            status: "unauthenticated",
+        });
+        expect(tokens).toHaveLength(0);
     });
 
     it("a provider failure on the token request is providerError", async () => {
@@ -693,24 +956,24 @@ describe("openStream + speakText credits", () => {
         const { asUser, threadId } = await signedIn();
         await expect(
             asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId })
-        ).resolves.toStrictEqual({ session: null, status: "providerError", token: null });
+        ).resolves.toStrictEqual({
+            session: null,
+            status: "providerError",
+            takeId: expect.any(String),
+            threadId,
+            token: null,
+        });
     });
 
     it("a provider without realtime answers clip, counting nothing and granting no credit", async () => {
         const scribeCalls = stubProviders();
-        const { asUser, t, threadId } = await signedIn();
+        const { asUser, key, t, threadId } = await signedIn();
         vi.stubEnv("STT_PROVIDER", "groq");
         vi.stubEnv("GROQ_API_KEY", "test-groq-key");
-        const tokenIdentifier = await asUser.run(async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier);
-        if (!tokenIdentifier) {
-            throw new Error("Expected an authenticated identity");
-        }
-        await t.run((ctx) =>
-            captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key: tokenIdentifier })
-        );
+        await t.run((ctx) => captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key }));
         await expect(
             asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId })
-        ).resolves.toStrictEqual({ session: { kind: "clip" }, status: "ok", token: null });
+        ).resolves.toStrictEqual({ session: { kind: "clip" }, status: "ok", takeId: null, threadId, token: null });
         expect(scribeCalls).toHaveLength(0);
         await expect(asUser.action(api.voiceEntry.speakText, { ...TEXT_ARGS, threadId })).resolves.toMatchObject({
             status: "invalid",

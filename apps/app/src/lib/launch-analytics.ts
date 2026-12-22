@@ -7,6 +7,7 @@ import { analyticsStarted, captureConsented, identify, resetIdentity } from "@ou
 import type { LinkResult } from "./linked-banks";
 import type { PaywallTrigger, PaywallVia } from "./paywall-trigger";
 import type { PurchaseOutcome, PurchaseSale } from "./purchase-analytics";
+import type { VoiceTakeProperties } from "./voice-entry";
 
 export type SignInMethod = "apple" | "email" | "google";
 
@@ -29,7 +30,8 @@ type LaunchEvent =
     | { event: "purchase_finished"; properties: PurchaseSale & { outcome: PurchaseOutcome } }
     | { event: "purchase_started"; properties: Campaign & PurchaseSale & { from?: string } }
     | { event: "signed_in"; properties: { method: string } }
-    | { event: "transaction_saved"; properties: WebTransactionSaved };
+    | { event: "transaction_saved"; properties: WebTransactionSaved }
+    | { event: "voice_take_ended"; properties: VoiceTakeProperties };
 
 const PENDING = "outlayr:pending-sign-in";
 

@@ -31,6 +31,8 @@ Voice entry transcribes through the same package, with its own registry (`speech
 
 ## Voice threads
 
+A mid-sentence pause can score 0.88 on Scribe’s turn probability. That signal can start a preview, but only the committed transcript or fallback clip ends the take. One paid capture can produce many changing transcripts, so its credit bounds the number of speculative parses even if a client ignores the phone’s limit.
+
 We dropped `@convex-dev/agent` so voice runs on every text provider; it only takes an AI SDK model.
 
 The model sees at most one prior exchange, the most recent valid draft and its transcript within the last 12 turns. We replay the normalized draft the user saw. A correction names the fields to replace, so an incidental change in the model's answer cannot overwrite an unrelated field. A new transaction starts empty.

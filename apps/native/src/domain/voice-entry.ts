@@ -5,6 +5,7 @@ import { zonedCalendar, DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/cloud-ai";
+import type { TranscriptFailureReason } from "@/lib/transcript-stream";
 
 import { pendingCategoryFor } from "./category-presets";
 import type { PendingCategory } from "./category-presets";
@@ -363,14 +364,108 @@ export function localIsoDate(now: Date, zone: LedgerZone = DEVICE_ZONE): string 
     return zonedCalendar(zone).dayKey(now.getTime());
 }
 
+export type VoiceFailure =
+    | "denied"
+    | "silent"
+    | "unclear"
+    | "offline"
+    | "timeout"
+    | "notConfigured"
+    | "unauthenticated"
+    | "rateLimited"
+    | "notEntitled"
+    | "provider";
+
+type EndedBy = "tap" | "silence" | "limit";
+
+export interface VoiceTakeMetrics {
+    startedAt: number;
+    listeningAt: number | null;
+    firstWordsAt: number | null;
+    lastSpeechAt: number | null;
+    finishAt: number | null;
+    endedBy: EndedBy | null;
+    path: "stream" | "clip";
+    streamFailure: TranscriptFailureReason | null;
+    previews: number;
+    surface: "log" | "onboarding";
+}
+
+export function voiceTakeProperties(
+    take: VoiceTakeMetrics,
+    result: "drafted" | "cancelled" | VoiceFailure,
+    now: number
+) {
+    const reason = result === "cancelled" || result === "drafted" ? null : result;
+    const draftedAt = result === "drafted" ? now : null;
+    return {
+        outcome: reason === null || reason === "silent" || reason === "unclear" ? result : "failed",
+        reason,
+        ended_by: take.endedBy,
+        path: take.path,
+        stream_failure: take.streamFailure,
+        previews: take.previews,
+        start_ms: take.listeningAt === null ? null : take.listeningAt - take.startedAt,
+        first_words_ms: take.firstWordsAt === null ? null : take.firstWordsAt - take.startedAt,
+        last_speech_to_draft_ms:
+            draftedAt === null || take.lastSpeechAt === null ? null : draftedAt - take.lastSpeechAt,
+        finish_to_draft_ms: draftedAt === null || take.finishAt === null ? null : draftedAt - take.finishAt,
+        surface: take.surface,
+    };
+}
+
+// Keep in sync with packages/backend/confect/voiceEntry.ts so a changed amount never reuses a preview.
+const words = (text: string) =>
+    text
+        .toLowerCase()
+        .replaceAll(/[.,!?;:…。、！？](?=\s|$)/gu, "")
+        .trim()
+        .replaceAll(/\s+/gu, " ");
+
+export const sameWords = (a: string, b: string) => words(a) === words(b);
+
+export function shouldPreview(text: string, probability: number | undefined, previous: string | null, count: number) {
+    return (
+        probability !== undefined &&
+        probability >= 0.5 &&
+        count < 4 &&
+        text.trim() !== "" &&
+        (previous === null || !sameWords(previous, text))
+    );
+}
+
+export function turnResult(turn: ThreadTurn | undefined) {
+    if (!turn || turn.provisional) {
+        return null;
+    }
+    if (turn.failed) {
+        return { kind: "failed", reason: "provider", transcript: turn.said } as const;
+    }
+    if (turn.proposed === null) {
+        return null;
+    }
+    if (turn.proposed.draft === null) {
+        return { kind: "failed", reason: "unclear", transcript: turn.said } as const;
+    }
+    return {
+        kind: "review",
+        draft: turn.proposed.draft,
+        order: turn.order,
+        quotes: turn.proposed.quotes ?? [],
+    } as const;
+}
+
 export type VoiceTurn =
     | { kind: "said"; order: number; text: string }
     | { draft: VoiceDraft | null; kind: "proposed"; order: number };
 
 export function voiceTurnsOf(turns: readonly ThreadTurn[]): VoiceTurn[] {
-    return turns.flatMap(({ order, proposed, said }): VoiceTurn[] => {
+    return turns.flatMap(({ order, proposed, provisional, said, failed }): VoiceTurn[] => {
+        if (provisional) {
+            return [];
+        }
         const spoken = { kind: "said" as const, order, text: said };
-        return proposed === null ? [spoken] : [spoken, { draft: proposed.draft, kind: "proposed", order }];
+        return failed || proposed === null ? [spoken] : [spoken, { draft: proposed.draft, kind: "proposed", order }];
     });
 }
 

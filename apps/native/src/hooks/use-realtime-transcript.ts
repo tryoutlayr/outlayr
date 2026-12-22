@@ -25,8 +25,9 @@ interface RealtimeTranscriptOptions {
     language: string;
     /** Every chunk, about ten a second, with the same 0..1 scale as `level`: feed `judgeSilence` from here. */
     onLevel?: (level: number, at: number) => void;
-    /** A stream failure while recording. Failures during `finish` reject its promise instead. */
-    onError?: (error: TranscriptStreamError) => void;
+    onMicError: () => void;
+    onPartial: (text: string, turnProbability?: number) => void;
+    onStreamError: (error: TranscriptStreamError) => void;
 }
 
 export type Take =
@@ -38,7 +39,8 @@ export interface RealtimeTranscript {
     partial: string;
     level: SharedValue<number>;
     /** Permission, audio session and recorder, with file output on because the session kind is unknown yet. */
-    open: () => Promise<RealtimeStart>;
+    /** `onAllowed` runs once the microphone may be used, before it opens. */
+    open: (onAllowed: () => void) => Promise<RealtimeStart>;
     /** Tells an open recorder which protocol to speak, flushing everything it heard before this point. */
     attach: (session: StreamSession) => void;
     finish: () => Promise<Take>;
@@ -64,6 +66,8 @@ function signal(): Signal {
 
 interface Session {
     recorder: AudioRecorder;
+    starting: boolean;
+    micFailed: boolean;
     stream: TranscriptStream | null;
     /** The protocol's rate once attached, the microphone's until then. */
     sampleRate: number;
@@ -93,7 +97,9 @@ function createSession(recorder: AudioRecorder): Session {
         attached: signal(),
         cancelled: false,
         cancellation: signal(),
+        micFailed: false,
         pending: [],
+        starting: false,
         recorder,
         sampleRate: MIC_RATE,
         stream: null,
@@ -168,12 +174,8 @@ async function readClip(paths: readonly string[]): Promise<ArrayBuffer> {
     if (path === undefined) {
         throw new TranscriptStreamError({ message: "The recording was not saved.", reason: "provider" });
     }
-    try {
-        const bytes = await fileOf(path).bytes();
-        return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-    } finally {
-        discard(paths);
-    }
+    const bytes = await fileOf(path).bytes();
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 }
 
 const cancelled = () => new TranscriptStreamError({ message: "The recording was cancelled.", reason: "provider" });
@@ -201,24 +203,27 @@ async function release(session: Session): Promise<readonly string[]> {
 }
 
 async function settle(session: Session, done: () => void): Promise<Take> {
+    let paths: readonly string[] = [];
     try {
         // Stop the microphone before waiting on the stream, so it never records while the session is fetched.
-        const paths = await release(session);
+        paths = await release(session);
         await session.attached.promise;
         if (session.cancelled) {
-            discard(paths);
             throw cancelled();
         }
-        if (session.stream === null) {
-            return { audio: await readClip(paths), kind: "clip" };
+        if (session.micFailed) {
+            throw new TranscriptStreamError({ message: "The microphone failed.", reason: "provider" });
         }
-        discard(paths);
-        const text = await Promise.race([session.stream.finish(), session.cancellation.promise.then((): null => null)]);
-        if (text === null) {
+        const text =
+            session.stream === null
+                ? null
+                : await Promise.race([session.stream.finish(), session.cancellation.promise.then((): null => null)]);
+        if (session.cancelled) {
             throw cancelled();
         }
-        return { kind: "transcript", text };
+        return text === null ? { audio: await readClip(paths), kind: "clip" } : { kind: "transcript", text };
     } finally {
+        discard(paths);
         session.stream?.close();
         done();
     }
@@ -227,7 +232,9 @@ async function settle(session: Session, done: () => void): Promise<Take> {
 export function useRealtimeTranscript({
     keyterms,
     language,
-    onError,
+    onMicError,
+    onPartial,
+    onStreamError,
     onLevel,
 }: RealtimeTranscriptOptions): RealtimeTranscript {
     const [partial, setPartial] = useState("");
@@ -241,7 +248,9 @@ export function useRealtimeTranscript({
     const frameRef = useRef<Cleanup | null>(null);
     const latestPartial = useRef("");
     const onLevelRef = useLatest(onLevel);
-    const onErrorRef = useLatest(onError);
+    const onMicErrorRef = useLatest(onMicError);
+    const onStreamErrorRef = useLatest(onStreamError);
+    const onPartialRef = useLatest(onPartial);
     const keytermsRef = useLatest(keyterms);
 
     const paintPartial = (text: string) => {
@@ -282,14 +291,19 @@ export function useRealtimeTranscript({
         reset();
         if (session) {
             standDown(session);
-            void release(session).then(discard);
+            // A pending start still owns the recorder until it can stop it and collect its paths.
+            if (!session.starting) {
+                void release(session)
+                    .then(discard)
+                    .catch(() => undefined);
+            }
         }
         if (finishingRef.current) {
             standDown(finishingRef.current);
         }
     };
 
-    const open = async (): Promise<RealtimeStart> => {
+    const open = async (onAllowed: () => void): Promise<RealtimeStart> => {
         if (sessionRef.current) {
             return "failed";
         }
@@ -299,6 +313,7 @@ export function useRealtimeTranscript({
         if (permission !== "Granted") {
             return "denied";
         }
+        onAllowed();
         if (attempt !== startsRef.current) {
             return "failed";
         }
@@ -311,8 +326,6 @@ export function useRealtimeTranscript({
         const session = createSession(recorder);
         sessionRef.current = session;
         reset();
-        let starting = true;
-        let failedEarly = false;
 
         recorder.onAudioReady(
             {
@@ -341,23 +354,20 @@ export function useRealtimeTranscript({
             }
         );
         recorder.onError(() => {
-            if (starting) {
-                failedEarly = true;
-                return;
+            session.micFailed = true;
+            if (!session.starting && sessionRef.current === session) {
+                onMicErrorRef.current();
             }
-            if (sessionRef.current !== session) {
-                return;
-            }
-            onErrorRef.current?.(new TranscriptStreamError({ message: "The microphone failed.", reason: "provider" }));
         });
 
         AudioManager.setSystemOptions({
             ios: { category: "playAndRecord", mode: "default", options: ["defaultToSpeaker", "allowBluetoothHFP"] },
         });
         const overtaken = () => attempt !== startsRef.current;
+        session.starting = true;
         const opened = await openMicrophone(recorder, overtaken);
-        starting = false;
-        if (opened && !failedEarly && !overtaken()) {
+        session.starting = false;
+        if (opened && !session.micFailed && !overtaken()) {
             return "started";
         }
         if (sessionRef.current === session) {
@@ -379,17 +389,34 @@ export function useRealtimeTranscript({
             session.attached.resolve();
             return;
         }
-        const protocol = protocolFor(next, language, keytermsRef.current);
-        const stream = openTranscriptStream(protocol, {
-            onError: (error) => onErrorRef.current?.(error),
-            onPartial: paintPartial,
-        });
         const { pending } = session;
         session.pending = null;
-        session.stream = stream;
-        session.sampleRate = protocol.sampleRate;
-        for (const samples of pending) {
-            stream.send(toPcm16(resample(samples, MIC_RATE, protocol.sampleRate)).pcm);
+        try {
+            const protocol = protocolFor(next, language, keytermsRef.current);
+            const stream = openTranscriptStream(protocol, {
+                onError: (error) => {
+                    if (!session.cancelled) {
+                        onStreamErrorRef.current(error);
+                    }
+                },
+                onPartial: (text, probability) => {
+                    if (!session.cancelled) {
+                        onPartialRef.current(text, probability);
+                        paintPartial(text);
+                    }
+                },
+            });
+            session.stream = stream;
+            session.sampleRate = protocol.sampleRate;
+            for (const samples of pending) {
+                stream.send(toPcm16(resample(samples, MIC_RATE, protocol.sampleRate)).pcm);
+            }
+        } catch {
+            session.stream?.close();
+            session.stream = null;
+            onStreamErrorRef.current(
+                new TranscriptStreamError({ message: "Could not open the stream.", reason: "offline" })
+            );
         }
         session.attached.resolve();
     };
@@ -405,7 +432,9 @@ export function useRealtimeTranscript({
             if (finishingRef.current === session) {
                 finishingRef.current = null;
             }
-            reset();
+            if (!session.cancelled && sessionRef.current === null) {
+                reset();
+            }
         });
     };
 

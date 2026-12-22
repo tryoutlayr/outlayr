@@ -1,3 +1,5 @@
+import type { ThreadTurn } from "@/lib/cloud-ai";
+
 import { localIsoDate } from "./voice-entry";
 import type { ResolvedRecurrence, ResolvedVoiceDraft } from "./voice-entry";
 import type { LiveDraft } from "./voice-live";
@@ -34,9 +36,15 @@ const slot = <T>(mark: SlotFill<T>["mark"], value: T | null | undefined): Slot<T
 
 const guess = <T>(found: { value: T } | null) => slot("guessed", found?.value);
 
-const confirm = <T>(value: T | null | undefined) => slot("confirmed", value);
+export function guessedMerchant(turn: ThreadTurn | undefined): Slot<string> {
+    const proposal = turn?.provisional && !turn.failed ? turn.proposed : null;
+    if (proposal?.draft?.kind !== "entry" || !proposal.quotes?.some(({ field }) => field === "merchant")) {
+        return null;
+    }
+    return slot("guessed", proposal.draft.merchant.trim() || null);
+}
 
-export function sentenceFromLive(live: LiveDraft): VoiceSentence {
+export function sentenceFromLive(live: LiveDraft, merchant: Slot<string> = null): VoiceSentence {
     let kind: SentenceKind | null = null;
     if (live.kind?.value === "transfer") {
         kind = "transfer";
@@ -52,7 +60,7 @@ export function sentenceFromLive(live: LiveDraft): VoiceSentence {
         currency: live.currency?.value ?? null,
         date: guess(live.date),
         from: guess(live.fromAccountId),
-        merchant: null,
+        merchant,
         recurrence: guess(live.recurrence),
         kind,
         to: guess(live.toAccountId),
@@ -60,19 +68,23 @@ export function sentenceFromLive(live: LiveDraft): VoiceSentence {
     };
 }
 
-export function sentenceFromResolved(draft: ResolvedVoiceDraft): VoiceSentence {
+export function sentenceFromResolved(
+    draft: ResolvedVoiceDraft,
+    mark: SlotFill<string>["mark"] = "confirmed"
+): VoiceSentence {
+    const fill = <T>(value: T | null | undefined) => slot(mark, value);
     if (draft.kind === "transfer") {
         return {
             account: null,
-            amount: confirm(draft.amount),
+            amount: fill(draft.amount),
             category: null,
             currency: draft.currency,
-            date: confirm(draft.date),
-            from: confirm(draft.fromAccount?.id),
+            date: fill(draft.date),
+            from: fill(draft.fromAccount?.id),
             merchant: null,
             recurrence: null,
             kind: "transfer",
-            to: confirm(draft.toAccount?.id),
+            to: fill(draft.toAccount?.id),
             wasCurrency: null,
         };
     }
@@ -83,14 +95,14 @@ export function sentenceFromResolved(draft: ResolvedVoiceDraft): VoiceSentence {
         kind = "income";
     }
     return {
-        account: confirm(draft.accountId),
-        amount: confirm(draft.amount),
-        category: confirm(draft.categoryId ?? draft.pendingCategory?.name),
+        account: fill(draft.accountId),
+        amount: fill(draft.amount),
+        category: fill(draft.categoryId ?? draft.pendingCategory?.name),
         currency: draft.currency,
-        date: confirm(draft.date),
+        date: fill(draft.date),
         from: null,
-        merchant: confirm(draft.merchant.trim() === "" ? null : draft.merchant),
-        recurrence: confirm(draft.recurrence),
+        merchant: fill(draft.merchant.trim() === "" ? null : draft.merchant),
+        recurrence: fill(draft.recurrence),
         kind,
         to: null,
         wasCurrency: null,
@@ -127,22 +139,28 @@ export function withCorrection(next: VoiceSentence, previous: VoiceSentence | nu
     };
 }
 
-/** What the live parser heard laid over an earlier draft: spoken words win, the rest stays as it was. */
+/** An unfinished draft says today and no schedule until those arrive, so neither may cover one already heard. */
+export function overlayArriving(heard: VoiceSentence | null, arriving: VoiceSentence, dated: boolean): VoiceSentence {
+    const known = dated ? arriving : { ...arriving, date: null };
+    if (heard === null) {
+        return known;
+    }
+    const scheduled = heard.recurrence !== null && arriving.recurrence === null;
+    return overlayLive(heard, scheduled ? { ...known, kind: heard.kind } : known);
+}
+
 export function overlayLive(base: VoiceSentence, live: VoiceSentence): VoiceSentence {
-    return withCorrection(
-        {
-            account: live.account ?? base.account,
-            amount: live.amount ?? base.amount,
-            category: live.category ?? base.category,
-            currency: live.currency ?? base.currency,
-            date: live.date ?? base.date,
-            from: live.from ?? base.from,
-            merchant: live.merchant ?? base.merchant,
-            recurrence: live.recurrence ?? base.recurrence,
-            kind: live.kind ?? base.kind,
-            to: live.to ?? base.to,
-            wasCurrency: null,
-        },
-        base
-    );
+    return {
+        account: live.account ?? base.account,
+        amount: live.amount ?? base.amount,
+        category: live.category ?? base.category,
+        currency: live.currency ?? base.currency,
+        date: live.date ?? base.date,
+        from: live.from ?? base.from,
+        merchant: live.merchant ?? base.merchant,
+        recurrence: live.recurrence ?? base.recurrence,
+        kind: live.kind ?? base.kind,
+        to: live.to ?? base.to,
+        wasCurrency: null,
+    };
 }

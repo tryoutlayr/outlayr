@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { readOpenAiEvent } from "./realtime-openai";
 import { readScribeMessage, scribeUrl, voiceKeyterms } from "./realtime-scribe";
 import type { VoiceKeyterms } from "./realtime-scribe";
-import { hear, heardText, NOTHING_HEARD } from "./transcript-stream";
+import { hear, heardText, NOTHING_HEARD, openTranscriptStream } from "./transcript-stream";
 import type { Heard, TranscriptEvent } from "./transcript-stream";
 
 const keytermsSent = (keyterms: VoiceKeyterms) =>
@@ -71,5 +71,79 @@ describe("readOpenAiEvent", () => {
             })
         );
         expect(completed).toStrictEqual({ kind: "committed", text: "Twelve fifty at Lidl." });
+    });
+});
+
+function recording() {
+    const socket = Object.assign(new EventTarget(), { close: () => undefined, send: () => undefined });
+    const partials: { text: string; probability?: number }[] = [];
+    const stream = openTranscriptStream(
+        {
+            chunk: () => "audio",
+            commit: () => "commit",
+            connect: () => socket,
+            read: readScribeMessage,
+            sampleRate: 16_000,
+        },
+        { onError: () => undefined, onPartial: (text, probability) => partials.push({ text, probability }) }
+    );
+    const receive = (message: { message_type: string; text?: string; turn_probability?: number }) =>
+        socket.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(message) }));
+    return { partials, receive, socket, stream };
+}
+
+describe("transcript fallback", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("keeps partial words tentative even at a high turn probability and waits for the commit", async () => {
+        const { partials, receive, socket, stream } = recording();
+        socket.dispatchEvent(new Event("open"));
+        receive({ message_type: "partial_transcript", text: "twelve", turn_probability: 0.88 });
+        expect(partials).toStrictEqual([{ probability: 0.88, text: "twelve" }]);
+        const finished = stream.finish();
+        receive({ message_type: "committed_transcript", text: "twelve yesterday" });
+        socket.dispatchEvent(new Event("close"));
+        await expect(finished).resolves.toBe("twelve yesterday");
+    });
+
+    it("uses the clip after the socket fails before opening and ignores late text", async () => {
+        vi.useFakeTimers();
+        const { partials, receive, stream } = recording();
+        vi.advanceTimersByTime(5000);
+        receive({ message_type: "partial_transcript", text: "late", turn_probability: 1 });
+        expect(partials).toStrictEqual([]);
+        await expect(stream.finish()).resolves.toBeNull();
+    });
+
+    it("uses the clip on disconnect while listening or provider failure during commit", async () => {
+        const first = recording();
+        first.socket.dispatchEvent(new Event("open"));
+        first.socket.dispatchEvent(new Event("close"));
+        await expect(first.stream.finish()).resolves.toBeNull();
+        const second = recording();
+        second.socket.dispatchEvent(new Event("open"));
+        const finished = second.stream.finish();
+        second.receive({ message_type: "transcriber_error" });
+        await expect(finished).resolves.toBeNull();
+    });
+
+    it("uses the clip if a commit stalls, even with a usable partial", async () => {
+        vi.useFakeTimers();
+        const { socket, receive, stream } = recording();
+        socket.dispatchEvent(new Event("open"));
+        receive({ message_type: "partial_transcript", text: "twelve" });
+        const finished = stream.finish();
+        vi.advanceTimersByTime(3000);
+        await expect(finished).resolves.toBeNull();
+    });
+
+    it("does not upload a silent recording", async () => {
+        const { socket, receive, stream } = recording();
+        socket.dispatchEvent(new Event("open"));
+        const finished = stream.finish();
+        receive({ message_type: "insufficient_audio_activity" });
+        await expect(finished).rejects.toMatchObject({ reason: "silent" });
     });
 });

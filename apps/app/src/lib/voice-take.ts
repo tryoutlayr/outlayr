@@ -1,29 +1,40 @@
 import type { VoiceDraft, VoiceQuote } from "@outlayr/backend/confect/lib/voiceDraft";
-import type { SpeakStatus } from "@outlayr/backend/confect/voiceEntry.spec";
+import type { SpeakStatus, StreamSession } from "@outlayr/backend/confect/voiceEntry.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import * as Schema from "effect/Schema";
 
 import { convexClient } from "./convex";
-import { openMicrophone, openScribeStream, ScribeError } from "./voice-capture";
-import type { MicFailure, Microphone, ScribeFailure, ScribeStream } from "./voice-capture";
-import { answerAt, judgeSilence, startSilenceWatch } from "./voice-entry";
-import type { PromptLedger, SilenceWatch } from "./voice-entry";
+import { track } from "./launch-analytics";
+import { microphoneAllowed, openMicrophone, openScribeStream, ScribeError, wavClip } from "./voice-capture";
+import type { Microphone, ScribeStream } from "./voice-capture";
+import { answerAt, judgeSilence, shouldPreview, startSilenceWatch, voiceTakeProperties } from "./voice-entry";
+import type {
+    PromptLedger,
+    SilenceWatch,
+    TurnAnswer,
+    VoiceFailure,
+    VoiceTakeMetrics,
+    VoiceTakeProperties,
+    VoiceTakeResult,
+} from "./voice-entry";
 
-export type VoiceFailure =
-    | MicFailure
-    | ScribeFailure
-    | "notConfigured"
-    | "notEntitled"
-    | "rateLimited"
-    | "timeout"
-    | "unclear";
+export type { VoiceFailure } from "./voice-entry";
+
+/** The fields the model has finished writing, shown before the draft can be saved. */
+export interface ArrivingDraft {
+    at: number;
+    /** False while the date is still the default of today. */
+    dated: boolean;
+    draft: VoiceDraft;
+    sent: PromptLedger;
+}
 
 export type VoicePhase =
     | { kind: "idle" }
     | { kind: "starting" }
     | { kind: "listening"; partial: string }
-    | { kind: "sending"; text: string | null }
+    | { arriving: ArrivingDraft | null; kind: "sending"; text: string | null }
     | {
           at: number;
           draft: VoiceDraft;
@@ -44,9 +55,8 @@ export interface VoiceRequest {
 
 const STREAM_TIMEOUT_MS = 10_000;
 const SPEAK_TIMEOUT_MS = 25_000;
-const TURNS_PAGE = 40;
-
-type Refusal = Exclude<SpeakStatus, "ok">;
+// A reused preview answers through the thread, so this covers a server call that died: its own parse limit is 10 s.
+const DRAFT_TIMEOUT_MS = 12_000;
 
 const FAILURE_FOR = {
     invalid: "provider",
@@ -56,45 +66,93 @@ const FAILURE_FOR = {
     rateLimited: "rateLimited",
     unauthenticated: "unauthenticated",
     unclear: "silent",
-} as const satisfies Record<Refusal, VoiceFailure>;
+} as const satisfies Record<Exclude<SpeakStatus, "ok">, VoiceFailure>;
 
 class VoiceTimeoutError extends Schema.TaggedError<VoiceTimeoutError>()("VoiceTimeoutError", {
     message: Schema.String,
 }) {}
 
 function within<T>(promise: Promise<T>, ms: number): Promise<T> {
-    let timer = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_resolve, reject) => {
-        timer = window.setTimeout(() => reject(new VoiceTimeoutError({ message: "The request took too long." })), ms);
+        timer = globalThis.setTimeout(
+            () => reject(new VoiceTimeoutError({ message: "The request took too long." })),
+            ms
+        );
     });
-    return Promise.race([promise, late]).finally(() => window.clearTimeout(timer));
+    return Promise.race([promise, late]).finally(() => {
+        if (timer !== undefined) {
+            globalThis.clearTimeout(timer);
+        }
+    });
 }
 
 const offline = () => globalThis.navigator?.onLine === false;
 
-export interface VoiceTransport {
-    endThread: (threadId: string) => Promise<null>;
-    openStream: (threadId: string) => Promise<{ status: SpeakStatus; token: string | null }>;
-    speakText: (
-        threadId: string,
-        transcript: string,
-        request: VoiceRequest
-    ) => Promise<{ order: number | null; status: SpeakStatus }>;
-    startThread: () => Promise<{ status: string; threadId: string | null }>;
-    /** Resolves with the assistant's answer to the turn at `order` once the thread holds it. */
-    answer: (threadId: string, order: number) => Promise<ReturnType<typeof answerAt>>;
+export interface VoiceStreamReply {
+    session: StreamSession | null;
+    status: SpeakStatus;
+    takeId?: string | null;
+    threadId?: string | null;
+    token: string | null;
 }
 
+export interface VoiceSpeakReply {
+    order: number | null;
+    status: SpeakStatus;
+    transcript: string | null;
+}
+
+export interface VoiceTransport {
+    /** Stays pending for good once `signal` aborts. */
+    answer: (threadId: string, order: number, signal: AbortSignal) => Promise<TurnAnswer>;
+    endThread: (threadId: string) => Promise<null>;
+    openStream: (args: { threadId?: string }) => Promise<VoiceStreamReply>;
+    previewText: (args: {
+        request: VoiceRequest;
+        takeId: string;
+        threadId: string;
+        transcript: string;
+    }) => Promise<void>;
+    speak: (args: {
+        audio: ArrayBuffer;
+        request: VoiceRequest;
+        takeId: string | null;
+        threadId: string;
+    }) => Promise<VoiceSpeakReply>;
+    speakText: (args: {
+        request: VoiceRequest;
+        takeId: string | null;
+        threadId: string;
+        transcript: string;
+    }) => Promise<VoiceSpeakReply>;
+    /** Reports the take's unfinished draft as its fields arrive. */
+    watchArriving: (args: {
+        onDraft: (draft: VoiceDraft) => void;
+        signal: AbortSignal;
+        takeId: string;
+        threadId: string;
+    }) => void;
+}
+
+const ledgerArgs = (request: VoiceRequest) => ({
+    accounts: request.ledger.accounts,
+    aiConsent: AI_CONSENT_VERSION,
+    categoryTree: request.ledger.categoryTree,
+    currency: request.currency,
+    language: request.language,
+    today: request.today,
+});
+
+const takeArgs = (takeId: string | null) => (takeId === null ? {} : { takeId });
+
 export const convexVoiceTransport = (): VoiceTransport => ({
-    answer: (threadId, order) =>
+    answer: (threadId, order, signal) =>
         new Promise((resolve) => {
-            const watch = convexClient().watchQuery(api.voiceEntry.listTurns, {
-                paginationOpts: { cursor: null, numItems: TURNS_PAGE },
-                threadId,
-            });
+            const watch = convexClient().watchQuery(api.voiceEntry.turns, { threadId });
             const settle = () => {
                 const turns = watch.localQueryResult();
-                const answer = turns === undefined ? { kind: "pending" as const } : answerAt(turns.page, order);
+                const answer = turns === undefined ? { kind: "pending" as const } : answerAt(turns, order);
                 if (answer.kind === "pending") {
                     return false;
                 }
@@ -104,44 +162,141 @@ export const convexVoiceTransport = (): VoiceTransport => ({
             if (settle()) {
                 return;
             }
-            const stop = watch.onUpdate(() => {
+            const unsubscribe = watch.onUpdate(() => {
                 if (settle()) {
                     stop();
                 }
             });
+            // Convex throws on a second unsubscribe, so the abort must not follow an answer.
+            const stop = () => {
+                signal.removeEventListener("abort", stop);
+                unsubscribe();
+            };
+            signal.addEventListener("abort", stop);
         }),
     endThread: (threadId) => convexClient().mutation(api.voiceEntry.endThread, { threadId }),
-    openStream: (threadId) =>
-        convexClient().action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId }),
-    speakText: (threadId, transcript, request) =>
-        convexClient().action(api.voiceEntry.speakText, {
-            accounts: request.ledger.accounts,
-            aiConsent: AI_CONSENT_VERSION,
-            categoryTree: request.ledger.categoryTree,
-            currency: request.currency,
-            language: request.language,
+    openStream: ({ threadId }) =>
+        convexClient().action(
+            api.voiceEntry.openStream,
+            threadId === undefined ? { aiConsent: AI_CONSENT_VERSION } : { aiConsent: AI_CONSENT_VERSION, threadId }
+        ),
+    previewText: ({ request, takeId, threadId, transcript }) =>
+        convexClient()
+            .action(api.voiceEntry.previewText, {
+                ...ledgerArgs(request),
+                takeId,
+                threadId,
+                transcript,
+            })
+            .then(() => undefined),
+    speak: ({ audio, request, takeId, threadId }) =>
+        convexClient().action(api.voiceEntry.speak, {
+            ...ledgerArgs(request),
+            audio,
+            ...takeArgs(takeId),
             threadId,
-            today: request.today,
+        }),
+    speakText: ({ request, takeId, threadId, transcript }) =>
+        convexClient().action(api.voiceEntry.speakText, {
+            ...ledgerArgs(request),
+            ...takeArgs(takeId),
+            threadId,
             transcript,
         }),
-    startThread: () => convexClient().mutation(api.voiceEntry.startThread, {}),
+    watchArriving: ({ onDraft, signal, takeId, threadId }) => {
+        const watch = convexClient().watchQuery(api.voiceEntry.turns, { threadId });
+        const stop = watch.onUpdate(() => {
+            const turn = watch.localQueryResult()?.find((each) => each.takeId === takeId && !each.provisional);
+            if (turn?.partial?.draft) {
+                onDraft(turn.partial.draft);
+            }
+        });
+        signal.addEventListener("abort", stop, { once: true });
+    },
 });
 
-interface Take {
+interface Take extends VoiceTakeMetrics {
+    clip: Uint8Array[] | null;
+    /** Aborted when the take ends, which closes its subscriptions. */
+    ending: AbortController;
+    heard: string | null;
     id: number;
+    lastPreview: string | null;
+    metricsEnded: boolean;
     mic: Microphone | null;
+    queued: Uint8Array[] | null;
+    /** Settles once the stream session is known, or the take has failed without one. */
+    ready: Promise<void>;
+    stopped: boolean;
     stream: ScribeStream | null;
+    takeId: string | null;
     watch: SilenceWatch | null;
 }
 
+const newTake = (id: number, at: number): Take => ({
+    clip: [],
+    endedBy: null,
+    ending: new AbortController(),
+    finishAt: null,
+    firstWordsAt: null,
+    heard: null,
+    id,
+    lastPreview: null,
+    lastSpeechAt: null,
+    listeningAt: null,
+    metricsEnded: false,
+    mic: null,
+    path: "stream",
+    previews: 0,
+    queued: [],
+    ready: Promise.resolve(),
+    startedAt: at,
+    stopped: false,
+    stream: null,
+    streamFailure: null,
+    surface: "web",
+    takeId: null,
+    watch: null,
+});
+
+const emptyTake = (id: number): Take => ({
+    ...newTake(id, 0),
+    clip: null,
+    metricsEnded: true,
+    queued: null,
+    stopped: true,
+});
+
+type SessionOutcome =
+    | { kind: "failed"; reason: VoiceFailure }
+    | { kind: "clip"; failure: VoiceTakeMetrics["streamFailure"] }
+    | { kind: "stream"; token: string };
+
+export interface VoiceTakeEnvironment {
+    microphone?: typeof openMicrophone;
+    microphoneAllowed?: () => Promise<boolean>;
+    stream?: typeof openScribeStream;
+    track?: (properties: VoiceTakeProperties) => void;
+}
+
 /**
- * One voice sheet's takes on one thread, as the phone's `useVoiceEntry` runs them: the microphone first, then a
- * single-use token, then the relay socket, then the transcript into the thread and the drafted answer back.
+ * One voice sheet's takes on one thread, as the phone's `useVoiceEntry` runs them: the microphone and stream
+ * session open together, previews run while listening, and a stream failure falls back to the take's clip.
  */
-export function createVoiceTake(transport: VoiceTransport, request: () => VoiceRequest) {
+export function createVoiceTake(
+    transport: VoiceTransport,
+    request: () => VoiceRequest,
+    environment: VoiceTakeEnvironment = {}
+) {
+    const microphone = environment.microphone ?? openMicrophone;
+    const allowed = environment.microphoneAllowed ?? microphoneAllowed;
+    const streamOpen = environment.stream ?? openScribeStream;
+    const trackTake =
+        environment.track ?? ((properties: VoiceTakeProperties) => track({ event: "voice_take_ended", properties }));
+
     let phase: VoicePhase = { kind: "idle" };
     let threadId: string | null = null;
-    let take: Take = { id: 0, mic: null, stream: null, watch: null };
+    let take: Take = emptyTake(0);
     const listeners = new Set<() => void>();
 
     const set = (next: VoicePhase) => {
@@ -150,17 +305,43 @@ export function createVoiceTake(transport: VoiceTransport, request: () => VoiceR
             listener();
         }
     };
-    const current = (id: number) => take.id === id;
-    const fail = (id: number, reason: VoiceFailure, heard: string | null = null) => {
-        if (current(id)) {
-            set({ heard, kind: "failed", reason });
+    const live = (mine: Take) => take.id === mine.id && !mine.stopped;
+
+    const stopTake = (mine: Take) => {
+        if (mine.stopped) {
+            return;
         }
+        mine.stopped = true;
+        mine.watch = null;
+        mine.ending.abort();
+        mine.mic?.stop();
+        mine.mic = null;
+        mine.stream?.close();
+        mine.stream = null;
+        mine.clip = null;
+        mine.queued = null;
     };
-    const release = (stale: Take) => {
-        stale.watch = null;
-        stale.mic?.stop();
-        stale.stream?.close();
+
+    const endMetrics = (mine: Take, result: VoiceTakeResult, at = Date.now()) => {
+        if (mine.metricsEnded) {
+            return;
+        }
+        mine.metricsEnded = true;
+        trackTake(voiceTakeProperties(mine, result, at));
     };
+
+    const fail = (mine: Take, reason: VoiceFailure, heard: string | null = mine.heard) => {
+        if (!live(mine)) {
+            return;
+        }
+        if (heard !== null) {
+            mine.heard = heard;
+        }
+        stopTake(mine);
+        endMetrics(mine, reason);
+        set({ heard, kind: "failed", reason });
+    };
+
     const dropThread = () => {
         const id = threadId;
         threadId = null;
@@ -168,208 +349,397 @@ export function createVoiceTake(transport: VoiceTransport, request: () => VoiceR
             void transport.endThread(id).catch(() => undefined);
         }
     };
-    const openThread = async (id: number) => {
-        if (threadId !== null) {
-            return threadId;
+
+    const handleError = (mine: Take, error: Error) => {
+        if (!live(mine)) {
+            return;
         }
-        const opened = await transport.startThread();
-        if (opened.status !== "ok" || opened.threadId === null) {
-            fail(id, opened.status === "rateLimited" ? "rateLimited" : "unauthenticated");
-            return null;
-        }
-        if (!current(id)) {
-            void transport.endThread(opened.threadId).catch(() => undefined);
-            return null;
-        }
-        const { threadId: started } = opened;
-        threadId = started;
-        return started;
-    };
-    const openToken = async (id: number, retried = false): Promise<string | null> => {
-        const thread = await openThread(id);
-        if (thread === null || !current(id)) {
-            return null;
-        }
-        const opened = await within(transport.openStream(thread), STREAM_TIMEOUT_MS);
-        if (!current(id)) {
-            return null;
-        }
-        if (opened.status === "ok" && opened.token !== null) {
-            return opened.token;
-        }
-        // The server sweeps threads idle for an hour: reopen once on a fresh thread.
-        if (opened.status === "invalid" && !retried) {
+        if (error instanceof VoiceTimeoutError) {
+            // The request may still land a draft on this thread, so a retry must not speak into it.
             dropThread();
-            return openToken(id, true);
+            fail(mine, "timeout", mine.heard);
+        } else if (error instanceof ScribeError) {
+            fail(mine, error.reason, mine.heard);
+        } else {
+            fail(mine, offline() ? "offline" : "provider", mine.heard);
         }
-        fail(id, opened.status === "ok" ? "provider" : FAILURE_FOR[opened.status]);
-        return null;
     };
 
-    const send = async (id: number, text: string, resent = false): Promise<void> => {
-        const thread = await openThread(id);
-        if (thread === null || !current(id)) {
+    const streamFailed = (mine: Take, error: ScribeError) => {
+        if (!live(mine)) {
+            return;
+        }
+        mine.streamFailure = error.reason;
+        if (error.reason === "silent") {
+            fail(mine, "silent");
+            return;
+        }
+        mine.path = "clip";
+        mine.stream = null;
+        mine.queued = null;
+    };
+
+    const maybePreview = (mine: Take, text: string, probability: number | undefined) => {
+        // Scribe can write a word into silence, so nothing is read before the microphone hears a voice.
+        if (mine.takeId === null || threadId === null || mine.lastSpeechAt === null) {
+            return;
+        }
+        if (!shouldPreview(text, probability, mine.lastPreview, mine.previews)) {
+            return;
+        }
+        mine.lastPreview = text;
+        mine.previews += 1;
+        try {
+            const sent = request();
+            void transport
+                .previewText({ request: sent, takeId: mine.takeId, threadId, transcript: text })
+                .catch(() => undefined);
+        } catch {
+            // Previews are best-effort and must not interrupt listening.
+        }
+    };
+
+    const hearPartial = (mine: Take, text: string, probability?: number) => {
+        if (!live(mine)) {
+            return;
+        }
+        if (text.trim() !== "" && mine.firstWordsAt === null) {
+            mine.firstWordsAt = Date.now();
+        }
+        if (phase.kind !== "listening") {
+            return;
+        }
+        set({ kind: "listening", partial: text });
+        maybePreview(mine, text, probability);
+    };
+
+    const openSession = async (mine: Take, retried = false): Promise<SessionOutcome | null> => {
+        const asked = threadId;
+        const reply = await within(transport.openStream(asked === null ? {} : { threadId: asked }), STREAM_TIMEOUT_MS);
+        if (!live(mine)) {
+            if (
+                asked === null &&
+                reply.threadId &&
+                (reply.status === "ok" || (reply.status === "providerError" && reply.takeId))
+            ) {
+                void transport.endThread(reply.threadId).catch(() => undefined);
+            }
+            return null;
+        }
+        if (reply.status === "invalid" && asked !== null && !retried) {
+            // The server sweeps threads idle for an hour: reopen once on a fresh thread.
+            dropThread();
+            return openSession(mine, true);
+        }
+        if (reply.status === "providerError" && reply.takeId && reply.threadId) {
+            const { takeId: nextTake, threadId: nextThread } = reply;
+            threadId = nextThread;
+            mine.takeId = nextTake;
+            return { kind: "clip", failure: "provider" };
+        }
+        if (reply.status !== "ok") {
+            if (reply.status === "providerError") {
+                mine.streamFailure = "provider";
+            }
+            return { kind: "failed", reason: FAILURE_FOR[reply.status] };
+        }
+        if (!reply.threadId || reply.session === null) {
+            return { kind: "failed", reason: "provider" };
+        }
+        const { takeId: nextTake, threadId: nextThread } = reply;
+        threadId = nextThread;
+        mine.takeId = nextTake ?? null;
+        // The browser only speaks Scribe's socket; any other provider still reads the clip.
+        if (reply.session.kind !== "elevenlabs") {
+            return { kind: "clip", failure: null };
+        }
+        if (!nextTake || reply.token === null) {
+            return { kind: "failed", reason: "provider" };
+        }
+        return { kind: "stream", token: reply.token };
+    };
+
+    const applySession = (mine: Take, outcome: SessionOutcome) => {
+        if (!live(mine)) {
+            return;
+        }
+        if (outcome.kind === "failed") {
+            fail(mine, outcome.reason);
+            return;
+        }
+        if (outcome.kind === "clip") {
+            mine.path = "clip";
+            mine.streamFailure = outcome.failure;
+            mine.queued = null;
+            return;
+        }
+        let stream: ScribeStream;
+        try {
+            stream = streamOpen({
+                language: request().language,
+                onError: (error) => streamFailed(mine, error),
+                onPartial: (text, probability) => hearPartial(mine, text, probability),
+                token: outcome.token,
+            });
+        } catch {
+            streamFailed(mine, new ScribeError({ message: "The transcription socket failed.", reason: "offline" }));
+            return;
+        }
+        mine.stream = stream;
+        const { queued } = mine;
+        mine.queued = null;
+        if (queued !== null) {
+            for (const chunk of queued) {
+                stream.send(chunk);
+            }
+        }
+    };
+
+    const hearChunk = (mine: Take, pcm: Uint8Array, level: number) => {
+        if (!live(mine)) {
+            return;
+        }
+        if (mine.clip !== null) {
+            mine.clip.push(pcm);
+        }
+        if (mine.queued === null) {
+            mine.stream?.send(pcm);
+        } else {
+            mine.queued.push(pcm);
+        }
+        if (mine.watch === null) {
+            return;
+        }
+        const judged = judgeSilence(mine.watch, level, Date.now());
+        mine.watch = judged.watch;
+        mine.lastSpeechAt = judged.watch.lastSpeechAt;
+        if (judged.verdict === "keep") {
+            return;
+        }
+        if (judged.verdict === "nothingSaid") {
+            mine.endedBy = "silence";
+            fail(mine, "silent");
+            return;
+        }
+        finishTake(mine, judged.verdict === "tooLong" ? "limit" : "silence");
+    };
+
+    const sendRequest = async (
+        mine: Take,
+        mode: { kind: "text"; text: string } | { kind: "clip"; audio: ArrayBuffer }
+    ) => {
+        if (!live(mine)) {
+            return;
+        }
+        const thread = threadId;
+        if (thread === null) {
+            fail(mine, "provider", mine.heard);
             return;
         }
         const sent = request();
-        const spoken = await within(transport.speakText(thread, text, sent), SPEAK_TIMEOUT_MS);
-        if (!current(id)) {
+        if (mine.takeId !== null) {
+            transport.watchArriving({
+                onDraft: (draft) => {
+                    if (live(mine) && phase.kind === "sending") {
+                        const dated = draft.date !== sent.today;
+                        set({ ...phase, arriving: { at: Date.now(), dated, draft, sent: sent.ledger } });
+                    }
+                },
+                signal: mine.ending.signal,
+                takeId: mine.takeId,
+                threadId: thread,
+            });
+        }
+        const spoken = await within(
+            mode.kind === "text"
+                ? transport.speakText({
+                      request: sent,
+                      takeId: mine.takeId,
+                      threadId: thread,
+                      transcript: mode.text,
+                  })
+                : transport.speak({ audio: mode.audio, request: sent, takeId: mine.takeId, threadId: thread }),
+            SPEAK_TIMEOUT_MS
+        );
+        if (!live(mine)) {
             return;
         }
-        if (spoken.status === "invalid" && !resent) {
+        if (spoken.status === "invalid") {
+            // Reopening to resend would count a second capture, so the next take starts on a fresh thread.
             dropThread();
-            return send(id, text, true);
+            fail(mine, "provider", mode.kind === "text" ? mode.text : (spoken.transcript ?? mine.heard));
+            return;
         }
         if (spoken.status !== "ok" || spoken.order === null) {
-            fail(id, spoken.status === "ok" ? "provider" : FAILURE_FOR[spoken.status], text);
+            const reason = spoken.status === "ok" ? "provider" : FAILURE_FOR[spoken.status];
+            fail(mine, reason, mode.kind === "text" ? mode.text : (spoken.transcript ?? mine.heard));
             return;
         }
-        const answer = await within(transport.answer(thread, spoken.order), SPEAK_TIMEOUT_MS);
-        if (!current(id)) {
+        if (mode.kind === "clip") {
+            mine.heard = spoken.transcript ?? "";
+            set({ arriving: null, ...phase, kind: "sending", text: mine.heard || null });
+        }
+        const answer = await within(transport.answer(thread, spoken.order, mine.ending.signal), DRAFT_TIMEOUT_MS);
+        if (!live(mine)) {
+            return;
+        }
+        if (answer.kind === "failed") {
+            fail(mine, answer.reason, answer.transcript);
             return;
         }
         if (answer.kind !== "proposed") {
-            fail(id, "provider", text);
+            fail(mine, "provider", mine.heard);
             return;
         }
         if (answer.proposed.draft === null) {
-            fail(id, "unclear", text);
+            fail(mine, "unclear", mine.heard);
             return;
         }
+        const at = Date.now();
+        stopTake(mine);
+        endMetrics(mine, "drafted", at);
         set({
-            at: Date.now(),
+            at,
             draft: answer.proposed.draft,
-            heard: text,
+            heard: mode.kind === "text" ? mode.text : (mine.heard ?? ""),
             kind: "review",
             quotes: answer.proposed.quotes ?? [],
             sent: sent.ledger,
         });
     };
 
-    const guarded = async (id: number, flow: () => Promise<void>, heard: () => string | null = () => null) => {
-        try {
-            await flow();
-        } catch (error) {
-            release(take.id === id ? take : { id, mic: null, stream: null, watch: null });
-            if (error instanceof VoiceTimeoutError) {
-                // The request may still land a draft on this thread, so a retry must not speak into it.
-                dropThread();
-                fail(id, "timeout", heard());
-            } else if (error instanceof ScribeError) {
-                fail(id, error.reason, heard());
-            } else {
-                fail(id, offline() ? "offline" : "provider", heard());
-            }
-        }
-    };
-
-    const finish = () => {
-        if (phase.kind !== "listening") {
+    const finishTake = (mine: Take, endedBy: NonNullable<VoiceTakeMetrics["endedBy"]>) => {
+        if (!live(mine) || phase.kind !== "listening" || mine.finishAt !== null) {
             return;
         }
-        const ending = take;
-        const { mic, stream } = ending;
-        ending.watch = null;
-        mic?.stop();
-        set({ kind: "sending", text: null });
-        let heard: string | null = null;
-        void guarded(
-            ending.id,
-            async () => {
-                const said = await stream?.finish();
-                const text = said?.trim() ?? "";
+        mine.finishAt = Date.now();
+        mine.endedBy = endedBy;
+        mine.lastSpeechAt = mine.watch?.lastSpeechAt ?? mine.lastSpeechAt;
+        mine.watch = null;
+        mine.mic?.stop();
+        mine.mic = null;
+        set({ arriving: null, kind: "sending", text: phase.partial || null });
+        void (async () => {
+            try {
+                // A quick tap can beat the session, and a clip sent without its take would count a second capture.
+                await mine.ready;
+                if (!live(mine)) {
+                    return;
+                }
+                const { stream } = mine;
+                let said: string | null = null;
+                if (stream !== null) {
+                    try {
+                        said = await stream.finish();
+                    } catch (error) {
+                        if (!(error instanceof ScribeError) || error.reason !== "silent") {
+                            throw error;
+                        }
+                        fail(mine, "silent");
+                        return;
+                    }
+                }
+                if (!live(mine)) {
+                    return;
+                }
                 stream?.close();
-                if (!current(ending.id)) {
+                mine.stream = null;
+                if (said !== null) {
+                    const text = said.trim();
+                    if (text === "") {
+                        fail(mine, "silent");
+                        return;
+                    }
+                    mine.heard = text;
+                    mine.clip = null;
+                    mine.queued = null;
+                    set({ arriving: null, kind: "sending", text });
+                    await sendRequest(mine, { kind: "text", text });
                     return;
                 }
-                if (text === "") {
-                    fail(ending.id, "silent");
+                mine.path = "clip";
+                const chunks = mine.clip;
+                if (chunks === null || !live(mine)) {
                     return;
                 }
-                heard = text;
-                set({ kind: "sending", text });
-                await send(ending.id, text);
-            },
-            () => heard
-        );
-    };
-
-    const hear = (id: number, level: number) => {
-        if (!current(id) || take.watch === null) {
-            return;
-        }
-        const judged = judgeSilence(take.watch, level, Date.now());
-        take.watch = judged.watch;
-        if (judged.verdict === "nothingSaid") {
-            release(take);
-            fail(id, "silent");
-        } else if (judged.verdict !== "keep") {
-            finish();
-        }
+                const audio = wavClip(chunks);
+                mine.clip = null;
+                await sendRequest(mine, { kind: "clip", audio });
+            } catch (error) {
+                handleError(mine, error instanceof Error ? error : new Error("The voice take failed."));
+            }
+        })();
     };
 
     const start = () => {
-        release(take);
-        take = { id: take.id + 1, mic: null, stream: null, watch: null };
-        const mine = take;
+        const previous = take;
+        stopTake(previous);
+        endMetrics(previous, "cancelled");
+        const mine = newTake(previous.id + 1, Date.now());
+        take = mine;
         set({ kind: "starting" });
-        void guarded(mine.id, async () => {
-            const opened = await openMicrophone();
-            if (!current(mine.id)) {
-                if (opened.ok) {
-                    opened.mic.stop();
+        const opening = (async () => {
+            try {
+                const opened = await microphone();
+                if (!live(mine)) {
+                    if (opened.ok) {
+                        opened.mic.stop();
+                    }
+                    return;
                 }
-                return;
+                if (!opened.ok) {
+                    fail(mine, opened.reason);
+                    return;
+                }
+                mine.mic = opened.mic;
+                const at = Date.now();
+                mine.listeningAt = at;
+                mine.watch = startSilenceWatch(at);
+                set({ kind: "listening", partial: "" });
+                opened.mic.listen((pcm, level) => hearChunk(mine, pcm, level));
+            } catch (error) {
+                handleError(mine, error instanceof Error ? error : new Error("The voice take failed."));
             }
-            if (!opened.ok) {
-                fail(mine.id, opened.reason);
-                return;
+        })();
+        mine.ready = (async () => {
+            try {
+                // Opening the session counts a capture, so a browser that still has to ask goes first.
+                if (!(await allowed())) {
+                    await opening;
+                }
+                if (!live(mine)) {
+                    return;
+                }
+                const outcome = await openSession(mine);
+                if (!live(mine) || outcome === null) {
+                    return;
+                }
+                applySession(mine, outcome);
+            } catch (error) {
+                handleError(mine, error instanceof Error ? error : new Error("The voice take failed."));
             }
-            mine.mic = opened.mic;
-            const token = await openToken(mine.id);
-            if (token === null || !current(mine.id)) {
-                release(mine);
-                return;
-            }
-            mine.stream = openScribeStream({
-                language: request().language,
-                onError: (error) => {
-                    if (current(mine.id) && phase.kind === "listening") {
-                        release(mine);
-                        fail(mine.id, error.reason);
-                    }
-                },
-                onPartial: (partial) => {
-                    if (current(mine.id) && phase.kind === "listening") {
-                        set({ kind: "listening", partial });
-                    }
-                },
-                token,
-            });
-            mine.watch = startSilenceWatch(Date.now());
-            set({ kind: "listening", partial: "" });
-            opened.mic.listen((pcm, level) => {
-                mine.stream?.send(pcm);
-                hear(mine.id, level);
-            });
-        });
+        })();
     };
 
     return {
         /** Ends the take and its microphone; the thread stays for a correction. */
         cancel: () => {
-            release(take);
-            take = { id: take.id + 1, mic: null, stream: null, watch: null };
+            const previous = take;
+            stopTake(previous);
+            endMetrics(previous, "cancelled");
+            take = emptyTake(previous.id + 1);
             set({ kind: "idle" });
         },
         /** Closes the sheet: the take, the microphone and the server thread. */
         dispose: () => {
-            release(take);
-            take = { id: take.id + 1, mic: null, stream: null, watch: null };
+            const previous = take;
+            stopTake(previous);
+            endMetrics(previous, "cancelled");
+            take = emptyTake(previous.id + 1);
             dropThread();
             phase = { kind: "idle" };
         },
-        finish,
+        finish: () => finishTake(take, "tap"),
         /** A saved entry starts the next one on a fresh thread, so the model does not read it as a correction. */
         fresh: () => {
             dropThread();
@@ -379,7 +749,9 @@ export function createVoiceTake(transport: VoiceTransport, request: () => VoiceR
         start,
         subscribe: (listener: () => void) => {
             listeners.add(listener);
-            return () => listeners.delete(listener);
+            return () => {
+                listeners.delete(listener);
+            };
         },
     };
 }
