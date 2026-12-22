@@ -24,6 +24,7 @@ const SERVER_ERRORS_NOTICE_AT_MS = Date.UTC(2026, 11, 16, 23, 59, 59, 999);
 const IMPORT_FAILURES_NOTICE_AT_MS = Date.UTC(2026, 11, 16, 23, 59, 59, 999);
 // Later than the December 16 notices, which devices may have dismissed already.
 const INSTALL_CAMPAIGN_NOTICE_AT_MS = Date.UTC(2026, 11, 17, 23, 59, 59, 999);
+const VOICE_TAKES_NOTICE_AT_MS = Date.UTC(2026, 11, 22, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2297,5 +2298,42 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: INSTALL_CAMPAIGN_NOTICE_AT_MS,
         postedAtMs: INSTALL_CAMPAIGN_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Wenn du einen Eintrag diktierst, teilt die App PostHog mit, wie der Versuch endete, etwa mit einem Entwurf, abgebrochen oder mit einem Fehler, ob du ihn beendet hast oder eine Pause, ob die Verbindung abbrach und wie lange jeder Schritt dauerte. Nie, was du gesagt hast. Ist Einstellungen › Analysedaten teilen aus, wird nichts gesendet.",
+                    label: "Wie ein Diktat endete",
+                },
+            ],
+            en: [
+                {
+                    detail: "When you dictate an entry, the app tells PostHog how the attempt ended, such as with a draft, canceled, or an error, whether you stopped it or a pause did, whether the connection dropped, and how long each step took. Never what you said. With Settings › Share analytics off, nothing is sent.",
+                    label: "How a voice entry ended",
+                },
+            ],
+            es: [
+                {
+                    detail: "Cuando dictas una entrada, la app le dice a PostHog cómo terminó el intento, por ejemplo con un borrador, cancelado o con un error, si lo detuviste tú o una pausa, si se cortó la conexión y cuánto tardó cada paso. Nunca lo que dijiste. Con Configuración › Compartir analíticas desactivado, no se envía nada.",
+                    label: "Cómo terminó una entrada por voz",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Quand vous dictez une entrée, l’app indique à PostHog comment la tentative s’est terminée, par exemple avec un brouillon, annulée ou avec une erreur, si c’est vous ou une pause qui l’a arrêtée, si la connexion a été coupée et combien de temps chaque étape a pris. Jamais ce que vous avez dit. Si Réglages › Partager les données d’analyse est désactivé, rien n’est envoyé.",
+                    label: "Comment une saisie vocale s’est terminée",
+                },
+            ],
+            pt: [
+                {
+                    detail: "Quando você dita um lançamento, o app informa ao PostHog como a tentativa terminou, por exemplo com um rascunho, cancelada ou com um erro, se foi você ou uma pausa que a encerrou, se a conexão caiu e quanto tempo cada etapa levou. Nunca o que você disse. Com Ajustes › Compartilhar análises desativado, nada é enviado.",
+                    label: "Como um lançamento por voz terminou",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: VOICE_TAKES_NOTICE_AT_MS,
+        postedAtMs: VOICE_TAKES_NOTICE_AT_MS,
     },
 ];

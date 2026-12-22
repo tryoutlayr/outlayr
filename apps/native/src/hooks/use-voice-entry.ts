@@ -140,6 +140,7 @@ function heardIn(phase: VoicePhase, turns: readonly ThreadTurn[]): string | null
 
 interface ActiveTake extends VoiceTakeMetrics {
     lastPreview: string | null;
+    previews: number;
     takeId: string | null;
 }
 
@@ -353,13 +354,14 @@ const finishTake = Effect.fn("VoiceEntry.finishTake")(function* finishTake<Conte
     silent = false
 ) {
     const { activeRef, setPhase, takeRef, transcriptRef, watchRef } = ports;
-    // Claimed before the first yield: a second tap or the silence judge would race this for one stream.
+    const finishAt = yield* Clock.currentTimeMillis;
+    // Checked and claimed with no yield between: a second tap or the silence judge would race this for one stream.
     const active = activeRef.current;
     if (!active || take !== takeRef.current || active.finishAt !== null) {
         return;
     }
     active.endedBy = endedBy;
-    active.finishAt = Date.now();
+    active.finishAt = finishAt;
     active.lastSpeechAt = watchRef.current?.lastSpeechAt ?? null;
     watchRef.current = null;
     if (silent) {
@@ -462,10 +464,11 @@ function streamFailed<Context>(ports: VoicePorts<Context>, error: TranscriptStre
 
 const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>(ports: VoicePorts<Context>) {
     const { setPhase, setSpoke, takeRef, transcriptRef, watchRef } = ports;
+    const startedAt = yield* Clock.currentTimeMillis;
     supersedeTake(ports);
     ports.setTakeId(null);
     ports.activeRef.current = {
-        startedAt: Date.now(),
+        startedAt,
         listeningAt: null,
         firstWordsAt: null,
         lastSpeechAt: null,

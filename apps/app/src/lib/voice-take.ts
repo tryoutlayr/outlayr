@@ -223,6 +223,7 @@ interface Take extends VoiceTakeMetrics {
     id: number;
     lastPreview: string | null;
     metricsEnded: boolean;
+    previews: number;
     mic: Microphone | null;
     queued: Uint8Array[] | null;
     /** Settles once the stream session is known, or the take has failed without one. */

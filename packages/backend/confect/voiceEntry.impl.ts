@@ -30,6 +30,7 @@ import { openAiGate, refuse } from "./lib/aiGate";
 import { liveIdentity } from "./lib/auth";
 import { admitCapture, captureLimiter, withinCaptureAllowance } from "./lib/captures";
 import { outboundHttp } from "./lib/http";
+import { encodePromptData } from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { fixedBurst, perUserBurst } from "./lib/limits";
 import { sha256Hex } from "./lib/sha256Hex";
@@ -83,7 +84,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     const { context, mode, model, takeId, text, threadId } = turn;
     const { runMutation } = yield* MutationRunner;
     const begun = yield* runMutation(refs.internal.voiceEntry.beginTurn, {
-        context: yield* sha256Hex(JSON.stringify(context)),
+        context: yield* sha256Hex(encodePromptData(context)),
         mode,
         said: text,
         takeId,

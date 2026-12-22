@@ -307,7 +307,6 @@ export interface VoiceTakeMetrics {
     endedBy: "tap" | "silence" | "limit" | null;
     path: "stream" | "clip";
     streamFailure: "offline" | "provider" | "silent" | "unauthenticated" | null;
-    previews: number;
     surface: "web";
 }
 
@@ -322,7 +321,6 @@ export function voiceTakeProperties(take: VoiceTakeMetrics, result: VoiceTakeRes
         ended_by: take.endedBy,
         path: take.path,
         stream_failure: take.streamFailure,
-        previews: take.previews,
         start_ms: take.listeningAt === null ? null : take.listeningAt - take.startedAt,
         first_words_ms: take.firstWordsAt === null ? null : take.firstWordsAt - take.startedAt,
         last_speech_to_draft_ms:

@@ -12,7 +12,7 @@ import { openAiProtocol } from "@/lib/realtime-openai";
 import { scribeProtocol } from "@/lib/realtime-scribe";
 import type { VoiceKeyterms } from "@/lib/realtime-scribe";
 import { openTranscriptStream, TranscriptStreamError } from "@/lib/transcript-stream";
-import type { TranscriptProtocol, TranscriptStream } from "@/lib/transcript-stream";
+import type { TranscriptProtocol, TranscriptStream, TranscriptStreamOptions } from "@/lib/transcript-stream";
 
 const CHUNK_MS = 100;
 const PCM16_MAX = 32_767;
@@ -229,6 +229,40 @@ async function settle(session: Session, done: () => void): Promise<Take> {
     }
 }
 
+// Outside the hook: the React Compiler skips a hook with branches inside a try.
+function stream(
+    session: Session,
+    pending: readonly Float32Array[],
+    protocolOf: () => TranscriptProtocol,
+    { onError, onPartial }: TranscriptStreamOptions
+): boolean {
+    try {
+        const protocol = protocolOf();
+        const opened = openTranscriptStream(protocol, {
+            onError: (error) => {
+                if (!session.cancelled) {
+                    onError(error);
+                }
+            },
+            onPartial: (text, probability) => {
+                if (!session.cancelled) {
+                    onPartial(text, probability);
+                }
+            },
+        });
+        session.stream = opened;
+        session.sampleRate = protocol.sampleRate;
+        for (const samples of pending) {
+            opened.send(toPcm16(resample(samples, MIC_RATE, protocol.sampleRate)).pcm);
+        }
+        return true;
+    } catch {
+        session.stream?.close();
+        session.stream = null;
+        return false;
+    }
+}
+
 export function useRealtimeTranscript({
     keyterms,
     language,
@@ -391,29 +425,14 @@ export function useRealtimeTranscript({
         }
         const { pending } = session;
         session.pending = null;
-        try {
-            const protocol = protocolFor(next, language, keytermsRef.current);
-            const stream = openTranscriptStream(protocol, {
-                onError: (error) => {
-                    if (!session.cancelled) {
-                        onStreamErrorRef.current(error);
-                    }
-                },
-                onPartial: (text, probability) => {
-                    if (!session.cancelled) {
-                        onPartialRef.current(text, probability);
-                        paintPartial(text);
-                    }
-                },
-            });
-            session.stream = stream;
-            session.sampleRate = protocol.sampleRate;
-            for (const samples of pending) {
-                stream.send(toPcm16(resample(samples, MIC_RATE, protocol.sampleRate)).pcm);
-            }
-        } catch {
-            session.stream?.close();
-            session.stream = null;
+        const streaming = stream(session, pending, () => protocolFor(next, language, keytermsRef.current), {
+            onError: (error) => onStreamErrorRef.current(error),
+            onPartial: (text, probability) => {
+                onPartialRef.current(text, probability);
+                paintPartial(text);
+            },
+        });
+        if (!streaming) {
             onStreamErrorRef.current(
                 new TranscriptStreamError({ message: "Could not open the stream.", reason: "offline" })
             );

@@ -387,7 +387,6 @@ export interface VoiceTakeMetrics {
     endedBy: EndedBy | null;
     path: "stream" | "clip";
     streamFailure: TranscriptFailureReason | null;
-    previews: number;
     surface: "log" | "onboarding";
 }
 
@@ -404,7 +403,6 @@ export function voiceTakeProperties(
         ended_by: take.endedBy,
         path: take.path,
         stream_failure: take.streamFailure,
-        previews: take.previews,
         start_ms: take.listeningAt === null ? null : take.listeningAt - take.startedAt,
         first_words_ms: take.firstWordsAt === null ? null : take.firstWordsAt - take.startedAt,
         last_speech_to_draft_ms:
