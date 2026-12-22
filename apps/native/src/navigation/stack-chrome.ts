@@ -80,7 +80,7 @@ const CHROME: StackChrome = {
     modal: isPad ? fitSheet : modal,
     paywall: { ...TRANSPARENT_HEADER, presentation: "modal", sheetGrabberVisible: true, title: "" },
     pickerSheet,
-    pushed: {},
+    pushed: MINIMAL_BACK,
     search: (title) => ({ ...TRANSPARENT_HEADER, presentation: "modal", sheetGrabberVisible: true, title }),
     sheet: ({ title, detent }) => ({
         ...TRANSPARENT_HEADER,

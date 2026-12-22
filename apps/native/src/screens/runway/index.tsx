@@ -60,7 +60,12 @@ export function Runway() {
     const tabScroll = useTabScroll("(runway)", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     useAddMenu("log");
     return (
-        <RunwayView nowMs={nowMs} runway={useRunway(useDatabase(), nowMs)} scrollRef={scrollRef} tabScroll={tabScroll} />
+        <RunwayView
+            nowMs={nowMs}
+            runway={useRunway(useDatabase(), nowMs)}
+            scrollRef={scrollRef}
+            tabScroll={tabScroll}
+        />
     );
 }
 

@@ -261,7 +261,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "bareModal", name: "transactions/scan" },
             { chrome: "identityPicker", name: "transactions/identity" },
             { chrome: "pushed", name: "dev/refile-days" },
-            { chrome: "pushed", name: "dev/runway" },
+            { chrome: "titled", name: "dev/runway", titleKey: "nav.tab.runway" },
             { chrome: "headless", name: "dev/sheets" },
         ],
     },

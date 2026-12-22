@@ -9,7 +9,7 @@ import { useWideSplit } from "@/navigation/wide-split";
 
 export const unstable_settings = { anchor: "runway" };
 
-// An empty view, not an empty string: the native title stays "Runway" for the back button of pushed screens.
+// An empty view, not an empty string: the native title stays "Runway" for the menu a long press on Back opens.
 function BlankTitle() {
     return <View />;
 }
@@ -21,7 +21,7 @@ export default function RunwayTabLayout() {
     const split = isPad && wideSplit;
     return (
         <TabPauseProvider>
-            <Stack screenLayout={screenFrameLayout}>
+            <Stack screenLayout={screenFrameLayout} screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
                 <Stack.Screen
                     name="runway"
                     options={{ headerTitle: BlankTitle, headerTransparent: true, title: t("nav.tab.runway") }}
@@ -33,7 +33,6 @@ export default function RunwayTabLayout() {
                 <Stack.Screen name="goals" options={{ title: t("explore.goals") }} />
                 <Stack.Screen name="goals/[id]">
                     <Stack.Header transparent />
-                    <Stack.Screen.BackButton displayMode="minimal" />
                 </Stack.Screen>
                 <Stack.Screen name="debts" options={{ title: t("debts.title") }} />
                 <Stack.Screen name="installments" options={{ title: t("accounts.installments.title") }} />
