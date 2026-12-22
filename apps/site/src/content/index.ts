@@ -6,6 +6,7 @@ import brand from "./brand";
 import countries from "./countries";
 import demo from "./demo";
 import faq from "./faq";
+import get from "./get";
 import help from "./help";
 import home from "./home";
 import horizon from "./horizon";
@@ -36,6 +37,7 @@ export const ENGLISH = {
     countries,
     demo,
     faq,
+    get,
     help,
     home,
     horizon,

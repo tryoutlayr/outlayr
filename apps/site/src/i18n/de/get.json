@@ -1,0 +1,10 @@
+{
+  "body": "Ein Satz und sie ist eingetragen. Ohne Formulare und ohne Werbung.",
+  "card": "Karte",
+  "headline": "Ich habe {{amount}} bei {{merchant}} mit {{card}} bezahlt.",
+  "line": "So trägst du eine Ausgabe ein",
+  "meta": {
+    "description": "So trägst du eine Ausgabe in Outlayr ein, dem Ausgaben-Tracker für iPhone und Android.",
+    "title": "Eine Ausgabe in einem Satz eintragen"
+  }
+}

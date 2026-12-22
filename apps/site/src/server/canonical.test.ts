@@ -31,6 +31,7 @@ it.each([
     "/es/blog/rss.xml",
     "/de/fragments/light/type",
     "/de/help",
+    "/de/get",
     "/_emdash/admin/posts/AbC123/",
 ])("leaves %s where it is", (path) => {
     expect(ask(path)).toBeNull();

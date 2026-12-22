@@ -155,6 +155,7 @@ const HELP_PATHS = [
 
 const PAGE_PATHS = [
     "/",
+    "/get",
     "/pricing",
     "/about",
     "/brand",

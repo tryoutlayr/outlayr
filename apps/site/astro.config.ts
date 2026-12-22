@@ -25,6 +25,8 @@ import { PRELOAD_SCREEN } from "./src/lib/preload-screen";
 
 const ANALYTICS_ORIGIN = "https://relay.tryoutlayr.com";
 const AFFILIATE_ORIGIN = "https://go.klibon.com";
+const FACEBOOK_PIXEL_SCRIPT = "https://connect.facebook.net";
+const FACEBOOK_PIXEL_ORIGIN = "https://www.facebook.com";
 
 // Preact's compat option aliases React globally, including EmDash's admin and its plugins.
 const SITE_JSX = /\/(?:apps\/(?:site|native)|packages\/shared)\/src\//u;
@@ -160,9 +162,9 @@ export default defineConfig({
         csp: {
             directives: [
                 "default-src 'self'",
-                `img-src 'self' data: ${AFFILIATE_ORIGIN}`,
+                `img-src 'self' data: ${AFFILIATE_ORIGIN} ${FACEBOOK_PIXEL_ORIGIN}`,
                 "font-src 'self'",
-                `connect-src 'self' ${ANALYTICS_ORIGIN} ${AFFILIATE_ORIGIN}`,
+                `connect-src 'self' ${ANALYTICS_ORIGIN} ${AFFILIATE_ORIGIN} ${FACEBOOK_PIXEL_ORIGIN}`,
                 "frame-ancestors 'self'",
                 "base-uri 'self'",
                 "form-action 'self'",
@@ -172,7 +174,7 @@ export default defineConfig({
                 hashes: [THEME_SCRIPT, PRELOAD_SCREEN].map(
                     (script) => `sha256-${createHash("sha256").update(script).digest("base64")}` as const
                 ),
-                resources: ["'self'", ANALYTICS_ORIGIN, AFFILIATE_ORIGIN],
+                resources: ["'self'", ANALYTICS_ORIGIN, AFFILIATE_ORIGIN, FACEBOOK_PIXEL_SCRIPT],
             },
             styleDirective: { resources: ["'self'", { kind: "attribute", resource: "'unsafe-inline'" }] },
         },

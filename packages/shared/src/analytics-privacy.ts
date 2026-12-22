@@ -42,7 +42,7 @@ export function syncRefusals(storage: Storage, key: string, explicitGrant = fals
 }
 
 const PUBLIC_PAGE =
-    /^\/(?:(?:about|brand|delete-account|faq|open|pricing|privacy|support|terms|(?:blog|compare|countries|guides|help)(?:\/[\w-]+)?)\/?)?$/;
+    /^\/(?:(?:about|brand|delete-account|faq|get|open|pricing|privacy|support|terms|(?:blog|compare|countries|guides|help)(?:\/[\w-]+)?)\/?)?$/;
 const PRIVATE_PATH = /^\/(?:api|auth|checkout|connect|i|join|login|photos|plaid|r|reset-password|verify)(?:\/|$)/i;
 const PRIVATE_PARAM =
     /^(?:checkout|code|state|token|access_token|id_token|session_id|oauth_state_id|redirect_uri|redirect_url|callbackurl)$/i;

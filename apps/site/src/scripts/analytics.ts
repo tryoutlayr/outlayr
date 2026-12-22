@@ -3,6 +3,7 @@ import { chooseConsent, readConsent, startAnalytics, subscribeConsent } from "@o
 import * as Effect from "effect/Effect";
 
 import { ENV } from "@/env";
+import { askForAdsConsent, chooseAds, startMetaPixel } from "@/lib/meta-pixel";
 
 const TOKEN = import.meta.env.PROD ? ENV.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN : undefined;
 
@@ -20,7 +21,7 @@ const select = choice?.querySelector("select");
 function showConsent() {
     const consent = readConsent();
     if (banner) {
-        banner.hidden = !askForConsent();
+        banner.hidden = !(askForConsent() || askForAdsConsent());
     }
     if (choice && select) {
         choice.hidden = consent === null;
@@ -31,12 +32,15 @@ function showConsent() {
 banner?.addEventListener("click", ({ target }) => {
     const button = target instanceof Element ? target.closest<HTMLElement>("[data-consent-choice]") : null;
     if (button) {
-        chooseCookies(button.dataset.consentChoice === "granted");
+        const granted = button.dataset.consentChoice === "granted";
+        chooseAds(granted);
+        chooseCookies(granted);
     }
 });
 select?.addEventListener("change", () => chooseConsent(select.value === "granted"));
 subscribeConsent(showConsent);
 startAffiliateTag();
+startMetaPixel();
 Effect.runFork(
     startAnalytics(TOKEN, visitorCountry(), "site", ENV.VITE_PUBLIC_POSTHOG_REGION).pipe(Effect.ignoreCause)
 );

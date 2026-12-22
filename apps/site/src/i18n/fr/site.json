@@ -58,7 +58,7 @@
   "consent": {
     "allow": "Autoriser",
     "anchor": "this-website",
-    "body": "Un cookie nous permet de compter les visites récurrentes et de voir quelles pages sont utiles. Si un affilié vous a envoyé, cela lui est aussi crédité.",
+    "body": "Les cookies nous permettent de compter les visites récurrentes et de voir quelles pages sont utiles. Si un affilié ou une de nos publicités vous a envoyé, ils indiquent aussi à ce programme d’affiliation ou à cette plateforme publicitaire que cela a fonctionné.",
     "decline": "Refuser",
     "label": "Cookies",
     "privacy": "Confidentialité"

@@ -1,0 +1,10 @@
+{
+  "body": "Une phrase et c'est noté. Sans formulaire et sans publicité.",
+  "card": "carte",
+  "headline": "J'ai dépensé {{amount}} chez {{merchant}} avec ma {{card}}.",
+  "line": "Noter une dépense, c'est ça",
+  "meta": {
+    "description": "Voici comment noter une dépense dans Outlayr, l'app de dépenses pour iPhone et Android.",
+    "title": "Noter une dépense en une phrase"
+  }
+}

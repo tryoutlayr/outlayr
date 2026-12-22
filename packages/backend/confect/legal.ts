@@ -25,6 +25,7 @@ const IMPORT_FAILURES_NOTICE_AT_MS = Date.UTC(2026, 11, 16, 23, 59, 59, 999);
 // Later than the December 16 notices, which devices may have dismissed already.
 const INSTALL_CAMPAIGN_NOTICE_AT_MS = Date.UTC(2026, 11, 17, 23, 59, 59, 999);
 const VOICE_TAKES_NOTICE_AT_MS = Date.UTC(2026, 11, 22, 23, 59, 59, 999);
+const AD_PIXEL_NOTICE_AT_MS = Date.UTC(2026, 11, 23, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2335,5 +2336,42 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: VOICE_TAKES_NOTICE_AT_MS,
         postedAtMs: VOICE_TAKES_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Kommst du über eine unserer Anzeigen bei Meta auf unsere Website und lässt Cookies zu, erfährt Meta, welche öffentlichen Seiten du öffnest und ob du auf einen Link zu einem App-Store tippst. Die App sendet Meta nichts und zeigt weiterhin keine Werbung.",
+                    label: "Anzeigen, die dich auf unsere Website bringen",
+                },
+            ],
+            en: [
+                {
+                    detail: "If one of our ads on Meta brings you to our website and you allow cookies, Meta learns which public pages you open and whether you tap a link to an app store. The app sends Meta nothing and still shows no ads.",
+                    label: "Ads that bring you to our website",
+                },
+            ],
+            es: [
+                {
+                    detail: "Si un anuncio nuestro en Meta te trae a nuestro sitio web y permites las cookies, Meta sabe qué páginas públicas abres y si tocas un enlace a una tienda de apps. La app no le envía nada a Meta y sigue sin mostrar anuncios.",
+                    label: "Anuncios que te traen a nuestro sitio web",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Si une de nos publicités sur Meta vous amène sur notre site web et que vous autorisez les cookies, Meta sait quelles pages publiques vous ouvrez et si vous touchez un lien vers une boutique d’apps. L’app n’envoie rien à Meta et n’affiche toujours aucune publicité.",
+                    label: "Les publicités qui vous amènent sur notre site web",
+                },
+            ],
+            pt: [
+                {
+                    detail: "Se um anúncio nosso na Meta trouxer você ao nosso site e você permitir os cookies, a Meta fica sabendo quais páginas públicas você abre e se toca em um link para uma loja de apps. O app não envia nada à Meta e continua sem mostrar anúncios.",
+                    label: "Anúncios que trazem você ao nosso site",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: AD_PIXEL_NOTICE_AT_MS,
+        postedAtMs: AD_PIXEL_NOTICE_AT_MS,
     },
 ];

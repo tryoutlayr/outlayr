@@ -59,7 +59,7 @@ export default {
     consent: {
         allow: "Allow",
         anchor: "this-website",
-        body: "A cookie lets us count repeat visits and see which pages help. If an affiliate sent you, it also credits them.",
+        body: "Cookies let us count repeat visits and see which pages help. If an affiliate or one of our ads sent you, they also tell that affiliate program or ad platform that it worked.",
         decline: "Decline",
         label: "Cookies",
         privacy: "Privacy",

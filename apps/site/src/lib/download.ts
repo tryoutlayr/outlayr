@@ -8,8 +8,15 @@ const MAC = /\bMacintosh\b/u;
 
 export const GET_APP_ID = "get-app";
 
+export function storePlatform(userAgent: string): "android" | "ios" | null {
+    if (IOS.test(userAgent)) {
+        return "ios";
+    }
+    return ANDROID.test(userAgent) ? "android" : null;
+}
+
 export function opensStore(userAgent: string): boolean {
-    return IOS.test(userAgent) || ANDROID.test(userAgent);
+    return storePlatform(userAgent) !== null;
 }
 
 export function isIpadAsMac(userAgent: string, touchPoints: number): boolean {

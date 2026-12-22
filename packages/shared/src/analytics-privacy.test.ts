@@ -9,6 +9,9 @@ const snapshot: CaptureResult = { event: "$snapshot", properties: { $snapshot_da
 
 test("blocks queued recording chunks after consent withdrawal or navigation away from a public page", () => {
     expect(protectEvent(snapshot, "site", site, true)).toStrictEqual(snapshot);
+    expect(
+        protectEvent(snapshot, "site", new URL("/get?utm_source=meta&fbclid=abc", "https://tryoutlayr.com"), true)
+    ).toStrictEqual(snapshot);
     expect(protectEvent(snapshot, "site", site, false)).toBeNull();
     expect(protectEvent(snapshot, "app", new URL("https://app.tryoutlayr.com/"), true)).toBeNull();
     for (const path of ["/?checkout=private", "/es/r/private", "/join/code", "/tools/calculator", "/new-page"]) {

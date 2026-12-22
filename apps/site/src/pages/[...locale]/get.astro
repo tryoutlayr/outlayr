@@ -1,0 +1,30 @@
+---
+import { isSiteLocale, localePrefix } from "@outlayr/shared/i18n";
+
+import { GetPage } from "@/components/get/get";
+import Base from "@/layouts/base.astro";
+import { useCopy, useLocale } from "@/lib/copy";
+import { storePlatform } from "@/lib/download";
+import { pageMeta } from "@/lib/seo";
+
+export const prerender = false;
+
+const { locale } = useLocale();
+const prefix = isSiteLocale(Astro.params.locale) ? localePrefix(Astro.params.locale) : undefined;
+if (prefix !== Astro.params.locale) {
+    return new Response(null, { status: 404 });
+}
+const { meta } = useCopy("get");
+const platform = storePlatform(Astro.request.headers.get("user-agent") ?? "");
+const {search} = Astro.url;
+Astro.response.headers.set("cache-control", "no-store");
+Astro.response.headers.set("vary", "User-Agent");
+Astro.response.headers.set("x-robots-tag", "noindex");
+---
+
+<Base
+    chrome={false}
+    meta={[...pageMeta(meta.title, meta.description, { kind: "page", locale }), { content: "noindex", name: "robots" }]}
+>
+    <GetPage platform={platform} search={search} />
+</Base>

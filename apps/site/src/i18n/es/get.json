@@ -1,0 +1,10 @@
+{
+  "body": "Una frase y queda registrado. Sin formularios y sin anuncios.",
+  "card": "tarjeta",
+  "headline": "Gasté {{amount}} en {{merchant}} con mi {{card}}.",
+  "line": "Así se anota un gasto",
+  "meta": {
+    "description": "Así se anota un gasto en Outlayr, la app de gastos para iPhone y Android.",
+    "title": "Anota un gasto en una frase"
+  }
+}
