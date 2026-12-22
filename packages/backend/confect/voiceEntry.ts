@@ -44,6 +44,8 @@ const MAX_FUTURE_DAYS = 1;
 // Both calls run in sequence inside the client's 25s abort.
 const TRANSCRIBE_TIMEOUT_MS = 10_000;
 export const PARSE_TIMEOUT_MS = 10_000;
+// The apps wait 12 s for a draft, so a stalled preview has to leave room for the final words to be read again.
+export const PREVIEW_TIMEOUT_MS = 6000;
 export const CONTEXT_TURNS = 12;
 // The privacy backstop for a thread whose `endThread` never ran, measured from its last turn rather than its opening.
 export const THREAD_TTL_MS = 60 * 60 * 1000;

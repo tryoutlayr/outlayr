@@ -48,6 +48,7 @@ import {
     ModelOutput,
     ownsThread,
     PARSE_TIMEOUT_MS,
+    PREVIEW_TIMEOUT_MS,
     partialDraft,
     proposeDraft,
     rateLimiter,
@@ -115,17 +116,25 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
             }
         })
     );
-    const answered = yield* generateObject(model, ModelOutput, {
-        messages: turnMessages(previous, text, context),
-        onPartial(fields) {
-            const draft = partialDraft(fields, context, text, previous?.draft);
-            if (draft !== null) {
-                Queue.offerUnsafe(partials, draft);
-            }
-        },
-        system: VOICE_INSTRUCTIONS,
-        timeout: Duration.millis(PARSE_TIMEOUT_MS),
-    }).pipe(Effect.option);
+    const generate = (timeoutMs: number) =>
+        generateObject(model, ModelOutput, {
+            messages: turnMessages(previous, text, context),
+            onPartial(fields) {
+                const draft = partialDraft(fields, context, text, previous?.draft);
+                if (draft !== null) {
+                    Queue.offerUnsafe(partials, draft);
+                }
+            },
+            system: VOICE_INSTRUCTIONS,
+            timeout: Duration.millis(timeoutMs),
+        }).pipe(Effect.option);
+    let answered = yield* generate(mode === "preview" ? PREVIEW_TIMEOUT_MS : PARSE_TIMEOUT_MS);
+    if (mode === "preview" && Option.isNone(answered)) {
+        const failed = { attempt, preview: true, result: { failed: true as const }, turnId };
+        if ((yield* runMutation(refs.internal.voiceEntry.answerTurn, failed)).retry) {
+            answered = yield* generate(PARSE_TIMEOUT_MS);
+        }
+    }
     yield* Queue.offer(partials, null);
     yield* Fiber.join(writer);
     const result = Option.isNone(answered)
@@ -482,14 +491,18 @@ const beginTurnMutation = FunctionImpl.make(
 const answerTurn = FunctionImpl.make(
     spec,
     "answerTurn",
-    Effect.fn("VoiceEntry.answerTurn")(function* answerTurn({ attempt, result, turnId }) {
+    Effect.fn("VoiceEntry.answerTurn")(function* answerTurn({ attempt, preview, result, turnId }) {
         const { db } = yield* MutationCtx;
         const turn = yield* Effect.promise(() => db.get(turnId));
         if (turn?.attempt === attempt && !turn.proposed && !turn.failed) {
+            // The final words already took this preview over, so its failure is not theirs yet.
+            if (preview && "failed" in result && !turn.provisional) {
+                return { retry: true };
+            }
             const patch = "partial" in result ? result : { ...result, partial: undefined };
             yield* (yield* DatabaseWriter).table(voiceTurnsTable).patch(turnId, patch);
         }
-        return null;
+        return { retry: false };
     }, Effect.orDie)
 );
 

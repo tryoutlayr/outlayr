@@ -138,9 +138,7 @@ describe("createVoiceTake clip fallback", () => {
         expect(tracks).toHaveLength(1);
         expect(tracks[0]).toMatchObject({
             outcome: "drafted",
-            path: "clip",
-            stream_failure: "offline",
-            surface: "web",
+            connection_dropped: true,
         });
 
         fake.take.dispose();
@@ -234,8 +232,7 @@ describe("createVoiceTake telemetry", () => {
             outcome: "cancelled",
             reason: null,
             ended_by: null,
-            path: "stream",
-            surface: "web",
+            connection_dropped: false,
         });
         fake.take.dispose();
         expect(tracks).toHaveLength(1);

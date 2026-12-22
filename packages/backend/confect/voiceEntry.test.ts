@@ -730,14 +730,21 @@ describe("openStream + speakText credits", () => {
         expect(rows[0]?.partial).toBeUndefined();
     });
 
-    it("a reused in-flight attempt can still signal failure to the subscriber", async () => {
+    it.each([
+        {
+            again: answers(MODEL_ANSWER),
+            name: "drafts the final words",
+            row: { proposed: { draft: { amount: 12.5 } } },
+        },
+        { again: fails(), name: "reports a second failure", row: { failed: true, proposed: null } },
+    ])("a reused preview that fails is read once more and $name", async ({ again, row }) => {
         const started = gate();
         const blocked = gate();
         stubModel(async () => {
             started.release();
             await blocked.wait;
             return fails();
-        });
+        }, again);
         const { final, preview, turns } = await take();
         const pending = preview();
         await started.wait;
@@ -745,7 +752,7 @@ describe("openStream + speakText credits", () => {
         blocked.release();
         await pending;
         expect(committed).toMatchObject({ order: 0, status: "ok" });
-        await expect(turns()).resolves.toMatchObject([{ failed: true, proposed: null, provisional: false }]);
+        await expect(turns()).resolves.toMatchObject([{ ...row, provisional: false }]);
     });
 
     it("retries a failed preview on commit even if the words match", async () => {

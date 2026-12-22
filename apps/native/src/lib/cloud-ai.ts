@@ -240,7 +240,6 @@ export type OpenStreamOutcome =
           readonly session: StreamSession;
           readonly takeId: string | null;
           readonly threadId: string;
-          readonly providerFailed: boolean;
       }
     | { readonly ok: false; readonly reason: SpeakRefusal };
 
@@ -265,7 +264,7 @@ function speakOutcome({ order, status, transcript }: SpeakResult): SpeakOutcome 
 
 function openStreamOutcome({ session, status, takeId, threadId }: OpenStreamResult): OpenStreamOutcome {
     if (status === "providerError" && takeId && threadId) {
-        return { ok: true, providerFailed: true, session: { kind: "clip" }, takeId, threadId };
+        return { ok: true, session: { kind: "clip" }, takeId, threadId };
     }
     if (status !== "ok") {
         return { ok: false, reason: status };
@@ -273,7 +272,7 @@ function openStreamOutcome({ session, status, takeId, threadId }: OpenStreamResu
     if (!threadId || !session || (session.kind !== "clip" && !takeId)) {
         return INVALID_RESPONSE;
     }
-    return { ok: true, providerFailed: false, session, takeId: takeId ?? null, threadId };
+    return { ok: true, session, takeId: takeId ?? null, threadId };
 }
 
 export function voiceThreadTransport(): VoiceThreadTransport {

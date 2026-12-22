@@ -236,6 +236,7 @@ interface Take extends VoiceTakeMetrics {
 
 const newTake = (id: number, at: number): Take => ({
     clip: [],
+    connectionDropped: false,
     endedBy: null,
     ending: new AbortController(),
     finishAt: null,
@@ -247,15 +248,12 @@ const newTake = (id: number, at: number): Take => ({
     listeningAt: null,
     metricsEnded: false,
     mic: null,
-    path: "stream",
     previews: 0,
     queued: [],
     ready: Promise.resolve(),
     startedAt: at,
     stopped: false,
     stream: null,
-    streamFailure: null,
-    surface: "web",
     takeId: null,
     watch: null,
 });
@@ -268,10 +266,7 @@ const emptyTake = (id: number): Take => ({
     stopped: true,
 });
 
-type SessionOutcome =
-    | { kind: "failed"; reason: VoiceFailure }
-    | { kind: "clip"; failure: VoiceTakeMetrics["streamFailure"] }
-    | { kind: "stream"; token: string };
+type SessionOutcome = { kind: "failed"; reason: VoiceFailure } | { kind: "clip" } | { kind: "stream"; token: string };
 
 export interface VoiceTakeEnvironment {
     microphone?: typeof openMicrophone;
@@ -370,12 +365,11 @@ export function createVoiceTake(
         if (!live(mine)) {
             return;
         }
-        mine.streamFailure = error.reason;
         if (error.reason === "silent") {
             fail(mine, "silent");
             return;
         }
-        mine.path = "clip";
+        mine.connectionDropped = error.reason === "offline";
         mine.stream = null;
         mine.queued = null;
     };
@@ -436,12 +430,9 @@ export function createVoiceTake(
             const { takeId: nextTake, threadId: nextThread } = reply;
             threadId = nextThread;
             mine.takeId = nextTake;
-            return { kind: "clip", failure: "provider" };
+            return { kind: "clip" };
         }
         if (reply.status !== "ok") {
-            if (reply.status === "providerError") {
-                mine.streamFailure = "provider";
-            }
             return { kind: "failed", reason: FAILURE_FOR[reply.status] };
         }
         if (!reply.threadId || reply.session === null) {
@@ -452,7 +443,7 @@ export function createVoiceTake(
         mine.takeId = nextTake ?? null;
         // The browser only speaks Scribe's socket; any other provider still reads the clip.
         if (reply.session.kind !== "elevenlabs") {
-            return { kind: "clip", failure: null };
+            return { kind: "clip" };
         }
         if (!nextTake || reply.token === null) {
             return { kind: "failed", reason: "provider" };
@@ -469,8 +460,6 @@ export function createVoiceTake(
             return;
         }
         if (outcome.kind === "clip") {
-            mine.path = "clip";
-            mine.streamFailure = outcome.failure;
             mine.queued = null;
             return;
         }
@@ -658,7 +647,6 @@ export function createVoiceTake(
                     await sendRequest(mine, { kind: "text", text });
                     return;
                 }
-                mine.path = "clip";
                 const chunks = mine.clip;
                 if (chunks === null || !live(mine)) {
                     return;

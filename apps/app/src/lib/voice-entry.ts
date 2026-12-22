@@ -305,9 +305,7 @@ export interface VoiceTakeMetrics {
     lastSpeechAt: number | null;
     finishAt: number | null;
     endedBy: "tap" | "silence" | "limit" | null;
-    path: "stream" | "clip";
-    streamFailure: "offline" | "provider" | "silent" | "unauthenticated" | null;
-    surface: "web";
+    connectionDropped: boolean;
 }
 
 export type VoiceTakeResult = "cancelled" | "drafted" | VoiceFailure;
@@ -319,14 +317,12 @@ export function voiceTakeProperties(take: VoiceTakeMetrics, result: VoiceTakeRes
         outcome: reason === null || reason === "silent" || reason === "unclear" ? result : "failed",
         reason,
         ended_by: take.endedBy,
-        path: take.path,
-        stream_failure: take.streamFailure,
+        connection_dropped: take.connectionDropped,
         start_ms: take.listeningAt === null ? null : take.listeningAt - take.startedAt,
         first_words_ms: take.firstWordsAt === null ? null : take.firstWordsAt - take.startedAt,
         last_speech_to_draft_ms:
             draftedAt === null || take.lastSpeechAt === null ? null : draftedAt - take.lastSpeechAt,
         finish_to_draft_ms: draftedAt === null || take.finishAt === null ? null : draftedAt - take.finishAt,
-        surface: take.surface,
     };
 }
 
@@ -338,7 +334,7 @@ const SPEECH_FLOOR = 0.1;
 const SOUND_OVER_ROOM = 0.07;
 const SOUND_MS = 300;
 const ROOM_WINDOW_MS = 3000;
-export const TRAILING_SILENCE_MS = 2000;
+export const TRAILING_SILENCE_MS = 1200;
 export const NO_SPEECH_TIMEOUT_MS = 9000;
 export const MAX_RECORDING_MS = 45_000;
 

@@ -472,9 +472,7 @@ describe("voice take telemetry", () => {
         lastSpeechAt: 2400,
         finishAt: 3600,
         endedBy: "silence",
-        path: "clip",
-        streamFailure: "offline",
-        surface: "onboarding",
+        connectionDropped: true,
         lastPreview: "private speech",
         takeId: "private credit",
     } as const;
@@ -484,13 +482,11 @@ describe("voice take telemetry", () => {
             outcome: "drafted",
             reason: null,
             ended_by: "silence",
-            path: "clip",
-            stream_failure: "offline",
+            connection_dropped: true,
             start_ms: 100,
             first_words_ms: 350,
             last_speech_to_draft_ms: 1600,
             finish_to_draft_ms: 400,
-            surface: "onboarding",
         });
     });
 

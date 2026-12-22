@@ -78,7 +78,6 @@ interface UseVoiceEntryArgs<Context> {
     pool?: CapturePool;
     zone?: LedgerZone;
     request: Omit<SpeakRequest, "audio" | "takeId" | "threadId" | "today">;
-    surface: VoiceTakeMetrics["surface"];
     transport?: VoiceThreadTransport;
 }
 
@@ -163,7 +162,6 @@ interface VoicePorts<Context> {
     }>;
     pool: CapturePool | undefined;
     setTakeId: (id: string | null) => void;
-    surface: UseVoiceEntryArgs<Context>["surface"];
     setPhase: (phase: VoicePhase<Context>) => void;
     setSpoke: (spoke: boolean) => void;
     setThreadId: (threadId: string | null) => void;
@@ -253,21 +251,12 @@ const openTakeStream: <Context>(ports: VoicePorts<Context>, take: number) => Eff
             ports.setThreadId(settled.threadId);
             active.takeId = settled.takeId;
             ports.setTakeId(settled.takeId);
-            if (settled.session.kind === "clip") {
-                active.path = "clip";
-            }
-            if (settled.providerFailed) {
-                active.streamFailure = "provider";
-            }
             return settled.session;
         }
         if (settled.reason === "invalid" && id !== null) {
             // The server sweeps threads idle for an hour: reopen once on a fresh thread.
             dropThread(ports);
             return yield* openTakeStream(ports, take);
-        }
-        if (settled.reason === "providerError") {
-            ports.activeRef.current.streamFailure = "provider";
         }
         const reason = FAILURE_FOR[settled.reason];
         yield* trackCapturesWall(reason, ports.pool?.db);
@@ -453,10 +442,9 @@ function streamFailed<Context>(ports: VoicePorts<Context>, error: TranscriptStre
     if (!active) {
         return;
     }
-    active.streamFailure = error.reason;
-    if (error.reason !== "silent") {
-        active.path = "clip";
-    } else if (ports.watchRef.current) {
+    if (error.reason === "offline") {
+        active.connectionDropped = true;
+    } else if (error.reason === "silent" && ports.watchRef.current) {
         fail(ports, ports.takeRef.current, "silent");
         supersedeTake(ports);
     }
@@ -474,12 +462,10 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
         lastSpeechAt: null,
         finishAt: null,
         endedBy: null,
-        path: "stream",
-        streamFailure: null,
+        connectionDropped: false,
         previews: 0,
         lastPreview: null,
         takeId: null,
-        surface: ports.surface,
     };
     if (ports.pool?.full) {
         fail(ports, takeRef.current, "notEntitled");
@@ -554,7 +540,6 @@ export function useVoiceEntry<Context>({
     language,
     pool,
     request,
-    surface,
     zone = DEVICE_ZONE,
     transport,
 }: UseVoiceEntryArgs<Context>): UseVoiceEntryResult<Context> {
@@ -601,7 +586,6 @@ export function useVoiceEntry<Context>({
         latest,
         pool,
         setTakeId,
-        surface,
         setPhase,
         setSpoke,
         setThreadId,

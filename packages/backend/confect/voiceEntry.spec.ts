@@ -191,6 +191,7 @@ export default GroupSpec.make()
         FunctionSpec.internalMutation({
             args: () => ({
                 attempt: Schema.Number,
+                preview: Schema.optional(Schema.Boolean),
                 result: Schema.Union([
                     Schema.Struct({ partial: ProposedDraft }),
                     Schema.Struct({ proposed: ProposedDraft }),
@@ -199,7 +200,7 @@ export default GroupSpec.make()
                 turnId: Id("voiceTurns"),
             }),
             name: "answerTurn",
-            returns: () => Schema.Null,
+            returns: () => Schema.Struct({ retry: Schema.Boolean }),
         })
     )
     .addFunction(

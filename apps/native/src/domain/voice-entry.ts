@@ -5,7 +5,6 @@ import { zonedCalendar, DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import type { ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/cloud-ai";
-import type { TranscriptFailureReason } from "@/lib/transcript-stream";
 
 import { pendingCategoryFor } from "./category-presets";
 import type { PendingCategory } from "./category-presets";
@@ -385,9 +384,7 @@ export interface VoiceTakeMetrics {
     lastSpeechAt: number | null;
     finishAt: number | null;
     endedBy: EndedBy | null;
-    path: "stream" | "clip";
-    streamFailure: TranscriptFailureReason | null;
-    surface: "log" | "onboarding";
+    connectionDropped: boolean;
 }
 
 export function voiceTakeProperties(
@@ -401,14 +398,12 @@ export function voiceTakeProperties(
         outcome: reason === null || reason === "silent" || reason === "unclear" ? result : "failed",
         reason,
         ended_by: take.endedBy,
-        path: take.path,
-        stream_failure: take.streamFailure,
+        connection_dropped: take.connectionDropped,
         start_ms: take.listeningAt === null ? null : take.listeningAt - take.startedAt,
         first_words_ms: take.firstWordsAt === null ? null : take.firstWordsAt - take.startedAt,
         last_speech_to_draft_ms:
             draftedAt === null || take.lastSpeechAt === null ? null : draftedAt - take.lastSpeechAt,
         finish_to_draft_ms: draftedAt === null || take.finishAt === null ? null : draftedAt - take.finishAt,
-        surface: take.surface,
     };
 }
 

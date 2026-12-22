@@ -736,7 +736,6 @@ function useVoiceRecorder(db: Database, onboarding: boolean) {
         // A full pool already reports a failed phase. Onboarding has no ledger paywall route.
         pool: onboarding ? { ...pool, openPaywall: () => undefined } : pool,
         request,
-        surface: onboarding ? "onboarding" : "log",
         zone: context.zone,
     });
     const { phase } = recording;
