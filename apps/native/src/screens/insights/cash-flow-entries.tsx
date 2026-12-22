@@ -26,6 +26,7 @@ import { categoryBreakdownWithin } from "@/domain/insights";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
 import { useReadableGutter } from "@/navigation/screen-frame";
+import { useBarInset } from "@/navigation/tab-bar";
 
 import { InsightsWindow } from "./components/insights-window";
 import { periodOf } from "./periods";
@@ -36,6 +37,7 @@ export function CashFlowEntries() {
     const router = useRouter();
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
+    const barInset = useBarInset();
     const { language } = useLanguage();
     const { displayCurrency: currency, rates } = useValuation(db);
     const { showCents } = useDisplaySettings().state;
@@ -80,6 +82,7 @@ export function CashFlowEntries() {
                 className="bg-background"
                 contentContainerClassName="pb-8"
                 contentContainerStyle={{ paddingHorizontal }}
+                contentInset={barInset}
                 contentInsetAdjustmentBehavior="automatic"
                 keyExtractor={(item) => item.id}
                 ListHeaderComponent={

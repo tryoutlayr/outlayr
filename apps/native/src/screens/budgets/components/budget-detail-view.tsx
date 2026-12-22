@@ -31,6 +31,7 @@ import { coverageNote, coverageOf } from "@/domain/valuation-coverage";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
 import { useReadableGutter } from "@/navigation/screen-frame";
+import { useBarInset } from "@/navigation/tab-bar";
 import { MARK_CEILING } from "@/theme/empty-state-ink";
 import { useColors } from "@/theme/use-colors";
 
@@ -81,6 +82,7 @@ export function BudgetDetailView({
 }: BudgetDetailViewProps) {
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
+    const barInset = useBarInset();
     const db = useDatabase();
     const { displayCurrency, rates } = useValuation(db);
     const nowMs = useNow();
@@ -96,6 +98,7 @@ export function BudgetDetailView({
                 // The editor's name field lives in the list header; without this the keyboard covers it.
                 automaticallyAdjustKeyboardInsets
                 className="bg-background flex-1"
+                contentInset={barInset}
                 contentInsetAdjustmentBehavior="automatic"
                 // `keyboardShouldPersistTaps` stays default so a tap outside blurs the field, which commits the name.
                 keyboardDismissMode="on-drag"

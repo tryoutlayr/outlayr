@@ -24,12 +24,18 @@ function tabName(route: string) {
     }
 }
 
+export function trackTabPress(route: string) {
+    const tab = tabName(route);
+    if (tab) {
+        posthog?.capture("tab_tapped", { tab });
+    }
+}
+
 export function tabListeners({ route }: { route: { name: string } }) {
     return {
         tabPress: ({ data }: { data: { isPrevented: boolean } }) => {
-            const tab = tabName(route.name);
-            if (tab && !data.isPrevented) {
-                posthog?.capture("tab_tapped", { tab });
+            if (!data.isPrevented) {
+                trackTabPress(route.name);
             }
         },
     };

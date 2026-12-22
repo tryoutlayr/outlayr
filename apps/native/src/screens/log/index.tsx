@@ -1,4 +1,5 @@
 import { SectionList } from "@legendapp/list/section-list";
+import type { SectionListRef } from "@legendapp/list/section-list";
 import { countBucket } from "@outlayr/money/count-bucket";
 import { isUsdValued } from "@outlayr/money/currency";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
@@ -6,9 +7,10 @@ import type { RateTable } from "@outlayr/money/valuation";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import { useRef, useState } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import { ScrollView, View } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 
 import type { ActionMenuItem } from "@/components/action-menu";
 import { useRecordAiConsent } from "@/components/ai-consent";
@@ -78,6 +80,7 @@ import { isPad } from "@/lib/is-pad";
 import { posthog } from "@/lib/posthog";
 import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
 import { useScreenSize, useTablet, useWideScreen } from "@/navigation/screen-frame";
+import { useTabScroll } from "@/navigation/tab-bar";
 import { selectedOrFirst } from "@/navigation/wide-split";
 import { markReviewedCommand } from "@/state/review-commands";
 import { setNumberSettingCommand } from "@/state/settings-commands";
@@ -251,15 +254,19 @@ function listScope(filter: LogMenuFilter, narrowed: NarrowedMeasure | null) {
 function LogEmptyScreen({
     amountsHidden,
     paneChip,
+    scrollRef,
     separator,
     summary,
+    tabScroll,
     wide,
 }: {
     amountsHidden: boolean;
     /** The profile chip is in the summary pane, so the native title must stay empty. */
     paneChip: boolean;
+    scrollRef: RefObject<ScrollViewInstance | null>;
     separator: string;
     summary: ReactNode;
+    tabScroll: ReturnType<typeof useTabScroll>;
     wide: boolean;
 }) {
     if (wide) {
@@ -281,6 +288,8 @@ function LogEmptyScreen({
     return (
         <AmountsHiddenContext value={amountsHidden}>
             <ScrollView
+                {...tabScroll}
+                ref={scrollRef}
                 className="bg-background"
                 contentContainerStyle={FAB_SCROLL_CONTENT}
                 contentInsetAdjustmentBehavior="automatic"
@@ -411,6 +420,11 @@ export function Log() {
     const markReviewed = useAtomCommand(markReviewedCommand);
     const { access, waiting } = useAutologUsage(db);
     const router = useRouter();
+    const listRef = useRef<SectionListRef>(null);
+    const emptyRef = useRef<ScrollViewInstance>(null);
+    const tabScroll = useTabScroll("(transactions)", (y) =>
+        (emptyRef.current ?? listRef.current?.getNativeScrollRef())?.scrollTo({ animated: true, y })
+    );
     const { padWide, paneChip, threeColumn, wide } = useLogLayout();
     const { separator } = useColors();
     const t = useTranslation();
@@ -773,6 +787,8 @@ export function Log() {
 
     const list = (listHeader: ReactElement, bottomPadding: number) => (
         <SectionList
+            {...tabScroll}
+            ref={listRef}
             className="bg-background"
             contentInsetAdjustmentBehavior="automatic"
             sections={filter === "upcoming" ? [] : listSections}
@@ -834,8 +850,10 @@ export function Log() {
             <LogEmptyScreen
                 amountsHidden={amountsHidden}
                 paneChip={paneChip}
+                scrollRef={emptyRef}
                 separator={separator}
                 summary={emptySummary}
+                tabScroll={tabScroll}
                 wide={wide}
             />
         );

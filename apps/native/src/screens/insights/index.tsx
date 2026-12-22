@@ -23,6 +23,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 import { useWideScreen } from "@/navigation/screen-frame";
+import { useTabScroll } from "@/navigation/tab-bar";
 import { SILENT } from "@/state/atom-command";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -206,6 +207,7 @@ export function Insights() {
     const { calendar } = result;
     const answered = useInsightsAnswers(db, nowMs, period, offset, calendar);
     const { onScroll, reveal, scrollRef } = useTourScrollReveal();
+    const tabScroll = useTabScroll("insights", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     const everything = useTourTarget("insights.everything", 22, reveal);
     // The sample sheet renders without `EverythingElse`, so the spotlight waits for a real ledger.
     useTourAutoStart("insights", result.hasHistory);
@@ -392,7 +394,11 @@ export function Insights() {
                 className="bg-background"
                 contentContainerClassName={wide ? "px-6 pb-6" : "pb-6"}
                 contentInsetAdjustmentBehavior="automatic"
-                onScroll={onScroll}
+                {...tabScroll}
+                onScroll={(event) => {
+                    onScroll(event);
+                    tabScroll.onScroll?.(event);
+                }}
                 ref={scrollRef}
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}

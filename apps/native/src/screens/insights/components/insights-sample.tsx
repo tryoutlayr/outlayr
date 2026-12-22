@@ -11,6 +11,7 @@ import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useReadableGutter } from "@/navigation/screen-frame";
+import { useBarInset } from "@/navigation/tab-bar";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
@@ -112,6 +113,7 @@ interface InsightsSampleProps {
 /** Invented money: keeps its `Sample` marker in content, takes no touches, and is hidden from assistive tech. */
 export function InsightsSample({ onAddTransaction, title }: InsightsSampleProps) {
     const gutter = useReadableGutter(20);
+    const barInset = useBarInset();
     const colors = useColors();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -123,6 +125,7 @@ export function InsightsSample({ onAddTransaction, title }: InsightsSampleProps)
             {/* A ScrollView that does not scroll: it exists for the large-title inset. */}
             <ScrollView
                 className="bg-background"
+                contentInset={barInset}
                 contentInsetAdjustmentBehavior="automatic"
                 pointerEvents="none"
                 scrollEnabled={false}

@@ -4,9 +4,10 @@ import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { BUDGET_TYPE, periodsBackTo, shiftWindow, startOfPeriod } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { Stack, useRouter } from "expo-router";
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import Animated, { Easing, FadeOut, LinearTransition } from "react-native-reanimated";
 
 import type { ActionMenuItem } from "@/components/action-menu";
@@ -36,6 +37,7 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { budgetMenuItems } from "@/lib/budget-actions";
 import { ListDetail, useListSelection } from "@/navigation/list-detail";
+import { useTabScroll } from "@/navigation/tab-bar";
 import { selectedOrRenamed, useWideSplit } from "@/navigation/wide-split";
 import { BudgetBurndownHero } from "@/screens/budgets/components/budget-burndown-hero";
 import { BudgetCard, NewBudgetCell } from "@/screens/budgets/components/budget-card";
@@ -100,6 +102,8 @@ export function BalancesCategories({
     const t = useTranslation();
     const colors = useColors();
     const wide = useWideSplit();
+    const scrollRef = useRef<ScrollViewInstance>(null);
+    const tabScroll = useTabScroll("balances", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const largeText = useAccessibilityTextSize();
@@ -123,6 +127,8 @@ export function BalancesCategories({
                     className="bg-background"
                     contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20 }}
                     contentInsetAdjustmentBehavior="automatic"
+                    ref={scrollRef}
+                    {...tabScroll}
                 >
                     <BalancesViewToggle {...toggle} />
                     <BudgetEmptyState onAddTransaction={() => router.push("/transactions/create")} />
@@ -232,6 +238,8 @@ export function BalancesCategories({
                     paddingHorizontal: 20,
                 }}
                 contentInsetAdjustmentBehavior="automatic"
+                ref={scrollRef}
+                {...tabScroll}
                 style={{ flex: 1 }}
             >
                 <BalancesViewToggle {...toggle} />

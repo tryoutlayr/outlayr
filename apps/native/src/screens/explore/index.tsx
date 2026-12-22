@@ -3,8 +3,8 @@ import Search01Icon from "@hugeicons-pro/core-stroke-rounded/Search01Icon";
 import Settings01Icon from "@hugeicons-pro/core-stroke-rounded/Settings01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Stack, useRouter } from "expo-router";
-import { useState } from "react";
-import type { ViewStyle, StyleProp } from "react-native";
+import { useRef, useState } from "react";
+import type { ScrollViewInstance, StyleProp, ViewStyle } from "react-native";
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,6 +15,7 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { trackExploreItem } from "@/navigation/analytics";
 import { useReadableGutter, useScreenSize } from "@/navigation/screen-frame";
+import { useTabScroll } from "@/navigation/tab-bar";
 import { matchingSettings } from "@/screens/settings/search-index";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
@@ -288,6 +289,8 @@ export function Explore() {
     const android = Platform.OS === "android";
     const gutter = useReadableGutter(android ? 16 : 17);
     const columns = useColumns(gutter);
+    const scrollRef = useRef<ScrollViewInstance>(null);
+    const tabScroll = useTabScroll("(explore)", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     const [query, setQuery] = useState("");
     const sections = useExploreSections(query);
     const featured = query.trim() === "";
@@ -310,6 +313,8 @@ export function Explore() {
             contentInsetAdjustmentBehavior="automatic"
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
+            ref={scrollRef}
+            {...tabScroll}
         >
             <ExploreHeader android={android} stacked={columns === 1} onChangeText={setQuery} query={query} />
             {sections.length === 0 && results.length === 0 ? (

@@ -57,6 +57,7 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useReadableGutter } from "@/navigation/screen-frame";
+import { useBarInset } from "@/navigation/tab-bar";
 import { SILENT } from "@/state/atom-command";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -238,6 +239,7 @@ export function InsightsBreakdown() {
     );
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
+    const barInset = useBarInset();
     const router = useRouter();
     const currency = useGlobalCurrency(db);
     const { showCents } = useDisplaySettings().state;
@@ -386,6 +388,7 @@ export function InsightsBreakdown() {
                 className="bg-background"
                 contentContainerClassName="pb-6"
                 contentContainerStyle={{ paddingHorizontal }}
+                contentInset={barInset}
                 contentInsetAdjustmentBehavior="automatic"
                 showsVerticalScrollIndicator={false}
             >

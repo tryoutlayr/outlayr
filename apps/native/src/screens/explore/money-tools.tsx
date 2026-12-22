@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 
 import { groupedList } from "@/components/native/styles";
+import { TabListClearance } from "@/navigation/tab-list";
 import { DebtSections } from "@/screens/accounts/debt-sections";
 import { GoalsSection } from "@/screens/accounts/goals-section";
 import { InstallmentSection } from "@/screens/accounts/installment-list";
@@ -18,7 +19,10 @@ function ToolList({ children }: { children: ReactNode }) {
     return (
         <Host style={{ flex: 1 }} useViewportSizeMeasurement>
             {/* oxlint-disable-next-line outlayr/swiftui-list-grounds -- every Section below is shared and applies groupedRows itself */}
-            <List modifiers={groupedList(colors)}>{children}</List>
+            <List modifiers={groupedList(colors)}>
+                {children}
+                <TabListClearance />
+            </List>
         </Host>
     );
 }

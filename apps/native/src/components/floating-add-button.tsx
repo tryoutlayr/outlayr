@@ -4,12 +4,14 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Fab } from "panelui-native/components/fab";
 import { useGlassMaterial } from "panelui-native/primitives/glass";
 import { View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScopedVariables } from "uniwind";
 
 import type { AddMenuRow } from "@/components/use-log-add-menu";
 import { useLogAddMenu } from "@/components/use-log-add-menu";
 import { useTranslation } from "@/i18n/context";
+import { BAR_COMPACT, BAR_EDGE, BAR_GAP, BAR_HEIGHT, barCollapse, useGlassTabBar } from "@/navigation/tab-bar";
 import { useColors } from "@/theme/use-colors";
 import { TourTarget } from "@/tour/tour-target";
 
@@ -31,30 +33,39 @@ function MenuRow({ row }: { row: AddMenuRow }) {
     );
 }
 
+/** How far the button drops to line up with the collapsed bar. */
+const DOCKED_LIFT = BAR_HEIGHT + BAR_GAP;
+
 export function FloatingAddButton() {
+    const docked = useGlassTabBar();
+    const insets = useSafeAreaInsets();
+    return docked ? (
+        <AddButton bottom={BAR_EDGE + DOCKED_LIFT} drops size={BAR_COMPACT} />
+    ) : (
+        <AddButton bottom={insets.bottom + BOTTOM_INSET} size={TRIGGER_SIZE} />
+    );
+}
+
+function AddButton({ bottom, drops = false, size }: { bottom: number; drops?: boolean; size: number }) {
     const { tint, accentForeground } = useColors();
     const glassDrawn = useGlassMaterial();
     const t = useTranslation();
-    const insets = useSafeAreaInsets();
     const { more, rows } = useLogAddMenu();
+    const drop = useAnimatedStyle(() => ({
+        transform: [{ translateY: drops ? barCollapse.get() * DOCKED_LIFT : 0 }],
+    }));
 
     return (
-        <>
-            <Host
-                ignoreSafeArea="keyboard"
-                style={{
-                    bottom: insets.bottom + BOTTOM_INSET,
-                    height: TRIGGER_SIZE,
-                    position: "absolute",
-                    right: EDGE_INSET,
-                    width: TRIGGER_SIZE,
-                }}
-            >
+        <Animated.View
+            pointerEvents="box-none"
+            style={[{ bottom, height: size, position: "absolute", right: EDGE_INSET, width: size }, drop]}
+        >
+            <Host ignoreSafeArea="keyboard" style={{ height: size, width: size }}>
                 <Menu
                     label={
                         <RNHostView matchContents>
                             {/* The menu owns the tap: a pressable in front of it would take the touch. */}
-                            <View pointerEvents="none" style={{ height: TRIGGER_SIZE, width: TRIGGER_SIZE }}>
+                            <View pointerEvents="none" style={{ height: size, width: size }}>
                                 <ScopedVariables variables={{ "--color-primary": tint }}>
                                     <Fab
                                         accessibilityLabel={t("log.add.menu")}
@@ -67,7 +78,7 @@ export function FloatingAddButton() {
                                                 strokeWidth={2.2}
                                             />
                                         }
-                                        size="lg"
+                                        size={drops ? "md" : "lg"}
                                     />
                                 </ScopedVariables>
                             </View>
@@ -92,17 +103,7 @@ export function FloatingAddButton() {
                     </Menu>
                 </Menu>
             </Host>
-            <TourTarget
-                id="log.add"
-                radius={TRIGGER_SIZE / 2}
-                style={{
-                    bottom: insets.bottom + BOTTOM_INSET,
-                    height: TRIGGER_SIZE,
-                    position: "absolute",
-                    right: EDGE_INSET,
-                    width: TRIGGER_SIZE,
-                }}
-            />
-        </>
+            <TourTarget id="log.add" radius={size / 2} style={{ height: size, position: "absolute", width: size }} />
+        </Animated.View>
     );
 }

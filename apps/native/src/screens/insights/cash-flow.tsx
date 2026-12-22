@@ -21,6 +21,7 @@ import { categoryBreakdownWithin } from "@/domain/insights";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useReadableGutter } from "@/navigation/screen-frame";
+import { useBarInset } from "@/navigation/tab-bar";
 import { useColors } from "@/theme/use-colors";
 
 import { InsightsWindow } from "./components/insights-window";
@@ -39,6 +40,7 @@ export function CashFlow() {
     const router = useRouter();
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
+    const barInset = useBarInset();
     const { language } = useLanguage();
     const colors = useColors();
     const hidden = use(AmountsHiddenContext);
@@ -105,6 +107,7 @@ export function CashFlow() {
                 className="bg-background"
                 contentContainerClassName="pb-8"
                 contentContainerStyle={{ paddingHorizontal }}
+                contentInset={barInset}
                 contentInsetAdjustmentBehavior="automatic"
                 showsVerticalScrollIndicator={false}
             >

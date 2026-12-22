@@ -6,6 +6,8 @@ import { useState } from "react";
 import { createTabPause, TabPauseContext } from "@/data/tab-pause";
 import { useLayoutMirror } from "@/lib/lifecycle";
 
+import { InTabContext } from "./tab-bar";
+
 /**
  * Every tab stays mounted and NativeTabs freezes none, so background live reads would re-render on every write.
  * Selection comes from the tab navigator, not `useIsFocused`, which also turns false under a modal.
@@ -20,5 +22,9 @@ export function TabPauseProvider({ children }: { children: ReactNode }) {
         pause.setSelected(selected);
     });
 
-    return <TabPauseContext.Provider value={pause}>{children}</TabPauseContext.Provider>;
+    return (
+        <TabPauseContext.Provider value={pause}>
+            <InTabContext value>{children}</InTabContext>
+        </TabPauseContext.Provider>
+    );
 }

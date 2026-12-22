@@ -310,6 +310,12 @@ export const features = {
             { see: "Log" },
         ],
     },
+    "tab-bar": {
+        link: "/explore",
+        proves: "The tab bar opens another tab.",
+        says: ["the bottom bar", "the tab bar", "switch tabs"],
+        steps: [{ see: "Manage money" }, { press: 'label="Balances"' }, { see: "Categories" }],
+    },
     "log-list": {
         link: "/",
         proves: "The Log tab opens on the ledger and renders its own title.",

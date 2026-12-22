@@ -27,6 +27,7 @@ import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { ScreenChrome, useInDetailPane } from "@/navigation/list-detail";
 import { useReadableGutter } from "@/navigation/screen-frame";
+import { useBarInset } from "@/navigation/tab-bar";
 import { BudgetPeriodStepper } from "@/screens/budgets/components/budget-period-stepper";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
@@ -46,6 +47,7 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
     const router = useRouter();
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
+    const barInset = useBarInset();
     const inDetailPane = useInDetailPane();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
@@ -97,6 +99,7 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
                 className="bg-background"
                 contentContainerClassName="pt-2 pb-safe-offset-10"
                 contentContainerStyle={{ paddingHorizontal }}
+                contentInset={barInset}
                 contentInsetAdjustmentBehavior="automatic"
             >
                 {/* In a pane the list beside it steps the month, and this detail follows. */}

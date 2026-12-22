@@ -30,6 +30,7 @@ import { useTimers } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { useReadableGutter } from "@/navigation/screen-frame";
+import { useBarInset } from "@/navigation/tab-bar";
 import { SILENT } from "@/state/atom-command";
 import { setPlanMonthsCommand } from "@/state/planning-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -89,6 +90,7 @@ function MonthPlanView({
 }) {
     const t = useTranslation();
     const paddingHorizontal = useReadableGutter(20);
+    const barInset = useBarInset();
     const { language } = useLanguage();
     const haptics = useHaptics();
     const timers = useTimers();
@@ -318,6 +320,7 @@ function MonthPlanView({
             <ScrollView
                 className="bg-background"
                 contentContainerStyle={{ paddingBottom: 48, paddingHorizontal }}
+                contentInset={barInset}
                 contentInsetAdjustmentBehavior="automatic"
                 style={{ flex: 1 }}
             >

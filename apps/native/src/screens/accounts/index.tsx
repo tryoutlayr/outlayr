@@ -51,6 +51,8 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { hitArea, outline } from "@/lib/swift-ui-geometry";
 import { ListDetail, useListSelection } from "@/navigation/list-detail";
+import { useBarInset } from "@/navigation/tab-bar";
+import { TabListClearance, useTabListScroll } from "@/navigation/tab-list";
 import { selectedOrFirst, useWideSplit } from "@/navigation/wide-split";
 import { BalancesViewPicker, BalancesViewToggle } from "@/screens/balances/view-toggle";
 import type { BalancesViewToggleProps } from "@/screens/balances/view-toggle";
@@ -108,6 +110,8 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
     const wide = useWideSplit();
+    const barInset = useBarInset();
+    const tabListScroll = useTabListScroll();
     const {
         archivedCount,
         assets,
@@ -145,6 +149,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                 <ScrollView
                     className="bg-background"
                     contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20 }}
+                    contentInset={barInset}
                     contentInsetAdjustmentBehavior="automatic"
                 >
                     <BalancesViewToggle {...toggle} />
@@ -152,7 +157,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                 </ScrollView>
             ) : (
                 <Host style={{ flex: 1 }} useViewportSizeMeasurement>
-                    <List modifiers={groupedList(colors)}>
+                    <List modifiers={[...groupedList(colors), ...tabListScroll]}>
                         <Section modifiers={[listRowBackground(colors.groupedBackground), TOGGLE_MARGIN]}>
                             <HStack modifiers={TOGGLE_ROW}>
                                 <BalancesViewPicker {...toggle} />
@@ -240,6 +245,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                                 </HStack>
                             </Section>
                         ) : null}
+                        <TabListClearance />
                     </List>
                 </Host>
             )}

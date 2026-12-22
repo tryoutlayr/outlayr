@@ -4,6 +4,7 @@ import type { NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from
 
 import { Text } from "@/components/text";
 import { useReadableGutter } from "@/navigation/screen-frame";
+import { useBarInset } from "@/navigation/tab-bar";
 
 interface SettingsScreenProps {
     children: ReactNode;
@@ -21,11 +22,13 @@ export function SettingsScreen({
     scrollRef,
 }: SettingsScreenProps) {
     const paddingHorizontal = useReadableGutter(20);
+    const barInset = useBarInset();
     return (
         <ScrollView
             className="bg-background flex-1"
             contentContainerClassName="pb-safe-offset-10"
             contentContainerStyle={{ paddingHorizontal }}
+            contentInset={barInset}
             contentInsetAdjustmentBehavior="automatic"
             keyboardShouldPersistTaps={keyboardShouldPersistTaps}
             onScroll={onScroll}
