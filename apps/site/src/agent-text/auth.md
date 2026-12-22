@@ -38,7 +38,7 @@ Request the scopes the assistant needs. The consent screen shows each requested 
 - `ledger:read` reads the account email and the synced ledger, including categories and budget status.
 - `ledger:write` adds expenses and income.
 - `ledger:manage` creates and updates categories, budgets, goals, and merchant rules.
-- `ledger:edit` changes or deletes entries, adds transfers, and creates, renames or archives accounts.
+- `ledger:edit` changes or deletes entries, adds transfers, links payments to installments, and creates, renames or archives accounts.
 - `ledger:goals:read` reads savings goals and debt payoff plans.
 
 With no `scope`, the request asks for all five. Budget writes also require `ledger:read`. Goal writes require both read scopes. A connection keeps the scopes it was approved with, including across refreshes. To add a scope, sign in again and approve the new request.
@@ -70,6 +70,8 @@ Send `Authorization: Bearer <access_token>` with every request to `{origin}/mcp`
 - `card_statement`: a card's last closed statement by account ID: its period, due date, amount and what is left to pay. Outlayr works it out from the ledger, so it is not bank-confirmed, and purchases made since the close wait for the next one.
 - `create_account` and `update_account`: create asset or liability accounts with an opening balance, rename them, or archive and restore them.
 - `log_transfer`: move money between two accounts, in one currency or across currencies with an explicit arriving amount.
+- `list_installments`: purchases with installments left to pay, what each installment still owes, and the payments that can be linked to them.
+- `link_installment_payment`: counts a payment already in the ledger toward one or more installments, without a new payment or a balance change. Needs `ledger:read` and `ledger:edit`.
 - `budget_status`: the overall and category budgets for the current period, with IDs, versions, spending and amounts remaining.
 - `list_categories`: categories with stable IDs, kind, parents and versions.
 - `create_category` and `update_category`: create, rename or move categories. Set a color with `color` (#RRGGBB), or choose an `icon` or `emoji`. Pass null to clear an artwork field.

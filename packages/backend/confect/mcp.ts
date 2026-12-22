@@ -50,6 +50,9 @@ import {
     CreatedAccount,
     Goals,
     Goal,
+    Installments,
+    LinkedInstallmentPayment,
+    LinkInstallmentPaymentInput,
     ListCategoriesInput,
     ListGoalsInput,
     LoggedTransfer,
@@ -101,11 +104,11 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
         "Read the signed-in user's Outlayr ledger, and, with permission, log, change or delete entries or manage categories, budgets, goals, and merchant rules. Amounts are in each entry's own currency unless a tool says main currency. Everything reflects what the user's devices last synced. Tools that read or take dates start their result with today's date and the ledger's time zone; every date is a day in that zone. Reading is free. Every tool that changes the ledger needs Outlayr Pro, a paid plan, except remove_merchant_rule; when a tool says the account is on the free plan, tell the user they need Pro and where to upgrade instead of retrying.",
     name: SERVER.name,
     scopes: {
-        [READ]: "See your email address and read your accounts, balances, categories, budgets and entries",
+        [READ]: "See your email address and read your accounts, balances, categories, budgets, installments and entries",
         [MANAGE]: "Create and change categories, budgets and goals, and manage merchant rules",
         [GOALS]: "Read your savings goals and debt payoff plans",
         [WRITE]: "Add expenses and income for you",
-        [EDIT]: "Change or delete your entries, add transfers, and create, rename or archive accounts",
+        [EDIT]: "Change or delete your entries, add transfers, link payments to installments, and create, rename or archive accounts",
     },
     title: "Outlayr ledger",
     tools: withAnalytics(
@@ -421,6 +424,37 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         handler: (ctx, args, user) =>
                             ctx.runMutation(internal.mcpManagement.logTransfer, { ...args, user }),
                         returns: SchemaToValidator.compileSchema(LoggedTransfer),
+                        scope: EDIT,
+                    })
+                ),
+                list_installments: statesLedgerDay(
+                    tool({
+                        annotations: { readOnlyHint: true },
+                        description:
+                            "The user's purchases paid in installments that still have something left to pay, and the payments that can be linked to them. Each plan lists its installments in the order payments cover them, with `amount` (fees included), `paid`, `remaining` and `status`; `upfront` marks a down payment. `payments` are transfers already made to a plan's account that no plan has fully claimed, newest first: `available` is what is left to link, and `planIds` are the plans that can take it. Amounts are in the account's own currency. Link one with link_installment_payment.",
+                        handler: (ctx, _args, user) => ctx.runQuery(internal.mcpManagement.listInstallments, { user }),
+                        returns: SchemaToValidator.compileSchema(Installments),
+                        scope: READ,
+                    })
+                ),
+                link_installment_payment: statesLedgerDay(
+                    tool({
+                        annotations: { destructiveHint: false, idempotentHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(LinkInstallmentPaymentInput)).fields,
+                        description: [
+                            "Counts a payment the user already recorded toward one or more installments, such as a card payment that covered them. It creates no payment and changes no balance. Never log a second transfer for this. Confirm with the user first; a link cannot be removed from here. Requires ledger:read.",
+                            "`paymentId` and each `installmentId` come from list_installments.",
+                            "`amount` is what to count toward that installment in the account's currency, default all it has remaining.",
+                            "Payments cover the oldest unpaid installment of a plan first, so name them in that order without skipping one; only the last can be partly covered. One call can span plans on the same account.",
+                            "Everything asked for must fit in the payment's `available` amount, or nothing is linked.",
+                            "Reuse idempotencyKey on retry so it is not linked twice; a key stays matched to its request for 30 days.",
+                            "Returns the amount linked per plan, what the payment has left, and those plans as they now stand.",
+                        ].join(" "),
+                        handler: (ctx, args, user) => {
+                            requireScopes(user, READ);
+                            return ctx.runMutation(internal.mcpManagement.linkInstallmentPayment, { ...args, user });
+                        },
+                        returns: SchemaToValidator.compileSchema(LinkedInstallmentPayment),
                         scope: EDIT,
                     })
                 ),

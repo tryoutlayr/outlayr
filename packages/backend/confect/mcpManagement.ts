@@ -125,6 +125,61 @@ export const LoggedTransfer = Schema.Struct({
     version: Version,
 });
 
+const InstallmentPlan = Schema.Struct({
+    account: Name,
+    accountId: Id,
+    currency: Schema.String,
+    id: Id,
+    installments: Schema.mutable(
+        Schema.Array(
+            Schema.Struct({
+                amount: Schema.Number,
+                dueDate: Schema.String,
+                id: Id,
+                overdue: Schema.Boolean,
+                paid: Schema.Number,
+                remaining: Schema.Number,
+                status: Schema.Literals(["paid", "partial", "unpaid"]),
+                upfront: Schema.Boolean,
+            })
+        )
+    ),
+    name: Name,
+    paid: Schema.Number,
+    purchaseDate: Schema.NullOr(Schema.String),
+    remaining: Schema.Number,
+    total: Schema.Number,
+});
+const InstallmentPlans = Schema.mutable(Schema.Array(InstallmentPlan));
+export const Installments = Schema.Struct({
+    payments: Schema.mutable(
+        Schema.Array(
+            Schema.Struct({
+                amount: Schema.Number,
+                available: Schema.Number,
+                currency: Schema.String,
+                date: Schema.String,
+                from: Schema.NullOr(Name),
+                id: Id,
+                note: Schema.String,
+                planIds: Schema.mutable(Schema.Array(Id)),
+            })
+        )
+    ),
+    plans: InstallmentPlans,
+});
+export const LinkInstallmentPaymentInput = {
+    idempotencyKey: Schema.String,
+    installments: Schema.Array(Schema.Struct({ amount: Schema.optional(Schema.Number), installmentId: Id })),
+    paymentId: Id,
+};
+export const LinkedInstallmentPayment = Schema.Struct({
+    available: Schema.Number,
+    linked: Schema.mutable(Schema.Array(Schema.Struct({ amount: Schema.Number, planId: Id }))),
+    paymentId: Id,
+    plans: InstallmentPlans,
+});
+
 const GoalKind = Schema.Literals(["savings", "payoff"]);
 export const CreateGoalInput = {
     accountId: Id,

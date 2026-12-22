@@ -1315,7 +1315,14 @@ describe("the MCP server", () => {
         const names = (listed.body.result as { tools?: { name: string }[] } | undefined)?.tools?.map(
             (tool) => tool.name
         );
-        for (const name of ["create_account", "delete_entry", "log_transfer", "update_account", "update_entry"]) {
+        for (const name of [
+            "create_account",
+            "delete_entry",
+            "link_installment_payment",
+            "log_transfer",
+            "update_account",
+            "update_entry",
+        ]) {
             expect(names).not.toContain(name);
         }
         const refused = await Promise.all([

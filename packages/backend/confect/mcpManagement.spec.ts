@@ -13,6 +13,9 @@ import {
     CreatedAccount,
     Goals,
     Goal,
+    Installments,
+    LinkedInstallmentPayment,
+    LinkInstallmentPaymentInput,
     ListCategoriesInput,
     ListGoalsInput,
     LoggedTransfer,
@@ -88,6 +91,20 @@ export default GroupSpec.make()
             name: "updateBudget",
             args: () => ({ ...UpdateBudgetInput, user: McpUser }),
             returns: () => SavedBudget,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            name: "listInstallments",
+            args: () => ({ user: McpUser }),
+            returns: () => Installments,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "linkInstallmentPayment",
+            args: () => ({ ...LinkInstallmentPaymentInput, user: McpUser }),
+            returns: () => LinkedInstallmentPayment,
         })
     )
     .addFunction(
