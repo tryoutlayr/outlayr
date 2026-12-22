@@ -67,6 +67,7 @@ Send `Authorization: Bearer <access_token>` with every request to `{origin}/mcp`
 - `spending_trend`: spending and income for each of the last months, oldest first, in their main currency.
 - `net_worth_history`: net worth at the end of each of the last months, and today for the current one, with what they owned and owed.
 - `account_balances`: each account's balance in its own currency and in their main currency, with the version `update_account` takes.
+- `card_statement`: a card's last closed statement by account ID: its period, due date, amount and what is left to pay. Outlayr works it out from the ledger, so it is not bank-confirmed, and purchases made since the close wait for the next one.
 - `create_account` and `update_account`: create asset or liability accounts with an opening balance, rename them, or archive and restore them.
 - `log_transfer`: move money between two accounts, in one currency or across currencies with an explicit arriving amount.
 - `budget_status`: the overall and category budgets for the current period, with IDs, versions, spending and amounts remaining.

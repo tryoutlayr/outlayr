@@ -19,6 +19,7 @@ export default {
 ["recentTransactions"]: RegisteredConvexFunction.register({ ...definitions["recentTransactions"], handler: forward(definitions["recentTransactions"].handler) }),
 ["spendingSummary"]: RegisteredConvexFunction.register({ ...definitions["spendingSummary"], handler: forward(definitions["spendingSummary"].handler) }),
 ["accountBalances"]: RegisteredConvexFunction.register({ ...definitions["accountBalances"], handler: forward(definitions["accountBalances"].handler) }),
+["cardStatement"]: RegisteredConvexFunction.register({ ...definitions["cardStatement"], handler: forward(definitions["cardStatement"].handler) }),
 ["budgetStatus"]: RegisteredConvexFunction.register({ ...definitions["budgetStatus"], handler: forward(definitions["budgetStatus"].handler) }),
 ["upcomingCharges"]: RegisteredConvexFunction.register({ ...definitions["upcomingCharges"], handler: forward(definitions["upcomingCharges"].handler) }),
 ["searchTransactions"]: RegisteredConvexFunction.register({ ...definitions["searchTransactions"], handler: forward(definitions["searchTransactions"].handler) }),

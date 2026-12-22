@@ -1,0 +1,129 @@
+import { installmentAllocations } from "./installment-allocations";
+import { planStanding } from "./installments";
+
+interface Stored {
+    deletedAt: number | null;
+    localId: string;
+}
+
+interface PlanStored extends Stored {
+    accountId: string;
+    transactionId: string;
+}
+
+interface TransferStored extends Stored {
+    date: number;
+    fromAccountId: string;
+    installmentPlanId?: string | null | undefined;
+    toAccountId: string;
+    toAmount: number;
+    toCurrency: string;
+}
+
+interface AllocationBooks {
+    accounts: readonly (Stored & { currency: string })[];
+    installmentAllocations: readonly (Stored & {
+        amount: number;
+        dateCreated: number;
+        planId: string;
+        transferId: string;
+    })[];
+    installmentPlans: readonly PlanStored[];
+    transfers: readonly TransferStored[];
+}
+
+interface PlanEntry extends Stored {
+    accountId?: string | null | undefined;
+    amount: number;
+    currency: string | null;
+    date: number;
+    income: boolean;
+    installmentId?: string | null | undefined;
+}
+
+const at = (value: number | null) => (value === null ? null : new Date(value));
+
+const live = <Row extends { deletedAt: number | null }>(rows: readonly Row[]) =>
+    rows.filter((row) => row.deletedAt === null);
+
+export function effectiveAllocations(books: AllocationBooks) {
+    const currencyOf = new Map(books.accounts.map((account) => [account.localId, account.currency]));
+    return installmentAllocations(
+        books.installmentPlans.map((plan) => ({
+            accountId: plan.accountId,
+            currency: currencyOf.get(plan.accountId),
+            deletedAt: at(plan.deletedAt),
+            id: plan.localId,
+        })),
+        books.transfers.map((row) => ({
+            date: new Date(row.date),
+            deletedAt: at(row.deletedAt),
+            fromAccountId: row.fromAccountId,
+            id: row.localId,
+            installmentPlanId: row.installmentPlanId ?? null,
+            toAccountId: row.toAccountId,
+            toAmount: row.toAmount,
+            toCurrency: row.toCurrency,
+        })),
+        books.installmentAllocations.map((row) => ({
+            amount: row.amount,
+            dateCreated: new Date(row.dateCreated),
+            deletedAt: at(row.deletedAt),
+            id: row.localId,
+            planId: row.planId,
+            transferId: row.transferId,
+        }))
+    );
+}
+
+export interface PlanBooks<Entry extends PlanEntry = PlanEntry> extends AllocationBooks {
+    installments: readonly (Stored & { amount: number; dueDate: number; planId: string; sequence: number })[];
+    outsidePayments: readonly (Stored & { amount: number; date: number; planId: string })[];
+    transactions: readonly Entry[];
+}
+
+/** Every live plan with what is left, in native's reading: only transfers still arriving on its account pay it. */
+export function planStandings<Entry extends PlanEntry>(books: PlanBooks<Entry>, now: number) {
+    const accounts = new Map(live(books.accounts).map((row) => [row.localId, row]));
+    const entries = live(books.transactions);
+    const purchases = new Map(entries.map((row) => [row.localId, row]));
+    const feeEntries = entries.filter((row) => (row.installmentId ?? null) !== null && !row.income);
+    const allocated = effectiveAllocations(books).paidByPlan;
+    return live(books.installmentPlans).flatMap((plan) => {
+        const account = accounts.get(plan.accountId);
+        if (!account) {
+            return [];
+        }
+        const rows = live(books.installments)
+            .filter((row) => row.planId === plan.localId)
+            .map((row) => ({
+                amount: row.amount,
+                dueDate: new Date(row.dueDate),
+                fee: feeEntries
+                    .filter(
+                        (each) =>
+                            each.installmentId === row.localId &&
+                            each.accountId === plan.accountId &&
+                            each.currency === account.currency
+                    )
+                    .reduce((sum, each) => sum + each.amount, 0),
+                sequence: row.sequence,
+            }));
+        const moved = live(books.transfers)
+            .filter((row) => row.installmentPlanId === plan.localId && row.toAccountId === plan.accountId)
+            .reduce((sum, row) => sum + row.toAmount, 0);
+        const paid =
+            live(books.outsidePayments)
+                .filter((row) => row.planId === plan.localId)
+                .reduce((sum, row) => sum + row.amount, moved) + (allocated.get(plan.localId) ?? 0);
+        return [
+            {
+                account,
+                plan,
+                purchase: purchases.get(plan.transactionId) ?? null,
+                rows,
+                standing: planStanding(rows, paid, new Date(now), account.currency),
+            },
+        ];
+    });
+}

@@ -20,6 +20,8 @@ import { DeleteEntryInput, DeletedEntry, LogEntryInput, LoggedEntry, Tags, Updat
 import {
     AccountBalances,
     BudgetStatus,
+    CardStatement,
+    CardStatementInput,
     ExportCsv,
     ExportCsvInput,
     NetWorthHistory,
@@ -112,6 +114,17 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                             "Every account's balance today, as on Outlayr's Accounts screen: in the account's own currency and in the user's main currency, with its kind and what the user owns, owes and is worth in total. A kind is `asset`, `liability`, or `person`: someone the user lent to or borrowed from, positive when they owe the user and negative when the user owes them, so it counts as owned or owed by its sign. People are listed here though the Accounts screen leaves them out. Entries and transfers dated later than now are not counted. `exact` is false when a rate was missing and part of a figure stayed at face value. Pass an account's `version` as `expectedVersion` to update_account.",
                         handler: (ctx, _args, user) => ctx.runQuery(internal.mcpLedger.accountBalances, { user }),
                         returns: SchemaToValidator.compileSchema(AccountBalances),
+                        scope: READ,
+                    })
+                ),
+                card_statement: statesLedgerDay(
+                    tool({
+                        annotations: { readOnlyHint: true },
+                        args: SchemaToValidator.compileSchema(Schema.Struct(CardStatementInput)).fields,
+                        description:
+                            "The last closed statement of one card, worked out by Outlayr from the user's ledger. It is not the bank's figure: say so when you quote it. Use the `id` of a `liability` account from account_balances. The statement covers `periodStart` to `periodEnd`, both inclusive, and is due on `dueDate`. `statementAmount` is what it asked for when it closed, without installments due after `dueDate`. `remainingDue` is the figure on Outlayr's card view: that amount less payments, refunds and other money in since then, with installments as they stand today. Purchases after `periodEnd` belong to the next statement; account_balances has the current balance. Amounts are in the card's `currency`, stated positive, and null when the account was opened after `periodEnd`. `exact` is false when a rate was missing, so a figure may be off. Fails when the account is not a card, or has no statement day and payment day in Outlayr.",
+                        handler: (ctx, args, user) => ctx.runQuery(internal.mcpLedger.cardStatement, { ...args, user }),
+                        returns: SchemaToValidator.compileSchema(CardStatement),
                         scope: READ,
                     })
                 ),

@@ -3,9 +3,11 @@ import type { BalanceRowInput } from "@outlayr/money/account-balance";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import type { AccountKind } from "@outlayr/money/account-kind";
 import { restate } from "@outlayr/money/account-overview";
+import { cardStatement, statementCycle, yearMonth } from "@outlayr/money/card-statement";
+import type { StatementCycle } from "@outlayr/money/card-statement";
 import { decimalsFor } from "@outlayr/money/currency";
 import { utcDateString } from "@outlayr/money/dates";
-import { planStanding } from "@outlayr/money/installments";
+import { planStandings } from "@outlayr/money/installment-books";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { accountBalances } from "@outlayr/money/ledger-view";
 import { isoDay } from "@outlayr/money/ledger-zone";
@@ -18,7 +20,6 @@ import { endOfDay, openAccounts, startOfDay, UNCATEGORIZED_ID } from "../../../l
 import type { Ledger } from "../../../lib/dashboard-series-ledger";
 import { accountFlows, netWorthPoints, ownBalanceAt } from "../../../lib/dashboard-series-net-worth";
 import type { AccountFlow, NetWorthPoint } from "../../../lib/dashboard-series-net-worth";
-import { effectiveAllocations } from "../../../lib/installment-allocations";
 import { addDays, daysBetween } from "../../../lib/ledger";
 import type { Overview } from "../../ledger/overview";
 
@@ -379,36 +380,6 @@ export function checkedAge(checkedAt: number | null, ledger: Pick<Ledger, "offse
     return { days, state: days > STALE_AFTER_DAYS ? "stale" : "daysAgo" };
 }
 
-export interface StatementCycle {
-    closedOn: string;
-    dueOn: string;
-    nextCloseOn: string;
-}
-
-const pad = (value: number) => String(value).padStart(2, "0");
-
-/** The day in that month, or its last day when the month is shorter. `month` may run past 0 to 11. */
-function onDay(year: number, month: number, day: number) {
-    const first = new Date(Date.UTC(year, month, 1));
-    const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-    return `${first.getUTCFullYear()}-${pad(first.getUTCMonth() + 1)}-${pad(Math.min(day, last))}`;
-}
-
-const yearMonth = (day: string) => [Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1] as const;
-
-export function statementCycle(statementDay: number, paymentDay: number, today: string): StatementCycle {
-    const [year, month] = yearMonth(today);
-    const thisMonth = onDay(year, month, statementDay);
-    const closedOn = thisMonth < today ? thisMonth : onDay(year, month - 1, statementDay);
-    const [closeYear, closeMonth] = yearMonth(closedOn);
-    const sameMonth = onDay(closeYear, closeMonth, paymentDay);
-    return {
-        closedOn,
-        dueOn: sameMonth > closedOn ? sameMonth : onDay(closeYear, closeMonth + 1, paymentDay),
-        nextCloseOn: onDay(closeYear, closeMonth + 1, statementDay),
-    };
-}
-
 export interface OpenCycle {
     /** The close that opened the cycle being spent now. */
     closedOn: string;
@@ -436,60 +407,11 @@ export function openCycle(statementDay: number, paymentDay: number, today: strin
     };
 }
 
-export interface CardStatement {
-    cycle: StatementCycle;
-    /** Null when the card opened after the last close. */
-    due: number | null;
-    overdue: boolean;
-    /** Charged since the last close, stated positive. */
-    since: number;
-}
-
-/** What the last statement asks for: the debt at the close, less what came in since and installments billed later. */
-/** A plan with no purchase day stays whole in the statement, matching `billedLater` below, so none of it is apart. */
+/** A plan with no purchase day stays whole in the statement, so none of it is apart. */
 export const billedApart = (
     plan: Pick<PlanRow, "purchaseDay" | "rows">,
     { closedOn, dueOn }: Pick<StatementCycle, "closedOn" | "dueOn">
 ) => plan.rows.filter((each) => plan.purchaseDay !== null && (plan.purchaseDay > closedOn || each.day > dueOn));
-
-export function cardStatement(
-    row: Pick<AccountRow, "currency" | "openedDay" | "paymentDay" | "statementDay">,
-    { flows, start }: { flows: readonly Pick<AccountFlow, "day" | "value">[]; start: number },
-    today: string,
-    plans: readonly Pick<PlanRow, "purchaseDay" | "rows">[]
-): CardStatement | null {
-    if (row.statementDay === null || row.paymentDay === null) {
-        return null;
-    }
-    const cycle = statementCycle(row.statementDay, row.paymentDay, today);
-    const decimals = decimalsFor(row.currency);
-    let atClose = start;
-    let inSince = 0;
-    let since = 0;
-    for (const flow of flows) {
-        if (flow.day <= cycle.closedOn) {
-            atClose += flow.value;
-        } else if (flow.value > 0) {
-            inSince += flow.value;
-        } else {
-            since -= flow.value;
-        }
-    }
-    const billedLater = plans
-        .filter((plan) => plan.purchaseDay !== null && plan.purchaseDay <= cycle.closedOn)
-        .flatMap((plan) => plan.rows)
-        .reduce((sum, each) => sum + (each.day > cycle.dueOn ? each.remaining : 0), 0);
-    const due =
-        row.openedDay > cycle.closedOn
-            ? null
-            : roundMoney(Math.max(0, -atClose - billedLater - inSince), decimals) || 0;
-    return {
-        cycle,
-        due,
-        overdue: due !== null && due > 0 && cycle.dueOn < today,
-        since: roundMoney(since, decimals),
-    };
-}
 
 export function statementOf(
     ledger: Ledger,
@@ -593,84 +515,31 @@ export interface PlanRow {
 
 const plansMemo = new WeakMap<Ledger, PlanRow[]>();
 
-/** Every live plan with what is left, in native's reading: only transfers still arriving on its account pay it. */
 export function planRows(ledger: Ledger): PlanRow[] {
     const kept = plansMemo.get(ledger);
     if (kept) {
         return kept;
     }
-    const {
-        accounts,
-        installmentAllocations,
-        installmentPlans,
-        installments,
-        outsidePayments,
-        transactions,
-        transfers,
-    } = ledger.books;
     const dayOf = (at: number) => isoDay(at, ledger.offsetAt(at));
-    const allocated = effectiveAllocations({
-        accounts,
-        installmentAllocations,
-        installmentPlans,
-        transfers,
-    }).paidByPlan;
-    const plans = installmentPlans.flatMap((plan): PlanRow[] => {
-        const account = accounts.find((row) => row.localId === plan.accountId && row.deletedAt === null);
-        if (plan.deletedAt !== null || !account) {
-            return [];
-        }
-        const rows = installments
-            .filter((row) => row.deletedAt === null && row.planId === plan.localId)
-            .map((row) => ({
-                amount: row.amount,
-                dueDate: new Date(row.dueDate),
-                fee: transactions
-                    .filter(
-                        (each) =>
-                            each.deletedAt === null &&
-                            each.installmentId === row.localId &&
-                            !each.income &&
-                            each.accountId === plan.accountId &&
-                            each.currency === account.currency
-                    )
-                    .reduce((sum, each) => sum + each.amount, 0),
-                sequence: row.sequence,
-            }));
-        const moved = transfers
-            .filter(
-                (row) =>
-                    row.deletedAt === null &&
-                    row.installmentPlanId === plan.localId &&
-                    row.toAccountId === plan.accountId
-            )
-            .reduce((sum, row) => sum + row.toAmount, 0);
-        const paid =
-            outsidePayments
-                .filter((row) => row.deletedAt === null && row.planId === plan.localId)
-                .reduce((sum, row) => sum + row.amount, moved) + (allocated.get(plan.localId) ?? 0);
-        const standing = planStanding(rows, paid, new Date(ledger.now), account.currency);
-        const purchase = transactions.find((row) => row.localId === plan.transactionId && row.deletedAt === null);
-        return [
-            {
-                accountId: plan.accountId,
-                count: standing.installmentsTotal,
-                currency: account.currency,
-                each: rows.find((row) => row.sequence === 1)?.amount ?? 0,
-                fraction: standing.scheduled > 0 ? Math.min(1, standing.paid / standing.scheduled) : 0,
-                id: plan.localId,
-                left: standing.remaining,
-                name: purchase?.note.trim() ?? "",
-                paidCount: standing.installmentsPaid,
-                purchaseDay: purchase ? dayOf(purchase.date) : null,
-                rows: standing.rows.map((each) => ({
-                    day: dayOf(each.row.dueDate.getTime()),
-                    remaining: each.remaining,
-                    sequence: each.row.sequence,
-                })),
-            },
-        ];
-    });
+    const plans = planStandings(ledger.books, ledger.now).map(
+        ({ account, plan, purchase, rows, standing }): PlanRow => ({
+            accountId: plan.accountId,
+            count: standing.installmentsTotal,
+            currency: account.currency,
+            each: rows.find((row) => row.sequence === 1)?.amount ?? 0,
+            fraction: standing.scheduled > 0 ? Math.min(1, standing.paid / standing.scheduled) : 0,
+            id: plan.localId,
+            left: standing.remaining,
+            name: purchase?.note.trim() ?? "",
+            paidCount: standing.installmentsPaid,
+            purchaseDay: purchase ? dayOf(purchase.date) : null,
+            rows: standing.rows.map((each) => ({
+                day: dayOf(each.row.dueDate.getTime()),
+                remaining: each.remaining,
+                sequence: each.row.sequence,
+            })),
+        })
+    );
     plansMemo.set(ledger, plans);
     return plans;
 }

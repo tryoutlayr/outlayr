@@ -134,6 +134,25 @@ export const AccountBalances = Schema.Struct({
     owned: Schema.Number,
 });
 
+export const CardStatementInput = { accountId: Schema.String };
+
+export const CardStatement = Schema.Struct({
+    accountId: Schema.String,
+    basis: Schema.Literal("ledger-derived, not bank-confirmed"),
+    currency: Schema.String,
+    dueDate: Schema.String,
+    exact: Schema.Boolean,
+    name: Schema.String,
+    periodEnd: Schema.String,
+    periodStart: Schema.String,
+    remainingDue: Schema.NullOr(Schema.Number),
+    statementAmount: Schema.NullOr(Schema.Number),
+});
+
+export class NoCardStatement extends Schema.TaggedError<NoCardStatement>()("NoCardStatement", {
+    message: Schema.String,
+}) {}
+
 export const BudgetStanding = {
     configuredAmount: Schema.Number,
     configuredCurrency: Schema.NullOr(Schema.String),

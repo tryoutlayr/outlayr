@@ -1,5 +1,6 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import type { AppliedAllocation } from "@outlayr/money/installment-allocations";
+import { effectiveAllocations } from "@outlayr/money/installment-books";
 import { planStanding } from "@outlayr/money/installments";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { isoDay } from "@outlayr/money/ledger-zone";
@@ -7,7 +8,6 @@ import { roundMoney } from "@outlayr/money/round";
 
 import { inMain } from "@/components/dashboard/accounts/model";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { effectiveAllocations } from "@/lib/installment-allocations";
 import { addDays, daysBetween } from "@/lib/ledger";
 
 type Books = Ledger["books"];

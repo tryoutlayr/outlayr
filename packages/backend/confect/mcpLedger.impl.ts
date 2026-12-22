@@ -1,9 +1,11 @@
+import { toAccountKind } from "@outlayr/money/account-kind";
 import { isUsdValued } from "@outlayr/money/currency";
 import {
     accountBalances as accountBalancesFrom,
     budgetStatus as budgetStatusFrom,
     recentTransactions as recentTransactionsFrom,
     spendingSummary as spendingSummaryFrom,
+    statementSummary,
     upcomingCharges as upcomingChargesFrom,
 } from "@outlayr/money/ledger-view";
 import {
@@ -37,7 +39,9 @@ import appMetaTable from "./_generated/tables/appMeta";
 import budgetsTable from "./_generated/tables/budgets";
 import categoriesTable from "./_generated/tables/categories";
 import exchangeRatesTable from "./_generated/tables/exchangeRates";
+import installmentAllocationsTable from "./_generated/tables/installmentAllocations";
 import installmentPlansTable from "./_generated/tables/installmentPlans";
+import installmentsTable from "./_generated/tables/installments";
 import mainBudgetTable from "./_generated/tables/mainBudget";
 import outsideMovesTable from "./_generated/tables/outsideMoves";
 import outsidePaymentsTable from "./_generated/tables/outsidePayments";
@@ -48,7 +52,7 @@ import transactionTagsTable from "./_generated/tables/transactionTags";
 import transfersTable from "./_generated/tables/transfers";
 import { dieAsConvexError } from "./lib/convexError";
 import { tagKey } from "./mcpEntries";
-import { EXPORT_ROW_LIMIT, InvalidExportRange, SCAN_WINDOW } from "./mcpLedger";
+import { EXPORT_ROW_LIMIT, InvalidExportRange, NoCardStatement, SCAN_WINDOW } from "./mcpLedger";
 import spec from "./mcpLedger.spec";
 
 export const setting = Effect.fn("McpLedger.setting")(function* setting(userId: string, key: string) {
@@ -573,6 +577,102 @@ export const accountBalancesOf = Effect.fn("McpLedger.accountBalances")(function
     };
 }, Effect.orDie);
 
+export const cardStatementOf = Effect.fn("McpLedger.cardStatement")(function* cardStatement(
+    userId: string,
+    accountId: string
+) {
+    const reader = yield* DatabaseReader;
+    const account = yield* reader
+        .table(accountsTable)
+        .get("by_user_and_localId", userId, accountId)
+        .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+    if (account === null || account.deletedAt !== null || (account.archivedAt ?? null) !== null) {
+        return yield* new NoCardStatement({
+            message: "No open account has that ID. Use a liability account's `id` from account_balances.",
+        });
+    }
+    if (toAccountKind(account.kind) !== "liability" || (account.loanTermMonths ?? null) !== null) {
+        return yield* new NoCardStatement({
+            message: "Only a card has statements: a liability account that is not a loan.",
+        });
+    }
+    const { paymentDay, statementDay } = account;
+    if (paymentDay == null || statementDay == null) {
+        return yield* new NoCardStatement({
+            message:
+                "This account has no statement day and payment day, so Outlayr has no statement for it. The user can set both on the account in Outlayr.",
+        });
+    }
+    const clock = yield* ledgerClock(userId);
+    const [
+        transactions,
+        transfers,
+        installmentPlans,
+        installments,
+        installmentAllocations,
+        outsidePayments,
+        outsideMoves,
+        rates,
+    ] = yield* Effect.all(
+        [
+            reader
+                .table(transactionsTable)
+                .index("by_user_and_deletedAt_and_date", (q) =>
+                    q.eq("userId", userId).eq("deletedAt", null).lte("date", clock.now)
+                )
+                .collect(),
+            reader
+                .table(transfersTable)
+                .index("by_user_and_deletedAt_and_date", (q) =>
+                    q.eq("userId", userId).eq("deletedAt", null).lte("date", clock.now)
+                )
+                .collect(),
+            reader
+                .table(installmentPlansTable)
+                .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                .collect(),
+            reader
+                .table(installmentsTable)
+                .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                .collect(),
+            reader
+                .table(installmentAllocationsTable)
+                .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                .collect(),
+            reader
+                .table(outsidePaymentsTable)
+                .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                .collect(),
+            reader
+                .table(outsideMovesTable)
+                .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                .collect(),
+            ratesIn(account.currency),
+        ],
+        { concurrency: "unbounded" }
+    );
+    return {
+        accountId,
+        basis: "ledger-derived, not bank-confirmed" as const,
+        name: account.name,
+        ...statementSummary(
+            {
+                installmentAllocations,
+                installmentPlans,
+                installments,
+                outsideMoves,
+                outsidePayments,
+                transactions,
+                transfers,
+            },
+            account,
+            { paymentDay, statementDay },
+            rates,
+            clock
+        ),
+    };
+});
+
 export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budgetStatus(
     userId: string,
     budgetId?: string
@@ -740,6 +840,10 @@ const accountBalances = FunctionImpl.make(spec, "accountBalances", ({ user }) =>
     )
 );
 
+const cardStatement = FunctionImpl.make(spec, "cardStatement", ({ accountId, user }) =>
+    cardStatementOf(user.userId, accountId).pipe(Effect.catchTags({ NoCardStatement: dieAsConvexError }), Effect.orDie)
+);
+
 const budgetStatus = FunctionImpl.make(spec, "budgetStatus", ({ user }) => budgetStatusOf(user.userId));
 
 const utcOffsetLabel = (offsetMs: number) => {
@@ -783,6 +887,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(recentTransactions),
     Layer.provide(spendingSummary),
     Layer.provide(accountBalances),
+    Layer.provide(cardStatement),
     Layer.provide(budgetStatus),
     Layer.provide(upcomingCharges),
     Layer.provide(searchTransactions),

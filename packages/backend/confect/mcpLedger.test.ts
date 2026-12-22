@@ -938,6 +938,126 @@ describe("export_csv", () => {
     });
 });
 
+describe("card_statement", () => {
+    const card = (fields: Partial<Row<"accounts">> = {}) =>
+        accountRow("card", {
+            initialBalance: -200,
+            initialBalanceUsd: -200,
+            initialBalanceDate: at("2026-08-01T12:00:00Z"),
+            kind: "liability",
+            paymentDay: 15,
+            statementDay: 25,
+            ...fields,
+        });
+    const spent = (localId: string, amount: number, date: string) =>
+        entry(localId, { accountId: "card", amount, date: at(date) });
+    const pay = (localId: string, amount: number, date: string) => ({
+        ...envelope(localId),
+        date: at(date),
+        dateCreated: 0,
+        day: midnightOf(at(date), 0),
+        exchangeRate: null,
+        exchangeRateType: null,
+        fromAccountId: "checking",
+        fromAmount: amount,
+        fromAmountUsd: amount,
+        fromCurrency: "USD",
+        month: 0,
+        note: "",
+        toAccountId: "card",
+        toAmount: amount,
+        toAmountUsd: amount,
+        toCurrency: "USD",
+    });
+    const ask = async (t: Awaited<ReturnType<typeof seeded>>, accountId = "card") =>
+        t.query(internal.mcpLedger.cardStatement, { accountId, user });
+
+    it("keeps the closed amount, what is left of it and newer charges apart", async () => {
+        const t = await seeded({
+            accounts: [accountRow("checking"), card()],
+            currency: "USD",
+            timeZone: "America/Caracas",
+            transactions: [
+                // Still September 25 in Caracas, so the statement that closed that day bills it.
+                spent("closing night", 100, "2026-09-26T03:00:00Z"),
+                spent("next morning", 40, "2026-09-26T04:00:00Z"),
+            ],
+            transfers: [pay("paid", 120, "2026-10-02T12:00:00Z"), pay("planned", 50, "2026-10-12T12:00:00Z")],
+        });
+
+        await expect(ask(t)).resolves.toStrictEqual({
+            accountId: "card",
+            basis: "ledger-derived, not bank-confirmed",
+            currency: "USD",
+            dueDate: "2026-10-15",
+            exact: true,
+            name: "card",
+            periodEnd: "2026-09-25",
+            periodStart: "2026-08-26",
+            remainingDue: 180,
+            statementAmount: 300,
+        });
+    });
+
+    it("bills only the installments due by the payment day, whichever one a payment covers", async () => {
+        const t = await seeded({
+            accounts: [accountRow("checking"), card({ initialBalance: 0, initialBalanceUsd: 0 })],
+            currency: "USD",
+            timeZone: "UTC",
+            transactions: [spent("laptop", 300, "2026-09-10T12:00:00Z")],
+            transfers: [{ ...pay("two installments", 150, "2026-10-02T12:00:00Z"), installmentPlanId: "plan" }],
+        });
+        await t.run(async (ctx) => {
+            await ctx.db.insert("installmentPlans", {
+                ...envelope("plan"),
+                accountId: "card",
+                dateCreated: 0,
+                transactionId: "laptop",
+            });
+            for (const [sequence, dueDate] of ["2026-10-10", "2026-11-10", "2026-12-10"].entries()) {
+                await ctx.db.insert("installments", {
+                    ...envelope(`installment-${sequence}`),
+                    amount: 100,
+                    dueDate: at(`${dueDate}T00:00:00Z`),
+                    planId: "plan",
+                    sequence: sequence + 1,
+                });
+            }
+        });
+
+        await expect(ask(t)).resolves.toMatchObject({ remainingDue: 0, statementAmount: 100 });
+    });
+
+    it("has no amounts for a card opened after the close", async () => {
+        const t = await seeded({
+            accounts: [card({ initialBalanceDate: at("2026-10-01T12:00:00Z") })],
+            currency: "USD",
+            timeZone: "UTC",
+        });
+
+        await expect(ask(t)).resolves.toMatchObject({ remainingDue: null, statementAmount: null });
+    });
+
+    it("refuses accounts without a statement and never reads another person's card", async () => {
+        const t = await seeded({
+            accounts: [
+                accountRow("checking", { paymentDay: 15, statementDay: 25 }),
+                card({ ...envelope("loan"), loanTermMonths: 12 }),
+                card({ ...envelope("no days"), paymentDay: null }),
+                card({ ...envelope("old"), archivedAt: 1 }),
+                card(envelope("theirs", "someone-else")),
+            ],
+            currency: "USD",
+        });
+
+        await expect(ask(t, "checking")).rejects.toThrow("Only a card has statements");
+        await expect(ask(t, "loan")).rejects.toThrow("Only a card has statements");
+        await expect(ask(t, "no days")).rejects.toThrow("no statement day and payment day");
+        await expect(ask(t, "old")).rejects.toThrow("No open account has that ID");
+        await expect(ask(t, "theirs")).rejects.toThrow("No open account has that ID");
+    });
+});
+
 describe("spending_trend", () => {
     it("splits spending and income by month and converts to the main currency", async () => {
         const t = await seeded({

@@ -2,16 +2,19 @@ import * as Schema from "effect/Schema";
 
 import { accentOf } from "./accent";
 import type { AccentColors } from "./accent";
-import { accountBalance } from "./account-balance";
+import { accountBalance, balanceCellValue, cellIsExact } from "./account-balance";
 import { accountsOverview } from "./account-overview";
 import { contributionsOf, spentForCategory, spentForMain } from "./budget-spent";
 import type { ExpenseContribution } from "./budget-spent";
 import { budgetStanding } from "./budget-standing";
 import type { StoredBudget } from "./budget-standing";
+import { billedLater, cardStatement, statementCycle, statementOpenedOn } from "./card-statement";
 import { decimalsFor } from "./currency";
 import { toCells } from "./currency-totals";
 import type { CurrencyCell, CurrencyEntry } from "./currency-totals";
 import { utcDateString } from "./dates";
+import { planStandings } from "./installment-books";
+import type { PlanBooks } from "./installment-books";
 import { homeBalances } from "./ledger-cells";
 import type { HomeHistory, OpeningCell } from "./ledger-cells";
 import { accountLook, buildLog, entryLook, placed } from "./ledger-log";
@@ -345,32 +348,21 @@ export function spendingSummary(
     };
 }
 
-export function accountBalances(
-    books: {
-        accounts: readonly Account[];
-        installmentPlans: readonly InstallmentPlan[];
-        outsideMoves: readonly OutsideMove[];
-        outsidePayments: readonly OutsidePayment[];
-        transactions: readonly Transaction[];
-        transfers: readonly Transfer[];
-    },
-    currency: string,
-    rates: RateTable,
-    { now, offsetAt }: LedgerClock,
-    opening: LedgerOpening | null = null
+interface AccountMoves {
+    installmentPlans: readonly InstallmentPlan[];
+    outsideMoves: readonly OutsideMove[];
+    outsidePayments: readonly OutsidePayment[];
+    transactions: readonly Transaction[];
+    transfers: readonly Transfer[];
+}
+
+/** Everything that moved each account from `since` through `now`, signed by `income`. */
+function accountLegs(
+    books: AccountMoves,
+    accounts: readonly Pick<Account, "currency" | "localId">[],
+    now: number,
+    since = Number.NEGATIVE_INFINITY
 ) {
-    const prior = opening?.history && homeBalances(opening.history, now);
-    const accounts = live(books.accounts)
-        .filter((account) => (account.archivedAt ?? null) === null)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((account) =>
-            prior ? { ...account, initialBalance: account.initialBalance + (prior.get(account.localId) ?? 0) } : account
-        );
-    const since = opening?.cutoff ?? Number.NEGATIVE_INFINITY;
-    const carried = new Map<string, OpeningCell[]>();
-    for (const cell of opening?.cells ?? []) {
-        carried.set(cell.accountId, [...(carried.get(cell.accountId) ?? []), cell]);
-    }
     const ledger = new Map<string, LegEntry[]>(accounts.map((account) => [account.localId, []]));
     for (const row of happened(books.transactions, now).sort(bySeq)) {
         if (row.date < since) {
@@ -436,6 +428,29 @@ export function accountBalances(
             leg: "inbound",
         });
     }
+    return ledger;
+}
+
+export function accountBalances(
+    books: AccountMoves & { accounts: readonly Account[] },
+    currency: string,
+    rates: RateTable,
+    { now, offsetAt }: LedgerClock,
+    opening: LedgerOpening | null = null
+) {
+    const prior = opening?.history && homeBalances(opening.history, now);
+    const accounts = live(books.accounts)
+        .filter((account) => (account.archivedAt ?? null) === null)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((account) =>
+            prior ? { ...account, initialBalance: account.initialBalance + (prior.get(account.localId) ?? 0) } : account
+        );
+    const since = opening?.cutoff ?? Number.NEGATIVE_INFINITY;
+    const carried = new Map<string, OpeningCell[]>();
+    for (const cell of opening?.cells ?? []) {
+        carried.set(cell.accountId, [...(carried.get(cell.accountId) ?? []), cell]);
+    }
+    const ledger = accountLegs(books, accounts, now, since);
     const overview = accountsOverview(
         accounts.map((row) => ({ ...row, id: row.localId })),
         accounts.flatMap((account) => [
@@ -492,6 +507,95 @@ export function accountBalances(
         net: roundMoney(overview.total, decimals),
         owed: roundMoney(overview.owe, decimals),
         owned: roundMoney(overview.own, decimals),
+    };
+}
+
+type PlanRowOf<Key extends keyof PlanBooks> = PlanBooks[Key][number];
+
+interface StatementBooks extends Pick<PlanBooks, "installmentAllocations" | "installments"> {
+    installmentPlans: readonly (InstallmentPlan & PlanRowOf<"installmentPlans">)[];
+    outsideMoves: readonly OutsideMove[];
+    outsidePayments: readonly (OutsidePayment & PlanRowOf<"outsidePayments">)[];
+    transactions: readonly (PlanRowOf<"transactions"> & Transaction)[];
+    transfers: readonly (PlanRowOf<"transfers"> & Transfer)[];
+}
+
+/**
+ * The last closed statement of one card. `statementAmount` is what it asked for at its close; `remainingDue` takes off
+ * what came in since, as the card view does. Null amounts mean the card opened after the close.
+ */
+export function statementSummary(
+    books: StatementBooks,
+    account: Pick<Account, "currency" | "deletedAt" | "initialBalance" | "localId"> & { initialBalanceDate: number },
+    days: { paymentDay: number; statementDay: number },
+    rates: RateTable,
+    { now, offsetAt }: LedgerClock
+) {
+    const dayOf = (instant: number) => isoDay(instant, offsetAt(instant));
+    const today = dayOf(now);
+    const cycle = statementCycle(days.statementDay, days.paymentDay, today);
+    const { currency } = account;
+    const decimals = decimalsFor(currency);
+    const legs = [...(accountLegs(books, [account], now).get(account.localId) ?? [])].sort(
+        (a, b) => a.date.getTime() - b.date.getTime()
+    );
+    const billed = legs.filter((entry) => dayOf(entry.date.getTime()) <= cycle.closedOn);
+    const after = legs.filter((entry) => dayOf(entry.date.getTime()) > cycle.closedOn);
+    // The card view adds up the same cells in the same order, so a half cent rounds the same way here.
+    const atClose = accountBalance(
+        account,
+        groupCells(
+            billed,
+            (entry) => `${entry.leg}|${entry.currency}|${utcDateString(entry.date.getTime())}|${entry.income}`
+        ),
+        rates
+    );
+    const flows = after.flatMap((entry) =>
+        toCells([entry]).map((cell) => ({
+            day: dayOf(entry.date.getTime()),
+            exact: !cell.income || cellIsExact(cell, currency, rates),
+            value: roundMoney((cell.income ? 1 : -1) * balanceCellValue(cell, currency, rates), decimals),
+        }))
+    );
+    const plansBy = (counted: (row: { date: number }) => boolean) =>
+        planStandings(
+            {
+                ...books,
+                accounts: [account],
+                installmentPlans: books.installmentPlans.filter((row) => row.accountId === account.localId),
+                outsidePayments: books.outsidePayments.filter(counted),
+                transactions: books.transactions.filter(counted),
+                transfers: books.transfers.filter(counted),
+            },
+            now
+        ).map(({ purchase, standing }) => ({
+            purchaseDay: purchase === null ? null : dayOf(purchase.date),
+            rows: standing.rows.map((each) => ({
+                day: dayOf(each.row.dueDate.getTime()),
+                remaining: each.remaining,
+            })),
+        }));
+    const start = roundMoney(atClose.total, decimals);
+    // A zero opening balance has no real date, so a card with movements before it was already open then.
+    const openedDay =
+        account.initialBalance === 0 && billed.length > 0 ? cycle.closedOn : dayOf(account.initialBalanceDate);
+    const due =
+        cardStatement(
+            { ...days, currency, openedDay },
+            { flows, start },
+            today,
+            plansBy((row) => row.date <= now)
+        )?.due ?? null;
+    const plansAtClose = plansBy((row) => dayOf(row.date) <= cycle.closedOn);
+    return {
+        currency,
+        dueDate: cycle.dueOn,
+        exact: atClose.exact && flows.every((flow) => flow.exact),
+        periodEnd: cycle.closedOn,
+        periodStart: statementOpenedOn(days.statementDay, cycle.closedOn),
+        remainingDue: due,
+        statementAmount:
+            due === null ? null : roundMoney(Math.max(0, -start - billedLater(plansAtClose, cycle)), decimals) || 0,
     };
 }
 

@@ -1,7 +1,8 @@
 import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
+import { cardStatement } from "@outlayr/money/card-statement";
 import { describe, expect, it } from "vite-plus/test";
 
-import { cardStatement, flowsOf } from "../components/dashboard/accounts/model";
+import { flowsOf } from "../components/dashboard/accounts/model";
 import type { AccountRow } from "../components/dashboard/accounts/model";
 import { prepareLedger } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
