@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { transactionFields } from "./lib/syncTables";
+import { MEMORY_WINDOW } from "./mcpEntries";
 import { authenticatedAs, seedAuthUser, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
 
@@ -121,8 +122,10 @@ describe("log_entry", () => {
             categoryId: "groceries",
             currency: "USD",
             date: "2026-10-01",
+            details: null,
             id: expect.any(String),
             kind: "expense",
+            merchant: { emoji: null, icon: null, imageKey: null, name: "Groceries" },
             note: "Groceries",
             repeat: null,
             tags: [],
@@ -418,5 +421,169 @@ describe("log_entry", () => {
         const first = await log(t, owner, args);
         await expect(log(t, owner, { ...args, repeat: { every: "week" } })).rejects.toThrow(/already used/);
         await expect(log(t, owner, args)).resolves.toStrictEqual(first);
+    });
+});
+
+describe("merchantId and details", () => {
+    const latte: PushRows[number] = {
+        ...caracasEntry,
+        fields: {
+            ...caracasEntry.fields,
+            details: "with Ana",
+            imageColor: "#123456",
+            imageKey: "merchants/bluebottlecoffee.com",
+        },
+        localId: "latte",
+    } as PushRows[number];
+    const manager = (who: SeededIdentity) => ({
+        connectionId: "test",
+        scopes: ["ledger:manage"],
+        userId: who.userId,
+    });
+    const saved = (t: TestClient, id: string) =>
+        t.run(async (ctx) => {
+            const rows = await ctx.db.query("transactions").collect();
+            return rows.find((row) => row.localId === id);
+        });
+
+    it("points search at the entry with artwork, and logs that merchant with its own note", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        await authenticatedAs(t, owner).mutation(api.sync.push, { deviceId: "phone", rows: [latte] });
+        // The newest entry has no artwork, so its id would log a bare merchant.
+        await log(t, owner, { amount: 3, category: "Coffee", kind: "expense", note: "BLUE BOTTLE" });
+
+        const { merchants } = await t.query(internal.mcpManagement.searchMerchants, {
+            query: "blue bottle",
+            user: manager(owner),
+        });
+        expect(merchants).toMatchObject([
+            { displayName: "Blue Bottle", id: "latte", imageKey: "merchants/bluebottlecoffee.com" },
+        ]);
+
+        const entry = await log(t, owner, {
+            amount: 6,
+            details: " beans for the office ",
+            kind: "expense",
+            merchantId: "latte",
+        });
+        expect(entry).toMatchObject({
+            category: "Coffee",
+            details: "beans for the office",
+            merchant: { imageKey: "merchants/bluebottlecoffee.com", name: "Blue Bottle" },
+            note: "Blue Bottle",
+        });
+        await expect(saved(t, entry.id)).resolves.toMatchObject({
+            details: "beans for the office",
+            imageColor: "#123456",
+            imageKey: "merchants/bluebottlecoffee.com",
+            note: "Blue Bottle",
+        });
+    });
+
+    it("moves an entry to another merchant without touching its category or note", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        await authenticatedAs(t, owner).mutation(api.sync.push, { deviceId: "phone", rows: [latte] });
+        const entry = await log(t, owner, {
+            amount: 6,
+            category: "Groceries",
+            details: "beans",
+            kind: "expense",
+            note: "BB store",
+        });
+        const change = { entryId: entry.id, expectedVersion: entry.version, user: manager(owner) };
+
+        await expect(
+            t.mutation(internal.mcpEntries.updateEntry, { ...change, merchantId: "latte", note: "Blue Bottle" })
+        ).rejects.toThrow("not both");
+        const moved = await t.mutation(internal.mcpEntries.updateEntry, { ...change, merchantId: "latte" });
+        expect(moved).toMatchObject({
+            category: "Groceries",
+            details: "beans",
+            merchant: { imageKey: "merchants/bluebottlecoffee.com", name: "Blue Bottle" },
+        });
+        const cleared = await t.mutation(internal.mcpEntries.updateEntry, {
+            ...change,
+            details: null,
+            expectedVersion: moved.version,
+        });
+        expect(cleared.version).toBeGreaterThan(moved.version);
+        await expect(saved(t, entry.id)).resolves.toMatchObject({
+            categoryId: "groceries",
+            details: null,
+            imageKey: "merchants/bluebottlecoffee.com",
+            note: "Blue Bottle",
+        });
+    });
+
+    it("applies a merchant rule to the picked merchant only when search showed that rule", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        await authenticatedAs(t, owner).mutation(api.sync.push, { deviceId: "phone", rows: [latte] });
+        await t.mutation(internal.mcpManagement.setMerchantRule, {
+            categoryId: "coffee",
+            descriptor: "Blue Bottle",
+            displayName: "Blue Bottle Coffee",
+            icon: "Coffee02",
+            user: manager(owner),
+        });
+        for (const scopes of [["ledger:write"], ["ledger:write", "ledger:manage"]]) {
+            const user = { ...manager(owner), scopes };
+            const {
+                merchants: [shown],
+            } = await t.query(internal.mcpManagement.searchMerchants, { query: "blue", user });
+            const { merchant } = await t.mutation(internal.mcpEntries.logEntry, {
+                amount: 6,
+                kind: "expense",
+                merchantId: shown?.id ?? "",
+                user,
+            });
+            expect(merchant).toStrictEqual({
+                emoji: shown?.emoji,
+                icon: shown?.icon,
+                imageKey: shown?.imageKey,
+                name: shown?.displayName,
+            });
+            expect(merchant.name).toBe(scopes.includes("ledger:manage") ? "Blue Bottle Coffee" : "Blue Bottle");
+        }
+    });
+
+    it("files a picked merchant under its own category once its entry is past the memory window", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        await t.run(async (ctx) => {
+            const [row] = await ctx.db.query("transactions").collect();
+            if (!row) {
+                throw new Error("The ledger seeds one entry.");
+            }
+            const { _creationTime, _id, ...fields } = row;
+            for (let index = 1; index <= MEMORY_WINDOW; index += 1) {
+                await ctx.db.insert("transactions", {
+                    ...fields,
+                    localId: `other-${index}`,
+                    note: "Other",
+                    seq: row.seq + index,
+                });
+            }
+        });
+
+        await expect(log(t, owner, { amount: 6, kind: "expense", merchantId: "earlier" })).resolves.toMatchObject({
+            category: "Coffee",
+        });
+    });
+
+    it("refuses another person's merchant", async () => {
+        const t = convexTest(schema, modules);
+        const owner = await ledger(t);
+        const stranger = await seedProUser(t);
+        await authenticatedAs(t, stranger).mutation(api.sync.push, {
+            deviceId: "other",
+            rows: [category("coffee", "Coffee"), { ...latte, localId: "theirs" }],
+        });
+
+        await expect(
+            log(t, owner, { amount: 6, category: "Coffee", kind: "expense", merchantId: "theirs" })
+        ).rejects.toThrow("Merchant not found");
     });
 });

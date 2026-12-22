@@ -29,7 +29,8 @@ import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { dieAsConvexError } from "./lib/convexError";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
-import { findMerchantRule } from "./lib/merchantRules";
+import { artworkOf, findMerchantRule, merchantLook, ruleLook } from "./lib/merchantRules";
+import type { MerchantLook } from "./lib/merchantRules";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
 import { emitEntriesFiled } from "./lib/webhookEvents";
@@ -91,6 +92,13 @@ const filedBefore = Effect.fn("McpEntries.filedBefore")(function* filedBefore(
     return newest?.categoryId ?? null;
 });
 
+interface PickedMerchant {
+    categoryId: string | null;
+    descriptor: string;
+    look: MerchantLook;
+    name: string;
+}
+
 const entryCategory = Effect.fn("McpEntries.category")(function* entryCategory(
     args: {
         category?: string;
@@ -100,9 +108,10 @@ const entryCategory = Effect.fn("McpEntries.category")(function* entryCategory(
         user: { userId: string };
     },
     categories: CategoriesDoc[],
-    currency: string
+    currency: string,
+    merchant: PickedMerchant | null
 ) {
-    const descriptor = args.note?.trim() ?? "";
+    const descriptor = merchant?.descriptor ?? args.note?.trim() ?? "";
     const rule = descriptor ? yield* findMerchantRule(args.user.userId, descriptor, currency) : null;
     const defaultCategory = categories.find((row) => row.localId === rule?.categoryId);
     let category = defaultCategory;
@@ -117,7 +126,7 @@ const entryCategory = Effect.fn("McpEntries.category")(function* entryCategory(
             args.kind === "income",
             new Set(categories.map((row) => row.localId))
         );
-        category = categories.find((row) => row.localId === remembered);
+        category = categories.find((row) => row.localId === (remembered ?? merchant?.categoryId));
     }
     if (args.categoryId !== undefined && !category) {
         return yield* new UnknownName({
@@ -131,6 +140,37 @@ const entryCategory = Effect.fn("McpEntries.category")(function* entryCategory(
     }
     const ruled = defaultCategory !== undefined && category.localId === defaultCategory.localId;
     return { category, note: ruled ? (rule?.displayName ?? descriptor) : descriptor, rule: ruled ? rule : null };
+});
+
+/** The merchant a caller picked in search_merchants, whose ids name the entry that carries the merchant's look. */
+const pickedMerchant = Effect.fn("McpEntries.pickedMerchant")(function* pickedMerchant(
+    { scopes, userId }: { scopes: readonly string[]; userId: string },
+    args: { merchantId?: string | undefined; note?: string | undefined }
+) {
+    if (args.merchantId === undefined) {
+        return null;
+    }
+    if (args.note?.trim()) {
+        return yield* managementError("Pass merchantId or note, not both. Use details for a note about the purchase.");
+    }
+    const reader = yield* DatabaseReader;
+    const row = yield* reader
+        .table(transactionsTable)
+        .get("by_user_and_localId", userId, args.merchantId)
+        .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+    const descriptor = row?.note.trim() ?? "";
+    if (!row || row.deletedAt !== null || descriptor === "") {
+        return yield* managementError("Merchant not found. Use an id from search_merchants.");
+    }
+    const currency = row.currency ?? (yield* setting(userId, "currency")) ?? "USD";
+    // Search hides rules from a connection without management access, so the write must save what it showed.
+    const rule = scopes.includes("ledger:manage") ? yield* findMerchantRule(userId, descriptor, currency) : null;
+    return {
+        categoryId: row.categoryId,
+        descriptor,
+        look: merchantLook(row, rule),
+        name: rule?.displayName ?? descriptor,
+    };
 });
 
 interface RepeatRequest {
@@ -417,6 +457,8 @@ const logEntry = FunctionImpl.make(
                     category: categories.find((row) => row.localId === logged.categoryId)?.name ?? null,
                     categoryId: logged.categoryId,
                     date: isoDay(logged.date, offsetAt(logged.date)),
+                    details: logged.details,
+                    merchant: { ...artworkOf(logged), name: logged.note },
                     note: logged.note,
                     repeat: repeatView(logged, offsetAt),
                     tags: yield* entryTagNames(userId, logged.localId, tagRows),
@@ -424,7 +466,11 @@ const logEntry = FunctionImpl.make(
                 };
             }
 
-            const { category, note, rule } = yield* entryCategory(args, categories, currency);
+            const merchant = yield* pickedMerchant(args.user, args);
+            const filed = yield* entryCategory(args, categories, currency, merchant);
+            const { category } = filed;
+            const { look, name: note } = merchant ?? { look: ruleLook(filed.rule), name: filed.note };
+            const details = args.details?.trim() || null;
             const account = args.account ? yield* named(accounts, args.account, "account") : null;
 
             const date = yield* entryInstant(args.date, now, offsetAt);
@@ -440,7 +486,9 @@ const logEntry = FunctionImpl.make(
                 categoryId: category.localId,
                 currency,
                 date: entryDay,
+                details,
                 kind: args.kind,
+                merchant: { ...artworkOf(look), name: note || (category.name ?? "") },
                 note: note || (category.name ?? ""),
                 repeat: repeatOutput(repeat),
                 tags,
@@ -466,7 +514,7 @@ const logEntry = FunctionImpl.make(
                     categoryId: category.localId,
                     currency,
                     date: DateTime.toDate(DateTime.makeUnsafe(date)),
-                    details: null,
+                    details,
                     income,
                     note,
                     onceRecurring: repeat !== null,
@@ -482,26 +530,22 @@ const logEntry = FunctionImpl.make(
                 }
             );
             yield* writer.table(transactionsTable).insert({
+                ...look,
                 accountId: row.accountId,
                 amount: row.amount,
                 amountUsd: row.amountUsd,
                 categoryId: row.categoryId,
                 createdBy: userId,
                 currency: row.currency,
-                customColor: row.customColor,
                 date,
                 day: row.day.getTime(),
                 deletedAt: null,
                 details: row.details,
                 deviceId: MCP_DEVICE_ID,
-                emoji: row.emoji,
                 exchangeRate: row.exchangeRate,
                 exchangeRateType: row.exchangeRateType,
                 feeForId: null,
                 feeRate: null,
-                icon: rule?.icon ?? row.icon,
-                imageColor: row.imageColor,
-                imageKey: rule?.imageKey ?? null,
                 income: row.income,
                 installmentId: null,
                 localId,
@@ -555,6 +599,7 @@ const logEntry = FunctionImpl.make(
             InvalidAmount: dieAsConvexError,
             InvalidDate: dieAsConvexError,
             InvalidTagName: dieAsConvexError,
+            ManagementError: dieAsConvexError,
             RepeatUntilBeforeDate: dieAsConvexError,
             TooManyTags: dieAsConvexError,
             UnknownCurrency: dieAsConvexError,
@@ -572,8 +617,10 @@ interface EntryEdit {
     categoryId: string | null;
     currency: string;
     date: number;
+    details: string | null;
     income: boolean;
     kind: "expense" | "income";
+    look: MerchantLook;
     note: string;
 }
 
@@ -583,7 +630,9 @@ interface EntryEditArgs {
     categoryId?: string | null | undefined;
     currency?: string | undefined;
     date?: string | undefined;
+    details?: string | null | undefined;
     kind?: "expense" | "income" | undefined;
+    merchantId?: string | undefined;
     note?: string | undefined;
 }
 
@@ -701,10 +750,11 @@ const editedDate = Effect.fn("McpEntries.editedDate")(function* editedDate(
 const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* resolveEntryEdit(
     row: TransactionsDoc,
     args: EntryEditArgs,
-    userId: string,
+    user: { scopes: readonly string[]; userId: string },
     now: number,
     offsetAt: OffsetAt
 ) {
+    const { userId } = user;
     const reader = yield* DatabaseReader;
     const mainCurrency = (yield* setting(userId, "currency")) ?? "USD";
     const storedCurrency = editedCurrency(row, undefined, mainCurrency);
@@ -749,8 +799,11 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
     if (account !== null && accountId !== (row.accountId ?? null) && (account.archivedAt ?? null) !== null) {
         return yield* managementError(`${account.name} is archived. Unarchive it before moving entries to it.`);
     }
-    const note = args.note === undefined ? row.note : args.note.trim() || (category?.name ?? "");
-    return { account, accountId, amount, category, categoryId, currency, date, income, kind, note };
+    const merchant = yield* pickedMerchant(user, args);
+    const typed = args.note === undefined ? row.note : args.note.trim() || (category?.name ?? "");
+    const { look, name: note } = merchant ?? { look: merchantLook(row, null), name: typed };
+    const details = args.details === undefined ? row.details : args.details?.trim() || null;
+    return { account, accountId, amount, category, categoryId, currency, date, details, income, kind, look, note };
 });
 
 const canonicalMoved = (row: TransactionsDoc, edit: EntryEdit) =>
@@ -761,7 +814,13 @@ const entryChanged = (row: TransactionsDoc, edit: EntryEdit) =>
     edit.income !== row.income ||
     edit.categoryId !== row.categoryId ||
     edit.accountId !== (row.accountId ?? null) ||
-    edit.note !== row.note;
+    edit.details !== row.details ||
+    edit.note !== row.note ||
+    edit.look.customColor !== row.customColor ||
+    edit.look.emoji !== row.emoji ||
+    edit.look.icon !== row.icon ||
+    edit.look.imageColor !== row.imageColor ||
+    edit.look.imageKey !== row.imageKey;
 
 const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, version: number, tags: string[]) => ({
     account: edit.account?.name ?? null,
@@ -770,8 +829,10 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     categoryId: edit.categoryId,
     currency: edit.currency,
     date: isoDay(edit.date, offsetAt(edit.date)),
+    details: edit.details,
     id: row.localId,
     kind: edit.kind,
+    merchant: { ...artworkOf(edit.look), name: edit.note },
     note: edit.note,
     // Repeating entries are refused before any edit.
     repeat: null,
@@ -780,6 +841,7 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
 });
 
 const entryPatch = (row: TransactionsDoc, edit: EntryEdit, frozen: FrozenEdit | null, seq: number, now: number) => ({
+    ...edit.look,
     accountId: edit.accountId,
     amount: edit.amount,
     amountUsd: frozen === null ? row.amountUsd : frozen.amountUsd,
@@ -787,6 +849,7 @@ const entryPatch = (row: TransactionsDoc, edit: EntryEdit, frozen: FrozenEdit | 
     currency: edit.currency,
     date: edit.date,
     day: frozen === null ? row.day : frozen.day.getTime(),
+    details: edit.details,
     deviceId: MCP_DEVICE_ID,
     exchangeRate: frozen === null ? row.exchangeRate : frozen.exchangeRate,
     exchangeRateType: frozen === null ? row.exchangeRateType : frozen.exchangeRateType,
@@ -819,7 +882,7 @@ const updateEntry = FunctionImpl.make(
             }
             const now = yield* Clock.currentTimeMillis;
             const offsetAt = yield* zoneOffset(userId, now);
-            const edit = yield* resolveEntryEdit(row, args, userId, now, offsetAt);
+            const edit = yield* resolveEntryEdit(row, args, args.user, now, offsetAt);
             const tagRows = yield* reader
                 .table(tagsTable)
                 .index("by_user_and_seq", (q) => q.eq("userId", userId))
@@ -839,7 +902,7 @@ const updateEntry = FunctionImpl.make(
                         categoryId: edit.categoryId,
                         currency: edit.currency,
                         date: DateTime.toDate(DateTime.makeUnsafe(edit.date)),
-                        details: row.details,
+                        details: edit.details,
                         income: edit.income,
                         note: edit.note,
                         ...keptRate(row, edit.currency),

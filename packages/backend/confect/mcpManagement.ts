@@ -1,6 +1,7 @@
 import { EntryKind } from "@outlayr/money/ledger-view";
 import * as Schema from "effect/Schema";
 
+import { FoundMerchant } from "./mcpEntries";
 import { BudgetStanding } from "./mcpLedger";
 
 const Id = Schema.String;
@@ -194,6 +195,7 @@ export const Merchants = Schema.Struct({
     merchants: Schema.mutable(
         Schema.Array(
             Schema.Struct({
+                ...FoundMerchant,
                 descriptors: Schema.mutable(Schema.Array(Schema.String)),
                 displayName: Schema.String,
                 lastSeen: Schema.String,

@@ -13,7 +13,7 @@ import photoObjectsTable from "./_generated/tables/photoObjects";
 import photoSizesTable from "./_generated/tables/photoSizes";
 import transactionsTable from "./_generated/tables/transactions";
 import { handleErrors, managementError, requirePro, validateArtwork } from "./lib/mcpManagement";
-import { findMerchantRule, merchantRuleView } from "./lib/merchantRules";
+import { artworkOf, findMerchantRule, hasArtwork, merchantLook, merchantRuleView } from "./lib/merchantRules";
 import { ownsPhotoKey } from "./lib/photoKeys";
 import { refuseWhileDeleting } from "./lib/syncGuards";
 import { setting, zoneOffset } from "./mcpLedger.impl";
@@ -160,14 +160,23 @@ export const searchMerchants = FunctionImpl.make(spec, "searchMerchants", ({ cur
             }
             const groupKey = rule?.id ?? key;
             const existing = merchants.get(groupKey);
+            const artwork = artworkOf(merchantLook(row, rule));
             if (!existing) {
                 merchants.set(groupKey, {
+                    ...artwork,
                     descriptors: [note],
                     displayName,
+                    id: row.localId,
                     lastSeen: isoDay(row.date, offsetAt(row.date)),
                     rule,
                 });
-            } else if (!existing.descriptors.includes(note)) {
+                continue;
+            }
+            // The id names the entry a write copies from, so it moves with the artwork.
+            if (!hasArtwork(existing) && hasArtwork(artwork)) {
+                Object.assign(existing, artwork, { displayName, id: row.localId });
+            }
+            if (!existing.descriptors.includes(note)) {
                 existing.descriptors.push(note);
             }
         }

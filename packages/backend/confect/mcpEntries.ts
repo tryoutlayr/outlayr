@@ -59,12 +59,22 @@ export const LogEntryInput = {
     categoryId: Schema.optional(Schema.String),
     currency: Schema.optional(Schema.String),
     date: Schema.optional(Schema.String),
+    details: Schema.optional(Schema.String),
     idempotencyKey: Schema.optional(Schema.String),
     kind: EntryKind,
+    merchantId: Schema.optional(Schema.String),
     note: Schema.optional(Schema.String),
     repeat: Schema.optional(RepeatInput),
     tags: Schema.optional(Schema.Array(Schema.String)),
 };
+
+const MerchantArtwork = {
+    emoji: Schema.NullOr(Schema.String),
+    icon: Schema.NullOr(Schema.String),
+    imageKey: Schema.NullOr(Schema.String),
+};
+
+export const FoundMerchant = { ...MerchantArtwork, id: Schema.String };
 
 export const LoggedEntry = Schema.Struct({
     account: Schema.NullOr(Schema.String),
@@ -73,8 +83,10 @@ export const LoggedEntry = Schema.Struct({
     categoryId: Schema.NullOr(Schema.String),
     currency: Schema.String,
     date: Schema.String,
+    details: Schema.NullOr(Schema.String),
     id: Schema.String,
     kind: EntryKind,
+    merchant: Schema.Struct({ ...MerchantArtwork, name: Schema.String }),
     note: Schema.String,
     repeat: Schema.NullOr(LoggedRepeat),
     tags: Schema.mutable(Schema.Array(Schema.String)),
@@ -95,9 +107,11 @@ export const UpdateEntryInput = {
     categoryId: Schema.optional(Schema.NullOr(Schema.String)),
     currency: Schema.optional(Schema.String),
     date: Schema.optional(Schema.String),
+    details: Schema.optional(Schema.NullOr(Schema.String)),
     entryId: Schema.String,
     expectedVersion: Schema.Number,
     kind: Schema.optional(EntryKind),
+    merchantId: Schema.optional(Schema.String),
     note: Schema.optional(Schema.String),
 };
 
