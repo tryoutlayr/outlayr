@@ -11,8 +11,8 @@ function tabName(route: string) {
         case "(transactions)": {
             return "log";
         }
-        case "(explore)": {
-            return "explore";
+        case "(runway)": {
+            return "runway";
         }
         case "balances":
         case "insights": {
@@ -84,10 +84,10 @@ export function useScreenTracking() {
         if (step !== undefined && step !== onboardingStep(previous.current ?? "")) {
             posthog?.capture("onboarding_step_viewed", { step });
         }
-        if (screen === "(tabs)/(explore)/explore") {
+        if (screen === "(tabs)/(runway)/runway") {
             const [group, route] = previous.current?.split("/") ?? [];
             const source = group === "(tabs)" && route ? tabName(route) : undefined;
-            posthog?.capture("explore_opened", { source: source ?? (previous.current ? "other" : "initial") });
+            posthog?.capture("runway_opened", { source: source ?? (previous.current ? "other" : "initial") });
         }
         previous.current = screen;
     });

@@ -63,7 +63,7 @@ function opensWith(budget: { type: number; window: BudgetWindow }, period: Insig
     return budget.type === BUDGET_TYPE_OF_PERIOD[period] && budget.window.start.getTime() === window.start.getTime();
 }
 
-function useSubscriptions(
+export function useSubscriptions(
     db: Database,
     nowMs: number,
     enabled: boolean,

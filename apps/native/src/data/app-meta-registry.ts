@@ -100,6 +100,12 @@ const SETTINGS = defineMeta({
     // Epoch ms of the first Pro purchase: dates month one for the setup checklist and its two reminders.
     proSetupStartedAt: { default: 0, schema: NumberText, scope: "device" },
     recapOfferSeen: { default: 0, schema: NumberText, scope: "device" },
+    runwayAccounts: {
+        default: {},
+        schema: Schema.fromJsonString(Schema.Record(Schema.String, Schema.Boolean)),
+        scope: "device",
+    },
+    runwayGoals: { default: false, schema: BoolText, scope: "device" },
     secondEntryNudgeArmedAt: { default: 0, schema: NumberText, scope: "device" },
     secondEntryNudgeSavedAt: { default: 0, schema: NumberText, scope: "device" },
     sentenceCoachSeen: { default: false, schema: BoolText, scope: "device" },

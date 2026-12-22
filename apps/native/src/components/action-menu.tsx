@@ -15,6 +15,7 @@ export interface ActionMenuItem {
     id: string;
     label: string;
     onPress: () => void;
+    state?: "on" | "off";
 }
 
 interface ActionMenuProps {
@@ -64,6 +65,7 @@ export function ActionMenu({ items, owner, press = "long", children, style }: Ac
         attributes: item.destructive ? { destructive: true } : undefined,
         id: actionId(item),
         image: item.icon,
+        state: item.state,
         title: item.label,
     }));
 

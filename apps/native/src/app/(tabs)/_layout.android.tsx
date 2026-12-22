@@ -63,11 +63,11 @@ export default function TabLayout() {
 
                     {overBudget > 0 ? <NativeTabs.Trigger.Badge>{String(overBudget)}</NativeTabs.Trigger.Badge> : null}
                 </NativeTabs.Trigger>
-                <NativeTabs.Trigger name="(explore)">
+                <NativeTabs.Trigger name="(runway)">
                     <NativeTabs.Trigger.Icon
                         drawable={{ default: "nano_explore", selected: "nano_explore_selected" }}
                     />
-                    <NativeTabs.Trigger.Label>{t("nav.tab.explore")}</NativeTabs.Trigger.Label>
+                    <NativeTabs.Trigger.Label>{t("nav.tab.runway")}</NativeTabs.Trigger.Label>
                 </NativeTabs.Trigger>
             </NativeTabs>
         </TourProvider>

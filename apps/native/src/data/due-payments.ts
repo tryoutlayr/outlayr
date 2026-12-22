@@ -30,6 +30,8 @@ export interface CuotaDuePayment extends DuePaymentBase {
     index: number;
     installmentId: string;
     kind: "cuota";
+    /** Already inside a listed card's statement; only a forecast keeps such a row. */
+    billed: boolean;
     overdue: boolean;
     planId: string;
     purchase: PurchaseRow | null;
@@ -75,7 +77,11 @@ export interface DuePaymentsInput {
 }
 
 /** Overdue cuotas and every payment due from today on, soonest first. */
-export function duePayments({ cards, now, payoffs, plans }: DuePaymentsInput, zone = DEVICE_ZONE): DuePayment[] {
+export function duePayments(
+    { cards, now, payoffs, plans }: DuePaymentsInput,
+    zone = DEVICE_ZONE,
+    keepOverdueCards = false
+): DuePayment[] {
     const { startOfDay } = zonedCalendar(zone);
     const today = startOfDay(now);
     const dues: DuePayment[] = [];
@@ -91,6 +97,7 @@ export function duePayments({ cards, now, payoffs, plans }: DuePaymentsInput, zo
             dues.push({
                 accountId: plan.accountId,
                 amount: row.remaining,
+                billed: false,
                 count,
                 currency: plan.currency,
                 date: dueOn,
@@ -120,7 +127,7 @@ export function duePayments({ cards, now, payoffs, plans }: DuePaymentsInput, zo
             continue;
         }
         const dueOn = startOfDay(statement.cycle.dueOn);
-        if (dueOn.getTime() < today.getTime()) {
+        if (dueOn.getTime() < today.getTime() && !keepOverdueCards) {
             continue;
         }
         dues.push({
@@ -167,8 +174,14 @@ export function withoutBilledCuotas(dues: readonly DuePayment[], zone = DEVICE_Z
 }
 
 /** What the Upcoming list shows: every card and debt, the cuotas it can see, less what a card already bills. */
-export function listedPayments(dues: readonly DuePayment[], now: Date, zone = DEVICE_ZONE): DuePayment[] {
-    const throughNextMonth = zonedCalendar(zone).monthPeriodStart(now, 1, 2);
+export function listedPayments(
+    dues: readonly DuePayment[],
+    now: Date,
+    zone = DEVICE_ZONE,
+    forecast = false
+): DuePayment[] {
+    // A forecast shows three months, and reads one more so a payment near the end finds the cuota it is for.
+    const through = zonedCalendar(zone).monthPeriodStart(now, 1, forecast ? 4 : 2);
     const nextByPlan = new Map<string, CuotaDuePayment>();
     for (const due of dues) {
         if (due.kind !== "cuota") {
@@ -184,9 +197,15 @@ export function listedPayments(dues: readonly DuePayment[], now: Date, zone = DE
             return true;
         }
         const next = nextByPlan.get(due.planId);
-        return due.dueOn.getTime() < throughNextMonth.getTime() || next?.id === due.id;
+        return due.dueOn.getTime() < through.getTime() || next?.id === due.id;
     });
-    return withoutBilledCuotas(visible, zone);
+    if (!forecast) {
+        return withoutBilledCuotas(visible, zone);
+    }
+    const cards = visible.filter((due): due is CardDuePayment => due.kind === "card");
+    return visible.map((due) =>
+        due.kind === "cuota" ? { ...due, billed: billedByListedCard(due, cards, zone) } : due
+    );
 }
 
 /**

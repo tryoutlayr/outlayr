@@ -8,7 +8,7 @@ import { planStanding } from "@outlayr/money/installments";
 import type { InstallmentStanding, PlanStanding, ScheduledInstallment } from "@outlayr/money/installments";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -730,7 +730,7 @@ export function liveInstallmentsQuery(db: Database) {
 }
 
 // Only transfers still arriving on the order's account count, so one re-pointed in the editor stops paying it.
-export function planPaymentsQuery(db: Database, pending: PendingDeletes = NO_PENDING_DELETES) {
+export function planPaymentsQuery(db: Database, pending: PendingDeletes = NO_PENDING_DELETES, settledBy?: Date) {
     return db
         .select({ paid: sql<number>`sum(${transfers.toAmount})`, planId: installmentPlans.id })
         .from(transfers)
@@ -741,7 +741,14 @@ export function planPaymentsQuery(db: Database, pending: PendingDeletes = NO_PEN
                 eq(installmentPlans.accountId, transfers.toAccountId)
             )
         )
-        .where(and(isNull(transfers.deletedAt), isNotNull(transfers.installmentPlanId), kept("transfers", pending)))
+        .where(
+            and(
+                isNull(transfers.deletedAt),
+                isNotNull(transfers.installmentPlanId),
+                settledBy === undefined ? undefined : lte(transfers.date, settledBy),
+                kept("transfers", pending)
+            )
+        )
         .groupBy(installmentPlans.id);
 }
 
@@ -821,7 +828,7 @@ const transferColumns = {
 };
 
 /** Only what an allocation can count: a live transfer that names no plan. */
-export function allocationTransfersQuery(db: Database, transferIds?: readonly string[]) {
+export function allocationTransfersQuery(db: Database, transferIds?: readonly string[], settledBy?: Date) {
     return db
         .select(transferColumns)
         .from(transfers)
@@ -829,7 +836,8 @@ export function allocationTransfersQuery(db: Database, transferIds?: readonly st
             and(
                 isNull(transfers.deletedAt),
                 isNull(transfers.installmentPlanId),
-                transferIds === undefined ? undefined : inArray(transfers.id, [...transferIds])
+                transferIds === undefined ? undefined : inArray(transfers.id, [...transferIds]),
+                settledBy === undefined ? undefined : lte(transfers.date, settledBy)
             )
         );
 }

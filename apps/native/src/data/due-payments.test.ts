@@ -106,6 +106,13 @@ describe("duePayments", () => {
         ]);
     });
 
+    it("keeps a card payment that was missed only for a forecast", () => {
+        const input = { cards: [cardWith({ dueOn: day(2026, 12, 1) })], now: NOW, payoffs: [], plans: [] };
+
+        expect(duePayments(input)).toStrictEqual([]);
+        expect(duePayments(input, undefined, true).map((due) => due.id)).toStrictEqual(["card:visa"]);
+    });
+
     it("marks an unpaid row before today as overdue", () => {
         const plans = [planWith([{ amount: 40, dueDate: day(2026, 12, 1), id: "late", sequence: 1 }])];
         const [cuota] = duePayments({ cards: [], now: NOW, payoffs: [], plans });

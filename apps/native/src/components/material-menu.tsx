@@ -7,6 +7,7 @@ interface MaterialMenuBaseProps {
     accessibilityValue?: AccessibilityValue;
     actions: readonly MenuAction[];
     onPressAction: (id: string) => void;
+    testID?: string;
 }
 
 // A trigger under 48dp should use `renderTrigger`: its touch area grows past what it draws, and the ripple

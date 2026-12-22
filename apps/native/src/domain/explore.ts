@@ -26,7 +26,7 @@ export const ToolId = Schema.Literals([
 export type ToolId = typeof ToolId.Type;
 
 export const PIN_LIMIT = 3;
-export const DEFAULT_PINS: readonly ToolId[] = ["upcoming", "accounts", "budgets"];
+export const DEFAULT_PINS: readonly ToolId[] = ["calculator", "accounts", "budgets"];
 
 export const Selection = Schema.Struct({ ids: Schema.Array(ToolId), at: Schema.Number });
 export type Selection = typeof Selection.Type;

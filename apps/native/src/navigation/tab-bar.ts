@@ -24,7 +24,7 @@ const SPRING = { dampingRatio: 1, duration: 300 };
 
 const GLASS = isLiquidGlassAvailable() && !isPad;
 
-export type TabName = "(transactions)" | "insights" | "balances" | "(explore)";
+export type TabName = "(transactions)" | "insights" | "balances" | "(runway)";
 
 /** Our own bar on iPhone. Older iOS, iPad and the unfolded iPhone Duo keep the system one. */
 export function useGlassTabBar(): boolean {

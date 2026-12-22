@@ -100,10 +100,19 @@ function payoffsIn(
     });
 }
 
+export interface PaymentDuesOptions {
+    /**
+     * For a balance projection: only money that has already moved counts as paid, a missed card payment stays listed,
+     * and a cuota inside a card's statement is marked instead of dropped.
+     */
+    forecast?: boolean;
+}
+
 /** Every due a card, a cuota or a payoff plan puts ahead of today, as a list would show it. */
 export function paymentDues(
     { accounts, cells, goals, nowMs, plans, rates }: PaymentDuesInput,
-    zone = DEVICE_ZONE
+    zone = DEVICE_ZONE,
+    { forecast = false }: PaymentDuesOptions = {}
 ): DuePayment[] {
     const open = new Set(accounts.map((account) => account.id));
     const openPlans = plans.filter(({ plan }) => open.has(plan.accountId));
@@ -117,23 +126,25 @@ export function paymentDues(
                 payoffs: payoffsIn(accounts, byAccount, goals, rates, zone),
                 plans: openPlans,
             },
-            zone
+            zone,
+            forecast
         ),
         now,
-        zone
+        zone,
+        forecast
     );
 }
 
-export function usePaymentDues(db: Database, nowMs: number): DuePayment[] {
+export function usePaymentDues(db: Database, nowMs: number, options: PaymentDuesOptions = {}): DuePayment[] {
     const zone = useLedgerZone(db);
     const all = useOpenAccounts(db);
     const { pendingId } = useDeferredDelete("account");
     const accounts = pendingId === null ? all : all.filter((account) => account.id !== pendingId);
     const displayCurrency = useGlobalCurrency(db);
     const { cells, rates } = useOverviewOf(db, accounts, displayCurrency, nowMs);
-    const plans = useInstallmentPlans(db, nowMs);
+    const plans = useInstallmentPlans(db, nowMs, undefined, options.forecast);
     const goals = useLiveQuery(savingsGoals, () => savingsGoalsQuery(db));
     const { pendingId: pendingGoalId } = useDeferredDelete("goal");
     const liveGoals = goals.filter((goal) => goal.id !== pendingGoalId && isPayoffPlan(goal));
-    return paymentDues({ accounts, cells, goals: liveGoals, nowMs, plans, rates }, zone);
+    return paymentDues({ accounts, cells, goals: liveGoals, nowMs, plans, rates }, zone, options);
 }

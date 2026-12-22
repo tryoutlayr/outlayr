@@ -161,6 +161,7 @@ export const ActionMenu: typeof ActionMenuBase = ({ items, owner, press = "long"
     const actions: MenuAction[] = items.map((item: ActionMenuItem) => ({
         attributes: item.destructive ? { destructive: true } : undefined,
         id: item.id,
+        state: item.state,
         title: item.label,
     }));
     const onPressAction = ({ nativeEvent }: NativeActionEvent) =>

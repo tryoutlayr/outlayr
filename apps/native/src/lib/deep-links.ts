@@ -37,13 +37,16 @@ const LEGACY_HOSTS = new Map<string, string>([
 
 const HOSTS = new Map<string, string>([
     ["budgets", BUDGETS_HOME],
+    ["explore", "/tools"],
     ["i", "/i"],
     ["insights", "/insights"],
     ["join", "/join"],
     ["log", "/"],
     ["new", "/transactions/create"],
+    ["runway", "/runway"],
     ["scan", "/transactions/scan"],
     ["search", "/search"],
+    ["tools", "/tools"],
     ["transaction", "/transactions"],
     ["voice", "/transactions/voice"],
 ]);

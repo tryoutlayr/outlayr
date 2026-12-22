@@ -79,6 +79,7 @@ export function MaterialMenu({
     children,
     onPressAction,
     renderTrigger,
+    testID,
 }: MaterialMenuProps) {
     const m3 = useMaterialColors();
     const [expanded, setExpanded] = useState(false);
@@ -99,6 +100,7 @@ export function MaterialMenu({
                 android_ripple={renderTrigger ? undefined : { color: withAlpha(m3.onSurface, PRESSED_ALPHA) }}
                 onPress={() => setExpanded(true)}
                 style={{ paddingVertical: slop }}
+                testID={testID}
             >
                 {({ pressed }) => (
                     <View onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>

@@ -20,7 +20,7 @@ import { transactionalDatabase } from "@/db/test-database";
 import { settledBalanceAt } from "./accounts";
 import { accountsRepo, getAccountById } from "./accounts-core";
 import { Meta } from "./app-meta-core";
-import { installmentsRepo, readPlans, upcomingInstallments } from "./installments-core";
+import { installmentsRepo, planPaymentsQuery, readPlans, upcomingInstallments } from "./installments-core";
 import type { PaymentSource } from "./installments-core";
 import { transactionsRepo } from "./transactions-core";
 import { transfersRepo } from "./transfers-core";
@@ -143,6 +143,14 @@ describe("paying an order", () => {
         const [{ standing } = { standing: null }] = readPlans(db, PURCHASE);
         expect(standing).toMatchObject({ installmentsPaid: 1, paid: 60, remaining: 40 });
         expect(standing?.next?.row.sequence).toBe(2);
+    });
+
+    it("leaves a payment dated ahead out of what a forecast counts as paid", async () => {
+        const planId = await order();
+        const dayBefore = new Date(PURCHASE.getTime() - 24 * 60 * 60 * 1000);
+
+        expect(planPaymentsQuery(db, undefined, dayBefore).all()).toStrictEqual([]);
+        expect(planPaymentsQuery(db, undefined, PURCHASE).all()).toStrictEqual([{ paid: 40, planId }]);
     });
 
     it("stops counting a payment once it is deleted", async () => {

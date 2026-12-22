@@ -2,7 +2,7 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
-import { useExploreSections } from "@/screens/explore/tools";
+import { useExploreSections } from "@/screens/tools/tools";
 
 import { tabListeners, useBalancesTracking, useScreenTracking } from "./analytics";
 
@@ -24,28 +24,28 @@ vi.mock("@/hooks/use-bank-overview", () => ({ useBankEntry: () => ({ shown: fals
 vi.mock("@/lib/support-link", () => ({ emailSupport: vi.fn() }));
 vi.mock("@/lib/use-purchase-listener", () => ({ usePurchaseListener: () => [{ enabled: false }] }));
 vi.mock("@/lib/wallet-shortcut", () => ({ TRIGGERS_IN_SHORTCUTS: false }));
-vi.mock("@/screens/explore/preferences", () => ({ useRecordVisit: () => vi.fn() }));
+vi.mock("@/screens/tools/preferences", () => ({ useRecordVisit: () => vi.fn() }));
 
 beforeEach(() => {
     capture.mockClear();
 });
 
-test("returning to Explore counts as another view without inventing a tab tap", () => {
+test("returning to Runway counts as another view without inventing a tab tap", () => {
     const { rerender } = renderHook(useScreenTracking);
-    const { tabPress } = tabListeners({ route: { name: "(explore)" } });
+    const { tabPress } = tabListeners({ route: { name: "(runway)" } });
     tabPress({ data: { isPrevented: true } });
     tabPress({ data: { isPrevented: false } });
-    segments.splice(1, 1, "(explore)", "explore");
+    segments.splice(1, 1, "(runway)", "runway");
     rerender();
     rerender();
     segments[2] = "settings";
     rerender();
-    segments[2] = "explore";
+    segments[2] = "runway";
     rerender();
     expect(capture.mock.calls).toStrictEqual([
-        ["tab_tapped", { tab: "explore" }],
-        ["explore_opened", { source: "log" }],
-        ["explore_opened", { source: "explore" }],
+        ["tab_tapped", { tab: "runway" }],
+        ["runway_opened", { source: "log" }],
+        ["runway_opened", { source: "runway" }],
     ]);
 });
 

@@ -31,6 +31,13 @@ describe("resolveDeepLink", () => {
         expect(resolveDeepLink("outlayr://budgets?from=widget")).toBe("/balances?view=categories&from=widget");
     });
 
+    it("keeps the old Explore host opening All tools and accepts the new tabs", () => {
+        expect(resolveDeepLink("outlayr://explore")).toBe("/tools");
+        expect(resolveDeepLink("/explore")).toBe("/tools");
+        expect(resolveDeepLink("outlayr://runway")).toBe("/runway");
+        expect(resolveDeepLink("outlayr://tools")).toBe("/tools");
+    });
+
     it("keeps the screen under a section host instead of stopping at the section", () => {
         expect(resolveDeepLink("outlayr://insights/plan")).toBe("/insights/plan");
         expect(resolveDeepLink("/insights/breakdown?from=widget")).toBe("/insights/breakdown?from=widget");

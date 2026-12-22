@@ -87,7 +87,7 @@ const TABS = [
         selected: Analytics01Selected,
     },
     { icon: ProgressIcon, label: "nav.tab.balances", name: "balances", selected: ProgressSelected },
-    { icon: GridViewIcon, label: "nav.tab.explore", name: "(explore)", selected: GridViewSelected },
+    { icon: GridViewIcon, label: "nav.tab.runway", name: "(runway)", selected: GridViewSelected },
 ] as const satisfies readonly TabItem[];
 
 const LAST = TABS.length - 1;
