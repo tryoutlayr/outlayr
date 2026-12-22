@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { mcp } from "./mcp";
-import { authenticatedAs, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
+import { authenticatedAs, logoResponse, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
 
 const modules = import.meta.glob("../convex/**/*.ts");
@@ -20,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
 });
 
@@ -761,6 +762,119 @@ describe("the MCP server", () => {
         await expect(
             t.mutation(internal.mcpManagement.removeMerchantRule, { ruleId: saved.id, user })
         ).resolves.toStrictEqual({ removed: true });
+    });
+
+    it("repaints every existing entry of a merchant and nothing else", async () => {
+        const t = setup();
+        const owner = await seedProUser(t);
+        const stranger = await seedProUser(t);
+        await seedCategory(t, owner, "coffee", "Coffee");
+        await seedCategory(t, stranger, "coffee", "Coffee");
+        const call = await connect(t, owner.userId);
+        const strangerCall = await connect(t, stranger.userId);
+        const entry = { amount: 5, categoryId: "coffee", currency: "USD", kind: "expense", note: "SQ *BLUE BOTTLE" };
+        await call("tools/call", { arguments: entry, name: "log_entry" });
+        await strangerCall("tools/call", { arguments: entry, name: "log_entry" });
+        const ledger = (userId: string) =>
+            t.run((ctx) =>
+                ctx.db
+                    .query("transactions")
+                    .filter((q) => q.eq(q.field("userId"), userId))
+                    .collect()
+            );
+        const [seed] = await ledger(owner.userId);
+        if (!seed) {
+            throw new Error("log_entry saved nothing");
+        }
+        const { _creationTime, _id, ...row } = seed;
+        await t.run(async (ctx) => {
+            // More than one page of other entries, so the oldest match sits on the second page.
+            for (let index = 0; index < 200; index += 1) {
+                await ctx.db.insert("transactions", { ...row, localId: `other-${index}`, note: "Rent" });
+            }
+            const old = { ...row, date: row.date - 86_400_000 };
+            await ctx.db.insert("transactions", { ...old, localId: "old", note: "sq blue bottle" });
+            await ctx.db.insert("transactions", { ...old, currency: "EUR", localId: "euro" });
+            await ctx.db.insert("transactions", { ...old, icon: "Coffee02", localId: "chosen" });
+            await ctx.db.insert("transactions", { ...old, localId: "leg", transferId: "transfer" });
+            await ctx.db.insert("transactions", { ...old, feeForId: "old", localId: "fee" });
+            await ctx.db.insert("transactions", { ...old, deletedAt: 1, localId: "gone" });
+        });
+        const before = new Map((await ledger(owner.userId)).map((doc) => [doc.localId, doc]));
+        const device = authenticatedAs(t, owner);
+        const cursor = Math.max(...[...before.values()].map((doc) => doc.seq));
+
+        vi.stubGlobal("fetch", () => Promise.resolve(logoResponse()));
+        const repaint = {
+            arguments: { currency: "usd", descriptor: entry.note, website: "https://www.bluebottlecoffee.com/menu" },
+            name: "update_merchant_artwork",
+        };
+        const first = await call("tools/call", repaint);
+        expect(JSON.parse(first.body.result?.content[0]?.text ?? "")).toStrictEqual({ changed: 2, kept: 1 });
+
+        const imageKey = "merchants/bluebottlecoffee.com";
+        const after = await ledger(owner.userId);
+        const repainted = after.filter((doc) => doc.imageKey === imageKey);
+        expect(repainted.map((doc) => doc.localId).toSorted()).toStrictEqual([row.localId, "old"].toSorted());
+        for (const doc of after) {
+            const { deviceId, seq, updatedAt } = doc;
+            expect(doc).toStrictEqual({
+                ...before.get(doc.localId),
+                deviceId,
+                imageKey: doc.imageKey,
+                seq,
+                updatedAt,
+            });
+        }
+        const { rows } = await device.query(api.sync.pullSince, { cursor });
+        expect(rows.map((pulled) => pulled.localId).toSorted()).toStrictEqual([row.localId, "old"].toSorted());
+        expect((await ledger(stranger.userId)).map((doc) => doc.imageKey)).toStrictEqual([null]);
+        await expect(t.run((ctx) => ctx.db.query("merchantRules").collect())).resolves.toStrictEqual([]);
+
+        const again = await call("tools/call", repaint);
+        expect(JSON.parse(again.body.result?.content[0]?.text ?? "")).toStrictEqual({ changed: 0, kept: 1 });
+
+        const reused = await call("tools/call", {
+            arguments: { descriptor: "Rent", imageKey },
+            name: "update_merchant_artwork",
+        });
+        expect(JSON.parse(reused.body.result?.content[0]?.text ?? "")).toStrictEqual({ changed: 200, kept: 0 });
+    });
+
+    it("refuses artwork it cannot show or the connection may not write", async () => {
+        const t = setup();
+        const owner = await seedProUser(t);
+        await seedCategory(t, owner, "coffee", "Coffee");
+        const call = await connect(t, owner.userId);
+        await call("tools/call", {
+            arguments: { amount: 5, categoryId: "coffee", kind: "expense", note: "Blue Bottle" },
+            name: "log_entry",
+        });
+        const manager = await connect(t, owner.userId, ["ledger:read", "ledger:manage"]);
+        const website = "bluebottlecoffee.com";
+        const missing = vi.fn<typeof fetch>(() => Promise.resolve(new Response(null, { status: 404 })));
+        vi.stubGlobal("fetch", missing);
+        const attempt = async (client: typeof call, artwork: Record<string, string>) => {
+            const { body } = await client("tools/call", {
+                arguments: { descriptor: "Blue Bottle", ...artwork },
+                name: "update_merchant_artwork",
+            });
+            return JSON.stringify(body);
+        };
+        await expect(attempt(call, { website })).resolves.toContain("could not find a logo");
+        await expect(attempt(call, { website: "not a site" })).resolves.toContain("website domain");
+        await expect(attempt(call, {})).resolves.toContain("either imageKey or website");
+        for (const imageKey of ["transaction-photos/someone/cat.jpg", `merchants/${website}`]) {
+            await expect(attempt(call, { imageKey })).resolves.toContain("photo uploaded to your Outlayr account");
+        }
+        await expect(attempt(call, { imageKey: `transaction-photos/${owner.userId}/cat.jpg` })).resolves.toContain(
+            "Upload and confirm"
+        );
+        const probes = missing.mock.calls.length;
+        await expect(attempt(manager, { website })).resolves.not.toContain("changed");
+        expect(missing).toHaveBeenCalledTimes(probes);
+        const [saved] = await t.run((ctx) => ctx.db.query("transactions").collect());
+        expect(saved?.imageKey).toBeNull();
     });
 
     it("preserves a goal's opening balance when its target changes", async () => {

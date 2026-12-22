@@ -186,6 +186,17 @@ export const MerchantRule = Schema.Struct({
 export const MerchantRules = Schema.Struct({ rules: Schema.mutable(Schema.Array(MerchantRule)) });
 export const RemoveMerchantRuleInput = { ruleId: Id };
 export const RemovedMerchantRule = Schema.Struct({ removed: Schema.Boolean });
+export const UpdateMerchantArtworkInput = {
+    currency: Schema.optional(Schema.String),
+    descriptor: Schema.String,
+    imageKey: Schema.optional(Schema.String),
+    website: Schema.optional(Schema.String),
+};
+export const UpdatedMerchantArtwork = Schema.Struct({ changed: Schema.Number, kept: Schema.Number });
+export const MerchantArtworkPage = Schema.Struct({
+    ...UpdatedMerchantArtwork.fields,
+    nextCursor: Schema.NullOr(Id),
+});
 export const SearchMerchantsInput = {
     cursor: Schema.optional(Id),
     limit: Schema.optional(Schema.Number),

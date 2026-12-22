@@ -30,4 +30,5 @@ export default {
 ["searchMerchants"]: RegisteredConvexFunction.register({ ...definitions["searchMerchants"], handler: forward(definitions["searchMerchants"].handler) }),
 ["listMerchantRules"]: RegisteredConvexFunction.register({ ...definitions["listMerchantRules"], handler: forward(definitions["listMerchantRules"].handler) }),
 ["removeMerchantRule"]: RegisteredConvexFunction.register({ ...definitions["removeMerchantRule"], handler: forward(definitions["removeMerchantRule"].handler) }),
+["updateMerchantArtwork"]: RegisteredConvexFunction.register({ ...definitions["updateMerchantArtwork"], handler: forward(definitions["updateMerchantArtwork"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../mcpManagement.spec")["default"]>;

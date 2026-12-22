@@ -1,4 +1,5 @@
 import { FunctionSpec, GroupSpec } from "@confect/core";
+import * as Schema from "effect/Schema";
 
 import { McpUser } from "./mcpLedger";
 import {
@@ -16,6 +17,7 @@ import {
     ListGoalsInput,
     LoggedTransfer,
     LogTransferInput,
+    MerchantArtworkPage,
     MerchantRule,
     MerchantRules,
     RemovedMerchantRule,
@@ -28,6 +30,7 @@ import {
     UpdateBudgetInput,
     UpdateCategoryInput,
     UpdateGoalInput,
+    UpdateMerchantArtworkInput,
 } from "./mcpManagement";
 
 export default GroupSpec.make()
@@ -134,5 +137,16 @@ export default GroupSpec.make()
             name: "removeMerchantRule",
             args: () => ({ ...RemoveMerchantRuleInput, user: McpUser }),
             returns: () => RemovedMerchantRule,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "updateMerchantArtwork",
+            args: () => ({
+                ...UpdateMerchantArtworkInput,
+                cursor: Schema.NullOr(Schema.String),
+                user: McpUser,
+            }),
+            returns: () => MerchantArtworkPage,
         })
     );

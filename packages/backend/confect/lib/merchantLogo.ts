@@ -4,10 +4,16 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { outboundHttp } from "./http";
+import { normalizeDomain } from "./ledgerPrompt";
 import { merchantLogoUrl } from "./photoKeys";
 import { isMerchantDomain } from "./sanitizeLimits";
 
 const LOGO_CHECK_TIMEOUT_MS = 6000;
+
+export const websiteLogoKey = (website: string) => {
+    const domain = normalizeDomain(website);
+    return domain === null ? null : `merchants/${domain}`;
+};
 
 export const logoExists = Effect.fn("MerchantLogo.exists")(
     function* logoExists(domain: string) {

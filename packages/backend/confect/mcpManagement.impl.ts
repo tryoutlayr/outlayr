@@ -31,7 +31,13 @@ import { fold, MCP_DEVICE_ID } from "./mcpEntries";
 import { createGoal, listGoals, updateGoal } from "./mcpGoalFunctions";
 import { budgetStatusOf, setting, zoneOffset } from "./mcpLedger.impl";
 import spec from "./mcpManagement.spec";
-import { listMerchantRules, removeMerchantRule, searchMerchants, setMerchantRule } from "./mcpMerchantFunctions";
+import {
+    listMerchantRules,
+    removeMerchantRule,
+    searchMerchants,
+    setMerchantRule,
+    updateMerchantArtwork,
+} from "./mcpMerchantFunctions";
 
 const categoryRows = Effect.fn("McpManagement.categoryRows")(function* categoryRows(userId: string) {
     const reader = yield* DatabaseReader;
@@ -472,5 +478,6 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(listMerchantRules),
     Layer.provide(removeMerchantRule),
     Layer.provide(setMerchantRule),
+    Layer.provide(updateMerchantArtwork),
     GroupImpl.finalize
 );

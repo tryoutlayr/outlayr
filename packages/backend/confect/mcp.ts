@@ -11,9 +11,11 @@ import type { ActionCtx, MutationCtx, QueryCtx } from "../convex/_generated/serv
 import { randomSecret } from "./accountDeletion";
 import { optionalUserId } from "./lib/auth";
 import { mcpConsentUrl } from "./lib/config";
+import { normalizeDomain } from "./lib/ledgerPrompt";
 import { withAnalytics } from "./lib/mcpAnalytics";
 import { statesLedgerDay } from "./lib/mcpLedgerDay";
 import { writesNeedPro } from "./lib/mcpProGate";
+import { logoExists } from "./lib/merchantLogo";
 import { runEdge, runEdgeSync } from "./lib/runEdge";
 import { sha256Hex } from "./lib/sha256Hex";
 import { DeleteEntryInput, DeletedEntry, LogEntryInput, LoggedEntry, Tags, UpdateEntryInput } from "./mcpEntries";
@@ -36,6 +38,7 @@ import {
     SpendingTrendInput,
     UpcomingCharges,
 } from "./mcpLedger";
+import type { MerchantArtworkPage } from "./mcpManagement";
 import {
     Account,
     Categories,
@@ -63,6 +66,8 @@ import {
     UpdateBudgetInput,
     UpdateCategoryInput,
     UpdateGoalInput,
+    UpdateMerchantArtworkInput,
+    UpdatedMerchantArtwork,
 } from "./mcpManagement";
 
 const READ = "ledger:read";
@@ -298,11 +303,44 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                     annotations: { idempotentHint: true, openWorldHint: false },
                     args: SchemaToValidator.compileSchema(Schema.Struct(SetMerchantRuleInput)).fields,
                     description:
-                        "Set a rule that renames a matching statement description and suggests a category on future log_entry calls. Supply the categoryId from list_categories. Optional currency narrows the match. Optional icon and imageKey set artwork for future entries. imageKey must identify a confirmed photo in your Outlayr account. Omit artwork to keep it or pass null to clear it. Repeating the descriptor and currency updates that rule. Existing entries keep their saved fields.",
+                        "Set a rule that renames a matching statement description and suggests a category on future log_entry calls. Supply the categoryId from list_categories. Optional currency narrows the match. Optional icon and imageKey set artwork for future entries. imageKey must identify a confirmed photo in your Outlayr account. Omit artwork to keep it or pass null to clear it. Repeating the descriptor and currency updates that rule. Existing entries keep their saved fields; update_merchant_artwork changes their image.",
                     handler: (ctx, args, user) =>
                         ctx.runMutation(internal.mcpManagement.setMerchantRule, { ...args, user }),
                     returns: SchemaToValidator.compileSchema(MerchantRule),
                     scope: MANAGE,
+                }),
+                update_merchant_artwork: tool({
+                    annotations: { idempotentHint: true, openWorldHint: false },
+                    args: SchemaToValidator.compileSchema(Schema.Struct(UpdateMerchantArtworkInput)).fields,
+                    description: [
+                        "Changes the image on every existing entry of one merchant, past and upcoming. Notes, categories and merchant rules stay as they are. New entries do not pick the image up on their own, except the next charges of a repeating entry; use set_merchant_rule for those.",
+                        "`descriptor` is the merchant as it appears on the entries; case, accents, spacing and punctuation are ignored. When search_merchants lists several `descriptors` for a merchant, call this once for each that differs beyond those.",
+                        "Provide one of `website`, the merchant's domain such as starbucks.com, to use its logo, or `imageKey`, one search_merchants shows for any merchant or a confirmed photo in your Outlayr account.",
+                        "Optional `currency` narrows the match to entries in that currency.",
+                        "Transfers and card fees are left out. Returns how many entries `changed`, and how many matching entries `kept` an icon, emoji or color someone chose.",
+                    ].join(" "),
+                    handler: async (ctx, args, user) => {
+                        const domain = args.website === undefined ? null : normalizeDomain(args.website);
+                        if (domain !== null && !(await runEdge(logoExists(domain)))) {
+                            throw new ConvexError(`Outlayr could not find a logo for ${domain}.`);
+                        }
+                        let changed = 0;
+                        let kept = 0;
+                        let cursor: string | null = null;
+                        do {
+                            // oxlint-disable-next-line no-await-in-loop -- each page starts at the previous page's cursor.
+                            const page: typeof MerchantArtworkPage.Type = await ctx.runMutation(
+                                internal.mcpManagement.updateMerchantArtwork,
+                                { ...args, cursor, user }
+                            );
+                            changed += page.changed;
+                            kept += page.kept;
+                            cursor = page.nextCursor;
+                        } while (cursor !== null);
+                        return { changed, kept };
+                    },
+                    returns: SchemaToValidator.compileSchema(UpdatedMerchantArtwork),
+                    scope: EDIT,
                 }),
                 log_entry: statesLedgerDay(
                     tool({

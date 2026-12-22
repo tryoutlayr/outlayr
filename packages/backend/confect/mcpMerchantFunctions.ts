@@ -13,14 +13,18 @@ import photoObjectsTable from "./_generated/tables/photoObjects";
 import photoSizesTable from "./_generated/tables/photoSizes";
 import transactionsTable from "./_generated/tables/transactions";
 import { handleErrors, managementError, requirePro, validateArtwork } from "./lib/mcpManagement";
+import { websiteLogoKey } from "./lib/merchantLogo";
 import { artworkOf, findMerchantRule, hasArtwork, merchantLook, merchantRuleView } from "./lib/merchantRules";
-import { ownsPhotoKey } from "./lib/photoKeys";
-import { refuseWhileDeleting } from "./lib/syncGuards";
+import { merchantLogoUrl, ownsPhotoKey } from "./lib/photoKeys";
+import { isReferenced } from "./lib/profileLedger";
+import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
+import { MCP_DEVICE_ID } from "./mcpEntries";
 import { setting, zoneOffset } from "./mcpLedger.impl";
 import type { Merchants } from "./mcpManagement";
 import spec from "./mcpManagement.spec";
 
 const MAX_MERCHANT_RULES = 500;
+const ARTWORK_PAGE = 200;
 
 const rulesByUser = Effect.fn("McpMerchants.rulesByUser")(function* rulesByUser(userId: string) {
     const reader = yield* DatabaseReader;
@@ -28,6 +32,29 @@ const rulesByUser = Effect.fn("McpMerchants.rulesByUser")(function* rulesByUser(
         .table(merchantRulesTable)
         .index("by_userId", (q) => q.eq("userId", userId))
         .take(MAX_MERCHANT_RULES);
+});
+
+const requireConfirmedPhoto = Effect.fn("McpMerchants.requireConfirmedPhoto")(function* requireConfirmedPhoto(
+    userId: string,
+    imageKey: string
+) {
+    if (!ownsPhotoKey(userId, imageKey)) {
+        return yield* managementError("Use a photo uploaded to your Outlayr account.");
+    }
+    const reader = yield* DatabaseReader;
+    const [photo, legacy] = yield* Effect.all([
+        reader
+            .table(photoSizesTable)
+            .index("by_key", (q) => q.eq("key", imageKey))
+            .first(),
+        reader
+            .table(photoObjectsTable)
+            .index("by_key", (q) => q.eq("key", imageKey))
+            .first(),
+    ]);
+    if (!Option.exists(photo, (row) => row.bytes > 0) && Option.isNone(legacy)) {
+        return yield* managementError("Upload and confirm the photo in Outlayr before using it.");
+    }
 });
 
 export const listMerchantRules = FunctionImpl.make(spec, "listMerchantRules", ({ user }) =>
@@ -98,22 +125,7 @@ export const setMerchantRule = FunctionImpl.make(spec, "setMerchantRule", (args)
             return yield* artworkError;
         }
         if (imageKey !== null) {
-            if (!ownsPhotoKey(userId, imageKey)) {
-                return yield* managementError("Use a photo uploaded to your Outlayr account.");
-            }
-            const [photo, legacy] = yield* Effect.all([
-                reader
-                    .table(photoSizesTable)
-                    .index("by_key", (q) => q.eq("key", imageKey))
-                    .first(),
-                reader
-                    .table(photoObjectsTable)
-                    .index("by_key", (q) => q.eq("key", imageKey))
-                    .first(),
-            ]);
-            if (!Option.exists(photo, (row) => row.bytes > 0) && Option.isNone(legacy)) {
-                return yield* managementError("Upload and confirm the photo in Outlayr before using it.");
-            }
+            yield* requireConfirmedPhoto(userId, imageKey);
         }
         const writer = yield* DatabaseWriter;
         const row = { categoryId, currency, descriptor, displayName, icon, imageKey, key, userId };
@@ -122,6 +134,71 @@ export const setMerchantRule = FunctionImpl.make(spec, "setMerchantRule", (args)
             yield* writer.table(merchantRulesTable).patch(id, row);
         }
         return { categoryId, currency, descriptor, displayName, icon, id, imageKey, match: merchantKey(descriptor) };
+    }).pipe(handleErrors, Effect.orDie)
+);
+
+/** One page of entries. The tool checks that a website has a logo first, since a mutation cannot fetch. */
+export const updateMerchantArtwork = FunctionImpl.make(spec, "updateMerchantArtwork", (args) =>
+    Effect.gen(function* run() {
+        const { userId } = args.user;
+        yield* requirePro(userId);
+        const key = merchantKey(args.descriptor);
+        if (key.length === 0) {
+            return yield* managementError("Provide the merchant description to match.");
+        }
+        const currency = args.currency?.trim().toUpperCase();
+        if (currency !== undefined && !isPickableCurrency(currency)) {
+            return yield* managementError("Use a supported currency code.");
+        }
+        if ((args.imageKey === undefined) === (args.website === undefined)) {
+            return yield* managementError("Provide either imageKey or website.");
+        }
+        if (args.imageKey !== undefined) {
+            // search_merchants also shows shared logo keys; one the ledger already uses is known to load.
+            const usedLogo = merchantLogoUrl(args.imageKey) !== null && (yield* isReferenced(userId, args.imageKey));
+            if (!usedLogo) {
+                yield* requireConfirmedPhoto(userId, args.imageKey);
+            }
+        }
+        const imageKey = args.imageKey ?? websiteLogoKey(args.website ?? "");
+        if (imageKey === null) {
+            return yield* managementError("Use the merchant's website domain, such as starbucks.com.");
+        }
+        const mainCurrency = (yield* setting(userId, "currency")) ?? "USD";
+        const reader = yield* DatabaseReader;
+        const writer = yield* DatabaseWriter;
+        const { page, isDone, continueCursor } = yield* reader
+            .table(transactionsTable)
+            .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null), "desc")
+            .paginate({ cursor: args.cursor, numItems: ARTWORK_PAGE });
+        const matches = page.filter(
+            (row) =>
+                row.feeForId == null &&
+                row.transferId == null &&
+                (currency === undefined || (row.currency ?? mainCurrency) === currency) &&
+                merchantKey(row.note) === key
+        );
+        // An emoji, glyph or tint is always someone's choice, so it stays, as when the apps spread a logo.
+        const open = matches.filter((row) => row.emoji === null && row.icon === null && row.customColor === null);
+        const stale = open.filter((row) => row.imageKey !== imageKey);
+        const now = yield* Clock.currentTimeMillis;
+        const counter = yield* seqCounter(userId);
+        for (const [index, row] of stale.entries()) {
+            yield* writer.table(transactionsTable).patch(row._id, {
+                deviceId: MCP_DEVICE_ID,
+                imageColor: null,
+                imageKey,
+                seq: counter.nextSeq + index,
+                updatedAt: Math.max(now, row.updatedAt + 1),
+            });
+        }
+        // No instants: artwork moves no balance.
+        yield* counter.advanceTo(counter.nextSeq + stale.length, []);
+        return {
+            changed: stale.length,
+            kept: matches.length - open.length,
+            nextCursor: isDone ? null : continueCursor,
+        };
     }).pipe(handleErrors, Effect.orDie)
 );
 
