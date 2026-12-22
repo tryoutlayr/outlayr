@@ -107,6 +107,7 @@ export function planStandings<Entry extends PlanEntry>(books: PlanBooks<Entry>, 
                             each.currency === account.currency
                     )
                     .reduce((sum, each) => sum + each.amount, 0),
+                id: row.localId,
                 sequence: row.sequence,
             }));
         const moved = live(books.transfers)

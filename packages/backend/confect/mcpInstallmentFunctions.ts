@@ -1,11 +1,9 @@
 import { decimalsFor } from "@outlayr/money/currency";
-import { installmentAllocations } from "@outlayr/money/installment-allocations";
-import { planStanding } from "@outlayr/money/installments";
+import { effectiveAllocations, planStandings } from "@outlayr/money/installment-books";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { roundMoney } from "@outlayr/money/round";
 import * as Clock from "effect/Clock";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import type { InstallmentAllocationsDoc, TransfersDoc } from "./_generated/docs";
@@ -29,8 +27,6 @@ type AllocationRow = Omit<InstallmentAllocationsDoc, "_id" | "_creationTime">;
 type Books = Effect.Success<ReturnType<typeof installmentBooks>>;
 type Requested = (typeof LinkInstallmentPaymentInput.installments.Type)[number];
 
-const instant = (at: number) => DateTime.toDate(DateTime.makeUnsafe(at));
-
 const sumMoney = (amounts: readonly number[], currency: string) =>
     roundMoney(
         amounts.reduce((sum, amount) => sum + amount, 0),
@@ -39,141 +35,85 @@ const sumMoney = (amounts: readonly number[], currency: string) =>
 
 const installmentBooks = Effect.fn("McpInstallments.books")(function* installmentBooks(userId: string) {
     const reader = yield* DatabaseReader;
-    const [accounts, plans, installments, outsidePayments, allocations, transfers, transactions] = yield* Effect.all(
-        [
-            reader
-                .table(accountsTable)
-                .index("by_user_and_seq", (q) => q.eq("userId", userId))
-                .collect(),
-            reader
-                .table(installmentPlansTable)
-                .index("by_user_and_seq", (q) => q.eq("userId", userId))
-                .collect(),
-            reader
-                .table(installmentsTable)
-                .index("by_user_and_seq", (q) => q.eq("userId", userId))
-                .collect(),
-            reader
-                .table(outsidePaymentsTable)
-                .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null))
-                .collect(),
-            reader
-                .table(installmentAllocationsTable)
-                .index("by_user_and_seq", (q) => q.eq("userId", userId))
-                .collect(),
-            reader
-                .table(transfersTable)
-                .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null))
-                .collect(),
-            reader
-                .table(transactionsTable)
-                .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null))
-                .collect(),
-        ],
-        { concurrency: "unbounded" }
-    );
-    return { accounts, allocations, installments, outsidePayments, plans, transactions, transfers };
+    const [accounts, installmentPlans, installments, outsidePayments, installmentAllocations, transfers, transactions] =
+        yield* Effect.all(
+            [
+                reader
+                    .table(accountsTable)
+                    .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                    .collect(),
+                reader
+                    .table(installmentPlansTable)
+                    .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                    .collect(),
+                reader
+                    .table(installmentsTable)
+                    .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                    .collect(),
+                reader
+                    .table(outsidePaymentsTable)
+                    .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null))
+                    .collect(),
+                reader
+                    .table(installmentAllocationsTable)
+                    .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                    .collect(),
+                reader
+                    .table(transfersTable)
+                    .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null))
+                    .collect(),
+                reader
+                    .table(transactionsTable)
+                    .index("by_user_and_deletedAt_and_date", (q) => q.eq("userId", userId).eq("deletedAt", null))
+                    .collect(),
+            ],
+            { concurrency: "unbounded" }
+        );
+    return {
+        accounts,
+        installmentAllocations,
+        installmentPlans,
+        installments,
+        outsidePayments,
+        transactions,
+        transfers,
+    };
 });
 
 function installmentStandings(
-    books: Books,
-    allocations: readonly AllocationRow[],
+    books: Omit<Books, "installmentAllocations"> & { installmentAllocations: readonly AllocationRow[] },
     { now, offsetAt }: { now: number; offsetAt: OffsetAt }
 ) {
-    const accounts = new Map(books.accounts.filter((row) => row.deletedAt === null).map((row) => [row.localId, row]));
-    const fees = books.transactions.filter((row) => row.installmentId != null && !row.income);
+    const accountNames = new Map(books.accounts.map((row) => [row.localId, row.name]));
     const dayOf = (at: number) => isoDay(at, offsetAt(at));
-    const { freeByTransfer, paidByPlan } = installmentAllocations(
-        books.plans.map((plan) => ({
-            accountId: plan.accountId,
-            currency: accounts.get(plan.accountId)?.currency,
-            deletedAt: plan.deletedAt === null ? null : instant(plan.deletedAt),
+    const plans = planStandings(books, now).map(({ account, plan, purchase, standing }) => ({
+        purchasedAt: purchase?.date ?? null,
+        view: {
+            account: accountNames.get(account.localId) ?? "",
+            accountId: account.localId,
+            currency: account.currency,
             id: plan.localId,
-        })),
-        books.transfers.map((row) => ({
-            date: instant(row.date),
-            fromAccountId: row.fromAccountId,
-            id: row.localId,
-            installmentPlanId: row.installmentPlanId ?? null,
-            toAccountId: row.toAccountId,
-            toAmount: row.toAmount,
-            toCurrency: row.toCurrency,
-        })),
-        allocations.map((row) => ({
-            amount: row.amount,
-            dateCreated: instant(row.dateCreated),
-            deletedAt: row.deletedAt === null ? null : instant(row.deletedAt),
-            id: row.localId,
-            planId: row.planId,
-            transferId: row.transferId,
-        }))
-    );
-    const plans = books.plans.flatMap((plan) => {
-        const account = accounts.get(plan.accountId);
-        if (plan.deletedAt !== null || !account) {
-            return [];
-        }
-        const { currency } = account;
-        const purchase = books.transactions.find((row) => row.localId === plan.transactionId);
-        const rows = books.installments
-            .filter((row) => row.deletedAt === null && row.planId === plan.localId)
-            .map((row) => ({
-                amount: row.amount,
-                dueDate: instant(row.dueDate),
-                fee: sumMoney(
-                    fees
-                        .filter(
-                            (fee) =>
-                                fee.installmentId === row.localId &&
-                                fee.accountId === plan.accountId &&
-                                fee.currency === currency
-                        )
-                        .map((fee) => fee.amount),
-                    currency
-                ),
-                id: row.localId,
-                sequence: row.sequence,
-            }));
-        // Unrounded, as the apps pass it: planStanding rounds once.
-        const paid = [
-            ...books.transfers
-                .filter((row) => row.installmentPlanId === plan.localId && row.toAccountId === plan.accountId)
-                .map((row) => row.toAmount),
-            ...books.outsidePayments.filter((row) => row.planId === plan.localId).map((row) => row.amount),
-            paidByPlan.get(plan.localId) ?? 0,
-        ].reduce((sum, amount) => sum + amount, 0);
-        const standing = planStanding(rows, paid, instant(now), currency);
-        return [
-            {
-                purchasedAt: purchase?.date ?? null,
-                view: {
-                    account: account.name,
-                    accountId: account.localId,
-                    currency,
-                    id: plan.localId,
-                    installments: standing.rows.map((each) => {
-                        const dueDate = dayOf(each.row.dueDate.getTime());
-                        return {
-                            amount: each.owed,
-                            dueDate,
-                            id: each.row.id,
-                            overdue: each.status !== "paid" && dueDate < dayOf(now),
-                            paid: each.covered,
-                            remaining: each.remaining,
-                            status: each.status,
-                            upfront: each.row.sequence === 0,
-                        };
-                    }),
-                    name: purchase?.note.trim() ?? "",
-                    paid: standing.paid,
-                    purchaseDate: purchase ? dayOf(purchase.date) : null,
-                    remaining: standing.remaining,
-                    total: standing.scheduled,
-                },
-            },
-        ];
-    });
-    return { freeByTransfer, plans };
+            installments: standing.rows.map((each) => {
+                const dueDate = dayOf(each.row.dueDate.getTime());
+                return {
+                    amount: each.owed,
+                    dueDate,
+                    id: each.row.id,
+                    overdue: each.status !== "paid" && dueDate < dayOf(now),
+                    paid: each.covered,
+                    remaining: each.remaining,
+                    status: each.status,
+                    upfront: each.row.sequence === 0,
+                };
+            }),
+            name: purchase?.note.trim() ?? "",
+            paid: standing.paid,
+            purchaseDate: purchase ? dayOf(purchase.date) : null,
+            remaining: standing.remaining,
+            total: standing.scheduled,
+        },
+    }));
+    return { freeByTransfer: effectiveAllocations(books).freeByTransfer, plans };
 }
 
 type Plan = ReturnType<typeof installmentStandings>["plans"][number];
@@ -200,7 +140,7 @@ export const listInstallments = FunctionImpl.make(spec, "listInstallments", ({ u
         const now = yield* Clock.currentTimeMillis;
         const offsetAt = yield* zoneOffset(userId, now);
         const books = yield* installmentBooks(userId);
-        const { freeByTransfer, plans } = installmentStandings(books, books.allocations, { now, offsetAt });
+        const { freeByTransfer, plans } = installmentStandings(books, { now, offsetAt });
         const unpaid = plans.filter((plan) => plan.view.remaining > 0);
         const accountNames = new Map(books.accounts.map((row) => [row.localId, row.name]));
         return {
@@ -300,7 +240,10 @@ export const linkInstallmentPayment = FunctionImpl.make(spec, "linkInstallmentPa
             rowIds.set(planId, yield* keyedLocalId(userId, `${requestId}:${planId}`));
         }
         const result = (rows: readonly AllocationRow[], allocations: readonly AllocationRow[]) => {
-            const { freeByTransfer, plans } = installmentStandings(books, allocations, clock);
+            const { freeByTransfer, plans } = installmentStandings(
+                { ...books, installmentAllocations: allocations },
+                clock
+            );
             return {
                 available: freeByTransfer.get(paymentId) ?? 0,
                 linked: rows.map((row) => ({ amount: row.amount, planId: row.planId })),
@@ -310,18 +253,18 @@ export const linkInstallmentPayment = FunctionImpl.make(spec, "linkInstallmentPa
         };
 
         const savedIds = new Set(rowIds.values());
-        const saved = books.allocations.filter((row) => savedIds.has(row.localId));
+        const saved = books.installmentAllocations.filter((row) => savedIds.has(row.localId));
         if (saved.length > 0) {
             return saved.some((row) => row.deletedAt !== null)
                 ? yield* managementError("The link saved with this idempotency key was removed.")
-                : result(saved, books.allocations);
+                : result(saved, books.installmentAllocations);
         }
 
         const payment = books.transfers.find((row) => row.localId === paymentId);
         if (!payment) {
             return yield* managementError("Payment not found.");
         }
-        const { freeByTransfer, plans } = installmentStandings(books, books.allocations, clock);
+        const { freeByTransfer, plans } = installmentStandings(books, clock);
         const counter = yield* seqCounter(userId);
         const rows: AllocationRow[] = [];
         for (const [planId, localId] of rowIds) {
@@ -361,6 +304,6 @@ export const linkInstallmentPayment = FunctionImpl.make(spec, "linkInstallmentPa
             yield* writer.table(installmentAllocationsTable).insert(row);
         }
         yield* counter.advanceTo(counter.nextSeq + rows.length);
-        return result(rows, [...books.allocations, ...rows]);
+        return result(rows, [...books.installmentAllocations, ...rows]);
     }).pipe(handleErrors, Effect.orDie)
 );
