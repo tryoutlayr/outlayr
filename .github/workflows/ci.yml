@@ -113,7 +113,10 @@ jobs:
                   done
                   vp exec effect-language-service patch
 
+            # apps/app needs about 3.8 GB, so close to Node's 4 GB default that it ran out at random.
             - name: Typecheck
+              env:
+                  NODE_OPTIONS: --max-old-space-size=6144
               run: vp run $TYPECHECK check-types
 
             - name: Confect codegen is committed
