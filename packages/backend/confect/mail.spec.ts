@@ -129,7 +129,6 @@ export default GroupSpec.make()
                 revision: Schema.Number,
                 lease: Schema.Number,
                 done: Schema.Boolean,
-                email: Schema.NullOr(Schema.String),
             }),
             returns: () => Schema.Null,
         })

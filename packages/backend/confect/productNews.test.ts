@@ -413,6 +413,45 @@ test("a new owner's no stops mail still going to the address for its old owner",
     expect(writes).toStrictEqual([captured("changed@example.com")]);
 });
 
+test("an unsubscribe counts when the address moves on before its old owner's change is sent", async () => {
+    const { changeEmail, drain, email, later, set, t, upstream, userId } = await setup();
+    await set("yes");
+    await drain();
+    await later(CONFIRM);
+    await changeEmail(false);
+    upstream.pages = [[optOut(email, Date.now())]];
+    vi.advanceTimersByTime(1000);
+    const next = await newOwnerAnswers(t, email, "yes");
+    // Holds back the old owner's run, so the new owner's yes lifts the opt-out first.
+    await t.run(async (ctx) => {
+        const old = await ctx.db
+            .query("mailState")
+            .withIndex("by_userId", (q) => q.eq("userId", userId))
+            .unique();
+        if (old) {
+            await ctx.db.patch(old._id, { newsDueAt: Date.now() + DAY });
+        }
+    });
+    await drain();
+    await expect(choices(t)).resolves.toStrictEqual({ [userId]: "no", [next.userId]: "yes" });
+});
+
+test("an old email's unsubscribe link works while the new address is unverified", async () => {
+    const { changeEmail, drain, email, later, set, state, updateUser, upstream } = await setup();
+    await set("yes");
+    await drain();
+    await changeEmail();
+    await drain();
+    await updateUser({ emailVerified: false });
+    await later(CONFIRM);
+    await later(DAY);
+    await later(CONFIRM);
+    await later(CONFIRM);
+    upstream.pages = [[optOut(email, Date.now())]];
+    await later(1);
+    expect((await state())?.productNews).toMatchObject({ choice: "no", source: "unsubscribe" });
+});
+
 test("a yes survives its address being unverified for a while", async () => {
     const { drain, email, later, set, updateUser, writes } = await setup();
     await set("yes");

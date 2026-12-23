@@ -324,7 +324,7 @@ const startNews = FunctionImpl.make(
         const table = (yield* DatabaseWriter).table(mailState);
         const settled = state.newsStage === "settled";
         // The daily check, for a plan that lapsed or an address that changed without telling us.
-        if (settled && contact?.email === state.newsEmail && contact?.plan === state.newsPlan) {
+        if (settled && contact?.plan === state.newsPlan && (!contact || contact.email === state.newsEmail)) {
             yield* table.patch(state._id, {
                 newsDueAt: state.productNews.choice === "yes" ? now + RECHECK_MS : undefined,
             });
@@ -361,11 +361,13 @@ const claimNewsEmail = FunctionImpl.make(
             .table(mailState)
             .index("by_newsOldEmail", (q) => q.eq("newsOldEmail", email))
             .collect();
-        for (const owner of before) {
-            // This run lifts the opt-out next, so it has to count for whoever had the address before.
-            if (owner.userId !== userId && optedOutAt !== null) {
-                yield* saveUnsubscribe(owner, optedOutAt);
+        // This run lifts the opt-out next, so it has to count for whoever had the address before.
+        if (optedOutAt !== null) {
+            for (const owner of [...before, ...(yield* publishing(email, userId))]) {
+                yield* owner.userId === userId ? Effect.void : saveUnsubscribe(owner, optedOutAt);
             }
+        }
+        for (const owner of before) {
             // The address is theirs now, so an unsubscribe from it no longer speaks for whoever had it before.
             yield* table.patch(owner._id, { newsOldEmail: undefined });
         }
@@ -395,7 +397,7 @@ const newsUnsubscribed = FunctionImpl.make(
 const finishNews = FunctionImpl.make(
     spec,
     "finishNews",
-    Effect.fn("Mail.finishNews")(function* finishNews({ userId, revision, lease, email, done }) {
+    Effect.fn("Mail.finishNews")(function* finishNews({ userId, revision, lease, done }) {
         const state = yield* stateOf(userId);
         if (!state || state.newsLeaseUntil !== lease) {
             return null;
@@ -410,12 +412,12 @@ const finishNews = FunctionImpl.make(
             yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.mail.syncNews, { userId });
         } else if (done && state.newsStage === "send") {
             yield* table.patch(state._id, { newsDueAt: now + CONFIRM_MS, newsStage: "confirm" });
-        } else if (done && email !== null) {
+        } else if (done && state.productNews?.choice === "yes") {
+            // Even if the address is unverified for now: emails already sent still carry it in their unsubscribe link.
             yield* table.patch(state._id, { newsDueAt: now + RECHECK_MS, newsStage: "settled" });
         } else if (done) {
             yield* table.patch(state._id, {
-                // A yes whose address is unverified for now is checked again, since verifying it may not tell us.
-                newsDueAt: state.productNews?.choice === "yes" ? now + RECHECK_MS : undefined,
+                newsDueAt: undefined,
                 newsEmail: undefined,
                 newsOldEmail: undefined,
                 newsStage: "settled",
@@ -482,7 +484,6 @@ const syncNews = FunctionImpl.make(
             revision,
             lease,
             done: status === 200,
-            email: contact?.email ?? null,
         });
     }, Effect.orDie)
 );
