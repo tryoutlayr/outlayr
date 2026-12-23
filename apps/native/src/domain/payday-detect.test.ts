@@ -67,6 +67,12 @@ describe("detectPaydays", () => {
             pattern: { kind: "fortnightly", weekday: 5 },
         },
         {
+            dates: ["2026-12-07", "2026-12-12", "2026-12-19"],
+            name: "every Saturday when the first came on the Monday after",
+            next: "2026-12-26",
+            pattern: { kind: "weekly", weekday: 6 },
+        },
+        {
             dates: ["2026-12-04", "2026-12-11", "2026-12-18"],
             name: "every week",
             next: "2026-12-25",
@@ -143,6 +149,21 @@ describe("detectPaydays", () => {
             DEVICE_ZONE
         );
         expect(found).toMatchObject([{ key: "#pay|USD", pattern: { day: LAST_DAY, kind: "monthly" } }]);
+    });
+
+    it("keeps a name that was once scheduled out of the Paycheck fallback", () => {
+        const entries = [
+            paid("2026-11-30", { categoryId: "business", categoryPreset: null, onceRecurring: true }),
+            paid("2026-12-15"),
+            paid("2026-12-31"),
+        ];
+        expect(detectPaydays(entries, day("2027-01-02"), DEVICE_ZONE)).toStrictEqual([]);
+    });
+
+    it("only claims one amount and one account when every deposit shares them", () => {
+        const entries = [paid("2026-11-30", { accountId: "old" }), paid("2026-12-15", { amount: 1210 })];
+        const [payday] = detectPaydays(entries, day("2026-12-20"), DEVICE_ZONE);
+        expect(payday).toMatchObject({ sameAccount: false, steady: false });
     });
 
     it("puts the main job before a smaller one", () => {

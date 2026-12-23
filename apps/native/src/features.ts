@@ -801,7 +801,7 @@ export const features = {
         ],
     },
     "payday-suggested": {
-        link: "/dev/runway?state=suggested",
+        link: "/dev/runway?state=unwanted",
         proves: "Past deposits that look like paydays are offered as a schedule, and Not a payday returns Runway to its payday question.",
         says: ["payday suggestion", "suggested paydays from past income", "not a payday"],
         steps: [

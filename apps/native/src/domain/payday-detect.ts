@@ -30,6 +30,8 @@ export interface DetectedPayday {
     /** The first payday after today and after the last deposit. */
     next: Date;
     pattern: PayPattern;
+    /** Every deposit went into the latest one's account, so the copy can name it. */
+    sameAccount: boolean;
     /** Every deposit was the same amount, so the copy can state it as a fact. */
     steady: boolean;
 }
@@ -57,6 +59,13 @@ const FEWEST = { fortnightly: 2, monthly: 2, twice: 2, weekly: 3 } as const sati
 const SLACK_DAYS = { fortnightly: 1, monthly: 3, twice: 3, weekly: 1 } as const satisfies Record<PayRhythm, number>;
 /** Half a cycle without a deposit reads as stopped, not late. */
 const LATE_DAYS = { fortnightly: 7, monthly: 15, twice: 8, weekly: 4 } as const satisfies Record<PayRhythm, number>;
+/** The fewest and most days two paydays in a row can be apart, drift included. Rules out most income cheaply. */
+const GAP_DAYS = {
+    fortnightly: [10, 18],
+    monthly: [22, 37],
+    twice: [5, 24],
+    weekly: [3, 11],
+} as const satisfies Record<PayRhythm, readonly [number, number]>;
 const PER_MONTH = { fortnightly: 26 / 12, monthly: 1, twice: 2, weekly: 52 / 12 } as const satisfies Record<
     PayRhythm,
     number
@@ -93,16 +102,23 @@ function daysBetween(from: Date, to: Date): number {
 }
 
 function patternsFor(run: readonly Deposit[], calendar: ZonedCalendar): PayPattern[] {
+    const gaps = run.slice(1).map(({ day }, index) => daysBetween(run[index]?.day ?? day, day));
+    const possible = (kind: PayRhythm) => {
+        const [fewest, most] = GAP_DAYS[kind];
+        return gaps.every((gap) => gap >= fewest && gap <= most);
+    };
+    const kinds = { monthly: possible("monthly"), twice: possible("twice") };
+    const weekly = (["weekly", "fortnightly"] as const).filter(possible);
+    if (!kinds.monthly && !kinds.twice && weekly.length === 0) {
+        return [];
+    }
     const parts = run.map(({ day }) => calendar.parts(day.getTime()));
     const weekdays = [...new Set(parts.map(({ weekday }) => weekday))];
     const days = [...new Set([...USUAL_DAYS, ...parts.map(({ date }) => date)])];
     return [
-        ...weekdays.flatMap((weekday): PayPattern[] => [
-            { kind: "weekly", weekday },
-            { kind: "fortnightly", weekday },
-        ]),
-        ...days.map((day): PayPattern => ({ day, kind: "monthly" })),
-        ...days.flatMap((first) =>
+        ...weekdays.flatMap((weekday) => weekly.map((kind): PayPattern => ({ kind, weekday }))),
+        ...(kinds.monthly ? days : []).map((day): PayPattern => ({ day, kind: "monthly" })),
+        ...(kinds.twice ? days : []).flatMap((first) =>
             days
                 .filter((second) => {
                     const apart = Math.min(second, 30) - first;
@@ -162,7 +178,8 @@ function fitOf(
     }
     const slack = SLACK_DAYS[pattern.kind];
     let best: Fit | null = null;
-    for (const start of payDates(pattern, calendar.addDays(first.day, -slack), 2, zone)) {
+    // Two days back at least: pay due on a Saturday can arrive the Monday after.
+    for (const start of payDates(pattern, calendar.addDays(first.day, -Math.max(slack, 2)), 2, zone)) {
         const expected = paydaysFrom(pattern, start, run.length + 1, zone);
         let drift = 0;
         const fits = run.every(({ day }, index) => {
@@ -185,9 +202,6 @@ function fitOf(
 }
 
 function detectGroup(key: string, entries: readonly IncomeEntry[], now: Date, zone: LedgerZone): DetectedPayday | null {
-    if (entries.some((entry) => entry.recurringType > 0 || entry.onceRecurring)) {
-        return null;
-    }
     const calendar = zonedCalendar(zone);
     const today = calendar.startOfDay(now);
     // Two rows on one day are one payday: a duplicate, or pay split in two. The larger is the closer figure.
@@ -203,9 +217,9 @@ function detectGroup(key: string, entries: readonly IncomeEntry[], now: Date, zo
     for (let size = Math.min(deposits.length, LONGEST_RUN); size >= 2; size -= 1) {
         const run = deposits.slice(-size);
         const amounts = run.map(({ entry }) => entry.amount);
-        const steady = within(amounts, STEADY_TOLERANCE);
         // Two deposits always have some rhythm. They count only as the whole history, at one amount.
-        const enough = size > 2 ? within(amounts, VARYING_TOLERANCE) : steady && deposits.length === 2;
+        const enough =
+            size > 2 ? within(amounts, VARYING_TOLERANCE) : deposits.length === 2 && within(amounts, STEADY_TOLERANCE);
         if (!enough) {
             continue;
         }
@@ -218,6 +232,7 @@ function detectGroup(key: string, entries: readonly IncomeEntry[], now: Date, zo
         }
         const latest = run.at(-1);
         if (best !== null && latest !== undefined) {
+            const { accountId, amount } = latest.entry;
             return {
                 count: size,
                 key,
@@ -225,16 +240,26 @@ function detectGroup(key: string, entries: readonly IncomeEntry[], now: Date, zo
                 logged: run.slice(-2).map(({ day }) => day),
                 next: best.next,
                 pattern: best.pattern,
-                steady,
+                sameAccount: run.every(({ entry }) => entry.accountId === accountId),
+                steady: amounts.every((other) => other === amount),
             };
         }
     }
     return null;
 }
 
+function nameKey({ categoryId, currency, note }: IncomeEntry): string | null {
+    const name = descriptorKey(note);
+    if (isMatchableKey(name)) {
+        return `${name}|${currency ?? ""}`;
+    }
+    return categoryId === null ? null : `#${categoryId}|${currency ?? ""}`;
+}
+
 function detectBy(
     entries: readonly IncomeEntry[],
     keyOf: (entry: IncomeEntry) => string | null,
+    scheduled: ReadonlySet<string>,
     now: Date,
     zone: LedgerZone
 ): DetectedPayday[] {
@@ -244,15 +269,16 @@ function detectBy(
         if (key === null) {
             continue;
         }
-        const scoped = `${key}|${entry.currency ?? ""}`;
-        const group = groups.get(scoped);
+        const group = groups.get(key);
         if (group) {
             group.push(entry);
         } else {
-            groups.set(scoped, [entry]);
+            groups.set(key, [entry]);
         }
     }
-    return [...groups].flatMap(([key, group]) => detectGroup(key, group, now, zone) ?? []);
+    return [...groups].flatMap(([key, group]) =>
+        group.some((entry) => scheduled.has(nameKey(entry) ?? "")) ? [] : (detectGroup(key, group, now, zone) ?? [])
+    );
 }
 
 const monthlyWorth = ({ latest, pattern }: DetectedPayday) => latest.amount * PER_MONTH[pattern.kind];
@@ -266,25 +292,20 @@ export function detectPaydays(entries: readonly IncomeEntry[], now: Date, zone: 
             entry.feeForId === null &&
             !NOT_PAY.has(entry.categoryPreset ?? "")
     );
-    const byName = detectBy(
-        pay,
-        ({ categoryId, note }) => {
-            const key = descriptorKey(note);
-            if (isMatchableKey(key)) {
-                return key;
-            }
-            return categoryId === null ? null : `#${categoryId}`;
-        },
-        now,
-        zone
+    // A name that was ever on a schedule stays out of both passes, whichever category its later deposits are in.
+    const scheduled = new Set(
+        pay.filter((entry) => entry.recurringType > 0 || entry.onceRecurring).flatMap((entry) => nameKey(entry) ?? [])
     );
+    const byName = detectBy(pay, nameKey, scheduled, now, zone);
     // Names like "Salary November" never repeat, but the Paycheck category they are filed under does.
     const detected =
         byName.length > 0
             ? byName
             : detectBy(
                   pay,
-                  ({ categoryId, categoryPreset }) => (categoryPreset === "Paycheck" ? `#${categoryId}` : null),
+                  ({ categoryId, categoryPreset, currency }) =>
+                      categoryPreset === "Paycheck" ? `#${categoryId}|${currency ?? ""}` : null,
+                  scheduled,
                   now,
                   zone
               );

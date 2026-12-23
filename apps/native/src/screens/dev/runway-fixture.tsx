@@ -15,12 +15,12 @@ import { detectPaydays } from "@/domain/payday-detect";
 import type { IncomeEntry } from "@/domain/payday-detect";
 import { projectRunway } from "@/domain/runway";
 import type { RunwayTransactionInput } from "@/domain/runway";
-import { useOnMount } from "@/lib/lifecycle";
+import { useMirror, useOnMount } from "@/lib/lifecycle";
 import { RunwayView } from "@/screens/runway";
 import { createCommand } from "@/state/atom-command";
 import { useAtomAction } from "@/state/use-atom-action";
 
-type State = "month" | "short" | "due" | "setup" | "suggested";
+type State = "month" | "short" | "due" | "setup" | "suggested" | "unwanted";
 
 const SUGGESTED_KEY = `${descriptorKey("Acme Payroll")}|USD`;
 
@@ -69,6 +69,10 @@ export default function RunwayFixture() {
         setGoals({ db, enabled: false });
         setAccount({ accountId: "emergency", db, included: false });
         setVaries({ db });
+        return undefined;
+    });
+    // Opening another state's link reuses this screen, so a dismissal would outlive the replay that made it.
+    useMirror([state], () => {
         setDismissedPayday({ db, key: SUGGESTED_KEY });
         return undefined;
     });
@@ -88,8 +92,8 @@ export default function RunwayFixture() {
         transferId: null,
     }));
     const detected = detectPaydays(suggestedIncome, now, zone)[0] ?? null;
-    const suggestion =
-        state === "suggested" && detected !== null && !dismissed.includes(detected.key) ? detected : null;
+    const suggesting = state === "suggested" || state === "unwanted";
+    const suggestion = suggesting && detected !== null && !dismissed.includes(detected.key) ? detected : null;
     const monthly = (name: string, amount: number, date: number, category: string | null): RunwayTransactionInput => ({
         accountId: "checking",
         amount,
@@ -110,7 +114,7 @@ export default function RunwayFixture() {
         monthly("Spotify", 12, 21, "Subscriptions"),
     ];
     const setup = state === "setup";
-    const due = state === "due" || state === "suggested";
+    const due = state === "due" || suggesting;
     const runway = projectRunway({
         accounts: setup
             ? []

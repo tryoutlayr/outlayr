@@ -85,7 +85,7 @@ export function PaydaySuggestion({ accounts, currency, onEdit, suggestion }: Pay
         hidden ? maskedAmount(entryCurrency) : formatAmount(amount, entryCurrency, showCents, language);
     const amountLabel = money(suggestion.latest.amount);
     const account =
-        suggestion.latest.accountId === null
+        suggestion.latest.accountId === null || !suggestion.sameAccount
             ? null
             : (accounts.find((row) => row.id === suggestion.latest.accountId) ?? null);
     let copyKey:
