@@ -308,6 +308,7 @@ const enroll = (t: Harness["t"], userId: string, countryCode = "VE") =>
 
 test("enrolling an account sends its address in its language, once", async () => {
     const { drain, email, t, userId, writes } = await setup();
+    await t.mutation(internal.mail.rememberLanguage, { language: "en", userId });
     vi.advanceTimersByTime(DAY);
     await expect(enroll(t, userId)).resolves.toStrictEqual({ enrolled: 1, skipped: 0 });
     await drain();

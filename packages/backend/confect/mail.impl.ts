@@ -234,7 +234,7 @@ const enrollNews = FunctionImpl.make(
                 continue;
             }
             yield* saveState(userId, state, {
-                language: state?.language ?? language,
+                language,
                 // Until the first send records it, so an unsubscribe from it still counts if the address changes first.
                 newsOldEmail: user.email,
                 productNews: { at: now, choice: "yes", countryCode: countryCode.toUpperCase(), source: "enrolled" },
