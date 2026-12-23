@@ -27,11 +27,8 @@ export const DEFAULT_PATTERN = {
     weekly: { kind: "weekly", weekday: 5 },
 } as const satisfies { [Rhythm in PayRhythm]: Extract<PayPattern, { kind: Rhythm }> };
 
-/** Two different days, the earlier one first. */
+/** The earlier day first. The menus never offer the same day twice. */
 export function twiceOn(first: number, second: number): PayPattern {
-    if (first === second) {
-        return { day: first, kind: "monthly" };
-    }
     return { days: first < second ? [first, second] : [second, first], kind: "twice" };
 }
 

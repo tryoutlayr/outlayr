@@ -3,11 +3,12 @@ import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone, ZonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import { useRef, useState } from "react";
-import { Platform, ScrollView, View } from "react-native";
+import { Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccountPickerSheet } from "@/components/account-picker-sheet";
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
+import { SHORT_SCREEN_HEIGHT } from "@/components/first-run-parts";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useBankAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
@@ -80,11 +81,13 @@ export function PaydayScreen({ onDirtyChange, onDone, rhythm }: PaydayScreenProp
     const insets = useSafeAreaInsets();
     const gutter = useReadableGutter(20);
     const largeText = useAccessibilityTextSize();
+    const { height } = useWindowDimensions();
     const android = Platform.OS === "android";
 
     const [mode, setMode] = useState<"pattern" | "varies">(rhythm === "varies" ? "varies" : "pattern");
     const [pattern, setPattern] = useState<PayPattern>(() => initialPattern(rhythm));
-    const defaultAccountId = runway.accounts.find((row) => row.group === "spending" && row.included)?.id ?? null;
+    const included = runway.accounts.filter((row) => row.included);
+    const defaultAccountId = included.find((row) => row.group === "spending")?.id ?? null;
     const [accountId, setAccountId] = useState<string | null>(defaultAccountId);
     const [pickedCurrency, setPickedCurrency] = useState<string | null>(null);
     const [amountText, setAmountText] = useState("");
@@ -327,6 +330,8 @@ export function PaydayScreen({ onDirtyChange, onDone, rhythm }: PaydayScreenProp
     const sheets = (
         <>
             <AccountPickerSheet
+                // Pay into an account Runway leaves out would save, and Runway would still ask for a payday.
+                accounts={bankAccounts.filter((row) => included.some(({ id }) => id === row.id))}
                 db={db}
                 onCreate={() => {
                     accountSheet.current?.dismiss();
@@ -347,7 +352,8 @@ export function PaydayScreen({ onDirtyChange, onDone, rhythm }: PaydayScreenProp
         </>
     );
 
-    if (largeText) {
+    // Pinned on a short screen, the keypad would cover the date this mode requires.
+    if (largeText || (mode === "varies" && height < SHORT_SCREEN_HEIGHT)) {
         return (
             <View className={`flex-1 ${surfaceClass}`}>
                 <ScrollView
