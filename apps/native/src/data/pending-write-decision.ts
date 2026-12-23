@@ -1,6 +1,6 @@
 import { matchCardAccount } from "@outlayr/money/match-card-account";
 import { isMatchableKey, merchantKey } from "@outlayr/money/merchant-key";
-import { anchorDayOf, nextDateInZone, RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { anchorDayOf, nextDateInZone, RECURRING_TYPE, SETTLE_WINDOW_DAYS } from "@outlayr/money/recurrence";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
@@ -34,7 +34,7 @@ export { WALLET_DEDUPE_WINDOW_MS } from "@/lib/queue-file";
 const SETTLE_REPEAT_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
 const REPEATS_ON_SETTLE = /payoneer/i;
 
-const SUBSCRIPTION_SETTLE_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
+const SUBSCRIPTION_SETTLE_WINDOW_MS = SETTLE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 const SUBSCRIPTION_PRICE_BAND = { max: 2, min: 0.5 } as const;
 // Tag transfers in the existing ledger so transaction lookups never open a fee as the purchase.
 export const LOAN_PREFIX = "loan:";

@@ -1,4 +1,4 @@
-import { nextDate, nextLanding, RECURRING_TYPE, schedulePreview } from "@outlayr/money/recurrence";
+import { nextDate, nextLanding, RECURRING_TYPE, schedulePreview, stepWall } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
 const at = (y: number, m: number, day: number): Date => new Date(y, m - 1, day);
@@ -39,6 +39,22 @@ describe("advancing one occurrence", () => {
     it("re-anchors a yearly cadence back onto the leap day", () => {
         expect(ymd(nextDate(at(2025, 2, 28), RECURRING_TYPE.yearly, 1, 29))).toStrictEqual([2026, 2, 28]);
         expect(ymd(nextDate(at(2027, 2, 28), RECURRING_TYPE.yearly, 1, 29))).toStrictEqual([2028, 2, 29]);
+    });
+
+    // Pay due on the 1st that a bank posts on Oct 30 used to be due again on Nov 1.
+    it.each([
+        { anchor: 1, landed: [2026, 10, 30], next: [2026, 12, 1], type: RECURRING_TYPE.monthly },
+        { anchor: 31, landed: [2026, 11, 2], next: [2026, 11, 30], type: RECURRING_TYPE.monthly },
+        { anchor: 30, landed: [2027, 3, 2], next: [2027, 3, 30], type: RECURRING_TYPE.monthly },
+        { anchor: 1, landed: [2026, 12, 30], next: [2028, 1, 1], type: RECURRING_TYPE.yearly },
+        { anchor: 15, landed: [2026, 10, 12], next: [2026, 11, 15], type: RECURRING_TYPE.monthly },
+    ] as const)("steps from the due date when a charge for day $anchor lands on $landed", (row) => {
+        const [year, month, day] = row.landed;
+        expect(ymd(nextDate(at(year, month, day), row.type, 1, row.anchor))).toStrictEqual(row.next);
+        const [nextYear, nextMonth, nextDay] = row.next;
+        expect(stepWall(Date.UTC(year, month - 1, day), row.type, 1, row.anchor)).toBe(
+            Date.UTC(nextYear, nextMonth - 1, nextDay)
+        );
     });
 
     it("treats a coefficient that cannot mean anything as one step", () => {

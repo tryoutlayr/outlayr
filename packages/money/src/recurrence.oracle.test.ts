@@ -80,17 +80,26 @@ const fromUtcDay = (ms: number): Ymd => {
 };
 const daysInMonth = (y: number, m: number): number => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
 
+const monthOn = (origin: Ymd, months: number, anchor: number): Ymd => {
+    const total = origin[0] * 12 + origin[1] + months;
+    const y = Math.floor(total / 12);
+    const m = total - y * 12;
+    return [y, m, Math.min(anchor, daysInMonth(y, m))];
+};
+
+// A charge that settled within four days of a neighbouring month's due date was that month's charge.
+const dueFor = (origin: Ymd, anchor: number): Ymd =>
+    [monthOn(origin, 1, anchor), monthOn(origin, -1, anchor)].find(
+        (due) => Math.abs(utcDay(due) - utcDay(origin)) <= 4 * DAY_MS
+    ) ?? origin;
+
 // Independent of the Date setters production uses: calendar arithmetic on UTC day numbers.
 function member(origin: Ymd, type: number, n: number, k: number, anchor: number): Ymd {
     if (type === RECURRING_TYPE.daily || type === RECURRING_TYPE.weekly) {
         const unit = type === RECURRING_TYPE.weekly ? 7 : 1;
         return fromUtcDay(utcDay(origin) + k * n * unit * DAY_MS);
     }
-    const months = k * n * (type === RECURRING_TYPE.yearly ? 12 : 1);
-    const total = origin[0] * 12 + origin[1] + months;
-    const y = Math.floor(total / 12);
-    const m = total - y * 12;
-    return [y, m, Math.min(anchor, daysInMonth(y, m))];
+    return monthOn(dueFor(origin, anchor), k * n * (type === RECURRING_TYPE.yearly ? 12 : 1), anchor);
 }
 
 const isCadence = (type: number): boolean => (SELECTABLE as readonly number[]).includes(type);
@@ -186,7 +195,7 @@ oracleProperty<Base, Ymd[]>({
             "packages/money/src/recurrence.ts:36 (a carrier clamped from 31 Jan to 28 Feb keeps advancing from 31) and :49 (anchorDay lets the 31st come back in March; omitted, it anchors to from's own day)",
         limits: CHAIN_LIMITS,
         statement:
-            "For every cadence, interval and start, feeding each nextDate result back in lands every charge on the closed-form calendar day: the anchor day, or the previous day when no anchor is given, clamped to the month length.",
+            "For every cadence, interval and start, feeding each nextDate result back in lands every charge on the closed-form calendar day: the anchor day, or the previous day when no anchor is given, clamped to the month length. A start within four days of a neighbouring month's due date counts from that month.",
     },
     model: (b) => {
         const origin = ymd(originOf(b));

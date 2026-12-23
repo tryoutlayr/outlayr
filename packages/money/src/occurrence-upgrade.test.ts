@@ -69,8 +69,7 @@ const months = Array.from({ length: 18 }, (_, i) => i + 2);
 const ends = months.map((m) => utcDay(m, 0));
 const penultimate = months.map((m) => utcDay(m, -1));
 const starts = months.map((m) => utcDay(m, 1));
-const earlierStarts = months.map((m) => utcDay(m - 1, 1));
-const seconds = months.map((m) => utcDay(m - 1, 2));
+const seconds = months.map((m) => utcDay(m, 2));
 const madridEnds = months.map((m) => utcDay(m, (m >= 4 && m <= 9) || m >= 15 ? -1 : 0));
 const madridStarts = months.map((m) => utcDay(m, (m >= 3 && m <= 9) || m >= 15 ? 0 : 1));
 const sundays = [
@@ -79,7 +78,7 @@ const sundays = [
 ];
 const previousUtcDay = (clock: string) => [
     { parent: `31st ${clock}`, lost: penultimate, gained: ends },
-    { parent: `1st ${clock}`, lost: ends, gained: earlierStarts },
+    { parent: `1st ${clock}`, lost: ends, gained: starts },
     { parent: `leap ${clock}`, lost: ["2025-02-27"], gained: ["2025-02-28"] },
 ];
 

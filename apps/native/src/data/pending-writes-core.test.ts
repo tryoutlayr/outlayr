@@ -682,6 +682,40 @@ describe("applyPendingWrites", () => {
         ]);
     });
 
+    it("pays a schedule once when the deposit for the 1st lands in the month before", async () => {
+        const landed = new Date(2026, 9, 30, 9, 0);
+        await db.insert(transactions).values({
+            amount: 1200,
+            currency: DEFAULT_CURRENCY,
+            date: new Date(2026, 10, 1),
+            day: new Date(2026, 10, 1),
+            id: "pay",
+            income: true,
+            month: new Date(2026, 10, 1),
+            note: "Acme Payroll",
+            onceRecurring: true,
+            recurringAnchorDay: 1,
+            recurringType: 3,
+            updatedAt: NOW,
+        });
+        const deposit = walletWrite("deposit", {
+            amount: 1200,
+            amountText: null,
+            date: landed.getTime(),
+            dedupeKey: "notification:income:deposit",
+            income: true,
+            note: "Acme Payroll",
+        });
+
+        await Effect.runPromise(applyPendingWrites(db, [deposit], landed));
+        await Effect.runPromise(backfillRecurring(db, "pay", new Date(2026, 10, 20)));
+        await expect(liveRows(db)).resolves.toHaveLength(1);
+
+        await Effect.runPromise(backfillRecurring(db, "pay", new Date(2026, 11, 1, 12)));
+        const rows = await db.select({ date: transactions.date }).from(transactions).orderBy(transactions.date);
+        expect(rows).toStrictEqual([{ date: landed }, { date: new Date(2026, 11, 1, 9, 0) }]);
+    });
+
     it("adopts a subscription's new price and remembers the change once", async () => {
         const raise = walletWrite("raise", {
             amount: 0,

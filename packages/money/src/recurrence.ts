@@ -47,6 +47,21 @@ function normalizeAnchor(anchorDay: number | null | undefined, from: Date) {
     return Math.min(31, Math.max(1, Math.round(anchorDay)));
 }
 
+/** A bank posts a scheduled charge or paycheck this many days off its due date at most, and settling moves the row. */
+export const SETTLE_WINDOW_DAYS = 4;
+
+/**
+ * Months between the month a charge is dated in and the one it was due in: pay for the 1st can land on Oct 30. Counted
+ * from Oct 30, the next step would be the same Nov 1 again.
+ */
+function monthsToDue(year: number, month: number, day: number, anchor: number): -1 | 0 | 1 {
+    const lastOf = (offset: number) => new Date(Date.UTC(year, month + offset + 1, 0)).getUTCDate();
+    if (lastOf(0) - day + Math.min(anchor, lastOf(1)) <= SETTLE_WINDOW_DAYS) {
+        return 1;
+    }
+    return lastOf(-1) - Math.min(anchor, lastOf(-1)) + day <= SETTLE_WINDOW_DAYS ? -1 : 0;
+}
+
 interface WallClock {
     hours: number;
     milliseconds: number;
@@ -84,6 +99,7 @@ export function nextDate(from: Date, type: number, coefficient: number, anchorDa
     const n = Number.isFinite(coefficient) ? Math.max(1, Math.round(coefficient)) : 1;
     const anchor = normalizeAnchor(anchorDay, from);
     const clock = intendedClock.get(from) ?? wallClockOf(from);
+    const shift = monthsToDue(from.getFullYear(), from.getMonth(), from.getDate(), anchor);
     switch (type) {
         case RECURRING_TYPE.daily: {
             return atWallClock(addDays(from, n), clock);
@@ -92,10 +108,10 @@ export function nextDate(from: Date, type: number, coefficient: number, anchorDa
             return atWallClock(addDays(from, 7 * n), clock);
         }
         case RECURRING_TYPE.monthly: {
-            return atWallClock(addMonths(from, n, anchor), clock);
+            return atWallClock(addMonths(from, shift + n, anchor), clock);
         }
         case RECURRING_TYPE.yearly: {
-            return atWallClock(addMonths(from, 12 * n, anchor), clock);
+            return atWallClock(addMonths(from, shift + 12 * n, anchor), clock);
         }
         default: {
             return null;
@@ -230,12 +246,13 @@ export function stepWall(wallMs: number, type: number, every: number, anchor: nu
     }
     const at = new Date(wallMs);
     const year = at.getUTCFullYear();
-    const month = at.getUTCMonth() + months;
+    const day = Math.min(31, Math.max(1, Math.round(anchor)));
+    const month = at.getUTCMonth() + monthsToDue(year, at.getUTCMonth(), at.getUTCDate(), day) + months;
     const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     return Date.UTC(
         year,
         month,
-        Math.min(Math.min(31, Math.max(1, Math.round(anchor))), last),
+        Math.min(day, last),
         at.getUTCHours(),
         at.getUTCMinutes(),
         at.getUTCSeconds(),
