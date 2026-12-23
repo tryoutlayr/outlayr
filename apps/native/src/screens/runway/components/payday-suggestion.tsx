@@ -1,6 +1,7 @@
 import * as Cause from "effect/Cause";
 import { useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
+import Svg, { Line } from "react-native-svg";
 
 import { InlineFailure } from "@/components/form/inline-failure";
 import { Text } from "@/components/text";
@@ -182,13 +183,22 @@ export function PaydaySuggestion({ accounts, currency, onEdit, suggestion }: Pay
                 >
                     <Text className={cn("text-caption text-center", mutedColor)}>{caption}</Text>
                     <View style={styles.track}>
-                        <View
-                            style={
-                                suggested
-                                    ? { borderColor: accent, borderStyle: "dashed", borderTopWidth: 1, height: 1 }
-                                    : { backgroundColor: ink, height: 1 }
-                            }
-                        />
+                        {suggested ? (
+                            // iOS draws a dashed border on one side as a solid line.
+                            <Svg height={1} width="100%">
+                                <Line
+                                    stroke={accent}
+                                    strokeDasharray="4 3"
+                                    strokeWidth={1}
+                                    x1="0"
+                                    x2="100%"
+                                    y1="0.5"
+                                    y2="0.5"
+                                />
+                            </Svg>
+                        ) : (
+                            <View style={{ backgroundColor: ink, height: 1 }} />
+                        )}
                         {[0, 1].map((index) => (
                             <View
                                 key={index}

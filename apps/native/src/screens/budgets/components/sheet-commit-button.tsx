@@ -17,13 +17,13 @@ export function SheetCommitButton({ busy = false, disabled = false, label, onPre
         <Pressable
             accessibilityRole="button"
             accessibilityState={{ busy, disabled }}
-            className="bg-tint h-12 items-center justify-center rounded-[14px] active:opacity-80"
+            className="bg-tint min-h-12 items-center justify-center rounded-[14px] px-4 py-3 active:opacity-80"
             disabled={disabled || busy}
             onPress={onPress}
             style={disabled && !busy ? { opacity: DISABLED_OPACITY } : undefined}
             testID={testID}
         >
-            <Text className="font-sans-semibold text-accent-foreground text-body">{label}</Text>
+            <Text className="font-sans-semibold text-accent-foreground text-body text-center">{label}</Text>
         </Pressable>
     );
 }
