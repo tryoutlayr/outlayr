@@ -27,7 +27,7 @@ export function FilledButton({ busy = false, busyLabel, disabled = false, label,
             accessibilityRole="button"
             accessibilityState={{ busy, disabled }}
             android_ripple={{ color: withAlpha(m3.onPrimary, 0.12) }}
-            className="bg-m3-primary min-h-14 justify-center overflow-hidden rounded-full px-6 py-3"
+            className="bg-m3-primary min-h-14 justify-center overflow-hidden rounded-[28px] px-6 py-3"
             disabled={disabled}
             onPress={onPress}
             restOpacity={disabled && !busy ? DISABLED_OPACITY : 1}
