@@ -162,6 +162,14 @@ const productNews = FunctionImpl.make(
     )
 );
 
+const publishing = Effect.fn("Mail.publishing")(function* publishing(email: string, except: string) {
+    const states = yield* (yield* DatabaseReader)
+        .table(mailState)
+        .index("by_newsEmail", (q) => q.eq("newsEmail", email))
+        .collect();
+    return states.filter(({ userId }) => userId !== except);
+});
+
 const setProductNews = FunctionImpl.make(
     spec,
     "setProductNews",
@@ -185,6 +193,10 @@ const setProductNews = FunctionImpl.make(
                 productNews: { choice, countryCode: countryCode?.toUpperCase() ?? null, source, at },
             });
             yield* queueNews(userId);
+            // The address is verified here, so an account still sending to it has moved on without telling us.
+            for (const other of yield* publishing(user.email, userId)) {
+                yield* refreshContact(other.userId);
+            }
             return null;
         },
         Effect.catchTags({ Unauthenticated: dieAsConvexError }),
@@ -313,7 +325,9 @@ const startNews = FunctionImpl.make(
         const settled = state.newsStage === "settled";
         // The daily check, for a plan that lapsed or an address that changed without telling us.
         if (settled && contact?.email === state.newsEmail && contact?.plan === state.newsPlan) {
-            yield* table.patch(state._id, { newsDueAt: contact ? now + RECHECK_MS : undefined });
+            yield* table.patch(state._id, {
+                newsDueAt: state.productNews.choice === "yes" ? now + RECHECK_MS : undefined,
+            });
             return null;
         }
         const lease = now + LEASE_MS;
@@ -325,6 +339,7 @@ const startNews = FunctionImpl.make(
         return {
             choiceAt: state.productNews.at,
             contact,
+            earlier: [state.newsEmail, state.newsOldEmail].filter((email) => email !== undefined),
             lease,
             revision: state.newsRevision ?? 0,
             sentBefore: state.newsEmail !== undefined,
@@ -332,25 +347,36 @@ const startNews = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-// Runs before the address leaves, so a later no knows there is something to remove even if this run dies.
+// Runs before the address leaves, so a later no or unsubscribe finds it even if this run dies or times out.
 const claimNewsEmail = FunctionImpl.make(
     spec,
     "claimNewsEmail",
-    Effect.fn("Mail.claimNewsEmail")(function* claimNewsEmail({ userId, revision, email }) {
+    Effect.fn("Mail.claimNewsEmail")(function* claimNewsEmail({ userId, revision, email, optedOutAt }) {
         const state = yield* stateOf(userId);
         if (!state || state.newsRevision !== revision) {
             return false;
         }
-        // The address is theirs now, so an unsubscribe from it no longer speaks for whoever had it before.
         const table = (yield* DatabaseWriter).table(mailState);
         const before = yield* (yield* DatabaseReader)
             .table(mailState)
             .index("by_newsOldEmail", (q) => q.eq("newsOldEmail", email))
             .collect();
-        for (const { _id } of before) {
-            yield* table.patch(_id, { newsOldEmail: undefined });
+        for (const owner of before) {
+            // This run lifts the opt-out next, so it has to count for whoever had the address before.
+            if (owner.userId !== userId && optedOutAt !== null) {
+                yield* saveUnsubscribe(owner, optedOutAt);
+            }
+            // The address is theirs now, so an unsubscribe from it no longer speaks for whoever had it before.
+            yield* table.patch(owner._id, { newsOldEmail: undefined });
         }
-        return yield* saveState(userId, state, { newsEmail: state.newsEmail ?? email });
+        if (state.newsEmail === undefined || state.newsEmail === email) {
+            return yield* saveState(userId, state, { newsEmail: email });
+        }
+        const taken = (yield* publishing(state.newsEmail, userId)).length > 0;
+        return yield* saveState(userId, state, {
+            newsEmail: email,
+            newsOldEmail: taken ? undefined : state.newsEmail,
+        });
     }, Effect.orDie)
 );
 
@@ -380,9 +406,6 @@ const finishNews = FunctionImpl.make(
             newsFailingSince: done ? undefined : (state.newsFailingSince ?? now),
             newsLeaseUntil: undefined,
         });
-        if (done && email !== null && email !== state.newsEmail) {
-            yield* table.patch(state._id, { newsEmail: email, newsOldEmail: state.newsEmail });
-        }
         if (state.newsRevision !== revision) {
             yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.mail.syncNews, { userId });
         } else if (done && state.newsStage === "send") {
@@ -391,7 +414,8 @@ const finishNews = FunctionImpl.make(
             yield* table.patch(state._id, { newsDueAt: now + RECHECK_MS, newsStage: "settled" });
         } else if (done) {
             yield* table.patch(state._id, {
-                newsDueAt: undefined,
+                // A yes whose address is unverified for now is checked again, since verifying it may not tell us.
+                newsDueAt: state.productNews?.choice === "yes" ? now + RECHECK_MS : undefined,
                 newsEmail: undefined,
                 newsOldEmail: undefined,
                 newsStage: "settled",
@@ -410,19 +434,24 @@ const syncNews = FunctionImpl.make(
         if (!start) {
             return null;
         }
-        const { choiceAt, contact, lease, revision, sentBefore } = start;
+        const { choiceAt, contact, earlier, lease, revision, sentBefore } = start;
 
         // Null means the choice changed underneath. Finishing with an old revision starts the next run.
         const publish = Effect.fn("Mail.publishNews")(function* publishNews(to: NonNullable<typeof contact>) {
             const optedOut = yield* optOutAt(to.email);
-            if (optedOut !== null && optedOut > choiceAt) {
-                yield* runMutation(refs.internal.mail.newsUnsubscribed, { userId, at: optedOut }).pipe(Effect.orDie);
+            let latest = optedOut ?? 0;
+            for (const email of earlier) {
+                latest = email === to.email ? latest : Math.max(latest, (yield* optOutAt(email)) ?? 0);
+            }
+            if (latest > choiceAt) {
+                yield* runMutation(refs.internal.mail.newsUnsubscribed, { userId, at: latest }).pipe(Effect.orDie);
                 return null;
             }
             const claimed = yield* runMutation(refs.internal.mail.claimNewsEmail, {
                 userId,
                 revision,
                 email: to.email,
+                optedOutAt: optedOut,
             }).pipe(Effect.orDie);
             if (!claimed) {
                 return null;

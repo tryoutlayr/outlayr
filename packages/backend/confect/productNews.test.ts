@@ -89,16 +89,14 @@ async function setup() {
         await reconcile();
         await drain();
     };
-    const changeEmail = async (tell = true) => {
-        await t.run((ctx) =>
+    const updateUser = (update: { email?: string; emailVerified?: boolean }) =>
+        t.run((ctx) =>
             ctx.runMutation(components.betterAuth.adapter.updateOne, {
-                input: {
-                    model: "user",
-                    update: { email: "changed@example.com" },
-                    where: [{ field: "_id", value: userId }],
-                },
+                input: { model: "user", update, where: [{ field: "_id", value: userId }] },
             })
         );
+    const changeEmail = async (tell = true, to = "changed@example.com") => {
+        await updateUser({ email: to });
         if (tell) {
             await t.mutation(internal.mail.emailChanged, { userId });
         }
@@ -115,11 +113,29 @@ async function setup() {
         set,
         state,
         t,
+        updateUser,
         upstream,
         userId,
         writes,
     };
 }
+
+type Harness = Awaited<ReturnType<typeof setup>>;
+
+const newOwnerAnswers = async (t: Harness["t"], email: string, choice: "yes" | "no") => {
+    const next = await seedAuthUser(t, { email });
+    await authenticatedAs(t, next).mutation(api.mail.setProductNews, {
+        choice,
+        countryCode: "VE",
+        source: "settings",
+    });
+    return next;
+};
+
+const choices = async (t: Harness["t"]) => {
+    const rows = await t.run((ctx) => ctx.db.query("mailState").collect());
+    return Object.fromEntries(rows.map((row) => [row.userId, row.productNews?.choice]));
+};
 
 const unset = expect.objectContaining({
     event: "$set",
@@ -321,22 +337,94 @@ test("an unsubscribe by an address's new owner leaves its old owner alone", asyn
     await drain();
     await changeEmail();
     await drain();
-    const next = await seedAuthUser(t, { email });
-    await authenticatedAs(t, next).mutation(api.mail.setProductNews, {
-        choice: "yes",
-        countryCode: "VE",
-        source: "settings",
-    });
+    const next = await newOwnerAnswers(t, email, "yes");
     await drain();
     upstream.pages = [[optOut(email, Date.now())]];
     await later(1);
     await later(CONFIRM);
     await later(CONFIRM);
-    const rows = await t.run((ctx) => ctx.db.query("mailState").collect());
-    expect(rows.map((row) => [row.userId, row.productNews?.choice])).toStrictEqual([
-        [userId, "yes"],
-        [next.userId, "no"],
-    ]);
+    await expect(choices(t)).resolves.toStrictEqual({ [userId]: "yes", [next.userId]: "no" });
+});
+
+test("an old owner's unsubscribe counts even when the new owner's yes lifts it first", async () => {
+    const { changeEmail, drain, email, set, t, upstream, userId } = await setup();
+    await set("yes");
+    await drain();
+    await changeEmail();
+    await drain();
+    upstream.pages = [[optOut(email, Date.now())]];
+    vi.advanceTimersByTime(1000);
+    const next = await newOwnerAnswers(t, email, "yes");
+    await drain();
+    await expect(choices(t)).resolves.toStrictEqual({ [userId]: "no", [next.userId]: "yes" });
+});
+
+test("an address taken while its old owner's change is pending belongs to the new owner", async () => {
+    const { changeEmail, drain, email, later, set, t, upstream, userId } = await setup();
+    await set("yes");
+    await drain();
+    upstream.readStatus = 503;
+    await changeEmail();
+    const next = await newOwnerAnswers(t, email, "yes");
+    await drain();
+    upstream.readStatus = 200;
+    // The new owner goes first, so the old one finishes its move after the address was claimed.
+    await t.run(async (ctx) => {
+        const old = await ctx.db
+            .query("mailState")
+            .withIndex("by_userId", (q) => q.eq("userId", userId))
+            .unique();
+        if (old) {
+            await ctx.db.patch(old._id, { newsDueAt: Date.now() + CONFIRM });
+        }
+    });
+    await later(1);
+    await later(CONFIRM);
+    upstream.pages = [[optOut(email, Date.now())]];
+    await later(1);
+    await expect(choices(t)).resolves.toStrictEqual({ [userId]: "yes", [next.userId]: "no" });
+});
+
+test("an unsubscribe from an address whose change timed out counts after moving back", async () => {
+    const { changeEmail, drain, email, set, state, upstream, writes } = await setup();
+    await set("yes");
+    await drain();
+    upstream.captureStatus = 503;
+    await changeEmail();
+    await drain();
+    upstream.captureStatus = 200;
+    writes.length = 0;
+    const at = Date.now();
+    upstream.pages = [[optOut("changed@example.com", at)]];
+    await changeEmail(true, email);
+    await drain();
+    expect((await state())?.productNews).toMatchObject({ at, choice: "no", source: "unsubscribe" });
+    expect(writes).toStrictEqual([unset]);
+});
+
+test("a new owner's no stops mail still going to the address for its old owner", async () => {
+    const { changeEmail, drain, email, set, t, writes } = await setup();
+    await set("yes");
+    await drain();
+    await changeEmail(false);
+    writes.length = 0;
+    await newOwnerAnswers(t, email, "no");
+    await drain();
+    expect(writes).toStrictEqual([captured("changed@example.com")]);
+});
+
+test("a yes survives its address being unverified for a while", async () => {
+    const { drain, email, later, set, updateUser, writes } = await setup();
+    await set("yes");
+    await drain();
+    await updateUser({ emailVerified: false });
+    await later(CONFIRM);
+    await later(CONFIRM);
+    await later(DAY);
+    await updateUser({ emailVerified: true });
+    writes.length = 0;
+    await later(DAY);
+    expect(writes).toStrictEqual([captured(email)]);
 });
 
 test("accounts that cannot sync do not hold up the others", async () => {

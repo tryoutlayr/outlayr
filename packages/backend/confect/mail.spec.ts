@@ -94,6 +94,7 @@ export default GroupSpec.make()
                     Schema.Struct({
                         choiceAt: Schema.Number,
                         contact: Schema.NullOr(Schema.Struct({ email: Schema.String, language: Language, plan: Plan })),
+                        earlier: Schema.Array(Schema.String),
                         lease: Schema.Number,
                         revision: Schema.Number,
                         sentBefore: Schema.Boolean,
@@ -104,7 +105,12 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             name: "claimNewsEmail",
-            args: () => ({ ...User(), revision: Schema.Number, email: Schema.String }),
+            args: () => ({
+                ...User(),
+                revision: Schema.Number,
+                email: Schema.String,
+                optedOutAt: Schema.NullOr(Schema.Number),
+            }),
             returns: () => Schema.Boolean,
         })
     )
