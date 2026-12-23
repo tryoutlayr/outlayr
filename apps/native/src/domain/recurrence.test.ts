@@ -48,7 +48,7 @@ describe("advancing one occurrence", () => {
         { anchor: 30, landed: [2027, 3, 2], next: [2027, 3, 30], type: RECURRING_TYPE.monthly },
         { anchor: 1, landed: [2026, 12, 30], next: [2028, 1, 1], type: RECURRING_TYPE.yearly },
         { anchor: 15, landed: [2026, 10, 12], next: [2026, 11, 15], type: RECURRING_TYPE.monthly },
-        // 95 hours before Apr 1 in Madrid, which loses an hour on Mar 29.
+        // Mar 27 23:30 to Apr 1 00:00 is 95.5 hours in Madrid, which loses an hour on Mar 28.
         { anchor: 1, landed: [2027, 3, 27], next: [2027, 5, 1], type: RECURRING_TYPE.monthly },
     ] as const)("steps from the due date when a charge for day $anchor lands on $landed", (row) => {
         const [year, month, day] = row.landed;
