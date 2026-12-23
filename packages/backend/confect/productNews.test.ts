@@ -84,7 +84,12 @@ async function setup() {
         }
     };
     const reconcile = () => t.action(internal.mail.reconcileNews, {});
-    const changeEmail = async () => {
+    const later = async (ms: number) => {
+        vi.advanceTimersByTime(ms);
+        await reconcile();
+        await drain();
+    };
+    const changeEmail = async (tell = true) => {
         await t.run((ctx) =>
             ctx.runMutation(components.betterAuth.adapter.updateOne, {
                 input: {
@@ -94,15 +99,35 @@ async function setup() {
                 },
             })
         );
-        await t.mutation(internal.mail.emailChanged, { userId });
+        if (tell) {
+            await t.mutation(internal.mail.emailChanged, { userId });
+        }
     };
-    return { account, changeEmail, drain, email, owner, reads, reconcile, set, state, t, upstream, userId, writes };
+    return {
+        account,
+        changeEmail,
+        drain,
+        email,
+        later,
+        owner,
+        reads,
+        reconcile,
+        set,
+        state,
+        t,
+        upstream,
+        userId,
+        writes,
+    };
 }
 
 const unset = expect.objectContaining({
     event: "$set",
     properties: { $unset: ["email", "product_emails", "email_language", "email_plan"] },
 });
+
+const CONFIRM = 16 * 60_000;
+const DAY = 86_460_000;
 
 test("a first no and a yes withdrawn before dispatch never send the address or create a person", async () => {
     const { drain, set, reads, writes } = await setup();
@@ -121,7 +146,7 @@ const captured = (email: string, language = "en") =>
     });
 
 test("a yes sends the address with analytics off, and a no only removes it", async () => {
-    const { drain, email, set, state, t, userId, writes } = await setup();
+    const { drain, email, later, set, state, t, userId, writes } = await setup();
     await set("yes");
     await drain();
     expect(writes).toStrictEqual([captured(email)]);
@@ -133,7 +158,13 @@ test("a yes sends the address with analytics off, and a no only removes it", asy
     await set("no");
     await drain();
     expect(writes).toStrictEqual([unset]);
+    expect((await state())?.newsEmail).toBe(email);
+    // Again, in case a yes that timed out lands after the first removal.
+    await later(CONFIRM);
+    expect(writes).toStrictEqual([unset, unset]);
     expect((await state())?.newsEmail).toBeUndefined();
+    await later(DAY);
+    expect(writes).toHaveLength(2);
 });
 
 test("a yes lifts an older unsubscribe, and sends nothing until that worked", async () => {
@@ -206,7 +237,7 @@ test("a yes given while a no is still being sent wins", async () => {
 });
 
 test("a no goes through after an outage and an abandoned deletion", async () => {
-    const { account, drain, reconcile, set, state, t, upstream, writes } = await setup();
+    const { account, drain, later, reconcile, set, state, t, upstream, writes } = await setup();
     await set("yes");
     await drain();
     upstream.captureStatus = 503;
@@ -228,6 +259,7 @@ test("a no goes through after an outage and an abandoned deletion", async () => 
     await reconcile();
     await drain();
     expect(writes).toStrictEqual([unset]);
+    await later(CONFIRM);
     expect((await state())?.newsEmail).toBeUndefined();
 });
 
@@ -252,7 +284,7 @@ test("a run cut off by a restart is picked up again", async () => {
     await reconcile();
     await drain();
     expect(writes).toStrictEqual([captured(email)]);
-    expect((await state())?.newsDueAt).toBeUndefined();
+    expect((await state())?.newsLeaseUntil).toBeUndefined();
 });
 
 test("a prompt left open elsewhere cannot overwrite an answer", async () => {
@@ -265,17 +297,80 @@ test("a prompt left open elsewhere cannot overwrite an answer", async () => {
     expect((await state())?.productNews?.choice).toBe("yes");
 });
 
-test("the plan follows an expiry with analytics off and no webhook", async () => {
-    const { drain, owner, reconcile, set, t, writes } = await setup();
-    await grantPro(t, owner, new Date(Date.now() + 1_800_000).toISOString());
+test("a daily check catches a lapsed plan and an address change nobody reported, and is silent otherwise", async () => {
+    const { changeEmail, drain, email, later, owner, set, t, writes } = await setup();
+    await grantPro(t, owner, new Date(Date.now() + DAY * 1.5).toISOString());
     await set("yes");
     await drain();
-    vi.advanceTimersByTime(86_460_000);
-    await reconcile();
+    await later(CONFIRM);
+    writes.length = 0;
+    await later(DAY);
+    expect(writes).toStrictEqual([]);
+    await later(DAY);
+    expect(writes).toStrictEqual([captured(email)]);
+    await later(CONFIRM);
+    writes.length = 0;
+    await changeEmail(false);
+    await later(DAY);
+    expect(writes).toStrictEqual([captured("changed@example.com")]);
+});
+
+test("an unsubscribe by an address's new owner leaves its old owner alone", async () => {
+    const { changeEmail, drain, email, later, set, t, upstream, userId } = await setup();
+    await set("yes");
     await drain();
-    const plan = (value: string) =>
-        expect.objectContaining({ properties: { $set: expect.objectContaining({ email_plan: value }) } });
-    expect(writes).toStrictEqual([plan("pro"), plan("free")]);
+    await changeEmail();
+    await drain();
+    const next = await seedAuthUser(t, { email });
+    await authenticatedAs(t, next).mutation(api.mail.setProductNews, {
+        choice: "yes",
+        countryCode: "VE",
+        source: "settings",
+    });
+    await drain();
+    upstream.pages = [[optOut(email, Date.now())]];
+    await later(1);
+    await later(CONFIRM);
+    await later(CONFIRM);
+    const rows = await t.run((ctx) => ctx.db.query("mailState").collect());
+    expect(rows.map((row) => [row.userId, row.productNews?.choice])).toStrictEqual([
+        [userId, "yes"],
+        [next.userId, "no"],
+    ]);
+});
+
+test("accounts that cannot sync do not hold up the others", async () => {
+    const { drain, later, set, t, upstream, writes } = await setup();
+    await set("yes");
+    await drain();
+    upstream.captureStatus = 503;
+    await set("no");
+    await drain();
+    upstream.captureStatus = 200;
+    await t.run(async (ctx) => {
+        for (let index = 0; index < 100; index += 1) {
+            await ctx.db.insert("mailState", {
+                language: "en",
+                newsDueAt: 1,
+                proSentAt: null,
+                userId: `gone-${index}`,
+                welcomedAt: null,
+            });
+        }
+    });
+    writes.length = 0;
+    await later(1);
+    await later(1);
+    expect(writes).toStrictEqual([unset]);
+});
+
+test("a new account that comes back later gets the question, not the switch", async () => {
+    const { account, t, userId } = await setup();
+    vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "test-personal");
+    await t.mutation(internal.mail.claimWelcome, { language: "en", userId });
+    await expect(account.query(api.mail.productNews, {})).resolves.toMatchObject({ prompt: "signup" });
+    vi.advanceTimersByTime(DAY);
+    await expect(account.query(api.mail.productNews, {})).resolves.toMatchObject({ prompt: "ask" });
 });
 
 test("the link in an email sent before an address change still unsubscribes", async () => {

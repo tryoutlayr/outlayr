@@ -24,7 +24,10 @@ export default Table.make(() =>
         newsPlan: Schema.optional(Schema.Literals(["pro", "free"])),
         // When a sync is owed. It stays set until PostHog confirms, and a cron runs whatever is overdue.
         newsDueAt: Schema.optional(Schema.Number),
+        newsFailingSince: Schema.optional(Schema.Number),
         newsLeaseUntil: Schema.optional(Schema.Number),
+        // A timed-out write can still land after the one that replaced it, so each change is sent twice.
+        newsStage: Schema.optional(Schema.Literals(["send", "confirm", "settled"])),
         newsRevision: Schema.optional(Schema.Number),
         // Older rows retain the keys of policy emails already sent.
         notices: Schema.optional(Schema.Array(Schema.String)),

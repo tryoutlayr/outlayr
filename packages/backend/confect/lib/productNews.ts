@@ -6,13 +6,12 @@ import refs from "../_generated/refs";
 import { DatabaseWriter, Scheduler } from "../_generated/services";
 import mailState from "../_generated/tables/mailState";
 import { stateOf } from "./mailState";
-import { newsAvailable } from "./posthogMessaging";
 import { liveUser } from "./syncGuards";
 
 /** Marks the account as due and starts a sync. One already running starts the next when it finishes. */
 export const queueNews = Effect.fn("Mail.queueNews")(function* queueNews(userId: string) {
     const state = yield* stateOf(userId);
-    if (!state?.productNews || !(yield* newsAvailable)) {
+    if (!state?.productNews) {
         return;
     }
     const now = yield* Clock.currentTimeMillis;
@@ -21,6 +20,7 @@ export const queueNews = Effect.fn("Mail.queueNews")(function* queueNews(userId:
     yield* (yield* DatabaseWriter).table(mailState).patch(state._id, {
         newsDueAt: nothingSent ? undefined : now,
         newsRevision: (state.newsRevision ?? 0) + 1,
+        newsStage: "send",
     });
     if (!nothingSent && !running) {
         yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.mail.syncNews, { userId });

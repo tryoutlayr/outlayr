@@ -33,7 +33,8 @@ import { isPro } from "./revenuecat";
 
 const ANONYMOUS_PREFIX = "$RCAnonymousID:";
 const LEASE_MS = Duration.toMillis(Duration.minutes(2));
-const PLAN_RECHECK_MS = Duration.toMillis(Duration.days(1));
+const RECHECK_MS = Duration.toMillis(Duration.days(1));
+const CONFIRM_MS = Duration.toMillis(Duration.minutes(15));
 const STUCK_AFTER_MS = Duration.toMillis(Duration.hours(1));
 const RESUME_BATCH = 100;
 // Older accounts can still verify an address again. They get the question, not the default-on switch.
@@ -151,7 +152,8 @@ const productNews = FunctionImpl.make(
             const email = Option.isSome(user) ? user.value.email : null;
             const available = yield* newsAvailable;
             const choice = state?.productNews?.choice ?? "unanswered";
-            const due = state?.newAccount ? "signup" : "ask";
+            const recent = (yield* Clock.currentTimeMillis) - (state?.welcomedAt ?? 0) < NEW_ACCOUNT_MS;
+            const due = state?.newAccount && recent ? "signup" : "ask";
             const prompt = available && email && choice === "unanswered" ? due : null;
             return { available, choice, email, prompt } as const;
         },
@@ -227,18 +229,21 @@ const resumeNews = FunctionImpl.make(
     Effect.fn("Mail.resumeNews")(function* resumeNews() {
         const now = yield* Clock.currentTimeMillis;
         const scheduler = yield* Scheduler;
+        const table = (yield* DatabaseWriter).table(mailState);
         const due = yield* (yield* DatabaseReader)
             .table(mailState)
             .index("by_newsDueAt", (q) => q.gt("newsDueAt", 0).lte("newsDueAt", now))
             .take(RESUME_BATCH);
         let stuck = 0;
-        for (const { userId, newsDueAt } of due) {
+        for (const { _id, userId, newsFailingSince } of due) {
+            // Back of the queue, so accounts that keep failing never hold up the rest.
+            yield* table.patch(_id, { newsDueAt: now });
             // An account being deleted waits here, in case the deletion is abandoned.
             if (!(yield* liveUser(userId))) {
                 continue;
             }
             yield* scheduler.runAfter(Duration.zero, refs.internal.mail.syncNews, { userId });
-            stuck += (newsDueAt ?? now) < now - STUCK_AFTER_MS ? 1 : 0;
+            stuck += (newsFailingSince ?? now) < now - STUCK_AFTER_MS ? 1 : 0;
         }
         return stuck;
     }, Effect.orDie)
@@ -304,10 +309,19 @@ const startNews = FunctionImpl.make(
             const plan: "free" | "pro" = (yield* isPro(yield* MutationCtx, userId)) ? "pro" : "free";
             contact = { email: user.email, language: state.language, plan };
         }
+        const table = (yield* DatabaseWriter).table(mailState);
+        const settled = state.newsStage === "settled";
+        // The daily check, for a plan that lapsed or an address that changed without telling us.
+        if (settled && contact?.email === state.newsEmail && contact?.plan === state.newsPlan) {
+            yield* table.patch(state._id, { newsDueAt: contact ? now + RECHECK_MS : undefined });
+            return null;
+        }
         const lease = now + LEASE_MS;
-        yield* (yield* DatabaseWriter)
-            .table(mailState)
-            .patch(state._id, { newsLeaseUntil: lease, newsPlan: contact?.plan });
+        yield* table.patch(state._id, {
+            newsLeaseUntil: lease,
+            newsPlan: contact?.plan,
+            ...(settled && { newsStage: "send" as const }),
+        });
         return {
             choiceAt: state.productNews.at,
             contact,
@@ -326,6 +340,15 @@ const claimNewsEmail = FunctionImpl.make(
         const state = yield* stateOf(userId);
         if (!state || state.newsRevision !== revision) {
             return false;
+        }
+        // The address is theirs now, so an unsubscribe from it no longer speaks for whoever had it before.
+        const table = (yield* DatabaseWriter).table(mailState);
+        const before = yield* (yield* DatabaseReader)
+            .table(mailState)
+            .index("by_newsOldEmail", (q) => q.eq("newsOldEmail", email))
+            .collect();
+        for (const { _id } of before) {
+            yield* table.patch(_id, { newsOldEmail: undefined });
         }
         return yield* saveState(userId, state, { newsEmail: state.newsEmail ?? email });
     }, Effect.orDie)
@@ -351,21 +374,28 @@ const finishNews = FunctionImpl.make(
         if (!state || state.newsLeaseUntil !== lease) {
             return null;
         }
+        const now = yield* Clock.currentTimeMillis;
         const table = (yield* DatabaseWriter).table(mailState);
-        yield* table.patch(state._id, { newsLeaseUntil: undefined });
-        if (done) {
-            const moved = email !== null && state.newsEmail !== undefined && state.newsEmail !== email;
-            yield* table.patch(state._id, {
-                newsEmail: email ?? undefined,
-                newsOldEmail: moved ? state.newsEmail : (email && state.newsOldEmail) || undefined,
-            });
+        yield* table.patch(state._id, {
+            newsFailingSince: done ? undefined : (state.newsFailingSince ?? now),
+            newsLeaseUntil: undefined,
+        });
+        if (done && email !== null && email !== state.newsEmail) {
+            yield* table.patch(state._id, { newsEmail: email, newsOldEmail: state.newsEmail });
         }
         if (state.newsRevision !== revision) {
             yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.mail.syncNews, { userId });
+        } else if (done && state.newsStage === "send") {
+            yield* table.patch(state._id, { newsDueAt: now + CONFIRM_MS, newsStage: "confirm" });
+        } else if (done && email !== null) {
+            yield* table.patch(state._id, { newsDueAt: now + RECHECK_MS, newsStage: "settled" });
         } else if (done) {
-            // Pro can lapse without a webhook, so those contacts are checked again daily.
-            const again = state.newsPlan === "pro" ? (yield* Clock.currentTimeMillis) + PLAN_RECHECK_MS : undefined;
-            yield* table.patch(state._id, { newsDueAt: again });
+            yield* table.patch(state._id, {
+                newsDueAt: undefined,
+                newsEmail: undefined,
+                newsOldEmail: undefined,
+                newsStage: "settled",
+            });
         }
         return null;
     }, Effect.orDie)
