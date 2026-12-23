@@ -102,11 +102,12 @@ export const setPayVariesCommand = createCommand({
     label: "payday:varies",
 });
 
-const dismissPayday = Effect.fn("Payday.dismiss")(function* dismissPayday(input: { db: Database; key: string }) {
+const dismissPayday = Effect.fn("Payday.dismiss")(function* dismissPayday(input: {
+    db: Database;
+    keys: readonly string[];
+}) {
     const dismissed = yield* Meta.get(input.db, "dismissedPaydays");
-    if (!dismissed.includes(input.key)) {
-        yield* Meta.set(input.db, "dismissedPaydays", [...dismissed, input.key]);
-    }
+    yield* Meta.set(input.db, "dismissedPaydays", [...new Set([...dismissed, ...input.keys])]);
 });
 
 export const dismissPaydayCommand = createCommand({ execute: dismissPayday, label: "payday:dismiss" });

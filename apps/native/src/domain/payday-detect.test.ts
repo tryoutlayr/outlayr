@@ -169,6 +169,14 @@ describe("detectPaydays", () => {
         }
     });
 
+    it("does not offer a dismissed mix of names again under one of them", () => {
+        const mixed = [paid("2026-10-31", { note: "October pay" }), paid("2026-11-30", { note: "November pay" })];
+        const [offered] = detectPaydays(mixed, day("2026-12-05"), DEVICE_ZONE);
+        const later = [...mixed, paid("2026-12-31", { note: "November pay" })];
+        expect(offered?.key).toBe("#pay|USD");
+        expect(detectPaydays(later, day("2027-01-05"), DEVICE_ZONE, new Set(offered?.dismisses))).toStrictEqual([]);
+    });
+
     it("only claims one amount and one account when every deposit shares them", () => {
         const entries = [paid("2026-11-30", { accountId: "old" }), paid("2026-12-15", { amount: 1210 })];
         const [payday] = detectPaydays(entries, day("2026-12-20"), DEVICE_ZONE);

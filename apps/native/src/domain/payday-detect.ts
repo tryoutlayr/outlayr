@@ -22,7 +22,8 @@ export interface IncomeEntry {
 
 export interface DetectedPayday {
     count: number;
-    /** What "Not a payday" remembers. */
+    /** What "Not a payday" remembers: this key and every name behind it, or one could come back alone. */
+    dismisses: string[];
     key: string;
     latest: IncomeEntry;
     /** The last deposits, oldest first. */
@@ -235,6 +236,7 @@ function detectGroup(key: string, entries: readonly IncomeEntry[], now: Date, zo
             const { accountId, amount } = latest.entry;
             return {
                 count: size,
+                dismisses: [...new Set([key, ...run.flatMap(({ entry }) => nameKey(entry) ?? [])])],
                 key,
                 latest: latest.entry,
                 logged: run.slice(-2).map(({ day }) => day),

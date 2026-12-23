@@ -168,7 +168,7 @@ export function PaydaySuggestion({ accounts, currency, onEdit, suggestion }: Pay
         setFailure(null);
         busy.current = true;
         setSaving(true);
-        dismiss({ db, key: suggestion.key });
+        dismiss({ db, keys: suggestion.dismisses });
     };
     const disabledStyle = saving ? { minHeight, opacity: 0.4 } : { minHeight };
 
