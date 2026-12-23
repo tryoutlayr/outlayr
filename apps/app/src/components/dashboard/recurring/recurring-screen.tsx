@@ -26,6 +26,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { carriedId, monthEvents } from "@/lib/recurring";
 import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
 import {
+    carrierAfter,
     confirmedCandidate,
     createdSchedule,
     deletedSchedule,
@@ -595,8 +596,10 @@ function ScreenDialogs({
                     charge={charge}
                     {...controls}
                     onLog={(override) => {
-                        const rows = loggedCharge(writes.current(), schedule, charge, override, now());
-                        writes.run(toast.logged({ name: schedule.name }).value, rows, onLogged(schedule, charge));
+                        const current = writes.current();
+                        const rows = loggedCharge(current, schedule, charge, override, now());
+                        const holder = carrierAfter(current, schedule, charge, override.date);
+                        writes.run(toast.logged({ name: schedule.name }).value, rows, onLogged(schedule, holder));
                         onClose();
                     }}
                     onSkip={(current) => {

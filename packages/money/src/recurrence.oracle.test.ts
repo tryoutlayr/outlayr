@@ -87,10 +87,11 @@ const monthOn = (origin: Ymd, months: number, anchor: number): Ymd => {
     return [y, m, Math.min(anchor, daysInMonth(y, m))];
 };
 
-// A charge that settled within four days of a neighbouring month's due date was that month's charge.
+// A charge that settled within four days of a neighbouring month's due date was that month's charge. A clock change
+// can stretch those four days over a fifth date.
 const dueFor = (origin: Ymd, anchor: number): Ymd =>
     [monthOn(origin, 1, anchor), monthOn(origin, -1, anchor)].find(
-        (due) => Math.abs(utcDay(due) - utcDay(origin)) <= 4 * DAY_MS
+        (due) => Math.abs(utcDay(due) - utcDay(origin)) <= 5 * DAY_MS
     ) ?? origin;
 
 // Independent of the Date setters production uses: calendar arithmetic on UTC day numbers.

@@ -7,6 +7,7 @@ import { prepareLedger } from "./dashboard-series-ledger";
 import type { CommitRow } from "./ledger-committer";
 import {
     candidateCharges,
+    carriedId,
     EMPTY_RECURRING,
     lastPriceChange,
     perYearOf,
@@ -16,7 +17,14 @@ import {
     upcomingOf,
 } from "./recurring";
 import type { HistoryEntry, RecurringBook } from "./recurring";
-import { deletedSchedule, editedSchedule, loggedCharge, pausedSchedule, resumedSchedule } from "./recurring-writes";
+import {
+    carrierAfter,
+    deletedSchedule,
+    editedSchedule,
+    loggedCharge,
+    pausedSchedule,
+    resumedSchedule,
+} from "./recurring-writes";
 import { accountRow, categoryRow, ledgerBooks, transactionRow } from "./test-ledger";
 
 // 11:00 on Nov 8 in Caracas (UTC-4).
@@ -251,6 +259,31 @@ describe("recurring writes", () => {
         expect(others).toEqual([]);
         expect(after?.due).toEqual([]);
         expect(after?.next?.day).toBe("2026-11-25");
+    });
+
+    // Paid Nov 29, the Nov 1 charge used to read as Dec 1's and the schedule jumped to January.
+    it.each([
+        { due: "2026-10-01", end: null, next: "2026-12-01", paid: "2026-11-29" },
+        { due: "2026-10-01", end: "2026-12-15T18:00:00Z", next: "2026-12-01", paid: "2026-11-29" },
+        { due: "2026-10-01", end: null, next: "2026-12-01", paid: "2026-10-30" },
+    ])("keeps the charge after one due Nov 1 and paid on $paid (ends $end)", ({ due, end, next, paid }) => {
+        const now = Date.parse("2026-11-29T20:00:00Z");
+        const recurringEndDate = end === null ? null : Date.parse(end);
+        const ledger = ledgerWith([doc("rent", `${due}T18:00:00Z`, { ...monthly, recurringEndDate })], now);
+        const [rent] = modelOf(ledger).schedules;
+        const [missed] = rent?.due ?? [];
+        if (!rent || !missed) {
+            throw new Error("expected a missed charge");
+        }
+        const date = Date.parse(`${paid}T16:00:00Z`);
+        const after = applied(ledger, loggedCharge(ledger, rent, missed, { amount: 70, date }, now), now);
+        const [schedule, ...others] = modelOf(after).schedules;
+        expect(others).toEqual([]);
+        expect(schedule?.due).toEqual([]);
+        expect(schedule?.next?.day).toBe(next);
+        expect(schedule?.seed.amount).toBe(70);
+        expect(schedule?.id).toBe(carriedId(rent, carrierAfter(ledger, rent, missed, date)));
+        expect(after.books.transactions.filter((row) => row.date <= now).map((row) => row.date)).toContain(date);
     });
 
     it("pauses until a date by writing the resuming charge, which takes over once the day comes", () => {

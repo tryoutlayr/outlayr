@@ -123,7 +123,7 @@ function chargeRows(ledger: Ledger, seed: Seed, charge: Charge, carries: boolean
     );
 }
 
-const afterCharge = (ledger: Ledger, schedule: Schedule, charge: Charge): Charge | null => {
+const afterCharge = (ledger: Ledger, schedule: Schedule, charge: Pick<Charge, "at">): Charge | null => {
     const [first] = walk({ ...schedule.chain, start: charge.at + ledger.offsetAt(charge.at) });
     return first === undefined ? null : chargeAt(first, ledger.offsetAt);
 };
@@ -190,10 +190,32 @@ export function editedSchedule(ledger: Ledger, schedule: Schedule, draft: Schedu
     };
 }
 
+/**
+ * The charge that holds the chain once `charge` is logged. Nov 1 paid on Nov 29 reads as Dec 1 paid early, so a day
+ * that would step past the next charge leaves the chain to that charge.
+ */
+export function carrierAfter(ledger: Ledger, schedule: Schedule, charge: Charge, paidAt = charge.at): Charge {
+    const { due, next } = schedule;
+    const strays =
+        next !== null &&
+        charge.at === due.at(-1)?.at &&
+        afterCharge(ledger, schedule, { at: paidAt })?.day !== next.day;
+    return strays ? next : charge;
+}
+
 /** Logs a due charge, which carries the chain on from there. */
 export function loggedCharge(ledger: Ledger, schedule: Schedule, charge: Charge, override: Override, at: number) {
-    const { carrier } = schedule;
-    return carrier ? [...chargeRows(ledger, schedule.seed, charge, true, at, override), retired(carrier, at)] : [];
+    const { carrier, seed } = schedule;
+    if (!carrier) {
+        return [];
+    }
+    const holder = carrierAfter(ledger, schedule, charge, override.date);
+    const { accountId, amount } = override;
+    return [
+        ...chargeRows(ledger, seed, charge, holder === charge, at, override),
+        ...(holder === charge ? [] : chargeRows(ledger, seed, holder, true, at, { accountId, amount })),
+        retired(carrier, at),
+    ];
 }
 
 /** Drops every charge still due, so the chain picks up at its next one. */
