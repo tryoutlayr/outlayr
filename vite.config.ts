@@ -281,6 +281,18 @@ export default defineConfig({
                 },
             },
             {
+                // Email templates use their own class names in the head stylesheet for media queries.
+                files: ["packages/email/src/**"],
+                rules: {
+                    "tailwindcss/no-conflicting-classes": "off",
+                    "tailwindcss/no-contradicting-variants": "off",
+                    "tailwindcss/no-deprecated-classes": "off",
+                    "tailwindcss/no-duplicate-classes": "off",
+                    "tailwindcss/no-unknown-classes": "off",
+                    "tailwindcss/no-unnecessary-whitespace": "off",
+                },
+            },
+            {
                 files: ["apps/site/src/components/app-ui/canvas.tsx"],
                 rules: {
                     "jsx-a11y/prefer-tag-over-role": "off",

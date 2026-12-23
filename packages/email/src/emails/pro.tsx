@@ -24,9 +24,9 @@ interface ProCopy {
     ends: string;
     familySharing: string;
     footer: (email: string) => string;
+    headline: readonly [string, string];
     intro: string;
     items: readonly NoteItem[];
-    lead: string;
     lifetime: string;
     manage: string;
     plan: string;
@@ -57,7 +57,7 @@ const COPY = {
             { label: "Every currency together" },
             { label: "Every installment plan" },
         ],
-        lead: "Outlayr Pro is on.",
+        headline: ["Outlayr Pro", "is on."],
         lifetime: "Lifetime",
         manage: "Manage subscription",
         plan: "Plan",
@@ -87,7 +87,7 @@ const COPY = {
             { label: "Alle Währungen zusammen" },
             { label: "Alle Ratenpläne" },
         ],
-        lead: "Outlayr Pro ist aktiv.",
+        headline: ["Outlayr Pro", "ist aktiv."],
         lifetime: "Lifetime",
         manage: "Abo verwalten",
         plan: "Plan",
@@ -116,7 +116,7 @@ const COPY = {
             { label: "Todas las monedas juntas" },
             { label: "Todos tus planes de cuotas" },
         ],
-        lead: "Outlayr Pro está activo.",
+        headline: ["Outlayr Pro", "está activo."],
         lifetime: "De por vida",
         manage: "Gestionar suscripción",
         plan: "Plan",
@@ -145,7 +145,7 @@ const COPY = {
             { label: "Toutes les devises ensemble" },
             { label: "Tous vos paiements échelonnés" },
         ],
-        lead: "Outlayr Pro est activé.",
+        headline: ["Outlayr Pro", "est activé."],
         lifetime: "À vie",
         manage: "Gérer l'abonnement",
         plan: "Formule",
@@ -175,7 +175,7 @@ const COPY = {
             { label: "Todas as moedas juntas" },
             { label: "Todos os seus parcelamentos" },
         ],
-        lead: "O Outlayr Pro está ativo.",
+        headline: ["O Outlayr Pro", "está ativo."],
         lifetime: "Vitalício",
         manage: "Gerenciar assinatura",
         plan: "Plano",
@@ -233,9 +233,10 @@ export default function ProEmail({ email, language, timeZone, ...entitlement }: 
     return (
         <Note
             {...rest}
+            eyebrow="Pro"
             footer={copy.footer(email)}
+            headline={copy.headline}
             language={language}
-            lead={copy.lead}
             preview={copy.preview}
             sections={[{ intro: copy.intro, items: copy.items, link }]}
         />
