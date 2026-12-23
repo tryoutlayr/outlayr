@@ -800,6 +800,30 @@ export const features = {
             { see: "last day" },
         ],
     },
+    "payday-suggested": {
+        link: "/dev/runway?state=suggested",
+        proves: "Past deposits that look like paydays are offered as a schedule, and Not a payday returns Runway to its payday question.",
+        says: ["payday suggestion", "suggested paydays from past income", "not a payday"],
+        steps: [
+            { see: "Do these look like paydays?" },
+            { see: "Schedule $1,200.00 per payday" },
+            { press: 'id="payday-suggestion-dismiss"' },
+            { see: "When do you get paid?" },
+        ],
+    },
+    "payday-suggested-edit": {
+        link: "/dev/runway?state=suggested",
+        proves: "Edit details opens the payday question prefilled with the suggested pattern, amount and name.",
+        says: ["edit a suggested payday", "change detected payday details", "prefilled payday question"],
+        steps: [
+            { see: "Do these look like paydays?" },
+            { press: 'id="payday-suggestion-edit"' },
+            { see: "I get paid" },
+            { see: "$1,200" },
+            { see: "15th" },
+            { see: "last day" },
+        ],
+    },
     "payday-varies": {
         link: "/payday?rhythm=varies",
         proves: "The payday question in its varies mode explains the choice and shows both Add one paycheck and Keep bills only.",

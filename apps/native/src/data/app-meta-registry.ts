@@ -151,6 +151,7 @@ const BOOKKEEPING = defineMeta({
     // `bootstrap` seeds `currency` unconditionally, so only this tells a chosen code from the default.
     currencyChosen: { default: false, schema: BoolText, scope: "synced" },
     dayZone: { default: null, schema: Schema.String, scope: "device" },
+    dismissedPaydays: { elements: Schema.String, scope: "synced" },
     dismissedSubscriptions: { elements: Schema.String, scope: "synced" },
     notificationDebts: { elements: NotificationDebt, scope: "device" },
     enrichmentOutbox: { elements: Schema.String, scope: "device" },

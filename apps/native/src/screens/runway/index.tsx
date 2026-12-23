@@ -17,12 +17,14 @@ import { useDisplaySettings, useSetting } from "@/contexts/display-settings-cont
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import { useLedgerZone } from "@/data/ledger-zone";
+import { usePaydaySuggestion } from "@/data/payday-suggestion";
 import { useRunway } from "@/data/runway";
 import type { Runway as RunwayProjection, RunwayMonth, RunwaySource } from "@/data/runway";
 import { useNow } from "@/data/use-now";
 import { formatSignedAmount } from "@/domain/account-display";
 import { formatSentenceDate } from "@/domain/dates";
 import { maskedAmount } from "@/domain/money";
+import type { DetectedPayday } from "@/domain/payday-detect";
 import { buildRunwayDays } from "@/domain/runway-chart";
 import { LARGEST_STANDARD_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useCreateAccount } from "@/hooks/use-pro-gate";
@@ -34,6 +36,8 @@ import { useRunwayTracking } from "@/navigation/analytics";
 import { useReadableGutter } from "@/navigation/screen-frame";
 import { useTabScroll } from "@/navigation/tab-bar";
 import type { PaydayRhythmParam } from "@/screens/payday";
+import { encodePaydayPrefill } from "@/screens/payday/types";
+import type { PaydayPrefill } from "@/screens/payday/types";
 import { Pins } from "@/screens/tools/pins";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
@@ -58,17 +62,21 @@ export function Runway() {
     const tabScroll = useTabScroll("(runway)", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     useAddMenu("log");
     useRunwayTracking(runway.status);
-    return <RunwayView nowMs={nowMs} runway={runway} scrollRef={scrollRef} tabScroll={tabScroll} />;
+    const suggestion = usePaydaySuggestion(db, nowMs, runway);
+    return (
+        <RunwayView nowMs={nowMs} runway={runway} scrollRef={scrollRef} suggestion={suggestion} tabScroll={tabScroll} />
+    );
 }
 
 interface RunwayViewProps {
     nowMs: number;
     runway: RunwayProjection;
     scrollRef?: RefObject<ScrollViewInstance | null>;
+    suggestion: DetectedPayday | null;
     tabScroll?: ReturnType<typeof useTabScroll>;
 }
 
-export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewProps) {
+export function RunwayView({ nowMs, runway, scrollRef, suggestion, tabScroll }: RunwayViewProps) {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
@@ -183,6 +191,21 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
     const openPayday = (rhythm?: PaydayRhythmParam) =>
         router.push(rhythm === undefined ? "/payday" : `/payday?rhythm=${rhythm}`);
     const openImport = () => router.push("/import");
+    const editSuggestion = () => {
+        if (suggestion === null) {
+            return;
+        }
+        const prefill: PaydayPrefill = {
+            accountId: suggestion.latest.accountId,
+            amount: suggestion.latest.amount,
+            categoryId: suggestion.latest.categoryId,
+            currency: suggestion.latest.currency ?? runway.currency,
+            name: suggestion.latest.note.trim() || t("payday.title"),
+            next: suggestion.next.getTime(),
+            pattern: suggestion.pattern,
+        };
+        router.push({ pathname: "/payday", params: { prefill: encodePaydayPrefill(prefill) } });
+    };
     const openBankAlerts = () =>
         router.push(
             Platform.OS === "ios" && TRIGGERS_IN_SHORTCUTS
@@ -274,15 +297,19 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
 
     const dueMissing = (
         <DueMissing
+            accounts={runway.accounts}
             accent={accent}
             android={android}
+            currency={currency}
             dateLabel={formatSentenceDate(monthEndDate, language, zone)}
             hairline={hairline}
             mutedColor={mutedColor}
             onBill={createBill}
+            onEditSuggestion={editSuggestion}
             onOpenPayday={openPayday}
             paydays={runway.paydays}
             payVaries={payVaries}
+            suggestion={suggestion}
             textColor={textColor}
         />
     );
@@ -310,13 +337,16 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
                     <SetupSection
                         accounts={runway.accounts}
                         accentLabel={t("runway.add")}
+                        currency={currency}
                         hairline={hairline}
                         hasPayday={runway.paydays.length > 0}
                         onBankAlerts={openBankAlerts}
                         onBill={createBill}
+                        onEditSuggestion={editSuggestion}
                         onImport={openImport}
                         onPayday={() => openPayday(payVaries ? "varies" : undefined)}
                         onStarting={() => createAccount()}
+                        suggestion={suggestion}
                         textColor={textColor}
                     />
                 ) : (

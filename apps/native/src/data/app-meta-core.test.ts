@@ -62,6 +62,7 @@ const STORED_TODAY = {
     currency: ["EUR"],
     currencyChosen: ["true"],
     dayZone: ["Europe/Madrid"],
+    dismissedPaydays: [JSON.stringify(["acme payroll|USD"]), "[]"],
     dismissedSubscriptions: [JSON.stringify(["netflix|USD"]), "[]"],
     notificationDebts: [
         JSON.stringify([

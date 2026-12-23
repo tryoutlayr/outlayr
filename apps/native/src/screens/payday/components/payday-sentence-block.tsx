@@ -11,7 +11,6 @@ import { TapMenu } from "@/components/tap-menu";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import type { Account } from "@/data/accounts-core";
-import { ordinalDay } from "@/data/settings-core";
 import { formatSentenceDate } from "@/domain/dates";
 import { LAST_DAY } from "@/domain/payday";
 import type { PayPattern } from "@/domain/payday";
@@ -21,20 +20,12 @@ import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
 import type { PaydayRhythmParam } from "../types";
+import { dayWord, weekdayWord } from "../words";
 import { PaydayAmount } from "./payday-amount";
 import { PaydayDateSlot } from "./payday-date-slot";
 import { PaydaySlot } from "./payday-slot";
 
 const RHYTHM_OPTIONS: readonly PaydayRhythmParam[] = ["monthly", "twice", "weekly", "fortnightly", "varies"];
-const WEEKDAY_KEYS = [
-    "dates.weekdayLong.0",
-    "dates.weekdayLong.1",
-    "dates.weekdayLong.2",
-    "dates.weekdayLong.3",
-    "dates.weekdayLong.4",
-    "dates.weekdayLong.5",
-    "dates.weekdayLong.6",
-] as const;
 const DAY_CHOICES = [...Array.from({ length: 30 }, (_, index) => index + 1), LAST_DAY] as const;
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
@@ -102,9 +93,6 @@ export function PaydaySentenceBlock({
     const mutedClass = android ? "text-m3-on-surface-variant" : "text-muted";
     const currentRhythm: PaydayRhythmParam = mode === "varies" ? "varies" : pattern.kind;
     const onceDateLabel = onceDate === null ? null : formatSentenceDate(onceDate, language, zone);
-    const dayWord = (day: number) =>
-        day === LAST_DAY ? t("payday.day.last") : t("payday.day", { day: ordinalDay(day, language) });
-    const weekdayWord = (weekday: number) => t(WEEKDAY_KEYS[weekday] ?? WEEKDAY_KEYS[5]);
 
     const rhythmItems: ActionMenuItem[] = RHYTHM_OPTIONS.map((option) => ({
         id: `rhythm-${option}`,
@@ -115,14 +103,14 @@ export function PaydaySentenceBlock({
     const dayItems = (current: number, exclude: number | null, pick: (day: number) => void): ActionMenuItem[] =>
         DAY_CHOICES.filter((day) => day !== exclude).map((day) => ({
             id: `day-${day}`,
-            label: dayWord(day),
+            label: dayWord(day, language, t),
             onPress: () => pick(day),
             state: day === current ? "on" : "off",
         }));
     const weekdayItems = (current: number, pick: (weekday: number) => void): ActionMenuItem[] =>
         WEEKDAYS.map((weekday) => ({
             id: `weekday-${weekday}`,
-            label: weekdayWord(weekday),
+            label: weekdayWord(weekday, t),
             onPress: () => pick(weekday),
             state: weekday === current ? "on" : "off",
         }));
@@ -179,7 +167,7 @@ export function PaydaySentenceBlock({
                         <PaydaySlot
                             accessibilityLabel={t("payday.field.day")}
                             items={dayItems(pattern.day, null, onChooseDay)}
-                            label={dayWord(pattern.day)}
+                            label={dayWord(pattern.day, language, t)}
                             testID="payday-slot-day"
                         />
                     ),
@@ -205,7 +193,7 @@ export function PaydaySentenceBlock({
                         <PaydaySlot
                             accessibilityLabel={t("payday.field.day")}
                             items={dayItems(first, second, onChooseDay)}
-                            label={dayWord(first)}
+                            label={dayWord(first, language, t)}
                             testID="payday-slot-day"
                         />
                     ),
@@ -221,7 +209,7 @@ export function PaydaySentenceBlock({
                         <PaydaySlot
                             accessibilityLabel={t("payday.field.day")}
                             items={dayItems(second, first, onChooseSecond)}
-                            label={dayWord(second)}
+                            label={dayWord(second, language, t)}
                             testID="payday-slot-second"
                         />
                     ),
@@ -246,7 +234,7 @@ export function PaydaySentenceBlock({
                         <PaydaySlot
                             accessibilityLabel={t("payday.field.weekday")}
                             items={weekdayItems(pattern.weekday, onChooseWeekday)}
-                            label={weekdayWord(pattern.weekday)}
+                            label={weekdayWord(pattern.weekday, t)}
                             testID="payday-slot-weekday"
                         />
                     ),

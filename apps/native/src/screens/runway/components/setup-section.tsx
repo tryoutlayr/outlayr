@@ -8,39 +8,59 @@ import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import type { RunwayAccount } from "@/data/runway";
+import type { DetectedPayday } from "@/domain/payday-detect";
 import { useTranslation } from "@/i18n/context";
 
 import { ActionRow } from "./action-row";
+import { PaydaySuggestion } from "./payday-suggestion";
 
 interface SetupSectionProps {
     accounts: readonly RunwayAccount[];
     accentLabel: string;
+    currency: string;
     hairline: string;
     hasPayday: boolean;
     onBankAlerts: () => void;
     onBill: () => void;
+    onEditSuggestion: () => void;
     onImport: () => void;
     onPayday: () => void;
     onStarting: () => void;
+    suggestion: DetectedPayday | null;
     textColor: string;
 }
 
 export function SetupSection({
     accounts,
     accentLabel,
+    currency,
     hairline,
     hasPayday,
     onBankAlerts,
     onBill,
+    onEditSuggestion,
     onImport,
     onPayday,
     onStarting,
+    suggestion,
     textColor,
 }: SetupSectionProps) {
     const t = useTranslation();
     const heading = cn("text-title android:font-sans-medium ios:font-sans-bold", textColor);
+    const showSuggestion = suggestion !== null && !hasPayday;
     return (
         <View className="pt-2">
+            {showSuggestion ? (
+                <View className="pb-5">
+                    <PaydaySuggestion
+                        key={suggestion.key}
+                        accounts={accounts}
+                        currency={currency}
+                        onEdit={onEditSuggestion}
+                        suggestion={suggestion}
+                    />
+                </View>
+            ) : null}
             <Text accessibilityRole="header" className={heading} style={styles.heading}>
                 {t("runway.setup.title")}
             </Text>
@@ -56,7 +76,7 @@ export function SetupSection({
                     trailing="add"
                 />
             )}
-            {hasPayday ? null : (
+            {hasPayday || showSuggestion ? null : (
                 <ActionRow
                     accentLabel={accentLabel}
                     detail={t("runway.setup.payday.detail")}

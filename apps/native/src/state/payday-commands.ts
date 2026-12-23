@@ -26,12 +26,16 @@ class PaydayError extends Schema.TaggedError<PaydayError>()("PaydayError", { cau
 export interface PaydayInput {
     accountId: string | null;
     amount: number;
+    /** The category past pay was filed under. Without one, pay is filed as a paycheck. */
+    categoryId?: string | null;
     currency: string;
     db: Database;
     name: string;
     next: Date;
     /** Null when the pay varies: one paycheck, nothing repeats. */
     pattern: PayPattern | null;
+    /** "suggestion" when a detected payday was saved as it stood. */
+    source?: "form" | "suggestion";
 }
 
 export const savePayday = Effect.fn("Payday.save")(function* savePayday(input: PaydayInput) {
@@ -40,7 +44,8 @@ export const savePayday = Effect.fn("Payday.save")(function* savePayday(input: P
     const zone = yield* ledgerZoneOf(db);
     const calendar = zonedCalendar(zone);
     const preset = presetForName("Paycheck");
-    const categoryId = yield* ensureCategoryByName(db, preset.name, true, preset.icon, preset.color);
+    const categoryId =
+        input.categoryId ?? (yield* ensureCategoryByName(db, preset.name, true, preset.icon, preset.color));
     // Noon stays on its day in every nearby zone. Today's pay is already here, so it counts from now.
     const filedAt = (day: Date) => {
         const { date, month, year } = calendar.parts(day.getTime());
@@ -85,7 +90,7 @@ export const savePayday = Effect.fn("Payday.save")(function* savePayday(input: P
         inApp: { has_people: false, has_split: false, is_subscription: pattern !== null },
         income: true,
         mode: "create",
-        source: "form",
+        source: input.source ?? "form",
     });
     return ids;
 });
@@ -96,3 +101,12 @@ export const setPayVariesCommand = createCommand({
     execute: ({ db }: { db: Database }) => Meta.set(db, "payVaries", true),
     label: "payday:varies",
 });
+
+const dismissPayday = Effect.fn("Payday.dismiss")(function* dismissPayday(input: { db: Database; key: string }) {
+    const dismissed = yield* Meta.get(input.db, "dismissedPaydays");
+    if (!dismissed.includes(input.key)) {
+        yield* Meta.set(input.db, "dismissedPaydays", [...dismissed, input.key]);
+    }
+});
+
+export const dismissPaydayCommand = createCommand({ execute: dismissPayday, label: "payday:dismiss" });
