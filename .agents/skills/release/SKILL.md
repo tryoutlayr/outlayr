@@ -140,6 +140,7 @@ rnd can't submit to Play, so Android uploads with `play.ts`. Preview lands on th
 ```sh
 node ../../.agents/skills/release/play.ts upload build/<name>.aab preview
 node ../../.agents/skills/release/play.ts upload build/<name>.aab production notes
+node ../../.agents/skills/release/play.ts upload build-wear/<name>.aab wear notes   # the run's wear-archive artifact, production only
 node ../../.agents/skills/release/play.ts notes notes   # replace them later
 ```
 

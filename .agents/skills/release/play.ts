@@ -7,7 +7,7 @@ const PACKAGE = "com.tryoutlayr.app";
 const KEY_PATH = join(homedir(), ".config/outlayr/play-publisher.json");
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE}`;
 const UPLOAD_API = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PACKAGE}`;
-const TRACKS = { preview: "internal", production: "production" } as const;
+const TRACKS = { preview: "internal", production: "production", wear: "wear:production" } as const;
 const LISTINGS = join(import.meta.dirname, "../../../apps/native/store/play");
 const NOTE_LANGUAGES = {
     en: ["en-US"],
@@ -34,6 +34,7 @@ interface Track {
 function usage(): never {
     console.error(`usage: play.ts upload <aab> preview
        play.ts upload <aab> production <notes dir>
+       play.ts upload <aab> wear <notes dir>
        play.ts notes <notes dir>
        play.ts listing [<images dir>]
        play.ts status
@@ -116,7 +117,10 @@ function describe(release: Release): string {
 
 if (command === "upload") {
     const [aab, channel, notes] = args;
-    if (!aab || (channel !== "preview" && channel !== "production") || (channel === "production" && !notes)) {
+    if (!aab || (channel !== "preview" && channel !== "production" && channel !== "wear")) {
+        usage();
+    }
+    if (channel !== "preview" && !notes) {
         usage();
     }
     const track = TRACKS[channel];
@@ -131,7 +135,7 @@ if (command === "upload") {
         await putTrack(edit, {
             releases: [
                 {
-                    releaseNotes: channel === "production" ? productionNotes : undefined,
+                    releaseNotes: channel === "preview" ? undefined : productionNotes,
                     status: "completed",
                     versionCodes: [String(versionCode)],
                 },

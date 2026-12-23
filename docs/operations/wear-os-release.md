@@ -1,11 +1,14 @@
 # Wear OS release
 
-EAS builds only the phone app (`:app`). Build and upload the Wear bundle separately for the same Play listing.
+The Android run of `eas-build.yml` builds the phone and watch bundles together, signed with the same upload key. The watch bundle is in the run's `wear-archive` artifact. Upload it to the Wear OS production track after the phone bundle, from `apps/native`:
 
-1. From `apps/native`, set `APP_VERSION` and `BUILD_NUMBER` to the phone release values and run `vp exec expo prebuild -p android --clean --no-install`. Prebuild regenerates the Android project.
-2. In `apps/native/android`, run `./gradlew :wear:bundleRelease`. Sign `../targets/wear/build/outputs/bundle/release/wear-release.aab` with the phone upload key using `jarsigner`. Verify it with `jarsigner -verify`.
-3. Upload the signed bundle to the **Wear OS** form factor track in Play Console. Keep the same application ID and Play app signing key so the Data Layer can pair the apps.
+```sh
+gh run download <run id> -n wear-archive -D build-wear
+node ../../.agents/skills/release/play.ts upload build-wear/<name>.aab wear notes
+```
 
-Before the first upload, check sync on a real paired phone and watch, since emulators can't pair without a Google account. Log an expense on the watch with the phone in airplane mode. Force-stop Outlayr on the phone, turn airplane mode off, and confirm the entry shows up on the phone and drops out of the watch's pending list.
+Keep the same application ID and Play app signing key so the Data Layer can pair the apps. The track exists only while Wear OS is an added form factor in Play Console, under Test and release > Advanced settings.
+
+When the sync code changes, check it on a real paired phone and watch, since emulators can't pair without a Google account. Log an expense on the watch with the phone in airplane mode. Force-stop Outlayr on the phone, turn airplane mode off, and confirm the entry shows up on the phone and drops out of the watch's pending list.
 
 Play requires unique version codes across artifacts. Prebuild adds 100,000,000 to the phone version code for Wear. Use a new build number for each upload, including Wear-only releases.

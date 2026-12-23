@@ -335,7 +335,7 @@ jobs:
                   fi
                   echo "$EAS_ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
                   cd android
-                  ./gradlew :app:bundleRelease --no-daemon --max-workers=2 \
+                  ./gradlew :app:bundleRelease :wear:bundleRelease --no-daemon --max-workers=2 \
                     "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" \
                     -Pkotlin.compiler.execution.strategy=in-process \
                     "-Pandroid.injected.signing.store.file=$RUNNER_TEMP/upload.keystore" \
@@ -344,11 +344,22 @@ jobs:
                     "-Pandroid.injected.signing.key.password=$EAS_ANDROID_KEY_PASSWORD"
                   mkdir -p "$RUNNER_TEMP/build"
                   cp app/build/outputs/bundle/release/*.aab "$RUNNER_TEMP/build/"
+                  mkdir -p "$RUNNER_TEMP/wear"
+                  cp ../targets/wear/build/outputs/bundle/release/*.aab "$RUNNER_TEMP/wear/"
 
             - uses: actions/upload-artifact@v7
               with:
                   name: application-archive
                   path: ${{ runner.temp }}/build/*
+                  if-no-files-found: error
+                  retention-days: 90
+
+            # Apart from application-archive, where rnd expects a single binary.
+            - uses: actions/upload-artifact@v7
+              if: inputs.platform == 'android'
+              with:
+                  name: wear-archive
+                  path: ${{ runner.temp }}/wear/*
                   if-no-files-found: error
                   retention-days: 90
 
