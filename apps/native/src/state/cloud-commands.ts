@@ -28,6 +28,7 @@ import type { StoredDeletionPreparation } from "@/lib/deletion-resume";
 import { createDeviceResetGate, writeDeviceResetMarker } from "@/lib/device-data-reset";
 import type { DeviceResetMarkerError } from "@/lib/device-data-reset";
 import { requireMarkerOwner, resolveCloudMarker } from "@/lib/device-reset-recovery";
+import { waitForProductNewsAfterSignIn } from "@/lib/product-news";
 import type { ProviderRevocationError } from "@/lib/provider-revocation";
 import { signInWithProvider } from "@/lib/provider-sign-in";
 import { holdPushRegistration, releaseIfSignedOut } from "@/lib/push-gate";
@@ -48,7 +49,10 @@ interface DeletionStatus {
 export const requestUnlockCommand = createCommand({ execute: requestUnlock, label: "app-lock:request-unlock" });
 
 export const providerSignInCommand = createRuntimeCommand(appRuntime, {
-    execute: signInWithProvider,
+    execute: (input: Parameters<typeof signInWithProvider>[0]) =>
+        signInWithProvider(input).pipe(
+            Effect.tap((userId) => (userId === undefined ? Effect.void : waitForProductNewsAfterSignIn(userId)))
+        ),
     label: "cloud:provider-sign-in",
 });
 

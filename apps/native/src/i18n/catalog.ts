@@ -33,6 +33,7 @@ type PaywallReceipt = typeof import("@/content/paywall-receipt.content").default
 type PolicyNotice = typeof import("@/content/policy-notice.content").default;
 type Pro = typeof import("@/content/pro.content").default;
 type ProTutorial = typeof import("@/content/pro-tutorial.content").default;
+type ProductNews = typeof import("@/content/product-news.content").default;
 type Profiles = typeof import("@/content/profiles.content").default;
 type Receipt = typeof import("@/content/receipt.content").default;
 type Research = typeof import("@/content/research.content").default;
@@ -84,6 +85,7 @@ export const DICTIONARY_KEYS = [
     "policy-notice",
     "pro",
     "pro-tutorial",
+    "product-news",
     "profiles",
     "receipt",
     "research",
@@ -135,6 +137,7 @@ type Content =
     | PolicyNotice["content"]
     | Pro["content"]
     | ProTutorial["content"]
+    | ProductNews["content"]
     | Profiles["content"]
     | Receipt["content"]
     | Research["content"]

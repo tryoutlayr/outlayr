@@ -1,3 +1,5 @@
+import { api } from "@outlayr/backend/convex/_generated/api";
+import { useMutation } from "convex/react";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
 import { Alert, Platform } from "react-native";
@@ -7,6 +9,8 @@ import { ReminderTimeRow } from "@/components/settings/reminder-time-row";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { useAppSettings, useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
+import { productNewsCountryCode } from "@/domain/product-news";
+import type { ProductNewsChoice } from "@/domain/product-news";
 import {
     clampTimeOfDay,
     formatTimeOfDay,
@@ -17,11 +21,14 @@ import {
 } from "@/domain/reminder";
 import type { TimeOfDay } from "@/domain/reminder";
 import { useBankEntry } from "@/hooks/use-bank-overview";
+import { useRegionCode } from "@/hooks/use-region-code";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { translateNow } from "@/i18n/runtime";
 import { budgetAlertsOn } from "@/lib/budget-push";
 import { useCloudAccount } from "@/lib/convex";
+import { notifyFailure } from "@/lib/notify";
+import { useProductNews } from "@/lib/product-news";
 import { openNotificationSettings } from "@/lib/reminders";
 import { reviewAlertsOn } from "@/lib/review-push";
 import { SILENT } from "@/state/atom-command";
@@ -228,6 +235,47 @@ export function Notifications() {
                     />
                 </SettingsSection>
             ) : null}
+
+            <EmailNewsSection />
         </SettingsScreen>
+    );
+}
+
+function EmailNewsSection() {
+    const productNews = useProductNews();
+    if (productNews.kind !== "ready" || productNews.view.email === null) {
+        return null;
+    }
+    return <EmailNewsToggle choice={productNews.view.choice} email={productNews.view.email} />;
+}
+
+function EmailNewsToggle({ choice, email }: { readonly choice: ProductNewsChoice; readonly email: string }) {
+    const t = useTranslation();
+    const regionCode = useRegionCode();
+    const setProductNews = useMutation(api.mail.setProductNews).withOptimisticUpdate((localStore, args) => {
+        const current = localStore.getQuery(api.mail.productNews, {});
+        if (current === undefined || current === null) {
+            return;
+        }
+        localStore.setQuery(api.mail.productNews, {}, { ...current, choice: args.choice, prompt: null });
+    });
+
+    return (
+        <SettingsSection footer={t("productNews.settings.footer", { email })} title={t("productNews.settings.section")}>
+            <ToggleRow
+                icon="Mail01"
+                onValueChange={(next) => {
+                    setProductNews({
+                        choice: next ? "yes" : "no",
+                        countryCode: productNewsCountryCode(regionCode),
+                        source: "settings",
+                    }).catch(() => {
+                        notifyFailure({ title: t("onboarding.currency.saveFailed.title") });
+                    });
+                }}
+                title={t("productNews.settings.row")}
+                value={choice === "yes"}
+            />
+        </SettingsSection>
     );
 }

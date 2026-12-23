@@ -56,6 +56,7 @@ import { legalUrl } from "@/lib/legal-url";
 import type { Cleanup } from "@/lib/lifecycle";
 import { useLatest, useOnMount, useTimers } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
+import { useProductNews } from "@/lib/product-news";
 import { emailSupport } from "@/lib/support-link";
 import { ListDetail } from "@/navigation/list-detail";
 import { selectedOrFirst, useWideSplit } from "@/navigation/wide-split";
@@ -192,6 +193,7 @@ export function Settings() {
         },
     });
     const { language } = useLanguage();
+    const productNews = useProductNews();
 
     const currency = useGlobalCurrency(db);
     const accountCount = useBankAccounts(db).length;
@@ -301,7 +303,9 @@ export function Settings() {
 
     const trimmedQuery = query.trim();
     const searching = trimmedQuery.length > 0;
-    const matchedEntries = matchingSettings(t, trimmedQuery);
+    const matchedEntries = matchingSettings(t, trimmedQuery).filter(
+        (entry) => entry.id !== "notificationsProductNews" || productNews.kind === "ready"
+    );
     const sectionOrder = new Map<TranslationKey, number>();
     for (const [index, entry] of SETTINGS_SEARCH_ENTRIES.entries()) {
         if (!sectionOrder.has(entry.section)) {

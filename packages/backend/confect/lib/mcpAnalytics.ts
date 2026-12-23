@@ -63,7 +63,7 @@ export function withAnalytics(
                                 : {
                                       distinctId: user.userId,
                                       sessionId: `${user.userId}:${new Date(startedAt).toISOString().slice(0, 10)}`,
-                                      setProperties: shared,
+                                      setProperties: { name: shared.name },
                                   }),
                             toolName,
                         });

@@ -101,6 +101,7 @@ export const revenueCatWebhookAuth = Config.schema(
 
 const PostHogRegion = Schema.Literals(["us", "eu"]);
 const postHogRegion = Config.schema(PostHogRegion, "POSTHOG_REGION").pipe(Config.withDefault("us"));
+export const postHogMessagingKey = secret("POSTHOG_MESSAGING_KEY");
 const postHogProjectToken = secret("POSTHOG_PROJECT_TOKEN");
 export const postHogErrorRelayKey = secret("POSTHOG_ERROR_RELAY_KEY");
 

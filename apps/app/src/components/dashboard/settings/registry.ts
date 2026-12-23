@@ -9,6 +9,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { limitsQuery, planQuery, referralsQuery } from "@/lib/account-state";
 import { LedgerSettingsContext, metaFlag, useMeta } from "@/lib/ledger-settings";
+import { productNewsQuery } from "@/lib/product-news";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 
 import type { ABOUT_TABS } from "./about/tabs";
@@ -64,6 +65,7 @@ export const SETTING_FIELD_IDS = {
     currencySwap: "currency.swap",
     emailAddress: "email.address",
     emailAlwaysSent: "email.alwaysSent",
+    emailProductNews: "email.productNews",
     inviteCode: "invite.code",
     inviteFriends: "invite.friends",
     inviteLink: "invite.link",
@@ -169,6 +171,7 @@ export function useSettingsRegistry() {
     const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as const);
     const sync = useSyncExternalStore(subscribeSync, readSync, () => INITIAL_SYNC);
     const { data: limits } = useQuery(limitsQuery);
+    const { data: productNews } = useQuery(productNewsQuery);
     const { data: held } = useQuery({ ...planQuery, enabled: false });
     const { data: referrals } = useQuery({ ...referralsQuery, enabled: false });
     const showUpcoming = metaFlag(useMeta(), "showUpcoming", true);
@@ -422,6 +425,15 @@ export function useSettingsRegistry() {
         ]),
         field("email.address", "email", email.address.value, ["email address", "change email"]),
         field("email.alwaysSent", "email", email.alwaysSent.value, ["always sent", "emails sent"]),
+        field(
+            "email.productNews",
+            "email",
+            email.productNews.value,
+            ["product news", "news and tips", "newsletter", "marketing emails", "unsubscribe"],
+            {
+                visible: () => productNews?.available === true && productNews.email !== null,
+            }
+        ),
         field("categories.new", "categories", categories.newCategory.value, ["new category", "add category"]),
         field("categories.suggestions", "categories", categories.suggestions.value, [
             "suggestions",

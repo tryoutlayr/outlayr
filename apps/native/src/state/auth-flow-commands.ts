@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { authClient } from "@/lib/auth-client";
+import { waitForProductNewsAfterSignIn } from "@/lib/product-news";
 import { persistProviderBinding } from "@/lib/provider-revocation";
 import { appRuntime } from "@/lib/runtime";
 import { trackUsage } from "@/lib/usage-events";
@@ -55,6 +56,7 @@ export const signInEmailCommand = createRuntimeCommand(appRuntime, {
         const { user } = yield* unwrap(result);
         yield* bindPassword(user);
         yield* Effect.sync(() => trackUsage("signed_in", { method: "email" }));
+        yield* waitForProductNewsAfterSignIn(user.id);
         return { userId: user.id };
     }),
     label: "auth-flow:sign-in-email",
@@ -79,6 +81,8 @@ export const verifyEmailCommand = createRuntimeCommand(appRuntime, {
         const { user } = yield* request(() => client.emailOtp.verifyEmail({ email, fetchOptions, otp }));
         yield* bindPassword(user);
         yield* Effect.sync(() => trackUsage("signed_in", { method: "email" }));
+        yield* waitForProductNewsAfterSignIn(user.id);
+        return user.id;
     }),
     label: "auth-flow:verify-email",
 });
@@ -125,6 +129,8 @@ export const resetPasswordCommand = createRuntimeCommand(appRuntime, {
         const { user } = yield* request(() => client.signIn.email({ email, fetchOptions, password }));
         yield* bindPassword(user);
         yield* Effect.sync(() => trackUsage("signed_in", { method: "email" }));
+        yield* waitForProductNewsAfterSignIn(user.id);
+        return user.id;
     }),
     label: "auth-flow:reset-password",
 });

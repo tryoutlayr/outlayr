@@ -13,6 +13,7 @@ const READY: PaymentAlertAsk = {
     onboardingPending: false,
     onTabs: true,
     paymentInWeek: false,
+    productNewsDue: false,
     reminderPending: false,
     requested: false,
     reviewPending: false,
@@ -38,6 +39,7 @@ describe("mayAskPaymentAlerts", () => {
     it("stands aside for launch sheets, the first run, a tour and the other unprompted asks", () => {
         for (const blocked of [
             { updateDue: true },
+            { productNewsDue: true },
             { noticeDue: true },
             { tourRunning: true },
             { onboardingPending: true },

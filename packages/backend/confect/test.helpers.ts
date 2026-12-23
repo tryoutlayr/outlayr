@@ -105,14 +105,18 @@ export async function seedProUser(t: AnyTestConvex, options?: SeedOptions): Prom
     return identity;
 }
 
-export async function grantPro(t: AnyTestConvex, identity: Pick<SeededIdentity, "userId">): Promise<void> {
+export async function grantPro(
+    t: AnyTestConvex,
+    identity: Pick<SeededIdentity, "userId">,
+    expiresAt: string | null = null
+): Promise<void> {
     await t.run((ctx) =>
         silentRevenuecat.syncSubscriber(ctx, {
             appUserId: identity.userId,
             subscriber: {
                 entitlements: {
                     [PRO_ENTITLEMENT_ID]: {
-                        expires_date: null,
+                        expires_date: expiresAt,
                         product_identifier: "com.tryoutlayr.app.pro.lifetime",
                         purchase_date: new Date().toISOString(),
                     },

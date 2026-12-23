@@ -210,7 +210,7 @@ describe("the MCP server", () => {
         await expect(sharedBy(owner.userId)).resolves.toBeNull();
 
         await set(owner, "phone", true);
-        await expect(sharedBy(owner.userId)).resolves.toStrictEqual({ email: "owner@example.com", name: "Owner" });
+        await expect(sharedBy(owner.userId)).resolves.toStrictEqual({ name: "Owner" });
 
         await set(owner, "tablet", false);
         await set(owner, "tablet", true, "work");

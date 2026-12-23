@@ -1,6 +1,7 @@
 import SquareLock02Icon from "@hugeicons/core-free-icons/SquareLock02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLoaderData } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -9,7 +10,10 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { LoadError, useKeptFailure } from "@/components/ui/load-error";
+import { Switch } from "@/components/ui/switch";
 import { profileQuery } from "@/lib/account-state";
+import { cacheProductNewsChoice, countryCodeOf, productNewsQuery, saveProductNews } from "@/lib/product-news";
+import type { ProductNews, ProductNewsChoice } from "@/lib/product-news";
 
 import { EmailDialog } from "./account";
 import { SectionHead, SettingRow, SettingsSection } from "./parts";
@@ -88,6 +92,7 @@ export function Email() {
                         </Skeleton>
                     )}
                 </SettingsSection>
+                <ProductNewsSetting />
                 {email === "" ? null : (
                     <SettingsSection field={SETTING_FIELD_IDS.emailAlwaysSent} title={copy.alwaysSent}>
                         {kinds.map(({ key, label }) => (
@@ -104,5 +109,55 @@ export function Email() {
             </div>
             <EmailDialog onChanged={changed} onClose={() => setChanging(false)} open={changing} />
         </>
+    );
+}
+
+function ProductNewsSetting() {
+    const copy = useIntlayer("dashboard-email");
+    const { frame } = useIntlayer("dashboard-settings");
+    const query = useQuery(productNewsQuery);
+    const queryClient = useQueryClient();
+    const { country } = useLoaderData({ from: "__root__" });
+    const save = useMutation<null, Error, ProductNewsChoice, { previous: ProductNews | undefined }>({
+        mutationFn: (choice: ProductNewsChoice) =>
+            saveProductNews({ choice, countryCode: countryCodeOf(country), source: "settings" }),
+        onError: (_error, choice, context) => {
+            const current = queryClient.getQueryData<ProductNews>(productNewsQuery.queryKey);
+            if (current?.choice === choice && context?.previous !== undefined) {
+                queryClient.setQueryData(productNewsQuery.queryKey, context.previous);
+            }
+            toast.error(frame.saveFailedRestored.value, {
+                action: {
+                    label: frame.retry.value,
+                    onClick: () => {
+                        save.mutate(choice);
+                    },
+                },
+                duration: 10_000,
+            });
+        },
+        onMutate: (choice) => {
+            const previous = queryClient.getQueryData<ProductNews>(productNewsQuery.queryKey);
+            cacheProductNewsChoice(queryClient, choice);
+            return { previous };
+        },
+    });
+    const news = query.data;
+    if (!news?.available || !news.email) {
+        return null;
+    }
+    return (
+        <SettingsSection title={copy.optional}>
+            <SettingRow field={SETTING_FIELD_IDS.emailProductNews} hint={copy.productNewsHint} label={copy.productNews}>
+                <Switch
+                    aria-label={copy.productNews.value}
+                    checked={news.choice === "yes"}
+                    data-setting-control=""
+                    onCheckedChange={(next) => {
+                        save.mutate(next ? "yes" : "no");
+                    }}
+                />
+            </SettingRow>
+        </SettingsSection>
     );
 }

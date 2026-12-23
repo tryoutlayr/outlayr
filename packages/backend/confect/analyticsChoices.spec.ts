@@ -1,7 +1,7 @@
 import { FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
-export const SharedBy = Schema.Struct({ email: Schema.String, name: Schema.String });
+export const SharedBy = Schema.Struct({ name: Schema.String });
 export const MAX_CRASH_USERS = 100;
 
 export default GroupSpec.make()

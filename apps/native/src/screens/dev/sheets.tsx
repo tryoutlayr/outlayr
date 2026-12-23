@@ -7,6 +7,7 @@ import { ScrollView, View } from "react-native";
 import { AiConsentGate, AiConsentPromptSheet } from "@/components/ai-consent";
 import { FreeSyncSheetView } from "@/components/free-sync-sheet";
 import { PolicyNoticeSheetView } from "@/components/policy-notice-sheet";
+import { ProductNewsSheetView } from "@/components/product-news-sheet";
 import { UpdateRequiredView } from "@/components/update-required-gate";
 import { UpdateSheetView } from "@/components/update-sheet";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -23,6 +24,7 @@ import { heldCapturesFixture, TERMS_NOTICE_FIXTURE, UPDATE_FIXTURE } from "@/scr
 import { VoiceAccountFixture } from "@/screens/dev/voice-account-fixture";
 import { FirstWeekCard } from "@/screens/log/components/log-first-week";
 import { LogSuggestPrompt } from "@/screens/log/components/log-suggest-prompt";
+import { ProductNewsSignupView } from "@/screens/product-news/signup";
 
 const SHEETS = [
     "terms",
@@ -39,6 +41,8 @@ const SHEETS = [
     "autolog-nudge",
     "autolog-paused",
     "free-sync",
+    "product-news",
+    "product-news-signup",
     "voice-account",
     "first-week",
     "research-shortcut",
@@ -95,6 +99,10 @@ export function DevSheets() {
             {sheet === "autolog-nudge" ? <FreeAutologFixture state="nudge" /> : null}
             {sheet === "autolog-paused" ? <FreeAutologFixture state="paused" /> : null}
             {sheet === "free-sync" ? <FreeSyncSheetView onSeen={close} onTurnOn={close} open /> : null}
+            {sheet === "product-news" ? <ProductNewsSheetView onAnswer={close} open /> : null}
+            {sheet === "product-news-signup" ? (
+                <ProductNewsSignupView email="alex@example.com" initialOn onContinue={close} />
+            ) : null}
             {sheet === "first-week" ? (
                 <ScrollView contentContainerClassName="pt-safe pb-safe-offset-6 px-4">
                     <FirstWeekCard

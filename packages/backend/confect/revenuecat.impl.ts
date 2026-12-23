@@ -28,7 +28,9 @@ import { optionalBillingId } from "./lib/auth";
 import { revenueCatSecretKey } from "./lib/config";
 import { outboundHttp } from "./lib/http";
 import { afterUpstreamWrite, unsettled } from "./lib/lateWrites";
+import { stateOf } from "./lib/mailState";
 import { capturePostHogEvent } from "./lib/posthog";
+import { refreshContact } from "./lib/productNews";
 import { sha256Hex } from "./lib/sha256Hex";
 import { liveUser, refuseWhileDeleting } from "./lib/syncGuards";
 import { eventUuid, planEventBody, planProperties, subscriptionCapture, trialOf } from "./proAnalytics";
@@ -132,6 +134,11 @@ const preparePlanReport = FunctionImpl.make(
     Effect.fn("RevenueCat.preparePlanReport")(function* preparePlanReport({ appUserId }) {
         const { runQuery } = yield* QueryRunner;
         const report = yield* runQuery(refs.internal.revenuecat.planReport, { appUserId });
+        // Product news follows the plan with Share analytics off too, when there is no report.
+        const newsPlan = (yield* stateOf(appUserId))?.newsPlan;
+        if (newsPlan && newsPlan !== ((yield* isPro(yield* MutationCtx, appUserId)) ? "pro" : "free")) {
+            yield* refreshContact(appUserId);
+        }
         const expiry = report?.pro_expires_at;
         yield* setPlanCheck(
             yield* MutationCtx,

@@ -180,6 +180,7 @@ export function ToggleRow({
     value,
     onValueChange,
     testID,
+    titleLines,
 }: {
     icon: SettingsIconName;
     title: string;
@@ -187,10 +188,11 @@ export function ToggleRow({
     value: boolean;
     onValueChange: (value: boolean) => void;
     testID?: string;
+    titleLines?: number;
 }) {
     const colors = useColors();
     return (
-        <RowShell detail={detail} icon={icon} title={title}>
+        <RowShell detail={detail} icon={icon} title={title} titleLines={titleLines}>
             <Switch
                 accessibilityLabel={title}
                 onValueChange={onValueChange}

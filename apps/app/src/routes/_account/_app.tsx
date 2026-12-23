@@ -23,6 +23,7 @@ import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { toast } from "sonner";
 
+import { SignupProductNewsGate } from "@/components/account/product-news";
 import { BrandPage, Centered, SessionEmail } from "@/components/brand-page";
 import { AccountFlowsProvider } from "@/components/dashboard/accounts/flows";
 import { usePageTitle } from "@/components/dashboard/home/format";
@@ -68,6 +69,7 @@ import { lightPathOf, viewCovered } from "@/lib/light-views";
 import { viewTransition } from "@/lib/motion";
 import { onboardingGate, readProgress, subscribeProgress } from "@/lib/onboarding";
 import { closePaywall, openPaywall, usePaywallTrigger } from "@/lib/paywall-trigger";
+import { prefetchProductNews } from "@/lib/product-news";
 import { currentProfileId, profileScript } from "@/lib/profile";
 import { joinedProfileLost } from "@/lib/profile-access";
 import { forgetProfileCookie } from "@/lib/profile-cookie";
@@ -117,22 +119,29 @@ export const Route = createFileRoute("/_account/_app")({
         let activeProfileId = requestedProfileId;
         let lostProfileId: string | null = null;
         let opening: LedgerOpening | null = null;
+        let productNewsChecked = false;
         let profileLocked = false;
         let ratesPublic = false;
         try {
             if (import.meta.env.SSR) {
                 const path = lightPathOf(location.pathname, location.searchStr);
+                const news = context.convexQueryClient?.serverHttpClient
+                    ? prefetchProductNews(context.queryClient, context.convexQueryClient.serverHttpClient)
+                    : Promise.resolve(false);
                 // The caps read Pro before the first click, so it loads beside the ledger, not after it.
-                const [seed] = await Promise.all([
+                const [seed, , checked] = await Promise.all([
                     serverLedger(token, path ? { asOf, path } : null, requestedProfileId),
                     context.queryClient.prefetchQuery(limitsQuery),
+                    news,
                 ]);
+                productNewsChecked = checked;
                 ({ opening, profileId: activeProfileId, lostProfileId, profileLocked, ratesPublic } = seed);
                 if (seed.paywalled) {
                     return {
                         asOf,
                         lostProfileId,
                         opening: null,
+                        productNewsChecked,
                         profileId: activeProfileId,
                         profileLocked,
                         ratesPublic,
@@ -163,6 +172,7 @@ export const Route = createFileRoute("/_account/_app")({
                     asOf,
                     lostProfileId,
                     opening: null,
+                    productNewsChecked,
                     profileId: activeProfileId,
                     profileLocked: false,
                     ratesPublic: false,
@@ -178,6 +188,7 @@ export const Route = createFileRoute("/_account/_app")({
             asOf,
             lostProfileId,
             opening,
+            productNewsChecked,
             profileId: activeProfileId,
             profileLocked,
             ratesPublic,
@@ -196,7 +207,7 @@ export const Route = createFileRoute("/_account/_app")({
 });
 
 function App() {
-    const { lostProfileId, synced } = Route.useLoaderData();
+    const { lostProfileId, productNewsChecked, synced } = Route.useLoaderData();
     const { checkout, restore } = Route.useSearch();
     if (!synced) {
         return (
@@ -209,7 +220,11 @@ function App() {
             </>
         );
     }
-    return <Ledgered />;
+    return (
+        <SignupProductNewsGate checked={productNewsChecked} fallback={<AccessPending />}>
+            <Ledgered />
+        </SignupProductNewsGate>
+    );
 }
 
 const onOnboarding = (pathname: string) => pathname.startsWith("/onboarding");

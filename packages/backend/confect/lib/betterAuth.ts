@@ -328,7 +328,17 @@ function createAuth(ctx: GenericCtx<DataModel>) {
                 },
                 update: {
                     after: async (user, endpoint) => {
-                        if (user.emailVerified && endpoint?.path === "/email-otp/verify-email") {
+                        if (user.emailVerified && endpoint?.path === "/email-otp/change-email") {
+                            await requireRunMutationCtx(ctx).runMutation(internal.mail.emailChanged, {
+                                userId: user.id,
+                            });
+                        }
+                        // A password reset only updates the user when its code is also the first verification.
+                        if (
+                            user.emailVerified &&
+                            (endpoint?.path === "/email-otp/verify-email" ||
+                                endpoint?.path === "/email-otp/reset-password")
+                        ) {
                             await recordMail("claimWelcome", user.id, endpoint.request?.headers ?? endpoint.headers);
                         }
                     },

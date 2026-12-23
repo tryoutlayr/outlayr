@@ -31,6 +31,7 @@ import { PaymentAlertsSheet } from "@/components/payment-alerts-sheet";
 import { PendingInviteLink } from "@/components/pending-invite-link";
 import { PendingProfileJoin } from "@/components/pending-profile-join";
 import { PolicyNoticeSheet } from "@/components/policy-notice-sheet";
+import { ProductNewsSheet } from "@/components/product-news-sheet";
 import { RecapOfferOpener } from "@/components/recap-offer-opener";
 import { Text } from "@/components/text";
 import { UpdateRequiredGate } from "@/components/update-required-gate";
@@ -239,6 +240,7 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                                     <UpdateSheet />
                                     <PolicyNoticeSheet />
                                     <FreeSyncSheet />
+                                    <ProductNewsSheet />
                                     <PaymentAlertsSheet />
                                     <CelebrationConfetti />
                                 </AppLockGate>

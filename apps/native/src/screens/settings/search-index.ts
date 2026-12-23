@@ -302,6 +302,15 @@ export const SETTINGS_SEARCH_INDEX = [
         target: { page: "/settings/notifications" },
     },
     {
+        id: "notificationsProductNews",
+        title: "productNews.settings.row",
+        icon: "Mail01",
+        section: "settings.section.general",
+        trail: ["settings.row.notifications"],
+        keywords: "productNews.settings.keywords",
+        target: { page: "/settings/notifications" },
+    },
+    {
         id: "haptics",
         title: "settings.row.haptics",
         icon: "Hand",

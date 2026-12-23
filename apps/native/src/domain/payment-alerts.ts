@@ -11,6 +11,8 @@ export interface PaymentAlertAsk {
     onboardingPending: boolean;
     /** A payment lands in the next 7 days. */
     paymentInWeek: boolean;
+    /** The product news question is waiting or on screen. */
+    productNewsDue: boolean;
     /** The chosen reminder prompt is on its way or on screen. */
     reminderPending: boolean;
     /** The person asked from a form and the request is waiting for the tabs. */
@@ -35,7 +37,7 @@ export function mayAskPaymentAlerts(ask: PaymentAlertAsk): boolean {
     if (ask.updateDue || ask.noticeDue || ask.tourRunning || ask.onboardingPending) {
         return false;
     }
-    if (ask.reviewPending || ask.reminderPending) {
+    if (ask.reviewPending || ask.reminderPending || ask.productNewsDue) {
         return false;
     }
     return ask.requested || (ask.logInFront && ask.paymentInWeek);

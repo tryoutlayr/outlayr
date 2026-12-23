@@ -15,6 +15,17 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  * @internal
  */
 export default {
+["productNews"]: RegisteredConvexFunction.register({ ...definitions["productNews"], handler: forward(definitions["productNews"].handler) }),
+["setProductNews"]: RegisteredConvexFunction.register({ ...definitions["setProductNews"], handler: forward(definitions["setProductNews"].handler) }),
+["unsubscribe"]: RegisteredConvexFunction.register({ ...definitions["unsubscribe"], handler: forward(definitions["unsubscribe"].handler) }),
+["emailChanged"]: RegisteredConvexFunction.register({ ...definitions["emailChanged"], handler: forward(definitions["emailChanged"].handler) }),
+["resumeNews"]: RegisteredConvexFunction.register({ ...definitions["resumeNews"], handler: forward(definitions["resumeNews"].handler) }),
+["startNews"]: RegisteredConvexFunction.register({ ...definitions["startNews"], handler: forward(definitions["startNews"].handler) }),
+["claimNewsEmail"]: RegisteredConvexFunction.register({ ...definitions["claimNewsEmail"], handler: forward(definitions["claimNewsEmail"].handler) }),
+["newsUnsubscribed"]: RegisteredConvexFunction.register({ ...definitions["newsUnsubscribed"], handler: forward(definitions["newsUnsubscribed"].handler) }),
+["finishNews"]: RegisteredConvexFunction.register({ ...definitions["finishNews"], handler: forward(definitions["finishNews"].handler) }),
+["reconcileNews"]: RegisteredConvexFunction.register({ ...definitions["reconcileNews"], handler: forward(definitions["reconcileNews"].handler) }),
+["syncNews"]: RegisteredConvexFunction.register({ ...definitions["syncNews"], handler: forward(definitions["syncNews"].handler) }),
 ["claimWelcome"]: RegisteredConvexFunction.register({ ...definitions["claimWelcome"], handler: forward(definitions["claimWelcome"].handler) }),
 ["rememberLanguage"]: RegisteredConvexFunction.register({ ...definitions["rememberLanguage"], handler: forward(definitions["rememberLanguage"].handler) }),
 ["welcomeRecipient"]: RegisteredConvexFunction.register({ ...definitions["welcomeRecipient"], handler: forward(definitions["welcomeRecipient"].handler) }),

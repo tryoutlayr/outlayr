@@ -7,6 +7,7 @@
         "./affiliate": "./src/affiliate.ts",
         "./analytics": "./src/analytics.ts",
         "./analytics-privacy": "./src/analytics-privacy.ts",
+        "./consent": "./src/consent.ts",
         "./consent-banner": "./src/consent-banner.tsx",
         "./exception-noise": "./src/exception-noise.ts",
         "./i18n": "./src/i18n.ts",

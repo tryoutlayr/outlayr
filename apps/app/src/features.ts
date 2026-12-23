@@ -112,6 +112,12 @@ export const features = {
             { see: "Starts on" },
         ],
     },
+    emailSettings: {
+        link: "/settings/email",
+        proves: "Email settings opens on the address and the messages always sent, with product news hidden when the server has no messaging keys.",
+        says: ["email settings", "which emails do I get", "product news emails"],
+        steps: [{ see: "Address" }, { see: "Always sent" }, { see: "Sign-in codes" }],
+    },
 } as const satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof features;

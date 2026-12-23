@@ -242,6 +242,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             },
             { chrome: "pickerSheet", name: "settings/category-symbol" },
             { chrome: "firstRunStep", name: "settings/email" },
+            { chrome: "firstRunStep", name: "product-news" },
             { chrome: "modal", name: "debts/new", titleKey: "debts.new.title" },
             { chrome: "modal", name: "debts/owe", titleKey: "debts.owe.title" },
             { chrome: "modal", name: "recap/index", titleKey: "insights.recap.title" },

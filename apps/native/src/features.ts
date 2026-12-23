@@ -775,6 +775,20 @@ export const features = {
         says: ["turn on reminders", "notification settings", "remind me to log", "turn off the weekly recap"],
         steps: [{ see: "Daily reminder" }, { see: "Weekly recap" }],
     },
+    "settings-product-news": {
+        link: "/settings/notifications",
+        proves: "Notification settings end with the Email section and its product news switch.",
+        says: ["product news settings", "email product news", "unsubscribe product emails"],
+        steps: [
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { scroll: "down" },
+            { see: "Email" },
+            { see: "Product news and tips" },
+        ],
+    },
     "budget-alerts": {
         link: "/settings/notifications",
         proves: "A signed-in account on iOS can switch budget alerts at 80% and over budget.",
@@ -905,6 +919,28 @@ export const features = {
         proves: "The free-plan sync sheet explains the copy kept on the servers and offers turning sync on or leaving it off.",
         says: ["sync is free now", "turn on sync on the free plan", "the free sync sheet"],
         steps: [{ see: "Sync is free now" }, { see: "Turn on sync" }, { press: 'label="Not now"' }],
+    },
+    "product-news-sheet": {
+        link: "/dev/sheets?sheet=product-news",
+        proves: "The product news sheet asks once with Yes, email me and No thanks.",
+        says: ["product news email ask", "get product news and tips by email", "email me product news"],
+        steps: [
+            { see: "Get product news and tips by email?" },
+            { see: "Unsubscribe anytime." },
+            { see: "Yes, email me" },
+            { press: 'label="No thanks"' },
+        ],
+    },
+    "product-news-signup": {
+        link: "/dev/sheets?sheet=product-news-signup",
+        proves: "The account-ready step shows the account's email, the product news switch and Open my ledger.",
+        says: ["product news after sign up", "your account is ready", "email me product news and tips"],
+        steps: [
+            { see: "Your account is ready" },
+            { see: "alex@example.com" },
+            { see: "Email me product news and tips" },
+            { see: "Open my ledger" },
+        ],
     },
     "heard-from": {
         link: "/heard-from",

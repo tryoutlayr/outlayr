@@ -13,10 +13,8 @@ import { useUpdateWaiting } from "@/components/update-sheet";
 import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
-import { freeSyncSheetDue } from "@/domain/free-sync";
 import { pendingNotices, policyNoticeDue } from "@/domain/policy-notice";
-import { useProLocked } from "@/hooks/use-pro-locked";
-import { useRegionCode } from "@/hooks/use-region-code";
+import { useFreeSyncSheetDue } from "@/hooks/use-free-sync-sheet-due";
 import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { policyNoticesAtom } from "@/lib/policy-notices";
@@ -39,13 +37,8 @@ export function FreeSyncSheet() {
     const termsSeen = useMeta(db, "termsNoticeSeen");
     const pending = pendingNotices(notices, { privacy: privacySeen, terms: termsSeen });
     const noticeDue = policyNoticeDue({ covered, hasPending: pending.length > 0, lockOpen, onTabs, updateDue });
+    const freeSyncDue = useFreeSyncSheetDue();
     const { accountId } = useAuthSession();
-    const confirmedFree = useProLocked();
-    const regionCode = useRegionCode();
-    const optedIn = useMeta(db, "freeSyncOptIn");
-    const seen = useMeta(db, "freeSyncSheetSeen");
-    // A device that already syncs chose it, so it is never asked; only a free account with sync off waits.
-    const syncEnabled = useMeta(db, "syncEnabled");
 
     const optIn = useAtomAction(
         optInFreeSyncCommand,
@@ -59,8 +52,7 @@ export function FreeSyncSheet() {
     );
 
     // Same guard as the policy notice: one sheet at a time, on the tabs, with nothing else taking the screen.
-    const due = freeSyncSheetDue({ accountId, acknowledged: seen, confirmedFree, optedIn, regionCode, syncEnabled });
-    const open = due && onTabs && lockOpen && !covered && !updateDue && !noticeDue;
+    const open = freeSyncDue && onTabs && lockOpen && !covered && !updateDue && !noticeDue;
 
     return <FreeSyncSheetView onSeen={() => markSeen({ db })} onTurnOn={() => optIn({ accountId, db })} open={open} />;
 }

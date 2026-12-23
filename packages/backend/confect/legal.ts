@@ -26,6 +26,7 @@ const IMPORT_FAILURES_NOTICE_AT_MS = Date.UTC(2026, 11, 16, 23, 59, 59, 999);
 const INSTALL_CAMPAIGN_NOTICE_AT_MS = Date.UTC(2026, 11, 17, 23, 59, 59, 999);
 const VOICE_TAKES_NOTICE_AT_MS = Date.UTC(2026, 11, 22, 23, 59, 59, 999);
 const AD_PIXEL_NOTICE_AT_MS = Date.UTC(2026, 11, 23, 23, 59, 59, 999);
+const PRODUCT_NEWS_NOTICE_AT_MS = Date.UTC(2026, 11, 24, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2373,5 +2374,62 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: AD_PIXEL_NOTICE_AT_MS,
         postedAtMs: AD_PIXEL_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Solange „Neuigkeiten und Tipps“ eingeschaltet ist, versendet PostHog diese E-Mails und erhält dafür deine E-Mail-Adresse, Sprache und deinen Tarif, auch wenn „Analysedaten teilen“ ausgeschaltet ist. Du kannst dich jederzeit abmelden.",
+                    label: "Neuigkeiten und Tipps per E-Mail",
+                },
+                {
+                    detail: "Bei eingeschaltetem „Analysedaten teilen“ erhält PostHog, wenn ein verbundener Assistent Outlayr nutzt, deine Konto-ID und deinen Namen, dazu, welches Werkzeug er nutzte, wie lange es dauerte und ob es fehlschlug. Deine E-Mail-Adresse gehört nicht mehr dazu.",
+                    label: "Die Nutzung von KI-Assistenten wird mit deinem Konto verknüpft",
+                },
+            ],
+            en: [
+                {
+                    detail: "While Product news and tips is on, PostHog sends you those emails and receives your email address, language, and plan to do it, even with Share analytics off. Unsubscribe anytime.",
+                    label: "Product news and tips by email",
+                },
+                {
+                    detail: "With Share analytics on, when an assistant you connected uses Outlayr, PostHog gets your account ID and name along with which tool it used, how long it took and whether it failed. It no longer gets your email address.",
+                    label: "AI assistant use is linked to your account",
+                },
+            ],
+            es: [
+                {
+                    detail: "Mientras Novedades y consejos está activado, PostHog te envía esos correos y para ello recibe tu correo electrónico, tu idioma y tu plan, incluso con Compartir analíticas desactivado. Cancela cuando quieras.",
+                    label: "Novedades y consejos por correo",
+                },
+                {
+                    detail: "Con Compartir analíticas activado, cuando un asistente que conectaste usa Outlayr, PostHog recibe tu ID de cuenta y tu nombre, junto con qué herramienta usó, cuánto tardó y si falló. Ya no recibe tu correo electrónico.",
+                    label: "El uso de asistentes de IA queda vinculado a tu cuenta",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Tant que Nouveautés et conseils est activé, PostHog vous envoie ces e-mails et reçoit pour cela votre adresse e-mail, votre langue et votre formule, même si Partager les données d’analyse est désactivé. Désabonnement à tout moment.",
+                    label: "Nouveautés et conseils par e-mail",
+                },
+                {
+                    detail: "Avec Partager les données d’analyse activé, quand un assistant que vous avez connecté utilise Outlayr, PostHog reçoit votre identifiant de compte et votre nom, ainsi que l’outil utilisé, le temps qu’il a pris et s’il a échoué. Il ne reçoit plus votre adresse e-mail.",
+                    label: "L’utilisation des assistants IA est liée à votre compte",
+                },
+            ],
+            pt: [
+                {
+                    detail: "Enquanto Novidades e dicas está ativado, o PostHog envia esses e-mails e, para isso, recebe seu endereço de e-mail, idioma e plano, mesmo com Compartilhar análises desativado. Cancele quando quiser.",
+                    label: "Novidades e dicas por e-mail",
+                },
+                {
+                    detail: "Com Compartilhar análises ativado, quando um assistente que você conectou usa o Outlayr, o PostHog recebe seu ID de conta e nome, junto com qual ferramenta ele usou, quanto tempo levou e se falhou. Ele não recebe mais seu e-mail.",
+                    label: "O uso de assistentes de IA fica vinculado à sua conta",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: PRODUCT_NEWS_NOTICE_AT_MS,
+        postedAtMs: PRODUCT_NEWS_NOTICE_AT_MS,
     },
 ];
