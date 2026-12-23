@@ -16,6 +16,7 @@ interface SetupSectionProps {
     accounts: readonly RunwayAccount[];
     accentLabel: string;
     hairline: string;
+    hasPayday: boolean;
     onBankAlerts: () => void;
     onBill: () => void;
     onImport: () => void;
@@ -28,6 +29,7 @@ export function SetupSection({
     accounts,
     accentLabel,
     hairline,
+    hasPayday,
     onBankAlerts,
     onBill,
     onImport,
@@ -54,15 +56,17 @@ export function SetupSection({
                     trailing="add"
                 />
             )}
-            <ActionRow
-                accentLabel={accentLabel}
-                detail={t("runway.setup.payday.detail")}
-                icon={MoneyReceive01Icon}
-                onPress={onPayday}
-                testID="runway-setup-payday"
-                title={t("runway.setup.payday.title")}
-                trailing="add"
-            />
+            {hasPayday ? null : (
+                <ActionRow
+                    accentLabel={accentLabel}
+                    detail={t("runway.setup.payday.detail")}
+                    icon={MoneyReceive01Icon}
+                    onPress={onPayday}
+                    testID="runway-setup-payday"
+                    title={t("runway.setup.payday.title")}
+                    trailing="add"
+                />
+            )}
             <ActionRow
                 accentLabel={accentLabel}
                 detail={t("runway.missing.bills.detail")}

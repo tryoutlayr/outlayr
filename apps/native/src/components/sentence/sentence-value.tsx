@@ -34,6 +34,7 @@ interface SentenceValueProps {
     pending?: boolean;
     ruleBottom?: number;
     shake?: boolean;
+    testID?: string;
     /** The fact's identity, not its text: the amount passes a constant so it updates in place instead of per digit. */
     swapKey?: string;
     value: string;
@@ -79,6 +80,7 @@ export function SentenceValue({
     ruleBottom: ruleBottomProp,
     shake,
     swapKey,
+    testID,
     value,
 }: SentenceValueProps) {
     const { ruleBottom: sentenceRuleBottom, textClassName } = useSentenceStyle();
@@ -105,6 +107,7 @@ export function SentenceValue({
                 accessibilityState={{ busy: pending }}
                 accessibilityValue={{ text: value }}
                 onPress={onPress}
+                testID={testID}
             >
                 <SentenceWash active={active} />
                 <Animated.View className="flex-row items-baseline gap-1.5" entering={valueEntering()} key={identity}>

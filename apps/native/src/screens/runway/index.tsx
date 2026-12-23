@@ -1,7 +1,5 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import ArrowDown01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowDown01Icon";
-import CalendarSyncIcon from "@hugeicons-pro/core-stroke-rounded/CalendarSyncIcon";
-import MoneyReceive01Icon from "@hugeicons-pro/core-stroke-rounded/MoneyReceive01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -15,15 +13,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ActionMenuItem } from "@/components/action-menu";
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { Text } from "@/components/text";
-import { cn } from "@/components/tw";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
+import { useMeta } from "@/data/app-meta";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useRunway } from "@/data/runway";
 import type { Runway as RunwayProjection, RunwayMonth, RunwaySource } from "@/data/runway";
 import { useNow } from "@/data/use-now";
 import { formatSignedAmount } from "@/domain/account-display";
-import { formatSentenceDate, monthLongTitle } from "@/domain/dates";
+import { formatSentenceDate } from "@/domain/dates";
 import { maskedAmount } from "@/domain/money";
 import { buildRunwayDays } from "@/domain/runway-chart";
 import { LARGEST_STANDARD_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
@@ -32,14 +30,16 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { useEventListener } from "@/lib/lifecycle";
 import { TRIGGERS_IN_SHORTCUTS } from "@/lib/wallet-shortcut";
 import { useAddMenu } from "@/navigation/add-menu";
+import { useRunwayTracking } from "@/navigation/analytics";
 import { useReadableGutter } from "@/navigation/screen-frame";
 import { useTabScroll } from "@/navigation/tab-bar";
+import type { PaydayRhythmParam } from "@/screens/payday";
 import { Pins } from "@/screens/tools/pins";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
 import { AccountsSheet } from "./components/accounts-sheet";
-import { ActionRow } from "./components/action-row";
+import { DueMissing } from "./components/due-missing";
 import { GoalsSection } from "./components/goals-section";
 import { HeroSection } from "./components/hero-section";
 import { MonthColumns } from "./components/month-columns";
@@ -50,23 +50,15 @@ import { RunwayToolbar } from "./components/runway-toolbar";
 import { SelectedDaySection } from "./components/selected-day-section";
 import { SetupSection } from "./components/setup-section";
 
-function Hairline({ color }: { color: string }) {
-    return <View style={{ backgroundColor: color, height: StyleSheet.hairlineWidth }} />;
-}
-
 export function Runway() {
     const nowMs = useNow();
+    const db = useDatabase();
+    const runway = useRunway(db, nowMs);
     const scrollRef = useRef<ScrollViewInstance>(null);
     const tabScroll = useTabScroll("(runway)", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     useAddMenu("log");
-    return (
-        <RunwayView
-            nowMs={nowMs}
-            runway={useRunway(useDatabase(), nowMs)}
-            scrollRef={scrollRef}
-            tabScroll={tabScroll}
-        />
-    );
+    useRunwayTracking(runway.status);
+    return <RunwayView nowMs={nowMs} runway={runway} scrollRef={scrollRef} tabScroll={tabScroll} />;
 }
 
 interface RunwayViewProps {
@@ -82,6 +74,7 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
     const t = useTranslation();
     const { language } = useLanguage();
     const zone = useLedgerZone(db);
+    const payVaries = useMeta(db, "payVaries");
     const { currency } = runway;
     const { showCents } = useDisplaySettings().state;
     const hidden = useSetting("hideAmounts");
@@ -179,15 +172,6 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
         }
     };
 
-    const createPayday = () =>
-        router.push({
-            params: {
-                income: "1",
-                recurringCoefficient: "1",
-                recurringType: String(RECURRING_TYPE.monthly),
-            },
-            pathname: "/transactions/create",
-        });
     const createBill = () =>
         router.push({
             params: {
@@ -196,6 +180,8 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
             },
             pathname: "/transactions/create",
         });
+    const openPayday = (rhythm?: PaydayRhythmParam) =>
+        router.push(rhythm === undefined ? "/payday" : `/payday?rhythm=${rhythm}`);
     const openImport = () => router.push("/import");
     const openBankAlerts = () =>
         router.push(
@@ -287,34 +273,18 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
     );
 
     const dueMissing = (
-        <View className="pt-5">
-            <Text
-                accessibilityRole="header"
-                className={cn("text-title android:font-sans-medium ios:font-sans-bold", textColor)}
-                style={styles.sectionHeading}
-            >
-                {t("runway.missing.title", { month: monthLongTitle(month.start, language, zone) })}
-            </Text>
-            <Hairline color={hairline} />
-            <ActionRow
-                accentLabel={t("runway.add")}
-                detail={t("runway.missing.payday.detail")}
-                icon={MoneyReceive01Icon}
-                onPress={createPayday}
-                testID="runway-missing-payday"
-                title={t("runway.missing.payday.title")}
-                trailing="add"
-            />
-            <ActionRow
-                accentLabel={t("runway.add")}
-                detail={t("runway.missing.bills.detail")}
-                icon={CalendarSyncIcon}
-                onPress={createBill}
-                testID="runway-missing-bills"
-                title={t("runway.missing.bills.title")}
-                trailing="add"
-            />
-        </View>
+        <DueMissing
+            accent={accent}
+            android={android}
+            dateLabel={formatSentenceDate(monthEndDate, language, zone)}
+            hairline={hairline}
+            mutedColor={mutedColor}
+            onBill={createBill}
+            onOpenPayday={openPayday}
+            paydays={runway.paydays}
+            payVaries={payVaries}
+            textColor={textColor}
+        />
     );
 
     return (
@@ -341,10 +311,11 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
                         accounts={runway.accounts}
                         accentLabel={t("runway.add")}
                         hairline={hairline}
+                        hasPayday={runway.paydays.length > 0}
                         onBankAlerts={openBankAlerts}
                         onBill={createBill}
                         onImport={openImport}
-                        onPayday={createPayday}
+                        onPayday={() => openPayday(payVaries ? "varies" : undefined)}
                         onStarting={() => createAccount()}
                         textColor={textColor}
                     />
@@ -437,6 +408,5 @@ export function RunwayView({ nowMs, runway, scrollRef, tabScroll }: RunwayViewPr
 }
 
 const styles = StyleSheet.create({
-    sectionHeading: { marginBottom: 6 },
     titleIos: { fontSize: 34, letterSpacing: -1.1, lineHeight: 41, paddingBottom: 6 },
 });

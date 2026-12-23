@@ -31,7 +31,7 @@ export function SwapLabel({ children, swapKey }: { children: ReactNode; swapKey:
         setShown({ key: swapKey, node: children });
     }
     return (
-        <View className="items-center justify-center">
+        <View className="justify-center">
             <Animated.View entering={leaving === null ? undefined : SWAP_IN} key={`in-${String(swapKey)}`}>
                 {children}
             </Animated.View>

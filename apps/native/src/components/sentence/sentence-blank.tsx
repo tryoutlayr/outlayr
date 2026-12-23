@@ -17,6 +17,7 @@ interface SentenceBlankProps {
     optionalHint?: string;
     /** Rises on each rejected save, so a second attempt is answered again. */
     shake?: boolean;
+    testID?: string;
 }
 
 // Still until flagged: a pulsing blank would repaint every frame, and there may be four of them.
@@ -29,6 +30,7 @@ export function SentenceBlank({
     optional,
     optionalHint,
     shake,
+    testID,
 }: SentenceBlankProps) {
     const { ruleBottom, textClassName } = useSentenceStyle();
     const shakeStyle = useSentenceShake(shake);
@@ -58,6 +60,7 @@ export function SentenceBlank({
                 accessibilityRole="button"
                 accessibilityValue={{ text: label }}
                 onPress={onPress}
+                testID={testID}
             >
                 <SentenceWash active={active} />
                 <Text className={cn(textClassName, tone())}>{label}</Text>

@@ -352,6 +352,15 @@ function removesPhoto(previous: Transaction | null, next: typeof transactions.$i
     return previous?.imageUri != null && next.imageUri == null;
 }
 
+/** A charge on the 31st lands on Feb 28, and only moving it may change the day its schedule aims for. */
+function keptAnchorDay(previous: Transaction | null, next: Effect.Success<ReturnType<typeof toRow>>): number | null {
+    const untouched =
+        previous !== null &&
+        previous.date.getTime() === next.date.getTime() &&
+        previous.recurringType === next.recurringType;
+    return untouched ? (previous.recurringAnchorDay ?? next.recurringAnchorDay) : next.recurringAnchorDay;
+}
+
 /** Tells the logo backfill the user cleared the identity, or it would paint over that choice on the next launch. */
 function clearsIdentity(previous: Transaction | null, next: typeof transactions.$inferInsert): boolean {
     const had =
@@ -722,6 +731,7 @@ export const transactionsRepo = {
                             // Deletion is `remove`/`restore`'s call: `toRow` builds a live row, and spreading it would
                             // revive a peer's delete that arrived while the sheet was open.
                             deletedAt: previous?.deletedAt ?? null,
+                            recurringAnchorDay: keptAnchorDay(previous, row),
                             ...(removesPhoto(previous, row) && { imageKey: null }),
                             reminderLeadDays: keptLead(row, previous, input),
                             // Absent from older callers (CSV, intents): leave the column alone, so a clear that

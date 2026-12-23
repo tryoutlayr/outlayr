@@ -29,6 +29,7 @@ type LogTips = typeof import("@/content/log-tips.content").default;
 type Loans = typeof import("@/content/loans.content").default;
 type AppImport = typeof import("@/content/app-import.content").default;
 type Onboarding = typeof import("@/content/onboarding.content").default;
+type Payday = typeof import("@/content/payday.content").default;
 type PaywallReceipt = typeof import("@/content/paywall-receipt.content").default;
 type PolicyNotice = typeof import("@/content/policy-notice.content").default;
 type Pro = typeof import("@/content/pro.content").default;
@@ -82,6 +83,7 @@ export const DICTIONARY_KEYS = [
     "loans",
     "app-import",
     "onboarding",
+    "payday",
     "paywall-receipt",
     "policy-notice",
     "pro",
@@ -135,6 +137,7 @@ type Content =
     | Loans["content"]
     | AppImport["content"]
     | Onboarding["content"]
+    | Payday["content"]
     | PaywallReceipt["content"]
     | PolicyNotice["content"]
     | Pro["content"]

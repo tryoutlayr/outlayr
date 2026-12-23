@@ -3,6 +3,7 @@ import { useRef } from "react";
 
 import type { BalancesView } from "@/domain/balances";
 import type { ToolId } from "@/domain/explore";
+import type { Runway } from "@/domain/runway";
 import { useMirror } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
 
@@ -103,6 +104,16 @@ export function useBalancesTracking(view: BalancesView) {
     useMirror([focused, view], () => {
         if (focused) {
             posthog?.capture("balances_viewed", { item: view === "accounts" ? "accounts" : "budgets" });
+        }
+    });
+}
+
+/** Says whether people reach a projection or stop at the setup or bills-only view. */
+export function useRunwayTracking(status: Runway["status"]) {
+    const focused = useIsFocused();
+    useMirror([focused, status], () => {
+        if (focused) {
+            posthog?.capture("runway_viewed", { item: status });
         }
     });
 }

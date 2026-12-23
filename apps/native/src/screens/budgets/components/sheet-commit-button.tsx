@@ -7,11 +7,12 @@ export interface SheetCommitButtonProps {
     disabled?: boolean;
     label: string;
     onPress: () => void;
+    testID?: string;
 }
 
 const DISABLED_OPACITY = 0.4;
 
-export function SheetCommitButton({ busy = false, disabled = false, label, onPress }: SheetCommitButtonProps) {
+export function SheetCommitButton({ busy = false, disabled = false, label, onPress, testID }: SheetCommitButtonProps) {
     return (
         <Pressable
             accessibilityRole="button"
@@ -20,6 +21,7 @@ export function SheetCommitButton({ busy = false, disabled = false, label, onPre
             disabled={disabled || busy}
             onPress={onPress}
             style={disabled && !busy ? { opacity: DISABLED_OPACITY } : undefined}
+            testID={testID}
         >
             <Text className="font-sans-semibold text-accent-foreground text-body">{label}</Text>
         </Pressable>

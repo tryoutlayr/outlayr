@@ -28,6 +28,8 @@ export interface EntryInput {
     onceRecurring?: boolean;
     paidVia?: string | null;
     receipt?: string | null;
+    /** The day a schedule aims for when it is not the first charge's own: the 31st, first paid on Feb 28. */
+    recurringAnchorDay?: number | null;
     recurringCoefficient?: number;
     recurringEndDate?: Date | null;
     /** Cadence: none=0, daily=1, weekly=2, monthly=3, yearly=4. */
@@ -101,7 +103,7 @@ export const entryRow = Effect.fn("EntryRow.entryRow")(function* entryRow<E>(
         paidVia: input.paidVia,
         receipt: input.receipt,
         // Re-derived on every write, so an edited first payment re-anchors the chain.
-        recurringAnchorDay: recurring ? filed.dayOfMonth : null,
+        recurringAnchorDay: recurring ? (input.recurringAnchorDay ?? filed.dayOfMonth) : null,
         recurringCoefficient: recurring ? Math.max(1, input.recurringCoefficient ?? 1) : 1,
         recurringEndDate: recurring ? (input.recurringEndDate ?? null) : null,
         recurringType: recurring ? (input.recurringType ?? 0) : 0,

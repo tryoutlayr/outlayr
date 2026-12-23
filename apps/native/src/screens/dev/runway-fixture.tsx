@@ -5,15 +5,23 @@ import { useLocalSearchParams } from "expo-router";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
+import { Meta } from "@/data/app-meta-core";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { setRunwayAccount, setRunwayGoals } from "@/data/runway";
+import type { Database } from "@/db/client";
 import { projectRunway } from "@/domain/runway";
 import type { RunwayTransactionInput } from "@/domain/runway";
 import { useOnMount } from "@/lib/lifecycle";
 import { RunwayView } from "@/screens/runway";
+import { createCommand } from "@/state/atom-command";
 import { useAtomAction } from "@/state/use-atom-action";
 
 type State = "month" | "short" | "due" | "setup";
+
+const resetPayVaries = createCommand({
+    execute: ({ db }: { db: Database }) => Meta.set(db, "payVaries", false),
+    label: "runway:fixtureVaries",
+});
 
 /** Runway on a fixed September ledger, so its feature map entries read the same on any day. */
 export default function RunwayFixture() {
@@ -24,10 +32,12 @@ export default function RunwayFixture() {
     const overrides = useMeta(db, "runwayAccounts");
     const setGoals = useAtomAction(setRunwayGoals);
     const setAccount = useAtomAction(setRunwayAccount);
+    const setVaries = useAtomAction(resetPayVaries);
     // A replay that stopped halfway leaves its switches on, and every figure after it off.
     useOnMount(() => {
         setGoals({ db, enabled: false });
         setAccount({ accountId: "emergency", db, included: false });
+        setVaries({ db });
         return undefined;
     });
     const calendar = zonedCalendar(zone);

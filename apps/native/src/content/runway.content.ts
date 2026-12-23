@@ -300,13 +300,6 @@ const runway = {
             fr: "Aucun jour de paie prévu",
             pt: "Nenhum dia de pagamento programado",
         }),
-        "runway.missing.title": t({
-            en: "Missing from {month}",
-            de: "Fehlt im {month}",
-            es: "Falta en {month}",
-            fr: "Manque en {month}",
-            pt: "Falta em {month}",
-        }),
         "runway.month.choose": t({
             en: "Choose month",
             de: "Monat wählen",

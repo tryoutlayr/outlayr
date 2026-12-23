@@ -177,6 +177,7 @@ const STORED_TODAY = {
     proSetupStartedAt: ["1762650000000"],
     proTutorialDue: BOOL,
     proTutorialSeen: BOOL,
+    payVaries: BOOL,
     paymentAlerts: BOOL,
     pdfImport: FILE_IMPORT,
     pendingWriteLedger: [

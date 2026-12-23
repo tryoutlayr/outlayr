@@ -95,6 +95,8 @@ const SETTINGS = defineMeta({
     notificationMinute: { default: 0, schema: NumberText, scope: "device" },
     notificationOption: { default: 1, schema: NumberText, scope: "device" },
     numberEntryType: { default: 2, schema: NumberText, scope: "device" },
+    // Asked once: Runway then offers a single paycheck instead of a schedule.
+    payVaries: { default: false, schema: BoolText, scope: "device" },
     paymentAlerts: { default: false, schema: BoolText, scope: "device" },
     privacyNoticeSeen: { default: 0, schema: NumberText, scope: "device" },
     // Epoch ms of the first Pro purchase: dates month one for the setup checklist and its two reminders.
