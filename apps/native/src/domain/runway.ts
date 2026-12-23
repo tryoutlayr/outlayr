@@ -458,9 +458,11 @@ function scheduledPayments(
     transfers: readonly RunwayTransferInput[]
 ): Map<string, ScheduledPayment[]> {
     const byAccount = new Map<string, ScheduledPayment[]>();
+    // A payment just past the forecast can still be the late one for a payoff inside it.
+    const through = end.getTime() + LATE_PAYMENT_MS;
     for (const transfer of transfers) {
         const dayMs = calendar.startOfDay(transfer.date).getTime();
-        if (transfer.date.getTime() <= now.getTime() || dayMs >= end.getTime()) {
+        if (transfer.date.getTime() <= now.getTime() || dayMs >= through) {
             continue;
         }
         const named = transfer.plans.reduce((sum, plan) => sum + plan.amount, 0);
@@ -660,8 +662,8 @@ function projectLoan(
     let installments = unpaidInstallments(standing).map(({ due, number }) => ({ dayMs: dayOf(due), number }));
     const lastNumber = Math.max(standing.installments.length, ...installments.map((row) => row.number));
     // Like `loanStanding`, each payment stands for one installment whatever its size. Its interest is an entry of
-    // its own, so only the principal moves the balance here.
-    for (const payment of scheduled) {
+    // its own, so only the principal moves the balance here. One past the forecast is not for a row inside it.
+    for (const payment of scheduled.filter((row) => row.dayMs < end.getTime())) {
         const [paid] = [...installments].sort(byDistanceFrom(payment.dayMs));
         installments = installments.filter((row) => row !== paid);
     }

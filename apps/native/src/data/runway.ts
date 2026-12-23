@@ -1,11 +1,12 @@
 import { accountBalance } from "@outlayr/money/account-balance";
+import { installmentAllocations } from "@outlayr/money/installment-allocations";
 import type { LoanPayment } from "@outlayr/money/loan";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, asc, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import type { Database } from "@/db/client";
-import { installmentAllocations, transactions, transfers } from "@/db/schema";
+import { installmentAllocations as allocationTable, installmentPlans, transactions, transfers } from "@/db/schema";
 import type {
     RunwayDueInput,
     RunwayGoalInput,
@@ -21,7 +22,7 @@ import { useGlobalCurrency, useMeta } from "./app-meta";
 import { Meta } from "./app-meta-core";
 import type { PendingDeletes } from "./deletion-plan";
 import { kept } from "./deletion-plan";
-import { liveInstallmentAllocationsQuery } from "./installments-core";
+import { liveInstallmentAllocationsQuery, livePlansQuery } from "./installments-core";
 import { useLedgerZone } from "./ledger-zone";
 import { NO_READ, useLiveQuery } from "./live-query";
 import { loanOwed } from "./loans";
@@ -223,12 +224,18 @@ export function useRunway(db: Database, nowMs: number): ReturnType<typeof projec
     });
 
     const transferRows = useLiveQuery([transfers], () => futureTransfersQuery(db, now, pending), [nowMs, pending]);
-    const allocations = useLiveQuery(installmentAllocations, () => liveInstallmentAllocationsQuery(db));
+    const plans = useLiveQuery(installmentPlans, () => livePlansQuery(db));
+    const allocationRows = useLiveQuery(allocationTable, () => liveInstallmentAllocationsQuery(db));
+    const { applied } = installmentAllocations(
+        plans,
+        transferRows.map(({ planId, ...row }) => ({ ...row, installmentPlanId: planId })),
+        allocationRows
+    );
     const transferInputs = transferRows.map(({ planId, ...row }) => ({
         ...row,
         plans:
             planId === null
-                ? allocations.filter((allocation) => allocation.transferId === row.id)
+                ? applied.filter((allocation) => allocation.transferId === row.id)
                 : [{ amount: row.toAmount, planId }],
     }));
 

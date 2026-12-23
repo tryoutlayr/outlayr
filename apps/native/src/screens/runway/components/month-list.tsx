@@ -38,9 +38,10 @@ export function MonthList({
     zone,
 }: MonthListProps) {
     const t = useTranslation();
+    const rows = showBalance ? month.rows : month.rows.filter((row) => row.amount < 0);
     return (
         <View>
-            <View className="flex-row items-center justify-between gap-3 pt-5">
+            <View className="flex-row flex-wrap items-center justify-between gap-x-3 pt-5">
                 <Text
                     accessibilityRole="header"
                     className={cn("text-title android:font-sans-medium ios:font-sans-bold", textColor)}
@@ -62,17 +63,13 @@ export function MonthList({
                 </Pressable>
             </View>
             <View style={{ backgroundColor: hairline, height: StyleSheet.hairlineWidth }} />
-            <EntryHeader
-                left={t("runway.list.day")}
-                right={showBalance ? t("runway.list.changeBalance") : t("runway.list.due")}
-            />
-            <EntryRows
-                currency={currency}
-                onPressRow={onPressRow}
-                rows={month.rows}
-                showBalance={showBalance}
-                zone={zone}
-            />
+            {rows.length > 0 ? (
+                <EntryHeader
+                    left={t("runway.list.day")}
+                    right={showBalance ? t("runway.list.changeBalance") : t("runway.list.due")}
+                />
+            ) : null}
+            <EntryRows currency={currency} onPressRow={onPressRow} rows={rows} showBalance={showBalance} zone={zone} />
         </View>
     );
 }

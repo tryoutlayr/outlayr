@@ -575,6 +575,24 @@ describe("runway projection", () => {
         ]);
     });
 
+    it("takes a payment just past the last month off a payoff inside it", () => {
+        const { months } = projectRunway(
+            input({
+                dues: [
+                    debt({
+                        accountId: "visa",
+                        amount: 300,
+                        dueOn: day(NEW_YORK, 2026, 11, 29),
+                        goalId: "clear-visa",
+                        name: "Visa",
+                    }),
+                ],
+                transfers: [payment({ date: day(NEW_YORK, 2026, 12, 5), toAmount: 300 })],
+            })
+        );
+        expect(months.flatMap((month) => month.rows)).toStrictEqual([]);
+    });
+
     it("keeps a missed card bill on today", () => {
         expect(septemberOf({ dues: [{ ...visaBill, dueOn: day(NEW_YORK, 2026, 9, 6) }] })).toStrictEqual([
             ["card", 8, -100],
@@ -627,6 +645,16 @@ describe("runway projection", () => {
             ).months.map((month) => month.outflows);
         expect(outflowsWith(20, 11)).toStrictEqual([20, 80, 0]);
         expect(outflowsWith(100, 28)).toStrictEqual([100, 0, 0]);
+    });
+
+    it("keeps a loan's last installment when a small payment lands past the last month", () => {
+        const loan = { ...carLoan, owed: 300, terms: { ...carLoan.terms, termMonths: 3 } };
+        const rowsWith = (transfers: RunwayTransferInput[]) =>
+            projectRunway(input({ loans: [loan], transfers })).months.flatMap((month) => month.rows);
+        const late = payment({ date: day(NEW_YORK, 2026, 12, 5), toAccountId: "car", toAmount: 20 });
+        const alone = rowsWith([]);
+        expect(alone).toHaveLength(3);
+        expect(rowsWith([late])).toStrictEqual(alone);
     });
 
     it("clears a loan at its payoff and bills nothing after it", () => {

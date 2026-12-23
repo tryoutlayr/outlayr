@@ -731,6 +731,7 @@ export const features = {
         proves: "Tapping the chart selects a day, Next moves to the following one, and Show month clears it.",
         says: ["runway day detail", "tap runway chart", "what happens on a day"],
         steps: [
+            { see: "$724.00 low on 14 Sep" },
             { press: 'id="runway-chart"' },
             { see: "Next · Spotify on 21 Sep" },
             { press: 'id="runway-next-day"' },
