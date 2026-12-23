@@ -9,8 +9,7 @@ const RULE = "#dcd8cc";
 const ACCENT = "#c2371b";
 const SANS_FONT = "Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
 const MONO_FONT = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-const LOGO_LIGHT = "https://tryoutlayr.com/email/logo-light.png";
-const LOGO_DARK = "https://tryoutlayr.com/email/logo-dark.png";
+const MARK = "https://tryoutlayr.com/email/mark-red.png";
 const PREVIEW_LENGTH = 200;
 const PREVIEW_FILL = " ‌​‍﻿";
 
@@ -30,8 +29,6 @@ const CSS = `
   .email-rule { border-color: #2e2d24 !important; }
   .email-button-cell { background-color: #fafaf9 !important; }
   .email-button { color: #17150f !important; }
-  .email-logo-light { display: none !important; }
-  .email-logo-dark { display: block !important; mso-hide: none !important; }
 }
 @media (min-width: 601px) {
   .email-cell { padding: 32px 40px !important; }
@@ -60,13 +57,6 @@ const buttonCellStyle: CSSProperties & { msoPaddingAlt: string } = {
     borderRadius: 8,
     msoPaddingAlt: "12px 24px",
     textAlign: "center",
-};
-const darkLogoStyle = {
-    border: "none",
-    display: "none",
-    height: 32,
-    msoHide: "all",
-    width: 120,
 };
 const buttonStyle: CSSProperties = {
     color: "#ffffff",
@@ -373,29 +363,29 @@ export function Layout({
                                 <table {...presentation} className="email-header" style={{ margin: "0 0 32px" }}>
                                     <tbody>
                                         <tr>
-                                            <td style={{ verticalAlign: "middle" }}>
+                                            <td aria-hidden style={{ verticalAlign: "middle", width: 40 }}>
                                                 <img
-                                                    alt="Outlayr"
-                                                    className="email-logo-light"
+                                                    alt=""
                                                     height={32}
-                                                    src={LOGO_LIGHT}
-                                                    style={{
-                                                        border: "none",
-                                                        display: "block",
-                                                        height: 32,
-                                                        width: 120,
-                                                    }}
-                                                    width={120}
+                                                    src={MARK}
+                                                    style={{ border: "none", display: "block", height: 32, width: 32 }}
+                                                    width={32}
                                                 />
-                                                <img
-                                                    alt="Outlayr"
-                                                    className="email-logo-dark"
-                                                    data-skip-in-text
-                                                    height={32}
-                                                    src={LOGO_DARK}
-                                                    style={darkLogoStyle}
-                                                    width={120}
-                                                />
+                                            </td>
+                                            {/* Not an image: Gmail's dark mode recolors text only. */}
+                                            <td
+                                                className="email-ink"
+                                                data-skip-in-text
+                                                style={{
+                                                    color: INK,
+                                                    fontSize: 23,
+                                                    fontWeight: 600,
+                                                    letterSpacing: "-0.04em",
+                                                    lineHeight: "32px",
+                                                    verticalAlign: "middle",
+                                                }}
+                                            >
+                                                Outlayr
                                             </td>
                                             <td
                                                 className="email-ink"
