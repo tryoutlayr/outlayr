@@ -4,6 +4,7 @@ export const claimNewsEmail = registeredFunctions.claimNewsEmail;
 export const claimPro = registeredFunctions.claimPro;
 export const claimWelcome = registeredFunctions.claimWelcome;
 export const emailChanged = registeredFunctions.emailChanged;
+export const enrollNews = registeredFunctions.enrollNews;
 export const finishNews = registeredFunctions.finishNews;
 export const newsUnsubscribed = registeredFunctions.newsUnsubscribed;
 export const productNews = registeredFunctions.productNews;

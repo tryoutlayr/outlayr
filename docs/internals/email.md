@@ -12,6 +12,8 @@ PostHog sends product news independently of Share analytics. Set all four creden
 
 PostHog has no unsubscribe webhook. The same cron reads the whole opt-out list. The backend never adds to that list, so an entry newer than the yes is always the person's own unsubscribe. Keep it that way: a list that also holds our own opt-outs can't tell the two apart. Account deletion leaves the entry, and the Privacy Policy says so. Monitor `product_news_poll_failed` for read failures, including a missing `hog_flow:read` scope. After an address change the previous address, and only that one, stays on file until another account claims it, because emails already sent carry it in their unsubscribe link. The new address is recorded before it is sent, and a send first checks every address on file for an unsubscribe, so a change that timed out or an address that moved to another account can't lose one. Only an explicit yes can lift an opt-out.
 
+`mail:enrollNews` turns news on for accounts that existed before the switch did, in the countries where it starts on for new ones. The server stores no country, so it takes one per account, read from PostHog's GeoIP. It skips anyone with an answer, and since nobody enrolled gave one, any opt-out on file wins over it. Everyone else keeps being asked.
+
 ## Traps
 
 - **Not the `@opencoredev/convex-email` component.** Convex refuses `"use node"` inside components, in the CLI and on the backend, and that component sends SMTP from a Node action, so it cannot deploy. It also builds its client with telemetry on.

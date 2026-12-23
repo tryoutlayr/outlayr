@@ -13,7 +13,7 @@ export default Table.make(() =>
             Schema.Struct({
                 choice: NewsChoice,
                 at: Schema.Number,
-                source: Schema.Union([NewsSource, Schema.Literal("unsubscribe")]),
+                source: Schema.Union([NewsSource, Schema.Literals(["enrolled", "unsubscribe"])]),
                 countryCode: Schema.NullOr(Schema.String),
             })
         ),

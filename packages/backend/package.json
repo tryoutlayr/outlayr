@@ -24,6 +24,7 @@
         "@outlayr/email": "workspace:*",
         "@outlayr/model-router": "workspace:*",
         "@outlayr/money": "workspace:*",
+        "@outlayr/shared": "workspace:*",
         "@outlayr/storage": "workspace:*",
         "@posthog/mcp": "1.6.0",
         "better-auth": "catalog:",

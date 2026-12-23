@@ -17,6 +17,7 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
 export default {
 ["productNews"]: RegisteredConvexFunction.register({ ...definitions["productNews"], handler: forward(definitions["productNews"].handler) }),
 ["setProductNews"]: RegisteredConvexFunction.register({ ...definitions["setProductNews"], handler: forward(definitions["setProductNews"].handler) }),
+["enrollNews"]: RegisteredConvexFunction.register({ ...definitions["enrollNews"], handler: forward(definitions["enrollNews"].handler) }),
 ["unsubscribe"]: RegisteredConvexFunction.register({ ...definitions["unsubscribe"], handler: forward(definitions["unsubscribe"].handler) }),
 ["emailChanged"]: RegisteredConvexFunction.register({ ...definitions["emailChanged"], handler: forward(definitions["emailChanged"].handler) }),
 ["resumeNews"]: RegisteredConvexFunction.register({ ...definitions["resumeNews"], handler: forward(definitions["resumeNews"].handler) }),

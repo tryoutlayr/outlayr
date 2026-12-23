@@ -303,6 +303,72 @@ test("a run cut off by a restart is picked up again", async () => {
     expect((await state())?.newsLeaseUntil).toBeUndefined();
 });
 
+const enroll = (t: Harness["t"], userId: string, countryCode = "VE") =>
+    t.mutation(internal.mail.enrollNews, { people: [{ countryCode, language: "es", userId }] });
+
+test("enrolling an account sends its address in its language, once", async () => {
+    const { drain, email, t, userId, writes } = await setup();
+    vi.advanceTimersByTime(DAY);
+    await expect(enroll(t, userId)).resolves.toStrictEqual({ enrolled: 1, skipped: 0 });
+    await drain();
+    expect(writes).toStrictEqual([captured(email, "es")]);
+    await expect(enroll(t, userId)).resolves.toStrictEqual({ enrolled: 0, skipped: 1 });
+});
+
+test("enrolling never overrides a no, a country that has to be asked, or an unverified address", async () => {
+    const { drain, set, state, t, updateUser, userId, writes } = await setup();
+    vi.advanceTimersByTime(DAY);
+    for (const country of ["DE", "GB", "CA", "CO", "ZZ", ""]) {
+        await enroll(t, userId, country);
+    }
+    await updateUser({ emailVerified: false });
+    await enroll(t, userId);
+    await updateUser({ emailVerified: true });
+    await expect(state()).resolves.toBeNull();
+    await set("no");
+    await enroll(t, userId);
+    await drain();
+    expect((await state())?.productNews).toMatchObject({ choice: "no", source: "settings" });
+    expect(writes).toStrictEqual([]);
+});
+
+test("enrolling leaves an older unsubscribe in place", async () => {
+    const { drain, email, state, t, upstream, userId, writes } = await setup();
+    const at = Date.now();
+    vi.advanceTimersByTime(DAY);
+    upstream.pages = [[optOut(email, at)]];
+    await enroll(t, userId);
+    await drain();
+    expect((await state())?.productNews).toMatchObject({ at, choice: "no", source: "unsubscribe" });
+    expect(writes).toStrictEqual([]);
+});
+
+test("an unsubscribe counts when the address changes before an enrolled account is first sent", async () => {
+    const { changeEmail, drain, email, later, state, t, upstream, userId, writes } = await setup();
+    const at = Date.now();
+    vi.advanceTimersByTime(DAY);
+    upstream.readStatus = 503;
+    await enroll(t, userId);
+    await drain();
+    await changeEmail();
+    await drain();
+    upstream.readStatus = 200;
+    upstream.pages = [[optOut(email, at)]];
+    await later(1);
+    expect((await state())?.productNews).toMatchObject({ choice: "no", source: "unsubscribe" });
+    expect(writes).toStrictEqual([]);
+});
+
+test("a no on a prompt that was already open wins over being enrolled", async () => {
+    const { account, drain, state, t, userId, writes } = await setup();
+    vi.advanceTimersByTime(DAY);
+    await enroll(t, userId);
+    await account.mutation(api.mail.setProductNews, { choice: "no", countryCode: "VE", source: "ask" });
+    await drain();
+    expect((await state())?.productNews).toMatchObject({ choice: "no", source: "ask" });
+    expect(writes).toStrictEqual([]);
+});
+
 test("a prompt left open elsewhere cannot overwrite an answer", async () => {
     const { account, set, state } = await setup();
     await set("no");

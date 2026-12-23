@@ -72,6 +72,17 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
+            name: "enrollNews",
+            args: () => ({
+                people: Schema.Array(
+                    Schema.Struct({ countryCode: Schema.String, language: Language, userId: Schema.String })
+                ),
+            }),
+            returns: () => Schema.Struct({ enrolled: Schema.Number, skipped: Schema.Number }),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
             name: "unsubscribe",
             args: () => ({ entries: Schema.Array(Schema.Struct({ email: Schema.String, at: Schema.Number })) }),
             returns: () => Schema.Null,

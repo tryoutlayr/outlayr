@@ -1,4 +1,5 @@
 import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
+import { productNewsOnByDefault } from "@outlayr/shared/consent";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -170,6 +171,16 @@ const publishing = Effect.fn("Mail.publishing")(function* publishing(email: stri
     return states.filter(({ userId }) => userId !== except);
 });
 
+// The address is verified here, so an account still sending to it has moved on without telling us.
+const refreshPreviousOwners = Effect.fn("Mail.refreshPreviousOwners")(function* refreshPreviousOwners(
+    email: string,
+    userId: string
+) {
+    for (const other of yield* publishing(email, userId)) {
+        yield* refreshContact(other.userId);
+    }
+});
+
 const setProductNews = FunctionImpl.make(
     spec,
     "setProductNews",
@@ -177,8 +188,8 @@ const setProductNews = FunctionImpl.make(
         function* setProductNews({ choice, countryCode, source }) {
             const userId = yield* requireUserId(yield* MutationCtx);
             const state = yield* stateOf(userId);
-            // A prompt left open on one device must not overwrite an answer given on another.
-            if (state?.productNews && source !== "settings") {
+            // A prompt left open on one device must not overwrite an answer given on another. Enrolment is no answer.
+            if (state?.productNews && state.productNews.source !== "enrolled" && source !== "settings") {
                 return null;
             }
             if (choice === "no" && state?.productNews?.choice === "no") {
@@ -193,10 +204,7 @@ const setProductNews = FunctionImpl.make(
                 productNews: { choice, countryCode: countryCode?.toUpperCase() ?? null, source, at },
             });
             yield* queueNews(userId);
-            // The address is verified here, so an account still sending to it has moved on without telling us.
-            for (const other of yield* publishing(user.email, userId)) {
-                yield* refreshContact(other.userId);
-            }
+            yield* refreshPreviousOwners(user.email, userId);
             return null;
         },
         Effect.catchTags({ Unauthenticated: dieAsConvexError }),
@@ -204,9 +212,47 @@ const setProductNews = FunctionImpl.make(
     )
 );
 
+// Turns news on for accounts from before the switch existed, where a new account starts with it on. Run by hand.
+const enrollNews = FunctionImpl.make(
+    spec,
+    "enrollNews",
+    Effect.fn("Mail.enrollNews")(function* enrollNews({ people }) {
+        const now = yield* Clock.currentTimeMillis;
+        const available = yield* newsAvailable;
+        let enrolled = 0;
+        for (const { countryCode, language, userId } of people) {
+            const state = yield* stateOf(userId);
+            const user = yield* liveUser(userId);
+            if (
+                !available ||
+                !productNewsOnByDefault(countryCode) ||
+                state?.productNews ||
+                !user?.emailVerified ||
+                user.isAnonymous ||
+                now - Math.max(user.createdAt, state?.welcomedAt ?? 0) < NEW_ACCOUNT_MS
+            ) {
+                continue;
+            }
+            yield* saveState(userId, state, {
+                language: state?.language ?? language,
+                // Until the first send records it, so an unsubscribe from it still counts if the address changes first.
+                newsOldEmail: user.email,
+                productNews: { at: now, choice: "yes", countryCode: countryCode.toUpperCase(), source: "enrolled" },
+            });
+            yield* queueNews(userId);
+            yield* refreshPreviousOwners(user.email, userId);
+            enrolled += 1;
+        }
+        return { enrolled, skipped: people.length - enrolled };
+    }, Effect.orDie)
+);
+
+// Nobody enrolled gave an answer of their own, so any unsubscribe on file outranks it, however old.
+const answeredAt = ({ at, source }: NonNullable<MailState["productNews"]>) => (source === "enrolled" ? 0 : at);
+
 // Only the link in an email adds to PostHog's opt-out list, so an entry newer than the yes is always the person's own.
 const saveUnsubscribe = Effect.fn("Mail.saveUnsubscribe")(function* saveUnsubscribe(state: MailState, at: number) {
-    if (state.productNews?.choice !== "yes" || at <= state.productNews.at) {
+    if (state.productNews?.choice !== "yes" || at <= answeredAt(state.productNews)) {
         return;
     }
     if (
@@ -337,7 +383,7 @@ const startNews = FunctionImpl.make(
             ...(settled && { newsStage: "send" as const }),
         });
         return {
-            choiceAt: state.productNews.at,
+            choiceAt: answeredAt(state.productNews),
             contact,
             earlier: [state.newsEmail, state.newsOldEmail].filter((email) => email !== undefined),
             lease,
@@ -491,6 +537,7 @@ const syncNews = FunctionImpl.make(
 export default GroupImpl.make(spec).pipe(
     Layer.provide(productNews),
     Layer.provide(setProductNews),
+    Layer.provide(enrollNews),
     Layer.provide(unsubscribe),
     Layer.provide(emailChanged),
     Layer.provide(resumeNews),
