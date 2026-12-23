@@ -202,28 +202,28 @@ ProductNewsEmail.PreviewProps = {
     action: { href: "https://tryoutlayr.com/open", label: "Open Outlayr" },
     headline: ["Your spending,", "at a glance"],
     image: {
-        alt: "Apple Watch showing today's spending",
-        height: 269,
+        alt: "Apple Watch showing today’s spending and what’s left of the budget",
+        height: 255,
         src: "https://tryoutlayr.com/email/watch-today.png",
         width: 168,
     },
     items: [
         {
-            detail: "You can log an expense on your watch even when you’re offline.",
+            detail: "Outlayr is now on Wear OS too. Log an expense on your watch, even when you’re offline.",
             title: "Wear OS",
         },
         {
-            detail: "See your payment schedule and turn on autopay.",
+            detail: "Add a loan to see its next payment, the full payment schedule and what you still owe.",
             title: "Loans",
         },
     ],
     kind: "news",
     language: "en",
     lead: [
-        "Hi, I redesigned Outlayr for Apple Watch. See what you spent today and what’s left this month without taking out your phone.",
+        "Hi, I redesigned Outlayr for Apple Watch. See what you spent today and what’s left of your budget, and log an expense without taking out your phone.",
     ],
-    preview: "See what you spent today and what’s left this month.",
-    subject: "Your spending, at a glance",
+    preview: "Plus an app for Wear OS, and loans.",
+    subject: "Outlayr on Apple Watch, redesigned",
 } satisfies ProductNewsEmailProps;
 
 export const productNewsEmail = (props: ProductNewsEmailProps): Promise<Email> =>
