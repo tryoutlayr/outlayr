@@ -274,7 +274,7 @@ export function Dock({ children }: { children: ReactNode }) {
     );
 }
 
-export function ctaLabelOf(plan: Plan | null, mode: PaywallMode, t: TranslateFn): string {
+export function ctaLabelOf(plan: Plan | null, mode: PaywallMode, newYear: boolean, t: TranslateFn): string {
     if (plan === null) {
         return t("common.continue");
     }
@@ -288,7 +288,7 @@ export function ctaLabelOf(plan: Plan | null, mode: PaywallMode, t: TranslateFn)
             : t("pro.v2.cta.switchMonth", { price });
     }
     if (plan.period === "annual") {
-        return t("pro.v2.cta.subscribeYear", { price });
+        return newYear ? t("pro.newYear.cta") : t("pro.v2.cta.subscribeYear", { price });
     }
     return t("pro.v2.cta.subscribeMonth", { price });
 }

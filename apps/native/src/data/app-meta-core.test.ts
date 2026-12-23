@@ -172,6 +172,7 @@ const STORED_TODAY = {
     onboardingComplete: ["true"],
     onboardingGateMigrated: ["true"],
     onboardingWaitingAccounts: ['[{"currency":"USD","domain":"zellepay.com","id":"zelle","label":"Zelle"}]'],
+    newYearBannerClosedAt: ["0", "1798819200000"],
     paywallSeen: BOOL,
     proSetupStartedAt: ["1762650000000"],
     proTutorialDue: BOOL,

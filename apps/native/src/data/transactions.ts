@@ -162,14 +162,19 @@ export function useLoggedTransactions(db: Database, nowMs: number, days: number,
     return { head, reachedEnd, splitMs, tail };
 }
 
-/** Reads nothing while `enabled` is off, or once the first entry is too old for the card. */
-export function useFirstWeek(db: Database, me: string | null, nowMs: number, enabled: boolean): FirstWeek | null {
-    const firstMs = useLiveValue(
+/** Epoch ms of the owner's earliest entry; reads nothing while `enabled` is off. */
+export function useFirstEntryAt(db: Database, me: string | null, enabled: boolean): number | null {
+    return useLiveValue(
         transactions,
         () => (enabled ? firstEntryQuery(db, me) : NO_READ),
         (rows) => rows[0]?.first?.getTime() ?? null,
         [enabled, me]
     );
+}
+
+/** Reads nothing while `enabled` is off, or once the first entry is too old for the card. */
+export function useFirstWeek(db: Database, me: string | null, nowMs: number, enabled: boolean): FirstWeek | null {
+    const firstMs = useFirstEntryAt(db, me, enabled);
     const zone = useLedgerZone(db);
     const since = firstMs !== null && firstMs >= addLocalDays(nowMs, -SHOWN_THROUGH_DAY, zone) ? firstMs : null;
     const rows = useLiveQuery(

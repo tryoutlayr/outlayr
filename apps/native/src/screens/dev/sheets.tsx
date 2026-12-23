@@ -23,6 +23,7 @@ import { ResearchFixture } from "@/screens/dev/research-fixture";
 import { heldCapturesFixture, TERMS_NOTICE_FIXTURE, UPDATE_FIXTURE } from "@/screens/dev/sheets-fixtures";
 import { VoiceAccountFixture } from "@/screens/dev/voice-account-fixture";
 import { FirstWeekCard } from "@/screens/log/components/log-first-week";
+import { NewYearCard } from "@/screens/log/components/log-new-year";
 import { LogSuggestPrompt } from "@/screens/log/components/log-suggest-prompt";
 import { ProductNewsSignupView } from "@/screens/product-news/signup";
 
@@ -45,6 +46,7 @@ const SHEETS = [
     "product-news-signup",
     "voice-account",
     "first-week",
+    "new-year",
     "research-shortcut",
     "research-entry",
     "research-entry-sheet",
@@ -109,6 +111,15 @@ export function DevSheets() {
                         onClose={close}
                         onOpen={() => router.push(paywallHref("first_week"))}
                         week={{ categories: 7, days: 6, entries: 31 }}
+                    />
+                </ScrollView>
+            ) : null}
+            {sheet === "new-year" ? (
+                <ScrollView contentContainerClassName="pt-safe pb-safe-offset-6 px-4">
+                    <NewYearCard
+                        onClose={close}
+                        onOpen={() => router.push(paywallHref("new_year_2027"))}
+                        percent={42}
                     />
                 </ScrollView>
             ) : null}

@@ -6,13 +6,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import oriWave from "@/assets/images/ori/wave.webp";
 import { Text } from "@/components/text";
+import { cn } from "@/components/tw";
+import { useNow } from "@/data/use-now";
+import { newYearPaywall } from "@/domain/new-year-promo";
 import type { PaywallTrigger } from "@/domain/paywall-trigger";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLongWait } from "@/hooks/use-long-wait";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { openWebLink } from "@/lib/web-link";
-import { useWideScreen } from "@/navigation/screen-frame";
+import { useScreenSize, useWideScreen } from "@/navigation/screen-frame";
 
 import { BandChrome } from "./band-chrome";
 import { CancelAsk } from "./cancel-ask";
@@ -48,24 +51,39 @@ const TILE_OVERLAP = 48;
 const TILE_TOP = BAND_HEIGHT - TILE_OVERLAP;
 const HERO_HEIGHT = TILE_TOP + TILE_HEIGHT;
 const ORI_SIZE = 230;
+const ORI_TOP = 18;
+const ORI_RIGHT = -6;
+const COPY_WIDTH = 210;
+const COPY_END = 20 + COPY_WIDTH + 2;
+// The mascot's arm starts this far into its transparent frame.
+const ORI_ARM = 0.183;
+
+/** Long copy runs down beside the mascot, so on a narrow phone it shrinks until its arm clears the text. */
+const oriSizeBeside = (width: number) => Math.min(ORI_SIZE, (width - ORI_RIGHT - COPY_END) / (1 - ORI_ARM));
 const MODE_ENTERING = FadeIn.duration(220).reduceMotion(ReduceMotion.System);
 
 function Band({
     content,
     copy,
     height,
+    longHeading,
     minHeight,
+    paddingBottom,
     sticker,
 }: {
     content?: ReactNode;
     copy: BandCopy;
     height?: number;
+    longHeading: boolean;
     minHeight?: number;
+    paddingBottom: number;
     sticker: "card" | null;
 }) {
     const insets = useSafeAreaInsets();
+    const { width } = useScreenSize();
+    const oriSize = longHeading ? oriSizeBeside(width) : ORI_SIZE;
     const padding = {
-        paddingBottom: height === undefined ? 28 : 0,
+        paddingBottom,
         paddingLeft: 20,
         paddingRight: 20,
         // Android draws an opaque header above the band, which already clears the status bar.
@@ -88,14 +106,17 @@ function Band({
                         </View>
                         <Text
                             accessibilityRole="header"
-                            className="font-sans-bold text-[40px] leading-[40px]"
-                            style={{ color: PAYWALL.ink, letterSpacing: -1.6, marginTop: 18, width: 210 }}
+                            className={cn(
+                                "font-sans-bold",
+                                longHeading ? "text-[32px] leading-[34px]" : "text-[40px] leading-[40px]"
+                            )}
+                            style={{ color: PAYWALL.ink, letterSpacing: -1.6, marginTop: 18, width: COPY_WIDTH }}
                         >
                             {copy.heading}
                         </Text>
                         <Text
                             className="font-sans-bold text-[14px] leading-[18px]"
-                            style={{ color: PAYWALL.ink, marginTop: 4, width: 210 }}
+                            style={{ color: PAYWALL.ink, marginTop: 4, width: COPY_WIDTH }}
                         >
                             {copy.sub}
                         </Text>
@@ -103,7 +124,13 @@ function Band({
                     <Image
                         contentFit="contain"
                         source={oriWave}
-                        style={{ height: ORI_SIZE, position: "absolute", right: -6, top: 18, width: ORI_SIZE }}
+                        style={{
+                            height: oriSize,
+                            position: "absolute",
+                            right: ORI_RIGHT,
+                            top: ORI_TOP + ORI_SIZE - oriSize,
+                            width: oriSize,
+                        }}
                     />
                     {sticker === "card" ? (
                         <View style={{ position: "absolute", right: 0, top: 160 }}>
@@ -159,12 +186,61 @@ function ProStatusActions({ flow, wide }: { flow: PaywallFlow; wide: boolean }) 
     );
 }
 
-// Large text grows the band to its copy and stacks the tiles below it instead of overlapping a fixed band.
-function Hero({ band, overlap, tiles }: { band: ReactNode; overlap: boolean; tiles: readonly ReactNode[] }) {
+// "fixed" lays the tiles over a band of set height, "grown" over the edge of one that grew to fit its copy.
+type Overlap = "fixed" | "grown" | null;
+
+interface BandLayout {
+    height?: number;
+    minHeight?: number;
+    overlap: Overlap;
+    paddingBottom: number;
+}
+
+function bandLayoutOf({
+    buys,
+    largeText,
+    newYear,
+    personal,
+    tiled,
+}: {
+    buys: boolean;
+    largeText: boolean;
+    newYear: boolean;
+    personal: boolean;
+    tiled: boolean;
+}): BandLayout {
+    // Large text grows the band to its copy and stacks the tiles below it.
+    if (!buys || largeText) {
+        return { overlap: null, paddingBottom: 28 };
+    }
+    if (newYear) {
+        return tiled
+            ? { minHeight: BAND_HEIGHT, overlap: "grown", paddingBottom: TILE_OVERLAP + 16 }
+            : { minHeight: BAND_HEIGHT, overlap: null, paddingBottom: 28 };
+    }
+    // Personal copy runs longer in some languages, so its band grows to fit and the tiles stack below it.
+    // Short personal copy still clears Ori and the sticker, which sit at fixed offsets.
+    if (personal) {
+        return { minHeight: TILE_TOP, overlap: null, paddingBottom: 28 };
+    }
+    return { height: BAND_HEIGHT, overlap: tiled ? "fixed" : null, paddingBottom: 0 };
+}
+
+function Hero({ band, overlap, tiles }: { band: ReactNode; overlap: Overlap; tiles: readonly ReactNode[] }) {
     if (tiles.length === 0) {
         return band;
     }
-    if (overlap) {
+    if (overlap === "grown") {
+        return (
+            <>
+                {band}
+                <View style={{ flexDirection: "row", gap: 12, marginTop: -TILE_OVERLAP, paddingHorizontal: 20 }}>
+                    {tiles}
+                </View>
+            </>
+        );
+    }
+    if (overlap === "fixed") {
         return (
             <View style={{ height: HERO_HEIGHT }}>
                 {band}
@@ -201,11 +277,25 @@ export function Paywall({
     return <PaywallView band={band} flow={flow} personal={personal} />;
 }
 
-function bandCopyOf(flow: PaywallFlow, offer: PaywallPersonal | undefined, t: TranslateFn): BandCopy {
+function newYearCopyOf(flow: PaywallFlow, banking: boolean, t: TranslateFn): BandCopy {
+    const percent = flow.choices.find((plan) => plan.period === "annual")?.savingsPercent ?? null;
+    // Until the store's prices load there is no saving to quote, so the everyday line holds the place.
+    const everyday = t(banking ? "pro.v2.banking.sub" : "pro.v2.sub");
+    return {
+        eyebrow: t("pro.newYear.badge"),
+        heading: t("pro.newYear.title"),
+        sub: percent === null ? everyday : t(banking ? "pro.newYear.banking.sub" : "pro.newYear.sub", { percent }),
+    };
+}
+
+function bandCopyOf(flow: PaywallFlow, offer: PaywallPersonal | undefined, newYear: boolean, t: TranslateFn): BandCopy {
     if (flow.mode === "pro") {
         return { eyebrow: t("pro.v2.eyebrow"), heading: t("pro.v2.pro.title"), sub: proSubline(flow, t) };
     }
     const banking = flow.tier === "pro_banking";
+    if (newYear) {
+        return newYearCopyOf(flow, banking, t);
+    }
     return {
         eyebrow: t(banking ? "pro.v2.banking.eyebrow" : "pro.v2.eyebrow"),
         heading: offer?.heading ?? t("pro.v2.title"),
@@ -231,24 +321,28 @@ export function PaywallView({
     // The status page keeps its own copy: a saved purchase is not an offer.
     const offer = flow.mode === "pro" ? undefined : personal;
 
-    const copy = bandCopyOf(flow, offer, t);
+    // An upgrade switches a paid plan, so only a first purchase gets the seasonal offer.
+    const newYear = newYearPaywall(flow.trigger, useNow()) && flow.mode === "buy" && offer === undefined;
+    const copy = bandCopyOf(flow, offer, newYear, t);
 
     const sticker = flow.tier === "pro_banking" ? "card" : null;
-    // Personal copy runs longer in some languages, so its band grows to fit and the tiles stack below it.
-    const fixed = buys && !largeText && offer === undefined;
-    // Short personal copy still clears Ori and the sticker, which sit at fixed offsets.
-    const floor = buys && !largeText && offer !== undefined ? TILE_TOP : undefined;
+    const tiers = buys ? flow.tiers : [];
+    const { overlap, ...bandSize } = bandLayoutOf({
+        buys,
+        largeText,
+        newYear,
+        personal: offer !== undefined,
+        tiled: tiers.length > 0,
+    });
     const band = (
         <Band
             content={bandOverride}
             copy={copy}
-            height={fixed ? BAND_HEIGHT : undefined}
-            minHeight={floor}
+            longHeading={newYear}
             sticker={largeText ? null : sticker}
+            {...bandSize}
         />
     );
-    const tiers = buys ? flow.tiers : [];
-    const overlap = fixed && tiers.length > 0;
     const tiles = tiers.map((tier) => (
         <TierTile
             current={flow.mode === "upgrade" && tier === "pro"}
@@ -257,7 +351,7 @@ export function PaywallView({
             onPress={() => flow.selectTier(tier)}
             price={fromPrice(flow.plans, tier)}
             selected={tier === flow.tier}
-            stacked={!wide && !overlap}
+            stacked={!wide && overlap === null}
             tier={tier}
             // An upgrade never carries a trial, and monthly plans have none.
             trialDays={trialHighlight(
@@ -307,7 +401,7 @@ export function PaywallView({
                             busy={flow.busy === "buy"}
                             busyLabel={t("pro.cta.unlocking")}
                             disabled={flow.plan === null || flow.busy !== null}
-                            label={ctaLabelOf(flow.plan, flow.mode, t)}
+                            label={ctaLabelOf(flow.plan, flow.mode, newYear, t)}
                             onPress={flow.buy}
                             testID="paywall-cta"
                         />

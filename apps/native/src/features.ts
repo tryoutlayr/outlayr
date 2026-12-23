@@ -382,6 +382,12 @@ export const features = {
             { see: "Pick your Pro." },
         ],
     },
+    "new-year-promo": {
+        link: "/dev/sheets?sheet=new-year",
+        proves: "The New Year card quotes the yearly saving and opens the paywall.",
+        says: ["the New Year banner", "the 2027 offer", "New Year promo"],
+        steps: [{ see: "Start 2027 with clear spending" }, { press: 'id="new-year-open"' }, { see: "Restore" }],
+    },
     "autolog-paused-paywall": {
         link: "/dev/sheets?sheet=autolog-paused",
         proves: "When the free pool holds captures, the paused banner opens a paywall that names how many are waiting.",

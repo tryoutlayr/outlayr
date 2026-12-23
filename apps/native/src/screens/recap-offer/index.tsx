@@ -20,6 +20,7 @@ import { useNow } from "@/data/use-now";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "@/domain/monthly-recap-offer";
+import { newYearOpen } from "@/domain/new-year-promo";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { previousMonth, recapMonth } from "@/domain/recap-month";
 import { useProLocked } from "@/hooks/use-pro-locked";
@@ -52,6 +53,8 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     const plans = AsyncResult.isSuccess(loaded) ? loaded.value : null;
     const plansLoading = AsyncResult.isInitial(loaded);
     const plan = plans?.pro.find((candidate) => candidate.period === "annual") ?? null;
+    const newYear = newYearOpen(nowMs);
+    const savings = newYear ? (plan?.savingsPercent ?? null) : null;
     const hideAmounts = useMeta(db, "hideAmounts");
     const locked = useProLocked();
     const money = (amount: number) =>
@@ -166,9 +169,22 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
                     )}
 
                     <View className="border-border mt-5 gap-1 border-t pt-4">
+                        {newYear ? (
+                            <View className="gap-0.5 pb-2">
+                                <MonoLabel>{t("pro.newYear.badge")}</MonoLabel>
+                                <Text className="font-sans-semibold text-title text-foreground">
+                                    {t("pro.newYear.title")}
+                                </Text>
+                            </View>
+                        ) : null}
                         {plan === null ? null : (
                             <>
-                                <Text className="font-sans-semibold text-title text-foreground">
+                                <Text
+                                    className={cn(
+                                        "font-sans-semibold text-foreground",
+                                        newYear ? "text-subtitle" : "text-title"
+                                    )}
+                                >
                                     {t("pro.recap.yearly", { price: plan.priceString })}
                                 </Text>
                                 {plan.perMonth === null ? null : (
@@ -186,7 +202,9 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
                         {plan === null && plansLoading ? (
                             <Text className="text-subtitle text-muted">{t("pro.plan.loading")}</Text>
                         ) : null}
-                        <Text className="text-footnote text-muted">{t("pro.recap.pitch")}</Text>
+                        <Text className="text-footnote text-muted">
+                            {savings === null ? t("pro.recap.pitch") : t("pro.newYear.sub", { percent: savings })}
+                        </Text>
                     </View>
                 </ScrollView>
                 <View className="gap-2.5 px-5 pt-2" style={{ paddingBottom: Math.max(bottom, 16) }}>

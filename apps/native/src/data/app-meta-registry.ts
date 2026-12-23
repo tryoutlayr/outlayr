@@ -90,6 +90,7 @@ const SETTINGS = defineMeta({
     logViewLineGraph: { default: true, schema: BoolText, scope: "synced" },
     // Null until the onboarding goal step, so a returning ledger can tell it was never answered.
     moneyGoal: { default: null, schema: MoneyGoal, scope: "synced" },
+    newYearBannerClosedAt: { default: 0, schema: NumberText, scope: "device" },
     notificationHour: { default: 8, schema: NumberText, scope: "device" },
     notificationMinute: { default: 0, schema: NumberText, scope: "device" },
     notificationOption: { default: 1, schema: NumberText, scope: "device" },
