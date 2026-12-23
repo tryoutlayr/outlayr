@@ -5,6 +5,7 @@ import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { useMeta } from "@/data/app-meta";
 import type { Database } from "@/db/client";
+import { useAppActive } from "@/lib/app-state";
 import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { askForReviewIfPendingCommand } from "@/state/review-commands";
@@ -29,7 +30,9 @@ export function useReviewAsk(db: Database): void {
     const pending = useMeta(db, "reviewPending");
     const lockOpen = useAppLockOpen();
     const covered = useAuthCovered();
-    const ready = pending && lockOpen && !covered;
+    // An ask that lands while the app is inactive stays pending, and coming back does not refocus the Log.
+    const active = useAppActive();
+    const ready = pending && lockOpen && !covered && active;
 
     useFocusEffect(() => (ready ? askSoon(db) : undefined));
 }

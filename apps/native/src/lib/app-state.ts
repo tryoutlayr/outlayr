@@ -14,3 +14,10 @@ const isAppForeground = () => AppState.currentState !== "background";
 export function useAppForeground(): boolean {
     return useSyncExternalStore(subscribeAppState, isAppForeground);
 }
+
+const isAppActive = () => AppState.currentState === "active";
+
+/** False behind the iOS app switcher and Notification Center too, where `useAppForeground` stays true. */
+export function useAppActive(): boolean {
+    return useSyncExternalStore(subscribeAppState, isAppActive);
+}
