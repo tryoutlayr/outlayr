@@ -283,10 +283,19 @@ function detectBy(
 
 const monthlyWorth = ({ latest, pattern }: DetectedPayday) => latest.amount * PER_MONTH[pattern.kind];
 
-/** Paydays the logged income points to, the largest first. `entries` holds past income and any repeating income. */
-export function detectPaydays(entries: readonly IncomeEntry[], now: Date, zone: LedgerZone): DetectedPayday[] {
+/**
+ * Paydays the logged income points to, the largest first. `entries` holds past income and any repeating income.
+ * Dismissed income is left out before grouping, or the Paycheck fallback would offer it again under another key.
+ */
+export function detectPaydays(
+    entries: readonly IncomeEntry[],
+    now: Date,
+    zone: LedgerZone,
+    dismissed: ReadonlySet<string> = new Set()
+): DetectedPayday[] {
     const pay = entries.filter(
         (entry) =>
+            !dismissed.has(nameKey(entry) ?? "") &&
             entry.amount > 0 &&
             entry.transferId === null &&
             entry.feeForId === null &&
@@ -294,7 +303,9 @@ export function detectPaydays(entries: readonly IncomeEntry[], now: Date, zone: 
     );
     // A name that was ever on a schedule stays out of both passes, whichever category its later deposits are in.
     const scheduled = new Set(
-        pay.filter((entry) => entry.recurringType > 0 || entry.onceRecurring).flatMap((entry) => nameKey(entry) ?? [])
+        entries
+            .filter((entry) => entry.recurringType > 0 || entry.onceRecurring)
+            .flatMap((entry) => nameKey(entry) ?? [])
     );
     const byName = detectBy(pay, nameKey, scheduled, now, zone);
     // Names like "Salary November" never repeat, but the Paycheck category they are filed under does.
@@ -309,5 +320,5 @@ export function detectPaydays(entries: readonly IncomeEntry[], now: Date, zone: 
                   now,
                   zone
               );
-    return [...detected].sort((a, b) => monthlyWorth(b) - monthlyWorth(a));
+    return detected.filter(({ key }) => !dismissed.has(key)).sort((a, b) => monthlyWorth(b) - monthlyWorth(a));
 }

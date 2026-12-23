@@ -72,6 +72,5 @@ export function usePaydaySuggestion(
     // Pay into an account Runway leaves out would save, and Runway would still ask for a payday.
     const included = new Set(accounts.filter((account) => account.included).map(({ id }) => id));
     const counted = entries.filter(({ accountId }) => accountId === null || included.has(accountId));
-    const skipped = new Set(dismissed);
-    return detectPaydays(counted, new Date(nowMs), zone).find(({ key }) => !skipped.has(key)) ?? null;
+    return detectPaydays(counted, new Date(nowMs), zone, new Set(dismissed))[0] ?? null;
 }

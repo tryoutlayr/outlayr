@@ -24,6 +24,8 @@ describe("PaydayPrefill", () => {
     it("returns none for malformed or out-of-range payloads", () => {
         expect(decode("not json")).toBeNull();
         expect(decode(JSON.stringify({ ...prefill, amount: 0 }))).toBeNull();
+        expect(decode(JSON.stringify({ ...prefill, next: 1e20 }))).toBeNull();
+        expect(decode(JSON.stringify({ ...prefill, pattern: { days: [15, 15], kind: "twice" } }))).toBeNull();
         expect(decode(JSON.stringify({ ...prefill, pattern: { day: 32, kind: "monthly" } }))).toBeNull();
         expect(decode(JSON.stringify({ ...prefill, pattern: { kind: "weekly", weekday: 7 } }))).toBeNull();
     });

@@ -127,9 +127,11 @@ export function PaydayScreen({ onDirtyChange, onDone, prefill = null, rhythm }: 
     const nextChoices = mode === "pattern" ? payDates(pattern, today, NEXT_CHOICES, zone) : [];
     const indexOfDay = (day: Date) =>
         nextChoices.findIndex((date) => calendar.dayKey(date.getTime()) === calendar.dayKey(day.getTime()));
-    const pickedIndex = indexOfDay(pickedNext);
-    // The picked day passes when the question stays open over midnight.
-    const nextIndex = pickedIndex === -1 ? indexOfDay(defaultNext(pattern, today, zone, calendar)) : pickedIndex;
+    // The picked day passes when the question stays open over midnight, so its later paydays stand in, in phase.
+    const nextIndex =
+        paydaysFrom(pattern, pickedNext, NEXT_CHOICES, zone)
+            .map(indexOfDay)
+            .find((index) => index !== -1) ?? indexOfDay(defaultNext(pattern, today, zone, calendar));
     const nextDate = nextChoices[nextIndex] ?? today;
     const upcoming = mode === "pattern" ? paydaysFrom(pattern, nextDate, 3, zone) : [];
     const currentRhythm: PaydayRhythmParam = mode === "varies" ? "varies" : pattern.kind;

@@ -160,6 +160,15 @@ describe("detectPaydays", () => {
         expect(detectPaydays(entries, day("2027-01-02"), DEVICE_ZONE)).toStrictEqual([]);
     });
 
+    it("does not offer dismissed income again through the Paycheck fallback", () => {
+        const entries = [paid("2026-10-31"), paid("2026-11-30"), paid("2026-12-31", { note: "Acme December" })];
+        const [offered] = detectPaydays(entries, day("2027-01-01"), DEVICE_ZONE);
+        const dismissed = new Set([offered?.key ?? ""]);
+        for (const now of ["2027-01-01", "2027-01-17"]) {
+            expect(detectPaydays(entries, day(now), DEVICE_ZONE, dismissed)).toStrictEqual([]);
+        }
+    });
+
     it("only claims one amount and one account when every deposit shares them", () => {
         const entries = [paid("2026-11-30", { accountId: "old" }), paid("2026-12-15", { amount: 1210 })];
         const [payday] = detectPaydays(entries, day("2026-12-20"), DEVICE_ZONE);
