@@ -385,7 +385,7 @@ describe("subscription events in PostHog", () => {
             event: "subscription_trial_started",
             properties: {
                 $insert_id: user.trial.id,
-                country: "CA",
+                country_code: "CA",
                 period: "annual",
                 store: "app_store",
                 tier: "pro",
@@ -413,6 +413,47 @@ describe("subscription events in PostHog", () => {
             {
                 event: "subscription_renewed",
                 properties: { period: "annual", price_usd: 56.99, store: "stripe", tier: "pro_banking" },
+            },
+        ]);
+    });
+
+    it("reports a trial whose first charge failed with the length it was sold at, not the grace period's", async () => {
+        const user = await sharingUser();
+        await user.deliver(user.trial);
+        await user.drain();
+
+        await user.deliver({
+            ...user.trial,
+            expiration_at_ms: user.trial.expiration_at_ms + 7 * 86_400_000,
+            id: `${user.trial.id}-billing`,
+            type: "BILLING_ISSUE",
+        });
+        await user.drain();
+
+        expect(user.subscriptionCaptures().at(-1)).toMatchObject({
+            event: "subscription_billing_issue",
+            properties: { period_type: "trial", trial_days: 14 },
+        });
+    });
+
+    it("names the plan a web subscriber moves to, which Stripe reports only by price", async () => {
+        const user = await sharingUser();
+        vi.stubEnv("STRIPE_SECRET_KEY", "sk_test");
+
+        await user.deliver({
+            ...user.trial,
+            new_price_id: "price_web_banking_annual",
+            period_type: "NORMAL",
+            product_id: "outlayr_v2_pro_monthly",
+            store: "STRIPE",
+            type: "PRODUCT_CHANGE",
+        });
+        await user.drain();
+
+        expect(user.subscriptionCaptures()).toMatchObject([
+            {
+                event: "subscription_product_changed",
+                properties: { new_period: "annual", new_tier: "pro_banking", period: "monthly", tier: "pro" },
             },
         ]);
     });

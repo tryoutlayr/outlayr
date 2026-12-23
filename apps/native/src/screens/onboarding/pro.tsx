@@ -8,7 +8,6 @@ import { numpadToNumber } from "@/domain/numpad";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useTranslation } from "@/i18n/context";
 import { notifyFailure } from "@/lib/notify";
-import { posthog } from "@/lib/posthog";
 import { useHaptics } from "@/lib/use-haptics";
 import { Paywall } from "@/screens/paywall";
 import { ReceiptBand } from "@/screens/paywall/receipt-band";
@@ -65,7 +64,6 @@ export function OnboardingPro() {
         finish({ db, purchased: outcome !== "dismissed" || isPro });
     };
     useFocusEffect(() => {
-        posthog?.capture("paywall_viewed", { trigger: "onboarding" });
         markSeen(db);
     });
     return (

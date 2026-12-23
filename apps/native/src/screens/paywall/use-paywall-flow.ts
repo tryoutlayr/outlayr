@@ -30,20 +30,49 @@ import { markProTutorialDueCommand } from "@/state/short-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
 import { trackPaywallEvent } from "./analytics";
+import type { PaywallViewProperties } from "./analytics";
 import { cancelAskAvailable } from "./cancel-ask";
 import type { CancelAskState, CancelReason } from "./cancel-ask";
 import { purchaseNext, restoreNext, restoreOutcomeOf } from "./purchase-result";
-import { buyableTiers, entryModeOf, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
+import {
+    buyableTiers,
+    defaultSelection,
+    entryModeOf,
+    paywallModeOf,
+    pickPeriod,
+    pickTier,
+    saleStateOf,
+    tiersOf,
+} from "./sale-state";
+import { usePaywallViewed } from "./use-paywall-viewed";
 import { useProSetupStart } from "./use-pro-setup-start";
 
-function purchaseProperties(plan: Plan | null, trigger: typeof PaywallTrigger.Type) {
+interface Toggled {
+    readonly period: boolean;
+    readonly tier: boolean;
+}
+
+const UNTOGGLED: Toggled = { period: false, tier: false };
+
+function purchaseProperties(
+    plan: Plan | null,
+    trigger: typeof PaywallTrigger.Type,
+    view: PaywallViewProperties,
+    toggled: Toggled
+) {
     return {
+        country_code: view.country_code,
+        default_selected_period: view.default_selected_period,
+        default_selected_tier: view.default_selected_tier,
+        eligible_for_banking: view.eligible_for_banking,
         offering_id: plan?.offer.presentedOfferingContext?.offeringIdentifier ?? null,
         currency: plan?.offer.product.currencyCode ?? null,
         period: plan?.period ?? null,
+        period_toggled: toggled.period,
         price_local: plan?.offer.product.price ?? null,
         product_id: plan?.offer.product.identifier ?? null,
         tier: plan?.tier ?? null,
+        tier_toggled: toggled.tier,
         trial_days: plan?.trial?.days ?? null,
         trigger,
     };
@@ -66,23 +95,6 @@ const reportImpression = () => {
     return undefined;
 };
 
-// By tier and period, not list position: a guest made at checkout reloads the plans,
-// and a cancelled sheet keeps the pick.
-function pickTier(pick: SoldTier | null, buyable: readonly SoldTier[], leadsBanking: boolean): SoldTier | null {
-    if (pick !== null && buyable.includes(pick)) {
-        return pick;
-    }
-    const preferred = leadsBanking ? "pro_banking" : "pro";
-    return buyable.includes(preferred) ? preferred : (buyable[0] ?? null);
-}
-
-function pickPeriod(pick: Period | null, choices: readonly Plan[], preferred: Period): Period | null {
-    if (pick !== null && choices.some((choice) => choice.period === pick)) {
-        return pick;
-    }
-    return (choices.find((choice) => choice.period === preferred) ?? choices[0])?.period ?? null;
-}
-
 export const DEVICE_STORE = Platform.OS === "ios" ? "APP_STORE" : "PLAY_STORE";
 
 const subscriptionOf = (productId: string | null) => productId?.split(":")[0] ?? null;
@@ -94,6 +106,8 @@ export interface PaywallFlowOptions {
     /** Replaces closing the route, for a paywall shown as a step instead of a modal. */
     onLeave?: (outcome: LeaveOutcome) => void;
     trigger?: typeof PaywallTrigger.Type;
+    /** How many captures an auto-log paywall is holding back. */
+    waiting?: number;
 }
 
 /** Plans, purchase, restore and the entitlement states the paywall renders. */
@@ -139,17 +153,34 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     const [tierPick, setTierPick] = useState<SoldTier | null>(null);
     // Banks link only in the US and Canada, so there bank sync leads the sale. Onboarding keeps its own offer so
     // the onboarding-short-flow experiment is not changed underneath it.
-    const bankRegion = bankLinkRegion(useRegionCode()) && trigger !== "onboarding";
-    const tier = pickTier(tierPick, buyable, trigger === "banks" || bankRegion);
+    const region = useRegionCode();
+    const eligibleForBanking = bankLinkRegion(region);
+    const bankRegion = eligibleForBanking && trigger !== "onboarding";
+    const leadsBanking = trigger === "banks" || bankRegion;
+    const tier = pickTier(tierPick, buyable, leadsBanking);
     const choices = (tier === null || plans === null ? [] : plans[tier]).map((choice) =>
         mode === "buy" ? choice : { ...choice, trial: null }
     );
     const [periodPick, setPeriodPick] = useState<Period | null>(null);
     // A switch keeps the billing period the subscriber chose; a new buyer starts on yearly.
-    const period = pickPeriod(periodPick, choices, mode === "upgrade" ? (term.plan?.period ?? "annual") : "annual");
+    const preferredPeriod = mode === "upgrade" ? (term.plan?.period ?? "annual") : "annual";
+    const period = pickPeriod(periodPick, choices, preferredPeriod);
     const plan = choices.find((choice) => choice.period === period) ?? null;
     const [failure, setFailure] = useState<TranslationKey | null>(null);
-    const sale = useRef(purchaseProperties(null, trigger));
+    const defaults = defaultSelection({ leadsBanking, mode, plans, preferredPeriod });
+    const offeringId = offeringIdOf(plans);
+    const audience = { country_code: region?.toUpperCase() ?? null, eligible_for_banking: eligibleForBanking };
+    const viewProperties: PaywallViewProperties = {
+        ...audience,
+        default_selected_period: defaults.period,
+        default_selected_tier: defaults.tier,
+        mode,
+        offering_id: offeringId,
+        trial_days: defaults.trialDays,
+    };
+    usePaywallViewed(trigger, options.waiting, viewProperties);
+    const [toggled, setToggled] = useState(UNTOGGLED);
+    const sale = useRef(purchaseProperties(null, trigger, viewProperties, UNTOGGLED));
     const heldAtRestore = useRef(false);
     const [cancelAsk, setCancelAsk] = useState<CancelAskState | null>(null);
 
@@ -158,12 +189,35 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     };
 
     const selectTier = (next: SoldTier) => {
-        if (buyable.includes(next)) {
-            setTierPick(next);
+        if (!buyable.includes(next)) {
+            return;
         }
+        if (next !== tier) {
+            setToggled((current) => ({ ...current, tier: true }));
+            trackPaywallEvent("paywall_tier_toggled", {
+                ...audience,
+                from_tier: tier,
+                offering_id: offeringId,
+                period,
+                to_tier: next,
+                trigger,
+            });
+        }
+        setTierPick(next);
     };
 
     const select = (next: Period) => {
+        if (next !== period) {
+            setToggled((current) => ({ ...current, period: true }));
+            trackPaywallEvent("paywall_period_toggled", {
+                country_code: audience.country_code,
+                from_period: period,
+                offering_id: offeringId,
+                tier,
+                to_period: next,
+                trigger,
+            });
+        }
         setPeriodPick(next);
     };
 
@@ -267,7 +321,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
         setBusy("buy");
         setFailure(null);
         setCancelAsk(null);
-        sale.current = purchaseProperties(plan, trigger);
+        sale.current = purchaseProperties(plan, trigger, viewProperties, toggled);
         posthog?.capture("purchase_started", sale.current);
         const replaces = mode === "upgrade" ? subscriptionOf(term.productId) : null;
         buyPlan({
@@ -304,10 +358,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
     useWhen(saleState === "ready", () => {
         if (!impressionReported.current) {
             impressionReported.current = true;
-            trackPaywallEvent("paywall_offerings_ready", {
-                offering_id: offeringIdOf(plans),
-                trigger,
-            });
+            trackPaywallEvent("paywall_offerings_ready", { ...viewProperties, trigger });
             reportImpression();
         }
         return undefined;
@@ -331,7 +382,7 @@ export function usePaywallFlow(options: PaywallFlowOptions = {}) {
             posthog?.capture("paywall_dismissed", {
                 ...loadError,
                 mode,
-                offering_id: offeringIdOf(plans),
+                offering_id: offeringId,
                 sale_state: saleState,
                 trigger,
             });

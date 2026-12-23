@@ -1,6 +1,6 @@
-import type { HeldPlan, SoldTier } from "@outlayr/money/pro-catalog";
+import type { HeldPlan, Period, SoldTier } from "@outlayr/money/pro-catalog";
 
-import type { Plans } from "@/domain/pro-plans";
+import type { Plan, Plans } from "@/domain/pro-plans";
 
 // upgrade moves a Pro subscription without bank sync to Pro + Banking.
 export type PaywallMode = "buy" | "pro" | "upgrade";
@@ -49,6 +49,47 @@ export const buyableTiers = (mode: PaywallMode, plans: Plans | null): SoldTier[]
     tiersOf(mode, plans).filter(
         (tier) => (plans?.[tier].length ?? 0) > 0 && (mode !== "upgrade" || tier === "pro_banking")
     );
+
+// By tier and period, not list position: a guest made at checkout reloads the plans,
+// and a cancelled sheet keeps the pick.
+export function pickTier(pick: SoldTier | null, buyable: readonly SoldTier[], leadsBanking: boolean): SoldTier | null {
+    if (pick !== null && buyable.includes(pick)) {
+        return pick;
+    }
+    const preferred = leadsBanking ? "pro_banking" : "pro";
+    return buyable.includes(preferred) ? preferred : (buyable[0] ?? null);
+}
+
+export function pickPeriod(pick: Period | null, choices: readonly Plan[], preferred: Period): Period | null {
+    if (pick !== null && choices.some((choice) => choice.period === pick)) {
+        return pick;
+    }
+    return (choices.find((choice) => choice.period === preferred) ?? choices[0])?.period ?? null;
+}
+
+interface DefaultInput {
+    leadsBanking: boolean;
+    mode: PaywallMode;
+    plans: Plans | null;
+    preferredPeriod: Period;
+}
+
+/** What the paywall selects before any tap; while plans load, what it will select if they are all sold. */
+export function defaultSelection({ leadsBanking, mode, plans, preferredPeriod }: DefaultInput) {
+    if (mode === "pro") {
+        return { period: null, tier: null, trialDays: null };
+    }
+    if (plans === null) {
+        const tier: SoldTier = mode === "upgrade" || leadsBanking ? "pro_banking" : "pro";
+        return { period: preferredPeriod, tier, trialDays: null };
+    }
+    const tier = pickTier(null, buyableTiers(mode, plans), leadsBanking);
+    const choices = tier === null ? [] : plans[tier];
+    const period = pickPeriod(null, choices, preferredPeriod);
+    const plan = choices.find((choice) => choice.period === period);
+    // Only a new purchase carries a trial.
+    return { period, tier, trialDays: mode === "buy" ? (plan?.trial?.days ?? null) : null };
+}
 
 interface SaleInput {
     failed: boolean;

@@ -19,6 +19,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useSyncStatus } from "@/data/use-sync-status";
 import { bankLinkRegion, banksScreen } from "@/domain/linked-banks";
 import { useAiGate } from "@/hooks/use-ai-gate";
+import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
 import { useBankOverview } from "@/hooks/use-bank-overview";
 import { useMerchantMark } from "@/hooks/use-merchant-mark";
 import { useRegionCode } from "@/hooks/use-region-code";
@@ -106,6 +107,9 @@ export function OnboardingBank() {
     const [waiting, setWaiting] = useState(() => linkAfterSignIn);
     const adoption = useLedgerAdoption().status;
     const finishing = useRef(false);
+    // Coming back from sign-in continues a tap already counted, so it is not another offer.
+    const [offered] = useState(() => !linkAfterSignIn);
+    const trackBankClick = useBankConnectEntry("onboarding", offered);
     const finish = useAtomAction(
         finishFirstRunCommand,
         {
@@ -130,6 +134,9 @@ export function OnboardingBank() {
     const link = () => {
         if (finishing.current) {
             return;
+        }
+        if (offered) {
+            trackBankClick(false);
         }
         if (accountId === null) {
             setSignInOpen(true);

@@ -32,6 +32,7 @@ import { useSyncStatus } from "@/data/use-sync-status";
 import { formatSentenceDate, formatTime } from "@/domain/dates";
 import { accountTitle, BANK_LINK_ROUTE, banksScreen, byInstitution, repairTarget } from "@/domain/linked-banks";
 import type { BankGate, BankInstitution, LinkedBankAccount } from "@/domain/linked-banks";
+import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
 import { useBankOverview } from "@/hooks/use-bank-overview";
 import { useLongWait } from "@/hooks/use-long-wait";
 import { useCreateAccount, useOpenPaywall } from "@/hooks/use-pro-gate";
@@ -230,6 +231,8 @@ function BankGateView({ gate }: { gate: BankGate }) {
         },
     });
     const copy = GATE_COPY[gate];
+    // The other gates ask for sync or the Personal profile, not for a bank.
+    const trackBankClick = useBankConnectEntry("settings_banks", gate === "free");
 
     const act = () => {
         if (gate === "sync") {
@@ -238,6 +241,7 @@ function BankGateView({ gate }: { gate: BankGate }) {
             setSwitching(true);
             switchProfile({ accountId, from: db, profileId: undefined });
         } else {
+            trackBankClick(true);
             openPaywall("banks");
         }
     };

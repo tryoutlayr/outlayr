@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { NO_PLANS } from "@/domain/pro-plans";
 import type { Plan, Plans } from "@/domain/pro-plans";
 
-import { entryModeOf, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
+import { defaultSelection, entryModeOf, paywallModeOf, saleStateOf, tiersOf } from "./sale-state";
 
 // SAFETY: these tests only count plans per tier.
 const PLAN = {} as Plan;
@@ -73,5 +73,52 @@ describe("saleStateOf", () => {
 
         expect(saleStateOf({ failed: false, mode: "upgrade", noCloud: false, plans })).toBe("no_plans");
         expect(saleStateOf({ failed: false, mode: "buy", noCloud: false, plans })).toBe("ready");
+    });
+});
+
+describe("defaultSelection", () => {
+    // SAFETY: the selection reads only these fields.
+    const planOf = (period: Plan["period"], days: number | null) =>
+        ({ period, trial: days === null ? null : { days, option: null } }) as Plan;
+    const plans: Plans = {
+        pro: [planOf("annual", 7), planOf("monthly", null)],
+        pro_banking: [planOf("annual", 14), planOf("monthly", null)],
+    };
+    const buy = { leadsBanking: false, mode: "buy", plans, preferredPeriod: "annual" } as const;
+
+    it("starts a new buyer on yearly, and on Pro + Banking only where bank sync leads", () => {
+        expect(defaultSelection(buy)).toStrictEqual({ period: "annual", tier: "pro", trialDays: 7 });
+        expect(defaultSelection({ ...buy, leadsBanking: true })).toStrictEqual({
+            period: "annual",
+            tier: "pro_banking",
+            trialDays: 14,
+        });
+    });
+
+    it("reports what is really selected when the preferred plan is not sold", () => {
+        const proMonthly: Plans = { pro: [planOf("monthly", null)], pro_banking: [] };
+
+        expect(defaultSelection({ ...buy, leadsBanking: true, plans: proMonthly })).toStrictEqual({
+            period: "monthly",
+            tier: "pro",
+            trialDays: null,
+        });
+    });
+
+    it("promises no trial to a subscriber switching plans", () => {
+        expect(defaultSelection({ ...buy, mode: "upgrade" })).toStrictEqual({
+            period: "annual",
+            tier: "pro_banking",
+            trialDays: null,
+        });
+    });
+
+    it("names the coming selection while plans load, and nothing on the status page", () => {
+        expect(defaultSelection({ ...buy, leadsBanking: true, plans: null })).toStrictEqual({
+            period: "annual",
+            tier: "pro_banking",
+            trialDays: null,
+        });
+        expect(defaultSelection({ ...buy, mode: "pro" })).toStrictEqual({ period: null, tier: null, trialDays: null });
     });
 });

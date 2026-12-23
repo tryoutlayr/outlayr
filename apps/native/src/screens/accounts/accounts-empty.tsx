@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { EmptyState } from "@/components/empty-state";
 import { Text } from "@/components/text";
 import { BANK_LINK_ROUTE, bankLinkRegion } from "@/domain/linked-banks";
+import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
 import { useBankEntry } from "@/hooks/use-bank-overview";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useRegionCode } from "@/hooks/use-region-code";
@@ -19,7 +20,10 @@ export function AccountsEmpty({ mark }: { mark: ReactNode }) {
     const offersBank = bankLinkRegion(useRegionCode()) && banks.shown;
     const needsPlan = banks.access === "plan";
 
+    const trackBankClick = useBankConnectEntry("accounts_empty", offersBank);
+
     const linkBank = () => {
+        trackBankClick(needsPlan);
         if (needsPlan) {
             openPaywall("banks");
         } else {

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { eventUuid, planEventBody, planProperties, subscriptionCapture, trialOf } from "./proAnalytics";
+import {
+    eventUuid,
+    followsTrial,
+    planEventBody,
+    planProperties,
+    SUBSCRIPTION_WEBHOOK_TYPES,
+    subscriptionCapture,
+    trialOf,
+} from "./proAnalytics";
 import type { SubscriptionWebhook } from "./proAnalytics";
 
 describe("plan properties", () => {
@@ -36,13 +44,17 @@ const TRIAL_START = Date.UTC(2026, 11, 1);
 const webhook = (overrides: Partial<SubscriptionWebhook>): SubscriptionWebhook => ({
     app_user_id: "user",
     country_code: "US",
+    currency: "USD",
+    entitlement_ids: ["pro", "banking"],
     environment: "PRODUCTION",
     event_timestamp_ms: TRIAL_START,
     expiration_at_ms: TRIAL_START + 14 * DAY,
     id: "evt",
     original_transaction_id: "otx",
     period_type: "TRIAL",
+    presented_offering_id: "annual_trial_14d",
     price: 0,
+    price_in_purchased_currency: 0,
     product_id: "com.tryoutlayr.app.pro.annual.trial14d",
     purchased_at_ms: TRIAL_START,
     store: "APP_STORE",
@@ -55,9 +67,16 @@ describe("subscription events", () => {
         expect(subscriptionCapture(webhook({}), null)).toStrictEqual({
             event: "subscription_trial_started",
             properties: {
-                country: "US",
+                country_code: "US",
+                currency: "USD",
+                entitlement_ids: ["pro", "banking"],
+                is_trial_conversion: false,
+                offering_id: "annual_trial_14d",
                 period: "annual",
+                period_type: "trial",
+                price_local: 0,
                 price_usd: 0,
+                product_id: "com.tryoutlayr.app.pro.annual.trial14d",
                 sandbox: false,
                 store: "app_store",
                 tier: "pro_banking",
@@ -66,15 +85,79 @@ describe("subscription events", () => {
         });
     });
 
-    it("emits nothing for a paid first purchase or a paid cancellation, which are not trial events", () => {
-        expect(subscriptionCapture(webhook({ period_type: "NORMAL" }), null)).toBeNull();
-        expect(subscriptionCapture(webhook({ period_type: "NORMAL", type: "CANCELLATION" }), null)).toBeNull();
+    it.each([
+        ["INITIAL_PURCHASE", "subscription_purchased"],
+        ["RENEWAL", "subscription_renewed"],
+        ["CANCELLATION", "subscription_cancelled"],
+        ["UNCANCELLATION", "subscription_uncancelled"],
+        ["EXPIRATION", "subscription_expired"],
+        ["BILLING_ISSUE", "subscription_billing_issue"],
+        ["PRODUCT_CHANGE", "subscription_product_changed"],
+    ])("reports a paid %s as %s, never as a trial event", (type, event) => {
+        expect(SUBSCRIPTION_WEBHOOK_TYPES.has(type)).toBeTruthy();
+        expect(subscriptionCapture(webhook({ period_type: "NORMAL", type }), null)).toMatchObject({
+            event,
+            properties: { period_type: "normal", trial_days: 0 },
+        });
+    });
+
+    it("skips webhooks that are not a step in a subscription", () => {
+        expect(subscriptionCapture(webhook({ type: "TRANSFER" }), null)).toBeNull();
+        expect(SUBSCRIPTION_WEBHOOK_TYPES.has("TRANSFER")).toBeFalsy();
+    });
+
+    it("pairs the currency with the amount charged in it, not with RevenueCat's USD price", () => {
+        const paid = webhook({
+            currency: "CAD",
+            period_type: "NORMAL",
+            price: 27.725,
+            price_in_purchased_currency: 38.99,
+            type: "RENEWAL",
+        });
+
+        expect(subscriptionCapture(paid, null)?.properties).toMatchObject({
+            currency: "CAD",
+            price_local: 38.99,
+            price_usd: 27.73,
+        });
+    });
+
+    it("names why a subscription ended and what a change moves to", () => {
+        const ended = webhook({ expiration_reason: "UNSUBSCRIBE", period_type: "NORMAL", type: "EXPIRATION" });
+        const changed = webhook({
+            new_product_id: "com.tryoutlayr.app.pro.annual",
+            product_id: "outlayr_pro_v2:monthly",
+            period_type: "NORMAL",
+            type: "PRODUCT_CHANGE",
+        });
+
+        expect(subscriptionCapture(ended, null)?.properties.expiration_reason).toBe("UNSUBSCRIBE");
+        expect(subscriptionCapture(changed, null)?.properties).toMatchObject({
+            new_period: "annual",
+            new_product_id: "com.tryoutlayr.app.pro.annual",
+            new_tier: "pro_banking",
+            period: "monthly",
+            tier: "pro",
+        });
+    });
+
+    it.each([
+        { type: "BILLING_ISSUE" },
+        { cancel_reason: "BILLING_ERROR", type: "CANCELLATION" },
+        { expiration_reason: "BILLING_ERROR", type: "EXPIRATION" },
+    ])("keeps a 7-day trial at 7 days when the grace period moves its expiry: $type", (overrides) => {
+        const started = webhook({ expiration_at_ms: TRIAL_START + 7 * DAY });
+        const failed = webhook({ ...overrides, expiration_at_ms: TRIAL_START + 13.8 * DAY });
+
+        expect(followsTrial(failed)).toBeTruthy();
+        expect(subscriptionCapture(failed, trialOf(failed, [started]))?.properties.trial_days).toBe(7);
+        expect(subscriptionCapture(failed, null)?.properties.trial_days).toBeNull();
     });
 
     it("measures a trial cancellation from the trial's start, not the expiry", () => {
         const cancelled = subscriptionCapture(
             webhook({
-                cancel_reason: "BILLING_ERROR",
+                cancel_reason: "UNSUBSCRIBE",
                 event_timestamp_ms: TRIAL_START + 30 * HOUR + 18 * 60_000,
                 type: "CANCELLATION",
             }),
@@ -84,7 +167,7 @@ describe("subscription events", () => {
         expect(cancelled?.event).toBe("subscription_trial_cancelled");
         expect(cancelled?.properties.hours_since_trial_start).toBe(30.3);
         expect(cancelled?.properties.trial_days).toBe(14);
-        expect(cancelled?.properties.cancel_reason).toBe("BILLING_ERROR");
+        expect(cancelled?.properties.cancel_reason).toBe("UNSUBSCRIBE");
     });
 
     it("splits a renewal into a conversion and a plain renewal, with the trial length on the conversion", () => {
@@ -103,7 +186,7 @@ describe("subscription events", () => {
 
         expect(converted).toMatchObject({
             event: "subscription_trial_converted",
-            properties: { price_usd: 34.99, trial_days: 14 },
+            properties: { is_trial_conversion: true, price_usd: 34.99, trial_days: 14 },
         });
         expect(renewed).toMatchObject({ event: "subscription_renewed", properties: { trial_days: 0 } });
     });

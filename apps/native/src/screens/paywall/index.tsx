@@ -189,13 +189,15 @@ export function Paywall({
     onLeave,
     personal,
     trigger,
+    waiting,
 }: {
     band?: ReactNode;
     onLeave?: (outcome: LeaveOutcome) => void;
     personal?: PaywallPersonal;
     trigger?: typeof PaywallTrigger.Type;
+    waiting?: number;
 }) {
-    const flow = usePaywallFlow({ onLeave, trigger });
+    const flow = usePaywallFlow({ onLeave, trigger, waiting });
     return <PaywallView band={band} flow={flow} personal={personal} />;
 }
 

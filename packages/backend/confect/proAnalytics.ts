@@ -101,18 +101,28 @@ export const SubscriptionEventName = Schema.Literals([
     "subscription_trial_started",
     "subscription_trial_cancelled",
     "subscription_trial_converted",
+    "subscription_purchased",
     "subscription_renewed",
+    "subscription_cancelled",
+    "subscription_uncancelled",
     "subscription_expired",
+    "subscription_billing_issue",
+    "subscription_product_changed",
 ]);
 export type SubscriptionEventName = typeof SubscriptionEventName.Type;
 
-// Webhook types that can map to a subscription event; the route schedules a report for these only.
-export const SUBSCRIPTION_WEBHOOK_TYPES: ReadonlySet<string> = new Set([
-    "INITIAL_PURCHASE",
-    "CANCELLATION",
-    "RENEWAL",
-    "EXPIRATION",
+const EVENT_BY_TYPE = new Map<string, SubscriptionEventName>([
+    ["INITIAL_PURCHASE", "subscription_purchased"],
+    ["RENEWAL", "subscription_renewed"],
+    ["CANCELLATION", "subscription_cancelled"],
+    ["UNCANCELLATION", "subscription_uncancelled"],
+    ["EXPIRATION", "subscription_expired"],
+    ["BILLING_ISSUE", "subscription_billing_issue"],
+    ["PRODUCT_CHANGE", "subscription_product_changed"],
 ]);
+
+// Webhook types that map to a subscription event; the route schedules a report for these only.
+export const SUBSCRIPTION_WEBHOOK_TYPES: ReadonlySet<string> = new Set(EVENT_BY_TYPE.keys());
 
 const OptionalNumber = Schema.optional(Schema.NullOr(Schema.Number));
 const OptionalString = Schema.optional(Schema.NullOr(Schema.String));
@@ -122,14 +132,21 @@ export const SubscriptionWebhook = Schema.Struct({
     app_user_id: Schema.String,
     cancel_reason: OptionalString,
     country_code: OptionalString,
+    currency: OptionalString,
+    entitlement_ids: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
     environment: OptionalString,
     event_timestamp_ms: Schema.Number,
     expiration_at_ms: OptionalNumber,
+    expiration_reason: OptionalString,
     id: Schema.String,
     is_trial_conversion: Schema.optional(Schema.NullOr(Schema.Boolean)),
+    new_price_id: OptionalString,
+    new_product_id: OptionalString,
     original_transaction_id: OptionalString,
     period_type: OptionalString,
+    presented_offering_id: OptionalString,
     price: OptionalNumber,
+    price_in_purchased_currency: OptionalNumber,
     product_id: OptionalString,
     purchased_at_ms: OptionalNumber,
     store: OptionalString,
@@ -138,11 +155,22 @@ export const SubscriptionWebhook = Schema.Struct({
 export type SubscriptionWebhook = typeof SubscriptionWebhook.Type;
 
 export const SubscriptionProperties = Schema.Struct({
-    cancel_reason: Schema.optional(Schema.NullOr(Schema.String)),
-    country: Schema.NullOr(Schema.String),
-    hours_since_trial_start: Schema.optional(Schema.NullOr(Schema.Number)),
+    cancel_reason: OptionalString,
+    country_code: Schema.NullOr(Schema.String),
+    currency: Schema.NullOr(Schema.String),
+    entitlement_ids: Schema.Array(Schema.String),
+    expiration_reason: OptionalString,
+    hours_since_trial_start: OptionalNumber,
+    is_trial_conversion: Schema.Boolean,
+    new_period: Schema.optional(Schema.NullOr(Period)),
+    new_product_id: OptionalString,
+    new_tier: Schema.optional(Schema.NullOr(Tier)),
+    offering_id: Schema.NullOr(Schema.String),
     period: Schema.NullOr(Period),
+    period_type: Schema.NullOr(Schema.String),
+    price_local: Schema.NullOr(Schema.Number),
     price_usd: Schema.NullOr(Schema.Number),
+    product_id: Schema.NullOr(Schema.String),
     sandbox: Schema.Boolean,
     store: ProSource,
     tier: Schema.NullOr(Tier),
@@ -165,38 +193,74 @@ const isTrial = (webhook: Pick<SubscriptionWebhook, "period_type">) => webhook.p
 const hundredths = (value: number) => Math.round(value * 100) / 100;
 
 function subscriptionEventName(webhook: SubscriptionWebhook): SubscriptionEventName | null {
-    switch (webhook.type) {
-        case "INITIAL_PURCHASE": {
-            return isTrial(webhook) ? "subscription_trial_started" : null;
-        }
-        case "CANCELLATION": {
-            return isTrial(webhook) ? "subscription_trial_cancelled" : null;
-        }
-        case "RENEWAL": {
-            return webhook.is_trial_conversion === true ? "subscription_trial_converted" : "subscription_renewed";
-        }
-        case "EXPIRATION": {
-            return "subscription_expired";
-        }
-        default: {
-            return null;
-        }
+    if (webhook.type === "INITIAL_PURCHASE" && isTrial(webhook)) {
+        return "subscription_trial_started";
     }
+    if (webhook.type === "CANCELLATION" && isTrial(webhook)) {
+        return "subscription_trial_cancelled";
+    }
+    if (webhook.type === "RENEWAL" && webhook.is_trial_conversion === true) {
+        return "subscription_trial_converted";
+    }
+    return EVENT_BY_TYPE.get(webhook.type) ?? null;
 }
+
+/** Whether the event's trial length has to come from the trial's own purchase. */
+export const followsTrial = (webhook: SubscriptionWebhook) =>
+    webhook.is_trial_conversion === true || (isTrial(webhook) && webhook.type !== "INITIAL_PURCHASE");
 
 function trialDays({ expiration_at_ms: end, purchased_at_ms: start }: TrialPeriod) {
     return end == null || start == null ? null : Math.round((end - start) / DAY_MS);
 }
 
-// A conversion's RENEWAL covers the first paid period, so its trial length comes from the trial's own purchase.
+const chargeFailed = (webhook: SubscriptionWebhook) =>
+    webhook.type === "BILLING_ISSUE" ||
+    webhook.cancel_reason === "BILLING_ERROR" ||
+    webhook.expiration_reason === "BILLING_ERROR";
+
 function trialDaysOf(webhook: SubscriptionWebhook, trial: TrialPeriod | null) {
-    if (isTrial(webhook)) {
-        return trialDays(webhook);
+    if (!isTrial(webhook) && webhook.is_trial_conversion !== true) {
+        return 0;
     }
-    if (webhook.is_trial_conversion === true) {
-        return trial === null ? null : trialDays(trial);
+    if (trial !== null) {
+        return trialDays(trial);
     }
-    return 0;
+    // A conversion's dates cover the first paid period, and a failed charge pushes the trial's expiry out by the
+    // store's grace period, so a 7-day trial would read as 14.
+    return webhook.is_trial_conversion === true || chargeFailed(webhook) ? null : trialDays(webhook);
+}
+
+// Each reason exists on one webhook type only, so the other events leave the key out.
+function detailsOf(webhook: SubscriptionWebhook): Partial<SubscriptionProperties> {
+    switch (webhook.type) {
+        case "CANCELLATION": {
+            // RevenueCat also cancels when a charge fails (BILLING_ERROR) or is refunded (CUSTOMER_SUPPORT), so the
+            // reason separates a customer's own cancellation from those.
+            const reason = { cancel_reason: webhook.cancel_reason ?? null };
+            if (!isTrial(webhook)) {
+                return reason;
+            }
+            // During a trial, purchased_at_ms is the moment the trial began.
+            const start = webhook.purchased_at_ms;
+            const hours = start == null ? null : hundredths((webhook.event_timestamp_ms - start) / HOUR_MS);
+            return { ...reason, hours_since_trial_start: hours };
+        }
+        case "EXPIRATION": {
+            return { expiration_reason: webhook.expiration_reason ?? null };
+        }
+        case "PRODUCT_CHANGE": {
+            // The event's own product, tier and period are the plan being left.
+            const next = planOfProduct(webhook.new_product_id ?? null);
+            return {
+                new_period: next?.period ?? null,
+                new_product_id: webhook.new_product_id ?? null,
+                new_tier: next?.tier ?? null,
+            };
+        }
+        default: {
+            return {};
+        }
+    }
 }
 
 export function subscriptionCapture(
@@ -208,32 +272,32 @@ export function subscriptionCapture(
         return null;
     }
     const plan = planOfProduct(webhook.product_id ?? null);
-    const properties: SubscriptionProperties = {
-        country: webhook.country_code ?? null,
-        period: plan?.period ?? null,
-        price_usd: webhook.price == null ? null : hundredths(webhook.price),
-        sandbox: webhook.environment === "SANDBOX",
-        store: webhook.store == null ? "unknown" : (SOURCE_BY_STORE.get(webhook.store) ?? "unknown"),
-        tier: plan?.tier ?? null,
-        trial_days: trialDaysOf(webhook, trial),
-    };
-    if (event !== "subscription_trial_cancelled") {
-        return { event, properties };
-    }
-    // During a trial, purchased_at_ms is the moment the trial began.
-    const start = webhook.purchased_at_ms;
-    const hours = start == null ? null : hundredths((webhook.event_timestamp_ms - start) / HOUR_MS);
-    // RevenueCat also cancels a trial whose first charge failed (BILLING_ERROR) or was refunded, so the reason
-    // separates a customer's own cancellation from those.
     return {
         event,
-        properties: { ...properties, cancel_reason: webhook.cancel_reason ?? null, hours_since_trial_start: hours },
+        properties: {
+            country_code: webhook.country_code ?? null,
+            currency: webhook.currency ?? null,
+            entitlement_ids: webhook.entitlement_ids ?? [],
+            is_trial_conversion: webhook.is_trial_conversion === true,
+            offering_id: webhook.presented_offering_id ?? null,
+            period: plan?.period ?? null,
+            period_type: webhook.period_type?.toLowerCase() ?? null,
+            // RevenueCat's own `price` is always USD; `currency` belongs to the purchased amount.
+            price_local: webhook.price_in_purchased_currency ?? null,
+            price_usd: webhook.price == null ? null : hundredths(webhook.price),
+            product_id: webhook.product_id ?? null,
+            sandbox: webhook.environment === "SANDBOX",
+            store: webhook.store == null ? "unknown" : (SOURCE_BY_STORE.get(webhook.store) ?? "unknown"),
+            tier: plan?.tier ?? null,
+            trial_days: trialDaysOf(webhook, trial),
+            ...detailsOf(webhook),
+        },
     };
 }
 
 const decodeWebhook = Schema.decodeUnknownOption(SubscriptionWebhook);
 
-/** The trial a conversion ends: the trial INITIAL_PURCHASE of the same original transaction. */
+/** The trial a later event belongs to: the trial INITIAL_PURCHASE of the same original transaction. */
 export function trialOf(
     webhook: Pick<SubscriptionWebhook, "original_transaction_id">,
     payloads: readonly unknown[]

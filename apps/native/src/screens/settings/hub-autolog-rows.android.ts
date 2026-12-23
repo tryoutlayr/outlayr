@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 
 import { onOffLabel } from "@/data/settings-core";
+import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
 import { useBankEntry } from "@/hooks/use-bank-overview";
 import { useTranslation } from "@/i18n/context";
 import { usePurchaseListener } from "@/lib/use-purchase-listener";
@@ -12,6 +13,9 @@ export const useHubAutologRows: typeof useIosHubAutologRows = () => {
     const t = useTranslation();
     const [listener] = usePurchaseListener();
     const banks = useBankEntry();
+    // With a bank linked, the row manages banks instead of offering the first one.
+    const offersBank = banks.shown && banks.accounts === 0;
+    const trackBankClick = useBankConnectEntry("settings_integrations", offersBank);
     const walletOn = listener.enabled && listener.allowed.size > 0;
     const rows: HubAutologRow[] = [
         {
@@ -32,7 +36,12 @@ export const useHubAutologRows: typeof useIosHubAutologRows = () => {
             on: banks.accounts > 0,
             props: {
                 icon: "Landmark",
-                onPress: () => router.push("/settings/integrations/banks"),
+                onPress: () => {
+                    if (offersBank) {
+                        trackBankClick(false);
+                    }
+                    router.push("/settings/integrations/banks");
+                },
                 title: t("nav.settings.banks"),
                 value: banks.accounts > 0 ? String(banks.accounts) : undefined,
                 valueTone: banks.accounts > 0 ? "positive" : undefined,

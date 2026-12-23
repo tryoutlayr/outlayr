@@ -33,7 +33,7 @@ import { capturePostHogEvent } from "./lib/posthog";
 import { refreshContact } from "./lib/productNews";
 import { sha256Hex } from "./lib/sha256Hex";
 import { liveUser, refuseWhileDeleting } from "./lib/syncGuards";
-import { eventUuid, planEventBody, planProperties, subscriptionCapture, trialOf } from "./proAnalytics";
+import { eventUuid, followsTrial, planEventBody, planProperties, subscriptionCapture, trialOf } from "./proAnalytics";
 import type { SubscriptionWebhook } from "./proAnalytics";
 import { forgetRevokedGrant } from "./referrals";
 import { grantedPro, isPro, listsEntitlement, revenuecat, storeSubscriber, syncLimiter } from "./revenuecat";
@@ -200,7 +200,7 @@ const subscriptionReport = FunctionImpl.make(
             if (!(yield* sharesAnalytics(appUserId))) {
                 return null;
             }
-            if (webhook.is_trial_conversion !== true) {
+            if (!followsTrial(webhook)) {
                 return subscriptionCapture(webhook, null);
             }
             const ctx = yield* QueryCtx;
@@ -221,11 +221,11 @@ const subscriptionReport = FunctionImpl.make(
     )
 );
 
-// RevenueCat names a web purchase by its Stripe price id, so only the price's lookup key says what it is. A
+// RevenueCat can name a web purchase by its Stripe price id, so only the price's lookup key says what it is. A
 // failed lookup still reports the event, without its plan.
-const stripePlan = (webhook: SubscriptionWebhook) =>
-    webhook.store === "STRIPE" && webhook.product_id != null && planOfProduct(webhook.product_id) === null
-        ? catalogPrice(webhook.product_id).pipe(
+const stripePlan = ({ store }: SubscriptionWebhook, id: string | null | undefined) =>
+    store === "STRIPE" && id != null && planOfProduct(id) === null
+        ? catalogPrice(id).pipe(
               Effect.map(({ plan }) => plan),
               Effect.provide(outboundHttp),
               Effect.catchCause((cause) =>
@@ -245,7 +245,9 @@ const reportSubscriptionEvent = FunctionImpl.make(
         if (report === null) {
             return false;
         }
-        const plan = (yield* stripePlan(webhook)) ?? report.properties;
+        const plan = (yield* stripePlan(webhook, webhook.product_id)) ?? report.properties;
+        // Stripe names the plan a change moves to only by price.
+        const next = yield* stripePlan(webhook, webhook.new_price_id);
         return yield* captureForUser(webhook.app_user_id, report.event, {
             distinct_id: webhook.app_user_id,
             event: report.event,
@@ -253,6 +255,7 @@ const reportSubscriptionEvent = FunctionImpl.make(
                 ...report.properties,
                 period: plan.period,
                 tier: plan.tier,
+                ...(next && { new_period: next.period, new_tier: next.tier }),
                 $insert_id: webhook.id,
             },
             timestamp: DateTime.formatIso(DateTime.makeUnsafe(webhook.event_timestamp_ms)),
