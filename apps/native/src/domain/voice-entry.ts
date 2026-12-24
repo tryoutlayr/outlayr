@@ -112,7 +112,7 @@ export function spokenDateToLocal(date: string, now: Date, zone: LedgerZone = DE
     return Number.isNaN(local.getTime()) ? now : local;
 }
 
-const RECURRING_TYPE_OF = {
+export const RECURRING_TYPE_OF = {
     day: RECURRING_TYPE.daily,
     month: RECURRING_TYPE.monthly,
     week: RECURRING_TYPE.weekly,
@@ -430,7 +430,16 @@ export function shouldPreview(text: string, probability: number | undefined, pre
     );
 }
 
-const STEPS: ReadonlySet<PlanStep["do"]> = new Set(["add", "delete", "edit"]);
+const STEPS: ReadonlySet<PlanStep["do"]> = new Set([
+    "add",
+    "budget",
+    "debt",
+    "delete",
+    "edit",
+    "goal",
+    "payday",
+    "payment",
+]);
 
 export function turnResult(turn: ThreadTurn | undefined) {
     if (!turn || turn.provisional) {

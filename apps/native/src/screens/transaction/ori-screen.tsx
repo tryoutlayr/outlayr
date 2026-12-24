@@ -2,6 +2,7 @@ import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { serializeReceipt } from "@outlayr/money/receipt";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RecurringType } from "@outlayr/money/recurrence";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import { useNavigation, useRouter } from "expo-router";
 import type { Href } from "expo-router";
@@ -63,8 +64,8 @@ import { handOff } from "@/screens/installments/use-screenshot-import";
 import { openAppSettings, voidFlowCommand } from "@/state/entry-commands";
 import { entryHref } from "@/state/entry-params";
 import { logged } from "@/state/entry-save";
-import { undoLedgerChange } from "@/state/ledger-change";
-import { saveOriPlan } from "@/state/ori-plan";
+import { OriGoalUnvalued } from "@/state/ori-money";
+import { saveOriPlan, undoOriPlan } from "@/state/ori-plan";
 import { undoSavedEntry } from "@/state/saved-entry-undo";
 import { useAtomCommand } from "@/state/use-atom-command";
 
@@ -374,7 +375,7 @@ export function OriVoiceScreen() {
                     finishSaving({
                         asksRating: writes.some(addsEntry),
                         title: t(deletes ? "voice.plan.deleted" : "voice.plan.saved", { count }),
-                        undo: undoLedgerChange(db, changes),
+                        undo: undoOriPlan(db, changes),
                     });
                     return null;
                 }),
@@ -385,7 +386,13 @@ export function OriVoiceScreen() {
                             if (phase.kind === "planned") {
                                 replacePlan(readPlan(phase));
                             }
-                            Alert.alert(t("voice.plan.failed.title"), t("voice.plan.failed.body"));
+                            const error = Cause.squash(cause);
+                            Alert.alert(
+                                t("voice.plan.failed.title"),
+                                error instanceof OriGoalUnvalued
+                                    ? t("goals.unvalued.body", { account: error.account })
+                                    : t("voice.plan.failed.body")
+                            );
                             return null;
                         })
                     )
