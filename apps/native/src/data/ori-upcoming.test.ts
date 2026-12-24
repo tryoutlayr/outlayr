@@ -1,8 +1,12 @@
 import type { VoiceQuestion } from "@outlayr/backend/confect/lib/voiceQuestion";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { partsByEntry } from "@outlayr/money/split";
+import type { PartsByEntry } from "@outlayr/money/split";
 import { buildRateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
+
+import type { CategoryMeta } from "@/domain/insights";
 
 import type { DuePayment } from "./due-payments";
 import { buildUpcomingAnswer } from "./ori-upcoming";
@@ -76,16 +80,21 @@ const NOW = at(2026, 8, 3, 12);
 function ask(
     overrides: Partial<VoiceQuestion>,
     transactions: readonly TransactionWithCategory[],
-    dues: readonly DuePayment[] = []
+    dues: readonly DuePayment[] = [],
+    {
+        categoriesById = new Map(),
+        parts = new Map(),
+    }: { categoriesById?: ReadonlyMap<string, CategoryMeta>; parts?: PartsByEntry } = {}
 ) {
     return buildUpcomingAnswer({
         accountOf: new Map(),
         accounts: [],
         calendar: { firstDayOfMonth: 1, firstWeekday: 1, zone: DEVICE_ZONE },
-        categoriesById: new Map(),
+        categoriesById,
         dues,
         language: "en",
         now: NOW,
+        parts,
         question: {
             accountName: null,
             categoryName: null,
@@ -124,7 +133,7 @@ describe("buildUpcomingAnswer", () => {
         });
 
         expect(answer.count).toBe(6);
-        expect(answer.total).toBe(780);
+        expect(answer.totals).toStrictEqual([{ amount: 780, currency: "USD" }]);
         expect(totals.map(({ amount }) => amount)).toStrictEqual([-780]);
     });
 
@@ -132,7 +141,54 @@ describe("buildUpcomingAnswer", () => {
         const answer = ask({ matching: "rent" }, [gym, rent]);
 
         expect(answer.rows.map(({ name }) => name)).toStrictEqual(["Rent"]);
-        expect(answer.total).toBe(700);
+        expect(answer.totals).toStrictEqual([{ amount: 700, currency: "USD" }]);
+    });
+
+    it("never adds an installment in another currency to the ledger's total", () => {
+        const euros = { ...cuotaDue("shoes", at(2026, 8, 12), "purchase", 500), currency: "EUR" };
+        const { rows, totals } = ask({}, [rent], [euros]);
+
+        expect(totals).toStrictEqual([
+            { amount: 700, currency: "USD" },
+            { amount: 500, currency: "EUR" },
+        ]);
+        expect(rows.map(({ amount, currency }) => [amount, currency])).toStrictEqual([
+            [500, "EUR"],
+            [700, "USD"],
+        ]);
+    });
+
+    it("counts only the part of a split payment that is in the category asked about", () => {
+        const food: CategoryMeta = {
+            color: null,
+            emoji: null,
+            icon: null,
+            id: "food",
+            income: false,
+            name: "Food",
+            parentId: null,
+        };
+        const health: CategoryMeta = { ...food, id: "health", name: "Health" };
+        const box = transaction({
+            amount: 100,
+            amountUsd: 100,
+            categoryId: "health",
+            date: at(2026, 8, 20),
+            id: "box",
+        });
+        const answer = ask({ categoryName: "Food" }, [box], [], {
+            categoriesById: new Map([
+                ["food", food],
+                ["health", health],
+            ]),
+            parts: partsByEntry([
+                { amount: 40, categoryId: "food", transactionId: "box" },
+                { amount: 60, categoryId: "health", transactionId: "box" },
+            ]),
+        });
+
+        expect(answer.count).toBe(1);
+        expect(answer.totals).toStrictEqual([{ amount: 40, currency: "USD" }]);
     });
 
     it("leaves a late installment out of a month that has not started", () => {

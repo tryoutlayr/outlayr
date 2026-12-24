@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModalClose } from "@/components/modal-close";
 import type { OriState } from "@/components/voice/ori-voice";
-import { formatAmount } from "@/domain/money";
+import { useSetting } from "@/contexts/display-settings-context";
+import { formatAmount, maskedAmount } from "@/domain/money";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import type { SuggestedVoiceFields } from "@/domain/voice-review";
 import type { VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
@@ -338,11 +339,13 @@ function Body({ children }: { children: ReactNode }) {
 function UnsavedRow({ draft, onPress }: { draft: ResolvedVoiceDraft | null; onPress: (() => void) | null }) {
     const t = useTranslation();
     const { language } = useLanguage();
+    const hidden = useSetting("hideAmounts");
     if (draft === null || onPress === null) {
         return null;
     }
     const name = draft.kind === "entry" ? draft.merchant.trim() : "";
-    const value = [name, formatAmount(draft.amount, draft.currency, true, language)].filter(Boolean).join(" ");
+    const amount = hidden ? maskedAmount(draft.currency) : formatAmount(draft.amount, draft.currency, true, language);
+    const value = [name, amount].filter(Boolean).join(" ");
     return (
         <Animated.View className="border-border mx-6 border-t" entering={QUICK_IN}>
             <OriFieldRow label={t("voice.answer.unsaved")} onPress={onPress} value={value} />

@@ -6,7 +6,7 @@ import type { Database } from "@/db/client";
 import { categories, transactions } from "@/db/schema";
 import { leftPerDay } from "@/domain/budget-math";
 import type { CategoryMeta } from "@/domain/insights";
-import { buildMeasureAnswer, findAccount, findCategory, resolveOriWindow } from "@/domain/ori-answer";
+import { buildMeasureAnswer, foldOriText, named, namedCategories, resolveOriWindow } from "@/domain/ori-answer";
 import type { OriMeasureAnswer, OriMeasureSubject } from "@/domain/ori-answer";
 import { useLanguage } from "@/i18n/context";
 
@@ -99,7 +99,10 @@ export function useUpcomingAnswer(db: Database, question: VoiceQuestion, nowMs: 
     const accounts = useOpenAccounts(db);
     const { pendingId } = useDeferredDelete("row");
     const scheduled = useUpcomingTransactions(db, nowMs, false);
-    const dues = usePaymentDues(db, nowMs);
+    const now = new Date(nowMs);
+    const until = question.period === null ? null : resolveOriWindow(question.period, now, calendar, language).end;
+    const dues = usePaymentDues(db, nowMs, { until });
+    const parts = useParts(db, categoriesById);
     const placed = useLiveQuery(
         transactions,
         () =>
@@ -122,7 +125,8 @@ export function useUpcomingAnswer(db: Database, question: VoiceQuestion, nowMs: 
         categoriesById,
         dues,
         language,
-        now: new Date(nowMs),
+        now,
+        parts,
         question,
         transactions: scheduled.rows.filter((row) => !goesWithPendingDelete(row, pendingId)),
         valuation,
@@ -139,10 +143,12 @@ export interface OriBalance {
 export type OriBalanceAnswer =
     | { account: OriBalance; kind: "account" }
     | { accounts: readonly OriBalance[]; currency: string; kind: "all"; total: number }
+    | { accounts: readonly OriBalance[]; kind: "sharedName"; name: string }
     | { kind: "unknown"; name: string };
 
 export function useBalanceAnswer(db: Database, accountName: string | null, nowMs: number): OriBalanceAnswer {
-    const accounts = useOpenAccounts(db);
+    const { pendingId } = useDeferredDelete("account");
+    const accounts = useOpenAccounts(db).filter(({ id }) => id !== pendingId);
     const { displayCurrency } = useValuation(db);
     const { cells, overview, rates } = useOverviewOf(db, accounts, displayCurrency, nowMs);
     // Each account in its own currency, the way its own screen states it.
@@ -159,8 +165,14 @@ export function useBalanceAnswer(db: Database, accountName: string | null, nowMs
     if (accountName === null) {
         return { accounts: balances, currency: displayCurrency, kind: "all", total: overview?.total ?? 0 };
     }
-    const account = findAccount(accountName, balances);
-    return account === null ? { kind: "unknown", name: accountName } : { account, kind: "account" };
+    const matches = named(accountName, balances);
+    const [account] = matches;
+    if (account === undefined) {
+        return { kind: "unknown", name: accountName };
+    }
+    return matches.length > 1
+        ? { accounts: matches, kind: "sharedName", name: account.name }
+        : { account, kind: "account" };
 }
 
 export interface OriBudget {
@@ -177,12 +189,12 @@ export interface OriBudget {
 
 export interface OriBudgetAnswer {
     budgets: readonly OriBudget[];
-    /** The category asked about, when nothing limits it. */
-    categoryName: string | null;
     currency: string;
+    /** What was asked about, null for budgets in general. */
+    scopeName: string | null;
 }
 
-export function useBudgetAnswer(db: Database, categoryName: string | null, nowMs: number): OriBudgetAnswer {
+export function useBudgetAnswer(db: Database, question: VoiceQuestion, nowMs: number): OriBudgetAnswer {
     const { displayCurrency: currency } = useValuation(db);
     const contributions = useExpenseContributions(db, nowMs);
     const { pendingId } = useDeferredDelete("budget");
@@ -200,14 +212,24 @@ export function useBudgetAnswer(db: Database, categoryName: string | null, nowMs
         perDay: leftPerDay(budget.leftover, budget.window, now),
         spent: budget.spent,
     });
-    if (categoryName !== null) {
-        const category = findCategory(categoryName, categoriesById, "spent");
+    const { accountName, categoryName, matching } = question;
+    if (accountName !== null) {
+        // A limit covers a category wherever it is paid from, never one account.
+        return { budgets: [], currency, scopeName: accountName };
+    }
+    const scopeName = categoryName ?? matching;
+    if (scopeName !== null) {
+        const asked = namedCategories(scopeName, categoriesById, "spent");
+        const limits = (id: string | null) => id !== null && perCategory.find((budget) => budget.categoryId === id);
         // A subcategory with no limit of its own spends from its parent's.
+        const own = [...asked.map(({ id }) => id), ...asked.map(({ parentId }) => parentId)].map(limits).find(Boolean);
+        const wanted = foldOriText(scopeName);
         const budget =
-            perCategory.find(({ categoryId }) => category !== null && categoryId === category.id) ??
-            perCategory.find(({ categoryId }) => categoryId !== null && categoryId === category?.parentId);
-        return { budgets: budget === undefined ? [] : [view(budget)], categoryName, currency };
+            own ||
+            perCategory.find(({ name }) => foldOriText(name) === wanted) ||
+            (main !== null && main.id !== pendingId && foldOriText(main.customName ?? "") === wanted ? main : null);
+        return { budgets: budget ? [view(budget)] : [], currency, scopeName };
     }
     const shown = main === null || main.id === pendingId ? perCategory : [main];
-    return { budgets: shown.map(view), categoryName: null, currency };
+    return { budgets: shown.map(view), currency, scopeName: null };
 }

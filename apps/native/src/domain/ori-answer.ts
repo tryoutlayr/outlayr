@@ -13,6 +13,7 @@ import type { Language } from "@/i18n/languages";
 import { formatRelativeDay, formatTargetDate } from "./dates";
 import { categoryBreakdownWithin, windowEnd, windowLabel, windowStart } from "./insights";
 import type { CategoryMeta, InsightsCalendar, InsightsContribution } from "./insights";
+import { nameKey } from "./voice-entry";
 
 export type OriMeasureSubject = "spent" | "income" | "net";
 
@@ -116,7 +117,7 @@ interface OriContribution extends InsightsContribution {
     note: string;
 }
 export interface OriFilters {
-    accountId: string | null;
+    accountIds: ReadonlySet<string> | null;
     categoryIds: ReadonlySet<string> | null;
     matching: string | null;
     scopeName: string | null;
@@ -190,32 +191,34 @@ export function resolveOriWindow(
     };
 }
 
-export function findCategory(
+/** Everything with that name: the ledger allows duplicates, and picking one would answer about the wrong one. */
+export function named<T extends { name: string | null }>(name: string, candidates: Iterable<T>): T[] {
+    const all = [...candidates];
+    const matchesBy = (key: (value: string) => string) => {
+        const wanted = key(name);
+        return wanted === ""
+            ? []
+            : all.filter((candidate) => candidate.name !== null && key(candidate.name) === wanted);
+    };
+    const exact = matchesBy(foldOriText);
+    return exact.length > 0 ? exact : matchesBy(nameKey);
+}
+
+export function namedCategories(
     name: string,
     categoriesById: ReadonlyMap<string, CategoryMeta>,
     subject: OriMeasureSubject
-): CategoryMeta | null {
-    const wanted = foldOriText(name);
-    if (wanted === "") {
-        return null;
-    }
-    const matches = [...categoriesById.values()].filter(
-        (category) => category.name !== null && foldOriText(category.name) === wanted
-    );
-    if (matches.length === 0) {
-        return null;
-    }
-    if (subject === "income") {
-        return matches.find((category) => category.income) ?? matches[0] ?? null;
-    }
-    if (subject === "spent") {
-        return matches.find((category) => !category.income) ?? matches[0] ?? null;
-    }
-    return matches[0] ?? null;
+): CategoryMeta[] {
+    const matches = named(name, categoriesById.values());
+    const sameSide = matches.filter(({ income }) => income === (subject === "income"));
+    return subject === "net" || sameSide.length === 0 ? matches : sameSide;
 }
 
-export function categoryScope(category: CategoryMeta, categoriesById: ReadonlyMap<string, CategoryMeta>): Set<string> {
-    const ids = new Set<string>([category.id]);
+export function categoryScope(
+    roots: readonly CategoryMeta[],
+    categoriesById: ReadonlyMap<string, CategoryMeta>
+): Set<string> {
+    const ids = new Set<string>(roots.map(({ id }) => id));
     let changed = true;
     while (changed) {
         changed = false;
@@ -229,16 +232,6 @@ export function categoryScope(category: CategoryMeta, categoriesById: ReadonlyMa
     return ids;
 }
 
-export function findAccount<Account extends OriNamedAccount>(
-    name: string,
-    accounts: readonly Account[]
-): Account | null {
-    const wanted = foldOriText(name);
-    if (wanted === "") {
-        return null;
-    }
-    return accounts.find((account) => foldOriText(account.name) === wanted) ?? null;
-}
 export function resolveFilters(
     question: VoiceQuestion,
     subject: OriMeasureSubject,
@@ -246,23 +239,32 @@ export function resolveFilters(
     accounts: readonly OriNamedAccount[]
 ): OriFilters {
     const { accountName, categoryName } = question;
-    const none: OriFilters = { accountId: null, categoryIds: null, matching: null, scopeName: null, unknown: null };
-    const category = categoryName === null ? null : findCategory(categoryName, categoriesById, subject);
-    if (categoryName !== null && category === null) {
+    const none: OriFilters = { accountIds: null, categoryIds: null, matching: null, scopeName: null, unknown: null };
+    const asked = categoryName === null ? [] : namedCategories(categoryName, categoriesById, subject);
+    if (categoryName !== null && asked.length === 0) {
         return { ...none, unknown: { kind: "category", name: categoryName } };
     }
-    const account = accountName === null ? null : findAccount(accountName, accounts);
-    if (accountName !== null && account === null) {
+    const held = accountName === null ? [] : named(accountName, accounts);
+    if (accountName !== null && held.length === 0) {
         return { ...none, unknown: { kind: "account", name: accountName } };
     }
-    const scope = [category?.name, account?.name, question.matching].filter((name) => name != null);
+    const scope = [asked[0]?.name, held[0]?.name, question.matching].filter((name) => name != null);
     return {
-        accountId: account?.id ?? null,
-        categoryIds: category === null ? null : categoryScope(category, categoriesById),
+        accountIds: accountName === null ? null : new Set(held.map(({ id }) => id)),
+        categoryIds: categoryName === null ? null : categoryScope(asked, categoriesById),
         matching: question.matching === null ? null : foldOriText(question.matching),
         scopeName: scope.length === 0 ? null : scope.join(" · "),
         unknown: null,
     };
+}
+
+/** Balances and budgets are only known as they stand today. */
+export function coversNow(question: VoiceQuestion, now: Date, calendar: InsightsCalendar, language: Language): boolean {
+    if (question.period === null) {
+        return true;
+    }
+    const { end, start } = resolveOriWindow(question.period, now, calendar, language);
+    return start <= now && now < end;
 }
 
 export function matchesText(texts: readonly (string | null)[], matching: string): boolean {
@@ -287,7 +289,7 @@ function categoryRows(
 ): OriMeasureRow[] {
     const bounds = { end: window.end.getTime(), start: window.start.getTime() };
     const top = categoryBreakdownWithin(rows, categoriesById, subject, bounds, input.now).slice(0, 3);
-    const named = top.map(({ amount, color, id }): OriMeasureRow => ({
+    const largest = top.map(({ amount, color, id }): OriMeasureRow => ({
         amount,
         color,
         id,
@@ -296,7 +298,7 @@ function categoryRows(
     }));
     const topTotal = top.reduce((sum, { amount }) => sum + amount, 0);
     const rest = roundMoney(total - topTotal, decimalsFor(input.valuation.displayCurrency));
-    return rest > 0 ? [...named, { amount: rest, kind: "other" }] : named;
+    return rest > 0 ? [...largest, { amount: rest, kind: "other" }] : largest;
 }
 
 /** The biggest entries, a split one counted only for the parts asked about. */
@@ -324,7 +326,7 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
     const { displayCurrency: currency, rates } = valuation;
     const window = resolveOriWindow(question.period, now, calendar, language);
     const filters = resolveFilters(question, subject, categoriesById, accounts);
-    const { accountId, categoryIds, matching, scopeName, unknown } = filters;
+    const { accountIds, categoryIds, matching, scopeName, unknown } = filters;
     const values = valueDatedRowsIn(transactions, currency, rates);
     const asked = transactions
         .map((row, index) => ({ ...row, amount: values[index] ?? 0 }))
@@ -332,7 +334,7 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
             (row) =>
                 unknown === null &&
                 (subject === "net" || row.income === (subject === "income")) &&
-                (accountId === null || row.accountId === accountId) &&
+                (accountIds === null || (row.accountId !== null && accountIds.has(row.accountId))) &&
                 (matching === null || matchesText([row.note, row.details], matching))
         );
     const contributions = rowsByPart(asked, parts, (row) => row.id)

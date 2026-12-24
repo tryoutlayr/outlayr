@@ -9,18 +9,19 @@ import { AccessibilityInfo, Pressable, View } from "react-native";
 import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
+import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useInsightsCalendar } from "@/data/use-insights";
 import { useBalanceAnswer, useBudgetAnswer, useMeasureAnswer, useUpcomingAnswer } from "@/data/use-ori-answer";
-import type { OriBudget } from "@/data/use-ori-answer";
+import type { OriBalance, OriBudget } from "@/data/use-ori-answer";
 import { formatDueDay, formatSentenceDate } from "@/domain/dates";
 import { formatAmount, maskedAmount } from "@/domain/money";
-import { resolveOriWindow } from "@/domain/ori-answer";
+import { coversNow, resolveOriWindow } from "@/domain/ori-answer";
 import type { OriMeasureRow, OriMeasureSubject, OriUnknownName } from "@/domain/ori-answer";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
-import { useOnChange } from "@/lib/lifecycle";
+import { useMirror } from "@/lib/lifecycle";
 import { useColors } from "@/theme/use-colors";
 
 const HERO_SIZE = 58;
@@ -102,8 +103,10 @@ function Answer({
     title: string;
 }) {
     const { spoken } = useMoney();
-    const announcement = [title, figure ? spoken(figure.amount, figure.code) : null, note].filter(Boolean).join(", ");
-    useOnChange([announcement], ([next]) => {
+    const announcement = [title, figure ? spoken(figure.amount, figure.code) : null, note, footnote]
+        .filter(Boolean)
+        .join(", ");
+    useMirror([announcement], ([next]) => {
         AccessibilityInfo.announceForAccessibility(next);
         return undefined;
     });
@@ -323,7 +326,8 @@ function UpcomingAnswer({ nowMs, onOpen, question }: AnswerProps) {
     const db = useDatabase();
     const { zone } = useInsightsCalendar(db);
     const answer = useUpcomingAnswer(db, question, nowMs);
-    const { currency, periodLabel } = answer;
+    const { shown } = useMoney();
+    const { periodLabel } = answer;
     const title = [
         periodLabel === null
             ? t("voice.answer.title.upcoming")
@@ -335,20 +339,26 @@ function UpcomingAnswer({ nowMs, onOpen, question }: AnswerProps) {
     if (answer.unknown !== null) {
         return <Answer note={unknownText(answer.unknown, t)} title={title} />;
     }
-    if (answer.count === 0) {
+    const [total, ...others] = answer.totals;
+    if (total === undefined) {
         return <Answer note={t("voice.answer.upcoming.empty")} title={title} />;
     }
     return (
         <Answer
-            figure={{ amount: answer.total, code: currency }}
+            figure={{ amount: total.amount, code: total.currency }}
             footnote={t("voice.answer.upcoming.count", { count: answer.count })}
+            note={
+                others.length === 0
+                    ? undefined
+                    : others.map(({ amount, currency }) => `+ ${shown(amount, currency)}`).join(" ")
+            }
             title={title}
         >
             <Rows
                 onOpen={onOpen}
                 rows={answer.rows.map((row) => ({
                     amount: row.amount,
-                    code: currency,
+                    code: row.currency,
                     detail: formatDueDay(row.date, new Date(nowMs), language, zone),
                     href: "/settings/upcoming",
                     key: row.key,
@@ -359,15 +369,40 @@ function UpcomingAnswer({ nowMs, onOpen, question }: AnswerProps) {
     );
 }
 
+/** Said when another date was asked about, so today's figure never passes for it. */
+function useTodayOnly(question: VoiceQuestion, nowMs: number): string | undefined {
+    const t = useTranslation();
+    const { language } = useLanguage();
+    const calendar = useInsightsCalendar(useDatabase());
+    return coversNow(question, new Date(nowMs), calendar, language) ? undefined : t("voice.answer.todayOnly");
+}
+
+const accountRows = (accounts: readonly OriBalance[]): RowView[] =>
+    accounts.map(({ currency, id, name, total }) => ({
+        amount: total,
+        code: currency,
+        href: { params: { accountId: id }, pathname: "/accounts/[accountId]" },
+        key: id,
+        name,
+    }));
+
 function BalanceAnswer({ nowMs, onOpen, question }: AnswerProps) {
     const t = useTranslation();
     const answer = useBalanceAnswer(useDatabase(), question.accountName, nowMs);
+    const footnote = useTodayOnly(question, nowMs);
     if (answer.kind === "unknown") {
         return (
             <Answer
                 note={t("voice.answer.unknownAccountBody", { name: answer.name })}
                 title={t("voice.answer.title.unknownAccount")}
             />
+        );
+    }
+    if (answer.kind === "sharedName") {
+        return (
+            <Answer footnote={footnote} title={t("voice.answer.title.account", { name: answer.name })}>
+                <Rows onOpen={onOpen} rows={accountRows(answer.accounts)} />
+            </Answer>
         );
     }
     if (answer.kind === "account") {
@@ -379,6 +414,7 @@ function BalanceAnswer({ nowMs, onOpen, question }: AnswerProps) {
                     code: currency,
                     onPress: () => onOpen({ params: { accountId: id }, pathname: "/accounts/[accountId]" }),
                 }}
+                footnote={footnote}
                 title={t("voice.answer.title.account", { name })}
             />
         );
@@ -387,17 +423,12 @@ function BalanceAnswer({ nowMs, onOpen, question }: AnswerProps) {
         return <Answer note={t("voice.answer.balance.empty")} title={t("voice.answer.title.balance")} />;
     }
     return (
-        <Answer figure={{ amount: answer.total, code: answer.currency }} title={t("voice.answer.title.balance")}>
-            <Rows
-                onOpen={onOpen}
-                rows={answer.accounts.map(({ currency, id, name, total }) => ({
-                    amount: total,
-                    code: currency,
-                    href: { params: { accountId: id }, pathname: "/accounts/[accountId]" },
-                    key: id,
-                    name,
-                }))}
-            />
+        <Answer
+            figure={{ amount: answer.total, code: answer.currency }}
+            footnote={footnote}
+            title={t("voice.answer.title.balance")}
+        >
+            <Rows onOpen={onOpen} rows={accountRows(answer.accounts)} />
         </Answer>
     );
 }
@@ -409,15 +440,16 @@ function budgetHref({ id, main }: OriBudget): Href {
 function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
     const t = useTranslation();
     const { shown } = useMoney();
-    const { budgets, categoryName, currency } = useBudgetAnswer(useDatabase(), question.categoryName, nowMs);
+    const { budgets, currency, scopeName } = useBudgetAnswer(useDatabase(), question, nowMs);
+    const footnote = useTodayOnly(question, nowMs);
     const [only] = budgets;
     if (only === undefined) {
         return (
             <Answer
                 note={
-                    categoryName === null
+                    scopeName === null
                         ? t("voice.answer.noBudget.body")
-                        : t("voice.answer.noBudget.category", { name: categoryName })
+                        : t("voice.answer.noBudget.category", { name: scopeName })
                 }
                 title={t("voice.answer.title.noBudget")}
             />
@@ -433,7 +465,7 @@ function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
             .join(" · ");
     if (budgets.length > 1) {
         return (
-            <Answer title={t("voice.answer.title.budgets")}>
+            <Answer footnote={footnote} title={t("voice.answer.title.budgets")}>
                 <Rows
                     onOpen={onOpen}
                     rows={budgets.map((budget) => ({
@@ -459,6 +491,7 @@ function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
                 onPress: () => onOpen(budgetHref(only)),
                 toneClass: only.over ? "text-over-budget" : undefined,
             }}
+            footnote={footnote}
             note={detailOf(only)}
             title={title}
         >
@@ -470,7 +503,7 @@ function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
     );
 }
 
-export function OriAnswer(props: AnswerProps) {
+function AnswerFor(props: AnswerProps) {
     const { nowMs, question } = props;
     const { language } = useLanguage();
     const calendar = useInsightsCalendar(useDatabase());
@@ -495,4 +528,13 @@ export function OriAnswer(props: AnswerProps) {
             );
         }
     }
+}
+
+/** Its own screen, so it reads the Log's hidden-amounts switch itself. */
+export function OriAnswer(props: AnswerProps) {
+    return (
+        <AmountsHiddenContext value={useSetting("hideAmounts")}>
+            <AnswerFor {...props} />
+        </AmountsHiddenContext>
+    );
 }

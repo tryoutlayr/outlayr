@@ -324,6 +324,7 @@ describe("useVoiceEntry", () => {
 
         const [first, second, third] = vi.mocked(transport.speakText).mock.calls.map(([request]) => request);
         expect([first?.after, second?.after, third?.after]).toStrictEqual([-1, 1, 1]);
+        expect(third?.card).toBe(-1);
         expect(second?.captureId).not.toBe(first?.captureId);
         expect(third?.captureId).toBe(second?.captureId);
     });

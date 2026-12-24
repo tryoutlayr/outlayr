@@ -1,5 +1,8 @@
 import type { VoiceQuestion } from "@outlayr/backend/confect/lib/voiceQuestion";
-import { sumValuedIn } from "@outlayr/money/valuation";
+import { currencyTotals } from "@outlayr/money/currency-totals";
+import type { CurrencyEntry } from "@outlayr/money/currency-totals";
+import { rowsByPart } from "@outlayr/money/split";
+import type { PartsByEntry } from "@outlayr/money/split";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import { foldFees } from "@/domain/day-sections";
@@ -17,8 +20,12 @@ import { transactionsWithoutDues } from "./upcoming-merge";
 const DAYS_AHEAD = 30;
 const ROWS_SHOWN = 5;
 
-export interface OriUpcomingRow {
+export interface OriMoney {
     amount: number;
+    currency: string;
+}
+
+export interface OriUpcomingRow extends OriMoney {
     date: Date;
     key: string;
     name: string;
@@ -26,12 +33,12 @@ export interface OriUpcomingRow {
 
 export interface OriUpcomingAnswer {
     count: number;
-    currency: string;
     /** Null when no period was asked for, which reads as the next 30 days. */
     periodLabel: string | null;
     rows: readonly OriUpcomingRow[];
     scopeName: string | null;
-    total: number;
+    /** One for each currency that cannot be converted, as the Upcoming screen lists them. Empty when nothing is due. */
+    totals: readonly OriMoney[];
     unknown: OriUnknownName | null;
 }
 
@@ -44,6 +51,7 @@ export interface OriUpcomingInput {
     dues: readonly DuePayment[];
     language: Language;
     now: Date;
+    parts: PartsByEntry;
     question: VoiceQuestion;
     transactions: readonly TransactionWithCategory[];
     valuation: OriValuation;
@@ -51,7 +59,7 @@ export interface OriUpcomingInput {
 
 /** Counts every charge a schedule makes in the window, the way the Upcoming screen's own total does. */
 export function buildUpcomingAnswer(input: OriUpcomingInput): OriUpcomingAnswer {
-    const { accountOf, accounts, calendar, categoriesById, dues, language, now, question, transactions } = input;
+    const { accountOf, accounts, calendar, categoriesById, dues, language, now, parts, question, transactions } = input;
     const { displayCurrency: currency, rates } = input.valuation;
     const zone = calendar.zone ?? DEVICE_ZONE;
     const today = zonedCalendar(zone).startOfDay(now);
@@ -59,12 +67,21 @@ export function buildUpcomingAnswer(input: OriUpcomingInput): OriUpcomingAnswer 
     const later = window !== null && window.start > today;
     const from = later ? window.start : today;
     const to = window?.end ?? upcomingBoundary(today, DAYS_AHEAD, zone);
-    const { accountId, categoryIds, matching, scopeName, unknown } = resolveFilters(
+    const { accountIds, categoryIds, matching, scopeName, unknown } = resolveFilters(
         question,
         "spent",
         categoriesById,
         accounts
     );
+
+    const onAccount = (id: string | null | undefined) => accountIds === null || (id != null && accountIds.has(id));
+    const inCategory = (id: string | null) => categoryIds === null || (id !== null && categoryIds.has(id));
+    const inWords = (text: string) => matching === null || matchesText([text], matching);
+    const moneyOf = (rows: readonly CurrencyEntry[]) =>
+        currencyTotals(rows, currency, rates).map((bucket) => ({
+            amount: Math.abs(bucket.amount),
+            currency: bucket.currencyCode,
+        }));
 
     const charges = chargesBetween(
         foldFees(transactionsWithoutDues(transactions, dues).filter((row) => row.transferId === null)),
@@ -73,50 +90,37 @@ export function buildUpcomingAnswer(input: OriUpcomingInput): OriUpcomingAnswer 
         to,
         zone
     )
-        .filter(
-            (row) =>
-                (accountId === null || accountOf.get(row.id) === accountId) &&
-                (categoryIds === null || (row.categoryId !== null && categoryIds.has(row.categoryId))) &&
-                (matching === null || matchesText([row.note], matching))
-        )
+        .filter((row) => onAccount(accountOf.get(row.id)) && inWords(row.note))
         .map((row) => ({
             date: row.date,
             key: `${row.id}:${row.date.getTime()}`,
             name: row.note.trim() || (row.categoryName ?? ""),
-            parts: [row, ...(row.fees ?? [])].map((part) => ({ ...part, date: row.date })),
+            owed: rowsByPart([row, ...(row.fees ?? [])], parts, ({ id }) => id)
+                .filter(({ categoryId }) => inCategory(categoryId))
+                .map((part): CurrencyEntry => ({ ...part, date: row.date })),
         }));
     const payments = dueBetween(dues, from, to)
         // An installment that is already late belongs to now, not to a window that opens later.
         .filter((due) => !later || due.dueOn >= from)
-        .filter(
-            (due) =>
-                (accountId === null || due.accountId === accountId) &&
-                categoryIds === null &&
-                (matching === null || matchesText([due.name], matching))
-        )
-        .map((due) => ({
-            date: due.dueOn,
-            key: due.id,
-            name: due.name,
-            parts: [{ ...due, amountUsd: due.amountUsd ?? null }],
-        }));
+        .filter((due) => categoryIds === null && onAccount(due.accountId) && inWords(due.name))
+        .map((due) => ({ date: due.dueOn, key: due.id, name: due.name, owed: [due] }));
 
     const entries =
         unknown !== null || to <= from
             ? []
             : [...charges, ...payments]
-                  .map(({ parts, ...entry }) => ({
-                      ...entry,
-                      amount: sumValuedIn(parts, currency, rates),
-                  }))
+                  .filter(({ owed }) => owed.length > 0)
                   .sort((a, b) => a.date.getTime() - b.date.getTime() || a.key.localeCompare(b.key));
     return {
         count: entries.length,
-        currency,
         periodLabel: window?.label ?? null,
-        rows: entries.slice(0, ROWS_SHOWN),
+        rows: entries.slice(0, ROWS_SHOWN).flatMap(({ owed, ...row }) => {
+            const [money] = moneyOf(owed);
+            return money === undefined ? [] : [{ ...row, ...money }];
+        }),
         scopeName,
-        total: entries.reduce((sum, { amount }) => sum + amount, 0),
+        // Together, never one by one: each conversion rounds, and the sum would drift from the screen's.
+        totals: entries.length === 0 ? [] : moneyOf(entries.flatMap(({ owed }) => owed)),
         unknown,
     };
 }
