@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { filedRows, filingKey, toggled } from "@/domain/ori-plan";
+import { filedRows, filingKey, standingChoices, toggled } from "@/domain/ori-plan";
 import type { Filing, PlanChoices, PlanFilings, PlanRow } from "@/domain/ori-plan";
 import type { ResolvedVoiceDraft, ResolvedVoiceEntry } from "@/domain/voice-entry";
 import {
@@ -101,7 +101,9 @@ function arrivedWork<Context>(
     const { phase } = reviewed;
     if (phase.kind === "planned") {
         const { choices, filings } = before?.kind === "plan" ? before : { choices: new Map(), filings: new Map() };
-        return rows === null ? null : { choices, filings, kind: "plan", reviewed, rows };
+        return rows === null
+            ? null
+            : { choices: standingChoices(rows, choices), filings, kind: "plan", reviewed, rows };
     }
     if (proposal === null) {
         return null;
@@ -235,7 +237,8 @@ export function useVoiceCorrections<Context>({
             changePlan(({ filings }) => ({ filings: new Map(filings).set(filingKey(draft), filing) })),
         openUnsaved,
         proof: card?.proof ?? null,
-        replacePlan: (next: readonly PlanRow[]) => changePlan(() => ({ rows: next })),
+        replacePlan: (next: readonly PlanRow[]) =>
+            changePlan(({ choices }) => ({ choices: standingChoices(next, choices), rows: next })),
         shown: shownOf(shown),
         suggestions: suggestionsIn(card),
         toggleRow: (key: string) =>

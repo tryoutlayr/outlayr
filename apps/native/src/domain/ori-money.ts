@@ -95,8 +95,8 @@ export type MoneyWrite =
       }
     | { do: "removeBudget"; read: Read; was: SavedOriBudget }
     | { accountId: string; amount: number; currency: string; date: Date; do: "goal"; name: string; read: Read }
-    | { do: "editGoal"; goal: SavedOriGoal; patch: GoalPatch }
-    | { do: "removeGoal"; goal: SavedOriGoal }
+    | { do: "editGoal"; goal: SavedOriGoal; patch: GoalPatch; read: Read }
+    | { do: "removeGoal"; goal: SavedOriGoal; read: Read }
     | {
           accountId: string | null;
           amount: number;
@@ -289,26 +289,30 @@ function goalRows(step: GoalStep, index: number, input: MoneyInput): MoneyRow[] 
     }
     const { accounts, goals } = input.ledger;
     const wanted = step.matching === null ? null : foldOriText(step.matching);
-    const heldIn = step.how === "delete" && step.accountName !== null ? foldOriText(step.accountName) : null;
-    const accountName = (id: string) => accounts.find((account) => account.id === id)?.name ?? null;
+    // By the whole name: "Cash" is not "Cashback", and only the goal shows on the row.
+    const idsOf = (name: string) => new Set(named(name, accounts).map(({ id }) => id));
+    const called = idsOf(step.matching ?? "");
+    const heldIn = step.how === "delete" && step.accountName !== null ? idsOf(step.accountName) : null;
     const meant = goals.filter(
         (goal) =>
-            (wanted === null || matchesText([goal.name, accountName(goal.accountId)], wanted)) &&
-            (heldIn === null || matchesText([accountName(goal.accountId)], heldIn))
+            (wanted === null || matchesText([goal.name], wanted) || called.has(goal.accountId)) &&
+            (heldIn === null || heldIn.has(goal.accountId))
     );
     if (meant.length === 0) {
         return [problemRow(`goal:${index}`, step.matching ?? step.accountName ?? "", { kind: "notFound" })];
     }
-    const choice = meant.length > 1 ? `goal:${index}` : null;
+    // Two accounts can share the name said, and only one of them hold a goal: not a reason to pick it for them.
+    const choice = meant.length > 1 || (heldIn !== null && heldIn.size > 1) ? `goal:${index}` : null;
     return meant.slice(0, MAX_CHOICES).map((goal): MoneyRow => {
         const base = { choice, key: `${choice ?? "goal"}:${goal.id}`, name: goal.name };
+        const read = accounts.filter(({ id }) => id === goal.accountId);
         if (step.how === "delete") {
-            return { ...base, problem: null, write: { do: "removeGoal", goal } };
+            return { ...base, problem: null, write: { do: "removeGoal", goal, read } };
         }
         const patch = goalPatch(step, goal, input);
         return "kind" in patch
             ? { ...base, problem: patch, write: null }
-            : { ...base, problem: null, write: { do: "editGoal", goal, patch } };
+            : { ...base, problem: null, write: { do: "editGoal", goal, patch, read } };
     });
 }
 
@@ -516,14 +520,17 @@ export function broughtDown(write: MoneyWrite | null): string | null {
 
 type KeyedWrite = Pick<MoneyRow, "choice" | "key"> & { write: MoneyWrite | null };
 
-/** The rows that fit alone but not with one before them. */
-export function clashes(rows: readonly KeyedWrite[]): Map<string, MoneyProblem> {
+/** The account whose debt the write brings down, checked against what it owes now. */
+const settled = (write: MoneyWrite | null) => (write?.do === "pay" ? write.owed.accountId : broughtDown(write));
+
+/** The rows that fit alone but not with another: one before them, or an entry that moves what is owed. */
+export function clashes(rows: readonly KeyedWrite[], moved: ReadonlySet<string>): Map<string, MoneyProblem> {
     const problems = new Map<string, MoneyProblem>();
     const paid = new Set<string>();
     const added: { currency: string; name: string }[] = [];
     for (const { choice, key, write } of rows) {
         const target = choice === null ? broughtDown(write) : null;
-        if (target !== null && paid.has(target)) {
+        if (moved.has(settled(write) ?? "") || (target !== null && paid.has(target))) {
             problems.set(key, { kind: "byHand" });
         }
         if (target !== null) {
@@ -602,10 +609,8 @@ export function moneyStillReads(write: MoneyWrite, ledger: OriMoneyLedger): bool
         }
         case "editGoal":
         case "removeGoal": {
-            return same(
-                ledger.goals.find(({ id }) => id === write.goal.id),
-                write.goal
-            );
+            const now = ledger.goals.find(({ id }) => id === write.goal.id);
+            return asRead(write.read) && same(now, write.goal);
         }
         case "debt": {
             const { personId, personName, read } = write;
