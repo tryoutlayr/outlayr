@@ -29,7 +29,7 @@ const context = {
     today: "2026-09-03",
 };
 
-describe.skipIf(model === undefined)("what an image is, live", () => {
+describe.skipIf(model === undefined)("what an image is, live", { timeout: 30_000 }, () => {
     it.concurrent.each([
         [
             "pagomovil",
@@ -47,6 +47,10 @@ describe.skipIf(model === undefined)("what an image is, live", () => {
         ["receipt", { amount: 8.5, date: "2026-09-03", income: false }],
     ])("%s becomes a draft", async (name, draft) => {
         await expect(look(name)).resolves.toMatchObject({ draft });
+    });
+
+    it("files money that arrived as income, not as what the payer bought", async () => {
+        await expect(look("zelle")).resolves.not.toMatchObject({ draft: { categoryName: "Ocio" } });
     });
 
     it.concurrent.each([
