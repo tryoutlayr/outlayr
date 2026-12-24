@@ -15,7 +15,6 @@ import { useInsightsCalendar } from "@/data/use-insights";
 import { useBalanceAnswer, useBudgetAnswer, useMeasureAnswer, useUpcomingAnswer } from "@/data/use-ori-answer";
 import type { OriBalance, OriBudget } from "@/data/use-ori-answer";
 import { formatDueDay, formatSentenceDate } from "@/domain/dates";
-import { formatAmount, maskedAmount } from "@/domain/money";
 import { coversNow, resolveOriWindow } from "@/domain/ori-answer";
 import type { OriMeasureRow, OriMeasureSubject, OriUnknownName } from "@/domain/ori-answer";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
@@ -24,6 +23,8 @@ import type { TranslateFn } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
 import { useColors } from "@/theme/use-colors";
 
+import { useOriMoney } from "./use-ori-money";
+
 const HERO_SIZE = 58;
 const BAR_HEIGHT = 5;
 
@@ -31,18 +32,6 @@ interface AnswerProps {
     nowMs: number;
     onOpen: (href: Href) => void;
     question: VoiceQuestion;
-}
-
-function useMoney() {
-    const hidden = use(AmountsHiddenContext);
-    const { language } = useLanguage();
-    const t = useTranslation();
-    const signed = (amount: number, code: string) =>
-        `${amount < 0 ? "-" : ""}${formatAmount(amount, code, true, language)}`;
-    return {
-        shown: (amount: number, code: string) => (hidden ? maskedAmount(code) : signed(amount, code)),
-        spoken: (amount: number, code: string) => (hidden ? t("voice.answer.hidden") : signed(amount, code)),
-    };
 }
 
 interface Figure {
@@ -60,7 +49,7 @@ function Chevron() {
 
 function Hero({ amount, code, onPress, toneClass }: Figure) {
     const hidden = use(AmountsHiddenContext);
-    const { shown, spoken } = useMoney();
+    const { shown, spoken } = useOriMoney();
     const number = hidden ? (
         <Text className="text-muted font-sans" style={{ fontSize: HERO_SIZE }}>
             {shown(amount, code)}
@@ -102,7 +91,7 @@ function Answer({
     note?: string;
     title: string;
 }) {
-    const { spoken } = useMoney();
+    const { spoken } = useOriMoney();
     const announcement = [title, figure ? spoken(figure.amount, figure.code) : null, note, footnote]
         .filter(Boolean)
         .join(", ");
@@ -146,7 +135,7 @@ interface RowView {
 
 function Row({ onOpen, row }: { onOpen: (href: Href) => void; row: RowView }) {
     const stacked = useAccessibilityTextSize();
-    const { shown, spoken } = useMoney();
+    const { shown, spoken } = useOriMoney();
     const { amount, amountClass, code, detail, href, name } = row;
     return (
         <Pressable
@@ -217,7 +206,7 @@ function CategoryShares({
 }) {
     const t = useTranslation();
     const colors = useColors();
-    const { shown, spoken } = useMoney();
+    const { shown, spoken } = useOriMoney();
     const largest = Math.max(...rows.map(({ amount }) => amount));
     return (
         <View className="gap-3">
@@ -265,7 +254,7 @@ const MEASURE_TITLES = {
 function MeasureAnswer({ nowMs, onOpen, question, subject }: AnswerProps & { subject: OriMeasureSubject }) {
     const t = useTranslation();
     const { language } = useLanguage();
-    const { shown } = useMoney();
+    const { shown } = useOriMoney();
     const db = useDatabase();
     const { zone } = useInsightsCalendar(db);
     const answer = useMeasureAnswer(db, question, subject, nowMs);
@@ -327,7 +316,7 @@ function UpcomingAnswer({ nowMs, onOpen, question }: AnswerProps) {
     const db = useDatabase();
     const { zone } = useInsightsCalendar(db);
     const answer = useUpcomingAnswer(db, question, nowMs);
-    const { shown } = useMoney();
+    const { shown } = useOriMoney();
     const { periodLabel } = answer;
     const title = [
         periodLabel === null
@@ -440,7 +429,7 @@ function budgetHref({ id, main }: OriBudget): Href {
 
 function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
     const t = useTranslation();
-    const { shown } = useMoney();
+    const { shown } = useOriMoney();
     const { budgets, currency, scopeName } = useBudgetAnswer(useDatabase(), question, nowMs);
     const footnote = useTodayOnly(question, nowMs);
     const [only] = budgets;

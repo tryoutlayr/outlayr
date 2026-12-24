@@ -17,7 +17,7 @@ import { autologMonthKey } from "@/domain/autolog-cap";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
-import { OriAnswerFixture, OriFixture, OriFlowFixture } from "@/screens/dev/ori-fixture";
+import { OriAnswerFixture, OriFixture, OriFlowFixture, OriPlanFixture } from "@/screens/dev/ori-fixture";
 import type { OriFixtureState } from "@/screens/dev/ori-fixture";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
@@ -51,6 +51,7 @@ const SHEETS = [
     "ori-review",
     "ori-amount",
     "ori-answer",
+    "ori-plan",
     "ori-offtopic",
     "ori-unsupported",
     "ori-offline",
@@ -151,6 +152,7 @@ export function DevSheets() {
             {oriState === undefined ? null : <OriFixture state={oriState} />}
             {sheet === "ori-answer" ? <OriAnswerFixture matching={matching} subject={state} /> : null}
             {sheet === "ori-flow" ? <OriFlowFixture /> : null}
+            {sheet === "ori-plan" ? <OriPlanFixture /> : null}
             {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}
             {sheet === "research-entry" ? <ResearchFixture kind="entry" /> : null}
             {sheet === "research-entry-sheet" ? <ResearchFixture kind="entry" startOpen /> : null}

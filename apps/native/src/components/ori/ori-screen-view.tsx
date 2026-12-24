@@ -8,13 +8,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModalClose } from "@/components/modal-close";
 import type { OriState } from "@/components/voice/ori-voice";
-import { useSetting } from "@/contexts/display-settings-context";
-import { formatAmount, maskedAmount } from "@/domain/money";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
-import type { SuggestedVoiceFields } from "@/domain/voice-review";
+import type { SuggestedVoiceFields, UnsavedWork } from "@/domain/voice-review";
 import type { PhotoSource, VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
-import { useLanguage, useTranslation } from "@/i18n/context";
+import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useOnChange } from "@/lib/lifecycle";
 import { DISSOLVE_MS } from "@/theme/motion";
@@ -27,7 +25,9 @@ import { OriHeader } from "./ori-header";
 import type { OriPhoto } from "./ori-header";
 import { OriListening } from "./ori-listening";
 import { OriNotice } from "./ori-notice";
+import { OriPlan, planAction, planCount, planTitle } from "./ori-plan";
 import { OriStage, QUICK_IN } from "./ori-stage";
+import { useOriMoney } from "./use-ori-money";
 
 /** Between the text field and the keyboard. */
 const DOCK_GAP = 10;
@@ -59,6 +59,7 @@ function oriStateOf(phase: VoicePhase): OriState {
             return "thinking";
         }
         case "answered":
+        case "planned":
         case "review": {
             return "settled";
         }
@@ -265,7 +266,6 @@ export interface OriScreenViewProps {
     answer: ReactNode;
     categoryName: (id: string) => string | null;
     closeDisabled?: boolean;
-    draft: ResolvedVoiceDraft | null;
     entitled: boolean;
     examples: readonly string[];
     fromName: string | null;
@@ -292,8 +292,7 @@ export interface OriScreenViewProps {
     onManual: () => void;
     /** Hands the photo of an installment order to the screen that sets up its plan. */
     onPlan: () => void;
-    /** Null when no card waits behind the answer. */
-    onResume: (() => void) | null;
+    onOpenUnsaved: () => void;
     onRetrySame: () => void;
     onSave: () => void;
     onSeePro: () => void;
@@ -301,18 +300,20 @@ export interface OriScreenViewProps {
     onSettings: () => void;
     onStartListening: () => void;
     onStop: () => void;
+    onTogglePlanRow: (key: string) => void;
     overlay?: ReactNode;
     partial?: string;
     phase: VoicePhase;
     photo: OriPhoto | null;
     requestText: string | null;
     saving?: boolean;
+    /** The card or plan that can be saved now. */
+    shown: UnsavedWork | null;
     suggestions: SuggestedVoiceFields;
     toName: string | null;
-    /** The card left behind an answer, still to be saved. */
-    unsavedDraft: ResolvedVoiceDraft | null;
-    /** The card being corrected while the next sentence is spoken or read. */
-    waitingDraft?: ResolvedVoiceDraft | null;
+    unsaved: { count: number; next: UnsavedWork | null };
+    /** The one being corrected while the next sentence is spoken or read. */
+    waiting: UnsavedWork | null;
     zone: LedgerZone;
 }
 
@@ -392,19 +393,31 @@ function Body({ children }: { children: ReactNode }) {
     );
 }
 
-function UnsavedRow({ draft, onPress }: { draft: ResolvedVoiceDraft | null; onPress: (() => void) | null }) {
+function UnsavedRow({
+    onPress,
+    unsaved: { count, next },
+}: Pick<OriScreenViewProps, "unsaved"> & { onPress: () => void }) {
     const t = useTranslation();
-    const { language } = useLanguage();
-    const hidden = useSetting("hideAmounts");
-    if (draft === null || onPress === null) {
+    const { shown } = useOriMoney();
+    if (next === null) {
         return null;
     }
-    const name = draft.kind === "entry" ? draft.merchant.trim() : "";
-    const amount = hidden ? maskedAmount(draft.currency) : formatAmount(draft.amount, draft.currency, true, language);
-    const value = [name, amount].filter(Boolean).join(" ");
+    const others = count > 1 ? `+${count - 1}` : "";
+    let value: string;
+    if (next.kind === "plan") {
+        value = planTitle(next, t);
+    } else {
+        const { draft } = next;
+        const name = draft.kind === "entry" ? draft.merchant.trim() : "";
+        value = [name, shown(draft.amount, draft.currency)].filter(Boolean).join(" ");
+    }
     return (
         <Animated.View className="border-border mx-6 border-t" entering={QUICK_IN}>
-            <OriFieldRow label={t("voice.answer.unsaved")} onPress={onPress} value={value} />
+            <OriFieldRow
+                label={t("voice.answer.unsaved")}
+                onPress={onPress}
+                value={[value, others].filter(Boolean).join(" ")}
+            />
         </Animated.View>
     );
 }
@@ -414,7 +427,6 @@ export function OriScreenView({
     answer,
     categoryName,
     closeDisabled = false,
-    draft,
     entitled,
     examples,
     fromName,
@@ -439,8 +451,8 @@ export function OriScreenView({
     onInputFocus,
     onListenAgain,
     onManual,
+    onOpenUnsaved,
     onPlan,
-    onResume,
     onRetrySame,
     onSave,
     onSeePro,
@@ -448,16 +460,18 @@ export function OriScreenView({
     onSettings,
     onStartListening,
     onStop,
+    onTogglePlanRow,
     overlay,
     partial = "",
     phase,
     photo,
     requestText,
     saving = false,
+    shown,
     suggestions,
     toName,
-    unsavedDraft,
-    waitingDraft = null,
+    unsaved,
+    waiting: corrected,
     zone,
 }: OriScreenViewProps) {
     const t = useTranslation();
@@ -477,8 +491,8 @@ export function OriScreenView({
     let actions: ReactNode = null;
     let announcement: string | null = null;
 
-    const shown = phase.kind === "review" ? draft : waitingDraft;
-    const waitingCard = shown !== null && phase.kind !== "review";
+    const work = shown ?? corrected;
+    const correcting = shown === null && corrected !== null;
 
     if (listening) {
         announcement = phase.kind === "listening" ? t("voice.listening.title") : null;
@@ -486,47 +500,54 @@ export function OriScreenView({
         announcement = t("voice.state.thinking");
     }
 
-    if ((listening || working || phase.kind === "review") && shown !== null) {
+    if (work !== null) {
         content = (
             <Body>
                 <Animated.View
-                    pointerEvents={waitingCard ? "none" : "auto"}
+                    pointerEvents={correcting ? "none" : "auto"}
                     style={{
-                        opacity: waitingCard ? WAITING_OPACITY : 1,
+                        opacity: correcting ? WAITING_OPACITY : 1,
                         transitionDuration: DISSOLVE_MS,
                         transitionProperty: "opacity",
                     }}
                 >
-                    <OriDraftCard
-                        accountName={accountName}
-                        categoryName={categoryName}
-                        draft={shown}
-                        fromName={fromName}
-                        marks={suggestions}
-                        merchantMark={merchantMark}
-                        onEditAccount={onEditAccount}
-                        onEditAmount={onEditAmount}
-                        onEditCategory={onEditCategory}
-                        onEditDate={onEditDate}
-                        onEditDetails={onEditDetails}
-                        onEditFrom={onEditFrom}
-                        onEditMerchant={onEditMerchant}
-                        onEditSchedule={onEditSchedule}
-                        onEditTo={onEditTo}
-                        toName={toName}
-                        zone={zone}
-                    />
+                    {work.kind === "plan" ? (
+                        <OriPlan onToggle={onTogglePlanRow} plan={work} zone={zone} />
+                    ) : (
+                        <OriDraftCard
+                            accountName={accountName}
+                            categoryName={categoryName}
+                            draft={work.draft}
+                            fromName={fromName}
+                            marks={suggestions}
+                            merchantMark={merchantMark}
+                            onEditAccount={onEditAccount}
+                            onEditAmount={onEditAmount}
+                            onEditCategory={onEditCategory}
+                            onEditDate={onEditDate}
+                            onEditDetails={onEditDetails}
+                            onEditFrom={onEditFrom}
+                            onEditMerchant={onEditMerchant}
+                            onEditSchedule={onEditSchedule}
+                            onEditTo={onEditTo}
+                            toName={toName}
+                            zone={zone}
+                        />
+                    )}
                 </Animated.View>
             </Body>
         );
         actions =
-            phase.kind === "review" ? (
+            shown === null ? null : (
                 <ActionStack
-                    disabled={saving}
-                    primary={{ label: t("voice.action.save"), onPress: onSave }}
+                    disabled={saving || (shown.kind === "plan" && planCount(shown) === 0)}
+                    primary={{
+                        label: shown.kind === "plan" ? planAction(shown, t) : t("voice.action.save"),
+                        onPress: onSave,
+                    }}
                     secondary={null}
                 />
-            ) : null;
+            );
     } else if (waiting) {
         content = (
             <>
@@ -590,7 +611,7 @@ export function OriScreenView({
         return undefined;
     });
 
-    const headerText = headerTextOf({ correcting: waitingCard, listening: waiting, partial, requestText, t });
+    const headerText = headerTextOf({ correcting, listening: waiting, partial, requestText, t });
     return (
         <View className="bg-background flex-1">
             <OriStage arrival={arrivalOf(phase)} level={level} state={state}>
@@ -610,7 +631,7 @@ export function OriScreenView({
                 >
                     <View className="flex-1">
                         <View className="flex-1">{content}</View>
-                        <UnsavedRow draft={unsavedDraft} onPress={onResume} />
+                        <UnsavedRow onPress={onOpenUnsaved} unsaved={unsaved} />
                         {actions}
                         <OriDock
                             disabled={saving}

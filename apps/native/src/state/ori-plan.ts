@@ -1,0 +1,177 @@
+import { savedFeeInput } from "@outlayr/money/card-fee";
+import { ENTRY_RATE_TYPES } from "@outlayr/money/rates";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+import { cardFeeFor } from "@/data/card-fees-core";
+import { captureEntrySaved } from "@/data/entry-filed-core";
+import { expenseSharesOf, writeShares } from "@/data/expense-shares-core";
+import { backfillRecurring } from "@/data/recurrence-backfill";
+import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
+import type { Transaction, TransactionInput } from "@/data/transactions-core";
+import { savedTransfer, transfersRepo } from "@/data/transfers-core";
+import type { Database } from "@/db/client";
+import type { OriPatch, PlanWrite } from "@/domain/ori-plan";
+import { savableEntry, savableTransfer } from "@/domain/voice-entry";
+import { freshEntries } from "@/lib/fresh-entries";
+import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
+import { trackUsage } from "@/lib/usage-events";
+import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
+
+import { noteSavedEntry, writeEntry } from "./entry-commit";
+import { logged } from "./entry-save";
+import { recordLedgerChange } from "./ledger-change";
+
+/** The ledger moved on after the plan was read, so it has to be read again before anything is written. */
+export class OriPlanStale extends Schema.TaggedError<OriPlanStale>()("OriPlanStale", {}) {}
+
+function rateFor(row: Transaction, patch: OriPatch): Pick<TransactionInput, "exchangeRate" | "exchangeRateType"> {
+    const type = ENTRY_RATE_TYPES.find((candidate) => candidate === row.exchangeRateType);
+    const moved = patch.amount !== undefined || patch.date !== undefined;
+    // Absent keeps the frozen value, or quotes the new currency afresh.
+    if (type === undefined || patch.currency !== undefined || !moved) {
+        return {};
+    }
+    return patch.date === undefined || type === "custom"
+        ? { exchangeRate: row.exchangeRate, exchangeRateType: type }
+        : { exchangeRateType: type };
+}
+
+/** The row as it stands with only the patch on top: whatever a sentence cannot say has to survive it. */
+function editedInput(db: Database, row: Transaction, patch: OriPatch): TransactionInput {
+    const fee = cardFeeFor(db, row.id);
+    const input: TransactionInput = {
+        accountId: patch.accountId ?? row.accountId,
+        amount: patch.amount ?? row.amount,
+        categoryId: patch.categoryId ?? row.categoryId,
+        currency: patch.currency ?? row.currency,
+        customColor: row.customColor,
+        date: patch.date ?? row.date,
+        details: patch.details ?? row.details,
+        emoji: row.emoji,
+        icon: row.icon,
+        imageColor: row.imageColor,
+        imageUri: row.imageUri,
+        income: row.income,
+        note: patch.merchant ?? row.note,
+        onceRecurring: row.onceRecurring,
+        recurringAnchorDay: patch.date === undefined ? row.recurringAnchorDay : null,
+        recurringCoefficient: row.recurringCoefficient,
+        recurringEndDate: row.recurringEndDate,
+        recurringType: row.recurringType,
+        ...rateFor(row, patch),
+    };
+    if (fee !== null && fee.currency !== null) {
+        input.fee = savedFeeInput({ ...fee, currency: fee.currency });
+    }
+    return input;
+}
+
+const editEntry = Effect.fn("OriPlan.editEntry")(function* editEntry(db: Database, id: string, patch: OriPatch) {
+    const row = getTransactionById(db, id);
+    if (row === null || row.deletedAt !== null) {
+        return yield* new OriPlanStale();
+    }
+    const shares = expenseSharesOf(db, id);
+    yield* transactionsRepo.update(
+        db,
+        id,
+        editedInput(db, row, patch),
+        // The loans carry the entry's own date, account and name.
+        shares.length === 0 ? {} : { inSameTransaction: () => writeShares(db, id, shares) }
+    );
+    return row.income;
+});
+
+const editTransfer = Effect.fn("OriPlan.editTransfer")(function* editTransfer(
+    db: Database,
+    id: string,
+    patch: OriPatch
+) {
+    const saved = savedTransfer(db, id);
+    if (saved === null) {
+        return yield* new OriPlanStale();
+    }
+    const amount = patch.amount ?? saved.sent;
+    return yield* transfersRepo.update(db, id, {
+        date: patch.date ?? saved.date,
+        exchangeRate: 1,
+        exchangeRateType: null,
+        fromAccountId: saved.fromAccountId,
+        fromAmount: amount,
+        fromCurrency: saved.fromCurrency,
+        note: patch.details ?? saved.note,
+        toAccountId: saved.toAccountId,
+        toAmount: amount,
+        toCurrency: saved.toCurrency,
+    });
+});
+
+const nothing = Effect.void;
+
+/** Writes one change and returns what to do about it once every other one is in too. */
+const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, write: PlanWrite) {
+    if (write.do === "add") {
+        const { draft } = write;
+        if (draft.kind === "transfer") {
+            const legs = savableTransfer(draft);
+            if (legs === null) {
+                return yield* new OriPlanStale();
+            }
+            const id = yield* transfersRepo.create(db, {
+                date: draft.date,
+                exchangeRate: 1,
+                exchangeRateType: null,
+                fromAccountId: legs.from.id,
+                fromAmount: draft.amount,
+                fromCurrency: draft.currency,
+                note: draft.details ?? "",
+                toAccountId: legs.to.id,
+                toAmount: draft.amount,
+                toCurrency: draft.currency,
+            });
+            return Effect.sync(() => freshEntries.mark(id, draft.date));
+        }
+        const filing = savableEntry(draft);
+        if (filing === null) {
+            return yield* new OriPlanStale();
+        }
+        const commit = {
+            db,
+            draft: voiceEntryDraft(draft, filing.categoryId),
+            pendingCategory: filing.pendingCategory ?? undefined,
+            source: "voice" as const,
+        };
+        const id = yield* writeEntry(commit);
+        if (draft.recurrence !== null) {
+            yield* backfillRecurring(db, id);
+        }
+        return noteSavedEntry(commit, id);
+    }
+    const { item } = write;
+    if (write.do === "edit") {
+        if (item.kind === "transfer") {
+            yield* editTransfer(db, item.id, write.patch);
+            return nothing;
+        }
+        const income = yield* editEntry(db, item.id, write.patch);
+        return Effect.sync(() => captureEntrySaved({ income, mode: "edit", source: "voice" }));
+    }
+    yield* item.kind === "transfer" ? transfersRepo.softDelete(db, item.id) : transactionsRepo.remove(db, item.id);
+    return Effect.sync(() => {
+        freshEntries.settle(item.id);
+        trackUsage("item_deleted", { kind: item.kind });
+    });
+});
+
+/** All of it or none: a change that cannot be written takes the ones before it back out. */
+export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(db: Database, writes: readonly PlanWrite[]) {
+    const { changes, value: after } = yield* recordLedgerChange(
+        db,
+        // In order: two new entries may both need the same new category.
+        Effect.all(writes.map((write) => carryOut(db, write)))
+    );
+    yield* logged("Failed to finish saving a plan")(Effect.all(after, { discard: true }));
+    yield* Effect.forkDetach(logged("Subscription reminder sync failed")(syncSubscriptionReminders(db)));
+    return changes;
+});

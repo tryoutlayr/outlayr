@@ -7,6 +7,7 @@ const HANDOFF_HAPTIC: Partial<Record<VoicePhase["kind"], HapticEvent>> = {
     answered: "light",
     failed: "error",
     listening: "light",
+    planned: "light",
     review: "light",
     sending: "selection",
 };

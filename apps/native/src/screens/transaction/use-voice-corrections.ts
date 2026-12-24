@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { toggled } from "@/domain/ori-plan";
+import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import {
     applyVoiceCorrections,
@@ -9,15 +11,18 @@ import {
 } from "@/domain/voice-review";
 import type {
     SuggestedVoiceFields,
+    UnsavedWork,
     VoiceCorrections,
     VoiceEntryCorrections,
     VoiceTransferCorrections,
 } from "@/domain/voice-review";
-import { LEAVES_CARD } from "@/hooks/use-voice-entry";
-import type { Sight, VoicePhase } from "@/hooks/use-voice-entry";
+import type { Reviewed, Sight, VoicePhase } from "@/hooks/use-voice-entry";
 import type { ReceiptDraft } from "@/lib/cloud-ai";
 
 const CORRECTING: ReadonlySet<VoicePhase["kind"]> = new Set(["starting", "listening", "sending", "thinking"]);
+
+/** What can show while the last card or plan still waits to be saved. */
+const LEAVES_WORK: ReadonlySet<VoicePhase["kind"]> = new Set(["answered", "failed", "missed"]);
 
 type Review = Extract<VoicePhase, { kind: "review" }>;
 
@@ -35,20 +40,33 @@ export interface Proof {
     receipt: ReceiptDraft | null;
 }
 
-interface Held {
-    base: ResolvedVoiceDraft | null;
+interface UnsavedCard<Context> {
+    base: ResolvedVoiceDraft;
     corrections: VoiceCorrections;
+    kind: "card";
     proof: Proof | null;
-    review: Review | null;
+    review: Review;
+    reviewed: Reviewed<Context>;
     suggested: SuggestedVoiceFields;
-    threadId: string | null;
 }
 
-function proofOf(review: Review | null, sight: Sight | null): Proof | null {
-    return review === null || sight === null || sight.image === null
-        ? null
-        : { image: sight.image, receipt: review.receipt };
+interface UnsavedPlan<Context> {
+    choices: PlanChoices;
+    kind: "plan";
+    reviewed: Reviewed<Context>;
+    rows: readonly PlanRow[];
 }
+
+type Unsaved<Context> = UnsavedCard<Context> | UnsavedPlan<Context>;
+
+/** `held` is the one on screen or right behind it; `shelf` the ones it took the place of. */
+interface Work<Context> {
+    held: Unsaved<Context> | null;
+    shelf: readonly Unsaved<Context>[];
+}
+
+const proofOf = ({ receipt }: Review, sight: Sight | null): Proof | null =>
+    sight === null || sight.image === null ? null : { image: sight.image, receipt };
 
 function suggestedIn({ draft, quotes }: Review, sight: Sight | null): SuggestedVoiceFields {
     const suggested = suggestedVoiceFields(draft, quotes);
@@ -56,86 +74,171 @@ function suggestedIn({ draft, quotes }: Review, sight: Sight | null): SuggestedV
     return sight === null || draft.kind === "transfer" ? suggested : { ...suggested, category: true };
 }
 
-export function useVoiceCorrections({
+const cardOf = <Context>({ base, corrections }: UnsavedCard<Context>) => applyVoiceCorrections(base, corrections);
+
+const shownOf = <Context>(work: Unsaved<Context> | null): UnsavedWork | null => {
+    if (work === null) {
+        return null;
+    }
+    return work.kind === "card"
+        ? { draft: cardOf(work), kind: "card" }
+        : { choices: work.choices, kind: "plan", rows: work.rows };
+};
+
+interface Arrival<Context> {
+    proposal: ResolvedVoiceDraft | null;
+    reviewed: Reviewed<Context>;
+    rows: readonly PlanRow[] | null;
+    sight: Sight | null;
+}
+
+/** What just came, with the hand-made changes to the one it corrects. */
+function arrivedWork<Context>(
+    { proposal, reviewed, rows, sight }: Arrival<Context>,
+    before: Unsaved<Context> | null
+): Unsaved<Context> | null {
+    const { phase } = reviewed;
+    if (phase.kind === "planned") {
+        return rows === null
+            ? null
+            : { choices: before?.kind === "plan" ? before.choices : new Map(), kind: "plan", reviewed, rows };
+    }
+    if (proposal === null) {
+        return null;
+    }
+    const quoted = suggestedIn(phase, sight);
+    const card = { base: proposal, kind: "card" as const, review: phase, reviewed };
+    if (before?.kind !== "card" || phase.changed === null) {
+        return { ...card, corrections: {}, proof: proofOf(phase, sight), suggested: quoted };
+    }
+    const { base, corrections, proof, review, suggested } = before;
+    return {
+        ...card,
+        corrections: carryVoiceCorrections(proposal, corrections, { changed: phase.changed, previous: base }),
+        proof: proofOf(phase, sight) ?? proof,
+        suggested: carrySuggestedFields({ draft: review.draft, suggested }, phase.draft, quoted),
+    };
+}
+
+/** A sentence that describes something new starts clean and leaves what was there waiting, never discarded. */
+function withArrival<Context>(work: Work<Context>, arrival: Arrival<Context>): Work<Context> {
+    const { held, shelf } = work;
+    const { phase, threadId } = arrival.reviewed;
+    const corrects = held !== null && phase.changed !== null && held.reviewed.threadId === threadId;
+    const next = arrivedWork(arrival, corrects ? held : null);
+    if (next === null) {
+        return work;
+    }
+    return { held: next, shelf: held === null || corrects ? shelf : [held, ...shelf] };
+}
+
+/** A field the person set by hand is no longer a guess. */
+function suggestionsIn<Context>(card: UnsavedCard<Context> | null): SuggestedVoiceFields {
+    if (card === null) {
+        return NOTHING_SUGGESTED;
+    }
+    const { corrections, suggested } = card;
+    const { entry, transfer } = corrections;
+    return {
+        account: suggested.account && entry?.accountId === undefined,
+        category: suggested.category && entry?.category === undefined,
+        date: suggested.date && entry?.date === undefined && transfer?.date === undefined,
+        from: suggested.from && transfer?.fromAccount === undefined,
+        to: suggested.to && transfer?.toAccount === undefined,
+    };
+}
+
+export function useVoiceCorrections<Context>({
     phase,
     proposal,
+    reopen,
+    reviewed,
+    rows,
     sight,
     threadId,
 }: {
-    phase: VoicePhase;
+    phase: VoicePhase<Context>;
     proposal: ResolvedVoiceDraft | null;
+    reopen: (reviewed: Reviewed<Context>) => void;
+    reviewed: Reviewed<Context> | null;
+    rows: readonly PlanRow[] | null;
     sight: Sight | null;
     threadId: string | null;
 }) {
-    const review = phase.kind === "review" ? phase : null;
-    const [held, setHeld] = useState<Held>(() => ({
-        base: proposal,
-        corrections: {},
-        proof: proofOf(review, sight),
-        review,
-        suggested: review === null ? NOTHING_SUGGESTED : suggestedIn(review, sight),
-        threadId,
-    }));
-    let current = held;
-    if (review !== null && proposal !== null) {
-        if (held.review !== review) {
-            // A sentence that describes something new starts clean, even when it lands on the same day or category.
-            const { changed } = review;
-            const continues = changed !== null && held.threadId !== null && held.threadId === threadId;
-            const corrections =
-                continues && held.base !== null
-                    ? carryVoiceCorrections(proposal, held.corrections, { changed, previous: held.base })
-                    : {};
-            const quoted = suggestedIn(review, sight);
-            const suggested =
-                continues && held.review !== null
-                    ? carrySuggestedFields(
-                          { draft: held.review.draft, suggested: held.suggested },
-                          review.draft,
-                          quoted
-                      )
-                    : quoted;
-            const proof = proofOf(review, sight) ?? (continues ? held.proof : null);
-            current = { base: proposal, corrections, proof, review, suggested, threadId };
-        } else if (held.threadId !== threadId) {
-            current = { ...held, threadId };
+    const [work, setWork] = useState<Work<Context>>({ held: null, shelf: [] });
+    let current = work;
+    if (reviewed !== null && reviewed.phase === phase && work.held?.reviewed.phase !== phase) {
+        current = withArrival(work, { proposal, reviewed, rows, sight });
+        if (current !== work) {
+            setWork(current);
         }
     }
-    if (current !== held) {
-        setHeld(current);
-    }
-
-    const resolved =
-        review !== null && proposal !== null && current.review === review
-            ? applyVoiceCorrections(proposal, current.corrections)
-            : null;
-
+    const { held, shelf } = current;
+    const shown = held !== null && held.reviewed.phase === phase ? held : null;
     // The card stays up while the next sentence corrects it, so there is something to look at while speaking.
-    const kept = current.base === null ? null : applyVoiceCorrections(current.base, current.corrections);
-    const waiting = CORRECTING.has(phase.kind) && current.threadId === threadId ? kept : null;
-    const unsaved = LEAVES_CARD.has(phase.kind) ? kept : null;
+    const waiting = CORRECTING.has(phase.kind) && held?.reviewed.threadId === threadId ? held : null;
+    const behind = held !== null && LEAVES_WORK.has(phase.kind) ? [held, ...shelf] : shelf;
+    const unsaved = shown !== null || LEAVES_WORK.has(phase.kind) ? behind : [];
+
+    const editCard = (change: (corrections: VoiceCorrections) => VoiceCorrections) => {
+        setWork((latest) =>
+            latest.held?.kind === "card"
+                ? { ...latest, held: { ...latest.held, corrections: change(latest.held.corrections) } }
+                : latest
+        );
+    };
 
     const editEntry = (patch: VoiceEntryCorrections) => {
-        setHeld((latest) => ({
-            ...latest,
-            corrections: { ...latest.corrections, entry: { ...latest.corrections.entry, ...patch } },
-        }));
+        editCard((corrections) => ({ ...corrections, entry: { ...corrections.entry, ...patch } }));
     };
 
     const editTransfer = (patch: VoiceTransferCorrections) => {
-        setHeld((latest) => ({
-            ...latest,
-            corrections: { ...latest.corrections, transfer: { ...latest.corrections.transfer, ...patch } },
-        }));
+        editCard((corrections) => ({ ...corrections, transfer: { ...corrections.transfer, ...patch } }));
     };
 
-    const { corrections, review: answered, suggested } = current;
-    const suggestions: SuggestedVoiceFields = {
-        account: suggested.account && corrections.entry?.accountId === undefined,
-        category: suggested.category && corrections.entry?.category === undefined,
-        date: suggested.date && corrections.entry?.date === undefined && corrections.transfer?.date === undefined,
-        from: suggested.from && corrections.transfer?.fromAccount === undefined,
-        to: suggested.to && corrections.transfer?.toAccount === undefined,
+    const changePlan = (
+        change: (plan: UnsavedPlan<Context>) => Partial<Pick<UnsavedPlan<Context>, "choices" | "rows">>
+    ) => {
+        setWork((latest) =>
+            latest.held?.kind === "plan" ? { ...latest, held: { ...latest.held, ...change(latest.held) } } : latest
+        );
     };
-    return { answered, editEntry, editTransfer, proof: current.proof, resolved, suggestions, unsaved, waiting };
+
+    /** Opens the one that waits, and sends the one on screen to the back of the line. */
+    const openUnsaved = () => {
+        const [next, ...rest] = unsaved;
+        if (next === undefined) {
+            return;
+        }
+        setWork({ held: next, shelf: shown === null ? rest : [...rest, shown] });
+        reopen(next.reviewed);
+    };
+
+    /** Drops the one on screen, done with, for the next that waits. False when none does. */
+    const advance = (): boolean => {
+        const [next, ...rest] = shelf;
+        setWork({ held: next ?? null, shelf: rest });
+        if (next === undefined) {
+            return false;
+        }
+        reopen(next.reviewed);
+        return true;
+    };
+
+    const card = held?.kind === "card" ? held : null;
+    return {
+        advance,
+        answered: card?.review ?? null,
+        editEntry,
+        editTransfer,
+        openUnsaved,
+        proof: card?.proof ?? null,
+        replacePlan: (next: readonly PlanRow[]) => changePlan(() => ({ rows: next })),
+        shown: shownOf(shown),
+        suggestions: suggestionsIn(card),
+        toggleRow: (key: string) =>
+            changePlan(({ choices, rows: listed }) => ({ choices: toggled(listed, choices, key) })),
+        unsaved: { count: unsaved.length, next: shownOf(unsaved[0] ?? null) },
+        waiting: shownOf(waiting),
+    };
 }

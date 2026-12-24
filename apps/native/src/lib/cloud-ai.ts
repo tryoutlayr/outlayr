@@ -28,6 +28,9 @@ export type { LabelSuggestion } from "@outlayr/backend/confect/csvImport.spec";
 export type {
     DraftField,
     DraftMiss,
+    EntryChange,
+    EntryFind,
+    PlanStep,
     ProposedDraft,
     VoiceDraft,
     VoiceQuote,
