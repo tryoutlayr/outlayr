@@ -131,7 +131,8 @@ export const readSight = Effect.fn("OriSight.readSight")(function* readSight(
     // Both at once: most images are receipts, and reading one only after sorting it would double the wait.
     const [sight, scanned] = yield* Effect.all([sort, readReceipt(model, image, context)], { concurrency: 2 });
     if (Option.isNone(sight)) {
-        return scanned.receipt === null ? null : receiptProposal(scanned.receipt);
+        // Read as a receipt, a transfer that shows no currency would land in the ledger's.
+        return null;
     }
     const proposals = {
         installments: (): ProposedDraft => ({ draft: null, handoff: "installments", miss: "unsupported" }),

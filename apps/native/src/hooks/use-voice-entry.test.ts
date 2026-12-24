@@ -36,7 +36,9 @@ vi.mock("@/hooks/use-receipt-scan", () => ({
     photosFrom: (picked: unknown) => picked,
 }));
 
-vi.mock("@/lib/pending-pick", () => ({ pendingPick: () => Effect.succeed(null) }));
+const recovered = vi.hoisted(() => ({ photos: null as object[] | null }));
+
+vi.mock("@/lib/pending-pick", () => ({ pendingPick: () => Effect.sync(() => recovered.photos) }));
 
 vi.mock("@/lib/cloud-ai", () => ({
     VOICE_TURNS_QUERY: {},
@@ -105,6 +107,7 @@ function mount(transport: VoiceThreadTransport, pool?: CapturePool) {
 
 beforeEach(() => {
     turns = [];
+    recovered.photos = null;
     transcript.attach.mockClear();
     transcript.cancel.mockClear();
     transcript.finish.mockReset();
@@ -345,6 +348,7 @@ describe("useVoiceEntry", () => {
                 .mockReturnValueOnce(
                     Effect.fail(new CloudError({ cause: new Error("offline"), kind: "action", path: "look" }))
                 )
+                .mockReturnValueOnce(Effect.succeed({ ok: false, reason: "providerError", transcript: null }))
                 .mockReturnValue(Effect.succeed(OK)),
             speakText: vi.fn(() => Effect.succeed({ ...OK, order: 2 })),
         });
@@ -359,16 +363,29 @@ describe("useVoiceEntry", () => {
         await act(async () => {
             result.current.retry();
         });
+        await waitFor(() => expect(result.current.phase).toMatchObject({ kind: "failed", reason: "provider" }));
+        await act(async () => {
+            result.current.retry();
+        });
         turns = [ANSWERED];
         rerender();
         await waitFor(() => expect(result.current.phase.kind).toBe("missed"));
-        const [first, second] = vi.mocked(transport.look).mock.calls.map(([request]) => request.captureId);
-        expect(second).toBe(first);
+        const [first, second, third] = vi.mocked(transport.look).mock.calls.map(([request]) => request.captureId);
+        expect([second, third]).toStrictEqual([first, first]);
         expect(result.current.sight?.captureId).toBe(first);
 
         await act(async () => {
             result.current.sendText("quince");
         });
         expect(result.current.sight).toBeNull();
+    });
+
+    it("reads a photo recovered from the camera without opening the mic, which would count another capture", async () => {
+        recovered.photos = [{ height: 4000, uri: "file:///cache/recovered.jpg", width: 3000 }];
+        const transport = makeTransport();
+        const { result } = mount(transport);
+        await waitFor(() => expect(result.current.phase.kind).toBe("thinking"));
+        expect(result.current.sight?.photo.uri).toBe("file:///cache/recovered.jpg");
+        expect(transport.openStream).not.toHaveBeenCalled();
     });
 });
