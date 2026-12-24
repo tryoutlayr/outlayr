@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { Id } from "./_generated/id";
 import { AudioClip, CurrencyCode, IsoDay, LanguageTag, withinNameBudget } from "./lib/captureArgs";
 import { ProposedDraft, VoiceDraft } from "./lib/voiceDraft";
+import { VoiceQuestion } from "./lib/voiceQuestion";
 import { CaptureAdmission } from "./receiptScan.spec";
 import type { listTurns } from "./voiceEntry";
 
@@ -149,6 +150,8 @@ export const VoiceTurn = Schema.Struct({
 export type VoiceTurn = typeof VoiceTurn.Type;
 
 const BegunTurn = Schema.Struct({
+    /** The question whose answer is on screen. */
+    asked: Schema.optional(VoiceQuestion),
     attempt: Schema.Number,
     reuse: Schema.Boolean,
     previous: Schema.NullOr(Schema.Struct({ draft: VoiceDraft, said: Schema.String })),
