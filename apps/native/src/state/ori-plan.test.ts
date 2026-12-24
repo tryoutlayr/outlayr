@@ -25,6 +25,7 @@ import { undoLedgerChange } from "./ledger-change";
 import { saveOriPlan } from "./ori-plan";
 
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
+vi.mock("./surfaces-commands", () => ({ rearmInstallmentReminders: () => undefined }));
 
 const NOW = new Date(Date.UTC(2026, 11, 24, 15));
 const day = (date: number) => new Date(Date.UTC(2026, 11, date, 12));
