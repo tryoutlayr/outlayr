@@ -40,7 +40,9 @@ const ORI_SIZE = 150;
 const ORI_PRESS_SCALE = 0.96;
 
 const FAILURE_KEY = {
+    cameraDenied: "receipt.failed.denied",
     denied: "voice.failed.denied",
+    noCamera: "receipt.failed.noCamera",
     notConfigured: "voice.failed.notConfigured",
     notEntitled: "voice.failed.notEntitled",
     offline: "voice.failed.offline",
@@ -50,6 +52,7 @@ const FAILURE_KEY = {
     timeout: "voice.failed.timeout",
     unauthenticated: "voice.failed.unauthenticated",
     unclear: "voice.failed.unclear",
+    unreadable: "receipt.failed.unreadable",
 } as const satisfies Record<VoiceFailure, string>;
 
 function oriStateOf(phase: VoicePhase): OriState {

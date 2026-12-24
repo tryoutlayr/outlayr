@@ -31,6 +31,13 @@ vi.mock("convex/react", () => ({
     useQueries: () => ({ turns }),
 }));
 
+vi.mock("@/hooks/use-receipt-scan", () => ({
+    libraryPick: () => Effect.succeed([{ height: 4000, uri: "file:///cache/receipt.jpg", width: 3000 }]),
+    photosFrom: (picked: unknown) => picked,
+}));
+
+vi.mock("@/lib/pending-pick", () => ({ pendingPick: () => Effect.succeed(null) }));
+
 vi.mock("@/lib/cloud-ai", () => ({
     VOICE_TURNS_QUERY: {},
     voiceThreadTransport: () => {
@@ -39,6 +46,7 @@ vi.mock("@/lib/cloud-ai", () => ({
 }));
 
 vi.mock("@/state/entry-commands", () => ({
+    entryMedia: { prepareReceiptImage: () => Effect.succeed({ bytes: new ArrayBuffer(8) }) },
     fromCommand: (_command: unknown, input: { call: Effect.Effect<SpeakOutcome, CloudError>; signal: AbortSignal }) =>
         input.call.pipe(Effect.map((value) => Option.some(value))),
     voidFlowCommand: {},
@@ -73,6 +81,7 @@ const ANSWERED: ThreadTurn = { order: 1, proposed: { draft: null, miss: "amount"
 function makeTransport(overrides: Partial<VoiceThreadTransport> = {}): VoiceThreadTransport {
     return {
         end: vi.fn(() => Effect.succeed(null)),
+        look: vi.fn(() => Effect.succeed(OK)),
         openStream: vi.fn(() => Effect.succeed(OPENED)),
         previewText: vi.fn(() => Effect.void),
         speak: vi.fn(() => Effect.succeed(OK)),
@@ -327,5 +336,39 @@ describe("useVoiceEntry", () => {
         expect(third?.card).toBe(-1);
         expect(second?.captureId).not.toBe(first?.captureId);
         expect(third?.captureId).toBe(second?.captureId);
+    });
+
+    it("resends a photo under the capture it was counted on, and knows which answer came from it", async () => {
+        const transport = makeTransport({
+            look: vi
+                .fn<VoiceThreadTransport["look"]>()
+                .mockReturnValueOnce(
+                    Effect.fail(new CloudError({ cause: new Error("offline"), kind: "action", path: "look" }))
+                )
+                .mockReturnValue(Effect.succeed(OK)),
+            speakText: vi.fn(() => Effect.succeed({ ...OK, order: 2 })),
+        });
+        const { rerender, result } = mount(transport);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.attach("library");
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("failed"));
+        expect(result.current.sight?.photo.uri).toBe("file:///cache/receipt.jpg");
+
+        await act(async () => {
+            result.current.retry();
+        });
+        turns = [ANSWERED];
+        rerender();
+        await waitFor(() => expect(result.current.phase.kind).toBe("missed"));
+        const [first, second] = vi.mocked(transport.look).mock.calls.map(([request]) => request.captureId);
+        expect(second).toBe(first);
+        expect(result.current.sight?.captureId).toBe(first);
+
+        await act(async () => {
+            result.current.sendText("quince");
+        });
+        expect(result.current.sight).toBeNull();
     });
 });

@@ -19,7 +19,21 @@ import { useTranslation } from "@/i18n/context";
 import type { VoiceDraft, VoiceQuestion, VoiceQuote } from "@/lib/cloud-ai";
 import { useOnMount, useTimers } from "@/lib/lifecycle";
 
-export type OriFixtureState = "review" | "amount" | "offtopic" | "unsupported" | "offline";
+export type OriFixtureState =
+    | "review"
+    | "amount"
+    | "offtopic"
+    | "unsupported"
+    | "offline"
+    | "nopurchase"
+    | "unreadable"
+    | "installments";
+
+const PHOTO_MISS = {
+    installments: "unsupported",
+    nopurchase: "noPurchase",
+    unreadable: "unreadable",
+} as const;
 
 const NO_SUGGESTIONS: SuggestedVoiceFields = {
     account: false,
@@ -76,7 +90,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
         ];
         const resolved = resolveVoiceDraft({ ...CONTEXT, draft: raw, now });
         return {
-            phase: { context: CONTEXT, changed: null, draft: raw, kind: "review", order: 0, quotes },
+            phase: { context: CONTEXT, changed: null, draft: raw, kind: "review", order: 0, quotes, receipt: null },
             quotes,
             raw,
             requestText: "Registra $15 en comida en Farmatodo",
@@ -85,7 +99,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     }
     if (state === "amount") {
         return {
-            phase: { kind: "missed", miss: "amount", order: 0, text: "Registra… en Farmatodo" },
+            phase: { handoff: null, kind: "missed", miss: "amount", order: 0, text: "Registra… en Farmatodo" },
             quotes: null,
             raw: null,
             requestText: "Registra… en Farmatodo",
@@ -94,7 +108,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     }
     if (state === "offtopic") {
         return {
-            phase: { kind: "missed", miss: "offTopic", order: 0, text: "Escríbeme un código en Python" },
+            phase: { handoff: null, kind: "missed", miss: "offTopic", order: 0, text: "Escríbeme un código en Python" },
             quotes: null,
             raw: null,
             requestText: "Escríbeme un código en Python",
@@ -103,10 +117,25 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     }
     if (state === "unsupported") {
         return {
-            phase: { kind: "missed", miss: "unsupported", order: 0, text: "Cierra mi sesión" },
+            phase: { handoff: null, kind: "missed", miss: "unsupported", order: 0, text: "Cierra mi sesión" },
             quotes: null,
             raw: null,
             requestText: "Cierra mi sesión",
+            resolved: null,
+        };
+    }
+    if (state === "installments" || state === "nopurchase" || state === "unreadable") {
+        return {
+            phase: {
+                handoff: state === "installments" ? state : null,
+                kind: "missed",
+                miss: PHOTO_MISS[state],
+                order: 0,
+                text: "",
+            },
+            quotes: null,
+            raw: null,
+            requestText: "Lee esta imagen",
             resolved: null,
         };
     }
@@ -214,6 +243,7 @@ function OriFixtureScreen({
                 inputText=""
                 level={flow?.level ?? still}
                 merchantMark={null}
+                onAttach={NOOP}
                 onClose={NOOP}
                 onEditAccount={NOOP}
                 onEditAmount={NOOP}
@@ -230,6 +260,7 @@ function OriFixtureScreen({
                 onInputFocus={NOOP}
                 onListenAgain={NOOP}
                 onManual={NOOP}
+                onPlan={NOOP}
                 onResume={null}
                 onRetrySame={NOOP}
                 onSave={NOOP}
@@ -240,6 +271,7 @@ function OriFixtureScreen({
                 onStop={NOOP}
                 partial={flow?.partial}
                 phase={data.phase}
+                photo={null}
                 requestText={data.requestText}
                 suggestions={data.suggestions}
                 toName={null}

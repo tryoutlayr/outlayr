@@ -28,12 +28,15 @@ import type { SilenceWatch, VoiceTurn, VoiceFailure, VoiceTakeMetrics } from "@/
 import type { CapturePool } from "@/hooks/use-capture-pool";
 import { useRealtimeTranscript } from "@/hooks/use-realtime-transcript";
 import type { RealtimeStart, RealtimeTranscript, Take } from "@/hooks/use-realtime-transcript";
+import { cameraPick, libraryPick, photosFrom } from "@/hooks/use-receipt-scan";
+import type { ScanPhoto } from "@/hooks/use-receipt-scan";
 import { trackCapturesWall } from "@/hooks/use-usage-limits";
 import { duringHandoff } from "@/lib/app-handoff";
 import { VOICE_TURNS_QUERY, voiceThreadTransport } from "@/lib/cloud-ai";
 import type {
     DraftField,
     DraftMiss,
+    ReceiptDraft,
     SpeakRefusal,
     SpeakRequest,
     ThreadRefusal,
@@ -45,17 +48,23 @@ import type {
 } from "@/lib/cloud-ai";
 import type { CloudError } from "@/lib/cloud-error";
 import { useLatest, useOnMount, useLayoutMirror } from "@/lib/lifecycle";
+import { pendingPick } from "@/lib/pending-pick";
 import { researchClient } from "@/lib/posthog";
 import { voiceKeyterms } from "@/lib/realtime-scribe";
 import { TranscriptStreamError } from "@/lib/transcript-stream";
-import { timedCaptureCommand, VOICE_SPEAK_TIMEOUT } from "@/state/capture-commands";
-import { fromCommand, voidFlowCommand } from "@/state/entry-commands";
+import { RECEIPT_SCAN_TIMEOUT, timedCaptureCommand, VOICE_SPEAK_TIMEOUT } from "@/state/capture-commands";
+import { entryMedia, fromCommand, voidFlowCommand } from "@/state/entry-commands";
 import { logged } from "@/state/entry-save";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 const speakCommand = timedCaptureCommand<Effect.Success<ReturnType<VoiceThreadTransport["speakText"]>>, CloudError>({
     operation: "speak",
     timeout: VOICE_SPEAK_TIMEOUT,
+});
+
+const lookCommand = timedCaptureCommand<Effect.Success<ReturnType<VoiceThreadTransport["look"]>>, CloudError>({
+    operation: "scan",
+    timeout: RECEIPT_SCAN_TIMEOUT,
 });
 
 const streamCommand = timedCaptureCommand<Effect.Success<ReturnType<VoiceThreadTransport["openStream"]>>, CloudError>({
@@ -82,22 +91,44 @@ export type VoicePhase<Context = unknown> =
           kind: "review";
           order: number;
           quotes: readonly VoiceQuote[] | null;
+          /** What a photographed receipt lists, for the entry to keep. */
+          receipt: ReceiptDraft | null;
       }
-    | { kind: "missed"; miss: DraftMiss; order: number; text: string }
+    | {
+          /** The screen that can finish what this one cannot. */
+          handoff: "installments" | null;
+          kind: "missed";
+          miss: DraftMiss;
+          order: number;
+          text: string;
+      }
     | { kind: "answered"; order: number; question: VoiceQuestion; text: string }
     | { kind: "failed"; reason: VoiceFailure; transcript: string | null };
+
+/** A photo sent to Ori. */
+export interface Sight {
+    captureId: string;
+    /** The JPEG that was sent; null until it is ready. */
+    image: ArrayBuffer | null;
+    photo: ScanPhoto;
+}
+
+export type PhotoSource = "camera" | "library";
 
 interface UseVoiceEntryArgs<Context> {
     context: Context;
     /** The subtag Scribe takes as `language_code`, like `es`. */
     language: string;
     pool?: CapturePool;
+    /** ISO 3166-1 alpha-2, to tell apart the currencies that share a symbol in a photo. */
+    regionCode?: string;
     zone?: LedgerZone;
     request: Omit<SpeakRequest, "after" | "audio" | "card" | "captureId" | "takeId" | "threadId" | "today">;
     transport?: VoiceThreadTransport;
 }
 
 export interface UseVoiceEntryResult<Context> {
+    attach: (source: PhotoSource) => void;
     cancel: () => void;
     finish: () => void;
     heard: string | null;
@@ -112,6 +143,8 @@ export interface UseVoiceEntryResult<Context> {
     resume: (() => void) | null;
     retry: () => void;
     sendText: (text: string) => void;
+    /** The photo behind the current phase, or null when it came from words. */
+    sight: Sight | null;
     spoke: boolean;
     threadId: string | null;
     turns: VoiceTurn[];
@@ -187,19 +220,54 @@ type Attempt = {
     readonly capture: Capture;
     /** The stream's own payment, good for one send. */
     readonly takeId: string | null;
-} & ({ readonly kind: "take"; readonly take: Take } | { readonly kind: "typed"; readonly text: string });
+} & (
+    | { readonly image: ArrayBuffer; readonly kind: "photo"; readonly photo: ScanPhoto }
+    | { readonly kind: "take"; readonly take: Take }
+    | { readonly kind: "typed"; readonly text: string }
+);
 
 function attemptText(attempt: Attempt): string | null {
     if (attempt.kind === "typed") {
         return attempt.text;
     }
+    if (attempt.kind === "photo") {
+        return null;
+    }
     return attempt.take.kind === "transcript" ? attempt.take.text : null;
+}
+
+const sightOf = (attempt: Attempt): Sight | null =>
+    attempt.kind === "photo" ? { captureId: attempt.capture.id, image: attempt.image, photo: attempt.photo } : null;
+
+const sightKey = (threadId: string | null, order: number) => `${threadId}:${order}`;
+
+function sightIn(
+    phase: VoicePhase,
+    threadId: string | null,
+    sights: ReadonlyMap<string, Sight>,
+    sending: Sight | null
+): Sight | null {
+    switch (phase.kind) {
+        case "failed":
+        case "sending": {
+            return sending;
+        }
+        case "answered":
+        case "missed":
+        case "review":
+        case "thinking": {
+            return sights.get(sightKey(threadId, phase.order)) ?? null;
+        }
+        default: {
+            return null;
+        }
+    }
 }
 
 function speakAttempt(
     api: VoiceThreadTransport,
     ledger: Omit<SpeakRequest, "audio" | "captureId" | "takeId">,
-    attempt: Attempt
+    attempt: Exclude<Attempt, { kind: "photo" }>
 ) {
     const request: Omit<SpeakRequest, "audio"> = { ...ledger, captureId: attempt.capture.id };
     if (attempt.takeId !== null) {
@@ -267,16 +335,21 @@ interface VoicePorts<Context> {
     api: VoiceThreadTransport;
     activeRef: RefObject<ActiveTake | null>;
     captureRef: RefObject<Capture>;
+    /** Remembers which photo an answer is about. */
+    keepSight: (threadId: string, order: number, sight: Sight) => void;
     latest: RefObject<{
         answered: Answered<Context> | null;
         reviewed: Reviewed<Context> | null;
         context: Context;
+        regionCode: string | undefined;
         request: UseVoiceEntryArgs<Context>["request"];
         zone: LedgerZone;
     }>;
     pool: CapturePool | undefined;
     retryRef: RefObject<Attempt | null>;
     setPhase: (phase: VoicePhase<Context>) => void;
+    /** The photo being sent, null for words. */
+    setSending: (sight: Sight | null) => void;
     setSpoke: (spoke: boolean) => void;
     setThreadId: (threadId: string | null) => void;
     speakAbortRef: RefObject<AbortController | null>;
@@ -445,7 +518,7 @@ const sendAttempt: <Context>(
     if (id === null || !active || take !== takeRef.current) {
         return;
     }
-    const { answered, context: sentContext, request: sentRequest, reviewed, zone } = latest.current;
+    const { answered, context: sentContext, regionCode, request: sentRequest, reviewed, zone } = latest.current;
     const controller = new AbortController();
     speakAbortRef.current = controller;
     capture.sent = true;
@@ -456,10 +529,15 @@ const sendAttempt: <Context>(
         threadId: id,
         today: localIsoDate(yield* DateTime.nowAsDate, zone),
     };
-    const result = yield* fromCommand(speakCommand, {
-        call: speakAttempt(api, ledger, attempt),
-        signal: controller.signal,
-    }).pipe(Effect.exit);
+    const { signal } = controller;
+    const result = yield* (
+        attempt.kind === "photo"
+            ? fromCommand(lookCommand, {
+                  call: api.look({ ...ledger, captureId: capture.id, image: attempt.image, regionCode }),
+                  signal,
+              })
+            : fromCommand(speakCommand, { call: speakAttempt(api, ledger, attempt), signal })
+    ).pipe(Effect.exit);
     const settled = Exit.isSuccess(result) ? Option.getOrNull(result.value) : null;
     if (settled?.ok === false && settled.reason === "notEntitled") {
         capture.sent = false;
@@ -483,6 +561,10 @@ const sendAttempt: <Context>(
         capture.landed = settled.order;
         if (take !== takeRef.current) {
             return;
+        }
+        const sight = sightOf(attempt);
+        if (sight !== null) {
+            ports.keepSight(id, settled.order, sight);
         }
         const heard = text ?? settled.transcript ?? "";
         setPhase({ context: sentContext, kind: "thinking", order: settled.order, text: heard });
@@ -569,9 +651,62 @@ const sendFlow = Effect.fn("VoiceEntry.send")(function* send<Context>(ports: Voi
     const text = attemptText(attempt);
     ports.activeRef.current = activeTake(yield* Clock.currentTimeMillis, false);
     ports.retryRef.current = attempt;
+    ports.setSending(sightOf(attempt));
     ports.setPhase({ kind: "sending", text });
     if (!stopAtPool(ports, attempt.capture, text)) {
         yield* sendAttempt(ports, take, attempt);
+    }
+});
+
+const sendPhoto = Effect.fn("VoiceEntry.sendPhoto")(function* sendPhoto<Context>(
+    ports: VoicePorts<Context>,
+    photo: ScanPhoto
+) {
+    supersedeTake(ports);
+    const take = ports.takeRef.current;
+    const capture = ports.captureRef.current;
+    ports.activeRef.current = activeTake(yield* Clock.currentTimeMillis, false);
+    ports.retryRef.current = null;
+    ports.setSending({ captureId: capture.id, image: null, photo });
+    ports.setPhase({ kind: "sending", text: null });
+    const prepared = yield* entryMedia
+        .prepareReceiptImage(photo.uri)
+        .pipe(Effect.catchCause(() => Effect.succeed(null)));
+    if (take !== ports.takeRef.current) {
+        return;
+    }
+    if (prepared === null) {
+        fail(ports, take, "unreadable");
+        return;
+    }
+    yield* sendFlow(ports, { capture, image: prepared.bytes, kind: "photo", photo, takeId: null });
+});
+
+const attachPhoto = Effect.fn("VoiceEntry.attachPhoto")(function* attachPhoto<Context>(
+    ports: VoicePorts<Context>,
+    source: PhotoSource
+) {
+    const take = ports.takeRef.current;
+    const pick =
+        source === "camera"
+            ? cameraPick("ori").pipe(
+                  Effect.mapError((reason) => (reason === "denied" ? ("cameraDenied" as const) : reason))
+              )
+            : libraryPick("ori").pipe(Effect.mapError(() => "unreadable" as const));
+    const photo = yield* pick.pipe(
+        Effect.map((result) => photosFrom(result)[0]),
+        Effect.catch((reason) =>
+            Effect.sync(() => {
+                if (take === ports.takeRef.current) {
+                    ports.setSending(null);
+                    ports.setPhase({ kind: "failed", reason, transcript: null });
+                }
+                return undefined;
+            })
+        )
+    );
+    if (photo !== undefined && take === ports.takeRef.current) {
+        yield* sendPhoto(ports, photo);
     }
 });
 
@@ -647,6 +782,7 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
     const startedAt = yield* Clock.currentTimeMillis;
     supersedeTake(ports);
     ports.retryRef.current = null;
+    ports.setSending(null);
     ports.activeRef.current = activeTake(startedAt, true);
     if (stopAtPool(ports, ports.captureRef.current, null)) {
         return;
@@ -718,6 +854,7 @@ export function useVoiceEntry<Context>({
     context,
     language,
     pool,
+    regionCode,
     request,
     zone = DEVICE_ZONE,
     transport,
@@ -726,6 +863,8 @@ export function useVoiceEntry<Context>({
     const [answered, setAnswered] = useState<Answered<Context> | null>(null);
     const [reviewed, setReviewed] = useState<Reviewed<Context> | null>(null);
     const [threadId, setThreadId] = useState<string | null>(null);
+    const [sending, setSending] = useState<Sight | null>(null);
+    const [sights, setSights] = useState<ReadonlyMap<string, Sight>>(() => new Map());
     const [spoke, setSpoke] = useState(false);
     /** Bumped by every cancel/listenAgain so a stop racing a start cannot land on the wrong take. */
     const takeRef = useRef(0);
@@ -761,16 +900,20 @@ export function useVoiceEntry<Context>({
     ).turns;
     const thread: readonly ThreadTurn[] = Array.isArray(threadTurns) ? threadTurns : NO_TURNS;
 
-    const latest = useLatest({ answered, context, request, reviewed, zone });
+    const latest = useLatest({ answered, context, regionCode, request, reviewed, zone });
 
     const ports: VoicePorts<Context> = {
         api,
         activeRef,
         captureRef,
+        keepSight: (id, order, kept) => {
+            setSights((before) => new Map(before).set(sightKey(id, order), kept));
+        },
         latest,
         pool,
         retryRef,
         setPhase,
+        setSending,
         setSpoke,
         setThreadId,
         speakAbortRef,
@@ -787,6 +930,16 @@ export function useVoiceEntry<Context>({
         queueMicrotask(() => {
             if (!disposed) {
                 start(startTake(ports));
+                // Android can tear the app down under the camera, and the photo is handed over on the way back.
+                start(
+                    pendingPick("ori").pipe(
+                        Effect.map((result) => (result === null ? undefined : photosFrom(result)[0])),
+                        Effect.catchCause(() => Effect.succeed(undefined)),
+                        Effect.flatMap((photo) =>
+                            photo === undefined || disposed ? Effect.void : sendPhoto(portsRef.current, photo)
+                        )
+                    )
+                );
             }
         });
         return () => {
@@ -862,6 +1015,13 @@ export function useVoiceEntry<Context>({
                   setPhase(reviewed.phase);
               };
 
+    const attach = (source: PhotoSource) => {
+        hush();
+        start(attachPhoto(ports, source));
+    };
+
+    const sight = sightIn(settledPhase, threadId, sights, sending);
+
     const listenAgain = () => {
         start(startTake(ports));
     };
@@ -879,6 +1039,7 @@ export function useVoiceEntry<Context>({
     };
 
     return {
+        attach,
         cancel,
         finish,
         heard,
@@ -890,6 +1051,7 @@ export function useVoiceEntry<Context>({
         resume,
         retry,
         sendText,
+        sight,
         spoke,
         threadId,
         turns,

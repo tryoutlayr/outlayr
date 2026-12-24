@@ -1,3 +1,4 @@
+import { serializeReceipt } from "@outlayr/money/receipt";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
@@ -8,6 +9,7 @@ import { fromCommand } from "@/state/entry-commands";
 import { commitEntry } from "@/state/entry-commit";
 
 import { voiceEntryDraft } from "./entry-drafts";
+import type { Proof } from "./use-voice-corrections";
 
 type Filing = NonNullable<ReturnType<typeof savableEntry>>;
 
@@ -21,13 +23,21 @@ export interface SavedVoice {
 export const saveVoiceEntry = Effect.fn("Voice.saveEntry")(function* saveVoiceEntry(
     db: Database,
     draft: ResolvedVoiceEntry,
-    filing: Filing
+    filing: Filing,
+    /** The photo it was read from, already on disk. */
+    kept: { attachment: string | null; receipt: Proof["receipt"] } | null
 ) {
+    const attachment = kept?.attachment ?? null;
+    const receipt = kept?.receipt ?? null;
     const outcome = yield* commitEntry({
+        attachments: attachment === null ? [] : [{ id: null, imageKey: null, imageUri: attachment, name: null }],
         db,
-        draft: voiceEntryDraft(draft, filing.categoryId),
+        draft: {
+            ...voiceEntryDraft(draft, filing.categoryId),
+            receipt: receipt === null ? null : serializeReceipt(receipt),
+        },
         pendingCategory: filing.pendingCategory ?? undefined,
-        source: "voice",
+        source: kept === null ? "voice" : "scan",
     });
     if (outcome.kind === "failed") {
         return null;

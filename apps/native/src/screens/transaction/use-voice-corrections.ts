@@ -14,7 +14,8 @@ import type {
     VoiceTransferCorrections,
 } from "@/domain/voice-review";
 import { LEAVES_CARD } from "@/hooks/use-voice-entry";
-import type { VoicePhase } from "@/hooks/use-voice-entry";
+import type { Sight, VoicePhase } from "@/hooks/use-voice-entry";
+import type { ReceiptDraft } from "@/lib/cloud-ai";
 
 const CORRECTING: ReadonlySet<VoicePhase["kind"]> = new Set(["starting", "listening", "sending", "thinking"]);
 
@@ -28,29 +29,51 @@ const NOTHING_SUGGESTED: SuggestedVoiceFields = {
     to: false,
 };
 
+/** The photo a card was read from, which its entry keeps. */
+export interface Proof {
+    image: ArrayBuffer;
+    receipt: ReceiptDraft | null;
+}
+
 interface Held {
     base: ResolvedVoiceDraft | null;
     corrections: VoiceCorrections;
+    proof: Proof | null;
     review: Review | null;
     suggested: SuggestedVoiceFields;
     threadId: string | null;
 }
 
+function proofOf(review: Review | null, sight: Sight | null): Proof | null {
+    return review === null || sight === null || sight.image === null
+        ? null
+        : { image: sight.image, receipt: review.receipt };
+}
+
+function suggestedIn({ draft, quotes }: Review, sight: Sight | null): SuggestedVoiceFields {
+    const suggested = suggestedVoiceFields(draft, quotes);
+    // A receipt never prints its category.
+    return sight === null || draft.kind === "transfer" ? suggested : { ...suggested, category: true };
+}
+
 export function useVoiceCorrections({
     phase,
     proposal,
+    sight,
     threadId,
 }: {
     phase: VoicePhase;
     proposal: ResolvedVoiceDraft | null;
+    sight: Sight | null;
     threadId: string | null;
 }) {
     const review = phase.kind === "review" ? phase : null;
     const [held, setHeld] = useState<Held>(() => ({
         base: proposal,
         corrections: {},
+        proof: proofOf(review, sight),
         review,
-        suggested: review === null ? NOTHING_SUGGESTED : suggestedVoiceFields(review.draft, review.quotes),
+        suggested: review === null ? NOTHING_SUGGESTED : suggestedIn(review, sight),
         threadId,
     }));
     let current = held;
@@ -63,7 +86,7 @@ export function useVoiceCorrections({
                 continues && held.base !== null
                     ? carryVoiceCorrections(proposal, held.corrections, { changed, previous: held.base })
                     : {};
-            const quoted = suggestedVoiceFields(review.draft, review.quotes);
+            const quoted = suggestedIn(review, sight);
             const suggested =
                 continues && held.review !== null
                     ? carrySuggestedFields(
@@ -72,7 +95,8 @@ export function useVoiceCorrections({
                           quoted
                       )
                     : quoted;
-            current = { base: proposal, corrections, review, suggested, threadId };
+            const proof = proofOf(review, sight) ?? (continues ? held.proof : null);
+            current = { base: proposal, corrections, proof, review, suggested, threadId };
         } else if (held.threadId !== threadId) {
             current = { ...held, threadId };
         }
@@ -113,5 +137,5 @@ export function useVoiceCorrections({
         from: suggested.from && corrections.transfer?.fromAccount === undefined,
         to: suggested.to && corrections.transfer?.toAccount === undefined,
     };
-    return { answered, editEntry, editTransfer, resolved, suggestions, unsaved, waiting };
+    return { answered, editEntry, editTransfer, proof: current.proof, resolved, suggestions, unsaved, waiting };
 }

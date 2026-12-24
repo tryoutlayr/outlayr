@@ -53,7 +53,6 @@ import type { TranslatableKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 import { useMirror } from "@/lib/lifecycle";
-import { persistAttachmentBytes } from "@/lib/photo-storage";
 import { useHaptics } from "@/lib/use-haptics";
 import { useScreenSize } from "@/navigation/screen-frame";
 import { openAppSettings, voidFlowCommand } from "@/state/entry-commands";
@@ -64,6 +63,7 @@ import { useAtomCommand } from "@/state/use-atom-command";
 import { useColors } from "@/theme/use-colors";
 
 import { scanEntryDraft } from "./entry-drafts";
+import { keptScan } from "./kept-scan";
 import { usePromptLedger } from "./use-prompt-ledger";
 import { useResolvedPhase } from "./use-resolved-phase";
 
@@ -449,15 +449,6 @@ function pairRates(paid: RateTable, ledger: RateTable, paidCode: string): RateTa
         p2p: (coin, quote, dateKey) =>
             coin === paidCode ? paid.p2p(coin, quote, dateKey) : ledger.p2p(coin, quote, dateKey),
     };
-}
-
-function keptScan(image: ArrayBuffer): string | null {
-    try {
-        return persistAttachmentBytes(new Uint8Array(image));
-    } catch (error) {
-        console.error("Failed to keep the scanned receipt", error);
-        return null;
-    }
 }
 
 interface WriteEntryInput {
