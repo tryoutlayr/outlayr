@@ -87,7 +87,7 @@ interface Saved {
     /** Only an expense or income is worth asking for a rating. */
     asksRating: boolean;
     title: string;
-    undo: Effect.Effect<unknown, unknown>;
+    undo: Effect.Effect<unknown, Error>;
 }
 
 interface NewestSave {

@@ -111,7 +111,7 @@ describe("ledger change", () => {
                 Effect.gen(function* plan() {
                     yield* transactionsRepo.create(db, lunch({ note: "Coffee" }));
                     yield* transactionsRepo.remove(db, kept);
-                    yield* Effect.fail("no such account");
+                    return yield* Effect.fail("no such account");
                 })
             )
         );
