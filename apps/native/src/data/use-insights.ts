@@ -64,7 +64,7 @@ export interface UseInsightsResult {
 }
 
 // The compiler can reuse a hook result across the query and aggregation without dropping the window caches.
-function useInsightsCalendar(db: Database) {
+export function useInsightsCalendar(db: Database) {
     return {
         firstDayOfMonth: useMeta(db, "firstDayOfMonth"),
         firstWeekday: useMeta(db, "firstWeekday"),

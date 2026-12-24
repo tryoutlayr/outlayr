@@ -33,6 +33,7 @@ export type {
     VoiceQuote,
     VoiceRecurrence,
 } from "@outlayr/backend/confect/lib/voiceDraft";
+export type { VoiceQuestion } from "@outlayr/backend/confect/lib/voiceQuestion";
 export type { VoiceTurn as ThreadTurn } from "@outlayr/backend/confect/voiceEntry.spec";
 
 export type ReceiptDraft = typeof ReceiptDraftSchema.Type;

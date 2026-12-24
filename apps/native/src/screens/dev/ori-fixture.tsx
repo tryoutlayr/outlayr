@@ -1,9 +1,12 @@
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { OriAnswer } from "@/components/ori/ori-answer";
 import type { OriInputHandle } from "@/components/ori/ori-dock";
 import { OriScreenView } from "@/components/ori/ori-screen-view";
 import { useNow } from "@/data/use-now";
@@ -13,7 +16,7 @@ import { suggestedVoiceFields } from "@/domain/voice-review";
 import type { SuggestedVoiceFields } from "@/domain/voice-review";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { useTranslation } from "@/i18n/context";
-import type { VoiceDraft, VoiceQuote } from "@/lib/cloud-ai";
+import type { VoiceDraft, VoiceQuestion, VoiceQuote } from "@/lib/cloud-ai";
 import { useOnMount, useTimers } from "@/lib/lifecycle";
 
 export type OriFixtureState = "review" | "amount" | "offtopic" | "unsupported" | "offline";
@@ -100,10 +103,10 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     }
     if (state === "unsupported") {
         return {
-            phase: { kind: "missed", miss: "unsupported", order: 0, text: "¿Cuánto gasté este mes?" },
+            phase: { kind: "missed", miss: "unsupported", order: 0, text: "Cierra mi sesión" },
             quotes: null,
             raw: null,
-            requestText: "¿Cuánto gasté este mes?",
+            requestText: "Cierra mi sesión",
             resolved: null,
         };
     }
@@ -179,9 +182,11 @@ function useOriFlow(nowMs: number) {
 }
 
 function OriFixtureScreen({
+    answer = null,
     data,
     flow,
 }: {
+    answer?: ReactNode;
     data: Omit<FixtureData, "raw" | "quotes"> & { suggestions: SuggestedVoiceFields };
     flow?: ReturnType<typeof useOriFlow>;
 }) {
@@ -199,6 +204,7 @@ function OriFixtureScreen({
         <View className="bg-background flex-1" style={{ paddingTop: top }}>
             <OriScreenView
                 accountName={accountName}
+                answer={answer}
                 categoryName={categoryName}
                 draft={data.resolved}
                 entitled
@@ -224,6 +230,7 @@ function OriFixtureScreen({
                 onInputFocus={NOOP}
                 onListenAgain={NOOP}
                 onManual={NOOP}
+                onResume={null}
                 onRetrySame={NOOP}
                 onSave={NOOP}
                 onSeePro={NOOP}
@@ -236,6 +243,7 @@ function OriFixtureScreen({
                 requestText={data.requestText}
                 suggestions={data.suggestions}
                 toName={null}
+                unsavedDraft={null}
                 waitingDraft={flow?.waitingDraft}
                 zone={DEVICE_ZONE}
             />
@@ -259,6 +267,43 @@ export function OriFlowFixture() {
         <OriFixtureScreen
             data={{ phase: flow.phase, requestText: flow.requestText, resolved: flow.draft, suggestions }}
             flow={flow}
+        />
+    );
+}
+
+const THIS_MONTH = { kind: "calendar", offset: 0, unit: "month" } as const;
+const ASKED: Record<VoiceQuestion["subject"], string> = {
+    balance: "¿Cuánto tengo?",
+    budget: "¿Cuánto me queda del presupuesto?",
+    income: "¿Cuánto recibí este mes?",
+    net: "¿Cuánto me quedó este mes?",
+    spent: "¿Cuánto gasté este mes?",
+    upcoming: "¿Qué pagos vienen este mes?",
+};
+const isSubject = (value: string | undefined): value is VoiceQuestion["subject"] =>
+    value !== undefined && value in ASKED;
+
+/** Answers from the ledger on the device; only the reading of the question is made up. */
+export function OriAnswerFixture({ matching, subject }: { matching?: string; subject?: string }) {
+    const nowMs = useNow();
+    const router = useRouter();
+    const asked = isSubject(subject) ? subject : "spent";
+    const question: VoiceQuestion = {
+        accountName: null,
+        categoryName: null,
+        matching: matching ?? null,
+        period: THIS_MONTH,
+        subject: asked,
+    };
+    return (
+        <OriFixtureScreen
+            answer={<OriAnswer nowMs={nowMs} onOpen={(href) => router.push(href)} question={question} />}
+            data={{
+                phase: { kind: "answered", order: 0, question, text: ASKED[asked] },
+                requestText: ASKED[asked],
+                resolved: null,
+                suggestions: NO_SUGGESTIONS,
+            }}
         />
     );
 }
