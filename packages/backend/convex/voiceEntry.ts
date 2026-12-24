@@ -5,6 +5,7 @@ export const admitStream = registeredFunctions.admitStream;
 export const answerTurn = registeredFunctions.answerTurn;
 export const beginTurn = registeredFunctions.beginTurn;
 export const endThread = registeredFunctions.endThread;
+export const expireCapture = registeredFunctions.expireCapture;
 export const expireThread = registeredFunctions.expireThread;
 export const forgetUser = registeredFunctions.forgetUser;
 export const listTurns = registeredFunctions.listTurns;

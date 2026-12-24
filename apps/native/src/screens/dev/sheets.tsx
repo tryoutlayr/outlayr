@@ -17,6 +17,8 @@ import { autologMonthKey } from "@/domain/autolog-cap";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
+import { OriFixture, OriFlowFixture } from "@/screens/dev/ori-fixture";
+import type { OriFixtureState } from "@/screens/dev/ori-fixture";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
 import { ResearchFixture } from "@/screens/dev/research-fixture";
@@ -45,6 +47,12 @@ const SHEETS = [
     "product-news",
     "product-news-signup",
     "voice-account",
+    "ori-flow",
+    "ori-review",
+    "ori-amount",
+    "ori-offtopic",
+    "ori-unsupported",
+    "ori-offline",
     "first-week",
     "new-year",
     "research-shortcut",
@@ -56,6 +64,14 @@ const SHEETS = [
 const isSheet = Schema.is(Schema.Literals(SHEETS));
 const isProStatusState = Schema.is(Schema.Literals(PRO_STATUS_STATES));
 
+const ORI_STATES: Partial<Record<(typeof SHEETS)[number], OriFixtureState>> = {
+    "ori-amount": "amount",
+    "ori-offline": "offline",
+    "ori-offtopic": "offtopic",
+    "ori-review": "review",
+    "ori-unsupported": "unsupported",
+};
+
 export function DevSheets() {
     const { sheet, state } = useLocalSearchParams<{ sheet?: string; state?: string }>();
     const router = useRouter();
@@ -64,6 +80,7 @@ export function DevSheets() {
         return <Redirect href="/" />;
     }
     const proState = isProStatusState(state) ? state : "annual";
+    const oriState = isSheet(sheet) ? ORI_STATES[sheet] : undefined;
     const close = () => {
         if (closing.current) {
             return;
@@ -124,6 +141,8 @@ export function DevSheets() {
                 </ScrollView>
             ) : null}
             {sheet === "voice-account" ? <VoiceAccountFixture onDone={close} spoken={state ?? "Zelle"} /> : null}
+            {oriState === undefined ? null : <OriFixture state={oriState} />}
+            {sheet === "ori-flow" ? <OriFlowFixture /> : null}
             {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}
             {sheet === "research-entry" ? <ResearchFixture kind="entry" /> : null}
             {sheet === "research-entry-sheet" ? <ResearchFixture kind="entry" startOpen /> : null}

@@ -1,0 +1,139 @@
+import ArrowUp02Icon from "@hugeicons-pro/core-stroke-rounded/ArrowUp02Icon";
+import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
+import { HugeiconsIcon } from "@hugeicons/react-native";
+import type { ComponentRef, ReactNode, RefObject } from "react";
+import { Pressable, View } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ROUNDED, TextInput } from "@/components/text";
+import { cn } from "@/components/tw";
+import { useTranslation } from "@/i18n/context";
+import { useColors } from "@/theme/use-colors";
+
+import { OriWaveform } from "./ori-waveform";
+
+export type OriInputHandle = ComponentRef<typeof TextInput>;
+
+const MAX_TEXT_LENGTH = 1000;
+
+export const dockInset = (bottom: number) => Math.max(bottom, 16);
+
+export interface OriDockProps {
+    disabled?: boolean;
+    inputRef: RefObject<OriInputHandle | null>;
+    level: SharedValue<number>;
+    listening: boolean;
+    onCancel: () => void;
+    onChangeText: (text: string) => void;
+    onFocus: () => void;
+    onSend: () => void;
+    onStart: () => void;
+    starting?: boolean;
+    text: string;
+}
+
+export function OriDock({
+    disabled = false,
+    inputRef,
+    level,
+    listening,
+    onCancel,
+    onChangeText,
+    onFocus,
+    onSend,
+    onStart,
+    starting = false,
+    text,
+}: OriDockProps) {
+    const t = useTranslation();
+    const colors = useColors();
+    const insets = useSafeAreaInsets();
+    const hasText = text.trim().length > 0;
+    const recording = listening || starting;
+    const showWaveform = recording && !hasText;
+    const buttonDisabled = disabled || (!hasText && recording && starting);
+
+    let buttonLabel = t("voice.action.speak");
+    let onPress = onStart;
+    if (hasText) {
+        buttonLabel = t("voice.action.send");
+        onPress = onSend;
+    } else if (recording) {
+        buttonLabel = t("voice.mic.finish");
+        onPress = onCancel;
+    }
+
+    let buttonContent: ReactNode;
+    if (hasText) {
+        buttonContent = <HugeiconsIcon color={colors.background} icon={ArrowUp02Icon} size={21} strokeWidth={2.2} />;
+    } else if (recording) {
+        buttonContent = (
+            <View
+                style={{
+                    backgroundColor: colors.accentForeground,
+                    borderRadius: 3,
+                    height: 14,
+                    width: 14,
+                }}
+            />
+        );
+    } else {
+        buttonContent = <HugeiconsIcon color={colors.background} icon={Mic01Icon} size={21} strokeWidth={2.2} />;
+    }
+
+    return (
+        <View className="px-4 pt-2" style={{ paddingBottom: dockInset(insets.bottom) }}>
+            <View className="bg-card border-border min-h-15 flex-row items-center gap-2 rounded-[32px] border py-2 pr-2 pl-4">
+                <View className="flex-1 justify-center">
+                    <TextInput
+                        accessibilityLabel={t("voice.input.placeholder")}
+                        autoCapitalize="sentences"
+                        autoCorrect
+                        editable={!disabled}
+                        maxLength={MAX_TEXT_LENGTH}
+                        onChangeText={onChangeText}
+                        onFocus={onFocus}
+                        onSubmitEditing={() => {
+                            if (hasText && !disabled) {
+                                onSend();
+                            }
+                        }}
+                        placeholder={showWaveform ? "" : t("voice.input.placeholder")}
+                        placeholderTextColor={colors.muted}
+                        ref={inputRef}
+                        returnKeyType="send"
+                        style={{
+                            color: colors.foreground,
+                            flex: 1,
+                            fontFamily: ROUNDED,
+                            fontSize: 17,
+                            paddingVertical: 8,
+                        }}
+                        value={text}
+                    />
+                    {showWaveform ? (
+                        <View className="bg-card absolute inset-0 justify-center" pointerEvents="none">
+                            <OriWaveform level={level} />
+                        </View>
+                    ) : null}
+                </View>
+                <Pressable
+                    accessibilityLabel={buttonLabel}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: buttonDisabled }}
+                    className={cn(
+                        "size-11 items-center justify-center rounded-full active:opacity-70",
+                        showWaveform ? "bg-tint" : "bg-foreground",
+                        buttonDisabled && "opacity-[0.64]"
+                    )}
+                    disabled={buttonDisabled}
+                    hitSlop={4}
+                    onPress={onPress}
+                >
+                    {buttonContent}
+                </Pressable>
+            </View>
+        </View>
+    );
+}

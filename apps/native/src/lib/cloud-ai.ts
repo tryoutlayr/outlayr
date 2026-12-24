@@ -10,7 +10,7 @@ import type {
     ReceiptItem as ReceiptItemSchema,
     ScanStatus as ScanStatusSchema,
 } from "@outlayr/backend/confect/receiptScan.spec";
-import { OpenStreamResult, SpeakResult } from "@outlayr/backend/confect/voiceEntry.spec";
+import { OpenStreamResult, SpeakResult, StartThreadResult } from "@outlayr/backend/confect/voiceEntry.spec";
 import type { SpeakStatus, StreamSession } from "@outlayr/backend/confect/voiceEntry.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import * as Effect from "effect/Effect";
@@ -25,7 +25,14 @@ import { aiConsentArgs, cloudAction, cloudMutation } from "./convex";
 import type { CategoryBranch } from "./convex";
 
 export type { LabelSuggestion } from "@outlayr/backend/confect/csvImport.spec";
-export type { ProposedDraft, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@outlayr/backend/confect/lib/voiceDraft";
+export type {
+    DraftField,
+    DraftMiss,
+    ProposedDraft,
+    VoiceDraft,
+    VoiceQuote,
+    VoiceRecurrence,
+} from "@outlayr/backend/confect/lib/voiceDraft";
 export type { VoiceTurn as ThreadTurn } from "@outlayr/backend/confect/voiceEntry.spec";
 
 export type ReceiptDraft = typeof ReceiptDraftSchema.Type;
@@ -216,6 +223,8 @@ export interface SpeakRequest {
     accounts: string[];
     /** AAC in an MP4 container, under `MAX_AUDIO_BYTES` on the server. */
     audio: ArrayBuffer;
+    /** The same for every call one request makes, so the server counts it once. */
+    captureId: string;
     categoryTree: CategoryBranch[];
     currency: string;
     language?: string;
@@ -243,17 +252,28 @@ export type OpenStreamOutcome =
       }
     | { readonly ok: false; readonly reason: SpeakRefusal };
 
+export type ThreadRefusal = Exclude<StartThreadResult["status"], "ok"> | "invalidResponse";
+
+export type ThreadOutcome =
+    | { readonly ok: true; readonly threadId: string }
+    | { readonly ok: false; readonly reason: ThreadRefusal };
+
+export type PreviewTextRequest = Omit<SpeakTextRequest, "captureId"> & { takeId: string };
+
 export interface VoiceThreadTransport {
     end: (threadId: string) => Effect.Effect<null, CloudError>;
-    openStream: (args: { threadId?: string }) => Effect.Effect<OpenStreamOutcome, CloudError>;
-    previewText: (args: SpeakTextRequest & { takeId: string }) => Effect.Effect<void, CloudError>;
+    openStream: (args: { captureId: string; threadId?: string }) => Effect.Effect<OpenStreamOutcome, CloudError>;
+    previewText: (args: PreviewTextRequest) => Effect.Effect<void, CloudError>;
     speak: (args: SpeakRequest) => Effect.Effect<SpeakOutcome, CloudError>;
     speakText: (args: SpeakTextRequest) => Effect.Effect<SpeakOutcome, CloudError>;
+    start: () => Effect.Effect<ThreadOutcome, CloudError>;
 }
 
 const decodeSpeakResult = Schema.decodeUnknownOption(SpeakResult);
 
 const decodeOpenStreamResult = Schema.decodeUnknownOption(OpenStreamResult);
+
+const decodeStartThreadResult = Schema.decodeUnknownOption(StartThreadResult);
 
 function speakOutcome({ order, status, transcript }: SpeakResult): SpeakOutcome {
     if (status !== "ok") {
@@ -273,6 +293,13 @@ function openStreamOutcome({ session, status, takeId, threadId }: OpenStreamResu
         return INVALID_RESPONSE;
     }
     return { ok: true, session, takeId: takeId ?? null, threadId };
+}
+
+function threadOutcome({ status, threadId }: StartThreadResult): ThreadOutcome {
+    if (status !== "ok") {
+        return { ok: false, reason: status };
+    }
+    return threadId === null ? INVALID_RESPONSE : { ok: true, threadId };
 }
 
 export function voiceThreadTransport(): VoiceThreadTransport {
@@ -307,5 +334,14 @@ export function voiceThreadTransport(): VoiceThreadTransport {
             ),
         previewText: (args) =>
             cloudAction(api.voiceEntry.previewText, { ...args, ...aiConsentArgs() }).pipe(Effect.asVoid),
+        start: () =>
+            cloudMutation(api.voiceEntry.startThread, {}).pipe(
+                Effect.map((reply) =>
+                    Option.match(decodeStartThreadResult(reply), {
+                        onNone: () => INVALID_RESPONSE,
+                        onSome: threadOutcome,
+                    })
+                )
+            ),
     };
 }

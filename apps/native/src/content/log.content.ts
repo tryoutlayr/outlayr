@@ -99,12 +99,12 @@ const log = {
             "pt-PT": "Entre as suas contas",
         }),
         "log.add.voice": t({
-            en: "Speak an entry",
-            de: "Eintrag einsprechen",
-            es: "Dictar un registro",
-            fr: "Dicter une opération",
-            pt: "Ditar um lançamento",
-            "pt-PT": "Ditar um registo",
+            en: "Tell Ori",
+            de: "Sag es Ori",
+            es: "Dile a Ori",
+            fr: "Dites à Ori",
+            pt: "Diga à Ori",
+            "pt-PT": "Diga à Ori",
         }),
         "log.amounts.hidden": t({
             en: "Amount hidden",

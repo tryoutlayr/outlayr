@@ -285,9 +285,9 @@ export const features = {
     },
     "voice-entry": {
         link: "/transactions/voice",
-        proves: "Dictation opens the microphone and offers Done speaking before the voice session finishes loading.",
-        says: ["add by voice", "dictate an expense", "voice entry"],
-        steps: [{ see: "Done speaking" }],
+        proves: "Ori opens listening with example requests and a text field, and the dock offers Done speaking while the mic is open.",
+        says: ["add by voice", "dictate an expense", "voice entry", "ask Ori", "Ori"],
+        steps: [{ see: "I'm listening" }, { see: "Write to Ori" }, { see: "Done speaking" }],
     },
     "voice-account": {
         link: "/dev/sheets?sheet=voice-account&state=Zelle",
@@ -299,12 +299,52 @@ export const features = {
             { see: "Create and save" },
         ],
     },
+    "ori-review": {
+        link: "/dev/sheets?sheet=ori-review",
+        proves: "The Ori review card shows the merchant, amount, category, suggested account and suggested date, then Save.",
+        says: ["Ori review card", "review a spoken expense", "suggested by Ori"],
+        steps: [{ see: "Farmatodo" }, { see: "Suggested by Ori" }, { see: "Banesco" }, { see: "Save" }],
+    },
+    "ori-amount": {
+        link: "/dev/sheets?sheet=ori-amount",
+        proves: "A request that lacked its amount says so and offers speaking again or fixing the text.",
+        says: ["Ori missing amount", "didn't get the amount", "fix the text"],
+        steps: [
+            { see: "I didn't get the amount" },
+            { see: "How much was it?" },
+            { see: "Speak again" },
+            { see: "Fix the text" },
+        ],
+    },
+    "ori-offtopic": {
+        link: "/dev/sheets?sheet=ori-offtopic",
+        proves: "An off-topic request says Ori only helps with money and keeps example requests in reach.",
+        says: ["Ori off topic", "only helps with money", "off topic reply"],
+        steps: [{ see: "I only help with your money." }, { see: "Received 50 from a salary today" }],
+    },
+    "ori-unsupported": {
+        link: "/dev/sheets?sheet=ori-unsupported",
+        proves: "A request this version cannot do says what Ori logs for now and keeps example requests in reach.",
+        says: ["Ori unsupported request", "can't do that yet", "what Ori can log"],
+        steps: [{ see: "I can't do that yet." }, { see: "For now I log expenses, income and transfers." }],
+    },
+    "ori-offline": {
+        link: "/dev/sheets?sheet=ori-offline",
+        proves: "An unsent request shows Offline, retries, and offers logging it by hand.",
+        says: ["Ori offline", "voice offline", "message wasn't sent"],
+        steps: [
+            { see: "Offline" },
+            { see: "Your message wasn't sent." },
+            { see: "Try Again" },
+            { see: "Log it by hand" },
+        ],
+    },
     "voice-consent": {
         link: "/dev/sheets?sheet=voice-consent",
         proves: "Dictation asks first over a still backdrop, and Not now leaves without recording.",
         says: ["the voice consent ask", "dictate this expense", "allow AI for voice"],
         steps: [
-            { see: "Dictate this expense?" },
+            { see: "Talk to Ori?" },
             { see: "See what's sent" },
             { press: 'label="Not now" role="button"' },
             { see: "Log" },
