@@ -27,18 +27,21 @@ import voiceStreamCreditsTable from "./_generated/tables/voiceStreamCredits";
 import voiceTurnsTable from "./_generated/tables/voiceTurns";
 import { openAiGate, refuse } from "./lib/aiGate";
 import { liveIdentity } from "./lib/auth";
-import { admitCapture, settleAdmission, takeBurst } from "./lib/captures";
+import { admitCapture, takeBurst } from "./lib/captures";
 import { outboundHttp } from "./lib/http";
 import { encodePromptData } from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { fixedBurst } from "./lib/limits";
+import { readSight } from "./lib/oriSight";
 import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import type { ProposedDraft } from "./lib/voiceDraft";
 import { isPro } from "./revenuecat";
 import {
     beginTurn,
+    checkCaptureId,
     clearStreamCredits,
+    countCapture,
     deleteThreadBatch,
     ENDED_THREAD_GRACE_MS,
     failure,
@@ -46,6 +49,7 @@ import {
     listTurns,
     liveCredit,
     MAX_STREAM_CREDITS,
+    nextOrder,
     ModelOutput,
     ownsThread,
     PARSE_TIMEOUT_MS,
@@ -62,12 +66,11 @@ import {
     turnMessages,
     VOICE_INSTRUCTIONS,
 } from "./voiceEntry";
-import spec, { PreviewTextInput, SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
+import spec, { LookInput, PreviewTextInput, SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
 
 const refs = refsTo({ voiceEntry: spec });
 
-const MAX_CAPTURE_ID_LENGTH = 64;
-
+const isLookInput = Schema.is(LookInput);
 const isPreviewTextInput = Schema.is(PreviewTextInput);
 const isVoiceEntryInput = Schema.is(VoiceEntryInput);
 const isSpeakTextInput = Schema.is(SpeakTextInput);
@@ -299,15 +302,6 @@ const expireCapture = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const checkCaptureId = (captureId: string | undefined) =>
-    captureId !== undefined && captureId.length > MAX_CAPTURE_ID_LENGTH ? refuse("invalid") : Effect.void;
-
-const countCapture = Effect.fn("VoiceEntry.countCapture")(function* countCapture(captureId: string | undefined) {
-    const { runMutation } = yield* MutationRunner;
-    yield* checkCaptureId(captureId);
-    yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { captureId }));
-});
-
 const speak = FunctionImpl.make(
     spec,
     "speak",
@@ -517,6 +511,55 @@ const textTurn = Effect.fn("VoiceEntry.textTurn")(
 const speakText = FunctionImpl.make(spec, "speakText", (args) => textTurn(args, "final"));
 const previewText = FunctionImpl.make(spec, "previewText", (args) => textTurn(args, "preview"));
 
+const landSight = FunctionImpl.make(
+    spec,
+    "landSight",
+    Effect.fn("VoiceEntry.landSight")(function* landSight({ proposed, threadId }) {
+        const ctx = yield* MutationCtx;
+        const id = ctx.db.normalizeId("voiceThreads", threadId);
+        if (id === null || (yield* ownsThread(ctx, threadId)) === null) {
+            return null;
+        }
+        const writer = yield* DatabaseWriter;
+        const order = yield* nextOrder(ctx.db, id);
+        yield* writer.table(voiceTurnsTable).insert({ order, proposed, said: "", threadId: id });
+        return order;
+    }, Effect.orDie)
+);
+
+const look = FunctionImpl.make(
+    spec,
+    "look",
+    Effect.fn("VoiceEntry.look")(
+        function* look(args) {
+            const ctx = yield* ActionCtx;
+            const { model } = yield* openAiGate(ctx, {
+                admit: Effect.fn("VoiceEntry.lookRungs")(function* lookRungs() {
+                    if (!isLookInput(args) || (yield* ownsThread(ctx, args.threadId)) === null) {
+                        return yield* refuse("invalid");
+                    }
+                    yield* countCapture(args.captureId);
+                }),
+                args,
+                route: route({ feature: "receipt_scan" }),
+                sessionId: args.threadId,
+            });
+            const proposed = yield* readSight(model, args.image, {
+                ...ledgerContext(args),
+                regionCode: args.regionCode,
+            });
+            if (proposed === null) {
+                return failure("providerError");
+            }
+            const { runMutation } = yield* MutationRunner;
+            const order = yield* runMutation(refs.internal.voiceEntry.landSight, { proposed, threadId: args.threadId });
+            return order === null ? failure("invalid") : { order, status: "ok" as const, transcript: "" };
+        },
+        Effect.catchTags({ AiRefused: ({ status }) => Effect.succeed(failure(status)) }),
+        Effect.orDie
+    )
+);
+
 const turns = FunctionImpl.make(
     spec,
     "turns",
@@ -595,6 +638,8 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(openStream),
     Layer.provide(previewText),
     Layer.provide(speakText),
+    Layer.provide(look),
+    Layer.provide(landSight),
     Layer.provide(spendStream),
     Layer.provide(turns),
     Layer.provide(threadOwnerQuery),
