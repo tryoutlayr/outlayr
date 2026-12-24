@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { toggled } from "@/domain/ori-plan";
-import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
-import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
+import { filedRows, filingKey, toggled } from "@/domain/ori-plan";
+import type { Filing, PlanChoices, PlanFilings, PlanRow } from "@/domain/ori-plan";
+import type { ResolvedVoiceDraft, ResolvedVoiceEntry } from "@/domain/voice-entry";
 import {
     applyVoiceCorrections,
     carrySuggestedFields,
@@ -52,6 +52,7 @@ interface UnsavedCard<Context> {
 
 interface UnsavedPlan<Context> {
     choices: PlanChoices;
+    filings: PlanFilings;
     kind: "plan";
     reviewed: Reviewed<Context>;
     rows: readonly PlanRow[];
@@ -82,7 +83,7 @@ const shownOf = <Context>(work: Unsaved<Context> | null): UnsavedWork | null => 
     }
     return work.kind === "card"
         ? { draft: cardOf(work), kind: "card" }
-        : { choices: work.choices, kind: "plan", rows: work.rows };
+        : { choices: work.choices, kind: "plan", rows: filedRows(work.rows, work.filings) };
 };
 
 interface Arrival<Context> {
@@ -99,9 +100,8 @@ function arrivedWork<Context>(
 ): Unsaved<Context> | null {
     const { phase } = reviewed;
     if (phase.kind === "planned") {
-        return rows === null
-            ? null
-            : { choices: before?.kind === "plan" ? before.choices : new Map(), kind: "plan", reviewed, rows };
+        const { choices, filings } = before?.kind === "plan" ? before : { choices: new Map(), filings: new Map() };
+        return rows === null ? null : { choices, filings, kind: "plan", reviewed, rows };
     }
     if (proposal === null) {
         return null;
@@ -197,7 +197,7 @@ export function useVoiceCorrections<Context>({
     };
 
     const changePlan = (
-        change: (plan: UnsavedPlan<Context>) => Partial<Pick<UnsavedPlan<Context>, "choices" | "rows">>
+        change: (plan: UnsavedPlan<Context>) => Partial<Pick<UnsavedPlan<Context>, "choices" | "filings" | "rows">>
     ) => {
         setWork((latest) =>
             latest.held?.kind === "plan" ? { ...latest, held: { ...latest.held, ...change(latest.held) } } : latest
@@ -231,13 +231,17 @@ export function useVoiceCorrections<Context>({
         answered: card?.review ?? null,
         editEntry,
         editTransfer,
+        fileRow: (draft: ResolvedVoiceEntry, filing: Filing) =>
+            changePlan(({ filings }) => ({ filings: new Map(filings).set(filingKey(draft), filing) })),
         openUnsaved,
         proof: card?.proof ?? null,
         replacePlan: (next: readonly PlanRow[]) => changePlan(() => ({ rows: next })),
         shown: shownOf(shown),
         suggestions: suggestionsIn(card),
         toggleRow: (key: string) =>
-            changePlan(({ choices, rows: listed }) => ({ choices: toggled(listed, choices, key) })),
+            changePlan(({ choices, filings, rows: listed }) => ({
+                choices: toggled(filedRows(listed, filings), choices, key),
+            })),
         unsaved: { count: unsaved.length, next: shownOf(unsaved[0] ?? null) },
         waiting: shownOf(waiting),
     };

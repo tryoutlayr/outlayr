@@ -41,6 +41,7 @@ const rowIn = (index: number) =>
 const PROBLEM_KEY = {
     byHand: "voice.plan.problem.byHand",
     incomplete: "voice.plan.problem.incomplete",
+    needsCategory: "voice.plan.problem.needsCategory",
     notFound: "voice.plan.problem.notFound",
     same: "voice.plan.problem.same",
     tooMany: "voice.plan.problem.tooMany",
@@ -71,17 +72,14 @@ export function planAction(plan: ReadPlan, t: TranslateFn): string {
     return t(deletes ? "voice.plan.delete" : "voice.plan.save", { count });
 }
 
+/** One amount, or the one there was and the one it becomes. */
 function amountsOf(write: PlanWrite) {
-    if (write.do === "add") {
-        const { amount, currency } = write.draft;
-        return { now: { amount, currency }, was: null };
+    if (write.do !== "edit") {
+        return [write.do === "add" ? write.draft : write.item];
     }
-    const { amount, currency } = write.item;
-    const was = { amount, currency };
-    if (write.do === "delete" || (write.patch.amount === undefined && write.patch.currency === undefined)) {
-        return { now: was, was: null };
-    }
-    return { now: { amount: write.patch.amount ?? amount, currency: write.patch.currency ?? currency }, was };
+    const { item, patch } = write;
+    const { amount = item.amount, currency = item.currency } = patch;
+    return amount === item.amount && currency === item.currency ? [item] : [item, { amount, currency }];
 }
 
 interface Wording {
@@ -181,7 +179,10 @@ function PlanRowView({
     const stacked = useAccessibilityTextSize();
     const { shown, spoken } = useOriMoney();
     const name = row.name || t("voice.answer.uncategorized");
-    if (row.write === null) {
+    // The one problem a tap settles.
+    const unfiled = row.problem?.kind === "needsCategory" ? row.problem.draft : null;
+    const amounts = row.write === null ? unfiled && [unfiled] : amountsOf(row.write);
+    if (amounts === null) {
         return (
             <View accessibilityLabel={`${name}, ${detail}`} accessible className="min-h-[60px] justify-center py-3">
                 <Text className="text-body text-muted font-sans-semibold" numberOfLines={2}>
@@ -191,14 +192,12 @@ function PlanRowView({
             </View>
         );
     }
-    const { now, was } = amountsOf(row.write);
-    const amounts = was === null ? [now] : [was, now];
     const written = (format: typeof shown) => amounts.map(({ amount, currency }) => format(amount, currency));
     return (
         <Pressable
             accessibilityLabel={[name, detail, written(spoken).join(" → ")].filter(Boolean).join(", ")}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked }}
+            accessibilityRole={unfiled === null ? "checkbox" : "button"}
+            accessibilityState={unfiled === null ? { checked } : undefined}
             className="min-h-[60px] flex-row items-center gap-3 py-3 active:opacity-60"
             onPress={onPress}
         >
@@ -211,7 +210,9 @@ function PlanRowView({
                     >
                         {name}
                     </Text>
-                    <Text className="text-footnote text-muted">{detail}</Text>
+                    <Text className={cn("text-footnote", unfiled === null ? "text-muted" : "text-danger")}>
+                        {detail}
+                    </Text>
                 </View>
                 <Text
                     className={cn(
@@ -243,11 +244,11 @@ function totalsOf(plan: ReadPlan) {
 }
 
 export function OriPlan({
-    onToggle,
+    onPressRow,
     plan,
     zone,
 }: {
-    onToggle: (key: string) => void;
+    onPressRow: (key: string) => void;
     plan: ReadPlan;
     zone: LedgerZone;
 }) {
@@ -285,7 +286,7 @@ export function OriPlan({
                         detail={row.write === null ? problemText(row.problem, t) : detailOf(row.write, wording)}
                         onPress={() => {
                             haptics("selection");
-                            onToggle(row.key);
+                            onPressRow(row.key);
                         }}
                         row={row}
                     />

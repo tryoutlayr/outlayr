@@ -279,7 +279,7 @@ function OriFixtureScreen({
                 onSettings={NOOP}
                 onStartListening={flow?.listen ?? NOOP}
                 onStop={NOOP}
-                onTogglePlanRow={onToggle}
+                onPressPlanRow={onToggle}
                 partial={flow?.partial}
                 phase={data.phase}
                 photo={null}
@@ -338,6 +338,16 @@ function planRows(nowMs: number): PlanRow[] {
             name: "Almuerzo",
             problem: null,
             write: { do: "delete", item: { ...saved, amount: 8.5, id: "lunch", note: "Almuerzo" } },
+        },
+        {
+            choice: null,
+            key: "unfiled",
+            name: "Ferretería",
+            problem: {
+                draft: { ...review, amount: 6, categoryId: null, merchant: "Ferretería", pendingCategory: null },
+                kind: "needsCategory",
+            },
+            write: null,
         },
         { choice: null, key: "missing", name: "Farmacia", problem: { kind: "notFound" }, write: null },
     ];
