@@ -241,7 +241,7 @@ function OnboardingRecorder({ onEntry }: OnboardingVoiceProps) {
         cancel();
         router.back();
     };
-    const wordless = phase.kind === "answered" || phase.kind === "failed" || phase.kind === "missed";
+    const wordless = ["answered", "failed", "missed", "planned"].includes(phase.kind);
     useWhen(wordless || proposal !== null, () => {
         if (!navigation.isFocused()) {
             return;

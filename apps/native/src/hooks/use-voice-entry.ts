@@ -36,6 +36,7 @@ import { VOICE_TURNS_QUERY, voiceThreadTransport } from "@/lib/cloud-ai";
 import type {
     DraftField,
     DraftMiss,
+    PlanStep,
     ReceiptDraft,
     SpeakRefusal,
     SpeakRequest,
@@ -95,6 +96,15 @@ export type VoicePhase<Context = unknown> =
           receipt: ReceiptDraft | null;
       }
     | {
+          /** Null when it is not a change to the plan that was showing. */
+          changed: readonly DraftField[] | null;
+          context: Context;
+          kind: "planned";
+          order: number;
+          plan: readonly PlanStep[];
+          text: string;
+      }
+    | {
           /** The screen that can finish what this one cannot. */
           handoff: "installments" | null;
           kind: "missed";
@@ -139,9 +149,11 @@ export interface UseVoiceEntryResult<Context> {
     /** The words heard so far while listening. */
     partial: string;
     phase: VoicePhase<Context>;
-    /** Back to the card left unsaved behind an answer. Null when there is none. */
-    resume: (() => void) | null;
+    /** Shows an earlier card or plan again, which the next sentence may then correct. */
+    reopen: (reviewed: Reviewed<Context>) => void;
     retry: () => void;
+    /** The last card or plan that came, or was opened again. */
+    reviewed: Reviewed<Context> | null;
     sendText: (text: string) => void;
     /** The photo behind the current phase, or null when it came from words. */
     sight: Sight | null;
@@ -149,9 +161,6 @@ export interface UseVoiceEntryResult<Context> {
     threadId: string | null;
     turns: VoiceTurn[];
 }
-
-/** What can show while an earlier card still waits to be saved. */
-export const LEAVES_CARD: ReadonlySet<VoicePhase["kind"]> = new Set(["answered", "failed", "missed"]);
 
 const NO_TURNS: readonly ThreadTurn[] = [];
 
@@ -177,7 +186,9 @@ function settledPhaseOf<Context>(phase: VoicePhase<Context>, turns: readonly Thr
         return phase;
     }
     const result = turnResult(turns.find(({ order }) => order === phase.order));
-    return result?.kind === "review" ? { ...result, context: phase.context } : (result ?? phase);
+    return result?.kind === "review" || result?.kind === "planned"
+        ? { ...result, context: phase.context }
+        : (result ?? phase);
 }
 
 function heardIn(phase: VoicePhase, turns: readonly ThreadTurn[]): string | null {
@@ -193,7 +204,8 @@ function heardIn(phase: VoicePhase, turns: readonly ThreadTurn[]): string | null
             return said(phase.order);
         }
         case "answered":
-        case "missed": {
+        case "missed":
+        case "planned": {
             return said(phase.order) ?? phase.text;
         }
         case "failed": {
@@ -254,6 +266,7 @@ function sightIn(
         }
         case "answered":
         case "missed":
+        case "planned":
         case "review":
         case "thinking": {
             return sights.get(sightKey(threadId, phase.order)) ?? null;
@@ -313,16 +326,19 @@ function endTake(ref: RefObject<ActiveTake | null>, result: "answered" | "cancel
 
 /** The last answer shown. */
 interface Answered<Context> {
-    phase: Extract<VoicePhase<Context>, { kind: "answered" | "missed" | "review" }>;
+    phase: Extract<VoicePhase<Context>, { kind: "answered" | "missed" | "planned" | "review" }>;
     threadId: string | null;
 }
 
-const isAnswer = <Context>(phase: VoicePhase<Context>): phase is Answered<Context>["phase"] =>
-    phase.kind === "answered" || phase.kind === "missed" || phase.kind === "review";
+const waitsForSave = <Context>(phase: VoicePhase<Context>): phase is Reviewed<Context>["phase"] =>
+    phase.kind === "review" || phase.kind === "planned";
 
-/** The last card shown, which the next sentence may correct. */
-interface Reviewed<Context> {
-    phase: Extract<VoicePhase<Context>, { kind: "review" }>;
+const isAnswer = <Context>(phase: VoicePhase<Context>): phase is Answered<Context>["phase"] =>
+    phase.kind === "answered" || phase.kind === "missed" || waitsForSave(phase);
+
+/** The last card or plan shown, which the next sentence may correct. */
+export interface Reviewed<Context = unknown> {
+    phase: Extract<VoicePhase<Context>, { kind: "planned" | "review" }>;
     /** Its words, for when the thread they were said on is gone. */
     said: string | null;
     threadId: string | null;
@@ -966,7 +982,7 @@ export function useVoiceEntry<Context>({
         if (isAnswer(settledPhase)) {
             setAnswered({ phase: settledPhase, threadId });
         }
-        if (settledPhase.kind === "review") {
+        if (waitsForSave(settledPhase)) {
             setReviewed({ phase: settledPhase, said: heardIn(settledPhase, thread), threadId });
         }
     }
@@ -987,8 +1003,11 @@ export function useVoiceEntry<Context>({
             captureRef.current = newCapture();
             retryRef.current = null;
         }
-        if (settledPhase.kind === "review" || settledPhase.kind === "failed") {
-            endTake(activeRef, settledPhase.kind === "review" ? "drafted" : settledPhase.reason);
+        if (settledPhase.kind === "failed") {
+            endTake(activeRef, settledPhase.reason);
+        }
+        if (waitsForSave(settledPhase)) {
+            endTake(activeRef, "drafted");
         }
     });
 
@@ -1014,14 +1033,11 @@ export function useVoiceEntry<Context>({
         setPhase(answered !== null && answered.threadId === threadId ? answered.phase : { kind: "idle" });
     };
 
-    // Asking something never discards a card that was waiting to be saved.
-    const resume =
-        reviewed === null || !LEAVES_CARD.has(settledPhase.kind)
-            ? null
-            : () => {
-                  setAnswered(reviewed);
-                  setPhase(reviewed.phase);
-              };
+    const reopen = (earlier: Reviewed<Context>) => {
+        setAnswered(earlier);
+        setReviewed(earlier);
+        setPhase(earlier.phase);
+    };
 
     const attach = (source: PhotoSource) => {
         hush();
@@ -1062,8 +1078,9 @@ export function useVoiceEntry<Context>({
         listenAgain,
         partial: transcript.partial,
         phase: settledPhase,
-        resume,
+        reopen,
         retry,
+        reviewed,
         sendText,
         sight,
         spoke,

@@ -10,10 +10,12 @@ import { OriAnswer } from "@/components/ori/ori-answer";
 import type { OriInputHandle } from "@/components/ori/ori-dock";
 import { OriScreenView } from "@/components/ori/ori-screen-view";
 import { useNow } from "@/data/use-now";
+import { toggled } from "@/domain/ori-plan";
+import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
 import { localIsoDate, resolveVoiceDraft } from "@/domain/voice-entry";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import { suggestedVoiceFields } from "@/domain/voice-review";
-import type { SuggestedVoiceFields } from "@/domain/voice-review";
+import type { SuggestedVoiceFields, UnsavedWork } from "@/domain/voice-review";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { useTranslation } from "@/i18n/context";
 import type { VoiceDraft, VoiceQuestion, VoiceQuote } from "@/lib/cloud-ai";
@@ -210,14 +212,23 @@ function useOriFlow(nowMs: number) {
     };
 }
 
+const NOTHING_UNSAVED = { count: 0, next: null };
+
+const cardIn = (draft: ResolvedVoiceDraft | null): UnsavedWork | null =>
+    draft === null ? null : { draft, kind: "card" };
+
 function OriFixtureScreen({
     answer = null,
     data,
     flow,
+    onToggle = NOOP,
+    plan = null,
 }: {
     answer?: ReactNode;
     data: Omit<FixtureData, "raw" | "quotes"> & { suggestions: SuggestedVoiceFields };
     flow?: ReturnType<typeof useOriFlow>;
+    onToggle?: (key: string) => void;
+    plan?: UnsavedWork | null;
 }) {
     const t = useTranslation();
     // The real screen is a modal card, which already starts below the status bar.
@@ -235,7 +246,6 @@ function OriFixtureScreen({
                 accountName={accountName}
                 answer={answer}
                 categoryName={categoryName}
-                draft={data.resolved}
                 entitled
                 examples={examples}
                 fromName={null}
@@ -261,7 +271,7 @@ function OriFixtureScreen({
                 onListenAgain={NOOP}
                 onManual={NOOP}
                 onPlan={NOOP}
-                onResume={null}
+                onOpenUnsaved={NOOP}
                 onRetrySame={NOOP}
                 onSave={NOOP}
                 onSeePro={NOOP}
@@ -269,17 +279,81 @@ function OriFixtureScreen({
                 onSettings={NOOP}
                 onStartListening={flow?.listen ?? NOOP}
                 onStop={NOOP}
+                onTogglePlanRow={onToggle}
                 partial={flow?.partial}
                 phase={data.phase}
                 photo={null}
                 requestText={data.requestText}
+                shown={plan ?? cardIn(data.phase.kind === "review" ? data.resolved : null)}
                 suggestions={data.suggestions}
                 toName={null}
-                unsavedDraft={null}
-                waitingDraft={flow?.waitingDraft}
+                unsaved={NOTHING_UNSAVED}
+                waiting={cardIn(data.phase.kind === "review" ? null : (flow?.waitingDraft ?? null))}
                 zone={DEVICE_ZONE}
             />
         </View>
+    );
+}
+
+const PLANNED = "Gasté 40 en el taller, el taxi fueron 12 y borra el almuerzo";
+
+function planRows(nowMs: number): PlanRow[] {
+    const now = new Date(nowMs);
+    const saved = {
+        accountId: null,
+        categoryId: null,
+        currency: "USD",
+        date: new Date(nowMs - 86_400_000),
+        details: null,
+        income: false,
+        kind: "entry",
+        owed: false,
+    } as const;
+    const review = fixtureOf("review", nowMs).resolved;
+    if (review?.kind !== "entry") {
+        return [];
+    }
+    return [
+        {
+            choice: null,
+            key: "add",
+            name: "Taller",
+            problem: null,
+            write: { do: "add", draft: { ...review, amount: 40, date: now, merchant: "Taller" } },
+        },
+        {
+            choice: null,
+            key: "edit",
+            name: "Taxi",
+            problem: null,
+            write: {
+                do: "edit",
+                item: { ...saved, amount: 10, id: "taxi", note: "Taxi" },
+                patch: { amount: 12, date: now },
+            },
+        },
+        {
+            choice: null,
+            key: "delete",
+            name: "Almuerzo",
+            problem: null,
+            write: { do: "delete", item: { ...saved, amount: 8.5, id: "lunch", note: "Almuerzo" } },
+        },
+        { choice: null, key: "missing", name: "Farmacia", problem: { kind: "notFound" }, write: null },
+    ];
+}
+
+export function OriPlanFixture() {
+    const nowMs = useNow();
+    const [rows] = useState(() => planRows(nowMs));
+    const [choices, setChoices] = useState<PlanChoices>(() => new Map());
+    const phase: VoicePhase = { changed: null, context: CONTEXT, kind: "planned", order: 0, plan: [], text: PLANNED };
+    return (
+        <OriFixtureScreen
+            data={{ phase, requestText: PLANNED, resolved: null, suggestions: NO_SUGGESTIONS }}
+            onToggle={(key) => setChoices((before) => toggled(rows, before, key))}
+            plan={{ choices, kind: "plan", rows }}
+        />
     );
 }
 

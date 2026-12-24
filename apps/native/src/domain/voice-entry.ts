@@ -441,7 +441,11 @@ export function turnResult(turn: ThreadTurn | undefined) {
         return null;
     }
     if (turn.proposed.draft === null) {
-        const { question } = turn.proposed;
+        const { plan, question } = turn.proposed;
+        if (plan !== undefined) {
+            const { changed } = turn.proposed;
+            return { changed: changed ?? null, kind: "planned", order: turn.order, plan, text: turn.said } as const;
+        }
         if (question !== undefined) {
             return { kind: "answered", order: turn.order, question, text: turn.said } as const;
         }
