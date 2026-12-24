@@ -12,15 +12,23 @@ import { SILENT } from "@/state/atom-command";
 import { pickInstallmentPhotoCommand } from "@/state/installment-flow-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
-let handedOff: { photos: readonly ScanPhoto[]; token: string } | null = null;
+interface HandedOff {
+    /** Set when Ori already counted these photos. */
+    captureId: string | null;
+    photos: readonly ScanPhoto[];
+}
 
-function handOff(photos: readonly ScanPhoto[]): string {
-    handedOff = { photos, token: newId() };
+let handedOff: (HandedOff & { token: string }) | null = null;
+
+const NOTHING: HandedOff = { captureId: null, photos: [] };
+
+export function handOff(photos: readonly ScanPhoto[], captureId: string | null = null): string {
+    handedOff = { captureId, photos, token: newId() };
     return handedOff.token;
 }
 
-export function handedOffPhotos(token: string | undefined): readonly ScanPhoto[] {
-    return handedOff !== null && handedOff.token === token ? handedOff.photos : [];
+export function takeHandedOff(token: string | undefined): HandedOff {
+    return handedOff !== null && handedOff.token === token ? handedOff : NOTHING;
 }
 
 // Without an account the scan asks which liability owns the plan. `open` lets a sheet hand itself off to the scan.

@@ -2,6 +2,7 @@ import { useGlobalCurrency } from "@/data/app-meta";
 import type { Database } from "@/db/client";
 import { resolveVoiceDraft } from "@/domain/voice-entry";
 import { useCapturePool } from "@/hooks/use-capture-pool";
+import { useRegionCode } from "@/hooks/use-region-code";
 import { useVoiceEntry } from "@/hooks/use-voice-entry";
 import { useLanguage } from "@/i18n/context";
 import { languageSubtag } from "@/i18n/languages";
@@ -21,11 +22,13 @@ export function useVoiceRecorder(db: Database, onboarding: boolean) {
     };
 
     const pool = useCapturePool();
+    const regionCode = useRegionCode();
     const recording = useVoiceEntry({
         context,
         language: languageSubtag(language),
         // A full pool already reports a failed phase. Onboarding has no ledger paywall route.
         pool: onboarding ? { ...pool, openPaywall: () => undefined } : pool,
+        regionCode,
         request,
         zone: context.zone,
     });

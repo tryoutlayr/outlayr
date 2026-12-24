@@ -1,4 +1,5 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
+import { serializeReceipt } from "@outlayr/money/receipt";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RecurringType } from "@outlayr/money/recurrence";
 import * as Effect from "effect/Effect";
@@ -27,6 +28,7 @@ import { getCategoryById } from "@/data/categories-core";
 import type { Category } from "@/data/categories-core";
 import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";
 import { useLedgerZone } from "@/data/ledger-zone";
+import { photoFileName } from "@/data/photo-store-core";
 import { useNow } from "@/data/use-now";
 import { pendingCategoryFor } from "@/domain/category-presets";
 import { minorUnitsFor } from "@/domain/money";
@@ -51,12 +53,14 @@ import { useTranslation } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
 import { notifyUndoable } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
+import { handOff } from "@/screens/installments/use-screenshot-import";
 import { openAppSettings, voidFlowCommand } from "@/state/entry-commands";
 import { entryHref } from "@/state/entry-params";
 import { logged } from "@/state/entry-save";
 import { undoSavedEntry } from "@/state/saved-entry-undo";
 import { useAtomCommand } from "@/state/use-atom-command";
 
+import { keptScan } from "./kept-scan";
 import { saveVoiceEntry, saveVoiceTransfer } from "./ori-save";
 import type { SavedVoice, SavedVoiceKind } from "./ori-save";
 import { useHandoffHaptics } from "./use-handoff-haptics";
@@ -138,6 +142,7 @@ export function OriVoiceScreen() {
     const entitled = useProEntitled();
     const { accounts, currency, live, proposal, recording } = useVoiceRecorder(db, false);
     const {
+        attach,
         cancel,
         finish,
         heard,
@@ -149,6 +154,7 @@ export function OriVoiceScreen() {
         resume,
         retry,
         sendText,
+        sight,
         threadId,
         turns,
     } = recording;
@@ -169,9 +175,10 @@ export function OriVoiceScreen() {
     const [transferLeg, setTransferLeg] = useState<"from" | "to" | null>(null);
 
     const examples = useOriExamples(db, accounts);
-    const { answered, editEntry, editTransfer, resolved, suggestions, unsaved, waiting } = useVoiceCorrections({
+    const { answered, editEntry, editTransfer, proof, resolved, suggestions, unsaved, waiting } = useVoiceCorrections({
         phase,
         proposal,
+        sight,
         threadId,
     });
     const entry = resolved?.kind === "entry" ? resolved : null;
@@ -184,7 +191,7 @@ export function OriVoiceScreen() {
     );
 
     const lastSaid = [...turns].reverse().find((turn) => turn.kind === "said")?.text ?? null;
-    const requestText = requestTextOf(phase, heard, lastSaid);
+    const requestText = sight === null ? requestTextOf(phase, heard, lastSaid) : t("voice.photo.request");
 
     const rawTransfer = answered?.draft.kind === "transfer" ? answered.draft : null;
     const fromName = rawTransfer?.fromAccountName ?? null;
@@ -205,16 +212,18 @@ export function OriVoiceScreen() {
         router.back();
     };
 
-    const openForm = (draft: ResolvedVoiceEntry) => {
+    const openForm = (draft: ResolvedVoiceEntry, attachment: string | null) => {
         const accountLive =
             draft.accountId === null ||
             live.accountIds.has(draft.accountId) ||
             getAccountById(db, draft.accountId)?.archivedAt === null;
+        const receipt = proof?.receipt ?? null;
         router.replace(
             entryHref({
                 accountId: accountLive ? (draft.accountId ?? undefined) : undefined,
                 accountUnresolved: draft.accountUnresolved || !accountLive,
                 amount: draft.amount,
+                attachment: attachment === null ? undefined : photoFileName(attachment),
                 categoryId: draft.categoryId ?? undefined,
                 currency: draft.currency,
                 date: draft.date,
@@ -225,6 +234,7 @@ export function OriVoiceScreen() {
                         ? undefined
                         : { name: draft.pendingCategory.name, parentName: draft.pendingCategory.parentName },
                 note: draft.merchant,
+                receipt: receipt === null ? undefined : (serializeReceipt(receipt) ?? undefined),
                 recurrence: draft.recurrence ?? undefined,
             })
         );
@@ -292,13 +302,14 @@ export function OriVoiceScreen() {
             return;
         }
         setSaving(true);
+        const attachment = proof === null ? null : keptScan(proof.image);
         void runFlow(
-            saveVoiceEntry(db, draft, filing).pipe(
+            saveVoiceEntry(db, draft, filing, proof === null ? null : { attachment, receipt: proof.receipt }).pipe(
                 Effect.map((saved) => {
                     if (saved === null) {
                         setSaving(false);
                         if (navigation.isFocused()) {
-                            openForm(draft);
+                            openForm(draft, attachment);
                         }
                         return null;
                     }
@@ -504,7 +515,7 @@ export function OriVoiceScreen() {
                 voiceAccount.openPicker();
                 return;
             }
-            openForm(entry);
+            openForm(entry, proof === null ? null : keptScan(proof.image));
             return;
         }
         if (transfer !== null) {
@@ -549,6 +560,15 @@ export function OriVoiceScreen() {
         inputRef.current?.focus();
     };
 
+    const openPlan = () => {
+        if (sight !== null) {
+            router.push({
+                params: { photo: handOff([sight.photo], sight.captureId) },
+                pathname: "/installments/scan",
+            });
+        }
+    };
+
     const manual = () => {
         router.replace("/transactions/create");
     };
@@ -581,6 +601,10 @@ export function OriVoiceScreen() {
                 inputText={inputText}
                 level={level}
                 merchantMark={merchantMark}
+                onAttach={(source) => {
+                    Keyboard.dismiss();
+                    attach(source);
+                }}
                 onClose={close}
                 onEditAccount={() => voiceAccount.openPicker()}
                 onEditAmount={openAmount}
@@ -597,6 +621,7 @@ export function OriVoiceScreen() {
                 onInputFocus={hush}
                 onListenAgain={speak}
                 onManual={manual}
+                onPlan={openPlan}
                 onResume={resume}
                 onRetrySame={retry}
                 onSave={onSave}
@@ -610,6 +635,7 @@ export function OriVoiceScreen() {
                 overlay={<LimitToast feature="voiceEntry" {...limit} />}
                 partial={partial}
                 phase={phase}
+                photo={sight?.photo ?? null}
                 requestText={requestText}
                 saving={saving}
                 suggestions={suggestions}

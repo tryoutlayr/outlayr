@@ -322,6 +322,12 @@ export const features = {
         says: ["ask Ori a question", "how much did I spend", "how much do I have", "what is due this month"],
         steps: [{ see: "Upcoming" }, { see: "Write to Ori" }],
     },
+    "ori-photo": {
+        link: "/dev/sheets?sheet=ori-nopurchase",
+        proves: "A photo with no purchase in it says what Ori can read and asks for another one.",
+        says: ["send Ori a photo", "read this receipt", "screenshot of a payment", "photo of an order"],
+        steps: [{ see: "I didn't find a purchase or a payment" }, { see: "Choose another photo" }],
+    },
     "ori-offtopic": {
         link: "/dev/sheets?sheet=ori-offtopic",
         proves: "An off-topic request says Ori only helps with money and keeps example requests in reach.",
