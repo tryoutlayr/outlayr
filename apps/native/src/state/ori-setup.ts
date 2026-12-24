@@ -37,9 +37,12 @@ const storeSetting = Effect.fn("OriSetup.storeSetting")(function* storeSetting(
             yield* Meta.set(db, "colorScheme", chosen?.value ?? 0);
             return nothing;
         }
-        default: {
+        case "budgetAlerts": {
             // Kept outside the database, so it waits until everything in there is saved.
             return Effect.sync(() => setBudgetAlerts(value === "on")).pipe(Effect.andThen(syncBudgetPush(db)));
+        }
+        default: {
+            return setting satisfies never;
         }
     }
 });

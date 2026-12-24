@@ -34,7 +34,8 @@ export type SetupWrite =
 export type SettingWrite = Extract<SetupWrite, { do: "setting" }>;
 
 export type SetupRow = {
-    choice: null;
+    /** Two categories with one name, one for spending and one for income. */
+    choice: string | null;
     key: string;
     name: string;
     /** Named by the screen, in the words the settings use. */
@@ -42,6 +43,8 @@ export type SetupRow = {
 } & ({ problem: MoneyProblem; write: null } | { problem: null; write: SetupWrite });
 
 export interface OriSetupLedger extends Pick<OriMoneyLedger, "accounts" | "categoriesById" | "currency"> {
+    /** The built-in categories in use, which keep standing for their first name after a rename. */
+    presets: readonly { income: boolean; name: string }[];
     settings: OriSettings;
 }
 
@@ -94,33 +97,26 @@ function accountChange(step: AccountStep, ledger: OriSetupLedger): MoneyProblem 
         : { account, do: "renameAccount", name };
 }
 
-function categoryChange(step: CategoryStep, ledger: OriSetupLedger): MoneyProblem | SetupWrite {
-    const { income, matching, name, parentName } = step;
-    const taken = categoriesCalled(name, income, ledger);
-    if (step.how === "add") {
-        const parent = uniqueMatch(
-            [...ledger.categoriesById.values()].filter((row) => row.income === income && row.parentId === null),
-            parentName,
-            (row) => row.name,
-            { loose: true }
-        );
-        if (parentName !== null && parent === null) {
-            return { kind: "unknownCategory", name: parentName };
-        }
-        return taken.length > 0
-            ? { kind: "nameTaken" }
-            : { category: pendingCategoryFor(name, null), do: "addCategory", income, parent };
+const isTaken = (name: string, income: boolean, ledger: OriSetupLedger) =>
+    categoriesCalled(name, income, ledger).length > 0 ||
+    ledger.presets.some((preset) => preset.income === income && foldName(preset.name) === foldName(name));
+
+function newCategory({ income, name, parentName }: CategoryStep, ledger: OriSetupLedger): MoneyProblem | SetupWrite {
+    const parent = uniqueMatch(
+        [...ledger.categoriesById.values()].filter((row) => row.income === income && row.parentId === null),
+        parentName,
+        (row) => row.name,
+        { loose: true }
+    );
+    if (parentName !== null && parent === null) {
+        return { kind: "unknownCategory", name: parentName };
     }
-    // Whether it is for income is a guess of the model's when only the name was said.
-    const wanted = matching ?? "";
-    const all = [...ledger.categoriesById.values()];
-    const sameSide = all.filter((row) => row.income === income);
-    const category =
-        uniqueMatch(sameSide, wanted, (row) => row.name, { loose: true }) ??
-        uniqueMatch(all, wanted, (row) => row.name, { loose: true });
-    if (category === null) {
-        return { kind: "unknownCategory", name: wanted };
-    }
+    return isTaken(name, income, ledger)
+        ? { kind: "nameTaken" }
+        : { category: pendingCategoryFor(name, null), do: "addCategory", income, parent };
+}
+
+function renamedCategory(category: CategoryMeta, name: string, ledger: OriSetupLedger): MoneyProblem | SetupWrite {
     if (name === category.name) {
         return { kind: "same" };
     }
@@ -129,12 +125,25 @@ function categoryChange(step: CategoryStep, ledger: OriSetupLedger): MoneyProble
         : { category, do: "renameCategory", name };
 }
 
+const SWITCH: ReadonlySet<string> = new Set(["off", "on"]);
+
+/** Null takes any. */
+const VALUES: Record<OriSetting, ReadonlySet<string> | null> = {
+    budgetAlerts: SWITCH,
+    currency: null,
+    hideAmounts: SWITCH,
+    reminders: SWITCH,
+    theme: new Set(["dark", "light", "system"]),
+};
+
 /** Alerts can be on here and still blocked by the system, so asking for them again asks the system. */
 const asksAgain = (step: SettingStep) => step.setting === "budgetAlerts" && step.value === "on";
 
 function settingChange(step: SettingStep, { settings }: OriSetupLedger): MoneyProblem | SetupWrite {
     const was = settings[step.setting];
-    if (was === null) {
+    // A newer server may know a value this build does not.
+    const known = VALUES[step.setting]?.has(step.value) ?? true;
+    if (was === null || !known) {
         return { kind: "notHere" };
     }
     return was === step.value && !asksAgain(step)
@@ -142,24 +151,37 @@ function settingChange(step: SettingStep, { settings }: OriSetupLedger): MoneyPr
         : { do: "setting", setting: step.setting, value: step.value, was };
 }
 
-function changeFor(step: SetupStep, ledger: OriSetupLedger) {
-    if (step.do === "account") {
-        return accountChange(step, ledger);
-    }
-    return step.do === "category" ? categoryChange(step, ledger) : settingChange(step, ledger);
-}
+const rowOf = (base: Omit<SetupRow, "problem" | "write">, change: MoneyProblem | SetupWrite): SetupRow =>
+    "do" in change ? { ...base, problem: null, write: change } : { ...base, problem: change, write: null };
 
-export function setupRow(step: SetupStep, ledger: OriSetupLedger): SetupRow {
-    const name = step.do === "setting" ? "" : (step.matching ?? step.name ?? "");
-    const base = {
-        choice: null,
+export function setupRows(step: SetupStep, ledger: OriSetupLedger): SetupRow[] {
+    if (step.do === "setting") {
+        const { setting } = step;
         // Said twice, the last one is the one they want.
-        key: step.do === "setting" ? `setting:${step.setting}` : `${step.do}:${foldName(name)}`,
-        name,
-        ...(step.do === "setting" ? { setting: step.setting } : null),
-    };
-    const change = changeFor(step, ledger);
-    return "do" in change ? { ...base, problem: null, write: change } : { ...base, problem: change, write: null };
+        return [rowOf({ choice: null, key: `setting:${setting}`, name: "", setting }, settingChange(step, ledger))];
+    }
+    const name = step.matching ?? step.name ?? "";
+    const key = `${step.do}:${foldName(name)}`;
+    const base = { choice: null, key, name };
+    if (step.do === "account") {
+        return [rowOf(base, accountChange(step, ledger))];
+    }
+    if (step.how === "add") {
+        return [rowOf(base, newCategory(step, ledger))];
+    }
+    // Which side it is on is a guess of the model's, so two that share the name are both offered.
+    const sides = [true, false].map((income) => categoriesCalled(name, income, ledger));
+    const meant = sides.flat();
+    if (meant.length === 0 || sides.some(({ length }) => length > 1)) {
+        return [rowOf(base, { kind: "unknownCategory", name })];
+    }
+    const choice = meant.length > 1 ? key : null;
+    return meant.map((category) =>
+        rowOf(
+            { choice, key: choice === null ? key : `${key}:${category.id}`, name: category.name ?? name },
+            renamedCategory(category, step.name, ledger)
+        )
+    );
 }
 
 /** Whether everything the write was read from is still as it was. */
@@ -181,7 +203,7 @@ export function setupStillReads(write: SetupWrite, ledger: OriSetupLedger): bool
         }
         case "addCategory": {
             const { category, income, parent } = write;
-            return (parent === null || same(parent)) && categoriesCalled(category.name, income, ledger).length === 0;
+            return (parent === null || same(parent)) && !isTaken(category.name, income, ledger);
         }
         case "renameCategory": {
             const { category, name } = write;

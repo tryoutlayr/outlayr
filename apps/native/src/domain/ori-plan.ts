@@ -12,7 +12,7 @@ import { categoryScope, foldOriText, matchesText, named, namedCategories, resolv
 import type { OriMeasureSubject } from "./ori-answer";
 import { broughtDown, clashes, MAX_CHOICES, moneyRows, moneyStillReads, pastFreePlan } from "./ori-money";
 import type { MoneyProblem, MoneyWrite, OriMoneyLedger } from "./ori-money";
-import { setupRow, setupStillReads } from "./ori-setup";
+import { setupRows, setupStillReads } from "./ori-setup";
 import type { OriSetting, OriSettings, SettingWrite, SetupWrite } from "./ori-setup";
 import {
     foldName,
@@ -93,6 +93,7 @@ export interface OriPlanLedger extends OriMoneyLedger {
     /** Newest first. */
     items: readonly SavedOriItem[];
     parts: PartsByEntry;
+    presets: readonly { income: boolean; name: string }[];
     settings: OriSettings;
 }
 
@@ -437,7 +438,7 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
     const rows = merged(
         plan.flatMap((step, index): PlanRow[] => {
             if (isSetupStep(step)) {
-                return [setupRow(step, ledger)];
+                return setupRows(step, ledger);
             }
             if (isMoneyStep(step)) {
                 return moneyRows(step, index, { calendar, ledger, now, nthKey: (key) => `${key}:${nthOf(key)}` });
@@ -453,7 +454,7 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
         })
     );
     const money = rows.map(({ choice, key, write }) => ({ choice, key, write: moneyIn(write) }));
-    const problems = new Map<string, PlanProblem>(clashes(money));
+    const problems = new Map<string, PlanProblem>(clashes(money, movedAccounts(rows.map(({ write }) => write))));
     const beyond = rows.map(({ key, write }) => ({ key, write: beyondEntries(write) }));
     for (const key of locked ? pastFreePlan(beyond, ledger) : []) {
         problems.set(key, { kind: "needsPro" });
@@ -539,6 +540,7 @@ export function stillReads(writes: readonly PlanWrite[], ledger: OriPlanLedger, 
     if (locked && pastFreePlan(beyond, ledger).size > 0) {
         return false;
     }
+    const money = writes.map((write, index) => ({ choice: null, key: String(index), write: moneyIn(write) }));
     if (clashes(money, movedAccounts(writes)).size > 0) {
         return false;
     }

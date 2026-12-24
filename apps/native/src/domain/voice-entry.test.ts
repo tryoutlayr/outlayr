@@ -450,9 +450,11 @@ describe("voice previews", () => {
     });
 
     it("says it can't yet when a newer server sends a step this build does not know", () => {
-        const proposed = { draft: null, miss: "unsupported", plan: [{ do: "newer" }] } as const;
-        // @ts-expect-error -- the point is a step from outside this build's types.
-        expect(turnResult({ ...turn, proposed })).toMatchObject({ kind: "missed", miss: "unsupported" });
+        for (const step of [{ do: "newer" }, { do: "setting", setting: "newer", value: "on" }] as const) {
+            const proposed = { draft: null, miss: "unsupported", plan: [step] } as const;
+            // @ts-expect-error -- the point is a step from outside this build's types.
+            expect(turnResult({ ...turn, proposed })).toMatchObject({ kind: "missed", miss: "unsupported" });
+        }
     });
 });
 

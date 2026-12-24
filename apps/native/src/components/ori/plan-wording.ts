@@ -273,7 +273,8 @@ function setupDetail(write: SetupWrite, t: TranslateFn): (string | null)[] {
             ];
         }
         case "renameCategory": {
-            return [t("transaction.field.category"), change(write.category.name, write.name)];
+            const { category, name } = write;
+            return [t("transaction.field.category"), kindLabel(category, t), change(category.name, name)];
         }
         default: {
             const { value, was } = write;
