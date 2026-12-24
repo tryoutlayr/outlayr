@@ -108,11 +108,15 @@ export function readOriPlanLedger(db: Database, now: Date, pending: PendingDelet
             .all()
             .map((row) => [row.id, row])
     );
+    const presets = [...categoriesById.values()].flatMap(({ income, preset }) =>
+        preset === null ? [] : [{ income, name: preset }]
+    );
     return {
         ...readOriMoney(db, now),
         categoriesById,
         items: [...entries, ...moves].sort((a, b) => b.date.getTime() - a.date.getTime()),
         parts: partsByEntryIn(livePartsQuery(db).all(), categoriesById),
+        presets,
         settings: readOriSettings(db),
     };
 }

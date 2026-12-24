@@ -148,6 +148,42 @@ describe("accounts, categories and settings Ori changes", () => {
         ]);
     });
 
+    it("offers both categories when one name is used for spending and for income", async () => {
+        const { db, plan } = await setUp();
+        await run(categoriesRepo.create(db, { color: "#888888", icon: "gift", income: true, name: "Gifts" }));
+        await run(categoriesRepo.create(db, { color: "#888888", icon: "gift-card", income: false, name: "Gifts" }));
+        const rows = plan([category({ how: "rename", income: true, matching: "gifts", name: "Presents" })]);
+        expect(rows).toHaveLength(2);
+        expect(chosenWrites({ choices: NONE, rows })).toStrictEqual([]);
+    });
+
+    it("does not say it added a category that a renamed built-in one still stands for", async () => {
+        const { db, plan, save } = await setUp();
+        await run(save(plan([category({ name: "Coffee" })])));
+        await run(save(plan([category({ how: "rename", matching: "Coffee", name: "Brews" })])));
+        expect(categoriesIn(db)).toStrictEqual([
+            { name: "Brews", parent: null },
+            { name: "Food", parent: null },
+        ]);
+        expect(problems(plan([category({ name: "Coffee", parentName: "Food" })]))).toStrictEqual(["nameTaken"]);
+    });
+
+    it("counts installment apps renamed into plain accounts one after the other", async () => {
+        const { db, plan } = await setUp();
+        for (const name of ["Cashea", "Krece"]) {
+            await run(accountsRepo.create(db, { currency: "USD", kind: "liability", name }));
+        }
+        await run(accountsRepo.create(db, { currency: "USD", name: "Third" }));
+        const rows = plan(
+            [
+                account({ how: "rename", matching: "Cashea", name: "Visa" }),
+                account({ how: "rename", matching: "Krece", name: "Mastercard" }),
+            ],
+            true
+        );
+        expect(problems(rows)).toStrictEqual([null, "needsPro"]);
+    });
+
     it("counts new accounts against the free plan together, with the people new debts add", async () => {
         const { db, plan } = await setUp();
         const lent = {

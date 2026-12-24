@@ -573,7 +573,8 @@ export function pastFreePlan(
     { accounts, budgets }: OriMoneyLedger
 ): Set<string> {
     const past = new Set<string>();
-    const added: Held[] = [];
+    // As the rows before leave them: two renames can each fit alone.
+    const held = new Map<string, Held>(accounts.map((account) => [account.id, account]));
     let limits = budgets.filter(({ categoryId }) => categoryId !== null).length;
     for (const { key, write } of rows) {
         if (write?.do === "budget" && write.was === null && write.categoryId !== null) {
@@ -588,15 +589,16 @@ export function pastFreePlan(
         }
         const { before, now } = after;
         // Two debts with someone new add them once.
+        const added = [...held].flatMap(([id, row]) => (accounts.some((account) => account.id === id) ? [] : [row]));
         if (now.kind === "person" && named(now.name, added.filter(isPerson)).length > 0) {
             continue;
         }
-        const others: Held[] = [...accounts.filter(({ id }) => id !== before?.id), ...added];
-        const held = before === null ? others : [...others, before];
-        if (fillsFullCap(fullAccountCaps(held, true), now, before) || blocksSavedCurrency(now, before, others, true)) {
+        const others = [...held].flatMap(([id, row]) => (id === before?.id ? [] : [row]));
+        const caps = fullAccountCaps([...held.values()], true);
+        if (fillsFullCap(caps, now, before) || blocksSavedCurrency(now, before, others, true)) {
             past.add(key);
-        } else if (before === null) {
-            added.push(now);
+        } else {
+            held.set(before?.id ?? key, now);
         }
     }
     return past;
