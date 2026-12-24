@@ -1,3 +1,4 @@
+import { isPerson } from "@outlayr/money/account-kind";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -13,8 +14,8 @@ import { savingsGoalsRepo } from "@/data/savings-goals-core";
 import { loadValuationIn } from "@/data/valuation-source";
 import type { Database } from "@/db/client";
 import { paymentSource } from "@/domain/installment-payment";
+import { named } from "@/domain/ori-answer";
 import type { MoneyWrite } from "@/domain/ori-money";
-import { foldName } from "@/domain/voice-entry";
 import { translateNow } from "@/i18n/runtime";
 import { posthog } from "@/lib/posthog";
 import { trackUsage } from "@/lib/usage-events";
@@ -77,28 +78,35 @@ const addGoal = Effect.fn("OriMoney.addGoal")(function* addGoal(
 });
 
 /** An earlier change in the same plan may have just added them. */
-const personIn = Effect.fn("OriMoney.personIn")(function* personIn(db: Database, id: string | null, name: string) {
-    if (id !== null) {
-        return yield* accountIn(db, id);
+const personIn = Effect.fn("OriMoney.personIn")(function* personIn(
+    db: Database,
+    { currency, personId, personName: name }: Extract<MoneyWrite, { do: "debt" }>
+) {
+    if (personId !== null) {
+        return yield* accountIn(db, personId);
     }
     const open = yield* accountsRepo.listActive(db);
-    return open.find((row) => row.kind === "person" && foldName(row.name) === foldName(name)) ?? null;
+    const [added] = named(
+        name,
+        open.filter((row) => isPerson(row))
+    );
+    return added ?? (yield* accountIn(db, yield* createPerson(db, { currency, name })));
 });
 
 const recordDebt = Effect.fn("OriMoney.recordDebt")(function* recordDebt(
     db: Database,
     write: Extract<MoneyWrite, { do: "debt" }>
 ) {
-    const { accountId, amount, categoryId, currency, date, details, personId, personName, verb } = write;
-    const person = yield* personIn(db, personId, personName);
+    const { accountId, amount, categoryId, currency, date, details, personName, verb } = write;
+    // Added before the debt, not with it: what they open with would keep neither its day nor its note.
+    const person = yield* personIn(db, write);
     if (categoryId !== null && verb === "borrowed") {
-        const id = person?.id ?? (yield* createPerson(db, { currency, name: personName }));
         yield* recordBoughtOnCredit(db, {
             amount,
             categoryId,
             date,
             note: details ?? undefined,
-            person: { currency, id },
+            person,
         });
         return;
     }

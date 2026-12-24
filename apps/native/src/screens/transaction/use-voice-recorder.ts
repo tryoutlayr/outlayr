@@ -54,5 +54,5 @@ export function useVoiceRecorder(db: Database, onboarding: boolean) {
     };
     const rows = useResolvedPhase(phase, (next) => (next.kind === "planned" ? readPlan(next) : null));
 
-    return { accounts, context, currency, live, proposal, readPlan, recording, rows };
+    return { accounts, context, currency, live, locked, proposal, readPlan, recording, rows };
 }

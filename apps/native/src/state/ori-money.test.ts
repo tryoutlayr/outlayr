@@ -101,7 +101,8 @@ async function setUp() {
             now: NOW,
             plan: steps,
         });
-    const save = (rows: readonly PlanRow[], choices = NONE) => run(saveOriPlan(db, chosenWrites({ choices, rows })));
+    const save = (rows: readonly PlanRow[], choices = NONE) =>
+        run(saveOriPlan(db, chosenWrites({ choices, rows }), false));
     return { bank, db, euros, food, plan, save, transport, wallet };
 }
 
@@ -189,6 +190,17 @@ describe("budgets and goals Ori sets", () => {
         expect(goalsIn(db)).toStrictEqual([]);
         await run(undoOriPlan(db, changes));
         expect(goalsIn(db)).toStrictEqual(before);
+    });
+
+    it("keeps both changes said about one goal", async () => {
+        const { db, plan, save } = await setUp();
+        const trip = { accountName: "Banesco", amount: 2000, date: "2027-06-01", name: "Trip" };
+        await save(plan([goal(trip)]));
+        const change = { how: "edit", matching: "trip" } as const;
+        await save(plan([goal({ ...change, amount: 1900 }), goal({ ...change, name: "Japan" })]));
+        expect(goalsIn(db)).toMatchObject([{ name: "Japan", targetAmount: 1900 }]);
+        // The goal is in another account.
+        expect(problems(plan([goal({ accountName: "Zinli", how: "delete" })]))).toStrictEqual(["notFound"]);
     });
 
     it("stops a free plan at its limits, counting what the same plan adds", async () => {
@@ -296,10 +308,80 @@ describe("debts and payments Ori records", () => {
         expect(next.map(({ write }) => (write?.do === "pay" ? write.owed.nth : null))).toStrictEqual([2]);
 
         // The one read before is paid by now, so saving it again would pay twice.
-        const again = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices, rows })));
+        const again = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices, rows }), false));
         expect(Exit.isFailure(again)).toBeTruthy();
         await run(undoOriPlan(db, changes));
         await expect(balanceOf(db, bank)).resolves.toBe(1000);
+    });
+
+    it("never pays the same thing twice in one plan, or pays back more than is owed", async () => {
+        const { bank, db, plan, save } = await setUp();
+        await carLoan(db, bank, 200);
+        await save(plan([debt({ accountName: "Banesco" })]));
+        const back = (amount: number) => debt({ accountName: "Banesco", amount, verb: "gotPaidBack" });
+        expect(problems(plan([back(100)]))).toStrictEqual(["tooMuch"]);
+        expect(problems(plan([debt({ amount: 10, verb: "paidBack" })]))).toStrictEqual(["tooMuch"]);
+        expect(problems(plan([back(40), back(30)]))).toStrictEqual([null, "byHand"]);
+        const half = payment({ amount: 100, matching: "car" });
+        expect(problems(plan([half, half]))).toStrictEqual([null, "byHand"]);
+        // A month at 1% on 200 is 2, so this would pay nothing off.
+        expect(problems(plan([payment({ amount: 1, matching: "car" })]))).toStrictEqual(["byHand"]);
+
+        await run(accountsRepo.create(db, { currency: "USD", initialBalance: 50, kind: "person", name: "Ana" }));
+        const rows = plan([back(40), back(30)]);
+        const [first, , third] = rows;
+        const choices = toggled(rows, toggled(rows, NONE, first?.key ?? ""), third?.key ?? "");
+        expect(chosenWrites({ choices, rows })).toMatchObject([{ amount: 30 }]);
+    });
+
+    it("adds one person for one name, in one currency, and keeps the day and the note of what they owe", async () => {
+        const { db, plan, save } = await setUp();
+        const rows = plan([
+            debt({ date: "2026-12-20", details: "Dinner" }),
+            debt({ amount: 5, person: "Ána" }),
+            debt({ currency: "EUR" }),
+        ]);
+        expect(problems(rows)).toStrictEqual([null, null, "otherCurrency"]);
+        await save(rows);
+        expect(db.all(sql`SELECT currency FROM accounts WHERE kind = 'person'`)).toStrictEqual([{ currency: "USD" }]);
+        const moves = db.all<{ amount: number; date: number; note: string }>(
+            sql`SELECT amount, date, note FROM outsideMoves ORDER BY amount DESC`
+        );
+        expect(
+            moves.map(({ amount, date, note }) => [amount, new Date(date).toISOString().slice(0, 10), note])
+        ).toStrictEqual([
+            [50, "2026-12-20", "Dinner"],
+            [5, TODAY, ""],
+        ]);
+        // No category by that name on either side, so it may have been a sale.
+        expect(problems(plan([debt({ categoryName: "Bikes" }), debt({ categoryName: "Food" })]))).toStrictEqual([
+            "unknownCategory",
+            null,
+        ]);
+    });
+
+    it("saves nothing once what it was read from means something else, or a free plan has filled up", async () => {
+        const { bank, db, plan } = await setUp();
+        const saved = async (rows: readonly PlanRow[], locked: boolean) =>
+            Exit.isSuccess(await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), locked)));
+        const person = plan([debt({ accountName: "Banesco" })], true);
+        await run(accountsRepo.create(db, { currency: "USD", name: "Fourth" }));
+        await expect(saved(person, true)).resolves.toBe(false);
+        await run(accountsRepo.update(db, bank, { name: "Mercantil" }));
+        await expect(saved(person, false)).resolves.toBe(false);
+        await expect(saved(plan([debt({ accountName: "Mercantil" })]), false)).resolves.toBe(true);
+    });
+
+    it("asks for the day when pay could fall on two of them", async () => {
+        const { plan } = await setUp();
+        const pattern = { kind: "fortnightly", weekday: 5 } as const;
+        const read = [
+            payday({ pattern }),
+            payday({ date: "2027-01-07", pattern }),
+            payday({ date: "2027-01-08", pattern }),
+            payday({ date: "2026-12-31" }),
+        ].map((step) => problems(plan([step]))[0]);
+        expect(read).toStrictEqual(["needsDate", "needsDate", null, null]);
     });
 
     it("starts a payday on the next of its days, and saves nothing when another change fails", async () => {
@@ -312,7 +394,7 @@ describe("debts and payments Ori records", () => {
                 )
                 .map(({ amount, date }) => `${new Date(date).toISOString().slice(0, 10)} ${amount}`);
         await run(accountsRepo.archive(db, bank));
-        const failed = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows })));
+        const failed = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
         expect(Exit.isFailure(failed)).toBeTruthy();
         expect([days(), budgetsIn(db)]).toStrictEqual([[], []]);
         await run(accountsRepo.restore(db, bank));

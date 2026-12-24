@@ -10,7 +10,7 @@ import type { InsightsCalendar } from "./insights";
 import { minorUnitsFor } from "./money";
 import { categoryScope, foldOriText, matchesText, named, namedCategories, resolveOriWindow } from "./ori-answer";
 import type { OriMeasureSubject } from "./ori-answer";
-import { MAX_CHOICES, moneyRows, moneyStillReads, pastFreePlan } from "./ori-money";
+import { broughtDown, clashes, MAX_CHOICES, moneyRows, moneyStillReads, pastFreePlan } from "./ori-money";
 import type { MoneyProblem, MoneyWrite, OriMoneyLedger } from "./ori-money";
 import {
     foldName,
@@ -351,6 +351,8 @@ function changedRows(step: Extract<PlanStep, { find: EntryFind }>, index: number
 export const isEntryWrite = (write: PlanWrite): write is EntryWrite =>
     write.do === "add" || write.do === "delete" || write.do === "edit";
 
+const moneyIn = (write: PlanWrite | null) => (write === null || isEntryWrite(write) ? null : write);
+
 const isMoneyStep = (step: PlanStep): step is MoneyStep => !("find" in step || "draft" in step);
 
 /** One row per entry: what is deleted is not edited too, and two edits to the same entry are one. */
@@ -365,6 +367,9 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
             continue;
         }
         if (seen?.write?.do === "edit" && row.write?.do === "edit") {
+            const patch = { ...seen.write.patch, ...row.write.patch };
+            byKey.set(row.key, { ...row, problem: null, write: { ...row.write, patch } });
+        } else if (seen?.write?.do === "editGoal" && row.write?.do === "editGoal") {
             const patch = { ...seen.write.patch, ...row.write.patch };
             byKey.set(row.key, { ...row, problem: null, write: { ...row.write, patch } });
         } else if (seen?.write == null || (row.write !== null && !isEntryWrite(row.write))) {
@@ -408,13 +413,16 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
             return [addedRow(resolved, spoken, nth)];
         })
     );
-    const money = rows.map(({ key, write }) => ({ key, write: write === null || isEntryWrite(write) ? null : write }));
-    const past = locked ? pastFreePlan(money, ledger) : new Set<string>();
-    return rows.map((row) =>
-        past.has(row.key)
-            ? { choice: row.choice, key: row.key, name: row.name, problem: { kind: "needsPro" }, write: null }
-            : row
-    );
+    const money = rows.map(({ choice, key, write }) => ({ choice, key, write: moneyIn(write) }));
+    const problems = new Map<string, PlanProblem>(clashes(money));
+    for (const key of locked ? pastFreePlan(money, ledger) : []) {
+        problems.set(key, { kind: "needsPro" });
+    }
+    return rows.map((row) => {
+        const { choice, key, name } = row;
+        const problem = problems.get(key);
+        return problem === undefined ? row : { choice, key, name, problem, write: null };
+    });
 }
 
 export type Filing = NonNullable<VoiceEntryCorrections["category"]>;
@@ -453,11 +461,12 @@ export function toggled(rows: readonly PlanRow[], choices: PlanChoices, key: str
     }
     const next = new Map(choices);
     const chosen = !isChosen(row, choices);
-    if (chosen && row.choice !== null) {
-        for (const other of rows) {
-            if (other.write !== null && other.choice === row.choice) {
-                next.set(other.key, false);
-            }
+    const target = broughtDown(moneyIn(row.write));
+    for (const other of chosen ? rows : []) {
+        const isAlternative = row.choice !== null && other.choice === row.choice;
+        const paysTheSame = target !== null && broughtDown(moneyIn(other.write)) === target;
+        if (other.write !== null && (isAlternative || paysTheSame)) {
+            next.set(other.key, false);
         }
     }
     return next.set(key, chosen);
@@ -470,7 +479,11 @@ export function chosenWrites({ choices, rows }: ReadPlan): PlanWrite[] {
 }
 
 /** Whether everything the plan reads is still as it was when the person read it. */
-export function stillReads(writes: readonly PlanWrite[], ledger: OriPlanLedger) {
+export function stillReads(writes: readonly PlanWrite[], ledger: OriPlanLedger, locked: boolean) {
+    const money = writes.map((write, index) => ({ key: String(index), write: moneyIn(write) }));
+    if (locked && pastFreePlan(money, ledger).size > 0) {
+        return false;
+    }
     const { accounts, categoriesById, items, parts } = ledger;
     const byId = new Map(items.map((item) => [item.id, item]));
     const open = new Set(accounts.flatMap(({ archivedAt, id }) => (archivedAt === null ? [id] : [])));

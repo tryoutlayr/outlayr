@@ -1,4 +1,5 @@
 import { accountBalance } from "@outlayr/money/account-balance";
+import { isPerson } from "@outlayr/money/account-kind";
 import { decimalsFor } from "@outlayr/money/currency";
 import { loanStanding } from "@outlayr/money/loan";
 import { roundMoney } from "@outlayr/money/round";
@@ -26,17 +27,16 @@ import {
     toTransferCell,
 } from "./transfer-cells";
 
-/** Null once it is paid off. */
-function loanOwed(db: Database, loan: Account, now: Date, zone: LedgerZone): OriOwed | null {
-    const settled = [db, loan.id, now, undefined, zone] as const;
+function balanceIn(db: Database, account: Account, now: Date, zone: LedgerZone) {
+    const settled = [db, account.id, now, undefined, zone] as const;
     const outbound = settledTransferOutboundQuery(...settled).all();
     const inbound = [
         ...settledTransferInboundQuery(...settled).all(),
         ...settledOutsidePaymentQuery(...settled).all(),
         ...settledOutsideMoveQuery(...settled).all(),
     ];
-    const balance = accountBalance(
-        loan,
+    return accountBalance(
+        account,
         [
             ...toCurrencyCells(settledAccountCellQuery(...settled).all()),
             ...outbound.map((row) => toTransferCell(row, false)),
@@ -45,6 +45,11 @@ function loanOwed(db: Database, loan: Account, now: Date, zone: LedgerZone): Ori
         // Rates are read apart. Only an entry in another currency needs one, and then `exact` says it is missing.
         buildRateTable([])
     );
+}
+
+/** Null once it is paid off. */
+function loanOwed(db: Database, loan: Account, now: Date, zone: LedgerZone): OriOwed | null {
+    const balance = balanceIn(db, loan, now, zone);
     const calendar = zonedCalendar(zone);
     const decimals = decimalsFor(loan.currency);
     const owed = roundMoney(Math.max(0, -balance.total), decimals);
@@ -69,6 +74,7 @@ function loanOwed(db: Database, loan: Account, now: Date, zone: LedgerZone): Ori
               fromAccountId: loan.loanFromAccountId,
               id: loan.id,
               kind: "loan",
+              least: next.interest,
               left: roundMoney(owed + next.interest, decimals),
               name: loan.name,
               next: next.amount,
@@ -92,6 +98,7 @@ function ordersOwed(db: Database, open: readonly Account[], now: Date, zone: Led
                       fromAccountId: null,
                       id: plan.id,
                       kind: "order",
+                      least: 0,
                       left: standing.remaining,
                       name: purchase?.note.trim() || account.name,
                       next: next.remaining,
@@ -132,13 +139,12 @@ export function readOriMoney(
         .limit(1)
         .all();
     return {
-        accounts: rows.map(({ archivedAt, currency: held, id, kind, name }) => ({
-            archivedAt,
-            currency: held,
-            id,
-            kind,
-            name,
-        })),
+        accounts: rows.map((account) => {
+            const { archivedAt, currency: held, id, kind, name } = account;
+            const balance = isPerson(account) ? balanceIn(db, account, now, zone) : null;
+            const owes = balance?.exact ? roundMoney(balance.total, decimalsFor(held)) : null;
+            return { archivedAt, currency: held, id, kind, name, owes };
+        }),
         budgets: [...overall.map((row) => ({ ...row, categoryId: null })), ...limits].map((row): SavedOriBudget => ({
             ...row,
             currency: row.currency ?? currency,
