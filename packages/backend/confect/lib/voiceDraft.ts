@@ -118,7 +118,7 @@ export const DraftMiss = Schema.Literals([
 export type DraftMiss = typeof DraftMiss.Type;
 
 export const ProposedDraft = Schema.Struct({
-    /** Only on a correction: what the sentence set, even to the value it already had. A new entry leaves it out. */
+    /** Only on a correction: what the sentence set, even to the value it already had. Empty when it changed a plan. */
     changed: Schema.optional(Schema.Array(Schema.Literals(DRAFT_FIELDS))),
     draft: Schema.Union([VoiceEntryDraft, VoiceTransferDraft, Schema.Null]),
     /** The image belongs to another screen, which reads it under the same capture. */

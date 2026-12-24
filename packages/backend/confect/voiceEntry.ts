@@ -275,7 +275,9 @@ function stepDraft(step: StepOutput, context: LedgerContext): VoiceDraft | null 
 function withoutDraft(output: ModelOutput, context: LedgerContext): ProposedDraft {
     if (output.plan !== undefined && output.plan.length > 0) {
         const plan = normalizePlan(output.plan, context, (step) => stepDraft(step, context));
-        return { draft: null, miss: "unsupported", quotes: [], ...(plan !== null && { plan }) };
+        return plan === null
+            ? { draft: null, miss: "unsupported", quotes: [] }
+            : { draft: null, miss: "unsupported", plan, quotes: [], ...(output.correction && { changed: [] }) };
     }
     if (output.question !== undefined) {
         const question = normalizeQuestion(output.question, context);

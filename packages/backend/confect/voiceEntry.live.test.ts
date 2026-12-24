@@ -292,6 +292,10 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
             { do: "add", draft: { amount: 12 } },
             { do: "add", draft: { amount: 5, categoryName: "Café" } },
         ]);
+        // The phone replaces the plan on screen only when the answer says it changed it.
+        expect(corrected?.changed).toStrictEqual([]);
+        expect(trimmed?.changed).toStrictEqual([]);
+        expect(several?.changed).toBeUndefined();
         expect(single?.plan).toBeUndefined();
         expect(single?.draft).toMatchObject({ amount: 40 });
         expect(erase?.plan).toBeUndefined();
