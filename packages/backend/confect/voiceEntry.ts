@@ -15,7 +15,10 @@ import { components, internal } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import { query } from "../convex/_generated/server";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../convex/_generated/server";
+import { MutationRunner } from "./_generated/services";
+import { refuse } from "./lib/aiGate";
 import { liveIdentity } from "./lib/auth";
+import { settleAdmission } from "./lib/captures";
 import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
 import {
     encodePromptData,
@@ -28,13 +31,17 @@ import {
     trimTo,
 } from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
+import { refsTo } from "./lib/refsTo";
 import { runTransactionEdge } from "./lib/runEdge";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
-import { DRAFT_FIELDS, DraftMiss, QUOTE_FIELDS, RecurrenceUnit } from "./lib/voiceDraft";
+import { DRAFT_FIELDS, QUOTE_FIELDS, RecurrenceUnit } from "./lib/voiceDraft";
 import type { ProposedDraft, VoiceDraft, VoiceQuote, VoiceRecurrence } from "./lib/voiceDraft";
 import { askedFields, normalizeQuestion, QuestionOutput } from "./lib/voiceQuestion";
 import type { VoiceQuestion } from "./lib/voiceQuestion";
+import spec from "./voiceEntry.spec";
 import type { SpeakResult, SpeakStatus } from "./voiceEntry.spec";
+
+const refs = refsTo({ voiceEntry: spec });
 
 const MAX_MERCHANT_LENGTH = 80;
 const MAX_DETAILS_LENGTH = 200;
@@ -85,7 +92,7 @@ export const ModelOutput = Schema.Struct({
     quotes: Schema.optionalKey(
         Schema.NullOr(Schema.Array(Schema.Struct({ field: Schema.Literals(QUOTE_FIELDS), text: Schema.String })))
     ),
-    miss: Schema.optionalKey(Schema.NullOr(DraftMiss)),
+    miss: Schema.optionalKey(Schema.NullOr(Schema.Literals(["offTopic", "unsupported", "amount"]))),
     question: Schema.optionalKey(QuestionOutput),
 });
 
@@ -421,6 +428,9 @@ const latestTurns = (db: QueryCtx["db"], threadId: Id<"voiceThreads">, count: nu
             .take(count)
     ).pipe(Effect.map((turns) => turns.toReversed()));
 
+export const nextOrder = (db: QueryCtx["db"], threadId: Id<"voiceThreads">) =>
+    latestTurns(db, threadId, 1).pipe(Effect.map(([latest]) => (latest?.order ?? -1) + 1));
+
 const words = (text: string) =>
     text
         .toLowerCase()
@@ -540,7 +550,7 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         return { attempt: existing.attempt ?? 0, order: existing.order, previous: null, reuse, turnId: existing._id };
     }
     const attempt = (existing?.attempt ?? 0) + 1;
-    const order = existing?.order ?? ((yield* latestTurns(db, thread._id, 1))[0]?.order ?? -1) + 1;
+    const order = existing?.order ?? (yield* nextOrder(db, thread._id));
     const earlier = yield* earlierTurn(db, thread._id, { after: turn.after, card: turn.card, order });
     const data = { attempt, context, order, provisional, said, takeId, threadId: thread._id };
     if (existing) {
@@ -600,6 +610,17 @@ export const rememberCapture = Effect.fn("VoiceEntry.rememberCapture")(function*
         yield* Effect.promise(() => db.delete(capture._id));
     }
     return yield* Effect.promise(() => db.insert("voiceCaptures", { captureId, reuses: 0, userId }));
+});
+
+const MAX_CAPTURE_ID_LENGTH = 64;
+
+export const checkCaptureId = (captureId: string | undefined) =>
+    captureId !== undefined && captureId.length > MAX_CAPTURE_ID_LENGTH ? refuse("invalid") : Effect.void;
+
+export const countCapture = Effect.fn("VoiceEntry.countCapture")(function* countCapture(captureId: string | undefined) {
+    const { runMutation } = yield* MutationRunner;
+    yield* checkCaptureId(captureId);
+    yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { captureId }));
 });
 
 export const forgetCaptures = Effect.fn("VoiceEntry.forgetCaptures")(function* forgetCaptures(

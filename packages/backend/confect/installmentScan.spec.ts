@@ -9,6 +9,8 @@ export const MAX_MORE_IMAGES = 4;
 export const installmentScanArgs = {
     accounts: Schema.Array(Schema.String),
     aiConsent: Schema.optional(Schema.Number),
+    /** The capture Ori already counted for this image. */
+    captureId: Schema.optional(Schema.String),
     currency: Schema.String,
     image: Schema.instanceOf(ArrayBuffer),
     language: Schema.optional(Schema.String),

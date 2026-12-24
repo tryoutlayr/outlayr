@@ -2,7 +2,15 @@ import { FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 import { Id } from "./_generated/id";
-import { AudioClip, CurrencyCode, IsoDay, LanguageTag, withinNameBudget } from "./lib/captureArgs";
+import {
+    AudioClip,
+    CurrencyCode,
+    IsoDay,
+    JpegImage,
+    LanguageTag,
+    RegionCode,
+    withinNameBudget,
+} from "./lib/captureArgs";
 import { ProposedDraft, VoiceDraft } from "./lib/voiceDraft";
 import { VoiceQuestion } from "./lib/voiceQuestion";
 import { CaptureAdmission } from "./receiptScan.spec";
@@ -60,6 +68,14 @@ export const speakTextArgs = {
     transcript: Schema.String,
 };
 
+export const lookArgs = {
+    ...ledgerArgs,
+    captureId: Schema.String,
+    image: Schema.instanceOf(ArrayBuffer),
+    /** ISO 3166-1 alpha-2, to break a currency symbol's tie. */
+    regionCode: Schema.optional(Schema.String),
+};
+
 export const previewTextArgs = { ...ledgerArgs, takeId: Schema.String, transcript: Schema.String };
 
 const checkedLedgerFields = {
@@ -78,6 +94,13 @@ export const SpeakTextInput = Schema.Struct({
     ...speakTextArgs,
     ...checkedLedgerFields,
     transcript: Schema.String.check(Schema.isMaxLength(MAX_TRANSCRIPT_LENGTH)),
+}).check(withinNameBudget);
+
+export const LookInput = Schema.Struct({
+    ...lookArgs,
+    ...checkedLedgerFields,
+    image: JpegImage,
+    regionCode: Schema.optional(RegionCode),
 }).check(withinNameBudget);
 
 export const PreviewTextInput = Schema.Struct({
@@ -254,6 +277,14 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.publicAction({ args: () => speakTextArgs, name: "speakText", returns: () => SpeakResult })
+    )
+    .addFunction(FunctionSpec.publicAction({ args: () => lookArgs, name: "look", returns: () => SpeakResult }))
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ proposed: ProposedDraft, threadId: Schema.String }),
+            name: "landSight",
+            returns: () => Schema.NullOr(Schema.Number),
+        })
     )
     .addFunction(
         FunctionSpec.publicAction({ args: () => previewTextArgs, name: "previewText", returns: () => SpeakResult })
