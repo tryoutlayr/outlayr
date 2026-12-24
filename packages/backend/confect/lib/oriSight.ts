@@ -50,6 +50,7 @@ const SIGHT_INSTRUCTIONS = [
     "date is the date printed as YYYY-MM-DD. Use today to resolve a short year and never date it in the future.",
     "Use name and concept to choose from categoryTree.",
     ...CATEGORY_RULES,
+    'When received is true, the category says what kind of income it is (salary, sales, a gift, a refund), never what the payer spent it on. If that is unclear, set both category fields to "".',
     'Any string that is not in the image is "".',
 ].join("\n");
 
