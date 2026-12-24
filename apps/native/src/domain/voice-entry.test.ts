@@ -448,6 +448,12 @@ describe("voice previews", () => {
         expect(turnResult(failed)).toStrictEqual({ kind: "failed", reason: "provider", transcript: turn.said });
         expect(turnResult({ ...turn, proposed: { draft: null } })).toMatchObject({ reason: "unclear" });
     });
+
+    it("says it can't yet when a newer server sends a step this build does not know", () => {
+        const proposed = { draft: null, miss: "unsupported", plan: [{ do: "newer" }] } as const;
+        // @ts-expect-error -- the point is a step from outside this build's types.
+        expect(turnResult({ ...turn, proposed })).toMatchObject({ kind: "missed", miss: "unsupported" });
+    });
 });
 
 describe("voice take telemetry", () => {
