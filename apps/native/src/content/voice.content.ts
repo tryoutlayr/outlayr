@@ -231,6 +231,13 @@ const voice = {
             fr: "Sans catégorie",
             pt: "Sem categoria",
         }),
+        "voice.answer.todayOnly": t({
+            en: "This is today's figure. I can't check other dates yet.",
+            de: "Das ist der heutige Stand. Andere Tage kann ich noch nicht abrufen.",
+            es: "Es el monto de hoy. Todavía no puedo ver otras fechas.",
+            fr: "C'est le montant du jour. Je ne peux pas encore consulter d'autres dates.",
+            pt: "Este é o valor de hoje. Ainda não consigo ver outras datas.",
+        }),
         "voice.answer.unknownAccountBody": t({
             en: "No account called {name}.",
             de: "Es gibt kein Konto namens {name}.",

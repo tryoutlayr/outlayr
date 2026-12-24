@@ -1213,6 +1213,24 @@ describe("a voice turn", () => {
         expect(sent).not.toContain("abandoned lunch");
     });
 
+    it("corrects the card still on the phone after a question, not a newer request that was abandoned", async () => {
+        const requests = stubModel(answers(MODEL_ANSWER), answers(MODEL_ANSWER), answers(MODEL_ANSWER));
+        const { asUser, say, threadId } = await speaking();
+        await say("twelve fifty at Starbucks");
+        await say("ten for an abandoned lunch");
+        await asUser.action(api.voiceEntry.speakText, {
+            ...TURN_ARGS,
+            after: 1,
+            captureId: "capture-1",
+            card: 0,
+            threadId,
+            transcript: "actually fifteen",
+        });
+        const sent = JSON.stringify(requests[2]);
+        expect(sent).toContain("twelve fifty at Starbucks");
+        expect(sent).not.toContain("abandoned lunch");
+    });
+
     it("replays the normalized draft after noise and applies only the spoken correction across languages", async () => {
         const requests = stubModel(
             answers({

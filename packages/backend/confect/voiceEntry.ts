@@ -454,13 +454,12 @@ export const liveCredit = Effect.fn("VoiceEntry.liveCredit")(function* liveCredi
 const earlierTurn = Effect.fn("VoiceEntry.earlierTurn")(function* earlierTurn(
     db: QueryCtx["db"],
     threadId: Id<"voiceThreads">,
-    order: number,
-    after = order - 1
+    { after, card, order }: { after?: number | undefined; card?: number | undefined; order: number }
 ) {
     const recent = yield* Effect.promise(() =>
         db
             .query("voiceTurns")
-            .withIndex("by_threadId_and_order", (q) => q.eq("threadId", threadId).lte("order", after))
+            .withIndex("by_threadId_and_order", (q) => q.eq("threadId", threadId).lte("order", after ?? order - 1))
             .filter((q) => q.neq(q.field("provisional"), true))
             .order("desc")
             .take(CONTEXT_TURNS)
@@ -468,7 +467,15 @@ const earlierTurn = Effect.fn("VoiceEntry.earlierTurn")(function* earlierTurn(
     if (recent[0]?.proposed?.miss === "amount") {
         return { previous: null, unfinished: recent[0].said };
     }
-    const last = recent.find((item) => item.proposed?.draft != null);
+    const last =
+        card === undefined
+            ? recent.find((item) => item.proposed?.draft != null)
+            : yield* Effect.promise(() =>
+                  db
+                      .query("voiceTurns")
+                      .withIndex("by_threadId_and_order", (q) => q.eq("threadId", threadId).eq("order", card))
+                      .first()
+              );
     return {
         asked: recent[0]?.proposed?.question,
         previous: last?.proposed?.draft ? { draft: last.proposed.draft, said: last.said } : null,
@@ -479,6 +486,7 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     ctx: MutationCtx,
     turn: {
         readonly after?: number | undefined;
+        readonly card?: number | undefined;
         readonly context: string;
         readonly mode: "preview" | "final" | "paid";
         readonly said: string;
@@ -533,7 +541,7 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     }
     const attempt = (existing?.attempt ?? 0) + 1;
     const order = existing?.order ?? ((yield* latestTurns(db, thread._id, 1))[0]?.order ?? -1) + 1;
-    const earlier = yield* earlierTurn(db, thread._id, order, turn.after);
+    const earlier = yield* earlierTurn(db, thread._id, { after: turn.after, card: turn.card, order });
     const data = { attempt, context, order, provisional, said, takeId, threadId: thread._id };
     if (existing) {
         yield* Effect.promise(() => db.replace(existing._id, data));

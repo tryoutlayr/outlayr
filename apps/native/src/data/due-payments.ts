@@ -180,9 +180,11 @@ export function listedPayments(
     zone = DEVICE_ZONE,
     forecast = false,
     // A forecast shows three months, and reads one more so a payment near the end finds the cuota it is for.
-    months = forecast ? 4 : 2
+    months = forecast ? 4 : 2,
+    until: Date | null = null
 ): DuePayment[] {
-    const through = zonedCalendar(zone).monthPeriodStart(now, 1, months);
+    const shown = zonedCalendar(zone).monthPeriodStart(now, 1, months);
+    const through = until !== null && until > shown ? until : shown;
     const nextByPlan = new Map<string, CuotaDuePayment>();
     for (const due of dues) {
         if (due.kind !== "cuota") {

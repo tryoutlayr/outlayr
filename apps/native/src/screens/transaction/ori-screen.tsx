@@ -563,7 +563,12 @@ export function OriVoiceScreen() {
                 accountName={accountName}
                 answer={
                     phase.kind === "answered" ? (
-                        <OriAnswer nowMs={nowMs} onOpen={(href) => router.dismissTo(href)} question={phase.question} />
+                        <OriAnswer
+                            nowMs={nowMs}
+                            // Leaving this screen discards a card that is not saved yet, so it stays underneath.
+                            onOpen={(href) => (unsaved === null ? router.dismissTo(href) : router.push(href))}
+                            question={phase.question}
+                        />
                     ) : null
                 }
                 categoryName={categoryName}

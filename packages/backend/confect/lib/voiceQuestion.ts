@@ -1,7 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDay } from "./captureArgs";
-import { MAX_NAME_LENGTH, pickKnown, trimTo } from "./ledgerPrompt";
+import { clampDate, MAX_NAME_LENGTH, pickKnown, trimTo } from "./ledgerPrompt";
 import type { LedgerContext } from "./ledgerPrompt";
 
 export const QUESTION_SUBJECTS = ["spent", "income", "net", "balance", "upcoming", "budget"] as const;
@@ -10,6 +9,9 @@ const PERIOD_UNITS = ["day", "week", "month", "year"] as const;
 
 const MAX_PERIODS_BACK = 60;
 const MAX_PERIODS_AHEAD = 12;
+const MAX_DAYS_BACK = 100 * 366;
+/** The phone walks every charge a schedule makes until the last day asked about. */
+const MAX_DAYS_AHEAD = 3 * 366;
 
 /** The phone turns a calendar period into dates: only it knows which day this person's week and month start on. */
 export const QuestionPeriod = Schema.Union([
@@ -46,10 +48,9 @@ export const QuestionOutput = Schema.Struct({
 
 export type QuestionOutput = typeof QuestionOutput.Type;
 
-const isIsoDay = Schema.is(IsoDay);
-
-function questionPeriod({ from, offset, to, unit }: QuestionOutput): QuestionPeriod | null {
-    if (isIsoDay(from) && isIsoDay(to) && from <= to) {
+function questionPeriod({ from, offset, to, unit }: QuestionOutput, today: string): QuestionPeriod | null {
+    const usable = (day: string) => clampDate(day, today, MAX_DAYS_BACK, MAX_DAYS_AHEAD) === day;
+    if (usable(from) && usable(to) && from <= to) {
         return { from, kind: "range", to };
     }
     if (unit === "none") {
@@ -71,7 +72,7 @@ export function normalizeQuestion(output: QuestionOutput, context: LedgerContext
             trimTo(output.accountName, MAX_NAME_LENGTH),
         categoryName,
         matching: matching ?? (categoryName === null ? spokenCategory : null),
-        period: questionPeriod(output),
+        period: questionPeriod(output, context.today),
         subject: output.subject,
     };
 }

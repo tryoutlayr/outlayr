@@ -222,8 +222,10 @@ export const VOICE_TURNS_QUERY = api.voiceEntry.turns;
 
 export interface SpeakRequest {
     accounts: string[];
-    /** The turn whose answer is on screen, -1 for none: what a correction corrects. */
+    /** The turn whose answer is on screen, -1 for none. */
     after: number;
+    /** The turn behind the card still waiting to be saved, -1 for none. */
+    card: number;
     /** AAC in an MP4 container, under `MAX_AUDIO_BYTES` on the server. */
     audio: ArrayBuffer;
     /** The same for every call one request makes, so the server counts it once. */
