@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { proposeDraft } from "../voiceEntry";
 import type { ModelOutput } from "../voiceEntry";
 import { planFields } from "./voicePlan";
-import type { StepOutput } from "./voicePlan";
+import type { SetField, StepOutput } from "./voiceStep";
 
 const CONTEXT = {
     accounts: ["Banesco", "Efectivo"],
@@ -42,6 +42,15 @@ const TAXI: StepOutput = {
         { field: "merchant", value: "Taxi" },
     ],
 };
+
+const money = (kind: StepOutput["kind"], set: Partial<Record<SetField, string>>): StepOutput => ({
+    do: "add",
+    find: [],
+    kind,
+    pick: "one",
+    // SAFETY: the keys are `SetField`, which `entries` widens to string.
+    set: Object.entries(set).map(([field, value]) => ({ field: field as SetField, value })),
+});
 
 describe("plan steps", () => {
     it("refuses a delete with no limits, or with one it cannot read, instead of reaching more entries", () => {
@@ -88,6 +97,27 @@ describe("plan steps", () => {
         expect(changedBy([TAXI, uber, lunch])).toBeUndefined();
     });
 
+    it("tells the days pay arrives, and refuses the ones it cannot", () => {
+        const patterns = (set: Partial<Record<SetField, string>>) => {
+            const [step] = planOf([money("payday", { amount: "10", ...set })]) ?? [];
+            return step?.do === "payday" ? step.pattern : "refused";
+        };
+        expect(patterns({ days: "31, 15" })).toStrictEqual({ first: 15, kind: "twice", second: 31 });
+        expect(patterns({ days: "Friday", recurrence: "2 weeks" })).toStrictEqual({ kind: "fortnightly", weekday: 5 });
+        // The 11th of September 2026 is a Friday.
+        expect(patterns({ date: "2026-09-11", recurrence: "1 week" })).toStrictEqual({ kind: "weekly", weekday: 5 });
+        expect(patterns({ date: "2026-09-11", recurrence: "1 month" })).toStrictEqual({ day: 11, kind: "monthly" });
+        expect(patterns({ date: "2026-09-11" })).toBeNull();
+        for (const set of [
+            { days: "5 15 25" },
+            { days: "40" },
+            { days: "payday" },
+            { days: "15", recurrence: "3 month" },
+        ]) {
+            expect(patterns(set)).toBe("refused");
+        }
+    });
+
     it("hands a plan back to the model in the shape it reads, losing nothing", () => {
         const plan = planOf([
             { ...TAXI, set: [...TAXI.set, { field: "recurrence", value: "2 weeks" }] },
@@ -114,8 +144,16 @@ describe("plan steps", () => {
                 ],
             },
             { ...DELETE, find: [{ field: "period", value: "2026-08-01 2026-08-15" }] },
+            money("budget", { amount: "300", categoryName: "Comida", recurrence: "1 week" }),
+            { ...money("budget", { categoryName: "Comida" }), do: "delete" },
+            money("goal", { accountName: "Banesco", amount: "1000", date: "2027-06-01", merchant: "Viaje" }),
+            { ...money("goal", { amount: "1500" }), do: "edit", find: [{ field: "matching", value: "Viaje" }] },
+            money("lent", { accountName: "Banesco", amount: "50", merchant: "Ana" }),
+            money("payment", { merchant: "Cashea" }),
+            money("payday", { amount: "1500", days: "30 15" }),
+            money("payday", { amount: "700", days: "friday", recurrence: "2 week" }),
         ]);
-        expect(plan).toHaveLength(4);
+        expect(plan).toHaveLength(12);
         // SAFETY: the test is that these are steps again.
         expect(planOf(planFields(plan ?? []) as StepOutput[])).toStrictEqual(plan);
     });
