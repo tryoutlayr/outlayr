@@ -50,11 +50,18 @@ describe("plan steps", () => {
         for (const unreadable of [
             { field: "period", value: "recently" } as const,
             { field: "period", value: "2026-02-31 2026-03-02" } as const,
+            { field: "period", value: "day -90" } as const,
             { field: "amount", value: "ten" } as const,
+            { field: "amount", value: " " } as const,
+            { field: "matching", value: "Taxi" } as const,
         ]) {
             expect(planOf([{ ...DELETE, find: [uber, unreadable] }])).toBeUndefined();
         }
         expect(planOf([{ ...DELETE, find: [uber] }])).toHaveLength(1);
+        // Not every Uber: the phone answers that there is no such category.
+        expect(planOf([{ ...DELETE, find: [uber, { field: "categoryName", value: "Viajes" }] }])).toMatchObject([
+            { find: { categoryName: "Viajes", matching: "Uber" } },
+        ]);
         expect(planOf([{ ...DELETE, pick: "last" }])).toHaveLength(1);
     });
 
@@ -65,6 +72,8 @@ describe("plan steps", () => {
             planOf([TAXI, { ...TAXI, set: [...TAXI.set, { field: "currency", value: "doubloons" }] }])
         ).toBeUndefined();
         expect(planOf([TAXI, { ...DELETE, do: "edit", pick: "last" }])).toBeUndefined();
+        const moved = { ...DELETE, do: "edit", pick: "last", set: [{ field: "date", value: "2026-02-31" }] } as const;
+        expect(planOf([moved])).toBeUndefined();
     });
 
     it("hands a plan back to the model in the shape it reads, losing nothing", () => {

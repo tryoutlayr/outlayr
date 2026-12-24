@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { accountsRepo } from "@/data/accounts-core";
 import { SYNCED_TABLES } from "@/data/sync-tables";
-import { transactionsRepo } from "@/data/transactions-core";
+import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import type { TransactionInput } from "@/data/transactions-core";
 import { transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
@@ -88,6 +88,17 @@ describe("ledger change", () => {
 
         await run(undoLedgerChange(db, changes));
         expect(ledger(db)).toStrictEqual(before);
+    });
+
+    it("leaves what something else changed since, instead of putting an older value over it", async () => {
+        const db = transactionalDatabase({ foreignKeys: false });
+        const id = await Effect.runPromise(transactionsRepo.create(db, lunch({ amount: 12, note: "Lunch" })));
+        const { changes } = await Effect.runPromise(
+            recordLedgerChange(db, transactionsRepo.update(db, id, lunch({ amount: 20, note: "Dinner" })))
+        );
+        await Effect.runPromise(transactionsRepo.update(db, id, lunch({ amount: 25, note: "Dinner" })));
+        await Effect.runPromise(undoLedgerChange(db, changes));
+        expect(getTransactionById(db, id)).toMatchObject({ amount: 25, note: "Lunch" });
     });
 
     it("writes nothing when a later step fails", async () => {

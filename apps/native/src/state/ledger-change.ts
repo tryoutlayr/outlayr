@@ -33,8 +33,9 @@ interface Stamps {
     updatedAt: number;
 }
 
-/** What one write did to one row. `before` holds only the columns it changed, or null for a row it added. */
+/** What one write did to one row, in the columns it changed. `before` is null for a row it added. */
 export interface RowChange {
+    after: StoredRow;
     before: StoredRow | null;
     id: string;
     table: SyncedTable;
@@ -92,7 +93,12 @@ function closeJournal(db: Database): RowChange[] {
     const images = new Map<string, RowChange>();
     for (const { localId, name, tableName, value } of lines) {
         const key = `${tableName}/${localId}`;
-        const image = images.get(key) ?? { before: name === null ? null : {}, id: localId, table: tableName };
+        const image = images.get(key) ?? {
+            after: {},
+            before: name === null ? null : {},
+            id: localId,
+            table: tableName,
+        };
         if (image.before !== null && name !== null) {
             image.before[name] = value;
         }
@@ -106,7 +112,8 @@ function closeJournal(db: Database): RowChange[] {
         const changed = Object.entries(image.before).filter(
             ([name, value]) => name !== "updatedAt" && name !== "restoredAt" && after[name] !== value
         );
-        return changed.length === 0 ? [] : [{ ...image, before: Object.fromEntries(changed) }];
+        const written = Object.fromEntries(changed.map(([name]) => [name, after[name] ?? null]));
+        return changed.length === 0 ? [] : [{ ...image, after: written, before: Object.fromEntries(changed) }];
     });
 }
 
@@ -146,16 +153,21 @@ function handedOver(db: Database, changes: readonly RowChange[]) {
     return { carriers, kept };
 }
 
-function putBack(db: Database, { before, id, table }: RowChange, now: Date, keepSchedule: boolean) {
+function putBack(db: Database, { after, before, id, table }: RowChange, now: Date, keepSchedule: boolean) {
     const current = rowIn(db, table, id);
     if (before === null || current === null) {
         return;
     }
     const values: StoredRow = Object.fromEntries(
-        Object.entries(before).filter(([name]) => keepSchedule || !RETIRED_SCHEDULE.has(name))
+        Object.entries(before).filter(
+            ([name]) => current[name] === after[name] && (keepSchedule || !RETIRED_SCHEDULE.has(name))
+        )
     );
+    if (Object.keys(values).length === 0) {
+        return;
+    }
     const { deletedAt, restoredAt, updatedAt } = current;
-    if (before.deletedAt === null && deletedAt !== null && restoredAt !== undefined) {
+    if (values.deletedAt === null && deletedAt !== null && restoredAt !== undefined) {
         const restored = restoredAt === null ? null : new Date(restoredAt);
         values.restoredAt = restoreStamp({ deletedAt: new Date(deletedAt), restoredAt: restored }, now).getTime();
     }
@@ -174,7 +186,7 @@ function takeOut(db: Database, { id, table }: RowChange, now: Date) {
     );
 }
 
-/** Columns something else changed since, such as a logo painted on, are left alone. */
+/** Columns something else changed since, such as an edit made on another device, are left alone. */
 export const undoLedgerChange = Effect.fn("LedgerChange.undo")(function* undoLedgerChange(
     db: Database,
     changes: readonly RowChange[]

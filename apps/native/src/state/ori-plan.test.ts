@@ -164,12 +164,41 @@ describe("a plan read against the ledger", () => {
         const second = await entry("Coffee", 4, 21);
         const rows = plan(remove({ matching: "coffee" }));
         expect(chosenWrites({ choices: NONE, rows })).toStrictEqual([]);
-        const one = toggled(rows, new Map(), `delete:${first}`);
-        const other = toggled(rows, one, `delete:${second}`);
+        const one = toggled(rows, new Map(), `delete:0:${first}`);
+        const other = toggled(rows, one, `delete:0:${second}`);
         expect(
             chosenWrites({ choices: other, rows }).map((write) => (write.do === "add" ? null : write.item.id))
         ).toStrictEqual([second]);
         expect(read(plan(remove({ matching: "coffee", pick: "last" })))).toStrictEqual([`delete:${second}`]);
+    });
+
+    it("never lets a change sure of its entries decide which one another change meant", async () => {
+        const { entry, plan } = await setUp();
+        const first = await entry("Uber", 9, 20);
+        const second = await entry("Uber", 13, 21);
+        const rows = plan(
+            edit({ matching: "uber" }, { amount: 18 }),
+            edit({ matching: "uber", pick: "all" }, { details: "work" })
+        );
+        expect(
+            chosenWrites({ choices: NONE, rows }).map((write) => (write.do === "edit" ? write.patch : null))
+        ).toStrictEqual([{ details: "work" }, { details: "work" }]);
+        const choices = toggled(rows, NONE, `edit:0:${first}`);
+        expect(chosenWrites({ choices, rows })).toHaveLength(3);
+        expect(chosenWrites({ choices: toggled(rows, choices, `edit:0:${second}`), rows })).toHaveLength(3);
+    });
+
+    it("finds nothing, not everything, for a word with no letters left", async () => {
+        const { entry, plan } = await setUp();
+        await entry("Lunch", 7, 20);
+        expect(read(plan(remove({ matching: "\u0301", pick: "all" })))).toStrictEqual(["notFound"]);
+    });
+
+    it("keeps the one left out when a correction takes away another with its name", async () => {
+        const { plan } = await setUp();
+        const uber = (amount: number) => add({ amount, merchant: "Uber" });
+        const choices = toggled(plan(uber(9), uber(13)), NONE, "add:uber:13:0");
+        expect(chosenWrites({ choices, rows: plan(uber(13)) })).toStrictEqual([]);
     });
 
     it("leaves an amount written in more than one place to be changed by hand", async () => {
@@ -214,7 +243,8 @@ describe("a plan carried out", () => {
         expect(after).toStrictEqual({
             ...before,
             categoryId: transport,
-            date: after?.date,
+            // Another day, same hour.
+            date: day(22),
             day: after?.day,
             recurringAnchorDay: 22,
             updatedAt: after?.updatedAt,
@@ -222,6 +252,42 @@ describe("a plan carried out", () => {
         expect(after?.day.getUTCDate()).toBe(22);
         expect(expenseSharesOf(db, taxi)).toStrictEqual([{ amount: 40, personId: ana }]);
         expect(cardFeeFor(db, taxi)).toMatchObject({ accountId: bank, feeRate: 0.03 });
+    });
+
+    it("writes amounts the currency can hold, and none that round to nothing", async () => {
+        const { entry, plan } = await setUp();
+        const taxi = await entry("Taxi", 12.45, 20);
+        expect(read(plan(edit({ matching: "taxi" }, { amount: 0.001 })))).toStrictEqual(["incomplete"]);
+        const rows = plan(edit({ matching: "taxi" }, { currency: "JPY" }));
+        expect(chosenWrites({ choices: NONE, rows })).toMatchObject([{ patch: { amount: 12, currency: "JPY" } }]);
+        const merged = plan(
+            edit({ matching: "taxi" }, { amount: 20.7 }),
+            edit({ matching: "taxi" }, { currency: "JPY" })
+        );
+        expect(read(merged)).toStrictEqual([`edit:${taxi}`]);
+        expect(chosenWrites({ choices: NONE, rows: merged })).toMatchObject([{ patch: { amount: 21 } }]);
+    });
+
+    it("refuses to change a transfer that gained a fee since it was read", async () => {
+        const { bank, db, plan, wallet } = await setUp();
+        const transfer = {
+            date: day(21),
+            exchangeRate: 1,
+            exchangeRateType: null,
+            fromAccountId: bank,
+            fromAmount: 100,
+            fromCurrency: "USD",
+            note: "",
+            toAccountId: wallet,
+            toAmount: 100,
+            toCurrency: "USD",
+        };
+        const id = await run(transfersRepo.create(db, transfer));
+        const rows = plan(edit({ kind: "transfer", pick: "last" }, { details: "rent" }));
+        expect(read(rows)).toStrictEqual([`edit:${id}`]);
+        await run(transfersRepo.update(db, id, { ...transfer, fees: { source: { amount: 3 } } }));
+        const saved = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows })));
+        expect(Exit.isFailure(saved)).toBe(true);
     });
 
     it("moves a percentage fee with the amount it is charged on", async () => {
@@ -254,8 +320,11 @@ describe("a plan carried out", () => {
 
         await run(transactionsRepo.remove(db, gone));
         const left = live(db);
-        const failed = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows })));
-        expect(Exit.isFailure(failed)).toBe(true);
-        expect(live(db)).toStrictEqual(left);
+        const lunchDeleted = plan(add({ merchant: "Coffee" }), remove({ matching: "taxi" }));
+        for (const late of [rows, [...lunchDeleted, ...rows.slice(2)]]) {
+            const failed = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows: late })));
+            expect(Exit.isFailure(failed)).toBe(true);
+            expect(live(db)).toStrictEqual(left);
+        }
     });
 });
