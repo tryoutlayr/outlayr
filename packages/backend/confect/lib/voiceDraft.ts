@@ -97,10 +97,101 @@ export const EntryChange = Schema.Struct({
 
 export type EntryChange = typeof EntryChange.Type;
 
+export const DEBT_VERBS = ["borrowed", "gotPaidBack", "lent", "paidBack"] as const;
+
+export type DebtVerb = (typeof DEBT_VERBS)[number];
+
+/** What a step can be about besides an entry. */
+export const MONEY_KINDS = ["budget", "goal", "payday", "payment", ...DEBT_VERBS] as const;
+
+const NullableText = Schema.NullOr(Schema.String);
+
+/** Sets the limit of a category, or of everything, over the one there is. */
+export const BudgetStep = Schema.Struct({
+    /** Null takes the budget away. */
+    amount: Schema.NullOr(Schema.Number),
+    categoryName: NullableText,
+    currency: NullableText,
+    do: Schema.Literal("budget"),
+    /** Null keeps the period it has, or a month for a new one. */
+    unit: Schema.NullOr(RecurrenceUnit),
+});
+
+export type BudgetStep = typeof BudgetStep.Type;
+
+export const GoalStep = Schema.Struct({
+    accountName: NullableText,
+    amount: Schema.NullOr(Schema.Number),
+    currency: NullableText,
+    date: NullableText,
+    do: Schema.Literal("goal"),
+    how: Schema.Literals(["add", "delete", "edit"]),
+    /** Which saved goal is meant. */
+    matching: NullableText,
+    name: NullableText,
+});
+
+export type GoalStep = typeof GoalStep.Type;
+
+export const DebtStep = Schema.Struct({
+    accountName: NullableText,
+    amount: Schema.Number,
+    /** Only for something bought or sold on credit, which moves no money yet. */
+    categoryName: NullableText,
+    currency: NullableText,
+    date: Schema.String,
+    details: NullableText,
+    do: Schema.Literal("debt"),
+    person: Schema.String,
+    verb: Schema.Literals(DEBT_VERBS),
+});
+
+export type DebtStep = typeof DebtStep.Type;
+
+/** Pays a loan, or an installment of a purchase. The phone knows which of the two the name is. */
+export const PaymentStep = Schema.Struct({
+    accountName: NullableText,
+    /** Null is what is due. */
+    amount: Schema.NullOr(Schema.Number),
+    currency: NullableText,
+    date: Schema.String,
+    do: Schema.Literal("payment"),
+    matching: NullableText,
+});
+
+export type PaymentStep = typeof PaymentStep.Type;
+
+export const PayPattern = Schema.Union([
+    Schema.Struct({ day: Schema.Number, kind: Schema.Literal("monthly") }),
+    Schema.Struct({ first: Schema.Number, kind: Schema.Literal("twice"), second: Schema.Number }),
+    /** Sunday is 0. */
+    Schema.Struct({ kind: Schema.Literals(["fortnightly", "weekly"]), weekday: Schema.Number }),
+]);
+
+export type PayPattern = typeof PayPattern.Type;
+
+export const PaydayStep = Schema.Struct({
+    accountName: NullableText,
+    amount: Schema.Number,
+    currency: NullableText,
+    /** The next one, when it was said. */
+    date: NullableText,
+    do: Schema.Literal("payday"),
+    name: NullableText,
+    pattern: Schema.NullOr(PayPattern),
+});
+
+export type PaydayStep = typeof PaydayStep.Type;
+
+export const MoneyStep = Schema.Union([BudgetStep, DebtStep, GoalStep, PaydayStep, PaymentStep]);
+
+export type MoneyStep = typeof MoneyStep.Type;
+
 export const PlanStep = Schema.Union([
     Schema.Struct({ do: Schema.Literal("add"), draft: VoiceDraft }),
     Schema.Struct({ do: Schema.Literal("edit"), find: EntryFind, set: EntryChange }),
     Schema.Struct({ do: Schema.Literal("delete"), find: EntryFind }),
+    ...MoneyStep.members,
 ]);
 
 export type PlanStep = typeof PlanStep.Type;
