@@ -300,7 +300,7 @@ export interface OriScreenViewProps {
     onSettings: () => void;
     onStartListening: () => void;
     onStop: () => void;
-    onTogglePlanRow: (key: string) => void;
+    onPressPlanRow: (key: string) => void;
     overlay?: ReactNode;
     partial?: string;
     phase: VoicePhase;
@@ -460,7 +460,7 @@ export function OriScreenView({
     onSettings,
     onStartListening,
     onStop,
-    onTogglePlanRow,
+    onPressPlanRow,
     overlay,
     partial = "",
     phase,
@@ -512,7 +512,7 @@ export function OriScreenView({
                     }}
                 >
                     {work.kind === "plan" ? (
-                        <OriPlan onToggle={onTogglePlanRow} plan={work} zone={zone} />
+                        <OriPlan onPressRow={onPressPlanRow} plan={work} zone={zone} />
                     ) : (
                         <OriDraftCard
                             accountName={accountName}

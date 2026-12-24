@@ -757,6 +757,14 @@ const voice = {
             pt: "Falta algo. Me diga o resto.",
             "pt-PT": "Falta algo. Diz-me o resto.",
         }),
+        "voice.plan.problem.needsCategory": t({
+            en: "Choose a category",
+            de: "Kategorie wählen",
+            es: "Elige una categoría",
+            fr: "Choisissez une catégorie",
+            pt: "Escolha uma categoria",
+            "pt-PT": "Escolhe uma categoria",
+        }),
         "voice.plan.problem.notFound": t({
             en: "I can't find it.",
             de: "Das finde ich nicht.",

@@ -17,7 +17,8 @@ import {
     spokenDateToLocal,
     uniqueMatch,
 } from "./voice-entry";
-import type { AccountCandidate, CategoryCandidate, ResolvedVoiceDraft } from "./voice-entry";
+import type { AccountCandidate, CategoryCandidate, ResolvedVoiceDraft, ResolvedVoiceEntry } from "./voice-entry";
+import type { VoiceEntryCorrections } from "./voice-review";
 
 /** An expense or income already in the ledger. */
 export interface SavedOriEntry {
@@ -68,6 +69,8 @@ export type PlanWrite =
 
 export type PlanProblem =
     | { kind: "byHand" | "incomplete" | "notFound" | "same" | "tooMany" }
+    /** The one a tap can settle, so it keeps what it would add. */
+    | { draft: ResolvedVoiceEntry; kind: "needsCategory" }
     | { kind: "unknownAccount" | "unknownCategory"; name: string };
 
 export type PlanRow = {
@@ -307,7 +310,8 @@ function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[],
             return problem({ kind: "unknownAccount", name: draft.spokenAccount });
         }
         if (savableEntry(draft) === null) {
-            return problem({ kind: "incomplete" });
+            const onlyUnfiled = draft.amount > 0 && name !== "" && !draft.accountUnresolved;
+            return problem(onlyUnfiled ? { draft, kind: "needsCategory" } : { kind: "incomplete" });
         }
     } else if (savableTransfer(draft) === null) {
         const missing = [draft.fromAccount, draft.toAccount].indexOf(null);
@@ -391,6 +395,24 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
         })
     );
 }
+
+export type Filing = NonNullable<VoiceEntryCorrections["category"]>;
+
+/** The categories picked by hand, by what was bought: the next sentence reads the plan again and must not lose them. */
+export type PlanFilings = ReadonlyMap<string, Filing>;
+
+export const filingKey = ({ income, merchant }: ResolvedVoiceEntry) => `${income}:${foldName(merchant)}`;
+
+export const filedRows = (rows: readonly PlanRow[], filings: PlanFilings): PlanRow[] =>
+    rows.map((row) => {
+        const filing = row.problem?.kind === "needsCategory" ? filings.get(filingKey(row.problem.draft)) : undefined;
+        if (row.problem?.kind !== "needsCategory" || filing === undefined) {
+            return row;
+        }
+        const { choice, key, name, problem } = row;
+        const draft = { ...problem.draft, ...filing, categoryUnresolved: false };
+        return { choice, key, name, problem: null, write: { do: "add", draft } };
+    });
 
 /** The person's own taps, over what each row starts as. */
 export type PlanChoices = ReadonlyMap<string, boolean>;

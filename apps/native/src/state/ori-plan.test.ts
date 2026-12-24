@@ -17,7 +17,7 @@ import { transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
 import { transactionalDatabase } from "@/db/test-database";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
-import { chosenWrites, resolveOriPlan, toggled } from "@/domain/ori-plan";
+import { chosenWrites, filedRows, filingKey, resolveOriPlan, toggled } from "@/domain/ori-plan";
 import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
 import type { EntryChange, EntryFind, PlanStep, VoiceDraft } from "@/lib/cloud-ai";
 
@@ -298,6 +298,21 @@ describe("a plan carried out", () => {
             saveOriPlan(db, chosenWrites({ choices: NONE, rows: plan(edit({ matching: "taxi" }, { amount: 50 })) }))
         );
         expect(cardFeeFor(db, taxi)?.amount).toBe(5);
+    });
+
+    it("keeps the category picked for a new entry when the next sentence reads the plan again", async () => {
+        const { db, plan, transport } = await setUp();
+        const [row] = plan(add({ amount: 40, categoryName: null, merchant: "Workshop" }));
+        if (row?.problem?.kind !== "needsCategory") {
+            throw new Error("Expected a row to file");
+        }
+        const filings = new Map([[filingKey(row.problem.draft), { categoryId: transport, pendingCategory: null }]]);
+        const corrected = plan(add({ amount: 45, categoryName: null, merchant: "Workshop" }), add({}));
+        const rows = filedRows(corrected, filings);
+        await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows })));
+        expect(
+            db.all(sql`SELECT amount, categoryId FROM transactions WHERE note = 'Workshop' AND deletedAt IS NULL`)
+        ).toStrictEqual([{ amount: 45, categoryId: transport }]);
     });
 
     it("writes nothing when one change can no longer be made, and undoes the whole of one that was", async () => {

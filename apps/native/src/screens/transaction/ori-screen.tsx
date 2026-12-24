@@ -189,6 +189,8 @@ export function OriVoiceScreen() {
     const [dateOpen, setDateOpen] = useState(false);
     const [scheduleOpen, setScheduleOpen] = useState(false);
     const [textTarget, setTextTarget] = useState<{ field: "merchant" | "details"; target: OriTextTarget } | null>(null);
+    /** The row of a plan the category picker is open for. Null picks for the card. */
+    const [unfiled, setUnfiled] = useState<ResolvedVoiceEntry | null>(null);
     const [transferLeg, setTransferLeg] = useState<"from" | "to" | null>(null);
 
     const examples = useOriExamples(db, accounts);
@@ -196,6 +198,7 @@ export function OriVoiceScreen() {
         advance,
         answered,
         editEntry,
+        fileRow,
         editTransfer,
         openUnsaved,
         proof,
@@ -500,6 +503,24 @@ export function OriVoiceScreen() {
         }
     };
 
+    const pressRow = (key: string) => {
+        const row = shown?.kind === "plan" ? shown.rows.find((candidate) => candidate.key === key) : undefined;
+        if (row?.problem?.kind === "needsCategory") {
+            setUnfiled(row.problem.draft);
+            categoryRef.current?.present();
+            return;
+        }
+        toggleRow(key);
+    };
+
+    const file = (filing: Filing) => {
+        if (unfiled === null) {
+            editEntry({ category: filing });
+        } else {
+            fileRow(unfiled, filing);
+        }
+    };
+
     const pickCategory = (category: Category) => {
         categoryRef.current?.dismiss();
         if (
@@ -510,12 +531,12 @@ export function OriVoiceScreen() {
         ) {
             return;
         }
-        editEntry({ category: { categoryId: category.id, pendingCategory: null } });
+        file({ categoryId: category.id, pendingCategory: null });
     };
 
     const createCategory = (name: string) => {
         categoryRef.current?.dismiss();
-        editEntry({ category: { categoryId: null, pendingCategory: pendingCategoryFor(name, null) } });
+        file({ categoryId: null, pendingCategory: pendingCategoryFor(name, null) });
     };
 
     const openMerchant = () => {
@@ -709,7 +730,10 @@ export function OriVoiceScreen() {
                 onClose={close}
                 onEditAccount={() => voiceAccount.openPicker()}
                 onEditAmount={openAmount}
-                onEditCategory={() => categoryRef.current?.present()}
+                onEditCategory={() => {
+                    setUnfiled(null);
+                    categoryRef.current?.present();
+                }}
                 onEditDate={openDate}
                 onEditDetails={openDetails}
                 onEditFrom={() => openTransferAccount("from")}
@@ -738,7 +762,7 @@ export function OriVoiceScreen() {
                 }}
                 onStartListening={speak}
                 onStop={finish}
-                onTogglePlanRow={toggleRow}
+                onPressPlanRow={pressRow}
                 overlay={
                     <>
                         <LimitToast feature="voiceEntry" {...limit} />
@@ -800,11 +824,11 @@ export function OriVoiceScreen() {
             />
             <CategoryPickerSheet
                 db={db}
-                income={entry?.income ?? false}
+                income={(unfiled ?? entry)?.income ?? false}
                 onCreate={createCategory}
                 onSelect={pickCategory}
                 ref={categoryRef}
-                selectedId={entry?.categoryId ?? null}
+                selectedId={unfiled === null ? (entry?.categoryId ?? null) : null}
             />
             <AmountEntrySheet
                 code={resolved?.currency ?? "USD"}
