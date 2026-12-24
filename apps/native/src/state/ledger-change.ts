@@ -13,6 +13,7 @@ import type { SyncedTable } from "@/data/sync-tables";
 import { getTransactionById } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
+import { newId } from "@/domain/ids";
 
 import { undoSavedEntry } from "./saved-entry-undo";
 
@@ -153,9 +154,38 @@ function handedOver(db: Database, changes: readonly RowChange[]) {
     return { carriers, kept };
 }
 
+/** A deleted row of these never comes back under its own id: every device keeps the deletion. No row points at one. */
+const COPIED: ReadonlySet<SyncedTable> = new Set(["budgets", "mainBudget", "savingsGoals"]);
+
+/** A limit set since then is the newer wish, and there is room for only one. */
+function limitTaken(db: Database, table: SyncedTable, categoryId: Stored) {
+    if (table === "mainBudget") {
+        return db.all(sql`SELECT id FROM mainBudget WHERE deletedAt IS NULL LIMIT 1`).length > 0;
+    }
+    return (
+        table === "budgets" &&
+        db.all(sql`SELECT id FROM budgets WHERE deletedAt IS NULL AND categoryId = ${categoryId} LIMIT 1`).length > 0
+    );
+}
+
+function putCopy(db: Database, table: SyncedTable, row: StoredRow) {
+    if (limitTaken(db, table, row.categoryId ?? null)) {
+        return;
+    }
+    const columns = Object.keys(row).map((name) => sql.identifier(name));
+    const values = Object.values(row).map((value) => sql`${value}`);
+    db.run(
+        sql`INSERT INTO ${sql.identifier(table)} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(values, sql`, `)})`
+    );
+}
+
 function putBack(db: Database, { after, before, id, table }: RowChange, now: Date, keepSchedule: boolean) {
     const current = rowIn(db, table, id);
     if (before === null || current === null) {
+        return;
+    }
+    if (COPIED.has(table) && before.deletedAt === null && current.deletedAt !== null) {
+        putCopy(db, table, { ...current, ...before, deletedAt: null, id: newId(), updatedAt: now.getTime() });
         return;
     }
     const values: StoredRow = Object.fromEntries(

@@ -2,12 +2,13 @@ import { and, desc, getTableColumns, isNotNull, isNull, lte, sql } from "drizzle
 import { alias } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "@/db/client";
-import { accounts, categories, installmentPlans, transactions, transfers } from "@/db/schema";
+import { categories, installmentPlans, transactions, transfers } from "@/db/schema";
 import type { OriPlanLedger, SavedOriItem } from "@/domain/ori-plan";
 
 import { Meta } from "./app-meta-core";
 import { kept } from "./deletion-plan";
 import type { PendingDeletes } from "./deletion-plan";
+import { readOriMoney } from "./ori-money-ledger";
 import { livePartsQuery, partsByEntryIn } from "./splits-core";
 
 /** Two saved in the same instant come in the order they were written. */
@@ -107,16 +108,7 @@ export function readOriPlanLedger(db: Database, now: Date, pending: PendingDelet
             .map((row) => [row.id, row])
     );
     return {
-        accounts: db
-            .select({
-                archivedAt: accounts.archivedAt,
-                currency: accounts.currency,
-                id: accounts.id,
-                name: accounts.name,
-            })
-            .from(accounts)
-            .where(isNull(accounts.deletedAt))
-            .all(),
+        ...readOriMoney(db, now),
         categoriesById,
         items: [...entries, ...moves].sort((a, b) => b.date.getTime() - a.date.getTime()),
         parts: partsByEntryIn(livePartsQuery(db).all(), categoriesById),

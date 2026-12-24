@@ -9,14 +9,11 @@ import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
-import { getAccountById } from "@/data/accounts-core";
-import { getCategoryById } from "@/data/categories-core";
 import { useNow } from "@/data/use-now";
-import type { Database } from "@/db/client";
 import { formatRelativeDay } from "@/domain/dates";
 import { minorUnitsFor } from "@/domain/money";
 import { chosenWrites, isChosen } from "@/domain/ori-plan";
-import type { PlanProblem, PlanRow, PlanWrite, ReadPlan, SavedOriItem } from "@/domain/ori-plan";
+import type { PlanProblem, PlanRow, ReadPlan } from "@/domain/ori-plan";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
@@ -25,7 +22,7 @@ import { useHaptics } from "@/lib/use-haptics";
 import { DISSOLVE_MS } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
-import { scheduleLabel } from "./ori-card";
+import { amountsOf, detailOf, problemText, rowName } from "./plan-wording";
 import { useOriMoney } from "./use-ori-money";
 
 const CHECK_SIZE = 24;
@@ -38,19 +35,16 @@ const rowIn = (index: number) =>
         .duration(DISSOLVE_MS)
         .reduceMotion(ReduceMotion.Never);
 
-const PROBLEM_KEY = {
-    byHand: "voice.plan.problem.byHand",
-    incomplete: "voice.plan.problem.incomplete",
-    needsCategory: "voice.plan.problem.needsCategory",
-    notFound: "voice.plan.problem.notFound",
-    same: "voice.plan.problem.same",
-    tooMany: "voice.plan.problem.tooMany",
-    unknownAccount: "voice.plan.problem.unknownAccount",
-    unknownCategory: "voice.plan.problem.unknownCategory",
-} as const satisfies Record<PlanProblem["kind"], string>;
-
 const onlyDeletes = (rows: readonly PlanRow[]) =>
     rows.every(({ write }) => write === null || write.do === "delete") && rows.some(({ write }) => write !== null);
+
+/** Budgets and goals are not entries, so taking only those away is counted as changes. */
+const onlyRemoves = (rows: readonly PlanRow[]) =>
+    rows.every(({ write }) => write === null || write.do === "removeBudget" || write.do === "removeGoal") &&
+    rows.some(({ write }) => write !== null);
+
+/** What the person can still say or pick to make the row whole. */
+const LACKS: ReadonlySet<PlanProblem["kind"]> = new Set(["incomplete", "needsAccount", "needsCategory", "needsDate"]);
 
 export const planCount = (plan: ReadPlan) => chosenWrites(plan).length;
 
@@ -58,7 +52,9 @@ export function planTitle(plan: ReadPlan, t: TranslateFn): string {
     const count = planCount(plan);
     if (count === 0) {
         const asks = plan.rows.some(({ choice }) => choice !== null);
-        return t(asks ? "voice.plan.which" : "voice.plan.none");
+        const lacks = plan.rows.some(({ problem }) => problem !== null && LACKS.has(problem.kind));
+        const empty = lacks ? "voice.plan.lacks" : "voice.plan.none";
+        return t(asks ? "voice.plan.which" : empty);
     }
     return t(onlyDeletes(plan.rows) ? "voice.plan.toDelete" : "voice.plan.toSave", { count });
 }
@@ -66,90 +62,13 @@ export function planTitle(plan: ReadPlan, t: TranslateFn): string {
 export function planAction(plan: ReadPlan, t: TranslateFn): string {
     const count = planCount(plan);
     const deletes = onlyDeletes(plan.rows);
+    if (onlyRemoves(plan.rows)) {
+        return t("common.delete");
+    }
     if (count === 0) {
         return t(deletes ? "common.delete" : "voice.action.save");
     }
     return t(deletes ? "voice.plan.delete" : "voice.plan.save", { count });
-}
-
-/** One amount, or the one there was and the one it becomes. */
-function amountsOf(write: PlanWrite) {
-    if (write.do !== "edit") {
-        return [write.do === "add" ? write.draft : write.item];
-    }
-    const { item, patch } = write;
-    const { amount = item.amount, currency = item.currency } = patch;
-    return amount === item.amount && currency === item.currency ? [item] : [item, { amount, currency }];
-}
-
-interface Wording {
-    db: Database;
-    /** Said on a row only when the plan does other things too. */
-    deletes: boolean;
-    dayOf: (date: Date) => string;
-    t: TranslateFn;
-}
-
-function kindLabel(kind: { income: boolean } | null, t: TranslateFn): string {
-    if (kind === null) {
-        return t("transfers.title");
-    }
-    return t(kind.income ? "common.income" : "common.expense");
-}
-
-const accountNameIn = (db: Database, id: string | null) =>
-    id === null ? null : (getAccountById(db, id)?.name ?? null);
-const categoryNameIn = (db: Database, id: string | null) =>
-    id === null ? null : (getCategoryById(db, id)?.name ?? null);
-
-const change = (was: string | null, now: string | null) => [was, now].filter(Boolean).join(" → ");
-
-function itemAccount(item: SavedOriItem, db: Database): string | null {
-    return item.kind === "entry" ? accountNameIn(db, item.accountId) : null;
-}
-
-/** What the row does beyond its name and amount. */
-function detailOf(write: PlanWrite, { db, dayOf, deletes, t }: Wording): string {
-    let said: (string | null)[];
-    if (write.do === "add") {
-        const { draft } = write;
-        said =
-            draft.kind === "transfer"
-                ? [kindLabel(null, t), dayOf(draft.date), draft.details]
-                : [
-                      kindLabel(draft, t),
-                      accountNameIn(db, draft.accountId),
-                      draft.pendingCategory?.name ?? categoryNameIn(db, draft.categoryId),
-                      dayOf(draft.date),
-                      draft.recurrence === null ? null : scheduleLabel(t, draft.recurrence),
-                      draft.details,
-                  ];
-    } else if (write.do === "delete") {
-        const { item } = write;
-        said = [deletes ? null : t("common.delete"), dayOf(item.date), itemAccount(item, db)];
-    } else {
-        const { item, patch } = write;
-        const { accountId, categoryId, date, details, merchant } = patch;
-        said = [
-            date === undefined ? dayOf(item.date) : change(dayOf(item.date), dayOf(date)),
-            merchant === undefined ? null : change(null, merchant),
-            categoryId === undefined
-                ? null
-                : change(
-                      item.kind === "entry" ? categoryNameIn(db, item.categoryId) : null,
-                      categoryNameIn(db, categoryId)
-                  ),
-            accountId === undefined ? null : change(itemAccount(item, db), accountNameIn(db, accountId)),
-            details ?? null,
-        ];
-    }
-    return said.filter(Boolean).join(" · ");
-}
-
-function problemText(problem: PlanProblem, t: TranslateFn): string {
-    return problem.kind === "unknownAccount" || problem.kind === "unknownCategory"
-        ? t(PROBLEM_KEY[problem.kind], { name: problem.name })
-        : t(PROBLEM_KEY[problem.kind]);
 }
 
 function Check({ checked }: { checked: boolean }) {
@@ -178,7 +97,7 @@ function PlanRowView({
     const t = useTranslation();
     const stacked = useAccessibilityTextSize();
     const { shown, spoken } = useOriMoney();
-    const name = row.name || t("voice.answer.uncategorized");
+    const name = rowName(row, t);
     // The one problem a tap settles.
     const unfiled = row.problem?.kind === "needsCategory" ? row.problem.draft : null;
     const amounts = row.write === null ? unfiled && [unfiled] : amountsOf(row.write);

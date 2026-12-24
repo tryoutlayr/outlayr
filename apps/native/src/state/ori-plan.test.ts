@@ -114,6 +114,7 @@ async function setUp() {
             },
             language: "en",
             ledger: readOriPlanLedger(db, NOW, NO_PENDING_DELETES),
+            locked: false,
             now: NOW,
             plan: steps,
         });
@@ -167,7 +168,7 @@ describe("a plan read against the ledger", () => {
         const one = toggled(rows, new Map(), `delete:0:${first}`);
         const other = toggled(rows, one, `delete:0:${second}`);
         expect(
-            chosenWrites({ choices: other, rows }).map((write) => (write.do === "add" ? null : write.item.id))
+            chosenWrites({ choices: other, rows }).map((write) => ("item" in write ? write.item.id : null))
         ).toStrictEqual([second]);
         expect(read(plan(remove({ matching: "coffee", pick: "last" })))).toStrictEqual([`delete:${second}`]);
     });
