@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema";
 
+import { VoiceQuestion } from "./voiceQuestion";
+
 export const RecurrenceUnit = Schema.Literals(["day", "week", "month", "year"]);
 
 export type RecurrenceUnit = typeof RecurrenceUnit.Type;
@@ -72,6 +74,8 @@ export const ProposedDraft = Schema.Struct({
     changed: Schema.optional(Schema.Array(Schema.Literals(DRAFT_FIELDS))),
     draft: Schema.Union([VoiceEntryDraft, VoiceTransferDraft, Schema.Null]),
     miss: Schema.optional(DraftMiss),
+    /** Comes with the `unsupported` miss, which is what an app that cannot answer questions shows. */
+    question: Schema.optional(VoiceQuestion),
     quotes: Schema.optional(Schema.Array(VoiceQuote)),
 });
 

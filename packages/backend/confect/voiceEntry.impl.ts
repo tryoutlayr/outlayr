@@ -108,7 +108,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
         return success;
     }
 
-    const { attempt, previous, turnId, unfinished } = begun;
+    const { asked, attempt, previous, turnId, unfinished } = begun;
     // Only the newest draft matters while the preceding write is in flight.
     const partials = yield* Queue.sliding<ProposedDraft | null>(1);
     const writer = yield* Effect.forkChild(
@@ -127,7 +127,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     );
     const generate = (timeoutMs: number) =>
         generateObject(model, ModelOutput, {
-            messages: turnMessages(previous, text, context, unfinished),
+            messages: turnMessages(previous, text, context, { asked, unfinished }),
             onPartial(fields) {
                 const draft = partialDraft(fields, context, text, previous?.draft);
                 if (draft !== null) {
