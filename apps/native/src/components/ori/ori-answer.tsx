@@ -198,7 +198,8 @@ function Bar({ color, share, toneClass }: { color?: string; share: number; toneC
             <View
                 className={cn("rounded-full", toneClass)}
                 style={{
-                    backgroundColor: color,
+                    // An undefined color would still win over the class.
+                    ...(color === undefined ? null : { backgroundColor: color }),
                     height: BAR_HEIGHT,
                     width: `${Math.min(1, Math.max(0, share)) * 100}%`,
                 }}
@@ -330,7 +331,7 @@ function UpcomingAnswer({ nowMs, onOpen, question }: AnswerProps) {
     const { periodLabel } = answer;
     const title = [
         periodLabel === null
-            ? t("voice.answer.title.upcoming")
+            ? t(answer.next ? "voice.answer.title.next" : "voice.answer.title.upcoming")
             : t("voice.answer.title.upcomingPeriod", { period: periodLabel }),
         answer.scopeName,
     ]
@@ -458,7 +459,7 @@ function BudgetAnswer({ nowMs, onOpen, question }: AnswerProps) {
     const detailOf = ({ amount, over, perDay, spent }: OriBudget) =>
         [
             over ? t("voice.answer.budget.over") : t("voice.answer.budget.left"),
-            t("budgets.spentOfLimit", { limit: shown(amount, currency), spent: shown(spent, currency) }),
+            t("voice.answer.budget.spent", { limit: shown(amount, currency), spent: shown(spent, currency) }),
             over ? null : t("budgets.perDay", { amount: shown(perDay, currency) }),
         ]
             .filter(Boolean)

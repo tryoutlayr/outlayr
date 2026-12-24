@@ -77,6 +77,13 @@ const voice = {
             fr: "Au-dessus du budget",
             pt: "Acima do orçamento",
         }),
+        "voice.answer.budget.spent": t({
+            en: "Spent {spent} of {limit}",
+            de: "{spent} von {limit} ausgegeben",
+            es: "Gastaste {spent} de {limit}",
+            fr: "{spent} dépensés sur {limit}",
+            pt: "Gastou {spent} de {limit}",
+        }),
         "voice.answer.empty": t({
             en: "No entries match.",
             de: "Keine Einträge passen.",
@@ -186,6 +193,13 @@ const voice = {
             es: "Neto",
             fr: "Net",
             pt: "Líquido",
+        }),
+        "voice.answer.title.next": t({
+            en: "Next payment",
+            de: "Nächste Zahlung",
+            es: "Próximo pago",
+            fr: "Prochain paiement",
+            pt: "Próximo pagamento",
         }),
         "voice.answer.title.noBudget": t({
             en: "No budget set",

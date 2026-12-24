@@ -20,6 +20,7 @@ import { OriVoice } from "@/components/voice/ori-voice";
 import type { OriState } from "@/components/voice/ori-voice";
 import { quoteOrigin } from "@/domain/ori-words";
 import type { TextLine } from "@/domain/ori-words";
+import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
 import type { VoiceQuote } from "@/lib/cloud-ai";
 import { useLayoutMirror } from "@/lib/lifecycle";
 import { DISSOLVE_MS, EASE_DISSOLVE, SPRING } from "@/theme/motion";
@@ -289,6 +290,8 @@ export function OriWords({ text }: { text: string }) {
     return (
         <Text
             className="text-muted font-sans-medium text-title flex-1 leading-snug"
+            // Their own words again; the answer under them needs the room.
+            maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
             numberOfLines={2}
             onTextLayout={(event) => stage.layWords(event.nativeEvent.lines, text)}
             ref={hold}
