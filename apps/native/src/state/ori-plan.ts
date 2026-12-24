@@ -23,6 +23,7 @@ import { trackUsage } from "@/lib/usage-events";
 import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
 
 import { noteSavedEntry, writeEntry } from "./entry-commit";
+import type { EntryCommit } from "./entry-commit";
 import { logged } from "./entry-save";
 import { recordLedgerChange } from "./ledger-change";
 
@@ -140,11 +141,11 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
         if (filing === null) {
             return yield* new OriPlanStale();
         }
-        const commit = {
+        const commit: EntryCommit = {
             db,
             draft: voiceEntryDraft(draft, filing.categoryId),
             pendingCategory: filing.pendingCategory ?? undefined,
-            source: "voice" as const,
+            source: "voice",
         };
         const id = yield* writeEntry(commit);
         if (draft.recurrence !== null) {
