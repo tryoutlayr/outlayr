@@ -431,14 +431,17 @@ export function shouldPreview(text: string, probability: number | undefined, pre
 }
 
 const STEPS: ReadonlySet<PlanStep["do"]> = new Set([
+    "account",
     "add",
     "budget",
+    "category",
     "debt",
     "delete",
     "edit",
     "goal",
     "payday",
     "payment",
+    "setting",
 ]);
 
 export function turnResult(turn: ThreadTurn | undefined) {
@@ -466,6 +469,7 @@ export function turnResult(turn: ThreadTurn | undefined) {
                 handoff: turn.proposed.handoff ?? null,
                 kind: "missed",
                 miss: turn.proposed.miss,
+                open: turn.proposed.open ?? null,
                 order: turn.order,
                 text: turn.said,
             } as const;

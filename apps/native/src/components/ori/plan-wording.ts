@@ -4,20 +4,24 @@ import { getCategoryById } from "@/data/categories-core";
 import type { Database } from "@/db/client";
 import type { DebtVerb } from "@/domain/debts";
 import type { MoneyWrite } from "@/domain/ori-money";
-import { isEntryWrite } from "@/domain/ori-plan";
+import { isEntryWrite, isSetupWrite } from "@/domain/ori-plan";
 import type { EntryWrite, PlanProblem, PlanRow, PlanWrite, SavedOriItem } from "@/domain/ori-plan";
+import type { OriSetting, SettingWrite, SetupWrite } from "@/domain/ori-setup";
 import type { TranslateFn } from "@/i18n/context";
+import { THEME_OPTIONS } from "@/theme/theme-preference";
 
 import { scheduleLabel } from "./ori-card";
 
 const PROBLEM_KEY = {
     byHand: "voice.plan.problem.byHand",
     incomplete: "voice.plan.problem.incomplete",
+    nameTaken: "voice.plan.problem.nameTaken",
     needsAccount: "voice.plan.problem.needsAccount",
     needsCategory: "voice.plan.problem.needsCategory",
     needsDate: "voice.plan.problem.needsDate",
     needsPro: "voice.plan.problem.needsPro",
     notFound: "voice.plan.problem.notFound",
+    notHere: "voice.plan.problem.notHere",
     otherCurrency: "voice.plan.problem.otherCurrency",
     same: "voice.plan.problem.same",
     tooMany: "voice.plan.problem.tooMany",
@@ -36,6 +40,14 @@ const VERB_KEY = {
 
 const CREDIT_KEY = { borrowed: "voice.plan.boughtOnCredit", lent: "debts.verb.soldOnCredit" } as const;
 
+const SETTING_KEY = {
+    budgetAlerts: "settings.notifications.budgetToggle",
+    currency: "settings.row.currency",
+    hideAmounts: "log.amounts.hide",
+    reminders: "settings.notifications.toggle",
+    theme: "settings.section.appearance",
+} as const satisfies Record<OriSetting, string>;
+
 export interface PlanWording {
     dayOf: (date: Date) => string;
     db: Database;
@@ -49,9 +61,12 @@ export function problemText(problem: PlanProblem, t: TranslateFn): string {
 }
 
 /** What the row is called when nothing in it has a name of its own. */
-export function rowName({ name, write }: PlanRow, t: TranslateFn): string {
+export function rowName({ name, setting, write }: PlanRow, t: TranslateFn): string {
     if (name !== "") {
         return name;
+    }
+    if (setting !== undefined) {
+        return t(SETTING_KEY[setting]);
     }
     if (write?.do === "budget" || write?.do === "removeBudget") {
         return t("balances.add.overallLimit");
@@ -99,6 +114,19 @@ export function amountsOf(write: PlanWrite): Amount[] {
         }
         case "removeGoal": {
             shown = [write.goal];
+            break;
+        }
+        case "addAccount": {
+            // What is owed reads as the row says it: owed.
+            shown = [{ amount: Math.abs(write.balance), currency: write.currency }];
+            break;
+        }
+        case "addCategory":
+        case "archiveAccount":
+        case "renameAccount":
+        case "renameCategory":
+        case "setting": {
+            shown = [];
             break;
         }
         case "pay": {
@@ -215,8 +243,51 @@ function moneyDetail(write: MoneyWrite, { db, dayOf, t }: PlanWording): (string 
     }
 }
 
+function settingLabel({ setting }: SettingWrite, value: string, t: TranslateFn): string {
+    if (setting === "currency") {
+        return value;
+    }
+    if (setting === "theme") {
+        const option = THEME_OPTIONS.find(({ preference }) => preference === value);
+        return option === undefined ? value : t(option.label);
+    }
+    return t(value === "on" ? "common.on" : "common.off");
+}
+
+function setupDetail(write: SetupWrite, t: TranslateFn): (string | null)[] {
+    switch (write.do) {
+        case "addAccount": {
+            return [t("accounts.nav.new"), write.kind === "liability" ? t("voice.account.liability") : null];
+        }
+        case "archiveAccount": {
+            return [t("accounts.archive")];
+        }
+        case "renameAccount": {
+            return [t("transaction.field.account"), change(write.account.name, write.name)];
+        }
+        case "addCategory": {
+            return [
+                t(write.parent === null ? "nav.newCategory" : "nav.newSubcategory"),
+                write.parent?.name ?? null,
+                kindLabel(write, t),
+            ];
+        }
+        case "renameCategory": {
+            return [t("transaction.field.category"), change(write.category.name, write.name)];
+        }
+        default: {
+            const { value, was } = write;
+            const label = settingLabel(write, value, t);
+            return [value === was ? label : change(settingLabel(write, was, t), label)];
+        }
+    }
+}
+
 /** What the row does beyond its name and amount. */
 export function detailOf(write: PlanWrite, wording: PlanWording): string {
+    if (isSetupWrite(write)) {
+        return setupDetail(write, wording.t).filter(Boolean).join(" · ");
+    }
     const said = isEntryWrite(write) ? entryDetail(write, wording) : moneyDetail(write, wording);
     return said.filter(Boolean).join(" · ");
 }

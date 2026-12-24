@@ -89,7 +89,15 @@ interface Outcome {
 
 type OutcomeHandlers = Pick<
     OriScreenViewProps,
-    "onAttach" | "onFixText" | "onListenAgain" | "onManual" | "onPlan" | "onRetrySame" | "onSeePro" | "onSettings"
+    | "onAttach"
+    | "onFixText"
+    | "onListenAgain"
+    | "onManual"
+    | "onOpenAgain"
+    | "onPlan"
+    | "onRetrySame"
+    | "onSeePro"
+    | "onSettings"
 >;
 
 /** The ends only a photo can come to. */
@@ -161,6 +169,12 @@ function outcomeOf({
                 primary: { label: t("voice.action.speakAgain"), onPress: handlers.onListenAgain },
                 secondary: { label: t("voice.action.fixText"), onPress: () => handlers.onFixText(requestText ?? "") },
                 title: t("voice.miss.amount.title"),
+            };
+        }
+        if (handlers.onOpenAgain !== null) {
+            return {
+                primary: { label: t("voice.open.again"), onPress: handlers.onOpenAgain },
+                title: t("voice.open.title"),
             };
         }
         return {
@@ -292,6 +306,8 @@ export interface OriScreenViewProps {
     onManual: () => void;
     /** Hands the photo of an installment order to the screen that sets up its plan. */
     onPlan: () => void;
+    /** Null when nothing was asked to be opened. */
+    onOpenAgain: (() => void) | null;
     onOpenUnsaved: () => void;
     onRetrySame: () => void;
     onSave: () => void;
@@ -451,6 +467,7 @@ export function OriScreenView({
     onInputFocus,
     onListenAgain,
     onManual,
+    onOpenAgain,
     onOpenUnsaved,
     onPlan,
     onRetrySame,
@@ -569,6 +586,7 @@ export function OriScreenView({
                 onFixText,
                 onListenAgain,
                 onManual,
+                onOpenAgain,
                 onPlan,
                 onRetrySame,
                 onSeePro,

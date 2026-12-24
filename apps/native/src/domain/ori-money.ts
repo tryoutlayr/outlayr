@@ -9,9 +9,10 @@ import type { DebtVerb } from "./debts";
 import type { CategoryMeta, InsightsCalendar } from "./insights";
 import { minorUnitsFor } from "./money";
 import { foldOriText, matchesText, named } from "./ori-answer";
+import type { SetupWrite } from "./ori-setup";
 import { payDates, twiceOn } from "./payday";
 import type { PayPattern } from "./payday";
-import { FREE_BUDGETS, fullAccountCaps } from "./pro-limits";
+import { blocksSavedCurrency, fillsFullCap, FREE_BUDGETS, fullAccountCaps } from "./pro-limits";
 import { foldName, RECURRING_TYPE_OF, spokenDateToLocal, uniqueMatch } from "./voice-entry";
 
 export interface SavedOriBudget {
@@ -129,6 +130,8 @@ export type MoneyProblem =
           kind:
               | "byHand"
               | "incomplete"
+              | "nameTaken"
+              | "notHere"
               | "needsAccount"
               | "needsDate"
               | "needsPro"
@@ -549,13 +552,28 @@ export function clashes(rows: readonly KeyedWrite[], moved: ReadonlySet<string>)
     return problems;
 }
 
+type Held = Pick<OriAccount, "currency" | "kind" | "name">;
+
+/** The account a write leaves behind, over the one it changes. */
+function accountAfter(write: MoneyWrite | SetupWrite | null): { before: OriAccount | null; now: Held } | null {
+    if (write?.do === "addAccount") {
+        return { before: null, now: write };
+    }
+    if (write?.do === "renameAccount") {
+        return { before: write.account, now: { ...write.account, name: write.name } };
+    }
+    return write?.do === "debt" && write.personId === null
+        ? { before: null, now: { currency: write.currency, kind: "person", name: write.personName } }
+        : null;
+}
+
 /** The rows that would take a free plan past what it holds, counted together: each alone could still fit. */
 export function pastFreePlan(
-    rows: readonly { key: string; write: MoneyWrite | null }[],
+    rows: readonly { key: string; write: MoneyWrite | SetupWrite | null }[],
     { accounts, budgets }: OriMoneyLedger
 ): Set<string> {
     const past = new Set<string>();
-    const people: OriAccount[] = [];
+    const added: Held[] = [];
     let limits = budgets.filter(({ categoryId }) => categoryId !== null).length;
     for (const { key, write } of rows) {
         if (write?.do === "budget" && write.was === null && write.categoryId !== null) {
@@ -564,22 +582,21 @@ export function pastFreePlan(
             }
             limits += 1;
         }
-        if (write?.do === "debt" && write.personId === null) {
-            if (named(write.personName, people).length > 0) {
-                continue;
-            }
-            if (fullAccountCaps([...accounts, ...people], true).accounts) {
-                past.add(key);
-                continue;
-            }
-            people.push({
-                archivedAt: null,
-                currency: write.currency,
-                id: key,
-                kind: "person",
-                name: write.personName,
-                owes: null,
-            });
+        const after = accountAfter(write);
+        if (after === null) {
+            continue;
+        }
+        const { before, now } = after;
+        // Two debts with someone new add them once.
+        if (now.kind === "person" && named(now.name, added.filter(isPerson)).length > 0) {
+            continue;
+        }
+        const others: Held[] = [...accounts.filter(({ id }) => id !== before?.id), ...added];
+        const held = before === null ? others : [...others, before];
+        if (fillsFullCap(fullAccountCaps(held, true), now, before) || blocksSavedCurrency(now, before, others, true)) {
+            past.add(key);
+        } else if (before === null) {
+            added.push(now);
         }
     }
     return past;
