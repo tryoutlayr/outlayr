@@ -35,9 +35,10 @@ function patternOf(
     date: string | null
 ): { pattern: PayPattern | null } | null {
     const every = recurrence?.every ?? 1;
+    const unit = recurrence?.unit ?? null;
     const weekday = WEEKDAYS.indexOf(days?.trim().toLowerCase() ?? "");
     if (weekday !== -1) {
-        const pattern = weekly(every, weekday);
+        const pattern = unit === null || unit === "week" ? weekly(every, weekday) : null;
         return pattern && { pattern };
     }
     const spoken =
@@ -45,7 +46,9 @@ function patternOf(
             ?.trim()
             .split(/[\s,]+/u)
             .map(Number) ?? [];
-    if (every !== 1 && recurrence?.unit !== "week") {
+    // Twice a month is often said as every two weeks. One day of the month never is.
+    const fits = unit === null || (unit === "month" ? every === 1 : unit === "week" && spoken.length !== 1);
+    if (!fits) {
         return null;
     }
     if (spoken.length > 2 || spoken.some((day) => !(Number.isInteger(day) && day >= 1 && day <= MAX_MONTH_DAY))) {
@@ -61,10 +64,10 @@ function patternOf(
         return { pattern: null };
     }
     const next = new Date(`${date}T12:00:00Z`);
-    if (recurrence.unit === "month") {
+    if (unit === "month") {
         return { pattern: { day: next.getUTCDate(), kind: "monthly" } };
     }
-    const pattern = recurrence.unit === "week" ? weekly(every, next.getUTCDay()) : null;
+    const pattern = weekly(every, next.getUTCDay());
     return pattern && { pattern };
 }
 
@@ -85,7 +88,8 @@ function readStep({ do: how, find, set }: MoneyStepOutput, context: LedgerContex
         accountName: known(said.accountName, context.accounts, true),
         amount,
         categoryName: known(said.categoryName, everyCategory(context)),
-        currency,
+        // The ledger's own currency still has to be said: the account may be in another.
+        currency: currency ?? (said.currency === undefined ? null : context.currency),
         days: said.days,
         details: trimTo(said.details, MAX_DETAILS_LENGTH),
         how,
@@ -104,9 +108,12 @@ function readStep({ do: how, find, set }: MoneyStepOutput, context: LedgerContex
 
 type Read = NonNullable<ReturnType<typeof readStep>>;
 
-function budgetStep({ amount, categoryName, currency, how, recurrence }: Read): MoneyStep | null {
+function budgetStep(read: Read): MoneyStep | null {
+    const { accountName, amount, currency, how, matching, merchant, recurrence } = read;
     const every = recurrence?.every ?? 1;
-    return (how === "delete") === (amount === null) && every === 1
+    // Without the name it was given, this would be the limit on all spending.
+    const categoryName = read.categoryName ?? matching ?? merchant;
+    return (how === "delete") === (amount === null) && every === 1 && accountName === null
         ? { amount, categoryName, currency, do: "budget", unit: recurrence?.unit ?? null }
         : null;
 }
@@ -150,15 +157,15 @@ export function normalizeMoneyStep(step: MoneyStepOutput, context: LedgerContext
     if (kind === "goal") {
         return goalStep(read);
     }
-    // What was owed, paid or due is an entry once saved, and is deleted as one.
-    if (read.how === "delete") {
+    // What was owed, paid or due is an entry once saved, and is changed or deleted as one.
+    if (read.how !== "add") {
         return null;
     }
     if (kind === "payday") {
         return paydayStep(read);
     }
     const { accountName, amount, categoryName, currency, details, matching, merchant } = read;
-    const said = read.dateWithin(MAX_DAYS_BACK, 1);
+    const said = read.dateWithin(MAX_DAYS_BACK, 0);
     if (said === undefined) {
         return null;
     }

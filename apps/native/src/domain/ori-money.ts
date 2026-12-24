@@ -44,6 +44,8 @@ export interface OriOwed {
     fromAccountId: string | null;
     id: string;
     kind: "loan" | "order";
+    /** The interest due, which a payment has to go past. */
+    least: number;
     left: number;
     name: string;
     next: number;
@@ -56,7 +58,12 @@ export interface OriAccount {
     id: string;
     kind: string;
     name: string;
+    /** What a person owes, below zero when it is owed to them. Null when a missing rate hides it, or for a bank. */
+    owes: number | null;
 }
+
+/** What a write was decided on, as it stood: any of it changed since, and the write may mean something else. */
+type Read = readonly (CategoryMeta | OriAccount)[];
 
 export interface OriMoneyLedger {
     /** Archived ones too: they still count toward what a free plan holds. */
@@ -82,11 +89,12 @@ export type MoneyWrite =
           categoryId: string | null;
           currency: string;
           do: "budget";
+          read: Read;
           type: number;
           was: SavedOriBudget | null;
       }
-    | { do: "removeBudget"; was: SavedOriBudget }
-    | { accountId: string; amount: number; currency: string; date: Date; do: "goal"; name: string }
+    | { do: "removeBudget"; read: Read; was: SavedOriBudget }
+    | { accountId: string; amount: number; currency: string; date: Date; do: "goal"; name: string; read: Read }
     | { do: "editGoal"; goal: SavedOriGoal; patch: GoalPatch }
     | { do: "removeGoal"; goal: SavedOriGoal }
     | {
@@ -101,9 +109,10 @@ export type MoneyWrite =
           /** Null is someone the ledger does not have yet. */
           personId: string | null;
           personName: string;
+          read: Read;
           verb: DebtVerb;
       }
-    | { accountId: string; amount: number; date: Date; do: "pay"; owed: OriOwed }
+    | { accountId: string; amount: number; date: Date; do: "pay"; owed: OriOwed; read: Read }
     | {
           accountId: string;
           amount: number;
@@ -112,6 +121,7 @@ export type MoneyWrite =
           name: string | null;
           next: Date;
           pattern: PayPattern;
+          read: Read;
       };
 
 export type MoneyProblem =
@@ -190,11 +200,12 @@ function budgetRow(step: BudgetStep, { ledger }: MoneyInput): MoneyRow {
         return problemRow(key, name, { kind: "unknownCategory", name });
     }
     const categoryId = category?.id ?? null;
+    const read = category === null ? [] : [category];
     const was = ledger.budgets.find((budget) => budget.categoryId === categoryId) ?? null;
     if (step.amount === null) {
         return was === null
             ? problemRow(key, name, { kind: "notFound" })
-            : { choice: null, key, name, problem: null, write: { do: "removeBudget", was } };
+            : { choice: null, key, name, problem: null, write: { do: "removeBudget", read, was } };
     }
     const { currency } = ledger;
     if (step.currency !== null && step.currency !== currency) {
@@ -208,7 +219,8 @@ function budgetRow(step: BudgetStep, { ledger }: MoneyInput): MoneyRow {
     if (was !== null && was.amount === amount && was.currency === currency && was.type === type) {
         return problemRow(key, name, { kind: "same" });
     }
-    return { choice: null, key, name, problem: null, write: { amount, categoryId, currency, do: "budget", type, was } };
+    const write = { amount, categoryId, currency, do: "budget", read, type, was } as const;
+    return { choice: null, key, name, problem: null, write };
 }
 
 /** A deadline that has already come would leave no days to save in. */
@@ -242,7 +254,7 @@ function newGoalRow(step: GoalStep, input: MoneyInput): MoneyRow {
               key,
               name,
               problem: null,
-              write: { accountId: account.id, amount, currency, date, do: "goal", name },
+              write: { accountId: account.id, amount, currency, date, do: "goal", name, read: [account] },
           };
 }
 
@@ -277,12 +289,15 @@ function goalRows(step: GoalStep, index: number, input: MoneyInput): MoneyRow[] 
     }
     const { accounts, goals } = input.ledger;
     const wanted = step.matching === null ? null : foldOriText(step.matching);
+    const heldIn = step.how === "delete" && step.accountName !== null ? foldOriText(step.accountName) : null;
     const accountName = (id: string) => accounts.find((account) => account.id === id)?.name ?? null;
     const meant = goals.filter(
-        (goal) => wanted === null || matchesText([goal.name, accountName(goal.accountId)], wanted)
+        (goal) =>
+            (wanted === null || matchesText([goal.name, accountName(goal.accountId)], wanted)) &&
+            (heldIn === null || matchesText([accountName(goal.accountId)], heldIn))
     );
     if (meant.length === 0) {
-        return [problemRow(`goal:${index}`, step.matching ?? "", { kind: "notFound" })];
+        return [problemRow(`goal:${index}`, step.matching ?? step.accountName ?? "", { kind: "notFound" })];
     }
     const choice = meant.length > 1 ? `goal:${index}` : null;
     return meant.slice(0, MAX_CHOICES).map((goal): MoneyRow => {
@@ -295,6 +310,14 @@ function goalRows(step: GoalStep, index: number, input: MoneyInput): MoneyRow[] 
             ? { ...base, problem: patch, write: null }
             : { ...base, problem: null, write: { do: "editGoal", goal, patch } };
     });
+}
+
+/** Whether paying it back leaves nobody owing the other way. */
+function settles({ owes }: OriAccount, verb: DebtVerb, amount: number): MoneyProblem | null {
+    if (owes === null) {
+        return { kind: "byHand" };
+    }
+    return amount > (verb === "gotPaidBack" ? owes : -owes) ? { kind: "tooMuch" } : null;
 }
 
 function debtRow(step: DebtStep, person: OriAccount | null, input: MoneyInput): MoneyProblem | MoneyWrite {
@@ -311,8 +334,9 @@ function debtRow(step: DebtStep, person: OriAccount | null, input: MoneyInput): 
     // With an account, the money moved, and what it was for is only a detail.
     const onCredit = opens && account === null ? step.categoryName : null;
     const category = categoryFor(onCredit, verb === "lent", ledger);
-    // "I lent Ana 50 for food" sold nothing, so it is a plain loan.
-    if (onCredit !== null && category === null && verb === "borrowed") {
+    // "I lent Ana 50 for food" sold nothing, so a category for spending leaves a plain loan.
+    const isSpending = verb === "lent" && categoryFor(onCredit, false, ledger) !== null;
+    if (onCredit !== null && category === null && !isSpending) {
         return { kind: "unknownCategory", name: onCredit };
     }
     const currency = account?.currency ?? step.currency ?? person?.currency ?? ledger.currency;
@@ -320,20 +344,24 @@ function debtRow(step: DebtStep, person: OriAccount | null, input: MoneyInput): 
         return { kind: "otherCurrency" };
     }
     const amount = rounded(said, currency);
-    return amount <= 0
-        ? { kind: "incomplete" }
-        : {
-              accountId: account?.id ?? null,
-              amount,
-              categoryId: category?.id ?? null,
-              currency,
-              date: spokenDateToLocal(step.date, now, zoneOf(input)),
-              details,
-              do: "debt",
-              personId: person?.id ?? null,
-              personName: person?.name ?? step.person.trim(),
-              verb,
-          };
+    if (amount <= 0) {
+        return { kind: "incomplete" };
+    }
+    return (
+        (person === null || opens ? null : settles(person, verb, amount)) ?? {
+            accountId: account?.id ?? null,
+            amount,
+            categoryId: category?.id ?? null,
+            currency,
+            date: spokenDateToLocal(step.date, now, zoneOf(input)),
+            details,
+            do: "debt",
+            personId: person?.id ?? null,
+            personName: person?.name ?? step.person.trim(),
+            read: [account, person, category].filter((row) => row !== null),
+            verb,
+        }
+    );
 }
 
 function debtRows(step: DebtStep, index: number, input: MoneyInput): MoneyRow[] {
@@ -376,14 +404,18 @@ function payment(step: PaymentStep, owed: OriOwed, input: MoneyInput): MoneyProb
     if (amount <= 0) {
         return { kind: "incomplete" };
     }
-    return amount > owed.left
-        ? { kind: "tooMuch" }
+    if (amount > owed.left) {
+        return { kind: "tooMuch" };
+    }
+    return owed.kind === "loan" && amount <= owed.least
+        ? { kind: "byHand" }
         : {
               accountId: account.id,
               amount,
               date: spokenDateToLocal(step.date, now, zoneOf(input)),
               do: "pay",
               owed,
+              read: [account],
           };
 }
 
@@ -418,7 +450,8 @@ function paydayRow(step: PaydayStep, input: MoneyInput): MoneyRow {
     if (isProblem(account)) {
         return problemRow(key, name, account);
     }
-    if (step.pattern === null) {
+    // Every other Friday is one of two, and only a day tells which.
+    if (step.pattern === null || (step.pattern.kind === "fortnightly" && step.date === null)) {
         return problemRow(key, name, { kind: "needsDate" });
     }
     const currency = step.currency ?? account.currency;
@@ -429,6 +462,10 @@ function paydayRow(step: PaydayStep, input: MoneyInput): MoneyRow {
     // Today's pay may already be in the ledger, so without a date said it starts from the one after.
     const from = said !== null && said >= calendar.startOfDay(now) ? said : calendar.nextDayStart(now.getTime());
     const [next] = payDates(pattern, from, 1, zoneOf(input));
+    // "The next one is Thursday" and "every Friday" cannot both be right.
+    if (said !== null && next !== undefined && calendar.dayKey(next.getTime()) !== calendar.dayKey(said.getTime())) {
+        return problemRow(key, name, { kind: "needsDate" });
+    }
     return amount <= 0 || next === undefined
         ? problemRow(key, name, { kind: "incomplete" })
         : {
@@ -436,7 +473,16 @@ function paydayRow(step: PaydayStep, input: MoneyInput): MoneyRow {
               key,
               name,
               problem: null,
-              write: { accountId: account.id, amount, currency, do: "payday", name: step.name, next, pattern },
+              write: {
+                  accountId: account.id,
+                  amount,
+                  currency,
+                  do: "payday",
+                  name: step.name,
+                  next,
+                  pattern,
+                  read: [account],
+              },
           };
 }
 
@@ -460,6 +506,42 @@ export function moneyRows(step: MoneyStep, index: number, input: MoneyInput): Mo
     }
 }
 
+/** What a payment brings down. Two in one plan would each be checked against all of it. */
+export function broughtDown(write: MoneyWrite | null): string | null {
+    if (write?.do === "pay") {
+        return write.owed.id;
+    }
+    return write?.do === "debt" && (write.verb === "gotPaidBack" || write.verb === "paidBack") ? write.personId : null;
+}
+
+type KeyedWrite = Pick<MoneyRow, "choice" | "key"> & { write: MoneyWrite | null };
+
+/** The rows that fit alone but not with one before them. */
+export function clashes(rows: readonly KeyedWrite[]): Map<string, MoneyProblem> {
+    const problems = new Map<string, MoneyProblem>();
+    const paid = new Set<string>();
+    const added: { currency: string; name: string }[] = [];
+    for (const { choice, key, write } of rows) {
+        const target = choice === null ? broughtDown(write) : null;
+        if (target !== null && paid.has(target)) {
+            problems.set(key, { kind: "byHand" });
+        }
+        if (target !== null) {
+            paid.add(target);
+        }
+        if (write?.do === "debt" && write.personId === null) {
+            const { currency, personName: name } = write;
+            const [first] = named(name, added);
+            if (first === undefined) {
+                added.push({ currency, name });
+            } else if (first.currency !== currency) {
+                problems.set(key, { kind: "otherCurrency" });
+            }
+        }
+    }
+    return problems;
+}
+
 /** The rows that would take a free plan past what it holds, counted together: each alone could still fit. */
 export function pastFreePlan(
     rows: readonly { key: string; write: MoneyWrite | null }[],
@@ -476,8 +558,7 @@ export function pastFreePlan(
             limits += 1;
         }
         if (write?.do === "debt" && write.personId === null) {
-            const name = foldName(write.personName);
-            if (people.some((person) => foldName(person.name) === name)) {
+            if (named(write.personName, people).length > 0) {
                 continue;
             }
             if (fullAccountCaps([...accounts, ...people], true).accounts) {
@@ -490,6 +571,7 @@ export function pastFreePlan(
                 id: key,
                 kind: "person",
                 name: write.personName,
+                owes: null,
             });
         }
     }
@@ -501,24 +583,22 @@ const same = <Row extends OriOwed | SavedOriBudget | SavedOriGoal>(now: Row | un
 
 /** Whether everything the write was read from is still as it was. */
 export function moneyStillReads(write: MoneyWrite, ledger: OriMoneyLedger): boolean {
-    const open = new Map(
-        ledger.accounts.flatMap((account) => (account.archivedAt === null ? [[account.id, account] as const] : []))
-    );
-    const inCurrency = (id: string | null, currency: string) => id === null || open.get(id)?.currency === currency;
-    const categoryLives = (id: string | null) => id === null || ledger.categoriesById.has(id);
+    const asRead = (read: Read) =>
+        read.every((was) => {
+            const now = ledger.categoriesById.get(was.id) ?? ledger.accounts.find(({ id }) => id === was.id);
+            return JSON.stringify(now) === JSON.stringify(was);
+        });
     switch (write.do) {
         case "budget": {
             const now = ledger.budgets.find(({ categoryId }) => categoryId === write.categoryId);
-            return ledger.currency === write.currency && categoryLives(write.categoryId) && same(now, write.was);
+            return ledger.currency === write.currency && asRead(write.read) && same(now, write.was);
         }
         case "removeBudget": {
-            return same(
-                ledger.budgets.find(({ id }) => id === write.was.id),
-                write.was
-            );
+            const now = ledger.budgets.find(({ id }) => id === write.was.id);
+            return asRead(write.read) && same(now, write.was);
         }
         case "goal": {
-            return ledger.currency === write.currency && open.has(write.accountId);
+            return ledger.currency === write.currency && asRead(write.read);
         }
         case "editGoal":
         case "removeGoal": {
@@ -528,32 +608,21 @@ export function moneyStillReads(write: MoneyWrite, ledger: OriMoneyLedger): bool
             );
         }
         case "debt": {
-            const { accountId, categoryId, currency, personId, personName } = write;
+            const { personId, personName, read } = write;
             const stillNew =
                 personId !== null ||
                 named(
                     personName,
                     ledger.accounts.filter((row) => isPerson(row))
                 ).length === 0;
-            return (
-                stillNew &&
-                inCurrency(accountId, currency) &&
-                inCurrency(personId, currency) &&
-                categoryLives(categoryId)
-            );
+            return stillNew && asRead(read);
         }
         case "pay": {
-            const { accountId, owed } = write;
-            return (
-                inCurrency(accountId, owed.currency) &&
-                same(
-                    ledger.owed.find(({ id }) => id === owed.id),
-                    owed
-                )
-            );
+            const now = ledger.owed.find(({ id }) => id === write.owed.id);
+            return asRead(write.read) && same(now, write.owed);
         }
         default: {
-            return open.has(write.accountId);
+            return asRead(write.read);
         }
     }
 }

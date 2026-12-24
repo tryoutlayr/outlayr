@@ -173,13 +173,17 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
 });
 
 /** All of it or none: a change that cannot be written takes the ones before it back out. */
-export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(db: Database, writes: readonly PlanWrite[]) {
+export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
+    db: Database,
+    writes: readonly PlanWrite[],
+    locked: boolean
+) {
     const { changes, value: after } = yield* recordLedgerChange(
         db,
         Effect.gen(function* write() {
             // Read again where nothing else can write: a fee or a split added since would be lost under the change.
             const ledger = readOriPlanLedger(db, yield* DateTime.nowAsDate, NO_PENDING_DELETES);
-            if (!stillReads(writes, ledger)) {
+            if (!stillReads(writes, ledger, locked)) {
                 return yield* new OriPlanStale();
             }
             // In order: two new entries may both need the same new category.

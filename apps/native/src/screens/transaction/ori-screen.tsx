@@ -155,7 +155,7 @@ export function OriVoiceScreen() {
     const runFlow = useAtomCommand(voidFlowCommand);
     const createAccount = useCreateAccount();
     const entitled = useProEntitled();
-    const { accounts, currency, live, proposal, readPlan, recording, rows } = useVoiceRecorder(db, false);
+    const { accounts, currency, live, locked, proposal, readPlan, recording, rows } = useVoiceRecorder(db, false);
     const {
         attach,
         cancel,
@@ -370,7 +370,7 @@ export function OriVoiceScreen() {
         const count = writes.length;
         const deletes = writes.every((write) => write.do === "delete");
         void runFlow(
-            saveOriPlan(db, writes).pipe(
+            saveOriPlan(db, writes, locked).pipe(
                 Effect.map((changes) => {
                     finishSaving({
                         asksRating: writes.some(addsEntry),

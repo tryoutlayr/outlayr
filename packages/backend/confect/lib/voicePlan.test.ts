@@ -113,8 +113,27 @@ describe("plan steps", () => {
             { days: "40" },
             { days: "payday" },
             { days: "15", recurrence: "3 month" },
+            { days: "15", recurrence: "2 week" },
+            { days: "friday", recurrence: "1 month" },
         ]) {
             expect(patterns(set)).toBe("refused");
+        }
+    });
+
+    it("keeps the name and the currency money was given, and never records a change as a new one", () => {
+        const removed = {
+            ...money("budget", {}),
+            do: "delete",
+            find: [{ field: "matching", value: "Comida" }],
+        } as const;
+        expect(planOf([removed])).toMatchObject([{ amount: null, categoryName: "Comida" }]);
+        // The account may be in another currency than the ledger.
+        expect(planOf([money("lent", { amount: "50", currency: "USD", merchant: "Ana" })])).toMatchObject([
+            { currency: "USD" },
+        ]);
+        for (const kind of ["lent", "payday", "payment"] as const) {
+            const set = { amount: "50", days: "15", merchant: "Ana" };
+            expect(planOf([{ ...money(kind, set), do: "edit" }])).toBeUndefined();
         }
     });
 
