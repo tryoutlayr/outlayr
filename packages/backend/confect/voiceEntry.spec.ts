@@ -23,6 +23,8 @@ export type SpeakStatus = typeof SpeakStatus.Type;
 
 // A privacy boundary: the clip plus only what the model needs in this ledger's terms. No ids, balances or history.
 const ledgerArgs = {
+    /** The turn whose answer the person is looking at, -1 for none. Left out, the newest turns are the history. */
+    after: Schema.optional(Schema.Number),
     accounts: Schema.Array(Schema.String),
     aiConsent: Schema.optional(Schema.Number),
     categoryTree: Schema.Array(Schema.Struct({ children: Schema.Array(Schema.String), name: Schema.String })),
@@ -185,6 +187,7 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             args: () => ({
+                after: Schema.optional(Schema.Number),
                 context: Schema.String,
                 mode: Schema.Literals(["preview", "final", "paid"]),
                 said: Schema.String,

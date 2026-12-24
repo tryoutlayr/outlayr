@@ -37,7 +37,13 @@ const SCAN: ScanRequest = {
     today: "2026-10-29",
 };
 
-const SPEAK: SpeakRequest = { ...SCAN, audio: new ArrayBuffer(1), captureId: "capture-1", threadId: "thread-1" };
+const SPEAK: SpeakRequest = {
+    ...SCAN,
+    after: -1,
+    audio: new ArrayBuffer(1),
+    captureId: "capture-1",
+    threadId: "thread-1",
+};
 
 const scan = () => Effect.runPromise(receiptScanTransport()(SCAN));
 
