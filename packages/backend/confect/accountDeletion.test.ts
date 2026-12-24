@@ -1007,6 +1007,13 @@ describe("writes during account deletion", () => {
         await expect(t.run((ctx) => ctx.db.query("voiceStreamCredits").first())).resolves.toBeNull();
     });
 
+    it("forgets the captures a person named, with or without a thread left", async () => {
+        const { t, userId } = await preparedAccount();
+        await t.run((ctx) => ctx.db.insert("voiceCaptures", { captureId: "capture-1", reuses: 0, userId }));
+        await t.mutation(internal.voiceEntry.forgetUser, { userId });
+        await expect(t.run((ctx) => ctx.db.query("voiceCaptures").first())).resolves.toBeNull();
+    });
+
     it("keeps the password account linked until a final sweep drains late rows and the restored mirror", async () => {
         stubUpstream(200);
         const { resume, start, t, userId } = await preparedAccount();

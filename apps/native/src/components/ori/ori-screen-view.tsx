@@ -1,0 +1,525 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import { Button } from "panelui-native/components/button";
+import type { ReactNode, RefObject } from "react";
+import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from "react-native";
+import Animated from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ModalClose } from "@/components/modal-close";
+import type { OriState } from "@/components/voice/ori-voice";
+import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
+import type { SuggestedVoiceFields } from "@/domain/voice-review";
+import type { VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
+import type { TranslatableKey } from "@/i18n/catalog";
+import { useTranslation } from "@/i18n/context";
+import type { TranslateFn } from "@/i18n/context";
+import { useOnChange } from "@/lib/lifecycle";
+import { DISSOLVE_MS } from "@/theme/motion";
+
+import { OriEntryCard, OriTransferCard } from "./ori-card";
+import { dockInset, OriDock } from "./ori-dock";
+import type { OriInputHandle } from "./ori-dock";
+import { OriExamples } from "./ori-examples";
+import { OriHeader } from "./ori-header";
+import { OriListening } from "./ori-listening";
+import { OriNotice } from "./ori-notice";
+import { OriStage, QUICK_IN } from "./ori-stage";
+
+/** Between the text field and the keyboard. */
+const DOCK_GAP = 10;
+const SHORT_SCREEN = 720;
+
+const FAILURE_KEY = {
+    denied: "voice.failed.denied",
+    notConfigured: "voice.failed.notConfigured",
+    notEntitled: "voice.failed.notEntitled",
+    offline: "voice.failed.offline",
+    provider: "voice.failed.provider",
+    rateLimited: "voice.failed.rateLimited",
+    silent: "voice.failed.silent",
+    timeout: "voice.failed.timeout",
+    unauthenticated: "voice.failed.unauthenticated",
+    unclear: "voice.failed.unclear",
+} as const satisfies Record<VoiceFailure, TranslatableKey>;
+
+function oriStateOf(phase: VoicePhase): OriState {
+    switch (phase.kind) {
+        case "listening": {
+            return "listening";
+        }
+        case "sending":
+        case "thinking": {
+            return "thinking";
+        }
+        case "review": {
+            return "settled";
+        }
+        case "failed": {
+            return "failed";
+        }
+        default: {
+            return "idle";
+        }
+    }
+}
+
+const WAITING_OPACITY = 0.45;
+
+interface OriAction {
+    label: string;
+    onPress: () => void;
+}
+
+interface Outcome {
+    body?: string;
+    examples?: boolean;
+    primary?: OriAction;
+    secondary?: OriAction;
+    title?: string;
+}
+
+type OutcomeHandlers = Pick<
+    OriScreenViewProps,
+    "onFixText" | "onListenAgain" | "onManual" | "onRetrySame" | "onSeePro" | "onSettings"
+>;
+
+/** What the screen says when a request ends without a card, and the way on from there. */
+function outcomeOf({
+    entitled,
+    handlers,
+    phase,
+    requestText,
+    t,
+}: {
+    entitled: boolean;
+    handlers: OutcomeHandlers;
+    phase: VoicePhase;
+    requestText: string | null;
+    t: TranslateFn;
+}): Outcome | null {
+    if (phase.kind === "missed") {
+        if (phase.miss === "offTopic") {
+            return { examples: true, title: t("voice.miss.offTopic") };
+        }
+        if (phase.miss === "amount") {
+            return {
+                body: t("voice.miss.amount.body"),
+                primary: { label: t("voice.action.speakAgain"), onPress: handlers.onListenAgain },
+                secondary: { label: t("voice.action.fixText"), onPress: () => handlers.onFixText(requestText ?? "") },
+                title: t("voice.miss.amount.title"),
+            };
+        }
+        return {
+            body: t("voice.miss.unsupported.body"),
+            examples: true,
+            title: t("voice.miss.unsupported.title"),
+        };
+    }
+    if (phase.kind !== "failed") {
+        return null;
+    }
+    const again = { label: t("voice.action.retry"), onPress: handlers.onListenAgain };
+    if (phase.reason === "offline" || phase.reason === "timeout") {
+        return {
+            body: phase.transcript === null ? undefined : t("voice.error.notSent"),
+            primary: { label: t("common.retry"), onPress: handlers.onRetrySame },
+            secondary: { label: t("voice.action.manual"), onPress: handlers.onManual },
+            title: phase.reason === "offline" ? t("voice.error.offlineTitle") : t("voice.failed.timeout"),
+        };
+    }
+    const body = t(FAILURE_KEY[phase.reason]);
+    if (phase.reason === "notEntitled") {
+        return { body, primary: entitled ? again : { label: t("pro.action.see"), onPress: handlers.onSeePro } };
+    }
+    return {
+        body,
+        primary: again,
+        secondary:
+            phase.reason === "denied" ? { label: t("voice.action.settings"), onPress: handlers.onSettings } : undefined,
+    };
+}
+
+/** Null while Ori stands in the middle, listening to a first request. */
+function headerTextOf({
+    correcting,
+    listening,
+    partial,
+    requestText,
+    t,
+}: {
+    correcting: boolean;
+    listening: boolean;
+    partial: string;
+    requestText: string | null;
+    t: TranslateFn;
+}): string | null {
+    if (!listening) {
+        return requestText ?? "";
+    }
+    if (!correcting) {
+        return null;
+    }
+    return partial.trim() === "" ? t("voice.listening.title") : partial.trim();
+}
+
+function ActionStack({
+    disabled,
+    primary,
+    secondary,
+}: {
+    disabled?: boolean;
+    primary: OriAction | null;
+    secondary: OriAction | null;
+}) {
+    if (primary === null && secondary === null) {
+        return null;
+    }
+    return (
+        <Animated.View className="gap-3 px-6 pt-2 pb-2" entering={QUICK_IN}>
+            {primary === null ? null : (
+                <Button
+                    className="rounded-full"
+                    disabled={disabled}
+                    fullWidth
+                    onPress={primary.onPress}
+                    size="lg"
+                    variant="primary"
+                >
+                    {primary.label}
+                </Button>
+            )}
+            {secondary === null ? null : (
+                <Button
+                    className="rounded-full"
+                    disabled={disabled}
+                    fullWidth
+                    onPress={secondary.onPress}
+                    size="lg"
+                    variant="secondary"
+                >
+                    {secondary.label}
+                </Button>
+            )}
+        </Animated.View>
+    );
+}
+
+export interface OriScreenViewProps {
+    accountName: (id: string) => string | null;
+    categoryName: (id: string) => string | null;
+    closeDisabled?: boolean;
+    draft: ResolvedVoiceDraft | null;
+    entitled: boolean;
+    examples: readonly string[];
+    fromName: string | null;
+    inputRef: RefObject<OriInputHandle | null>;
+    inputText: string;
+    level: SharedValue<number>;
+    merchantMark: string | null;
+    onClose: () => void;
+    onEditAccount: () => void;
+    onEditAmount: () => void;
+    onEditCategory: () => void;
+    onEditDate: () => void;
+    onEditDetails: () => void;
+    onEditFrom: () => void;
+    onEditMerchant: () => void;
+    onEditSchedule: () => void;
+    onEditTo: () => void;
+    onExample: (text: string) => void;
+    onFixText: (text: string) => void;
+    onInputChange: (text: string) => void;
+    onInputFocus: () => void;
+    onListenAgain: () => void;
+    onManual: () => void;
+    onRetrySame: () => void;
+    onSave: () => void;
+    onSeePro: () => void;
+    onSend: () => void;
+    onSettings: () => void;
+    onStartListening: () => void;
+    onStop: () => void;
+    overlay?: ReactNode;
+    partial?: string;
+    phase: VoicePhase;
+    requestText: string | null;
+    saving?: boolean;
+    suggestions: SuggestedVoiceFields;
+    toName: string | null;
+    /** The card being corrected while the next sentence is spoken or read. */
+    waitingDraft?: ResolvedVoiceDraft | null;
+    zone: LedgerZone;
+}
+
+type OriDraftCardProps = Pick<
+    OriScreenViewProps,
+    | "accountName"
+    | "categoryName"
+    | "fromName"
+    | "merchantMark"
+    | "onEditAccount"
+    | "onEditAmount"
+    | "onEditCategory"
+    | "onEditDate"
+    | "onEditDetails"
+    | "onEditFrom"
+    | "onEditMerchant"
+    | "onEditSchedule"
+    | "onEditTo"
+    | "toName"
+    | "zone"
+> & { draft: ResolvedVoiceDraft; marks: SuggestedVoiceFields };
+
+function OriDraftCard({ accountName, draft, marks, zone, ...rest }: OriDraftCardProps) {
+    if (draft.kind === "transfer") {
+        return (
+            <OriTransferCard
+                accountName={accountName}
+                draft={draft}
+                fromName={rest.fromName}
+                onAmount={rest.onEditAmount}
+                onDate={rest.onEditDate}
+                onDetails={rest.onEditDetails}
+                onFrom={rest.onEditFrom}
+                onTo={rest.onEditTo}
+                showDateSuggested={marks.date}
+                showFromSuggested={marks.from}
+                showToSuggested={marks.to}
+                toName={rest.toName}
+                zone={zone}
+            />
+        );
+    }
+    return (
+        <OriEntryCard
+            accountName={accountName}
+            categoryName={rest.categoryName}
+            draft={draft}
+            mark={rest.merchantMark}
+            onAccount={rest.onEditAccount}
+            onAmount={rest.onEditAmount}
+            onCategory={rest.onEditCategory}
+            onDate={rest.onEditDate}
+            onDetails={rest.onEditDetails}
+            onMerchant={rest.onEditMerchant}
+            onSchedule={rest.onEditSchedule}
+            showAccountSuggested={marks.account}
+            showCategorySuggested={marks.category}
+            showDateSuggested={marks.date}
+            zone={zone}
+        />
+    );
+}
+
+export function OriScreenView({
+    accountName,
+    categoryName,
+    closeDisabled = false,
+    draft,
+    entitled,
+    examples,
+    fromName,
+    inputRef,
+    inputText,
+    level,
+    merchantMark,
+    onClose,
+    onEditAccount,
+    onEditAmount,
+    onEditCategory,
+    onEditDate,
+    onEditDetails,
+    onEditFrom,
+    onEditMerchant,
+    onEditSchedule,
+    onEditTo,
+    onExample,
+    onFixText,
+    onInputChange,
+    onInputFocus,
+    onListenAgain,
+    onManual,
+    onRetrySame,
+    onSave,
+    onSeePro,
+    onSend,
+    onSettings,
+    onStartListening,
+    onStop,
+    overlay,
+    partial = "",
+    phase,
+    requestText,
+    saving = false,
+    suggestions,
+    toName,
+    waitingDraft = null,
+    zone,
+}: OriScreenViewProps) {
+    const t = useTranslation();
+    // The iOS modal card starts below the window, which the keyboard is measured against, and the dock already
+    // keeps clear of the home indicator that the keyboard covers.
+    const insets = useSafeAreaInsets();
+    // Ori rests only while someone writes, and on a short screen the keyboard leaves no room for the examples.
+    const { fontScale, height } = useWindowDimensions();
+    const short = height / fontScale < SHORT_SCREEN;
+    const state = oriStateOf(phase);
+    const listening = phase.kind === "starting" || phase.kind === "listening";
+    // Ori waits in the middle for a request, spoken or written.
+    const waiting = listening || phase.kind === "idle";
+    const working = phase.kind === "sending" || phase.kind === "thinking";
+
+    let content: ReactNode;
+    let actions: ReactNode = null;
+    let announcement: string | null = null;
+
+    const shown = phase.kind === "review" ? draft : waitingDraft;
+    const waitingCard = shown !== null && phase.kind !== "review";
+
+    if (listening) {
+        announcement = phase.kind === "listening" ? t("voice.listening.title") : null;
+    } else if (working) {
+        announcement = t("voice.state.thinking");
+    }
+
+    if ((listening || working || phase.kind === "review") && shown !== null) {
+        content = (
+            <ScrollView
+                contentContainerClassName="px-6 pt-5 pb-4"
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+            >
+                <Animated.View
+                    pointerEvents={waitingCard ? "none" : "auto"}
+                    style={{
+                        opacity: waitingCard ? WAITING_OPACITY : 1,
+                        transitionDuration: DISSOLVE_MS,
+                        transitionProperty: "opacity",
+                    }}
+                >
+                    <OriDraftCard
+                        accountName={accountName}
+                        categoryName={categoryName}
+                        draft={shown}
+                        fromName={fromName}
+                        marks={suggestions}
+                        merchantMark={merchantMark}
+                        onEditAccount={onEditAccount}
+                        onEditAmount={onEditAmount}
+                        onEditCategory={onEditCategory}
+                        onEditDate={onEditDate}
+                        onEditDetails={onEditDetails}
+                        onEditFrom={onEditFrom}
+                        onEditMerchant={onEditMerchant}
+                        onEditSchedule={onEditSchedule}
+                        onEditTo={onEditTo}
+                        toName={toName}
+                        zone={zone}
+                    />
+                </Animated.View>
+            </ScrollView>
+        );
+        actions =
+            phase.kind === "review" ? (
+                <ActionStack
+                    disabled={saving}
+                    primary={{ label: t("voice.action.save"), onPress: onSave }}
+                    secondary={null}
+                />
+            ) : null;
+    } else if (waiting) {
+        content = (
+            <>
+                <OriListening partial={partial} phase={phase.kind} />
+                {partial.trim() === "" && !(phase.kind === "idle" && short) ? (
+                    <Animated.View className="px-6 pb-6" entering={QUICK_IN}>
+                        <OriExamples examples={examples} onPick={onExample} />
+                    </Animated.View>
+                ) : null}
+            </>
+        );
+    } else if (working) {
+        content = null;
+    } else {
+        const outcome = outcomeOf({
+            entitled,
+            handlers: { onFixText, onListenAgain, onManual, onRetrySame, onSeePro, onSettings },
+            phase,
+            requestText,
+            t,
+        });
+        if (outcome !== null) {
+            announcement = outcome.title ?? outcome.body ?? null;
+            content = (
+                <ScrollView
+                    contentContainerClassName="px-6 pt-5 pb-4"
+                    keyboardDismissMode="on-drag"
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                >
+                    <Animated.View entering={QUICK_IN}>
+                        <OriNotice body={outcome.body} title={outcome.title}>
+                            {outcome.examples ? (
+                                <View className="pt-4">
+                                    <OriExamples examples={examples} onPick={onExample} />
+                                </View>
+                            ) : null}
+                        </OriNotice>
+                    </Animated.View>
+                </ScrollView>
+            );
+            actions = <ActionStack primary={outcome.primary ?? null} secondary={outcome.secondary ?? null} />;
+        }
+    }
+
+    useOnChange([announcement], ([next]) => {
+        if (next !== null) {
+            AccessibilityInfo.announceForAccessibility(next);
+        }
+        return undefined;
+    });
+
+    const headerText = headerTextOf({ correcting: waitingCard, listening: waiting, partial, requestText, t });
+    const arrival = phase.kind === "review" ? { order: phase.order, quotes: phase.quotes ?? [] } : null;
+    return (
+        <View className="bg-background flex-1">
+            <OriStage arrival={arrival} level={level} state={state}>
+                <ModalClose
+                    accessibilityLabel={t("voice.close")}
+                    disabled={closeDisabled}
+                    edge="leading"
+                    onPress={onClose}
+                />
+                {headerText === null ? null : <OriHeader text={headerText} />}
+                <KeyboardAvoidingView
+                    behavior="padding"
+                    className="flex-1"
+                    keyboardVerticalOffset={
+                        (Platform.OS === "ios" ? insets.top : 0) - dockInset(insets.bottom) + DOCK_GAP
+                    }
+                >
+                    <View className="flex-1">
+                        <View className="flex-1">{content}</View>
+                        {actions}
+                        <OriDock
+                            disabled={saving}
+                            inputRef={inputRef}
+                            level={level}
+                            listening={phase.kind === "listening"}
+                            onCancel={onStop}
+                            onChangeText={onInputChange}
+                            onFocus={onInputFocus}
+                            onSend={onSend}
+                            onStart={onStartListening}
+                            starting={phase.kind === "starting"}
+                            text={inputText}
+                        />
+                    </View>
+                </KeyboardAvoidingView>
+            </OriStage>
+            {overlay}
+        </View>
+    );
+}

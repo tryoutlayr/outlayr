@@ -48,8 +48,30 @@ export const VoiceQuote = Schema.Struct({ field: Schema.Literals(QUOTE_FIELDS), 
 
 export type VoiceQuote = typeof VoiceQuote.Type;
 
+export const DRAFT_FIELDS = [
+    "accountName",
+    "amount",
+    "categoryName",
+    "currency",
+    "date",
+    "details",
+    "kind",
+    "merchant",
+    "recurrence",
+    "toAccountName",
+] as const;
+
+export type DraftField = (typeof DRAFT_FIELDS)[number];
+
+export const DraftMiss = Schema.Literals(["offTopic", "unsupported", "amount"]);
+
+export type DraftMiss = typeof DraftMiss.Type;
+
 export const ProposedDraft = Schema.Struct({
+    /** Only on a correction: what the sentence set, even to the value it already had. A new entry leaves it out. */
+    changed: Schema.optional(Schema.Array(Schema.Literals(DRAFT_FIELDS))),
     draft: Schema.Union([VoiceEntryDraft, VoiceTransferDraft, Schema.Null]),
+    miss: Schema.optional(DraftMiss),
     quotes: Schema.optional(Schema.Array(VoiceQuote)),
 });
 

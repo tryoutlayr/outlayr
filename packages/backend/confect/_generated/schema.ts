@@ -57,6 +57,7 @@ import transactionSplitsTable from "./tables/transactionSplits";
 import transactionTagsTable from "./tables/transactionTags";
 import transactionsTable from "./tables/transactions";
 import transfersTable from "./tables/transfers";
+import voiceCapturesTable from "./tables/voiceCaptures";
 import voiceStreamCreditsTable from "./tables/voiceStreamCredits";
 import voiceThreadsTable from "./tables/voiceThreads";
 import voiceTurnsTable from "./tables/voiceTurns";
@@ -135,6 +136,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly transactionTags: typeof transactionTagsTable;
   readonly transactions: typeof transactionsTable;
   readonly transfers: typeof transfersTable;
+  readonly voiceCaptures: typeof voiceCapturesTable;
   readonly voiceStreamCredits: typeof voiceStreamCreditsTable;
   readonly voiceThreads: typeof voiceThreadsTable;
   readonly voiceTurns: typeof voiceTurnsTable;
@@ -201,6 +203,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   transactionTags: transactionTagsTable,
   transactions: transactionsTable,
   transfers: transfersTable,
+  voiceCaptures: voiceCapturesTable,
   voiceStreamCredits: voiceStreamCreditsTable,
   voiceThreads: voiceThreadsTable,
   voiceTurns: voiceTurnsTable,

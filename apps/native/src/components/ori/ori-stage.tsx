@@ -1,0 +1,325 @@
+import { createContext, use, useContext, useState } from "react";
+import type { ComponentRef, ReactNode } from "react";
+import { View } from "react-native";
+import Animated, {
+    FadeIn,
+    FadeOut,
+    ReduceMotion,
+    interpolate,
+    useAnimatedStyle,
+    useReducedMotion,
+    useSharedValue,
+    withDelay,
+    withSpring,
+    withTiming,
+} from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
+
+import { Text } from "@/components/text";
+import { OriVoice } from "@/components/voice/ori-voice";
+import type { OriState } from "@/components/voice/ori-voice";
+import { quoteOrigin } from "@/domain/ori-words";
+import type { TextLine } from "@/domain/ori-words";
+import type { VoiceQuote } from "@/lib/cloud-ai";
+import { useLayoutMirror } from "@/lib/lifecycle";
+import { DISSOLVE_MS, EASE_DISSOLVE, SPRING } from "@/theme/motion";
+
+type Node = ComponentRef<typeof View>;
+type TextNode = ComponentRef<typeof Text>;
+export type OriField = VoiceQuote["field"];
+
+/** Ori is drawn once at this size and scaled into each slot, so she travels instead of remounting. */
+const ORI_SIZE = 56;
+/** The words are most of the way there before the value they became shows. */
+const ARRIVE_MS = 240;
+
+interface Spot {
+    height: number;
+    width: number;
+    x: number;
+    y: number;
+}
+
+interface LaidWords {
+    lines: readonly TextLine[];
+    text: string;
+}
+
+/** Where Ori stands, and the measured ends of each word's trip. Plain object: none of it renders. */
+function createStage({
+    placed,
+    scale,
+    x,
+    y,
+}: Record<"scale" | "x" | "y", SharedValue<number>> & { placed: SharedValue<boolean> }) {
+    const fields = new Map<OriField, Node>();
+    let root: Node | null = null;
+    let slot: { node: Node; size: number } | null = null;
+    let wordsNode: TextNode | null = null;
+    let words: LaidWords = { lines: [], text: "" };
+
+    /** Called for every layout around the slot too, since the slot's own `onLayout` misses a move of its parent. */
+    const measure = () => {
+        if (slot === null || root === null) {
+            return;
+        }
+        const { node, size } = slot;
+        node.measureLayout(root, (left, top) => {
+            const next = { scale: size / ORI_SIZE, x: left - (ORI_SIZE - size) / 2, y: top - (ORI_SIZE - size) / 2 };
+            if (!placed.get()) {
+                placed.set(true);
+                x.set(next.x);
+                y.set(next.y);
+                scale.set(next.scale);
+                return;
+            }
+            x.set(withSpring(next.x, SPRING.gentle));
+            y.set(withSpring(next.y, SPRING.gentle));
+            scale.set(withSpring(next.scale, SPRING.gentle));
+        });
+    };
+
+    /** The trip each quoted word can make. Measured in a layout effect, where Fabric answers at once. */
+    const flightsFor = (quotes: readonly VoiceQuote[]) => {
+        const found: Flight[] = [];
+        const base = root;
+        if (base === null) {
+            return found;
+        }
+        wordsNode?.measureLayout(base, (textX, textY) => {
+            for (const { field, text } of quotes) {
+                const origin = quoteOrigin(words.lines, words.text, text);
+                const target = fields.get(field);
+                if (origin !== null && target !== undefined) {
+                    target.measureLayout(base, (left, top, width, height) => {
+                        found.push({
+                            field,
+                            from: { ...origin, x: textX + origin.x, y: textY + origin.y },
+                            text,
+                            to: { height, width, x: left, y: top },
+                        });
+                    });
+                }
+            }
+        });
+        return found;
+    };
+
+    return {
+        flightsFor,
+        holdField: (field: OriField) => (node: Node | null) => {
+            if (node === null) {
+                return undefined;
+            }
+            fields.set(field, node);
+            return () => {
+                if (fields.get(field) === node) {
+                    fields.delete(field);
+                }
+            };
+        },
+        holdRoot: (node: Node | null) => {
+            root = node;
+        },
+        holdSlot: (size: number) => (node: Node | null) => {
+            if (node === null) {
+                return undefined;
+            }
+            slot = { node, size };
+            return () => {
+                if (slot?.node === node) {
+                    slot = null;
+                }
+            };
+        },
+        holdWords: (node: TextNode | null) => {
+            wordsNode = node;
+        },
+        layWords: (lines: readonly TextLine[], text: string) => {
+            words = { lines, text };
+        },
+        measure,
+    };
+}
+
+type Stage = ReturnType<typeof createStage>;
+
+const StageContext = createContext<Stage | null>(null);
+
+interface Flying {
+    /** 0 while spoken words are on their way to their fields, 1 once the fields own them. */
+    arrival: SharedValue<number>;
+    list: readonly Flight[];
+    order: number | null;
+    quotes: OriArrival["quotes"] | null;
+}
+
+const FlyingContext = createContext<Flying | null>(null);
+
+function useStage(): Stage {
+    // The React Compiler passes over a hook whose only call is `use`.
+    const stage = useContext(StageContext);
+    if (stage === null) {
+        throw new Error("Ori's parts render inside OriStage");
+    }
+    return stage;
+}
+
+interface Flight {
+    field: OriField;
+    from: Spot;
+    text: string;
+    to: Spot;
+}
+
+function FlyingWords({ flight, progress }: { flight: Flight; progress: SharedValue<number> }) {
+    const { from, text, to } = flight;
+    const style = useAnimatedStyle(() => {
+        const at = progress.get();
+        return {
+            opacity: interpolate(at, [0, 0.7, 1], [1, 1, 0], "clamp"),
+            transform: [
+                { translateX: interpolate(at, [0, 1], [from.x, to.x]) },
+                { translateY: interpolate(at, [0, 1], [from.y, to.y + (to.height - from.height) / 2]) },
+            ],
+        };
+    });
+    return (
+        <Animated.View style={[{ left: 0, position: "absolute", top: 0 }, style]}>
+            <Text className="text-foreground font-sans-semibold text-title leading-snug" numberOfLines={1}>
+                {text}
+            </Text>
+        </Animated.View>
+    );
+}
+
+export interface OriArrival {
+    order: number;
+    quotes: readonly VoiceQuote[];
+}
+
+export function OriStage({
+    arrival: arriving,
+    children,
+    level,
+    state,
+}: {
+    /** The answer whose spoken words should fly into the card, or null while there is none. */
+    arrival: OriArrival | null;
+    children: ReactNode;
+    level: SharedValue<number>;
+    state: OriState;
+}) {
+    const reducedMotion = useReducedMotion();
+    const arrival = useSharedValue(1);
+    const progress = useSharedValue(0);
+    const placed = useSharedValue(false);
+    const x = useSharedValue(0);
+    const y = useSharedValue(0);
+    const scale = useSharedValue(1);
+    const [stage] = useState(() => createStage({ placed, scale, x, y }));
+    const [holdRoot] = useState(() => stage.holdRoot);
+    const [flying, setFlying] = useState<Flying>({ arrival, list: [], order: null, quotes: null });
+
+    const order = arriving?.order ?? null;
+    useLayoutMirror([order], () => {
+        // An answer shown again after an abandoned correction has already landed.
+        if (arriving === null || reducedMotion || arriving.quotes === flying.quotes) {
+            return undefined;
+        }
+        const { quotes } = arriving;
+        const list = stage.flightsFor(quotes);
+        if (list.length === 0) {
+            return undefined;
+        }
+        arrival.set(0);
+        progress.set(0);
+        setFlying({ arrival, list, order, quotes });
+        progress.set(withSpring(1, SPRING.gentle));
+        arrival.set(withDelay(ARRIVE_MS, withTiming(1, { duration: DISSOLVE_MS, easing: EASE_DISSOLVE })));
+        return undefined;
+    });
+
+    const oriStyle = useAnimatedStyle(() => ({
+        opacity: placed.get() ? 1 : 0,
+        transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: scale.get() }],
+    }));
+
+    return (
+        <StageContext value={stage}>
+            <FlyingContext value={flying}>
+                <View className="flex-1" collapsable={false} onLayout={stage.measure} ref={holdRoot}>
+                    {children}
+                    <Animated.View pointerEvents="none" style={[{ left: 0, position: "absolute", top: 0 }, oriStyle]}>
+                        <OriVoice level={level} size={ORI_SIZE} state={state} />
+                    </Animated.View>
+                    <View
+                        accessibilityElementsHidden
+                        className="absolute inset-0"
+                        importantForAccessibility="no-hide-descendants"
+                        pointerEvents="none"
+                    >
+                        {flying.order === order
+                            ? flying.list.map((flight) => (
+                                  <FlyingWords flight={flight} key={`${order}:${flight.field}`} progress={progress} />
+                              ))
+                            : null}
+                    </View>
+                </View>
+            </FlyingContext>
+        </StageContext>
+    );
+}
+
+export function useOriMeasure() {
+    return useStage().measure;
+}
+
+/** An empty box Ori stands in. The one mounted last holds her. */
+export function OriSlot({ size }: { size: number }) {
+    const stage = useStage();
+    const [hold] = useState(() => stage.holdSlot(size));
+    return <View collapsable={false} onLayout={stage.measure} ref={hold} style={{ height: size, width: size }} />;
+}
+
+/** The request in the header: where the flying words leave from. */
+export function OriWords({ text }: { text: string }) {
+    const stage = useStage();
+    const [hold] = useState(() => stage.holdWords);
+    return (
+        <Text
+            className="text-muted font-sans-medium text-title flex-1 leading-snug"
+            numberOfLines={2}
+            onTextLayout={(event) => stage.layWords(event.nativeEvent.lines, text)}
+            ref={hold}
+        >
+            {text}
+        </Text>
+    );
+}
+
+/** A value on the card that a spoken word can land on. */
+export function OriTarget({ children, field }: { children: ReactNode; field: OriField }) {
+    const stage = useStage();
+    const [hold] = useState(() => stage.holdField(field));
+    const flying = use(FlyingContext);
+    const landing = flying?.list.some((flight) => flight.field === field) === true ? flying.arrival : null;
+    const style = useAnimatedStyle(() => ({ opacity: landing === null ? 1 : landing.get() }));
+    return (
+        <Animated.View style={[{ flexShrink: 1 }, style]}>
+            <View collapsable={false} ref={hold}>
+                {children}
+            </View>
+        </Animated.View>
+    );
+}
+
+/**
+ * Plain fades, so reduced motion keeps them. Skipped, Android can lose the last frame and leave the view invisible.
+ */
+export const QUICK_IN = FadeIn.duration(DISSOLVE_MS).reduceMotion(ReduceMotion.Never);
+export const QUICK_OUT = FadeOut.duration(140).reduceMotion(ReduceMotion.Never);
+/** Enters once the spoken words have landed. */
+export const AFTER_ARRIVAL = FadeIn.delay(ARRIVE_MS + DISSOLVE_MS)
+    .duration(DISSOLVE_MS)
+    .reduceMotion(ReduceMotion.Never);

@@ -438,13 +438,17 @@ export function turnResult(turn: ThreadTurn | undefined) {
         return null;
     }
     if (turn.proposed.draft === null) {
+        if (turn.proposed.miss !== undefined) {
+            return { kind: "missed", miss: turn.proposed.miss, order: turn.order, text: turn.said } as const;
+        }
         return { kind: "failed", reason: "unclear", transcript: turn.said } as const;
     }
     return {
         kind: "review",
+        changed: turn.proposed.changed ?? null,
         draft: turn.proposed.draft,
         order: turn.order,
-        quotes: turn.proposed.quotes ?? [],
+        quotes: turn.proposed.quotes ?? null,
     } as const;
 }
 

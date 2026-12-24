@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import { components } from "../../convex/_generated/api";
 import type { ActionCtx, MutationCtx } from "../../convex/_generated/server";
 import { isPro } from "../revenuecat";
-import { refuse, withinLimit } from "./aiGate";
+import { refuse } from "./aiGate";
 import { perUserBurst } from "./limits";
 
 const CAPTURE_WINDOW_MS = 30 * DAY;
@@ -66,22 +66,28 @@ export const admitCapture = Effect.fn("Captures.admitCapture")(function* admitCa
     return "ok" as const;
 });
 
+type CaptureBurst = "receiptScan" | "voiceEntry";
+
 interface CaptureAllowance<E, R> {
     readonly admit: Effect.Effect<Effect.Success<ReturnType<typeof admitCapture>>, E, R>;
-    readonly burst: "receiptScan" | "voiceEntry";
+    readonly burst: CaptureBurst;
 }
 
-export const withinCaptureAllowance = Effect.fn("Captures.withinAllowance")(function* withinCaptureAllowance<E, R>(
-    ctx: ActionCtx,
+export const takeBurst = Effect.fn("Captures.takeBurst")(function* takeBurst(
+    ctx: ActionCtx | MutationCtx,
     caller: Pick<UserIdentity, "subject" | "tokenIdentifier">,
-    allowance: CaptureAllowance<E, R>
+    burst: CaptureBurst
 ) {
-    const pro = yield* isPro(ctx, caller.subject);
-    const config = yield* perUserBurst(allowance.burst, pro);
-    yield* withinLimit(() =>
-        captureLimiter.limit(ctx, `${allowance.burst}PerUser`, { config, key: caller.tokenIdentifier })
+    const config = yield* perUserBurst(burst, yield* isPro(ctx, caller.subject));
+    return yield* Effect.promise(() =>
+        captureLimiter.limit(ctx, `${burst}PerUser`, { config, key: caller.tokenIdentifier })
     );
-    const admitted = yield* allowance.admit.pipe(
+});
+
+export const settleAdmission = Effect.fn("Captures.settleAdmission")(function* settleAdmission<E, R>(
+    admit: Effect.Effect<"notEntitled" | "ok" | "rateLimited", E, R>
+) {
+    const admitted = yield* admit.pipe(
         Effect.catchDefect((defect) =>
             isRateLimitError(defect) ? Effect.succeed("rateLimited" as const) : Effect.die(defect)
         )
@@ -89,4 +95,16 @@ export const withinCaptureAllowance = Effect.fn("Captures.withinAllowance")(func
     if (admitted !== "ok") {
         return yield* refuse(admitted);
     }
+});
+
+export const withinCaptureAllowance = Effect.fn("Captures.withinAllowance")(function* withinCaptureAllowance<E, R>(
+    ctx: ActionCtx,
+    caller: Pick<UserIdentity, "subject" | "tokenIdentifier">,
+    allowance: CaptureAllowance<E, R>
+) {
+    const burst = yield* takeBurst(ctx, caller, allowance.burst);
+    if (!burst.ok) {
+        return yield* refuse("rateLimited");
+    }
+    yield* settleAdmission(allowance.admit);
 });

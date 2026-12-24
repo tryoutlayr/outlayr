@@ -5,11 +5,13 @@ import GiftIcon from "@hugeicons-pro/core-solid-rounded/GiftIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import type { TransactionIdentity } from "@/domain/transaction-identity";
 import type { TransferEnd } from "@/domain/transfer-log-rows";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { useOnMount, useTimers } from "@/lib/lifecycle";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 import { useIsDark } from "@/theme/use-is-dark";
@@ -22,6 +24,7 @@ import { cn } from "./tw";
 
 const GLASS = isLiquidGlassAvailable();
 const RADIUS = 26;
+const GLASS_SETTLE_MS = 450;
 const TINT_ALPHA = 0.1;
 const WASH_ALPHA = 0.14;
 
@@ -51,9 +54,14 @@ export interface NoticeSlipProps {
 
 function Ground({ hue }: { hue: string | null }) {
     const isDark = useIsDark();
+    const timers = useTimers();
+    const [settled, setSettled] = useState(false);
+    // A notice often arrives as a screen with its own glass goes away, and iOS then draws none for it. Made again
+    // once that screen is gone, it always shows.
+    useOnMount(() => timers.after(GLASS_SETTLE_MS, () => setSettled(true)));
     if (GLASS) {
         return (
-            <GlassContainer style={StyleSheet.absoluteFill}>
+            <GlassContainer key={settled ? "settled" : "arriving"} style={StyleSheet.absoluteFill}>
                 <GlassView
                     colorScheme={isDark ? "dark" : "light"}
                     glassEffectStyle="regular"

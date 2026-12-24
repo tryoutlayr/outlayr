@@ -1,0 +1,680 @@
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import type { RecurringType } from "@outlayr/money/recurrence";
+import * as Effect from "effect/Effect";
+import { useNavigation, useRouter } from "expo-router";
+import { useRef, useState } from "react";
+import { Keyboard, View } from "react-native";
+
+import { AccountPickerSheet } from "@/components/account-picker-sheet";
+import { AmountEntrySheet } from "@/components/amount-entry-sheet";
+import { CategoryPickerSheet } from "@/components/category-picker-sheet";
+import type { CategoryPickerSheetRef } from "@/components/category-picker-sheet";
+import { CustomScheduleSheet } from "@/components/custom-schedule-sheet";
+import { LimitToast } from "@/components/limit-toast";
+import { OriDateSheet } from "@/components/ori/ori-date-sheet";
+import type { OriInputHandle } from "@/components/ori/ori-dock";
+import { OriScreenView } from "@/components/ori/ori-screen-view";
+import { OriTextSheet } from "@/components/ori/ori-text-sheet";
+import type { OriTextTarget } from "@/components/ori/ori-text-sheet";
+import { NewAccountSheet } from "@/components/voice/new-account-sheet";
+import { useDatabase } from "@/contexts/local-data-context";
+import { getAccountById } from "@/data/accounts-core";
+import type { Account } from "@/data/accounts-core";
+import { Meta } from "@/data/app-meta-core";
+import { getCategoryById } from "@/data/categories-core";
+import type { Category } from "@/data/categories-core";
+import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";
+import { useLedgerZone } from "@/data/ledger-zone";
+import { useNow } from "@/data/use-now";
+import { pendingCategoryFor } from "@/domain/category-presets";
+import { minorUnitsFor } from "@/domain/money";
+import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
+import { paywallHref } from "@/domain/paywall-trigger";
+import {
+    localIsoDate,
+    savableEntry,
+    savableTransfer,
+    stillCurrent,
+    suggestAccounts,
+    transferStillCurrent,
+} from "@/domain/voice-entry";
+import type { ResolvedVoiceEntry, ResolvedVoiceTransfer } from "@/domain/voice-entry";
+import { useMerchantMark } from "@/hooks/use-merchant-mark";
+import { useCreateAccount } from "@/hooks/use-pro-gate";
+import { useProEntitled } from "@/hooks/use-pro-locked";
+import { isLimitRefusal, useLimitNotice } from "@/hooks/use-usage-limits";
+import type { VoicePhase } from "@/hooks/use-voice-entry";
+import type { TranslatableKey } from "@/i18n/catalog";
+import { useTranslation } from "@/i18n/context";
+import { useMirror } from "@/lib/lifecycle";
+import { notifyUndoable } from "@/lib/notify";
+import { useHaptics } from "@/lib/use-haptics";
+import { openAppSettings, voidFlowCommand } from "@/state/entry-commands";
+import { entryHref } from "@/state/entry-params";
+import { logged } from "@/state/entry-save";
+import { undoSavedEntry } from "@/state/saved-entry-undo";
+import { useAtomCommand } from "@/state/use-atom-command";
+
+import { saveVoiceEntry, saveVoiceTransfer } from "./ori-save";
+import type { SavedVoice, SavedVoiceKind } from "./ori-save";
+import { useHandoffHaptics } from "./use-handoff-haptics";
+import { useOriExamples } from "./use-ori-examples";
+import { useVoiceAccount } from "./use-voice-account";
+import { useVoiceCorrections } from "./use-voice-corrections";
+import { useVoiceRecorder } from "./use-voice-recorder";
+
+type Filing = NonNullable<ReturnType<typeof savableEntry>>;
+
+const dateAt = (ms: number) => new Date(ms);
+
+interface NewestSave {
+    id: string | null;
+}
+
+/** The store's rating sheet opens over the Log, so only the newest save asks for it, once its Undo is gone. */
+const newestSave: NewestSave = { id: null };
+
+function savedTitleKey(kind: SavedVoiceKind): TranslatableKey {
+    if (kind === "expense") {
+        return "voice.saved.expense";
+    }
+    if (kind === "income") {
+        return "voice.saved.income";
+    }
+    return "voice.saved.transfer";
+}
+
+function selectedTransferAccountId(
+    transfer: ResolvedVoiceTransfer | null,
+    target: "from" | "to" | null
+): string | null {
+    if (target === "from") {
+        return transfer?.fromAccount?.id ?? null;
+    }
+    if (target === "to") {
+        return transfer?.toAccount?.id ?? null;
+    }
+    return null;
+}
+
+function recurringTypeOf(value: number): RecurringType {
+    if (
+        value === RECURRING_TYPE.daily ||
+        value === RECURRING_TYPE.weekly ||
+        value === RECURRING_TYPE.monthly ||
+        value === RECURRING_TYPE.yearly
+    ) {
+        return value;
+    }
+    return RECURRING_TYPE.monthly;
+}
+
+function requestTextOf(phase: VoicePhase, heard: string | null, lastSaid: string | null): string | null {
+    if (phase.kind === "idle" || phase.kind === "starting" || phase.kind === "listening") {
+        return null;
+    }
+    if (phase.kind === "sending" || phase.kind === "thinking" || phase.kind === "missed") {
+        return phase.text;
+    }
+    if (phase.kind === "review") {
+        return heard ?? lastSaid;
+    }
+    return phase.transcript;
+}
+
+// oxlint-disable-next-line complexity -- one screen composes the review, its pickers and the one save path; the sub-hooks own their state.
+export function OriVoiceScreen() {
+    const router = useRouter();
+    const navigation = useNavigation();
+    const db = useDatabase();
+    const zone = useLedgerZone(db);
+    const nowMs = useNow();
+    const t = useTranslation();
+    const haptics = useHaptics();
+    const runFlow = useAtomCommand(voidFlowCommand);
+    const createAccount = useCreateAccount();
+    const entitled = useProEntitled();
+    const { accounts, currency, live, proposal, recording } = useVoiceRecorder(db, false);
+    const { cancel, finish, heard, hush, level, listenAgain, partial, phase, retry, sendText, threadId, turns } =
+        recording;
+
+    const [saving, setSaving] = useState(false);
+    const [inputText, setInputText] = useState("");
+    const inputRef = useRef<OriInputHandle | null>(null);
+    const entryAccountRef = useRef<BottomSheetModal>(null);
+    const newAccountRef = useRef<BottomSheetModal>(null);
+    const transferAccountRef = useRef<BottomSheetModal>(null);
+    const categoryRef = useRef<CategoryPickerSheetRef>(null);
+    const amountRef = useRef<BottomSheetModal>(null);
+    const textRef = useRef<BottomSheetModal>(null);
+    const [amountText, setAmountText] = useState("");
+    const [dateOpen, setDateOpen] = useState(false);
+    const [scheduleOpen, setScheduleOpen] = useState(false);
+    const [textTarget, setTextTarget] = useState<{ field: "merchant" | "details"; target: OriTextTarget } | null>(null);
+    const [transferLeg, setTransferLeg] = useState<"from" | "to" | null>(null);
+
+    const examples = useOriExamples(db, accounts);
+    const { answered, editEntry, editTransfer, resolved, suggestions, waiting } = useVoiceCorrections({
+        phase,
+        proposal,
+        threadId,
+    });
+    const entry = resolved?.kind === "entry" ? resolved : null;
+    const transfer = resolved?.kind === "transfer" ? resolved : null;
+    const card = resolved ?? waiting;
+    const cardEntry = card?.kind === "entry" ? card : null;
+    const merchantMark = useMerchantMark(
+        cardEntry !== null && cardEntry.merchant.trim() !== "" ? cardEntry.merchant : null,
+        cardEntry?.domain ?? null
+    );
+
+    const lastSaid = [...turns].reverse().find((turn) => turn.kind === "said")?.text ?? null;
+    const requestText = requestTextOf(phase, heard, lastSaid);
+
+    const rawTransfer = answered?.draft.kind === "transfer" ? answered.draft : null;
+    const fromName = rawTransfer?.fromAccountName ?? null;
+    const toName = rawTransfer?.toAccountName ?? null;
+
+    const refusal = phase.kind === "failed" && isLimitRefusal(phase.reason) ? phase.reason : null;
+    const limit = useLimitNotice("voiceEntry", refusal);
+
+    useHandoffHaptics(phase.kind);
+    useMirror([textTarget], () => {
+        if (textTarget !== null) {
+            textRef.current?.present();
+        }
+    });
+
+    const close = () => {
+        cancel();
+        router.back();
+    };
+
+    const openForm = (draft: ResolvedVoiceEntry) => {
+        const accountLive =
+            draft.accountId === null ||
+            live.accountIds.has(draft.accountId) ||
+            getAccountById(db, draft.accountId)?.archivedAt === null;
+        router.replace(
+            entryHref({
+                accountId: accountLive ? (draft.accountId ?? undefined) : undefined,
+                accountUnresolved: draft.accountUnresolved || !accountLive,
+                amount: draft.amount,
+                categoryId: draft.categoryId ?? undefined,
+                currency: draft.currency,
+                date: draft.date,
+                details: draft.details ?? undefined,
+                income: draft.income,
+                newCategory:
+                    draft.pendingCategory === null
+                        ? undefined
+                        : { name: draft.pendingCategory.name, parentName: draft.pendingCategory.parentName },
+                note: draft.merchant,
+                recurrence: draft.recurrence ?? undefined,
+            })
+        );
+    };
+
+    const legSeed = (account: { id: string } | null, unresolved: boolean) => {
+        const current = account !== null && live.accountIds.has(account.id);
+        return {
+            id: current ? account.id : undefined,
+            unresolved: unresolved || (account !== null && !current),
+        };
+    };
+
+    const openTransferForm = (draft: ResolvedVoiceTransfer) => {
+        const from = legSeed(draft.fromAccount, draft.fromUnresolved);
+        const to = legSeed(draft.toAccount, draft.toUnresolved);
+        router.replace({
+            params: {
+                amount: String(draft.amount),
+                currency: draft.currency,
+                date: String(draft.date.getTime()),
+                fromAccountId: from.id,
+                fromUnresolved: from.unresolved ? "1" : undefined,
+                note: draft.details ?? undefined,
+                toAccountId: to.id,
+                toUnresolved: to.unresolved ? "1" : undefined,
+            },
+            pathname: "/transactions/transfers/create",
+        });
+    };
+
+    const undo = (saved: SavedVoice) => {
+        if (newestSave.id === saved.id) {
+            newestSave.id = null;
+        }
+        void runFlow(logged("Failed to undo the saved voice entry")(undoSavedEntry(db, saved.id)));
+    };
+
+    const offerUndo = (saved: SavedVoice) =>
+        notifyUndoable({
+            actionLabel: t("common.undo"),
+            duration: UNDO_WINDOW_MS,
+            kind: "cleared",
+            onActionPress: () => undo(saved),
+            onClosed: () => {
+                if (saved.kind !== "transfer" && newestSave.id === saved.id) {
+                    void runFlow(logged("Failed to flag a review ask")(Meta.set(db, "reviewPending", true)));
+                }
+            },
+            title: t(savedTitleKey(saved.kind)),
+        });
+
+    const finishSaving = (saved: SavedVoice) => {
+        haptics("success");
+        newestSave.id = saved.id;
+        void runFlow(logged("Failed to postpone the review ask")(Meta.set(db, "reviewPending", false)));
+        if (navigation.isFocused()) {
+            router.back();
+        }
+        offerUndo(saved);
+    };
+
+    const save = (draft: ResolvedVoiceEntry, filing: Filing) => {
+        if (saving) {
+            return;
+        }
+        setSaving(true);
+        void runFlow(
+            saveVoiceEntry(db, draft, filing).pipe(
+                Effect.map((saved) => {
+                    if (saved === null) {
+                        setSaving(false);
+                        if (navigation.isFocused()) {
+                            openForm(draft);
+                        }
+                        return null;
+                    }
+                    finishSaving(saved);
+                    return null;
+                })
+            )
+        );
+    };
+
+    const saveTransfer = (draft: ResolvedVoiceTransfer, from: { id: string }, to: { id: string }) => {
+        if (saving) {
+            return;
+        }
+        setSaving(true);
+        void runFlow(
+            saveVoiceTransfer(db, draft, from, to).pipe(
+                Effect.map((saved) => {
+                    if (saved === null) {
+                        setSaving(false);
+                        if (navigation.isFocused()) {
+                            openTransferForm(draft);
+                        }
+                        return null;
+                    }
+                    finishSaving(saved);
+                    return null;
+                })
+            )
+        );
+    };
+
+    const pickEntryAccount = (accountId: string) => {
+        if (
+            entry !== null &&
+            entry.accountId === accountId &&
+            entry.spokenAccount === null &&
+            !entry.accountUnresolved
+        ) {
+            return;
+        }
+        editEntry({ accountId });
+    };
+
+    const voiceAccount = useVoiceAccount({
+        accountPickerRef: entryAccountRef,
+        currency,
+        db,
+        entry,
+        live,
+        newAccountRef,
+        onPaywall: (trigger) => router.push(paywallHref(trigger)),
+        onPick: pickEntryAccount,
+        onSave: save,
+        phase,
+    });
+
+    const openAmount = () => {
+        if (resolved === null) {
+            return;
+        }
+        setAmountText(numberToNumpad(resolved.amount, minorUnitsFor(resolved.currency)));
+        amountRef.current?.present();
+    };
+
+    const changeAmountText = (text: string) => {
+        setAmountText(text);
+        const amount = numpadToNumber(text);
+        if (entry !== null) {
+            if (entry.amount !== amount) {
+                editEntry({ amount });
+            }
+        } else if (transfer !== null && transfer.amount !== amount) {
+            editTransfer({ amount });
+        }
+    };
+
+    const openDate = () => {
+        if (resolved === null) {
+            return;
+        }
+        setDateOpen(true);
+    };
+
+    const changeDate = (next: Date) => {
+        if (resolved === null) {
+            return;
+        }
+        if (localIsoDate(next, zone) === localIsoDate(resolved.date, zone)) {
+            return;
+        }
+        if (transfer !== null) {
+            editTransfer({ date: next });
+        } else if (entry !== null) {
+            editEntry({ date: next });
+        }
+    };
+
+    const pickCategory = (category: Category) => {
+        categoryRef.current?.dismiss();
+        if (
+            entry !== null &&
+            entry.categoryId === category.id &&
+            entry.pendingCategory === null &&
+            !entry.categoryUnresolved
+        ) {
+            return;
+        }
+        editEntry({ category: { categoryId: category.id, pendingCategory: null } });
+    };
+
+    const createCategory = (name: string) => {
+        categoryRef.current?.dismiss();
+        editEntry({ category: { categoryId: null, pendingCategory: pendingCategoryFor(name, null) } });
+    };
+
+    const openMerchant = () => {
+        if (entry === null) {
+            return;
+        }
+        setTextTarget({
+            field: "merchant",
+            target: {
+                maxLength: 80,
+                placeholder: t("transaction.sentence.blank.merchant"),
+                title: t("transaction.field.merchant"),
+                value: entry.merchant,
+            },
+        });
+    };
+
+    const openDetails = () => {
+        if (resolved === null) {
+            return;
+        }
+        setTextTarget({
+            field: "details",
+            target: {
+                maxLength: 200,
+                multiline: true,
+                placeholder: t("transaction.field.notesPlaceholder"),
+                title: resolved.kind === "entry" ? t("transaction.field.notes") : t("transfers.field.note"),
+                value: resolved.details ?? "",
+            },
+        });
+    };
+
+    const applyText = (value: string) => {
+        if (textTarget === null) {
+            return;
+        }
+        if (textTarget.field === "merchant" && entry !== null) {
+            const next = value.trim();
+            if (next !== entry.merchant) {
+                editEntry({ merchant: next });
+            }
+            return;
+        }
+        if (textTarget.field === "details" && resolved !== null) {
+            const next = value.trim() === "" ? null : value.trim();
+            if (next !== resolved.details) {
+                if (resolved.kind === "entry") {
+                    editEntry({ details: next });
+                } else {
+                    editTransfer({ details: next });
+                }
+            }
+        }
+    };
+
+    const openTransferAccount = (target: "from" | "to") => {
+        if (transfer === null) {
+            return;
+        }
+        setTransferLeg(target);
+        transferAccountRef.current?.present();
+    };
+
+    const pickTransferAccount = (account: Account | null) => {
+        transferAccountRef.current?.dismiss();
+        if (account === null || transferLeg === null) {
+            return;
+        }
+        const candidate = { currency: account.currency, id: account.id, name: account.name };
+        if (transferLeg === "from") {
+            editTransfer({ fromAccount: candidate });
+        } else {
+            editTransfer({ toAccount: candidate });
+        }
+    };
+
+    const onSave = () => {
+        if (saving) {
+            return;
+        }
+        if (entry !== null) {
+            const filing = stillCurrent(entry, live) ? savableEntry(entry) : null;
+            if (filing !== null) {
+                save(entry, filing);
+                return;
+            }
+            if (entry.spokenAccount !== null && entry.accountId === null) {
+                voiceAccount.openPicker();
+                return;
+            }
+            openForm(entry);
+            return;
+        }
+        if (transfer !== null) {
+            const legs = transferStillCurrent(transfer, live) ? savableTransfer(transfer) : null;
+            if (legs !== null) {
+                saveTransfer(transfer, legs.from, legs.to);
+                return;
+            }
+            openTransferForm(transfer);
+        }
+    };
+
+    const send = () => {
+        const text = inputText.trim();
+        if (text === "") {
+            return;
+        }
+        setInputText("");
+        // The answer is the card, and the keyboard would cover most of it.
+        Keyboard.dismiss();
+        sendText(text);
+    };
+
+    const pickExample = (text: string) => {
+        setInputText("");
+        sendText(text);
+    };
+
+    // The mic never records someone typing, whichever of the two started first.
+    const speak = () => {
+        inputRef.current?.blur();
+        listenAgain();
+    };
+
+    const changeInput = (text: string) => {
+        setInputText(text);
+        hush();
+    };
+
+    const fixText = (text: string) => {
+        setInputText(text);
+        inputRef.current?.focus();
+    };
+
+    const manual = () => {
+        router.replace("/transactions/create");
+    };
+
+    const accountName = (id: string) =>
+        accounts.find((candidate) => candidate.id === id)?.name ?? getAccountById(db, id)?.name ?? null;
+    const categoryName = (id: string) => getCategoryById(db, id)?.name ?? null;
+
+    return (
+        <View className="bg-background flex-1">
+            <OriScreenView
+                accountName={accountName}
+                categoryName={categoryName}
+                closeDisabled={saving}
+                draft={resolved}
+                entitled={entitled}
+                examples={examples}
+                fromName={fromName}
+                inputRef={inputRef}
+                inputText={inputText}
+                level={level}
+                merchantMark={merchantMark}
+                onClose={close}
+                onEditAccount={() => voiceAccount.openPicker()}
+                onEditAmount={openAmount}
+                onEditCategory={() => categoryRef.current?.present()}
+                onEditDate={openDate}
+                onEditDetails={openDetails}
+                onEditFrom={() => openTransferAccount("from")}
+                onEditMerchant={openMerchant}
+                onEditSchedule={() => setScheduleOpen(true)}
+                onEditTo={() => openTransferAccount("to")}
+                onExample={pickExample}
+                onFixText={fixText}
+                onInputChange={changeInput}
+                onInputFocus={hush}
+                onListenAgain={speak}
+                onManual={manual}
+                onRetrySame={retry}
+                onSave={onSave}
+                onSeePro={() => router.push(paywallHref("captures"))}
+                onSend={send}
+                onSettings={() => {
+                    void runFlow(openAppSettings);
+                }}
+                onStartListening={speak}
+                onStop={finish}
+                overlay={<LimitToast feature="voiceEntry" {...limit} />}
+                partial={partial}
+                phase={phase}
+                requestText={requestText}
+                saving={saving}
+                suggestions={suggestions}
+                toName={toName}
+                waitingDraft={waiting}
+                zone={zone}
+            />
+            <AccountPickerSheet
+                allowNone={false}
+                createName={entry?.spokenAccount ?? null}
+                db={db}
+                onCreate={voiceAccount.startNewAccount}
+                onDismiss={voiceAccount.afterPickerDismiss}
+                onSelect={(account) => {
+                    if (account !== null) {
+                        pickEntryAccount(account.id);
+                    }
+                }}
+                ref={entryAccountRef}
+                selectedId={entry?.accountId ?? null}
+                suggestedIds={suggestAccounts(accounts, entry?.spokenAccount ?? null).map((candidate) => candidate.id)}
+            />
+            <NewAccountSheet
+                currency={voiceAccount.sheetCurrency}
+                entryName={entry?.spokenAccount ?? ""}
+                onCreate={voiceAccount.submitNewAccount}
+                ref={newAccountRef}
+                saveEntry={voiceAccount.savesAfterCreate}
+            />
+            <AccountPickerSheet
+                accounts={accounts}
+                allowNone={false}
+                db={db}
+                onCreate={() => {
+                    transferAccountRef.current?.dismiss();
+                    createAccount();
+                }}
+                onSelect={pickTransferAccount}
+                ref={transferAccountRef}
+                selectedId={selectedTransferAccountId(transfer, transferLeg)}
+            />
+            <CategoryPickerSheet
+                db={db}
+                income={entry?.income ?? false}
+                onCreate={createCategory}
+                onSelect={pickCategory}
+                ref={categoryRef}
+                selectedId={entry?.categoryId ?? null}
+            />
+            <AmountEntrySheet
+                code={resolved?.currency ?? "USD"}
+                minorUnits={minorUnitsFor(resolved?.currency ?? "USD")}
+                onChange={changeAmountText}
+                onDone={() => amountRef.current?.dismiss()}
+                ref={amountRef}
+                value={amountText}
+            />
+            <OriDateSheet
+                onChange={changeDate}
+                onClose={() => setDateOpen(false)}
+                open={dateOpen}
+                value={resolved?.date ?? dateAt(nowMs)}
+                zone={zone}
+            />
+            <OriTextSheet
+                onDone={applyText}
+                onDismiss={() => setTextTarget(null)}
+                ref={textRef}
+                target={textTarget?.target ?? null}
+            />
+            <CustomScheduleSheet
+                firstPayment={entry?.date ?? dateAt(nowMs)}
+                onDone={(type, coefficient) => {
+                    setScheduleOpen(false);
+                    if (
+                        entry !== null &&
+                        (entry.recurrence?.type !== type || entry.recurrence.coefficient !== coefficient)
+                    ) {
+                        editEntry({ recurrence: { coefficient, type: recurringTypeOf(type) } });
+                    }
+                }}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setScheduleOpen(false);
+                    }
+                }}
+                open={scheduleOpen}
+                recurringCoefficient={entry?.recurrence?.coefficient ?? 1}
+                recurringType={entry?.recurrence?.type ?? RECURRING_TYPE.monthly}
+            />
+        </View>
+    );
+}

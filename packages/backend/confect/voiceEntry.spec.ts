@@ -38,6 +38,8 @@ export const voiceEntryArgs = {
     ...ledgerArgs,
     /** AAC in an MP4 container, as the client records it. */
     audio: Schema.instanceOf(ArrayBuffer),
+    /** Names the capture a clip without a take spends. */
+    captureId: Schema.optional(Schema.String),
     /** The take whose stream broke: its capture is already counted, so the clip spends that credit. */
     takeId: Schema.optional(Schema.String),
 };
@@ -46,6 +48,8 @@ export const MAX_TRANSCRIPT_LENGTH = 1000;
 
 export const speakTextArgs = {
     ...ledgerArgs,
+    /** Names the capture words without a take spend: typed ones, or a take sent again. */
+    captureId: Schema.optional(Schema.String),
     /** From `openStream`. Lets the final transcript reuse the draft a preview already started. */
     takeId: Schema.optional(Schema.String),
     transcript: Schema.String,
@@ -79,6 +83,8 @@ export const PreviewTextInput = Schema.Struct({
 
 export const openStreamArgs = {
     aiConsent: Schema.optional(Schema.Number),
+    /** Names the capture this counts, so typing over the take or sending it again is not counted twice. */
+    captureId: Schema.optional(Schema.String),
     shareAnalytics: Schema.optional(Schema.Boolean),
     /** Left out for a first take: the thread is opened in the same call. */
     threadId: Schema.optional(Schema.String),
@@ -146,6 +152,8 @@ const BegunTurn = Schema.Struct({
     previous: Schema.NullOr(Schema.Struct({ draft: VoiceDraft, said: Schema.String })),
     order: Schema.Number,
     turnId: Id("voiceTurns"),
+    /** The previous sentence when it lacked only its amount. */
+    unfinished: Schema.optional(Schema.String),
 });
 
 export default GroupSpec.make()
@@ -178,7 +186,7 @@ export default GroupSpec.make()
         FunctionSpec.internalMutation({
             args: () => ({
                 context: Schema.String,
-                mode: Schema.Literals(["preview", "final", "clip"]),
+                mode: Schema.Literals(["preview", "final", "paid"]),
                 said: Schema.String,
                 takeId: Schema.optional(Schema.String),
                 threadId: Schema.String,
@@ -217,7 +225,20 @@ export default GroupSpec.make()
             returns: () => Schema.Null,
         })
     )
-    .addFunction(FunctionSpec.internalMutation({ args: () => ({}), name: "admit", returns: () => CaptureAdmission }))
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ captureId: Schema.optional(Schema.String) }),
+            name: "admit",
+            returns: () => Schema.Union([CaptureAdmission, Schema.Literal("rateLimited")]),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ captureId: Id("voiceCaptures") }),
+            name: "expireCapture",
+            returns: () => Schema.Null,
+        })
+    )
     .addFunction(FunctionSpec.publicAction({ args: () => voiceEntryArgs, name: "speak", returns: () => SpeakResult }))
     .addFunction(
         FunctionSpec.publicAction({ args: () => openStreamArgs, name: "openStream", returns: () => OpenStreamResult })
@@ -230,7 +251,11 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ realtime: Schema.Boolean, threadId: Schema.optional(Schema.String) }),
+            args: () => ({
+                captureId: Schema.optional(Schema.String),
+                realtime: Schema.Boolean,
+                threadId: Schema.optional(Schema.String),
+            }),
             name: "admitStream",
             returns: () =>
                 Schema.Union([

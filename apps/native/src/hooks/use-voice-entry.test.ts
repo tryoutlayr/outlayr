@@ -1,0 +1,294 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from "@testing-library/react";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { migratedDatabase } from "@/db/test-database";
+import type { CapturePool } from "@/hooks/use-capture-pool";
+import type { RealtimeStart, Take } from "@/hooks/use-realtime-transcript";
+import type { SpeakOutcome, ThreadTurn, VoiceThreadTransport } from "@/lib/cloud-ai";
+import { CloudError } from "@/lib/cloud-error";
+
+import { useVoiceEntry } from "./use-voice-entry";
+
+let turns: readonly ThreadTurn[] = [];
+
+const transcript = {
+    attach: vi.fn(),
+    cancel: vi.fn(),
+    finish: vi.fn<() => Promise<Take>>(),
+    level: { value: 0 },
+    open: vi.fn<(onAllowed: () => void) => Promise<RealtimeStart>>(),
+    partial: "",
+};
+
+vi.mock("@/hooks/use-realtime-transcript", () => ({
+    useRealtimeTranscript: () => transcript,
+}));
+
+vi.mock("convex/react", () => ({
+    useQueries: () => ({ turns }),
+}));
+
+vi.mock("@/lib/cloud-ai", () => ({
+    VOICE_TURNS_QUERY: {},
+    voiceThreadTransport: () => {
+        throw new Error("The test passes its own transport");
+    },
+}));
+
+vi.mock("@/state/entry-commands", () => ({
+    fromCommand: (_command: unknown, input: { call: Effect.Effect<SpeakOutcome, CloudError>; signal: AbortSignal }) =>
+        input.call.pipe(Effect.map((value) => Option.some(value))),
+    voidFlowCommand: {},
+}));
+
+vi.mock("@/state/use-atom-command", () => ({
+    useAtomCommand: () => (flow: Effect.Effect<void>) => {
+        void Effect.runPromise(flow);
+        return Promise.resolve();
+    },
+}));
+
+const REQUEST = { accounts: [], categoryTree: [], currency: "USD", language: "en" };
+
+function deferred<T>() {
+    let finish!: (value: T) => void;
+    const promise = new Promise<T>((resolve) => {
+        finish = resolve;
+    });
+    return { promise, resolve: finish };
+}
+
+const OPENED = {
+    ok: true as const,
+    session: { kind: "elevenlabs" as const, model: "scribe", token: "token" },
+    takeId: "take-1",
+    threadId: "thread-1",
+};
+const OK: SpeakOutcome = { ok: true, order: 1, transcript: null };
+const ANSWERED: ThreadTurn = { order: 1, proposed: { draft: null, miss: "amount" }, said: "quince" };
+
+function makeTransport(overrides: Partial<VoiceThreadTransport> = {}): VoiceThreadTransport {
+    return {
+        end: vi.fn(() => Effect.succeed(null)),
+        openStream: vi.fn(() => Effect.succeed(OPENED)),
+        previewText: vi.fn(() => Effect.void),
+        speak: vi.fn(() => Effect.succeed(OK)),
+        speakText: vi.fn(() => Effect.succeed(OK)),
+        start: vi.fn(() => Effect.succeed({ ok: true as const, threadId: "thread-1" })),
+        ...overrides,
+    };
+}
+
+function mount(transport: VoiceThreadTransport, pool?: CapturePool) {
+    return renderHook(() =>
+        useVoiceEntry({
+            context: { currency: "USD" },
+            language: "en",
+            pool,
+            request: REQUEST,
+            transport,
+        })
+    );
+}
+
+beforeEach(() => {
+    turns = [];
+    transcript.attach.mockClear();
+    transcript.cancel.mockClear();
+    transcript.finish.mockReset();
+    transcript.open.mockReset().mockImplementation(async (onAllowed) => {
+        onAllowed();
+        return "started";
+    });
+    transcript.partial = "";
+});
+
+describe("useVoiceEntry", () => {
+    it("cancels an open spoken take when typed text is sent and ignores the old take's late answer", async () => {
+        const oldSpeak = deferred<SpeakOutcome>();
+        const transport = makeTransport({
+            speakText: vi
+                .fn()
+                .mockReturnValueOnce(Effect.promise(() => oldSpeak.promise))
+                .mockReturnValueOnce(Effect.succeed({ ok: true as const, order: 1, transcript: "corrige quince" })),
+        });
+        transcript.finish.mockResolvedValue({ kind: "transcript", text: "gasto de ayer" });
+
+        const { result } = await mount(transport);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+
+        await act(async () => {
+            result.current.finish();
+        });
+        await waitFor(() => expect(transport.speakText).toHaveBeenCalledOnce());
+
+        await act(async () => {
+            result.current.sendText("corrige quince");
+        });
+        await waitFor(() => expect(result.current.phase).toMatchObject({ kind: "thinking", text: "corrige quince" }));
+
+        expect(transcript.cancel).toHaveBeenCalledWith();
+        const [spoken, typed] = vi.mocked(transport.speakText).mock.calls.map(([request]) => request);
+        expect(typed).toMatchObject({ threadId: "thread-1", transcript: "corrige quince" });
+        // Typing over an unanswered take is still one request, so the server must count it once.
+        expect(typed?.captureId).toBe(spoken?.captureId);
+        expect(transport.start).not.toHaveBeenCalled();
+
+        await act(async () => {
+            oldSpeak.resolve({ ok: true, order: 0, transcript: "gasto de ayer" });
+            await oldSpeak.promise;
+        });
+        expect(result.current.phase).toMatchObject({ kind: "thinking", text: "corrige quince" });
+    });
+
+    it("closes the mic when someone starts writing, back to the answer they were correcting", async () => {
+        const { result, rerender } = mount(makeTransport());
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+
+        act(() => result.current.hush());
+        expect(result.current.phase).toStrictEqual({ kind: "idle" });
+        expect(transcript.cancel).toHaveBeenCalledWith();
+
+        await act(async () => {
+            result.current.sendText("quince");
+        });
+        turns = [ANSWERED];
+        rerender();
+        const answer = result.current.phase;
+        expect(answer.kind).toBe("missed");
+
+        await act(async () => {
+            result.current.listenAgain();
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        act(() => result.current.hush());
+        expect(result.current.phase).toBe(answer);
+    });
+
+    it("retries an offline spoken request with the same words and thread, without reopening the mic", async () => {
+        const offline = new CloudError({ cause: new Error("offline"), kind: "action", path: "voice" });
+        const transport = makeTransport({
+            speakText: vi
+                .fn()
+                .mockReturnValueOnce(Effect.fail(offline))
+                .mockReturnValueOnce(
+                    Effect.succeed({ ok: true as const, order: 0, transcript: "quince en Farmatodo" })
+                ),
+        });
+        transcript.finish.mockResolvedValue({ kind: "transcript", text: "quince en Farmatodo" });
+
+        const { result } = await mount(transport);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.finish();
+        });
+        await waitFor(() =>
+            expect(result.current.phase).toMatchObject({
+                kind: "failed",
+                reason: "offline",
+                transcript: "quince en Farmatodo",
+            })
+        );
+
+        await act(async () => {
+            result.current.retry();
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("thinking"));
+
+        const speakText = vi.mocked(transport.speakText);
+        expect(speakText).toHaveBeenCalledTimes(2);
+        const [first, second] = speakText.mock.calls.map(([request]) => request);
+        expect(second).toMatchObject({ threadId: "thread-1", transcript: "quince en Farmatodo" });
+        // The lost call may have spent the take's credit, so the retry pays with the capture's name.
+        expect(first?.takeId).toBe("take-1");
+        expect(second?.takeId).toBeUndefined();
+        expect(second?.captureId).toBe(first?.captureId);
+        expect(transcript.open).toHaveBeenCalledOnce();
+        expect(transport.openStream).toHaveBeenCalledOnce();
+    });
+
+    it("names a new capture once a request is answered, and keeps the name through a retry", async () => {
+        const offline = new CloudError({ cause: new Error("offline"), kind: "action", path: "voice" });
+        const transport = makeTransport({
+            speakText: vi.fn().mockReturnValue(Effect.succeed(OK)).mockReturnValueOnce(Effect.fail(offline)),
+        });
+        const { rerender, result } = mount(transport);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.sendText("quince");
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("failed"));
+        await act(async () => {
+            result.current.retry();
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("thinking"));
+        turns = [ANSWERED];
+        rerender();
+        await waitFor(() => expect(result.current.phase.kind).toBe("missed"));
+        await act(async () => {
+            result.current.sendText("veinte");
+        });
+        await waitFor(() => expect(transport.speakText).toHaveBeenCalledTimes(3));
+
+        const opened = vi.mocked(transport.openStream).mock.calls[0]?.[0].captureId;
+        const [failed, retried, next] = vi.mocked(transport.speakText).mock.calls.map(([request]) => request.captureId);
+        expect([failed, retried]).toStrictEqual([opened, opened]);
+        expect(next).not.toBe(opened);
+    });
+
+    it("retries words whose answer was lost, even when the pool filled up meanwhile", async () => {
+        const db = migratedDatabase();
+        const pool = { db, full: false, openPaywall: vi.fn() };
+        const offline = new CloudError({ cause: new Error("offline"), kind: "action", path: "voice" });
+        const transport = makeTransport({
+            openStream: vi.fn().mockReturnValue(Effect.fail(offline)),
+            speakText: vi.fn().mockReturnValue(Effect.succeed(OK)).mockReturnValueOnce(Effect.fail(offline)),
+        });
+        const { rerender, result } = mount(transport, pool);
+        await waitFor(() => expect(result.current.phase.kind).toBe("failed"));
+        await act(async () => {
+            result.current.sendText("quince");
+        });
+        await waitFor(() => expect(transport.speakText).toHaveBeenCalledOnce());
+        await waitFor(() => expect(result.current.phase.kind).toBe("failed"));
+        pool.full = true;
+        rerender();
+
+        await act(async () => {
+            result.current.retry();
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("thinking"));
+        expect(pool.openPaywall).not.toHaveBeenCalled();
+    });
+
+    it("sends typed words to the paywall once the month's captures are used, unless the mic already paid", async () => {
+        const db = migratedDatabase();
+        const pool = { db, full: false, openPaywall: vi.fn() };
+        const transport = makeTransport();
+        const { rerender, result } = mount(transport, pool);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        pool.full = true;
+        rerender();
+
+        await act(async () => {
+            result.current.sendText("quince");
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("thinking"));
+        expect(pool.openPaywall).not.toHaveBeenCalled();
+        turns = [ANSWERED];
+        rerender();
+        await waitFor(() => expect(result.current.phase.kind).toBe("missed"));
+
+        await act(async () => {
+            result.current.sendText("veinte");
+        });
+        await waitFor(() =>
+            expect(result.current.phase).toStrictEqual({ kind: "failed", reason: "notEntitled", transcript: "veinte" })
+        );
+        expect(pool.openPaywall).toHaveBeenCalledOnce();
+        expect(transport.speakText).toHaveBeenCalledOnce();
+    });
+});
