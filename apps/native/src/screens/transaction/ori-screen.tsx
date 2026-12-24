@@ -58,6 +58,7 @@ import { useTranslation } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
 import { notifyUndoable } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
+import { useCommitLatch } from "@/screens/budgets/components/use-commit-latch";
 import { handOff } from "@/screens/installments/use-screenshot-import";
 import { openAppSettings, voidFlowCommand } from "@/state/entry-commands";
 import { entryHref } from "@/state/entry-params";
@@ -173,6 +174,7 @@ export function OriVoiceScreen() {
         turns,
     } = recording;
 
+    const latch = useCommitLatch();
     const [saving, setSaving] = useState(false);
     const [slip, setSlip] = useState<{ key: number; notice: SavedNotice } | null>(null);
     const [inputText, setInputText] = useState("");
@@ -299,6 +301,19 @@ export function OriVoiceScreen() {
         });
     };
 
+    const holdSave = () => {
+        if (!latch.hold()) {
+            return false;
+        }
+        setSaving(true);
+        return true;
+    };
+
+    const releaseSave = () => {
+        latch.release();
+        setSaving(false);
+    };
+
     const undo = (saved: Saved) => {
         if (newestSave.saved === saved) {
             newestSave.saved = null;
@@ -318,7 +333,7 @@ export function OriVoiceScreen() {
         void runFlow(logged("Failed to postpone the review ask")(Meta.set(db, "reviewPending", false)));
         const onClosed = () => askForRating(saved);
         if (advance()) {
-            setSaving(false);
+            releaseSave();
             setSlip((last) => ({
                 key: (last?.key ?? 0) + 1,
                 notice: { onClosed, onUndo: () => undo(saved), title: saved.title },
@@ -345,10 +360,9 @@ export function OriVoiceScreen() {
     });
 
     const savePlan = (writes: readonly PlanWrite[]) => {
-        if (saving || writes.length === 0) {
+        if (writes.length === 0 || !holdSave()) {
             return;
         }
-        setSaving(true);
         const count = writes.length;
         const deletes = writes.every((write) => write.do === "delete");
         void runFlow(
@@ -364,7 +378,7 @@ export function OriVoiceScreen() {
                 Effect.catchCause((cause) =>
                     Effect.logError("Failed to save a plan", cause).pipe(
                         Effect.map(() => {
-                            setSaving(false);
+                            releaseSave();
                             if (phase.kind === "planned") {
                                 replacePlan(readPlan(phase));
                             }
@@ -378,16 +392,15 @@ export function OriVoiceScreen() {
     };
 
     const save = (draft: ResolvedVoiceEntry, filing: Filing) => {
-        if (saving) {
+        if (!holdSave()) {
             return;
         }
-        setSaving(true);
         const attachment = proof === null ? null : keptScan(proof.image);
         void runFlow(
             saveVoiceEntry(db, draft, filing, proof === null ? null : { attachment, receipt: proof.receipt }).pipe(
                 Effect.map((saved) => {
                     if (saved === null) {
-                        setSaving(false);
+                        releaseSave();
                         if (navigation.isFocused()) {
                             openForm(draft, attachment);
                         }
@@ -401,15 +414,14 @@ export function OriVoiceScreen() {
     };
 
     const saveTransfer = (draft: ResolvedVoiceTransfer, from: { id: string }, to: { id: string }) => {
-        if (saving) {
+        if (!holdSave()) {
             return;
         }
-        setSaving(true);
         void runFlow(
             saveVoiceTransfer(db, draft, from, to).pipe(
                 Effect.map((saved) => {
                     if (saved === null) {
-                        setSaving(false);
+                        releaseSave();
                         if (navigation.isFocused()) {
                             openTransferForm(draft);
                         }
@@ -710,7 +722,12 @@ export function OriVoiceScreen() {
                 onInputFocus={hush}
                 onListenAgain={speak}
                 onManual={manual}
-                onOpenUnsaved={openUnsaved}
+                onOpenUnsaved={() => {
+                    // The save under way would otherwise finish on another one.
+                    if (!saving) {
+                        openUnsaved();
+                    }
+                }}
                 onPlan={openPlan}
                 onRetrySame={retry}
                 onSave={onSave}

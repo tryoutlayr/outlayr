@@ -43,6 +43,10 @@ type SetField = (typeof SET_FIELDS)[number];
 
 type Said<Field extends string> = Partial<Record<Field, string>>;
 
+/** A field said twice, or with nothing in it, was not understood. */
+const isReadable = (pairs: readonly { field: string; value: string }[]) =>
+    new Set(pairs.map(({ field }) => field)).size === pairs.length && pairs.every(({ value }) => value.trim() !== "");
+
 const saidIn = <Field extends string>(pairs: readonly { field: Field; value: string }[]) =>
     // SAFETY: the keys come from `Field` alone, which `fromEntries` widens to string.
     Object.fromEntries(
@@ -79,7 +83,9 @@ function periodOf(value: string | undefined, today: string): QuestionPeriod | nu
     const [, spoken, offset] = CALENDAR_PERIOD.exec(value ?? "") ?? [];
     const unit = Option.getOrNull(unitOf(spoken));
     if (unit !== null) {
-        return normalizePeriod({ ...none, offset: Number(offset), unit }, today);
+        const period = normalizePeriod({ ...none, offset: Number(offset), unit }, today);
+        // Past its limits a question shows the nearest period it can. A change must not reach another one's entries.
+        return period?.kind === "calendar" && period.offset === Number(offset) ? period : null;
     }
     const [, from = "", to = ""] = DAY_RANGE.exec(value ?? "") ?? [];
     return normalizePeriod({ ...none, from, to }, today);
@@ -95,12 +101,18 @@ const everyCategory = ({ categoryTree }: LedgerContext) =>
     categoryTree.flatMap((branch) => [branch.name, ...branch.children]);
 
 function normalizeFind({ find, kind, pick }: StepOutput, context: LedgerContext): EntryFind | null {
+    if (!isReadable(find)) {
+        return null;
+    }
     const said = saidIn(find);
     const accountName = known(said.accountName, context.accounts, true);
     const amount = amountOf(said.amount);
-    const categoryName = pickKnown(said.categoryName ?? null, everyCategory(context));
-    // A category this ledger lacks was a word for the thing bought.
-    const matching = name(said.matching) ?? (categoryName === null ? name(said.categoryName) : null);
+    const filed = pickKnown(said.categoryName ?? null, everyCategory(context));
+    // Alone, a category this ledger lacks was a word for the thing bought. Beside other limits it stays one, so the
+    // phone can say there is none instead of reaching past it.
+    const wordFor = filed === null && said.matching === undefined ? name(said.categoryName) : null;
+    const matching = name(said.matching) ?? wordFor;
+    const categoryName = filed ?? (wordFor === null ? name(said.categoryName) : null);
     const period = periodOf(said.period, context.today);
     // Dropping a limit that cannot be read would reach entries the person never meant.
     if ((said.amount !== undefined && amount === null) || (said.period !== undefined && period === null)) {
@@ -118,7 +130,13 @@ function normalizeSet(set: StepOutput["set"], context: LedgerContext): EntryChan
     const said = saidIn(set);
     const { currency, unresolved } = draftCurrency(said.currency ?? null, context.currency);
     const amount = amountOf(said.amount);
-    if (unresolved || (said.amount !== undefined && amount === null)) {
+    const date = said.date === undefined ? null : clampDate(said.date, context.today, MAX_DAYS_BACK, 1);
+    if (
+        unresolved ||
+        !isReadable(set) ||
+        date !== (said.date ?? null) ||
+        (said.amount !== undefined && amount === null)
+    ) {
         return null;
     }
     const change: EntryChange = {
@@ -127,7 +145,7 @@ function normalizeSet(set: StepOutput["set"], context: LedgerContext): EntryChan
         categoryName: known(said.categoryName, everyCategory(context)),
         // The ledger's own currency still has to be said: the entry may be in another.
         currency: currency ?? (said.currency === undefined ? null : context.currency),
-        date: said.date === undefined ? null : clampDate(said.date, context.today, MAX_DAYS_BACK, 1),
+        date,
         details: trimTo(said.details, MAX_DETAILS_LENGTH),
         merchant: name(said.merchant),
     };

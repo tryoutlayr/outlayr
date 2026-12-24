@@ -1,16 +1,20 @@
 import { savedFeeInput } from "@outlayr/money/card-fee";
 import { ENTRY_RATE_TYPES } from "@outlayr/money/rates";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { cardFeeFor } from "@/data/card-fees-core";
+import { NO_PENDING_DELETES } from "@/data/deletion-plan";
 import { captureEntrySaved } from "@/data/entry-filed-core";
 import { expenseSharesOf, writeShares } from "@/data/expense-shares-core";
+import { readOriPlanLedger } from "@/data/ori-plan-ledger";
 import { backfillRecurring } from "@/data/recurrence-backfill";
 import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import { savedTransfer, transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
+import { stillReads } from "@/domain/ori-plan";
 import type { OriPatch, PlanWrite } from "@/domain/ori-plan";
 import { savableEntry, savableTransfer } from "@/domain/voice-entry";
 import { freshEntries } from "@/lib/fresh-entries";
@@ -168,8 +172,15 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
 export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(db: Database, writes: readonly PlanWrite[]) {
     const { changes, value: after } = yield* recordLedgerChange(
         db,
-        // In order: two new entries may both need the same new category.
-        Effect.all(writes.map((write) => carryOut(db, write)))
+        Effect.gen(function* write() {
+            // Read again where nothing else can write: a fee or a split added since would be lost under the change.
+            const ledger = readOriPlanLedger(db, yield* DateTime.nowAsDate, NO_PENDING_DELETES);
+            if (!stillReads(writes, ledger)) {
+                return yield* new OriPlanStale();
+            }
+            // In order: two new entries may both need the same new category.
+            return yield* Effect.all(writes.map((change) => carryOut(db, change)));
+        })
     );
     yield* logged("Failed to finish saving a plan")(Effect.all(after, { discard: true }));
     yield* Effect.forkDetach(logged("Subscription reminder sync failed")(syncSubscriptionReminders(db)));

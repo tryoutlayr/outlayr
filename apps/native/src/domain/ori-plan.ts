@@ -144,6 +144,10 @@ function itemsFor(find: EntryFind, { calendar, language, ledger, now }: OriPlanI
     }
     const window = period === null ? null : resolveOriWindow(period, now, calendar, language);
     const matching = find.matching === null ? null : foldOriText(find.matching);
+    // Every text contains an empty one.
+    if (matching === "") {
+        return [];
+    }
 
     const ofKind = (item: SavedOriItem) => {
         if (kind === "entry") {
@@ -199,6 +203,29 @@ const dayKey = (date: Date, { calendar }: OriPlanInput) =>
         .startOfDay(date)
         .getTime();
 
+/** Another day at the same hour, which nobody said anything about. */
+function movedTo(day: string, was: Date, { calendar, now }: OriPlanInput): Date {
+    const zoned = zonedCalendar(calendar.zone ?? DEVICE_ZONE);
+    const said = spokenDateToLocal(day, now, calendar.zone);
+    const { date, month, year } = zoned.parts(said.getTime());
+    const { hours, minutes } = zoned.parts(was.getTime());
+    const moved = zoned.at(year, month, date, hours, minutes);
+    // Later today has not come yet, and the ledger would hold it as upcoming.
+    return moved > now && said <= now ? now : moved;
+}
+
+/** The amount in the decimals of the currency it ends up in. Null when that leaves nothing of it. */
+function roundedPatch(patch: OriPatch, item: SavedOriItem): OriPatch | null {
+    if (patch.amount === undefined && patch.currency === undefined) {
+        return patch;
+    }
+    const amount = roundMoney(patch.amount ?? item.amount, minorUnitsFor(patch.currency ?? item.currency));
+    if (amount <= 0) {
+        return null;
+    }
+    return patch.amount === undefined && amount === item.amount ? patch : { ...patch, amount };
+}
+
 /** Leaves out what already is as asked, so "same" can be told from a change. */
 function withoutSame(patch: OriPatch, item: SavedOriItem): OriPatch {
     const now: OriPatch = {
@@ -219,7 +246,7 @@ function withoutSame(patch: OriPatch, item: SavedOriItem): OriPatch {
 }
 
 function patchFor(set: EntryChange, item: SavedOriItem, input: OriPlanInput): OriPatch | PlanProblem {
-    const { calendar, ledger, now } = input;
+    const { ledger } = input;
     const movesMoney = set.amount !== null || set.currency !== null;
     if (item.kind === "transfer") {
         const setsOther = [set.accountName, set.categoryName, set.currency, set.merchant].some(
@@ -246,12 +273,11 @@ function patchFor(set: EntryChange, item: SavedOriItem, input: OriPlanInput): Or
     if (set.categoryName !== null && category === null) {
         return { kind: "unknownCategory", name: set.categoryName };
     }
-    const currency = set.currency ?? item.currency;
-    const date = set.date === null ? null : spokenDateToLocal(set.date, now, calendar.zone);
+    const date = set.date === null ? null : movedTo(set.date, item.date, input);
     const patch = withoutSame(
         {
             accountId: account?.id,
-            amount: set.amount === null ? undefined : roundMoney(set.amount, minorUnitsFor(currency)),
+            amount: set.amount ?? undefined,
             categoryId: category?.id,
             currency: set.currency ?? undefined,
             // The same day keeps its own hour.
@@ -261,7 +287,9 @@ function patchFor(set: EntryChange, item: SavedOriItem, input: OriPlanInput): Or
         },
         item
     );
-    return Object.keys(patch).length === 0 ? { kind: "same" } : patch;
+    const rounded = roundedPatch(patch, item);
+    // As said: another sentence may still change the currency it is rounded in.
+    return rounded !== null && Object.keys(withoutSame(rounded, item)).length === 0 ? { kind: "same" } : patch;
 }
 
 const saidOf = ({ accountName, categoryName, matching }: EntryFind) => matching ?? categoryName ?? accountName ?? "";
@@ -271,8 +299,8 @@ const addedName = (draft: ResolvedVoiceDraft, spoken: readonly (string | null)[]
 
 function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[], nth: number): PlanRow {
     const name = addedName(draft, spoken);
-    // By name, so a row left out stays out when the next sentence takes another one away.
-    const base = { choice: null, key: `add:${foldName(name)}:${nth}`, name };
+    // By what it says, so a row left out stays out when the next sentence takes another one away.
+    const base = { choice: null, key: `add:${foldName(name)}:${draft.amount}:${nth}`, name };
     const problem = (kind: PlanProblem): PlanRow => ({ ...base, problem: kind, write: null });
     if (draft.kind === "entry") {
         if (draft.accountId === null && draft.spokenAccount !== null) {
@@ -300,7 +328,8 @@ function changedRows(step: Exclude<PlanStep, { do: "add" }>, index: number, inpu
     }
     const choice = result.unsure ? `${step.do}:${index}` : null;
     const rows = result.items.map((item): PlanRow => {
-        const base = { choice, key: `${step.do}:${item.id}`, name: nameOf(item, ledger) };
+        // One of several that may be meant never merges with a change that is sure of its entry.
+        const base = { choice, key: `${choice ?? step.do}:${item.id}`, name: nameOf(item, ledger) };
         if (step.do === "delete") {
             return { ...base, problem: null, write: { do: "delete", item } };
         }
@@ -331,7 +360,16 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
             byKey.set(row.key, row);
         }
     }
-    return [...byKey.values()];
+    return [...byKey.values()].map((row): PlanRow => {
+        if (row.write?.do !== "edit") {
+            return row;
+        }
+        const { choice, key, name, write } = row;
+        const patch = roundedPatch(write.patch, write.item);
+        return patch === null
+            ? { choice, key, name, problem: { kind: "incomplete" }, write: null }
+            : { choice, key, name, problem: null, write: { ...write, patch } };
+    });
 }
 
 /** Turns what was asked into rows to check. Nothing here is a guess: what does not fit exactly is a problem to read. */
@@ -346,7 +384,7 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
             const { draft } = step;
             const spoken = draft.kind === "transfer" ? [draft.fromAccountName, draft.toAccountName] : [];
             const resolved = resolveVoiceDraft({ ...context, draft, now, zone: calendar.zone });
-            const name = foldName(addedName(resolved, spoken));
+            const name = `${foldName(addedName(resolved, spoken))}:${resolved.amount}`;
             const nth = sameName.get(name) ?? 0;
             sameName.set(name, nth + 1);
             return [addedRow(resolved, spoken, nth)];
@@ -382,5 +420,34 @@ export function toggled(rows: readonly PlanRow[], choices: PlanChoices, key: str
     return next.set(key, chosen);
 }
 
-export const chosenWrites = ({ choices, rows }: ReadPlan): PlanWrite[] =>
-    rows.flatMap((row) => (row.write !== null && isChosen(row, choices) ? [row.write] : []));
+export function chosenWrites({ choices, rows }: ReadPlan): PlanWrite[] {
+    const writes = rows.flatMap((row) => (row.write !== null && isChosen(row, choices) ? [row.write] : []));
+    const deleted = new Set(writes.flatMap((write) => (write.do === "delete" ? [write.item.id] : [])));
+    return writes.filter((write) => write.do !== "edit" || !deleted.has(write.item.id));
+}
+
+/** Whether everything the plan reads is still as it was when the person read it. */
+export function stillReads(writes: readonly PlanWrite[], { accounts, categoriesById, items, parts }: OriPlanLedger) {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const open = new Set(accounts.flatMap(({ archivedAt, id }) => (archivedAt === null ? [id] : [])));
+    const accountLives = (id: string | null | undefined) => id == null || open.has(id);
+    const categoryLives = (id: string | null | undefined) => id == null || categoriesById.has(id);
+    return writes.every((write) => {
+        if (write.do === "add") {
+            const { draft } = write;
+            return draft.kind === "transfer"
+                ? accountLives(draft.fromAccount?.id) && accountLives(draft.toAccount?.id)
+                : accountLives(draft.accountId) && categoryLives(draft.categoryId);
+        }
+        const { item } = write;
+        if (JSON.stringify(byId.get(item.id)) !== JSON.stringify(item)) {
+            return false;
+        }
+        if (write.do === "delete") {
+            return true;
+        }
+        const { accountId, amount, categoryId, currency } = write.patch;
+        const splitChanges = [amount, categoryId, currency].some((value) => value !== undefined);
+        return accountLives(accountId) && categoryLives(categoryId) && !(splitChanges && parts.has(item.id));
+    });
+}
