@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import { MAX_NAME_LENGTH, pickKnown, trimTo } from "./ledgerPrompt";
 import type { LedgerContext } from "./ledgerPrompt";
 import { MAX_AMOUNT } from "./sanitizeLimits";
-import { ENTRY_KINDS, ENTRY_PICKS, MONEY_KINDS, RecurrenceUnit } from "./voiceDraft";
+import { ENTRY_KINDS, ENTRY_PICKS, MONEY_KINDS, RecurrenceUnit, SETUP_KINDS } from "./voiceDraft";
 import type { VoiceRecurrence } from "./voiceDraft";
 import { normalizePeriod } from "./voiceQuestion";
 import type { QuestionPeriod } from "./voiceQuestion";
@@ -21,7 +21,10 @@ const SET_FIELDS = [
     "details",
     "merchant",
     "recurrence",
+    "screen",
+    "setting",
     "toAccountName",
+    "value",
 ] as const;
 
 /**
@@ -29,8 +32,8 @@ const SET_FIELDS = [
  * holds too many of those.
  */
 export const StepOutput = Schema.Struct({
-    do: Schema.Literals(["add", "edit", "delete"]),
-    kind: Schema.Literals([...ENTRY_KINDS, ...MONEY_KINDS]),
+    do: Schema.Literals(["add", "archive", "delete", "edit"]),
+    kind: Schema.Literals([...ENTRY_KINDS, ...MONEY_KINDS, ...SETUP_KINDS]),
     pick: Schema.Literals(ENTRY_PICKS),
     find: Schema.Array(Schema.Struct({ field: Schema.Literals(FIND_FIELDS), value: Schema.String })),
     set: Schema.Array(Schema.Struct({ field: Schema.Literals(SET_FIELDS), value: Schema.String })),
@@ -42,12 +45,19 @@ type EntryKind = (typeof ENTRY_KINDS)[number];
 
 export type EntryStepOutput = StepOutput & { kind: EntryKind };
 
-export type MoneyStepOutput = StepOutput & { kind: Exclude<StepOutput["kind"], EntryKind> };
+type SetupKind = (typeof SETUP_KINDS)[number];
+
+export type SetupStepOutput = StepOutput & { kind: SetupKind };
+
+export type MoneyStepOutput = StepOutput & { kind: Exclude<StepOutput["kind"], EntryKind | SetupKind> };
 
 export const isEntryStep = (step: StepOutput): step is EntryStepOutput =>
     ENTRY_KINDS.some((kind) => kind === step.kind);
 
-export const isMoneyStep = (step: StepOutput): step is MoneyStepOutput => !isEntryStep(step);
+export const isSetupStep = (step: StepOutput): step is SetupStepOutput =>
+    SETUP_KINDS.some((kind) => kind === step.kind);
+
+export const isMoneyStep = (step: StepOutput): step is MoneyStepOutput => !(isEntryStep(step) || isSetupStep(step));
 
 export type SetField = (typeof SET_FIELDS)[number];
 
