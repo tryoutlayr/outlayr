@@ -11,7 +11,7 @@ import {
     RegionCode,
     withinNameBudget,
 } from "./lib/captureArgs";
-import { ProposedDraft, VoiceDraft } from "./lib/voiceDraft";
+import { PlanStep, ProposedDraft, VoiceDraft } from "./lib/voiceDraft";
 import { VoiceQuestion } from "./lib/voiceQuestion";
 import { CaptureAdmission } from "./receiptScan.spec";
 import type { listTurns } from "./voiceEntry";
@@ -178,6 +178,8 @@ const BegunTurn = Schema.Struct({
     /** The question whose answer is on screen. */
     asked: Schema.optional(VoiceQuestion),
     attempt: Schema.Number,
+    /** The changes shown and not saved yet. */
+    planned: Schema.optional(Schema.Array(PlanStep)),
     reuse: Schema.Boolean,
     previous: Schema.NullOr(Schema.Struct({ draft: VoiceDraft, said: Schema.String })),
     order: Schema.Number,

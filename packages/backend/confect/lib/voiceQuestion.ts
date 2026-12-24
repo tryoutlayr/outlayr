@@ -48,7 +48,10 @@ export const QuestionOutput = Schema.Struct({
 
 export type QuestionOutput = typeof QuestionOutput.Type;
 
-function questionPeriod({ from, offset, to, unit }: QuestionOutput, today: string): QuestionPeriod | null {
+export function normalizePeriod(
+    { from, offset, to, unit }: Pick<QuestionOutput, "from" | "offset" | "to" | "unit">,
+    today: string
+): QuestionPeriod | null {
     const usable = (day: string) => clampDate(day, today, MAX_DAYS_BACK, MAX_DAYS_AHEAD) === day;
     if (usable(from) && usable(to) && from <= to) {
         return { from, kind: "range", to };
@@ -72,7 +75,7 @@ export function normalizeQuestion(output: QuestionOutput, context: LedgerContext
             trimTo(output.accountName, MAX_NAME_LENGTH),
         categoryName,
         matching: matching ?? (categoryName === null ? spokenCategory : null),
-        period: questionPeriod(output, context.today),
+        period: normalizePeriod(output, context.today),
         subject: output.subject,
     };
 }
