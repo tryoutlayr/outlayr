@@ -37,8 +37,10 @@ import { useNow } from "@/data/use-now";
 import { pendingCategoryFor } from "@/domain/category-presets";
 import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
-import { chosenWrites } from "@/domain/ori-plan";
+import { openHref } from "@/domain/ori-open";
+import { chosenWrites, isSettingWrite } from "@/domain/ori-plan";
 import type { PlanWrite } from "@/domain/ori-plan";
+import { needsNotifications } from "@/domain/ori-setup";
 import { paywallHref } from "@/domain/paywall-trigger";
 import {
     localIsoDate,
@@ -56,17 +58,19 @@ import { isLimitRefusal, useLimitNotice } from "@/hooks/use-usage-limits";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
-import { useMirror } from "@/lib/lifecycle";
+import { useMirror, useOnChange } from "@/lib/lifecycle";
+import { showDeniedAlert } from "@/lib/notification-denied";
 import { notifyUndoable } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { useCommitLatch } from "@/screens/budgets/components/use-commit-latch";
 import { handOff } from "@/screens/installments/use-screenshot-import";
-import { openAppSettings, voidFlowCommand } from "@/state/entry-commands";
+import { fromCommand, openAppSettings, voidFlowCommand } from "@/state/entry-commands";
 import { entryHref } from "@/state/entry-params";
 import { logged } from "@/state/entry-save";
 import { OriGoalUnvalued } from "@/state/ori-money";
 import { saveOriPlan, undoOriPlan } from "@/state/ori-plan";
 import { undoSavedEntry } from "@/state/saved-entry-undo";
+import { allowNotificationsCommand } from "@/state/settings-flow-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 import { keptScan } from "./kept-scan";
@@ -180,6 +184,8 @@ export function OriVoiceScreen() {
     const [slip, setSlip] = useState<{ key: number; notice: SavedNotice } | null>(null);
     const [inputText, setInputText] = useState("");
     const inputRef = useRef<OriInputHandle | null>(null);
+    /** The last request that opened a part of the app. */
+    const openedRef = useRef<string | null>(null);
     const entryAccountRef = useRef<BottomSheetModal>(null);
     const newAccountRef = useRef<BottomSheetModal>(null);
     const transferAccountRef = useRef<BottomSheetModal>(null);
@@ -369,16 +375,24 @@ export function OriVoiceScreen() {
         }
         const count = writes.length;
         const deletes = writes.every((write) => write.do === "delete");
+        const asksSystem = writes.some((write) => isSettingWrite(write) && needsNotifications(write));
+        const allowed = asksSystem
+            ? fromCommand(allowNotificationsCommand, { onDenied: showDeniedAlert })
+            : Effect.succeed(true);
+        const saved = saveOriPlan(db, writes, locked).pipe(
+            Effect.map((done) => {
+                finishSaving({
+                    asksRating: writes.some(addsEntry),
+                    title: t(deletes ? "voice.plan.deleted" : "voice.plan.saved", { count }),
+                    undo: undoOriPlan(db, done),
+                });
+                return null;
+            })
+        );
         void runFlow(
-            saveOriPlan(db, writes, locked).pipe(
-                Effect.map((changes) => {
-                    finishSaving({
-                        asksRating: writes.some(addsEntry),
-                        title: t(deletes ? "voice.plan.deleted" : "voice.plan.saved", { count }),
-                        undo: undoOriPlan(db, changes),
-                    });
-                    return null;
-                }),
+            allowed.pipe(
+                // Nothing is saved without it: the row said they would get the reminders.
+                Effect.flatMap((granted) => (granted ? saved : Effect.sync(releaseSave))),
                 Effect.catchCause((cause) =>
                     Effect.logError("Failed to save a plan", cause).pipe(
                         Effect.map(() => {
@@ -695,6 +709,20 @@ export function OriVoiceScreen() {
 
     const waits = unsaved.next !== null;
 
+    // Leaving this screen discards a card that is not saved yet, so it stays underneath.
+    const leaveFor = (href: Href) => (waits ? router.push(href) : router.dismissTo(href));
+
+    const askedFor = phase.kind === "missed" && phase.open !== null ? openHref(phase.open, accounts) : null;
+    useOnChange([phase], () => {
+        const request = phase.kind === "missed" ? `${threadId}:${phase.order}` : null;
+        // Coming back to it, or tapping the mic and thinking better of it, shows the same request again.
+        if (askedFor !== null && openedRef.current !== request && navigation.isFocused()) {
+            openedRef.current = request;
+            leaveFor(askedFor);
+        }
+        return undefined;
+    });
+
     const manual = () => {
         if (waits) {
             router.push("/transactions/create");
@@ -713,12 +741,7 @@ export function OriVoiceScreen() {
                 accountName={accountName}
                 answer={
                     phase.kind === "answered" ? (
-                        <OriAnswer
-                            nowMs={nowMs}
-                            // Leaving this screen discards a card that is not saved yet, so it stays underneath.
-                            onOpen={(href) => (waits ? router.push(href) : router.dismissTo(href))}
-                            question={phase.question}
-                        />
+                        <OriAnswer nowMs={nowMs} onOpen={leaveFor} question={phase.question} />
                     ) : null
                 }
                 categoryName={categoryName}
@@ -753,6 +776,7 @@ export function OriVoiceScreen() {
                 onInputFocus={hush}
                 onListenAgain={speak}
                 onManual={manual}
+                onOpenAgain={askedFor === null ? null : () => leaveFor(askedFor)}
                 onOpenUnsaved={() => {
                     // The save under way would otherwise finish on another one.
                     if (!saving) {

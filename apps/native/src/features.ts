@@ -338,9 +338,11 @@ export const features = {
             "set a budget with Ori",
             "tell Ori who owes me",
             "pay an installment with Ori",
+            "create an account with Ori",
+            "change a setting with Ori",
             "list of changes",
         ],
-        steps: [{ see: "5 changes to save" }, { press: 'label="Almuerzo" role="checkbox"' }, { see: "Save 4 changes" }],
+        steps: [{ see: "7 changes to save" }, { press: 'label="Almuerzo" role="checkbox"' }, { see: "Save 6 changes" }],
     },
     "ori-offtopic": {
         link: "/dev/sheets?sheet=ori-offtopic",
@@ -350,12 +352,12 @@ export const features = {
     },
     "ori-unsupported": {
         link: "/dev/sheets?sheet=ori-unsupported",
-        proves: "A request this version cannot do says what Ori handles for now and keeps example requests in reach.",
+        proves: "A request this version cannot do says what Ori handles and keeps example requests in reach.",
         says: ["Ori unsupported request", "can't do that yet", "what Ori can log"],
         steps: [
             { see: "I can't do that yet." },
             {
-                see: "For now I handle expenses, income, transfers, budgets, goals, debts and payments, and answer questions about your money.",
+                see: "I log and change your money, budgets, goals, debts, accounts and settings, answer questions about them, and open any part of the app.",
             },
         ],
     },

@@ -101,6 +101,20 @@ export const setReminderTimeCommand = createCommand({
     label: "settings:set-reminder-time",
 });
 
+/** False when the system will not show them, once the person has been told or has said no. */
+export const allowNotificationsCommand = createRuntimeCommand(appRuntime, {
+    execute: Effect.fn("Settings.allowNotifications")(function* allowNotifications(input: { onDenied: () => void }) {
+        const reminders = yield* Reminders;
+        const existing = yield* reminders.permission();
+        if (enableReminderStep(existing) === "open-settings") {
+            input.onDenied();
+            return false;
+        }
+        return existing === "granted" || (yield* reminders.request()) === "granted";
+    }),
+    label: "settings:allow-notifications",
+});
+
 export const setRemindersCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Settings.setReminders")(function* setReminders(input: {
         db: Database;

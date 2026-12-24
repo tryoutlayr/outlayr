@@ -331,7 +331,7 @@ describe("a plan carried out", () => {
             edit({ matching: "lunch" }, { amount: 15 })
         );
         const before = live(db);
-        const changes = await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
+        const { changes } = await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
         expect(live(db)).toStrictEqual([
             { amount: 5, note: "Coffee" },
             { amount: 15, note: "Lunch" },

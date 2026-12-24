@@ -2,7 +2,7 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation } from "convex/react";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
-import { Alert, Platform } from "react-native";
+import { Platform } from "react-native";
 
 import { ChoiceRow, SettingsSection, ToggleRow } from "@/components/list/list-row";
 import { ReminderTimeRow } from "@/components/settings/reminder-time-row";
@@ -24,12 +24,11 @@ import { useBankEntry } from "@/hooks/use-bank-overview";
 import { useRegionCode } from "@/hooks/use-region-code";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { translateNow } from "@/i18n/runtime";
 import { budgetAlertsOn } from "@/lib/budget-push";
 import { useCloudAccount } from "@/lib/convex";
+import { showDeniedAlert } from "@/lib/notification-denied";
 import { notifyFailure } from "@/lib/notify";
 import { useProductNews } from "@/lib/product-news";
-import { openNotificationSettings } from "@/lib/reminders";
 import { reviewAlertsOn } from "@/lib/review-push";
 import { SILENT } from "@/state/atom-command";
 import { setNumberSettingCommand } from "@/state/settings-commands";
@@ -62,19 +61,6 @@ const OPTIONS = [
 
 function reportReminderFailure(cause: Cause.Cause<unknown>): void {
     console.error("Reminder update failed", Cause.squash(cause));
-}
-
-function showDeniedAlert(): void {
-    Alert.alert(translateNow("settings.notifications.deniedTitle"), translateNow("settings.notifications.deniedBody"), [
-        {
-            style: "cancel",
-            text: translateNow("settings.notifications.notNow"),
-        },
-        {
-            onPress: openNotificationSettings,
-            text: translateNow("settings.notifications.openSettings"),
-        },
-    ]);
 }
 
 export function Notifications() {

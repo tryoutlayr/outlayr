@@ -36,6 +36,7 @@ import { VOICE_TURNS_QUERY, voiceThreadTransport } from "@/lib/cloud-ai";
 import type {
     DraftField,
     DraftMiss,
+    OpenScreen,
     PlanStep,
     ReceiptDraft,
     SpeakRefusal,
@@ -109,6 +110,8 @@ export type VoicePhase<Context = unknown> =
           handoff: "installments" | null;
           kind: "missed";
           miss: DraftMiss;
+          /** The part of the app that was asked for. */
+          open: OpenScreen | null;
           order: number;
           text: string;
       }
