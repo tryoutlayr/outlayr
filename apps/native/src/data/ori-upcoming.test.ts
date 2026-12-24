@@ -191,6 +191,22 @@ describe("buildUpcomingAnswer", () => {
         expect(answer.totals).toStrictEqual([{ amount: 40, currency: "USD" }]);
     });
 
+    it("says when one payment is next, however far off, when no period is asked about", () => {
+        const yearly = transaction({
+            amount: 90,
+            amountUsd: 90,
+            date: at(2026, 12, 24),
+            id: "domain",
+            note: "Domain",
+            recurringType: RECURRING_TYPE.yearly,
+        });
+        const dates = (matching: string) =>
+            ask({ matching, period: null }, [gym, rent, yearly]).rows.map(({ date }) => date);
+
+        expect(dates("domain")).toStrictEqual([at(2026, 12, 24)]);
+        expect(dates("gym")).toStrictEqual([at(2026, 8, 5)]);
+    });
+
     it("leaves a late installment out of a month that has not started", () => {
         const late = { ...cuotaDue("late", at(2026, 7, 30), "purchase"), overdue: true } as DuePayment;
 

@@ -18,6 +18,8 @@ import type { TransactionWithCategory } from "./transactions";
 import { transactionsWithoutDues } from "./upcoming-merge";
 
 const DAYS_AHEAD = 30;
+/** Far enough for whatever comes once a year. */
+const NEXT_DAYS_AHEAD = 366;
 const ROWS_SHOWN = 5;
 
 export interface OriMoney {
@@ -33,6 +35,8 @@ export interface OriUpcomingRow extends OriMoney {
 
 export interface OriUpcomingAnswer {
     count: number;
+    /** One payment is asked about and no period, so each schedule shows only its next charge. */
+    next: boolean;
     /** Null when no period was asked for, which reads as the next 30 days. */
     periodLabel: string | null;
     rows: readonly OriUpcomingRow[];
@@ -63,17 +67,17 @@ export function buildUpcomingAnswer(input: OriUpcomingInput): OriUpcomingAnswer 
     const { displayCurrency: currency, rates } = input.valuation;
     const zone = calendar.zone ?? DEVICE_ZONE;
     const today = zonedCalendar(zone).startOfDay(now);
-    const window = question.period === null ? null : resolveOriWindow(question.period, now, calendar, language);
-    const later = window !== null && window.start > today;
-    const from = later ? window.start : today;
-    const to = window?.end ?? upcomingBoundary(today, DAYS_AHEAD, zone);
     const { accountIds, categoryIds, matching, scopeName, unknown } = resolveFilters(
         question,
         "spent",
         categoriesById,
         accounts
     );
-
+    const next = question.period === null && scopeName !== null;
+    const window = question.period === null ? null : resolveOriWindow(question.period, now, calendar, language);
+    const later = window !== null && window.start > today;
+    const from = later ? window.start : today;
+    const to = window?.end ?? upcomingBoundary(today, next ? NEXT_DAYS_AHEAD : DAYS_AHEAD, zone);
     const onAccount = (id: string | null | undefined) => accountIds === null || (id != null && accountIds.has(id));
     const inCategory = (id: string | null) => categoryIds === null || (id !== null && categoryIds.has(id));
     const inWords = (text: string) => matching === null || matchesText([text], matching);
@@ -95,6 +99,7 @@ export function buildUpcomingAnswer(input: OriUpcomingInput): OriUpcomingAnswer 
             date: row.date,
             key: `${row.id}:${row.date.getTime()}`,
             name: row.note.trim() || (row.categoryName ?? ""),
+            schedule: row.id,
             owed: rowsByPart([row, ...(row.fees ?? [])], parts, ({ id }) => id)
                 .filter(({ categoryId }) => inCategory(categoryId))
                 .map((part): CurrencyEntry => ({ ...part, date: row.date })),
@@ -103,20 +108,29 @@ export function buildUpcomingAnswer(input: OriUpcomingInput): OriUpcomingAnswer 
         // An installment that is already late belongs to now, not to a window that opens later.
         .filter((due) => !later || due.dueOn >= from)
         .filter((due) => categoryIds === null && onAccount(due.accountId) && inWords(due.name))
-        .map((due) => ({ date: due.dueOn, key: due.id, name: due.name, owed: [due] }));
+        .map((due) => ({
+            date: due.dueOn,
+            key: due.id,
+            name: due.name,
+            owed: [due],
+            schedule: due.kind === "cuota" ? due.planId : due.id,
+        }));
 
-    const entries =
+    const listed =
         unknown !== null || to <= from
             ? []
             : [...charges, ...payments]
                   .filter(({ owed }) => owed.length > 0)
                   .sort((a, b) => a.date.getTime() - b.date.getTime() || a.key.localeCompare(b.key));
+    const seen = new Set<string>();
+    const entries = next ? listed.filter(({ schedule }) => !seen.has(schedule) && seen.add(schedule)) : listed;
     return {
         count: entries.length,
+        next,
         periodLabel: window?.label ?? null,
-        rows: entries.slice(0, ROWS_SHOWN).flatMap(({ owed, ...row }) => {
+        rows: entries.slice(0, ROWS_SHOWN).flatMap(({ date, key, name, owed }) => {
             const [money] = moneyOf(owed);
-            return money === undefined ? [] : [{ ...row, ...money }];
+            return money === undefined ? [] : [{ date, key, name, ...money }];
         }),
         scopeName,
         // Together, never one by one: each conversion rounds, and the sum would drift from the screen's.
