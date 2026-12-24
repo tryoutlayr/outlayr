@@ -4,6 +4,7 @@ import { useMirror } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 
 const HANDOFF_HAPTIC: Partial<Record<VoicePhase["kind"], HapticEvent>> = {
+    answered: "light",
     failed: "error",
     listening: "light",
     review: "light",

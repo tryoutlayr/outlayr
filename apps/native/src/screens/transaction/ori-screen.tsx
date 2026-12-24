@@ -12,6 +12,7 @@ import { CategoryPickerSheet } from "@/components/category-picker-sheet";
 import type { CategoryPickerSheetRef } from "@/components/category-picker-sheet";
 import { CustomScheduleSheet } from "@/components/custom-schedule-sheet";
 import { LimitToast } from "@/components/limit-toast";
+import { OriAnswer } from "@/components/ori/ori-answer";
 import { OriDateSheet } from "@/components/ori/ori-date-sheet";
 import type { OriInputHandle } from "@/components/ori/ori-dock";
 import { OriScreenView } from "@/components/ori/ori-screen-view";
@@ -114,7 +115,7 @@ function requestTextOf(phase: VoicePhase, heard: string | null, lastSaid: string
     if (phase.kind === "idle" || phase.kind === "starting" || phase.kind === "listening") {
         return null;
     }
-    if (phase.kind === "sending" || phase.kind === "thinking" || phase.kind === "missed") {
+    if (phase.kind === "sending" || phase.kind === "thinking" || phase.kind === "answered" || phase.kind === "missed") {
         return phase.text;
     }
     if (phase.kind === "review") {
@@ -136,8 +137,21 @@ export function OriVoiceScreen() {
     const createAccount = useCreateAccount();
     const entitled = useProEntitled();
     const { accounts, currency, live, proposal, recording } = useVoiceRecorder(db, false);
-    const { cancel, finish, heard, hush, level, listenAgain, partial, phase, retry, sendText, threadId, turns } =
-        recording;
+    const {
+        cancel,
+        finish,
+        heard,
+        hush,
+        level,
+        listenAgain,
+        partial,
+        phase,
+        resume,
+        retry,
+        sendText,
+        threadId,
+        turns,
+    } = recording;
 
     const [saving, setSaving] = useState(false);
     const [inputText, setInputText] = useState("");
@@ -155,7 +169,7 @@ export function OriVoiceScreen() {
     const [transferLeg, setTransferLeg] = useState<"from" | "to" | null>(null);
 
     const examples = useOriExamples(db, accounts);
-    const { answered, editEntry, editTransfer, resolved, suggestions, waiting } = useVoiceCorrections({
+    const { answered, editEntry, editTransfer, resolved, suggestions, unsaved, waiting } = useVoiceCorrections({
         phase,
         proposal,
         threadId,
@@ -547,6 +561,11 @@ export function OriVoiceScreen() {
         <View className="bg-background flex-1">
             <OriScreenView
                 accountName={accountName}
+                answer={
+                    phase.kind === "answered" ? (
+                        <OriAnswer nowMs={nowMs} onOpen={(href) => router.dismissTo(href)} question={phase.question} />
+                    ) : null
+                }
                 categoryName={categoryName}
                 closeDisabled={saving}
                 draft={resolved}
@@ -573,6 +592,7 @@ export function OriVoiceScreen() {
                 onInputFocus={hush}
                 onListenAgain={speak}
                 onManual={manual}
+                onResume={resume}
                 onRetrySame={retry}
                 onSave={onSave}
                 onSeePro={() => router.push(paywallHref("captures"))}
@@ -589,6 +609,7 @@ export function OriVoiceScreen() {
                 saving={saving}
                 suggestions={suggestions}
                 toName={toName}
+                unsavedDraft={unsaved}
                 waitingDraft={waiting}
                 zone={zone}
             />

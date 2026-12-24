@@ -17,7 +17,7 @@ import { autologMonthKey } from "@/domain/autolog-cap";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
-import { OriFixture, OriFlowFixture } from "@/screens/dev/ori-fixture";
+import { OriAnswerFixture, OriFixture, OriFlowFixture } from "@/screens/dev/ori-fixture";
 import type { OriFixtureState } from "@/screens/dev/ori-fixture";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
@@ -50,6 +50,7 @@ const SHEETS = [
     "ori-flow",
     "ori-review",
     "ori-amount",
+    "ori-answer",
     "ori-offtopic",
     "ori-unsupported",
     "ori-offline",
@@ -73,7 +74,7 @@ const ORI_STATES: Partial<Record<(typeof SHEETS)[number], OriFixtureState>> = {
 };
 
 export function DevSheets() {
-    const { sheet, state } = useLocalSearchParams<{ sheet?: string; state?: string }>();
+    const { matching, sheet, state } = useLocalSearchParams<{ matching?: string; sheet?: string; state?: string }>();
     const router = useRouter();
     const closing = useRef(false);
     if (!__DEV__ || !isSheet(sheet)) {
@@ -142,6 +143,7 @@ export function DevSheets() {
             ) : null}
             {sheet === "voice-account" ? <VoiceAccountFixture onDone={close} spoken={state ?? "Zelle"} /> : null}
             {oriState === undefined ? null : <OriFixture state={oriState} />}
+            {sheet === "ori-answer" ? <OriAnswerFixture matching={matching} subject={state} /> : null}
             {sheet === "ori-flow" ? <OriFlowFixture /> : null}
             {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}
             {sheet === "research-entry" ? <ResearchFixture kind="entry" /> : null}

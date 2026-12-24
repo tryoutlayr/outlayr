@@ -86,10 +86,12 @@ export function useVoiceCorrections({
             : null;
 
     // The card stays up while the next sentence corrects it, so there is something to look at while speaking.
-    const waiting =
-        CORRECTING.has(phase.kind) && current.base !== null && current.threadId === threadId
+    const kept =
+        current.base !== null && current.threadId === threadId
             ? applyVoiceCorrections(current.base, current.corrections)
             : null;
+    const waiting = CORRECTING.has(phase.kind) ? kept : null;
+    const unsaved = phase.kind === "answered" || phase.kind === "missed" ? kept : null;
 
     const editEntry = (patch: VoiceEntryCorrections) => {
         setHeld((latest) => ({
@@ -113,5 +115,5 @@ export function useVoiceCorrections({
         from: suggested.from && corrections.transfer?.fromAccount === undefined,
         to: suggested.to && corrections.transfer?.toAccount === undefined,
     };
-    return { answered, editEntry, editTransfer, resolved, suggestions, waiting };
+    return { answered, editEntry, editTransfer, resolved, suggestions, unsaved, waiting };
 }

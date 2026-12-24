@@ -238,7 +238,8 @@ function OnboardingRecorder({ onEntry }: OnboardingVoiceProps) {
         cancel();
         router.back();
     };
-    useWhen(phase.kind === "failed" || phase.kind === "missed" || proposal !== null, () => {
+    const wordless = phase.kind === "answered" || phase.kind === "failed" || phase.kind === "missed";
+    useWhen(wordless || proposal !== null, () => {
         if (!navigation.isFocused()) {
             return;
         }
