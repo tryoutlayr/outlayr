@@ -355,6 +355,18 @@ const moneyIn = (write: PlanWrite | null) => (write === null || isEntryWrite(wri
 
 const isMoneyStep = (step: PlanStep): step is MoneyStep => !("find" in step || "draft" in step);
 
+/** The accounts whose balance a change to a saved entry can move. */
+function movedAccounts(writes: readonly (PlanWrite | null)[]): Set<string> {
+    const ids = writes.flatMap((write) => {
+        if (write?.do !== "delete" && write?.do !== "edit") {
+            return [];
+        }
+        const { item } = write;
+        return item.kind === "entry" ? [item.accountId] : [item.fromAccountId, item.toAccountId];
+    });
+    return new Set(ids.filter((id) => id !== null));
+}
+
 /** One row per entry: what is deleted is not edited too, and two edits to the same entry are one. */
 function merged(rows: readonly PlanRow[]): PlanRow[] {
     const deleted = new Set(
@@ -414,7 +426,7 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
         })
     );
     const money = rows.map(({ choice, key, write }) => ({ choice, key, write: moneyIn(write) }));
-    const problems = new Map<string, PlanProblem>(clashes(money));
+    const problems = new Map<string, PlanProblem>(clashes(money, movedAccounts(rows.map(({ write }) => write))));
     for (const key of locked ? pastFreePlan(money, ledger) : []) {
         problems.set(key, { kind: "needsPro" });
     }
@@ -472,6 +484,21 @@ export function toggled(rows: readonly PlanRow[], choices: PlanChoices, key: str
     return next.set(key, chosen);
 }
 
+/** The taps that still stand once another sentence changed the rows: a row that is sure of what it pays wins. */
+export function standingChoices(rows: readonly PlanRow[], choices: PlanChoices): PlanChoices {
+    const paid = new Set(
+        rows.flatMap((row) => (row.choice === null && isChosen(row, choices) ? [broughtDown(moneyIn(row.write))] : []))
+    );
+    const next = new Map(choices);
+    for (const row of rows) {
+        const target = row.choice === null ? null : broughtDown(moneyIn(row.write));
+        if (target !== null && paid.has(target)) {
+            next.set(row.key, false);
+        }
+    }
+    return next;
+}
+
 export function chosenWrites({ choices, rows }: ReadPlan): PlanWrite[] {
     const writes = rows.flatMap((row) => (row.write !== null && isChosen(row, choices) ? [row.write] : []));
     const deleted = new Set(writes.flatMap((write) => (write.do === "delete" ? [write.item.id] : [])));
@@ -480,8 +507,11 @@ export function chosenWrites({ choices, rows }: ReadPlan): PlanWrite[] {
 
 /** Whether everything the plan reads is still as it was when the person read it. */
 export function stillReads(writes: readonly PlanWrite[], ledger: OriPlanLedger, locked: boolean) {
-    const money = writes.map((write, index) => ({ key: String(index), write: moneyIn(write) }));
+    const money = writes.map((write, index) => ({ choice: null, key: String(index), write: moneyIn(write) }));
     if (locked && pastFreePlan(money, ledger).size > 0) {
+        return false;
+    }
+    if (clashes(money, movedAccounts(writes)).size > 0) {
         return false;
     }
     const { accounts, categoriesById, items, parts } = ledger;

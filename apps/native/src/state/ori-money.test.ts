@@ -15,7 +15,7 @@ import { loadValuationIn } from "@/data/valuation-source";
 import type { Database } from "@/db/client";
 import { transactionalDatabase } from "@/db/test-database";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
-import { chosenWrites, resolveOriPlan, toggled } from "@/domain/ori-plan";
+import { chosenWrites, resolveOriPlan, standingChoices, toggled } from "@/domain/ori-plan";
 import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
 import type { BudgetStep, DebtStep, GoalStep, PaydayStep, PaymentStep, PlanStep } from "@/lib/cloud-ai";
 
@@ -154,11 +154,11 @@ describe("budgets and goals Ori sets", () => {
         ]);
         expect(problems(plan([budget({ categoryName: "Food" })]))).toStrictEqual(["same"]);
 
-        const changes = await save(
+        const done = await save(
             plan([budget({ amount: null, categoryName: "Food" }), budget({ amount: 90, categoryName: "Transport" })])
         );
         expect(budgetsIn(db)).toStrictEqual([{ amount: 90, categoryId: transport, type: RECURRING_TYPE.monthly }]);
-        await run(undoOriPlan(db, changes));
+        await run(undoOriPlan(db, done));
         expect(budgetsIn(db)).toStrictEqual(before);
         // The deleted row stays deleted, or a device that already heard about it would delete the budget again.
         expect(
@@ -169,9 +169,9 @@ describe("budgets and goals Ori sets", () => {
     it("keeps a limit set after the delete instead of adding a second one on undo", async () => {
         const { db, food, plan, save } = await setUp();
         await save(plan([budget({ categoryName: "Food" }), budget({ amount: 900 })]));
-        const changes = await save(plan([budget({ amount: null, categoryName: "Food" }), budget({ amount: null })]));
+        const done = await save(plan([budget({ amount: null, categoryName: "Food" }), budget({ amount: null })]));
         await save(plan([budget({ amount: 50, categoryName: "Food" }), budget({ amount: 700 })]));
-        await run(undoOriPlan(db, changes));
+        await run(undoOriPlan(db, done));
         expect(budgetsIn(db)).toStrictEqual([{ amount: 50, categoryId: food, type: RECURRING_TYPE.monthly }]);
         expect(db.all(sql`SELECT amount FROM mainBudget WHERE deletedAt IS NULL`)).toStrictEqual([{ amount: 700 }]);
     });
@@ -186,14 +186,14 @@ describe("budgets and goals Ori sets", () => {
         const before = goalsIn(db);
         expect(before).toStrictEqual([{ accountId: bank, name: "Trip", startAmount: 1000, targetAmount: 2000 }]);
 
-        const changes = await save(plan([goal({ how: "delete", matching: "trip" })]));
+        const done = await save(plan([goal({ how: "delete", matching: "trip" })]));
         expect(goalsIn(db)).toStrictEqual([]);
-        await run(undoOriPlan(db, changes));
+        await run(undoOriPlan(db, done));
         expect(goalsIn(db)).toStrictEqual(before);
     });
 
     it("keeps both changes said about one goal", async () => {
-        const { db, plan, save } = await setUp();
+        const { bank, db, plan, save } = await setUp();
         const trip = { accountName: "Banesco", amount: 2000, date: "2027-06-01", name: "Trip" };
         await save(plan([goal(trip)]));
         const change = { how: "edit", matching: "trip" } as const;
@@ -201,6 +201,17 @@ describe("budgets and goals Ori sets", () => {
         expect(goalsIn(db)).toMatchObject([{ name: "Japan", targetAmount: 1900 }]);
         // The goal is in another account.
         expect(problems(plan([goal({ accountName: "Zinli", how: "delete" })]))).toStrictEqual(["notFound"]);
+        // Part of another account's name is not that account.
+        expect(problems(plan([goal({ accountName: "Banes", how: "delete" })]))).toStrictEqual(["notFound"]);
+        const rows = plan([goal({ accountName: "Banesco", how: "delete" })]);
+        await run(accountsRepo.create(db, { currency: "USD", name: "Banésco" }));
+        // Either account can be the one they said, though only one has a goal.
+        const unsure = plan([goal({ accountName: "Banésco", how: "delete" })]);
+        expect(unsure).toHaveLength(1);
+        expect(chosenWrites({ choices: NONE, rows: unsure })).toStrictEqual([]);
+        await run(accountsRepo.update(db, bank, { name: "Mercantil" }));
+        const late = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
+        expect(Exit.isFailure(late)).toBeTruthy();
     });
 
     it("stops a free plan at its limits, counting what the same plan adds", async () => {
@@ -230,11 +241,9 @@ describe("debts and payments Ori records", () => {
 
     it("takes back a debt with the person it added", async () => {
         const { bank, db, plan, save } = await setUp();
-        const changes = await save(
-            plan([debt({ accountName: "Banesco" }), debt({ person: "Pedro", verb: "borrowed" })])
-        );
+        const done = await save(plan([debt({ accountName: "Banesco" }), debt({ person: "Pedro", verb: "borrowed" })]));
         await expect(balanceOf(db, bank)).resolves.toBe(950);
-        await run(undoOriPlan(db, changes));
+        await run(undoOriPlan(db, done));
         await expect(balanceOf(db, bank)).resolves.toBe(1000);
         expect([...personNamed(db, "Ana"), ...personNamed(db, "Pedro")]).toStrictEqual([]);
     });
@@ -257,11 +266,11 @@ describe("debts and payments Ori records", () => {
         const rows = plan([payment({ matching: "car" })]);
         expect(rows.map(({ write }) => (write?.do === "pay" ? write.amount : null))).toStrictEqual([202]);
         expect(problems(plan([payment({ amount: 203, matching: "car" })]))).toStrictEqual(["tooMuch"]);
-        const changes = await save(rows);
+        const done = await save(rows);
         await expect(balanceOf(db, loan)).resolves.toBe(0);
         await expect(balanceOf(db, bank)).resolves.toBe(798);
         expect(problems(plan([payment({ matching: "car" })]))).toStrictEqual(["notFound"]);
-        await run(undoOriPlan(db, changes));
+        await run(undoOriPlan(db, done));
         await expect(balanceOf(db, loan)).resolves.toBe(-200);
         await expect(balanceOf(db, bank)).resolves.toBe(1000);
     });
@@ -302,7 +311,7 @@ describe("debts and payments Ori records", () => {
         expect(chosenWrites({ choices: NONE, rows })).toStrictEqual([]);
         const phone = rows.find(({ name }) => name === "Phone");
         const choices = toggled(rows, NONE, phone?.key ?? "");
-        const changes = await save(rows, choices);
+        const done = await save(rows, choices);
         await expect(balanceOf(db, bank)).resolves.toBe(970);
         const next = plan([payment({ accountName: "Banesco", matching: "phone" })]);
         expect(next.map(({ write }) => (write?.do === "pay" ? write.owed.nth : null))).toStrictEqual([2]);
@@ -310,7 +319,7 @@ describe("debts and payments Ori records", () => {
         // The one read before is paid by now, so saving it again would pay twice.
         const again = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices, rows }), false));
         expect(Exit.isFailure(again)).toBeTruthy();
-        await run(undoOriPlan(db, changes));
+        await run(undoOriPlan(db, done));
         await expect(balanceOf(db, bank)).resolves.toBe(1000);
     });
 
@@ -332,6 +341,32 @@ describe("debts and payments Ori records", () => {
         const [first, , third] = rows;
         const choices = toggled(rows, toggled(rows, NONE, first?.key ?? ""), third?.key ?? "");
         expect(chosenWrites({ choices, rows })).toMatchObject([{ amount: 30 }]);
+    });
+
+    it("does not pay back a debt twice when another sentence names the one already picked", async () => {
+        const { db, plan } = await setUp();
+        for (const name of ["Ana Maria", "Ana-Maria"]) {
+            await run(accountsRepo.create(db, { currency: "USD", initialBalance: 50, kind: "person", name }));
+        }
+        const back = (person: string) => debt({ accountName: "Banesco", amount: 30, person, verb: "gotPaidBack" });
+        const unsure = plan([back("AnaMaria")]);
+        const picked = toggled(unsure, NONE, unsure.find(({ name }) => name === "Ana Maria")?.key ?? "");
+        const rows = plan([back("AnaMaria"), back("Ana Maria")]);
+        expect(chosenWrites({ choices: picked, rows })).toHaveLength(2);
+        const twice = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: picked, rows }), false));
+        expect(Exit.isFailure(twice)).toBeTruthy();
+        expect(chosenWrites({ choices: standingChoices(rows, picked), rows })).toHaveLength(1);
+    });
+
+    it("does not take back a loan and collect on it in the same plan", async () => {
+        const { plan, save } = await setUp();
+        await save(plan([debt({ accountName: "Banesco", details: "Rent" })]));
+        const find = { accountName: null, amount: null, categoryName: null, currency: null, period: null } as const;
+        const rows = plan([
+            { do: "delete", find: { ...find, kind: "transfer", matching: "Rent", pick: "one" } },
+            debt({ accountName: "Banesco", verb: "gotPaidBack" }),
+        ]);
+        expect(problems(rows)).toStrictEqual([null, "byHand"]);
     });
 
     it("adds one person for one name, in one currency, and keeps the day and the note of what they owe", async () => {
