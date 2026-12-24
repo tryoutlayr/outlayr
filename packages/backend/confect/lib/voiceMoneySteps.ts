@@ -81,7 +81,7 @@ function readStep({ do: how, find, set }: MoneyStepOutput, context: LedgerContex
         [said.amount, amount],
         [said.recurrence, recurrence],
     ].some(([spoken, read]) => spoken !== undefined && read === null);
-    if (!(isReadable(find) && isReadable(set)) || unresolved || lost) {
+    if (!(isReadable(find) && isReadable(set)) || unresolved || lost || how === "archive") {
         return null;
     }
     return {

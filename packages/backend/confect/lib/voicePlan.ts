@@ -3,12 +3,14 @@ import type { LedgerContext } from "./ledgerPrompt";
 import type { EntryChange, EntryFind, PlanStep, VoiceDraft } from "./voiceDraft";
 import { MONEY_RULES, moneyFields, normalizeMoneyStep } from "./voiceMoneySteps";
 import type { QuestionPeriod } from "./voiceQuestion";
+import { normalizeSetupStep, SETUP_RULES, setupFields } from "./voiceSetupSteps";
 import {
     amountOf,
     everyCategory,
     isEntryStep,
     isMoneyStep,
     isReadable,
+    isSetupStep,
     known,
     name,
     pairs,
@@ -27,6 +29,7 @@ export const PLAN_RULES = [
     'For add, set describes the new transaction by the rules above, with its own amount, merchant, categoryName, date and account; a transfer goes from accountName to toAccountName. find is empty and pick is "one". When any of the new transactions lacks its amount, leave plan out and set miss "amount".',
     'For edit and delete, find says which saved ones they mean: matching is a merchant, person or thing, categoryName a name from categoryTree, amount what it costs now, accountName the account it is on, and period the days it was on: a unit and an offset for a calendar period ("month 0" is this month, "month -1" the last one, "day -1" yesterday, "week 0" this week), or two dates for anything else ("2026-08-05 2026-08-20"). pick is "last" for the most recent one, "all" when they mean every one that fits, and "one" otherwise. For edit, set holds only the new values; for delete, it is empty.',
     ...MONEY_RULES,
+    ...SETUP_RULES,
     'planned, when present, is a plan they were shown and have not saved. When the latest transcript changes part of it, takes something out or adds to it ("lunch was 12", "not the taxi", "and 5 for coffee"), the correction is to the plan and never to a draft: found is false, correction true, and plan holds every step that is left, with that change. Otherwise ignore it and leave correction false.',
 ];
 
@@ -97,11 +100,12 @@ export function normalizePlan(
     const plan: PlanStep[] = [];
     for (const step of steps) {
         if (!isEntryStep(step)) {
-            const money = isMoneyStep(step) ? normalizeMoneyStep(step, context) : null;
-            if (money === null) {
+            const other = isSetupStep(step) ? normalizeSetupStep(step, context) : null;
+            const read = isMoneyStep(step) ? normalizeMoneyStep(step, context) : other;
+            if (read === null) {
                 return null;
             }
-            plan.push(money);
+            plan.push(read);
             continue;
         }
         const find = step.do === "add" ? null : normalizeFind(step, context);
@@ -155,6 +159,9 @@ export function planFields(plan: readonly PlanStep[]) {
     return plan.map((step) => {
         if (step.do === "add") {
             return { do: step.do, find: [], kind: draftKind(step.draft), pick: "one", set: draftPairs(step.draft) };
+        }
+        if (step.do === "account" || step.do === "category" || step.do === "setting") {
+            return setupFields(step);
         }
         if (step.do !== "edit" && step.do !== "delete") {
             return moneyFields(step);

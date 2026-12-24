@@ -29,7 +29,8 @@ const NOTHING: ModelOutput = {
     toAccountName: null,
 };
 
-const planOf = (plan: readonly StepOutput[]) => proposeDraft({ ...NOTHING, plan }, CONTEXT, "").plan;
+const proposalOf = (plan: readonly StepOutput[]) => proposeDraft({ ...NOTHING, plan }, CONTEXT, "");
+const planOf = (plan: readonly StepOutput[]) => proposalOf(plan).plan;
 
 const DELETE: StepOutput = { do: "delete", find: [], kind: "expense", pick: "all", set: [] };
 const TAXI: StepOutput = {
@@ -137,6 +138,40 @@ describe("plan steps", () => {
         }
     });
 
+    it("changes an account only in the ways it can undo, and a setting only to a value it has", () => {
+        const matching = { field: "matching", value: "banesco" } as const;
+        const renamed = { ...money("account", { merchant: "Nómina" }), do: "edit", find: [matching] } as const;
+        expect(planOf([renamed])).toMatchObject([{ how: "rename", matching: "Banesco", name: "Nómina" }]);
+        // A balance or a currency has its own screen, and is never dropped to do just the rest.
+        expect(planOf([{ ...renamed, set: [...renamed.set, { field: "amount", value: "5" }] }])).toBeUndefined();
+        expect(planOf([money("creditAccount", { amount: "lots", merchant: "Visa" })])).toBeUndefined();
+        expect(planOf([{ ...TAXI, do: "archive", find: [matching] }])).toBeUndefined();
+        const setting = (name: string, value: string) =>
+            planOf([{ ...money("setting", { setting: name, value }), do: "edit" }]);
+        expect(setting("currency", "ves")).toMatchObject([{ setting: "currency", value: "VES" }]);
+        for (const [name, value] of [
+            ["currency", "doubloons"],
+            ["theme", "on"],
+            ["reminders", "maybe"],
+            ["aiConsent", "on"],
+        ] as const) {
+            expect(setting(name, value)).toBeUndefined();
+        }
+    });
+
+    it("opens a screen only when that is all that was asked, and to delete what holds entries", () => {
+        const banks = money("screen", { screen: "banks" });
+        const find = [{ field: "matching", value: "Banesco" }] as const;
+        const deleted = { ...money("account", {}), do: "delete", find } as const;
+        // Older apps read the miss.
+        expect(proposalOf([banks])).toMatchObject({ miss: "unsupported", open: { screen: "banks" } });
+        expect(proposalOf([deleted]).open).toStrictEqual({ accountName: "Banesco", screen: "account" });
+        for (const plan of [[money("screen", { screen: "admin" })], [TAXI, banks], [TAXI, deleted]]) {
+            const { open, plan: steps } = proposalOf(plan);
+            expect([open, steps]).toStrictEqual([undefined, undefined]);
+        }
+    });
+
     it("hands a plan back to the model in the shape it reads, losing nothing", () => {
         const plan = planOf([
             { ...TAXI, set: [...TAXI.set, { field: "recurrence", value: "2 weeks" }] },
@@ -171,8 +206,18 @@ describe("plan steps", () => {
             money("payment", { merchant: "Cashea" }),
             money("payday", { amount: "1500", days: "30 15" }),
             money("payday", { amount: "700", days: "friday", recurrence: "2 week" }),
+            money("creditAccount", { amount: "500", currency: "EUR", merchant: "Visa" }),
+            { ...money("account", { merchant: "Caja" }), do: "edit", find: [{ field: "matching", value: "Efectivo" }] },
+            { ...money("account", {}), do: "archive", find: [{ field: "matching", value: "Banesco" }] },
+            money("category", { categoryName: "Comida", merchant: "Postres" }),
+            {
+                ...money("incomeCategory", { merchant: "Sueldo" }),
+                do: "edit",
+                find: [{ field: "matching", value: "Pagos" }],
+            },
+            { ...money("setting", { setting: "theme", value: "dark" }), do: "edit" },
         ]);
-        expect(plan).toHaveLength(12);
+        expect(plan).toHaveLength(18);
         // SAFETY: the test is that these are steps again.
         expect(planOf(planFields(plan ?? []) as StepOutput[])).toStrictEqual(plan);
     });
