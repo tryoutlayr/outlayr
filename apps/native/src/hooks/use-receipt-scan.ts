@@ -137,14 +137,22 @@ export const libraryPick = (owner: PickOwner, selectionLimit = 1) =>
         )
     );
 
-/** Fails with why the camera never opened. */
-export const cameraPick = Effect.fn("ReceiptScan.cameraPick")(function* cameraPick(owner: PickOwner) {
+const NOT_PICKED: ImagePickerResult = { assets: null, canceled: true };
+
+/** Fails with why the camera never opened. `wanted` is asked after the permission, which can outlive the screen. */
+export const cameraPick = Effect.fn("ReceiptScan.cameraPick")(function* cameraPick(
+    owner: PickOwner,
+    wanted: () => boolean
+) {
     const permission = yield* duringHandoff(Effect.tryPromise(() => requestCameraPermissionsAsync())).pipe(Effect.exit);
     if (Exit.isFailure(permission)) {
         return yield* Effect.fail("noCamera" as const);
     }
     if (!permission.value.granted) {
         return yield* Effect.fail("denied" as const);
+    }
+    if (!wanted()) {
+        return NOT_PICKED;
     }
     return yield* launchPick(
         owner,
@@ -244,7 +252,7 @@ const pickPhotoFromCamera = Effect.fn("ReceiptScan.pickFromCamera")(function* pi
     ports: ScanPorts<Context, Draft>,
     take: number
 ) {
-    yield* cameraPick(ports.owner).pipe(
+    yield* cameraPick(ports.owner, () => ports.isCurrent(take)).pipe(
         Effect.match({
             onFailure: (reason) => {
                 if (ports.isCurrent(take)) {

@@ -582,7 +582,8 @@ const sendAttempt: <Context>(
             return;
         }
     }
-    retryRef.current = null;
+    // Asked again, words are said again, but a photo is already in hand.
+    retryRef.current = attempt.kind === "photo" ? again : null;
     const reason = FAILURE_FOR[settled.reason];
     yield* trackCapturesWall(reason, ports.pool?.db);
     fail(ports, take, reason, settled.transcript ?? text);
@@ -689,7 +690,7 @@ const attachPhoto = Effect.fn("VoiceEntry.attachPhoto")(function* attachPhoto<Co
     const take = ports.takeRef.current;
     const pick =
         source === "camera"
-            ? cameraPick("ori").pipe(
+            ? cameraPick("ori", () => take === ports.takeRef.current).pipe(
                   Effect.mapError((reason) => (reason === "denied" ? ("cameraDenied" as const) : reason))
               )
             : libraryPick("ori").pipe(Effect.mapError(() => "unreadable" as const));
@@ -929,15 +930,22 @@ export function useVoiceEntry<Context>({
         let disposed = false;
         queueMicrotask(() => {
             if (!disposed) {
-                start(startTake(ports));
-                // Android can tear the app down under the camera, and the photo is handed over on the way back.
+                const take = takeRef.current;
+                // Android can tear the app down under the camera, and the photo is handed over on the way back. Asked
+                // before the mic opens, which would count another capture.
                 start(
                     pendingPick("ori").pipe(
                         Effect.map((result) => (result === null ? undefined : photosFrom(result)[0])),
                         Effect.catchCause(() => Effect.succeed(undefined)),
-                        Effect.flatMap((photo) =>
-                            photo === undefined || disposed ? Effect.void : sendPhoto(portsRef.current, photo)
-                        )
+                        Effect.flatMap((photo) => {
+                            // Something was typed or attached meanwhile.
+                            if (disposed || take !== takeRef.current) {
+                                return Effect.void;
+                            }
+                            return photo === undefined
+                                ? startTake(portsRef.current)
+                                : sendPhoto(portsRef.current, photo);
+                        })
                     )
                 );
             }
@@ -1035,7 +1043,13 @@ export function useVoiceEntry<Context>({
 
     const retry = () => {
         const attempt = retryRef.current;
-        start(attempt === null ? startTake(ports) : sendFlow(ports, attempt));
+        if (attempt) {
+            start(sendFlow(ports, attempt));
+        } else if (sending) {
+            start(sendPhoto(ports, sending.photo));
+        } else {
+            start(startTake(ports));
+        }
     };
 
     return {
