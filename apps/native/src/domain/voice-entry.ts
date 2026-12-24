@@ -4,7 +4,7 @@ import { roundMoney } from "@outlayr/money/round";
 import { zonedCalendar, DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
-import type { ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/cloud-ai";
+import type { PlanStep, ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/cloud-ai";
 
 import { pendingCategoryFor } from "./category-presets";
 import type { PendingCategory } from "./category-presets";
@@ -430,6 +430,8 @@ export function shouldPreview(text: string, probability: number | undefined, pre
     );
 }
 
+const STEPS: ReadonlySet<PlanStep["do"]> = new Set(["add", "delete", "edit"]);
+
 export function turnResult(turn: ThreadTurn | undefined) {
     if (!turn || turn.provisional) {
         return null;
@@ -442,7 +444,8 @@ export function turnResult(turn: ThreadTurn | undefined) {
     }
     if (turn.proposed.draft === null) {
         const { plan, question } = turn.proposed;
-        if (plan !== undefined) {
+        // A newer server can send steps this build cannot carry out. The miss that comes along says so.
+        if (plan?.every((step) => STEPS.has(step.do))) {
             const { changed } = turn.proposed;
             return { changed: changed ?? null, kind: "planned", order: turn.order, plan, text: turn.said } as const;
         }
