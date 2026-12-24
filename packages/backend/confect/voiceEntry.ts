@@ -438,15 +438,17 @@ export const liveCredit = Effect.fn("VoiceEntry.liveCredit")(function* liveCredi
     return credit?.threadId === threadId && now - credit._creationTime < THREAD_TTL_MS ? credit : null;
 });
 
+/** An abandoned request can land after the one that replaced it, so the phone names the answer it shows. */
 const earlierTurn = Effect.fn("VoiceEntry.earlierTurn")(function* earlierTurn(
     db: QueryCtx["db"],
     threadId: Id<"voiceThreads">,
-    order: number
+    order: number,
+    after = order - 1
 ) {
     const recent = yield* Effect.promise(() =>
         db
             .query("voiceTurns")
-            .withIndex("by_threadId_and_order", (q) => q.eq("threadId", threadId).lt("order", order))
+            .withIndex("by_threadId_and_order", (q) => q.eq("threadId", threadId).lte("order", after))
             .filter((q) => q.neq(q.field("provisional"), true))
             .order("desc")
             .take(CONTEXT_TURNS)
@@ -461,6 +463,7 @@ const earlierTurn = Effect.fn("VoiceEntry.earlierTurn")(function* earlierTurn(
 export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     ctx: MutationCtx,
     turn: {
+        readonly after?: number | undefined;
         readonly context: string;
         readonly mode: "preview" | "final" | "paid";
         readonly said: string;
@@ -515,7 +518,7 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     }
     const attempt = (existing?.attempt ?? 0) + 1;
     const order = existing?.order ?? ((yield* latestTurns(db, thread._id, 1))[0]?.order ?? -1) + 1;
-    const earlier = yield* earlierTurn(db, thread._id, order);
+    const earlier = yield* earlierTurn(db, thread._id, order, turn.after);
     const data = { attempt, context, order, provisional, said, takeId, threadId: thread._id };
     if (existing) {
         yield* Effect.promise(() => db.replace(existing._id, data));

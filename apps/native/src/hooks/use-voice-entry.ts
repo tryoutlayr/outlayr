@@ -91,7 +91,7 @@ interface UseVoiceEntryArgs<Context> {
     language: string;
     pool?: CapturePool;
     zone?: LedgerZone;
-    request: Omit<SpeakRequest, "audio" | "captureId" | "takeId" | "threadId" | "today">;
+    request: Omit<SpeakRequest, "after" | "audio" | "captureId" | "takeId" | "threadId" | "today">;
     transport?: VoiceThreadTransport;
 }
 
@@ -167,13 +167,13 @@ function heardIn(phase: VoicePhase, turns: readonly ThreadTurn[]): string | null
 /** One request, from its first microphone or sentence until its answer. The server counts its name once. */
 interface Capture {
     readonly id: string;
-    /** The server took the words, and a later request needs another name once their answer shows. */
-    landed: boolean;
+    /** The turn the server took the words on. A later request needs another name once its answer shows. */
+    landed: number | null;
     /** Set once a call has carried the name: its answer can be lost after the server counted it. */
     sent: boolean;
 }
 
-const newCapture = (): Capture => ({ id: newId(), landed: false, sent: false });
+const newCapture = (): Capture => ({ id: newId(), landed: null, sent: false });
 
 type Attempt = {
     readonly capture: Capture;
@@ -235,11 +235,21 @@ function endTake(ref: RefObject<ActiveTake | null>, result: "cancelled" | "draft
     }
 }
 
+/** The last answer shown, which the next sentence may correct. */
+interface Answered<Context> {
+    phase: Extract<VoicePhase<Context>, { kind: "missed" | "review" }>;
+    threadId: string | null;
+}
+
+const answeredOrder = (answered: Answered<unknown> | null, threadId: string) =>
+    answered?.threadId === threadId ? answered.phase.order : -1;
+
 interface VoicePorts<Context> {
     api: VoiceThreadTransport;
     activeRef: RefObject<ActiveTake | null>;
     captureRef: RefObject<Capture>;
     latest: RefObject<{
+        answered: Answered<Context> | null;
         context: Context;
         request: UseVoiceEntryArgs<Context>["request"];
         zone: LedgerZone;
@@ -415,11 +425,16 @@ const sendAttempt: <Context>(
     if (id === null || !active || take !== takeRef.current) {
         return;
     }
-    const { context: sentContext, request: sentRequest, zone } = latest.current;
+    const { answered, context: sentContext, request: sentRequest, zone } = latest.current;
     const controller = new AbortController();
     speakAbortRef.current = controller;
     capture.sent = true;
-    const ledger = { ...sentRequest, threadId: id, today: localIsoDate(yield* DateTime.nowAsDate, zone) };
+    const ledger = {
+        ...sentRequest,
+        after: answeredOrder(answered, id),
+        threadId: id,
+        today: localIsoDate(yield* DateTime.nowAsDate, zone),
+    };
     const result = yield* fromCommand(speakCommand, {
         call: speakAttempt(api, ledger, attempt),
         signal: controller.signal,
@@ -436,17 +451,15 @@ const sendAttempt: <Context>(
         return;
     }
     if (settled === null) {
-        // The request may still land a draft on this thread, so a retry must not speak into it.
-        dropThread(ports);
         fail(ports, take, "timeout", text);
         return;
     }
     if (settled.ok) {
-        if (ports.pool !== undefined && !capture.landed) {
+        if (ports.pool !== undefined && capture.landed === null) {
             const at = yield* Clock.currentTimeMillis;
             yield* countCaptureFill(ports.pool.db, at).pipe(Effect.catchCause(() => Effect.void));
         }
-        capture.landed = true;
+        capture.landed = settled.order;
         if (take !== takeRef.current) {
             return;
         }
@@ -455,7 +468,6 @@ const sendAttempt: <Context>(
         // A reused preview answers through the thread, so if its server call died nothing else would end the wait.
         yield* Effect.sleep(DRAFT_TIMEOUT);
         if (take === takeRef.current && ports.activeRef.current === active) {
-            dropThread(ports);
             fail(ports, take, "timeout", heard);
         }
         return;
@@ -583,9 +595,10 @@ function hearPartial<Context>(ports: VoicePorts<Context>, text: string, probabil
     }
     active.lastPreview = text;
     active.previews += 1;
-    const { request, zone } = ports.latest.current;
+    const { answered, request, zone } = ports.latest.current;
     const args = {
         ...request,
+        after: answeredOrder(answered, threadId),
         threadId,
         takeId: active.takeId,
         today: localIsoDate(new Date(), zone),
@@ -688,7 +701,7 @@ export function useVoiceEntry<Context>({
     transport,
 }: UseVoiceEntryArgs<Context>): UseVoiceEntryResult<Context> {
     const [phase, setPhase] = useState<VoicePhase<Context>>({ kind: "starting" });
-    const [answered, setAnswered] = useState<{ phase: VoicePhase<Context>; threadId: string | null } | null>(null);
+    const [answered, setAnswered] = useState<Answered<Context> | null>(null);
     const [threadId, setThreadId] = useState<string | null>(null);
     const [spoke, setSpoke] = useState(false);
     /** Bumped by every cancel/listenAgain so a stop racing a start cannot land on the wrong take. */
@@ -725,7 +738,7 @@ export function useVoiceEntry<Context>({
     ).turns;
     const thread: readonly ThreadTurn[] = Array.isArray(threadTurns) ? threadTurns : NO_TURNS;
 
-    const latest = useLatest({ context, request, zone });
+    const latest = useLatest({ answered, context, request, zone });
 
     const ports: VoicePorts<Context> = {
         api,
@@ -775,11 +788,13 @@ export function useVoiceEntry<Context>({
         if (settledPhase.kind === "missed") {
             endTake(activeRef, "unclear");
         }
+        // Hushing shows an earlier answer again, and the request made since then is still unanswered.
+        const { landed } = captureRef.current;
         const answeredNow =
-            settledPhase.kind === "review" ||
-            settledPhase.kind === "missed" ||
-            (settledPhase.kind === "failed" && settledPhase.reason === "unclear");
-        if (answeredNow && captureRef.current.landed) {
+            settledPhase.kind === "review" || settledPhase.kind === "missed"
+                ? settledPhase.order === landed
+                : landed !== null && settledPhase.kind === "failed" && settledPhase.reason === "unclear";
+        if (answeredNow) {
             captureRef.current = newCapture();
             retryRef.current = null;
         }

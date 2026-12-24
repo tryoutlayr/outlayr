@@ -291,4 +291,40 @@ describe("useVoiceEntry", () => {
         expect(pool.openPaywall).toHaveBeenCalledOnce();
         expect(transport.speakText).toHaveBeenCalledOnce();
     });
+
+    it("names the answer being corrected, and keeps the capture when a pending correction is hushed", async () => {
+        const transport = makeTransport({
+            speakText: vi
+                .fn()
+                .mockReturnValueOnce(Effect.succeed(OK))
+                .mockReturnValue(Effect.succeed({ ok: true as const, order: 2, transcript: null })),
+        });
+        const { rerender, result } = mount(transport);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.sendText("gasté en Farmatodo");
+        });
+        turns = [ANSWERED];
+        rerender();
+        await waitFor(() => expect(result.current.phase.kind).toBe("missed"));
+
+        await act(async () => {
+            result.current.sendText("quince");
+        });
+        await waitFor(() => expect(result.current.phase).toMatchObject({ kind: "thinking", order: 2 }));
+        await act(async () => {
+            result.current.listenAgain();
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        act(() => result.current.hush());
+        await act(async () => {
+            result.current.sendText("veinte");
+        });
+        await waitFor(() => expect(transport.speakText).toHaveBeenCalledTimes(3));
+
+        const [first, second, third] = vi.mocked(transport.speakText).mock.calls.map(([request]) => request);
+        expect([first?.after, second?.after, third?.after]).toStrictEqual([-1, 1, 1]);
+        expect(second?.captureId).not.toBe(first?.captureId);
+        expect(third?.captureId).toBe(second?.captureId);
+    });
 });

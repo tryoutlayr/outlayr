@@ -87,7 +87,7 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
         expect(third?.proposed?.draft).not.toMatchObject({ merchant: "Starbucks" });
 
         await expect(say("14:50 For lunch at Chipotle.")).resolves.toMatchObject({ status: "ok" });
-        const fourth = (await asUser.query(api.voiceEntry.turns, { threadId })).at(3);
+        const fourth = (await asUser.query(api.voiceEntry.turns, { threadId })).at(-1);
         expect(fourth?.proposed?.draft).toMatchObject({ amount: 14.5, merchant: "Chipotle" });
     }, 120_000);
 

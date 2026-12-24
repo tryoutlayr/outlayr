@@ -1196,6 +1196,23 @@ describe("a voice turn", () => {
         return { asUser, say, t, threadId };
     }
 
+    it("corrects the answer the phone names, not an abandoned request that landed after it", async () => {
+        const requests = stubModel(answers(MODEL_ANSWER), answers(MODEL_ANSWER), answers(MODEL_ANSWER));
+        const { asUser, say, threadId } = await speaking();
+        await say("twelve fifty at Starbucks");
+        await say("ten for an abandoned lunch");
+        await asUser.action(api.voiceEntry.speakText, {
+            ...TURN_ARGS,
+            after: 0,
+            captureId: "capture-1",
+            threadId,
+            transcript: "actually fifteen",
+        });
+        const sent = JSON.stringify(requests[2]);
+        expect(sent).toContain("twelve fifty at Starbucks");
+        expect(sent).not.toContain("abandoned lunch");
+    });
+
     it("replays the normalized draft after noise and applies only the spoken correction across languages", async () => {
         const requests = stubModel(
             answers({
