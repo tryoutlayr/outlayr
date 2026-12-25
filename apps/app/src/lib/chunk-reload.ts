@@ -61,6 +61,21 @@ export function warmChunk<T>(load: () => Promise<T>) {
     });
 }
 
+const INTENTS = ["pointermove", "pointerdown", "keydown"] as const;
+
+/** Warms a chunk at the first sign of use, so a page someone only reads never downloads it. */
+export function warmOnIntent<T>(load: () => Promise<T>) {
+    const waiting = new AbortController();
+    const start = () => {
+        waiting.abort();
+        warmChunk(load);
+    };
+    for (const intent of INTENTS) {
+        window.addEventListener(intent, start, { capture: true, passive: true, signal: waiting.signal });
+    }
+    return () => waiting.abort();
+}
+
 export function guardChunkLoads(router: Preloader, page: Page = browserPage()) {
     let preloading = 0;
     const { preloadRoute } = router;

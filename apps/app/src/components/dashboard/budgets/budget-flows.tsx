@@ -2,7 +2,7 @@ import { useOnMount } from "@outlayr/shared/lifecycle";
 import { Suspense, lazy, useState } from "react";
 import type { ReactNode } from "react";
 
-import { warmChunk } from "@/lib/chunk-reload";
+import { warmOnIntent } from "@/lib/chunk-reload";
 
 import { BudgetFlowsContext } from "./flow-context";
 import type { BudgetFlow } from "./flow-context";
@@ -21,9 +21,7 @@ interface OpenFlow {
 export function BudgetFlowsProvider({ children }: { children: ReactNode }) {
     const [{ flow, open }, setState] = useState<OpenFlow>({ flow: null, open: false });
     // A click on a budget must not wait on the network for its form.
-    useOnMount(() => {
-        warmChunk(loadBudgetDialogs);
-    });
+    useOnMount(() => warmOnIntent(loadBudgetDialogs));
     const setFlow = (next: BudgetFlow | null) =>
         setState((last) => (next === null ? { flow: last.flow, open: false } : { flow: next, open: true }));
     const value = { open: setFlow };
