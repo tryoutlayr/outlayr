@@ -27,7 +27,7 @@
       {
         "hooks": [
           {
-            "command": "vp check --fix",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-edited-file.sh",
             "type": "command"
           }
         ],

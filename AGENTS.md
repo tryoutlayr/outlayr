@@ -2,7 +2,7 @@
 
 Vite+ (`vp`) is the toolchain, with pnpm underneath: never call pnpm directly. Oxlint and Oxfmt run from the `lint` and `fmt` blocks in `vite.config.ts`, with the custom rules in `packages/config/oxlint/plugin.mjs`; `docs/internals/linting.md` says which rules are off and why.
 
-- `vp install` after pulling. `vp check --fix` formats and lints. `vp test` runs the suites next to what you touched.
+- `vp install` after pulling. `vp check --fix <paths>` formats and lints the files you touched in seconds; without paths it takes minutes on a busy machine, and CI already runs that. `vp test` runs the suites next to what you touched.
 - `vp <name>` is a built-in; `vp run <name>` runs a `package.json` script or `vite.config.ts` task. `vp run -r <task>` runs it across the workspace (`--no-cache` for a real run).
 - `vpx <file>` runs a TypeScript script.
 
