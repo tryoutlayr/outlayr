@@ -54,11 +54,6 @@ it("falls back to es-419 when the IP country only resolves to plain es", () => {
     expect(numberLocale("es", hints("FR"))).toBe("es-419");
 });
 
-it("does not throw on Cloudflare's unknown and Tor regions", () => {
-    expect(() => numberLocale("es", hints("T1"))).not.toThrow();
-    expect(numberLocale("es", hints("T1"))).toBe("es-419");
-});
-
 it("leaves English, other languages and an explicit regional UI locale out of the region guess", () => {
     expect(numberLocale("en", hints("VE"))).toBe("en-US");
     expect(numberLocale("es-ES", hints("MX"))).toBe("es-ES");

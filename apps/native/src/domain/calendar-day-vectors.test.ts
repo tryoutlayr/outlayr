@@ -1,24 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { CALENDAR_DAY_VECTORS } from "@outlayr/money/calendar-vectors";
 import { expect, test } from "vite-plus/test";
+
+import { probeIn } from "./dst-probe";
 
 const onDeviceIn = (
     zone: string,
     cases: { firstDayOfMonth: number | null; instant: string; monthsAgo: number }[]
-): unknown =>
-    JSON.parse(
-        execFileSync(
-            process.execPath,
-            ["--import", "tsx", join(import.meta.dirname, "dst-probe.ts"), "calendar-days"],
-            {
-                encoding: "utf-8",
-                env: { ...process.env, TZ: zone },
-                input: JSON.stringify(cases),
-            }
-        )
-    );
+): unknown => JSON.parse(probeIn(zone, ["calendar-days"], JSON.stringify(cases)));
 
 test.each([...new Set(CALENDAR_DAY_VECTORS.map((vector) => vector.zone))])(
     "the device calendar files the shared calendar days in %s",

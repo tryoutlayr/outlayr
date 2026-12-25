@@ -1,5 +1,3 @@
-import { text } from "node:stream/consumers";
-
 import { DEFAULT_CALENDAR, firstOfMonth, startOfDay } from "@outlayr/money/calendar";
 import { utcDateString } from "@outlayr/money/dates";
 import { generateSchedule } from "@outlayr/money/installments";
@@ -20,21 +18,19 @@ import { previousPeriodWindow } from "./period-window";
 import { reminderFireAt } from "./subscription-reminder";
 import { weekRecap } from "./week-recap";
 
-const [kind = "", ...rest] = process.argv.slice(2);
-const parts = rest.map(Number);
-
-const localDate = (offset: number): Date =>
-    new Date(
-        parts[offset] ?? 0,
-        parts[offset + 1] ?? 0,
-        parts[offset + 2] ?? 1,
-        parts[offset + 3] ?? 0,
-        parts[offset + 4] ?? 0
-    );
-
 const wallTime = (d: Date) => [d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()];
 
-async function answer(): Promise<string> {
+function answer(argv: string[], input: string): string {
+    const [kind = "", ...args] = argv;
+    const parts = args.map(Number);
+    const localDate = (offset: number): Date =>
+        new Date(
+            parts[offset] ?? 0,
+            parts[offset + 1] ?? 0,
+            parts[offset + 2] ?? 1,
+            parts[offset + 3] ?? 0,
+            parts[offset + 4] ?? 0
+        );
     switch (kind) {
         case "header": {
             return formatDayHeader(localDate(0), localDate(5), "en");
@@ -147,7 +143,7 @@ async function answer(): Promise<string> {
             return JSON.stringify({ last: series.at(-1), length: series.length });
         }
         case "clock": {
-            const dateArgs: [number, number, number, number][] = JSON.parse(await text(process.stdin));
+            const dateArgs: [number, number, number, number][] = JSON.parse(input);
             const ticks = dateArgs.map(([year, month, day, hour]) => {
                 const nowMs = new Date(year, month, day, hour).getTime();
                 const tick = nextClockTick(nowMs);
@@ -157,7 +153,7 @@ async function answer(): Promise<string> {
         }
         case "reminder": {
             const [[ly, lm, ld], [ey, em, ed]]: [[number, number, number], [number, number, number]] = JSON.parse(
-                rest[0] ?? "[]"
+                args[0] ?? "[]"
             );
             const landing = new Date(ly, lm, ld);
             const earlier = new Date(ey, em, ed);
@@ -177,7 +173,7 @@ async function answer(): Promise<string> {
         }
         case "logged-days": {
             const { at, month }: { at: [number, number, number, number, number][]; month: [number, number] } =
-                JSON.parse(rest[0] ?? "{}");
+                JSON.parse(args[0] ?? "{}");
             const days = loggedDays(
                 new Date(month[0], month[1], 15),
                 at.map(([year, monthIndex, day, hour, minute]) =>
@@ -190,9 +186,7 @@ async function answer(): Promise<string> {
             });
         }
         case "calendar-days": {
-            const cases: { firstDayOfMonth: number | null; instant: string; monthsAgo: number }[] = JSON.parse(
-                await text(process.stdin)
-            );
+            const cases: { firstDayOfMonth: number | null; instant: string; monthsAgo: number }[] = JSON.parse(input);
             return JSON.stringify(
                 cases.map(({ firstDayOfMonth, instant, monthsAgo }) => {
                     const at = new Date(instant);
@@ -265,4 +259,13 @@ async function answer(): Promise<string> {
     }
 }
 
-void answer().then((out) => process.stdout.write(out));
+// Node drops its cached zone when `process.env.TZ` is assigned, so the answer needs no process of its own.
+export function probeIn(zone: string, argv: string[], input = ""): string {
+    const home = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+        return answer(argv, input);
+    } finally {
+        process.env.TZ = home;
+    }
+}

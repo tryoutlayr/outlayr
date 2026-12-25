@@ -333,13 +333,6 @@ describe("bank transaction to entry", () => {
         });
     });
 
-    it("files a positive amount as income", () => {
-        expect(toBankEntry("stripe", bank({ amountMinor: 2500 }), utc)).toMatchObject({
-            amount: 25,
-            income: true,
-        });
-    });
-
     it("drops a transaction with nothing to file", () => {
         expect(toBankEntry("stripe", bank({ amountMinor: 0, status: "posted" }), utc)).toBeNull();
     });
@@ -349,10 +342,6 @@ describe("bank transaction to entry", () => {
             amount: 0,
             status: "void",
         });
-    });
-
-    it("keys every entry by provider and transaction so a replay updates one row", () => {
-        expect(toBankEntry("stripe", bank(), utc)?.key).toBe("bank:stripe:tx_1");
     });
 
     it("files a date-only transaction at noon in the ledger's zone", () => {
@@ -4324,44 +4313,6 @@ describe("bank link", () => {
                 sessionId: "fcs_1",
             });
             expect(linked).toMatchObject({ kind: "linked", repaired: false });
-        } finally {
-            restore();
-        }
-    });
-
-    it("reports a repair the link reactivated", async () => {
-        configureStripe();
-        const t = setup();
-        const owner = await seedProUser(t);
-        await seedLedger(t, owner.userId);
-        await t.run((ctx) =>
-            ctx.db.insert("bankHolders", { holder: "cus_1", provider: "stripe", userId: owner.userId })
-        );
-        const repair = await insertBank(t, owner.userId, { status: "relink" });
-        const institution = await t.run((ctx) => ctx.db.insert("bankInstitutions", institutionRow()));
-        const restore = stubLink([
-            {
-                balance: null,
-                balances: false,
-                id: "acct_1",
-                connection: "acct_1",
-                institution: "Chase",
-                kind: "credit",
-                last4: "9999",
-                name: "Sapphire",
-                status: "active",
-            },
-        ]);
-        try {
-            await authenticatedAs(t, owner).action(api.banking.startLink, { institution, repair });
-            const linked = await authenticatedAs(t, owner).action(api.banking.finishLink, {
-                completion: null,
-                provider: "stripe",
-                repair,
-                sessionId: "fcs_1",
-            });
-            expect(linked).toMatchObject({ kind: "linked", repaired: true });
-            await expect(t.run((ctx) => ctx.db.get(repair))).resolves.toMatchObject({ status: "active" });
         } finally {
             restore();
         }

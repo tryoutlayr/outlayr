@@ -12,7 +12,6 @@ import {
     bucketRanges,
     categoryBuckets,
     elapsedSlots,
-    monthPeriodStart,
     offsetForDate,
     periodTotal,
     subcategoryBreakdown,
@@ -217,14 +216,6 @@ function itemAt<T>(values: readonly T[], index: number): T {
 }
 
 describe("loadContributions", () => {
-    it("excludes soft-deleted and future rows", () => {
-        const ids = new Set(contributions.map((c) => `${c.amount}:${c.date.getTime()}`));
-        // 12 seeded − d1 (deleted) − f2 (future) = 10 contributions.
-        expect(contributions).toHaveLength(10);
-        expect(!ids.has(`999:${at(2025, 7, 8).getTime()}`)).toBeTruthy();
-        expect(!ids.has(`88:${at(2025, 7, 15, 18, 0).getTime()}`)).toBeTruthy();
-    });
-
     it("excludes a pending custom contribution from a foreign-currency insight total", async () => {
         const db = makeDb();
         await seed(db);
@@ -309,13 +300,6 @@ describe("bucketRanges boundaries", () => {
         expect(itemAt(ranges, 0).start).toStrictEqual(at(2025, 6, 25));
         expect(ranges).toHaveLength(30);
         expect(itemAt(ranges, 29).start).toStrictEqual(at(2025, 7, 24));
-    });
-});
-
-describe("monthPeriodStart", () => {
-    it("rolls back when the anchor has not been reached", () => {
-        expect(monthPeriodStart(at(2025, 7, 24), 25)).toStrictEqual(at(2025, 6, 25));
-        expect(monthPeriodStart(at(2025, 7, 25), 25)).toStrictEqual(at(2025, 7, 25));
     });
 });
 

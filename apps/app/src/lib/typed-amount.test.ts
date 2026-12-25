@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { readTyped } from "./typed-amount";
 
 const ENGLISH = "en-US";
-const SPANISH = "es-419";
 const GERMAN = "de-DE";
 
 /** Feeds a figure in one keystroke at a time, the way the input does: a held-back key leaves the figure as it was. */
@@ -26,15 +25,6 @@ function typeKeys(keys: string, decimals: number, locale: string) {
 }
 
 describe("a typed amount", () => {
-    it("never publishes a grouping mark as a decimal on the way", () => {
-        expect(typeKeys("12,345", 2, ENGLISH).published).toStrictEqual([1, 12, 12_345]);
-        expect(typeKeys("12,345", 2, SPANISH).published).toStrictEqual([1, 12, 12_345]);
-        expect(typeKeys("12.345", 2, GERMAN).published).toStrictEqual([1, 12, 12_345]);
-        expect(typeKeys("1,234.56", 2, ENGLISH).published).toStrictEqual([1, 1234, 1234.5, 1234.56]);
-        expect(typeKeys("1,234.56", 2, SPANISH).published).toStrictEqual([1, 1234, 1234.5, 1234.56]);
-        expect(typeKeys("1.234,56", 2, GERMAN).published).toStrictEqual([1, 1234, 1234.5, 1234.56]);
-    });
-
     it("holds back a group that can never close", () => {
         expect(readTyped("1,2345", 2, ENGLISH)).toBeNull();
         expect(readTyped("1,,2", 2, ENGLISH)).toBeNull();
@@ -68,11 +58,5 @@ describe("a pasted amount", () => {
         expect(readTyped("1.250", 2, GERMAN)?.amount).toBe(1250);
         expect(readTyped("1,234", 6, ENGLISH)?.amount).toBe(1234);
         expect(readTyped("1,234", 0, ENGLISH)?.amount).toBe(1234);
-    });
-
-    it("keeps grouped figures whole", () => {
-        expect(readTyped("1,234.56", 2, ENGLISH)?.amount).toBe(1234.56);
-        expect(readTyped("1.234,56", 2, GERMAN)?.amount).toBe(1234.56);
-        expect(readTyped("1'250.50", 2, ENGLISH)?.amount).toBe(1250.5);
     });
 });

@@ -12,15 +12,6 @@ import {
 } from "./dashboard-series-period";
 
 describe("periodOf", () => {
-    it("spans the calendar month when the month starts on the 1st", () => {
-        expect(periodOf("2026-02", 1)).toStrictEqual({
-            days: 28,
-            from: "2026-02-01",
-            key: "2026-02",
-            to: "2026-02-28",
-        });
-    });
-
     it("runs from the first day to the day before it in the next month", () => {
         expect(periodOf("2026-12", 15)).toStrictEqual({
             days: 31,

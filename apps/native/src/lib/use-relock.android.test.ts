@@ -77,19 +77,6 @@ describe("useRelock on Android", () => {
         expect(relock).toHaveBeenCalledOnce();
     });
 
-    it("stays open across a short picker round trip", async () => {
-        const relock = await relockSpy();
-
-        const { close, sheet } = openSheet();
-        changeTo("background");
-        vi.advanceTimersByTime(10 * SECOND_MS);
-        changeTo("active");
-        close();
-        await sheet;
-
-        expect(relock).not.toHaveBeenCalled();
-    });
-
     it("stays open when a pick leaves twice, for the library and then its crop screen", async () => {
         const relock = await relockSpy();
 

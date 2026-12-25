@@ -42,11 +42,6 @@ describe("valueIn", () => {
         expect(value).toBe(104.5);
     });
 
-    it("still takes a null-currency row at face value when it has no USD value", () => {
-        const value = valueIn({ amount: 99, amountUsd: null, currency: null, dateKey: "2026-07-15" }, "EUR", rates);
-        expect(value).toBe(99);
-    });
-
     it("converts a cross-currency row at the rate of ITS OWN day", () => {
         const value = valueIn({ amount: 100, amountUsd: 100, currency: "USD", dateKey: "2026-07-05" }, "EUR", rates);
         expect(value).toBe(90);

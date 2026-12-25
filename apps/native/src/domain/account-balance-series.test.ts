@@ -1,12 +1,10 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
 import { accountBalanceSeries } from "./account-balance-series";
 import type { AccountBalanceSeriesAccount } from "./account-balance-series";
 import { formatDayMonth } from "./dates";
+import { probeIn } from "./dst-probe";
 import type { PlottedCell } from "./goal-balance-series";
 
 const NOW = new Date("2026-08-10T12:00:00Z");
@@ -21,15 +19,7 @@ function account(overrides: Partial<AccountBalanceSeriesAccount> = {}): AccountB
     };
 }
 
-const inNewYork = (...args: number[]): string =>
-    execFileSync(
-        process.execPath,
-        ["--import", "tsx", join(import.meta.dirname, "dst-probe.ts"), "balance-series", ...args.map(String)],
-        {
-            encoding: "utf-8",
-            env: { ...process.env, TZ: "America/New_York" },
-        }
-    );
+const inNewYork = (...args: number[]): string => probeIn("America/New_York", ["balance-series", ...args.map(String)]);
 
 function cell(overrides: Partial<PlottedCell>): PlottedCell {
     return {

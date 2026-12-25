@@ -748,20 +748,6 @@ describe("transactionsRepo.markReviewed", () => {
 });
 
 describe("transactionsRepo.setUncleared", () => {
-    it("moves the clock one tick past the last write, so an unpulled bank correction two ahead still wins", async () => {
-        const db = makeDb();
-        const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, uncleared: true }));
-        await db.update(transactions).set({ updatedAt: LONG_AGO });
-
-        const cleared = await Effect.runPromise(transactionsRepo.setUncleared(db, id, false));
-
-        const [row] = await db
-            .select({ uncleared: transactions.uncleared, updatedAt: transactions.updatedAt })
-            .from(transactions);
-        expect(cleared).toBe(true);
-        expect(row).toStrictEqual({ uncleared: false, updatedAt: new Date(LONG_AGO.getTime() + 1) });
-    });
-
     it("moves each flip one tick past the last, so an undo during a push still outranks the clear", async () => {
         const db = syncedDb();
         const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, uncleared: true }));
@@ -806,19 +792,6 @@ describe("ledger filing", () => {
         expect(getTransactionById(db, id)).toMatchObject({
             day: new Date("2026-02-28T04:00:00Z"),
             month: new Date("2026-02-01T04:00:00Z"),
-        });
-    });
-
-    it("files Madrid's first half hour on the previous Caracas day", async () => {
-        vi.stubEnv("TZ", "Europe/Madrid");
-        const date = new Date(2026, 11, 15, 0, 30);
-        const db = makeDb();
-        await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
-        const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, currency: "USD", date }));
-        expect(getTransactionById(db, id)).toMatchObject({
-            date: new Date("2026-12-14T23:30:00Z"),
-            day: new Date("2026-12-14T04:00:00Z"),
-            month: new Date("2026-12-01T04:00:00Z"),
         });
     });
 

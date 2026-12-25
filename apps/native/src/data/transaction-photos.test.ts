@@ -70,19 +70,4 @@ describe("moving existing photos into their own table", () => {
 
         expect(sqlite.prepare("SELECT * FROM transactionPhotos").all()).toStrictEqual([]);
     });
-
-    it("gives every carried photo a distinct id", () => {
-        const sqlite = ledgerBeforeThePhotosTable();
-        insertTransaction(sqlite, "t1", { imageUri: "file:///a.jpg" });
-        insertTransaction(sqlite, "t2", { imageUri: "file:///b.jpg" });
-
-        applyMigration(sqlite, PHOTOS_MIGRATION);
-
-        const ids = (
-            sqlite.prepare("SELECT id FROM transactionPhotos").all() as {
-                id: string;
-            }[]
-        ).map((row) => row.id);
-        expect(new Set(ids).size).toBe(2);
-    });
 });

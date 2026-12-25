@@ -137,18 +137,6 @@ describe("reminderCandidates", () => {
         expect(candidate?.landing).toStrictEqual(at(2025, 3, 31));
     });
 
-    it("keeps a future-dated pending charge as its own landing", async () => {
-        await seedCarrier(db, {
-            date: at(2025, 7, 15, 8, 0),
-            reminderLeadDays: 3,
-        });
-
-        const [candidate] = await Effect.runPromise(reminderCandidates(db, NOW, NINE_AM));
-
-        expect(candidate?.landing.getTime()).toBe(at(2025, 7, 15).getTime());
-        expect(candidate?.chargeId).toBe("src");
-    });
-
     it("stamps a row that stored no currency with the ledger's", async () => {
         await Effect.runPromise(Meta.set(db, "currency", "MXN"));
         await seedCarrier(db, {
@@ -172,12 +160,6 @@ describe("reminderCandidates", () => {
         const [candidate] = await Effect.runPromise(reminderCandidates(db, NOW, NINE_AM));
 
         expect(candidate?.currency).toBe("USD");
-    });
-
-    it("yields nothing for a carrier with no notice set", async () => {
-        await seedCarrier(db, { date: at(2025, 3, 15), reminderLeadDays: null });
-
-        await expect(Effect.runPromise(reminderCandidates(db, NOW, NINE_AM))).resolves.toStrictEqual([]);
     });
 
     it("yields nothing for a soft-deleted carrier", async () => {

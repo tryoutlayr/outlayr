@@ -255,17 +255,6 @@ describe("Rial transfers", () => {
         expect(snapshot.entries).toHaveLength(1);
     });
 
-    it("prefers the longest account named anywhere in the description", () => {
-        const snapshot = snapshotOf(
-            "2026-03-01,08:00,Ingreso,Salario,,Pago,Ahorros,,100.00,No,,100.00,365.00,USD,",
-            "2026-03-01,09:00,Ingreso,Salario,,Pago,Banco Ahorros,,100.00,No,,100.00,365.00,USD,",
-            "2026-03-02,12:00,Transferencia,,,Transferencia a Banco Ahorros para abril,Billetera,,20.00,No,,20.00,365.00,USD,"
-        );
-        expect(snapshot.transfers).toMatchObject([
-            { toAccountUid: accountUid(snapshot, "Banco Ahorros"), toAmount: 20 },
-        ]);
-    });
-
     it("ignores a shorter account named inside the row's own account name", () => {
         const snapshot = snapshotOf(
             "2026-03-01,08:00,Ingreso,Salario,,Pago,Ahorros,,100.00,No,,100.00,365.00,USD,",

@@ -161,6 +161,7 @@ const worklets: Plugin = {
 };
 
 const ANDROID_TESTS = "src/**/*.android.test.ts";
+const DOMAIN_TESTS = "src/domain/**/*.test.ts";
 
 const extensionsFor = (os: Os): string[] =>
     [os, "native", ""].flatMap((platform) =>
@@ -213,7 +214,14 @@ export default defineConfig({
                 extends: true,
                 plugins: [releaseCompile("ios")],
                 resolve: { extensions: extensionsFor("ios") },
-                test: { name: "ios", include: ["src/**/*.test.{ts,tsx}"], exclude: [ANDROID_TESTS] },
+                test: { name: "ios", include: ["src/**/*.test.{ts,tsx}"], exclude: [ANDROID_TESTS, DOMAIN_TESTS] },
+            },
+            {
+                extends: true,
+                plugins: [releaseCompile("ios")],
+                resolve: { extensions: extensionsFor("ios") },
+                // Lint keeps domain pure, so its files can share a worker instead of each loading every module again.
+                test: { name: "domain", include: [DOMAIN_TESTS], isolate: false },
             },
             {
                 extends: true,

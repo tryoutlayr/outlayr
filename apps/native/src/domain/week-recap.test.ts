@@ -1,11 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { partsByEntry } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it, test } from "vite-plus/test";
 
+import { probeIn } from "./dst-probe";
 import type { CategoryMeta } from "./insights";
 import type { RecapRow } from "./month-recap";
 import { recapWeek } from "./recap-week";
@@ -182,13 +180,7 @@ describe("recapWeek", () => {
 });
 
 const inHavana = (...args: number[]): unknown =>
-    JSON.parse(
-        execFileSync(
-            process.execPath,
-            ["--import", "tsx", join(import.meta.dirname, "dst-probe.ts"), "week-recap", ...args.map(String)],
-            { encoding: "utf-8", env: { ...process.env, TZ: "America/Havana" } }
-        )
-    );
+    JSON.parse(probeIn("America/Havana", ["week-recap", ...args.map(String)]));
 
 // Cuba skips 00:00 on 2026-03-08, so that Sunday-start week begins at 01:00 and must still end at Mar 15 00:00.
 test("cuts the week at local midnight where DST skips 00:00", () => {

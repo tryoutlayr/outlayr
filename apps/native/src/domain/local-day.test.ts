@@ -1,20 +1,10 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { namedZone } from "@outlayr/money/zoned-calendar";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { probeIn } from "./dst-probe";
 import { addLocalMonths, onUtcPickerDay, payDays, startOfLocalDay, tomorrowLocal, utcPickerDay } from "./local-day";
 
-const inNewYork = (...args: (number | string)[]): string =>
-    execFileSync(
-        process.execPath,
-        ["--import", "tsx", join(import.meta.dirname, "dst-probe.ts"), ...args.map(String)],
-        {
-            encoding: "utf-8",
-            env: { ...process.env, TZ: "America/New_York" },
-        }
-    );
+const inNewYork = (...args: (number | string)[]): string => probeIn("America/New_York", args.map(String));
 
 describe("the reader's calendar", () => {
     it("floors to the local midnight, not the epoch's", () => {

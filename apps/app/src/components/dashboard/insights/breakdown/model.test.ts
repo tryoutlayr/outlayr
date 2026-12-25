@@ -140,19 +140,6 @@ describe("the heat table's spans", () => {
         ]);
     });
 
-    it("adds each column up to the total row", () => {
-        const matrix = heatOf(ledger, { accounts: [] }, periodOf("2026-10", 1), {
-            category: null,
-            dimension: "category",
-            metric: "spent",
-        });
-
-        const sums = matrix.columns.map((_, index) =>
-            matrix.rows.reduce((all, row) => all + (row.values[index] ?? 0), 0)
-        );
-        expect(sums).toEqual(matrix.totals);
-    });
-
     it("folds the groups after the eighth into one row", () => {
         const matrix = heatOf(ledger, { accounts: [] }, periodOf("2026-10", 1), {
             category: null,

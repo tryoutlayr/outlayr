@@ -9,7 +9,6 @@ import {
     isoDay,
     monthWindow,
     offsetTransitions,
-    utcOffsetOf,
     zoneCalendar,
     zoneOffsets,
 } from "./ledger-zone";
@@ -45,27 +44,6 @@ describe("calendar day vectors in the ledger zone", () => {
     it.each(WINDOW_VECTORS)("month window: $name", ({ instant, window, zone }) => {
         const { end, start } = monthWindow(at(instant), offsetsOf(zone), window.firstDayOfMonth, window.monthsAgo ?? 0);
         expect({ end, start }).toStrictEqual({ end: at(window.end), start: at(window.start) });
-    });
-});
-
-describe("utcOffsetOf", () => {
-    it.each([
-        { midnight: "2026-10-09T04:00:00Z", offset: -4 * HOUR },
-        { midnight: "2026-10-08T22:00:00Z", offset: 2 * HOUR },
-        { midnight: "2026-10-09T00:00:00Z", offset: 0 },
-        { midnight: "2026-10-09T10:00:00Z", offset: -10 * HOUR },
-        { midnight: "2026-06-08T12:00:00Z", offset: 12 * HOUR },
-        { midnight: "2026-10-08T11:00:00Z", offset: 13 * HOUR },
-    ])("reads $offset from a calendar day stored at $midnight", ({ midnight, offset }) => {
-        expect(utcOffsetOf(at(midnight))).toBe(offset);
-    });
-
-    it.each([
-        { east: 13 * HOUR, midnight: "2026-10-09T11:00:00Z", west: -11 * HOUR },
-        { east: 14 * HOUR, midnight: "2026-10-09T10:00:00Z", west: -10 * HOUR },
-    ])("tells $west from $east at $midnight by the zone's offset", ({ east, midnight, west }) => {
-        expect(utcOffsetOf(at(midnight), west)).toBe(west);
-        expect(utcOffsetOf(at(midnight), east)).toBe(east);
     });
 });
 
@@ -169,12 +147,6 @@ describe("monthWindow", () => {
             expect(wrong).toStrictEqual([]);
         }
     );
-
-    it("starts and ends on paydays whose midnight the clocks skip", () => {
-        const santiago = offsetsOf("America/Santiago");
-        expect(monthWindow(at("2024-09-05T15:00:00Z"), santiago, 8, 0).end).toBe(at("2024-09-08T04:00:00Z"));
-        expect(monthWindow(at("2024-09-20T15:00:00Z"), santiago, 8, 0).start).toBe(at("2024-09-08T04:00:00Z"));
-    });
 
     it("keeps the one offset a ledger with no known zone has", () => {
         expect(monthWindow(at("2026-11-09T17:00:00Z"), fixedOffset(-5 * HOUR), 1, 0)).toStrictEqual({

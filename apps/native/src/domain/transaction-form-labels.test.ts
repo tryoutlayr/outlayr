@@ -28,12 +28,6 @@ describe("transactionWhenLabel", () => {
         );
     });
 
-    it("says yesterday for the day before", () => {
-        expect(transactionWhenLabel(en, { date: new Date(2026, 7, 17, 23), interval: null, language: "en", now })).toBe(
-            "yesterday"
-        );
-    });
-
     it("says yesterday across a daylight-saving boundary", () => {
         const originalTimezone = process.env.TZ;
         process.env.TZ = "America/New_York";

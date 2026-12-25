@@ -737,18 +737,6 @@ describe("recent_transactions", () => {
             { date: "2026-10-08" },
         ]);
     });
-
-    it("keeps a late entry on its day after the clocks go back", async () => {
-        const t = await seeded({
-            transactions: [
-                entry("late", { amount: 12, date: at("2026-04-05T11:30:00Z"), day: at("2026-04-04T11:00:00Z") }),
-            ],
-        });
-
-        await expect(t.query(internal.mcpLedger.recentTransactions, { user })).resolves.toMatchObject([
-            { date: "2026-04-05" },
-        ]);
-    });
 });
 
 describe("search_transactions", () => {

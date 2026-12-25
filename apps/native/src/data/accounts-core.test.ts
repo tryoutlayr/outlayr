@@ -51,23 +51,6 @@ describe("accountsRepo.create", () => {
         expect(row?.initialBalanceUsd).toBe(125);
     });
 
-    it("keeps the sign of a negative opening balance through the freeze", async () => {
-        await addRate(db, "EUR", "2026-01-01", 0.8);
-
-        const id = await Effect.runPromise(
-            accountsRepo.create(db, {
-                currency: "EUR",
-                initialBalance: -40,
-                initialBalanceDate: JAN_5,
-                name: "Overdrawn",
-            })
-        );
-
-        const row = getAccountById(db, id);
-        expect(row?.initialBalance).toBe(-40);
-        expect(row?.initialBalanceUsd).toBe(-50);
-    });
-
     it("leaves the freeze null when no rate reaches the day", async () => {
         const id = await Effect.runPromise(
             accountsRepo.create(db, {

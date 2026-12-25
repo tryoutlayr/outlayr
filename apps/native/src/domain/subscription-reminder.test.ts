@@ -1,10 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { normalizeLead, REMINDER_LEAD_OFF } from "@outlayr/money/entry-row";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { describe, expect, it } from "vite-plus/test";
 
+import { probeIn } from "./dst-probe";
 import {
     effectiveLead,
     MAX_PENDING_SUBSCRIPTION_REMINDERS,
@@ -99,24 +97,15 @@ describe("when a reminder fires", () => {
         expect(wallClock(fire)).toStrictEqual([2026, 5, 14, 9, 0, 0]);
     });
 
-    // A subprocess with `TZ` set: the host zone may have no DST, and Jest caches the zone on first `Date` use, so
-    // mutating `process.env.TZ` here would be ignored.
+    // The host zone may have no DST.
     it("keeps the chosen hour across a DST change", () => {
-        const probe = join(import.meta.dirname, "dst-probe.ts");
-        const out = execFileSync(
-            process.execPath,
-            [
-                "--import",
-                "tsx",
-                probe,
-                "reminder",
-                JSON.stringify([
-                    [2026, 2, 15],
-                    [2026, 2, 1],
-                ]),
-            ],
-            { encoding: "utf-8", env: { ...process.env, TZ: "America/New_York" } }
-        );
+        const out = probeIn("America/New_York", [
+            "reminder",
+            JSON.stringify([
+                [2026, 2, 15],
+                [2026, 2, 1],
+            ]),
+        ]);
         const { landingOffset, earlierOffset, fire } = JSON.parse(out) as {
             landingOffset: number;
             earlierOffset: number;

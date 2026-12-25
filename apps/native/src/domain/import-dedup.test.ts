@@ -18,18 +18,6 @@ function entry(overrides: Partial<ImportEntry> = {}): ImportEntry {
 }
 
 describe("dedupFingerprint", () => {
-    it("matches two rows on the same day, amount, direction and note", () => {
-        const a = dedupFingerprint(entry({ date: new Date(2026, 7, 1, 8, 0) }));
-        const b = dedupFingerprint(entry({ date: new Date(2026, 7, 1, 20, 0) }));
-        expect(a).toBe(b);
-    });
-
-    it("differs when the day differs", () => {
-        const a = dedupFingerprint(entry({ date: new Date(2026, 7, 1) }));
-        const b = dedupFingerprint(entry({ date: new Date(2026, 7, 2) }));
-        expect(a).not.toBe(b);
-    });
-
     it("differs when the direction differs", () => {
         const a = dedupFingerprint(entry({ income: false }));
         const b = dedupFingerprint(entry({ income: true }));

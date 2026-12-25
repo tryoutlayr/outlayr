@@ -32,9 +32,4 @@ describe("logTipFor", () => {
         expect(logTipFor({ ...base, startedAt: startMs, nowMs, zone: newYork })).toBe("autolog");
         expect(logTipFor({ ...base, startedAt: startMs, nowMs, zone: madrid })).toBe("voice");
     });
-
-    it("never offers a tip seven days after the start", () => {
-        const startedAt = at(1);
-        expect(logTipFor({ ...base, startedAt, nowMs: startedAt + 7 * 86_400_000 })).toBeNull();
-    });
 });

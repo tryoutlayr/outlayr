@@ -1,9 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vite-plus/test";
 
 import { clockAdvances, nextClockTick, nextClockWake } from "./clock";
+import { probeIn } from "./dst-probe";
 
 const HOUR_MS = 3_600_000;
 
@@ -18,19 +16,9 @@ interface DstProbeResult {
     tick: number;
 }
 
-/**
- * A subprocess forced to America/New_York: Jest caches the host zone on first `Date` use, so mutating `TZ` here is
- * ignored. Wall-clock tuples, not epoch ms, so this process's zone cannot shift "local midnight"; stdin, not argv,
- * because a year of hours passes Linux's 128 KiB argument limit.
- */
+/** Wall-clock tuples, not epoch ms, so this process's zone cannot shift "local midnight". */
 function ticksInNewYork(dateArgs: [number, number, number, number][]): DstProbeResult[] {
-    const probe = join(import.meta.dirname, "dst-probe.ts");
-    const out = execFileSync(process.execPath, ["--import", "tsx", probe, "clock"], {
-        encoding: "utf-8",
-        env: { ...process.env, TZ: "America/New_York" },
-        input: JSON.stringify(dateArgs),
-        maxBuffer: 8 * 1024 * 1024,
-    });
+    const out = probeIn("America/New_York", ["clock"], JSON.stringify(dateArgs));
     return JSON.parse(out);
 }
 

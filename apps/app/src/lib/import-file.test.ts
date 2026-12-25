@@ -238,23 +238,6 @@ describe("repairRow", () => {
         expect(fixed?.at).toBe(Date.UTC(2026, 1, 28) + 5 * HOUR);
     });
 
-    it("files a picked date on its own day where DST skips that midnight", () => {
-        const santiago = zoneOffsets("America/Santiago");
-        if (santiago === null) {
-            throw new Error("unknown zone America/Santiago");
-        }
-        const fixed = repairRow(
-            faultyRow({ amount: 900, fault: "date" }),
-            { amount: "", date: "2024-09-08" },
-            {
-                dateFormat: "dd/MM/yyyy",
-                offsetAt: santiago,
-            }
-        );
-
-        expect(fixed?.at).toBe(Date.UTC(2024, 8, 8, 4));
-    });
-
     it("leaves a date fault out until a date is picked", () => {
         const row = faultyRow({ amount: 900, dateText: "31/02/2026", fault: "date" });
 

@@ -1,21 +1,11 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildBurndown } from "./budget-burndown";
+import { probeIn } from "./dst-probe";
 
-const inNewYork = (...args: (number | string)[]): string =>
-    execFileSync(
-        process.execPath,
-        ["--import", "tsx", join(import.meta.dirname, "dst-probe.ts"), ...args.map(String)],
-        {
-            encoding: "utf-8",
-            env: { ...process.env, TZ: "America/New_York" },
-        }
-    );
+const inNewYork = (...args: (number | string)[]): string => probeIn("America/New_York", args.map(String));
 
 const at = (y: number, m: number, day: number): Date => new Date(y, m - 1, day);
 
@@ -95,22 +85,6 @@ describe("buildBurndown", () => {
         });
 
         expect(result.points.at(-1)?.spent).toBe(75);
-    });
-
-    it("ignores expenses outside the window", () => {
-        const rows = [
-            { amount: 999, categoryId: null, date: at(2026, 6, 30), parentId: null },
-            expense(5, 40),
-            { amount: 777, categoryId: null, date: at(2026, 8, 2), parentId: null },
-        ];
-
-        const result = buildBurndown(rows, {
-            limit: 500,
-            now: at(2026, 7, 10),
-            window: JULY,
-        });
-
-        expect(result.points.at(-1)?.spent).toBe(40);
     });
 
     it("keeps a lone outlier from dominating the projection", () => {

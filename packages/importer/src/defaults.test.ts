@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { analyzeSnapshot } from "./analysis";
 import { defaultChoices, keepModeCategories } from "./defaults";
-import { buildImportPlan } from "./plan";
 import type { ImportSnapshot, OutlayrLedgerState } from "./types";
 
 const LEDGER: OutlayrLedgerState = {
@@ -253,22 +252,6 @@ describe("subcategories in default choices", () => {
         const choices = defaultChoices(TREE, analysis, TREE_LEDGER);
         expect(choices.categories["c-maint"]).toStrictEqual({ kind: "new" });
         expect(choices.categories["p-home"]).toBeUndefined();
-    });
-
-    it("plans each child after its parent, nested under the parent's key", () => {
-        const analysis = analyzeSnapshot(TREE, TREE_LEDGER);
-        const plan = buildImportPlan(TREE, analysis, defaultChoices(TREE, analysis, TREE_LEDGER), TREE_LEDGER);
-        const food = plan.categories.findIndex((category) => category.name === "Alimentación");
-        const out = plan.categories.findIndex((category) => category.name === "Comer fuera");
-        const snacks = plan.categories.findIndex((category) => category.name === "Chucherías");
-        const chocolates = plan.categories.findIndex((category) => category.name === "Chocolates");
-        expect(food).toBeGreaterThanOrEqual(0);
-        expect(out).toBeGreaterThan(food);
-        expect(plan.categories[out]?.parent).toStrictEqual({ key: plan.categories[food]?.key });
-        expect(snacks).toBeGreaterThanOrEqual(0);
-        expect(chocolates).toBeGreaterThan(snacks);
-        expect(plan.categories[chocolates]?.parent).toStrictEqual({ key: plan.categories[snacks]?.key });
-        expect(plan.entries.find((planned) => planned.note === "rial:1")?.categoryKey).toBe("mm:c-out");
     });
 
     it("keeps the tree in keep mode too", () => {

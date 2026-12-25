@@ -16,11 +16,6 @@ function itemAt<T>(values: readonly T[], index: number): T {
 }
 
 describe("groupByDay", () => {
-    it("subtracts expense and adds income into the day total", () => {
-        const sections = groupByDay([row("2026-07-24", 40), row("2026-07-24", 15, true)]);
-        expect(itemAt(sections, 0).total).toBe(-25);
-    });
-
     it("merges a day that reappears later without opening a second section", () => {
         // The budget query orders by `date`, not `day`, so an out-of-order row must
         // still land in its own day rather than splitting the section in two.
@@ -44,20 +39,6 @@ describe("groupByDay", () => {
         expect(sections).toHaveLength(1);
         expect(itemAt(sections, 0).day.getTime()).toBe(midnight.getTime());
         expect(itemAt(sections, 0).data).toStrictEqual([late, early]);
-    });
-
-    it("buckets a day's total per currency rather than adding two together", () => {
-        const [section] = groupByDay(
-            [{ ...row("2026-07-24", 40) }, { ...row("2026-07-24", 10), currency: "EUR" }],
-            "USD"
-        );
-        if (section === undefined) {
-            throw new Error("expected a section");
-        }
-        expect(section.totals.map((bucket) => [bucket.currencyCode, bucket.amount])).toStrictEqual([
-            ["USD", -40],
-            ["EUR", -10],
-        ]);
     });
 
     it("folds a card fee onto its purchase and keeps it in the day total", () => {

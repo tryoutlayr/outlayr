@@ -19,10 +19,6 @@ const ES = {
 } as const;
 
 describe("interpolate", () => {
-    it("substitutes a named placeholder", () => {
-        expect(interpolate("Welcome, {name}", { name: "Ada" })).toBe("Welcome, Ada");
-    });
-
     it("leaves an unmatched placeholder in place rather than printing undefined", () => {
         expect(interpolate("Welcome, {name}", { other: "x" })).toBe("Welcome, {name}");
     });

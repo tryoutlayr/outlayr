@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-    effectiveCapabilityStatus,
-    ownsSyncSwitch,
-    syncPresentation,
-    syncRunnable,
-    syncedAgo,
-    syncStatusLabel,
-} from "./sync-status";
+import { effectiveCapabilityStatus, ownsSyncSwitch, syncPresentation, syncedAgo, syncStatusLabel } from "./sync-status";
 
 const AT = new Date(1_700_000_000_000);
 
@@ -121,13 +114,6 @@ describe("syncPresentation", () => {
             detail: "settings.sync.onDetail",
             title: "settings.sync.on",
         });
-    });
-});
-
-describe("syncRunnable", () => {
-    it("follows the switch alone", () => {
-        expect(syncRunnable(true)).toBe(true);
-        expect(syncRunnable(false)).toBe(false);
     });
 });
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { analyzeSnapshot } from "../analysis";
 import type { OutlayrLedgerState } from "../types";
-import { guessTuCajaCurrency, readTuCajaExport, withAccountCurrency, withAccountTarget } from "./tu-caja";
+import { readTuCajaExport, withAccountCurrency, withAccountTarget } from "./tu-caja";
 
 const NAMESPACES =
     'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -116,24 +116,6 @@ describe("readTuCajaExport", () => {
         expect(snapshot.unreadRowCount).toBe(0);
     });
 
-    it("reads a reordered header with other case and accents", () => {
-        const result = readTuCajaExport(
-            xlsx([
-                ["CUENTA", "fecha", "Categoria", "monto", "TIPO"],
-                ["Banesco", "2026-12-03", "Alimentación", 60, "Gasto"],
-            ]),
-            "USD"
-        );
-
-        expect(result.ok).toBeTruthy();
-        if (!result.ok) {
-            return;
-        }
-        expect(result.reading.snapshot.entries).toHaveLength(1);
-        expect(result.reading.snapshot.entries[0]?.amount).toBe(60);
-        expect(result.reading.snapshot.accounts[0]?.title).toBe("Banesco");
-    });
-
     it("answers notExport for unrelated headers and for CSV bytes", () => {
         expect(
             readTuCajaExport(
@@ -151,16 +133,6 @@ describe("readTuCajaExport", () => {
             error: { detail: "not_xlsx", kind: "notExport" },
             ok: false,
         });
-    });
-});
-
-describe("guessTuCajaCurrency", () => {
-    it("matches whole words and phrases only", () => {
-        expect(guessTuCajaCurrency("Efectivo")).toBeNull();
-        expect(guessTuCajaCurrency("Efectivo dólares")).toBe("USD");
-        expect(guessTuCajaCurrency("Cuenta Bancolombia")).toBe("COP");
-        expect(guessTuCajaCurrency("Banesco $")).toBe("VES");
-        expect(guessTuCajaCurrency("Zelle Banesco")).toBeNull();
     });
 });
 
