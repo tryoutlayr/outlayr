@@ -7,24 +7,17 @@ import { useIntlayer } from "react-intlayer";
 
 import type { AccountRow } from "@/components/dashboard/accounts/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useCategoryOptions } from "@/components/dashboard/transactions/entry-form-parts";
 import { useSubmitGuard } from "@/components/ui/amount-draft";
-import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { SUB_OPTION } from "@/components/ui/pick";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText } from "@/lib/exchange-quote";
 import { carriesLabel } from "@/lib/labelled-amount";
-import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
-import { cn } from "@/lib/utils";
 
 import { useDateFormat } from "../home/format";
-import { addMonths, DEFAULT_PLAN_MONTHS } from "./dialog-support";
 import type { Move, Problem } from "./dialog-support";
 import { AccountPick, DayField } from "./fields";
 import type { PlanLine } from "./model";
@@ -314,105 +307,6 @@ export function NoteField({
     );
 }
 
-export function CategoryField({
-    error,
-    income,
-    onPick,
-    placeholder,
-    value,
-}: {
-    error: ReactNode;
-    income: boolean;
-    onPick: (id: string) => void;
-    placeholder?: string;
-    value: string | null;
-}) {
-    const { ledger } = useDashboard();
-    const { form } = useIntlayer("dashboard-debts");
-    const options = useCategoryOptions(ledger, income);
-    const picked = options.find((option) => option.value === value);
-    const items = options.map(({ label, value: id }) => ({ label, value: id }));
-    return (
-        <Field className="gap-1.5" data-invalid={error === null ? undefined : true}>
-            <FieldLabel className={FIELD_LABEL}>{form.category}</FieldLabel>
-            <Select
-                items={items}
-                onValueChange={(next) => {
-                    if (next !== null) {
-                        onPick(next);
-                    }
-                }}
-                value={value}
-            >
-                <SelectTrigger
-                    aria-invalid={error !== null || undefined}
-                    aria-label={form.category.value}
-                    className="min-h-app-control h-auto py-2"
-                >
-                    {picked?.icon}
-                    <SelectValue
-                        className="wrap-anywhere whitespace-normal!"
-                        placeholder={placeholder ?? form.categoryPlaceholder.value}
-                    />
-                </SelectTrigger>
-                <SelectContent>
-                    {options.map((option) => (
-                        <SelectItem
-                            className={cn(
-                                "h-auto min-h-9 wrap-anywhere whitespace-normal!",
-                                option.parent ? SUB_OPTION : ""
-                            )}
-                            key={option.value}
-                            value={option.value}
-                        >
-                            {option.icon}
-                            {option.label}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-            {error === null ? null : <FieldErrorText>{error}</FieldErrorText>}
-        </Field>
-    );
-}
-
-/** A day to pay back by, or none: picking one sets a payoff plan after the write. */
-export function PlanDayField({
-    day,
-    invalid,
-    label,
-    note,
-    onDay,
-}: {
-    day: string | null;
-    invalid: boolean;
-    label: string;
-    note?: ReactNode;
-    onDay: (day: string | null) => void;
-}) {
-    const { ledger } = useDashboard();
-    const { form, plan } = useIntlayer("dashboard-debts");
-    return (
-        <Field className="gap-1.5" data-invalid={invalid ? true : undefined}>
-            <FieldLabel className={FIELD_LABEL}>{label}</FieldLabel>
-            {day === null ? (
-                <Button
-                    className="text-app-muted w-full justify-start px-3 font-normal"
-                    onClick={() => onDay(addMonths(ledger.today, DEFAULT_PLAN_MONTHS))}
-                    type="button"
-                    variant="outline"
-                >
-                    {form.optional}
-                </Button>
-            ) : (
-                <DayField day={day} invalid={invalid} label={label} min={addDays(ledger.today, 1)} onDay={onDay} />
-            )}
-            {day !== null && note ? <span className="text-app-muted text-app-caption">{note}</span> : null}
-            {invalid ? <FieldErrorText>{plan.dateRequired}</FieldErrorText> : null}
-        </Field>
-    );
-}
-
 export function MoveFields({
     accountLabel,
     move,
@@ -483,33 +377,6 @@ export function ProblemLine({ problem }: { problem: Problem }) {
         <p className={ERROR_TEXT} role="alert">
             {problem === "rateMissing" ? form.noRate : form.saveFailed}
         </p>
-    );
-}
-
-export function Footer({
-    children,
-    dim,
-    formId,
-    label,
-    onClose,
-}: {
-    children?: ReactNode;
-    dim: boolean;
-    formId: string;
-    label: ReactNode;
-    onClose: () => void;
-}) {
-    const { cancel } = useIntlayer("dashboard-debts");
-    return (
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">
-            {children}
-            <Button onClick={onClose} type="button" variant="outline">
-                {cancel}
-            </Button>
-            <Button className={dim ? "opacity-50" : undefined} form={formId} type="submit" variant="default">
-                {label}
-            </Button>
-        </div>
     );
 }
 

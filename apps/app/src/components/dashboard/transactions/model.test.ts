@@ -11,7 +11,6 @@ import {
     dayRunsOf,
     exportLines,
     inTab,
-    linesOf,
     narrowed,
     queryRows,
     rangeOf,
@@ -138,18 +137,6 @@ it("keeps the all-dates review count reachable when a future entry and attached 
     const posted = queryRows(flagged, query({ range: null }), () => "");
     expect(flaggedIds).toStrictEqual(new Set(["late dinner", "amazon", "october"]));
     expect(posted.filter((row) => inTab("review", row, flaggedIds))).toHaveLength(flaggedIds.size);
-});
-
-describe("linesOf", () => {
-    it("groups by the day in the ledger's time zone, not UTC", () => {
-        const lines = linesOf(ledger, queryRows(ledger, query(), textOf), true);
-        const days = lines.flatMap((line) => (line.type === "day" ? [line.day] : []));
-        const late = lines.findIndex((line) => line.type === "row" && line.row.id === "late dinner");
-        const header = lines.slice(0, late).findLast((line) => line.type === "day");
-
-        expect(days).toStrictEqual(["2026-11-08", "2026-11-07", "2026-11-06", "2026-11-05"]);
-        expect(header).toStrictEqual({ day: "2026-11-07", net: 960, type: "day" });
-    });
 });
 
 describe("dayRunsOf", () => {

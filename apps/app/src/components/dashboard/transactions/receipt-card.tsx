@@ -3,12 +3,10 @@ import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { StoredReceipt } from "@outlayr/money/receipt";
 import type { ReactNode } from "react";
-import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { IconButton } from "@/components/ui/icon-button";
 import { useDisplayFormat } from "@/lib/ledger-settings";
-import { isReceiptFile } from "@/lib/receipt-scan";
 
 const CARD = "border-border rounded-app-md flex w-full items-center gap-3 border p-2.5 text-left";
 const RECEIPT_LINES = ["w-7", "w-5", "w-7", "w-4", "w-6"] as const;
@@ -29,51 +27,6 @@ function CardText({ subtitle, title }: { subtitle: ReactNode; title: ReactNode }
             <span className="text-app-body truncate font-medium">{title}</span>
             <span className="text-app-label text-muted-foreground truncate">{subtitle}</span>
         </span>
-    );
-}
-
-export function FilesLabel({ children }: { children?: ReactNode }) {
-    const { files } = useIntlayer("dashboard-receipt");
-    return (
-        <p className="text-app-label text-muted-foreground flex items-center justify-between">
-            {files}
-            {children}
-        </p>
-    );
-}
-
-/** The Add form's way in: click to pick, or drop a photo or PDF straight on it. */
-export function ScanCard({ onScan }: { onScan: (file?: File) => void }) {
-    const { choose, drop, limit, title } = useIntlayer("dashboard-receipt");
-    const [over, setOver] = useState(false);
-    return (
-        <button
-            aria-label={title.value}
-            className={`rounded-app-lg bg-app-fill flex w-full flex-col items-center gap-2.5 border border-dashed px-4 py-9 text-center transition-colors ${over ? "border-app-tint bg-app-tint/5" : "border-app-ghost hover:border-app-edge"}`}
-            onClick={() => onScan()}
-            onDragLeave={() => setOver(false)}
-            onDragOver={(event) => {
-                event.preventDefault();
-                setOver(true);
-            }}
-            onDrop={(event) => {
-                event.preventDefault();
-                setOver(false);
-                const file = [...event.dataTransfer.files].find(isReceiptFile);
-                if (file) {
-                    onScan(file);
-                }
-            }}
-            type="button"
-        >
-            <ReceiptTile />
-            <span className="text-app-title font-semibold">{title}</span>
-            <span className="text-app-label text-muted-foreground">{drop}</span>
-            <span className="app-control text-app-label rounded-app-sm bg-app-bg mt-1 inline-flex h-8 items-center border px-2.5 font-medium">
-                {choose}
-            </span>
-            <span className="text-app-caption text-muted-foreground">{limit}</span>
-        </button>
     );
 }
 

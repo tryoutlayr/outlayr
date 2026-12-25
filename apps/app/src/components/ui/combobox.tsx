@@ -3,18 +3,11 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import type { ComponentPropsWithRef, RefObject } from "react";
-import { useRef } from "react";
 
-import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 
 const Combobox = ComboboxPrimitive.Root;
-
-function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
-    return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />;
-}
 
 function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Trigger.Props) {
     return (
@@ -147,24 +140,6 @@ function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.
     );
 }
 
-function ComboboxGroup({ className, ...props }: ComboboxPrimitive.Group.Props) {
-    return <ComboboxPrimitive.Group data-slot="combobox-group" className={className} {...props} />;
-}
-
-function ComboboxLabel({ className, ...props }: ComboboxPrimitive.GroupLabel.Props) {
-    return (
-        <ComboboxPrimitive.GroupLabel
-            data-slot="combobox-label"
-            className={cn("text-app-caption text-app-muted px-2 py-1.5", className)}
-            {...props}
-        />
-    );
-}
-
-function ComboboxCollection({ ...props }: ComboboxPrimitive.Collection.Props) {
-    return <ComboboxPrimitive.Collection data-slot="combobox-collection" {...props} />;
-}
-
 function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
     return (
         <ComboboxPrimitive.Empty
@@ -178,93 +153,13 @@ function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
     );
 }
 
-function ComboboxSeparator({ className, ...props }: ComboboxPrimitive.Separator.Props) {
-    return (
-        <ComboboxPrimitive.Separator
-            data-slot="combobox-separator"
-            className={cn("bg-app-rule -mx-1 my-1 h-px", className)}
-            {...props}
-        />
-    );
-}
-
-function ComboboxChips({
-    className,
-    ...props
-}: ComponentPropsWithRef<typeof ComboboxPrimitive.Chips> & ComboboxPrimitive.Chips.Props) {
-    return (
-        <ComboboxPrimitive.Chips
-            data-slot="combobox-chips"
-            className={cn(
-                "border-app-rule bg-app-input text-app-body min-h-app-control rounded-app-sm focus-within:border-app-tint focus-within:ring-app-tint/22 has-aria-invalid:border-app-warn has-aria-invalid:ring-app-warn/20 flex flex-wrap items-center gap-1 border bg-clip-padding px-2.5 py-1 transition-colors focus-within:ring-3 has-aria-invalid:ring-3 has-data-[slot=combobox-chip]:px-1",
-                className
-            )}
-            {...props}
-        />
-    );
-}
-
-function ComboboxChip({
-    className,
-    children,
-    showRemove = true,
-    ...props
-}: ComboboxPrimitive.Chip.Props & {
-    showRemove?: boolean;
-}) {
-    return (
-        <ComboboxPrimitive.Chip
-            data-slot="combobox-chip"
-            className={cn(
-                "bg-app-fill text-app-ink text-app-caption rounded-app-xs flex h-6 w-fit items-center justify-center gap-1 px-1.5 font-medium whitespace-nowrap has-disabled:pointer-events-none has-disabled:cursor-not-allowed has-disabled:opacity-50 has-data-[slot=combobox-chip-remove]:pr-0",
-                className
-            )}
-            {...props}
-        >
-            {children}
-            {showRemove && (
-                <ComboboxPrimitive.ChipRemove
-                    render={<Button variant="ghost" className="rounded-app-xs size-5 p-0" />}
-                    className="-ml-1 opacity-50 hover:opacity-100"
-                    data-slot="combobox-chip-remove"
-                >
-                    <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} className="pointer-events-none" />
-                </ComboboxPrimitive.ChipRemove>
-            )}
-        </ComboboxPrimitive.Chip>
-    );
-}
-
-function ComboboxChipsInput({ className, ...props }: ComboboxPrimitive.Input.Props) {
-    return (
-        <ComboboxPrimitive.Input
-            data-slot="combobox-chip-input"
-            className={cn("min-w-16 flex-1 bg-transparent outline-none", className)}
-            {...props}
-        />
-    );
-}
-
-function useComboboxAnchor(): RefObject<HTMLDivElement | null> {
-    return useRef<HTMLDivElement | null>(null);
-}
-
 export {
     Combobox,
-    ComboboxChip,
-    ComboboxChips,
-    ComboboxChipsInput,
     ComboboxClear,
-    ComboboxCollection,
     ComboboxContent,
     ComboboxEmpty,
-    ComboboxGroup,
     ComboboxInput,
     ComboboxItem,
-    ComboboxLabel,
     ComboboxList,
-    ComboboxSeparator,
     ComboboxTrigger,
-    ComboboxValue,
-    useComboboxAnchor,
 };

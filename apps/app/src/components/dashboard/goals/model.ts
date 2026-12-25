@@ -237,11 +237,6 @@ export function standingAt(ledger: Ledger, view: GoalView, saved: number, day = 
     return readStanding(view, progress);
 }
 
-export interface UpcomingGoal {
-    day: string;
-    view: GoalView;
-}
-
 export interface AccountNeed {
     account: AccountRow;
     monthly: number;
@@ -254,12 +249,8 @@ export interface GoalsSummary {
     excluded: GoalView[];
     monthly: number;
     needs: AccountNeed[];
-    next: GoalView | null;
-    /** Some active goal has no rate, so the totals leave it out. */
-    partial: boolean;
     reached: GoalView[];
     toGo: number;
-    upcoming: UpcomingGoal[];
 }
 
 /** The whole minor-unit payment that clears `remaining` by `day`, and the whole months it has. */
@@ -341,11 +332,6 @@ export function goalsSummary(ledger: Ledger, views: readonly GoalView[]): GoalsS
     const decimals = decimalsFor(ledger.currency);
     const needs = accountNeeds(ledger, active);
     const excluded = active.filter((view) => !view.comparable);
-    const upcoming = active
-        .flatMap((view): UpcomingGoal[] =>
-            view.targetDay === null || view.targetDay < ledger.today ? [] : [{ day: view.targetDay, view }]
-        )
-        .toSorted((a, b) => a.day.localeCompare(b.day));
     return {
         active,
         excluded,
@@ -354,14 +340,11 @@ export function goalsSummary(ledger: Ledger, views: readonly GoalView[]): GoalsS
             decimals
         ),
         needs,
-        next: upcoming[0]?.view ?? null,
-        partial: excluded.length > 0,
         reached: views.filter((view) => view.progress.reached),
         toGo: roundMoney(
             needs.reduce((sum, need) => sum + need.toGo, 0),
             decimals
         ),
-        upcoming,
     };
 }
 

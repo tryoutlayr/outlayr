@@ -79,5 +79,3 @@ export function useLayout() {
             }),
     };
 }
-
-export type LayoutControls = ReturnType<typeof useLayout>;

@@ -657,7 +657,6 @@ export type FlowHeadline =
           delta: number | null;
           kind: "category";
           share: number;
-          usual: number | null;
       }
     | { kind: "empty" };
 
@@ -734,7 +733,6 @@ export function headlineOf(flow: RunningNet, { incomeTracking, usual, view }: He
                     delta,
                     kind: "category",
                     share: top.share,
-                    usual: usualAmount,
                 };
             }
         }

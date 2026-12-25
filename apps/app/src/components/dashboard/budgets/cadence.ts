@@ -34,11 +34,5 @@ export function useWindowNames() {
             }
             return cadence === "year" ? from.slice(0, 4) : date.day(from);
         },
-        name: (from: string, cadence: Cadence) => {
-            if (cadence === "month") {
-                return names.month(from);
-            }
-            return cadence === "year" ? from.slice(0, 4) : date.day(from);
-        },
     };
 }

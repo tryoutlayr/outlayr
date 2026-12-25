@@ -169,7 +169,3 @@ export function recapOf(ledger: Ledger, scope: Scope, month: Period): Recap {
         spentChange: priorSpent > 0 ? (spent - priorSpent) / priorSpent : null,
     };
 }
-
-/** What Pro costs a month, shown only when the month's savings clearly outweigh it and the currency is the same. */
-export const proCostIfWorth = (kept: number, cost: { amount: number; currency: string }, currency: string) =>
-    cost.currency === currency && kept > cost.amount ? cost.amount : null;

@@ -381,16 +381,6 @@ describe("projection", () => {
         expect(view && projectedFinish(alternating.ledger, view)).toBeNull();
     });
 
-    it("names the next upcoming date, not one already past", () => {
-        const { ledger, views: found } = views([
-            goal("overdue", { targetDate: Date.parse("2026-10-01T12:00:00Z") }),
-            goal("upcoming", { targetDate: Date.parse("2027-03-01T12:00:00Z") }),
-        ]);
-        const summary = goalsSummary(ledger, found);
-        expect(summary.next?.id).toBe("upcoming");
-        expect(summary.upcoming.map(({ view }) => view.id)).toStrictEqual(["upcoming"]);
-    });
-
     it("has no projection instead of throwing when the pace would land past the Date range", () => {
         const slow = views(
             [goal("house", { targetAmount: 100_000, targetAmountUsd: 100_000 })],
@@ -426,7 +416,6 @@ describe("summary", () => {
         const summary = goalsSummary(shared.ledger, shared.views);
         expect(summary.toGo).toBe(1500);
         expect(summary.monthly).toBe(750);
-        expect(summary.partial).toBe(false);
         expect(summary.needs.map(({ monthly, toGo }) => ({ monthly, toGo }))).toStrictEqual([
             { monthly: 750, toGo: 1500 },
         ]);
@@ -452,7 +441,6 @@ describe("summary", () => {
         expect(view?.targetDay).toBe("2026-11-08");
         expect(view && neededPerMonth(due.ledger, view)).toBe(600);
         expect(summary.monthly).toBe(600);
-        expect(summary.next?.id).toBe("today");
         expect(view && pacePlan(due.ledger, view)).toBeNull();
     });
 
@@ -460,7 +448,6 @@ describe("summary", () => {
         const unrated = views([goal("trip")], [], { currency: "JPY", initialBalance: 500_000 });
         const summary = goalsSummary(unrated.ledger, unrated.views);
         expect(summary.active).toHaveLength(1);
-        expect(summary.partial).toBe(true);
         expect(summary.toGo).toBe(0);
         expect(summary.monthly).toBe(0);
         const totals = activeTotals(unrated.ledger, unrated.views);
@@ -494,7 +481,6 @@ describe("summary", () => {
             }
         );
         const summary = goalsSummary(mixed.ledger, mixed.views);
-        expect(summary.partial).toBe(true);
         expect(summary.excluded).toMatchObject([{ missingCurrency: "EUR", id: "berlin" }]);
         expect(activeTotals(mixed.ledger, mixed.views)).toStrictEqual({ saved: 1000, target: 2000 });
     });

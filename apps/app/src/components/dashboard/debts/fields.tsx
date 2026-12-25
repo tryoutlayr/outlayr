@@ -16,8 +16,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
 
-export const FOOTER_PILL = "h-auto min-h-9 min-w-0 px-3 py-2 text-center whitespace-normal";
-export const LABEL = "data-invalid:text-foreground has-[[aria-invalid=true]]:text-foreground";
 const NONE = "none";
 
 export function DayField({

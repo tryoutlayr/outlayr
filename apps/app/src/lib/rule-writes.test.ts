@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { TagBooks } from "./ledger-db";
-import { linkRows, retagged, tagUseCounts } from "./rule-writes";
+import { linkRows, tagUseCounts } from "./rule-writes";
 import { docOf } from "./test-ledger";
 
 const retired = {
@@ -88,27 +88,5 @@ describe("tagUseCounts", () => {
                 ["home", 1],
             ])
         );
-    });
-});
-
-describe("retagged", () => {
-    const books: TagBooks = {
-        links: [link("l-bulk", "bulk"), link("l-home", "home"), link("l-gone", "gone")],
-        tags: [tag("bulk", "bulk"), tag("home", "home"), tag("gone", "gone", 50)],
-    };
-
-    it("links known tags by name, creates new ones and retires the links it dropped", () => {
-        const rows = retagged(books, "entry-1", ["Bulk", "road trip"], 900);
-        const created = rows.find((row) => row.table === "tags");
-
-        expect(created).toMatchObject({ fields: { name: "road trip" } });
-        expect(rows.filter((row) => row.table === "transactionTags")).toEqual([
-            expect.objectContaining({ deletedAt: null, fields: { tagId: created?.localId, transactionId: "entry-1" } }),
-            expect.objectContaining({ deletedAt: 900, localId: "l-home" }),
-        ]);
-    });
-
-    it("leaves a link to a deleted tag alone", () => {
-        expect(retagged(books, "entry-1", ["bulk", "home"], 900)).toEqual([]);
     });
 });

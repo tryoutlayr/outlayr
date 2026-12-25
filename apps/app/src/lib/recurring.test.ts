@@ -13,7 +13,6 @@ import {
     perYearOf,
     recurringModel,
     reverted,
-    upcomingBuckets,
     upcomingOf,
 } from "./recurring";
 import type { HistoryEntry, RecurringBook } from "./recurring";
@@ -136,40 +135,6 @@ describe("recurringModel", () => {
             ["T-Mobile", "2026-11-25", "month:2026-11"],
             ["Gym", "2026-12-08", "month:2026-12"],
         ]);
-    });
-
-    it("cuts the timeline into overdue, today, this week, the rest of the month, later months and later", () => {
-        const ledger = ledgerWith([
-            doc("tmo", "2026-09-25T18:00:00Z", monthly),
-            doc("gym", "2026-10-08T15:30:00Z", { ...monthly, note: "Gym" }),
-            doc("future", "2027-01-20T12:00:00Z", {
-                note: "Lease",
-                onceRecurring: true,
-                recurringType: RECURRING_TYPE.yearly,
-            }),
-        ]);
-        const buckets = upcomingBuckets(upcomingOf(modelOf(ledger), ledger), ledger.today, ledger.firstWeekday);
-        expect(
-            buckets.map((bucket) => [bucket.kind, bucket.month, bucket.rows.map((row) => row.schedule.name)])
-        ).toEqual([
-            ["overdue", null, ["T-Mobile"]],
-            ["today", null, ["Gym"]],
-            ["rest", "2026-11", ["T-Mobile"]],
-            ["month", "2026-12", ["Gym"]],
-            ["later", null, ["Lease"]],
-        ]);
-    });
-
-    it("ends this week where the ledger's week starts", () => {
-        const ledger = ledgerWith([doc("weekly", "2026-10-26T15:00:00Z", { recurringType: RECURRING_TYPE.weekly })]);
-        const rows = upcomingOf(modelOf(ledger), ledger);
-        const daysIn = (firstWeekday: number, kind: string) =>
-            upcomingBuckets(rows, ledger.today, firstWeekday)
-                .filter((bucket) => bucket.kind === kind)
-                .flatMap((bucket) => bucket.rows.map((row) => row.charge.day));
-        expect(daysIn(1, "week")).toContain("2026-11-09");
-        expect(daysIn(2, "week")).not.toContain("2026-11-09");
-        expect(daysIn(2, "rest")).toContain("2026-11-09");
     });
 
     it("reads the newest price move in the transaction currency and a year of charges", () => {

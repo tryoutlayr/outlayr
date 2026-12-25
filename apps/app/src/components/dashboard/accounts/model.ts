@@ -1052,14 +1052,6 @@ export function spentByCategoryAfter(ledger: Ledger, accountId: string, afterAt:
     return sharesOf(ledger, accountId, (flow) => afterAt === null || flow.at > afterAt);
 }
 
-/** The one account every transfer in the list went to or came from, or null when they differ. */
-export function onlyCounterpart(entries: readonly Pick<AccountEntry, "kind" | "other">[]) {
-    const moves = entries.filter((entry) => entry.kind !== "entry");
-    const [first] = moves;
-    const same = first && moves.every((entry) => entry.other === first.other && entry.kind === first.kind);
-    return same && first.other ? { id: first.other, outbound: first.kind === "outbound" } : null;
-}
-
 const CHART_STEPS = 3;
 const WIDEST = 20;
 const NICE = [1, 2, 4, 5, 10, WIDEST];

@@ -37,10 +37,6 @@ function tickIndexes(length: number) {
 }
 
 function calloutPoint(points: readonly PacePoint[], callout: PaceCallout) {
-    const exact = points.find((point) => point.day === callout.day);
-    if (exact) {
-        return exact;
-    }
     return points.find((point) => point.day >= callout.day) ?? points.at(-1);
 }
 

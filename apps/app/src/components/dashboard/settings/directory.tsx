@@ -85,24 +85,6 @@ export const SECTION_META: Record<SectionId, { icon: IconSvgElement; to: Setting
     usage: { icon: DashboardSpeed01Icon, to: "/settings/usage" },
 };
 
-export const SECTION_FIELD_ID: Record<SectionId, string> = {
-    profile: "section.profile",
-    account: "section.account",
-    invite: "section.invite",
-    about: "section.about",
-    preferences: "section.preferences",
-    time: "section.time",
-    currency: "section.currency",
-    notifications: "section.notifications",
-    email: "section.email",
-    categories: "section.categories",
-    connections: "section.connections",
-    sync: "section.sync",
-    data: "section.data",
-    plan: "section.plan",
-    usage: "section.usage",
-};
-
 export const sectionIdOfPathname = (pathname: string): SectionId | null => {
     const segment = pathname.split("/").at(2);
     if (segment === undefined) {

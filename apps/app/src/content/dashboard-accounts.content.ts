@@ -496,67 +496,6 @@ const dashboardAccounts = {
                 })
             ),
         },
-        check: {
-            daysAgo: insert(
-                t({
-                    en: "checked {{count}} days ago",
-                    de: "vor {{count}} Tagen geprüft",
-                    es: "revisado hace {{count}} días",
-                    fr: "vérifié il y a {{count}} jours",
-                    pt: "conferido há {{count}} dias",
-                    it: "controllato {{count}} giorni fa",
-                    nl: "{{count}} dagen geleden gecontroleerd",
-                    ja: "{{count}}日前にチェック",
-                    ko: "{{count}}일 전에 확인",
-                })
-            ),
-            never: t({
-                en: "never checked",
-                de: "nie geprüft",
-                es: "sin revisar",
-                fr: "jamais vérifié",
-                pt: "nunca conferido",
-                it: "mai controllato",
-                nl: "nooit gecontroleerd",
-                ja: "未チェック",
-                ko: "확인한 적 없음",
-            }),
-            stale: insert(
-                t({
-                    en: "not checked in {{count}} days",
-                    de: "seit {{count}} Tagen nicht geprüft",
-                    es: "sin revisar hace {{count}} días",
-                    fr: "non vérifié depuis {{count}} jours",
-                    pt: "sem conferir há {{count}} dias",
-                    it: "non controllato da {{count}} giorni",
-                    nl: "{{count}} dagen niet gecontroleerd",
-                    ja: "{{count}}日間チェックなし",
-                    ko: "{{count}}일 동안 확인 안 함",
-                })
-            ),
-            today: t({
-                en: "checked today",
-                de: "heute geprüft",
-                es: "revisado hoy",
-                fr: "vérifié aujourd'hui",
-                pt: "conferido hoje",
-                it: "controllato oggi",
-                nl: "vandaag gecontroleerd",
-                ja: "今日チェック済み",
-                ko: "오늘 확인",
-            }),
-            yesterday: t({
-                en: "checked yesterday",
-                de: "gestern geprüft",
-                es: "revisado ayer",
-                fr: "vérifié hier",
-                pt: "conferido ontem",
-                it: "controllato ieri",
-                nl: "gisteren gecontroleerd",
-                ja: "昨日チェック済み",
-                ko: "어제 확인",
-            }),
-        },
         columns: {
             account: t({
                 en: "Account",

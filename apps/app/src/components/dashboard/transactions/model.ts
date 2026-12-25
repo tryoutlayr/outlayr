@@ -183,8 +183,6 @@ export function tally(ledger: Pick<Ledger, "currency">, rows: readonly FoldedRow
     return { count: rows.length, in: round(ledger, totalIn), out: round(ledger, totalOut) };
 }
 
-export type Line = { day: string; net: number; type: "day" } | { row: FoldedRow; type: "row" };
-
 export interface DayRun {
     count: number;
     day: string;
@@ -243,17 +241,6 @@ function adjacentRuns(ledger: Pick<Ledger, "currency">, rows: readonly FoldedRow
         start = end;
     }
     return runs;
-}
-
-/** Rows with a header above each day, for date sorts; any other sort lists rows alone. */
-export function linesOf(ledger: Pick<Ledger, "currency">, rows: readonly FoldedRow[], byDay: boolean): Line[] {
-    if (!byDay) {
-        return rows.map((row) => ({ row, type: "row" }));
-    }
-    return dayRunsOf(ledger, rows).flatMap((run) => [
-        { day: run.day, net: run.net, type: "day" },
-        ...run.rows.map((row): Line => ({ row, type: "row" })),
-    ]);
 }
 
 const NEEDS_QUOTES = /[",\n\r]/u;

@@ -470,14 +470,6 @@ export function EmailDialog({
 
 type OpenDialog = "addPassword" | "email" | "name" | "password" | null;
 
-export function Tile({ children }: { children: ReactNode }) {
-    return (
-        <span className="bg-app-fill text-app-muted rounded-app-sm flex size-8 shrink-0 items-center justify-center">
-            {children}
-        </span>
-    );
-}
-
 function Profile({ onOpen }: { onOpen: (dialog: OpenDialog) => void }) {
     const { account } = useIntlayer("dashboard-settings");
     const user = useProfile();

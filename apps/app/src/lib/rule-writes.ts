@@ -202,29 +202,3 @@ export function appliedRun(
     const links = linkRows(tags.links, changes, at);
     return { moved, rows: [...rows, ...links], tagged: links.length };
 }
-
-/** The rows that leave an entry tagged with exactly these names, creating the tags nobody has yet. */
-export function retagged(books: TagBooks, entryId: string, names: readonly string[], at: number): CommitRow[] {
-    const live = liveTags(books);
-    const created: CommitRow[] = [];
-    const wanted = new Set(
-        names.map((name) => {
-            const known = findTag(live, name);
-            if (known) {
-                return known.localId;
-            }
-            const id = crypto.randomUUID();
-            created.push(createdTag(id, name, at));
-            return id;
-        })
-    );
-    const shown = new Set(live.map((tag) => tag.localId));
-    const linked = books.links.filter((link) => link.transactionId === entryId && link.deletedAt === null);
-    const kept = new Set(linked.map((link) => link.tagId));
-    // A link to a deleted tag is not on screen, so leaving it out of the text never meant removing it.
-    const retired = linked
-        .filter((link) => shown.has(link.tagId) && !wanted.has(link.tagId))
-        .map((link) => retiredLink(link, at));
-    const added = [...wanted].filter((id) => !kept.has(id));
-    return [...created, ...linkRows(books.links, [{ entry: { id: entryId }, tagIds: added }], at), ...retired];
-}
