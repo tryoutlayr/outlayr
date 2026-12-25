@@ -854,7 +854,7 @@ const dashboardHome = {
                 fr: "Au-dessus",
                 pt: "Acima",
                 it: "Oltre",
-                nl: "Over",
+                nl: "Te veel",
                 ja: "超過",
                 ko: "초과",
             }),
@@ -878,7 +878,7 @@ const dashboardHome = {
                     fr: "{{amount}} au-dessus",
                     pt: "{{amount}} acima",
                     it: "{{amount}} oltre",
-                    nl: "{{amount}} over",
+                    nl: "{{amount}} te veel",
                     ja: "{{amount}}超過",
                     ko: "{{amount}} 초과",
                 })
