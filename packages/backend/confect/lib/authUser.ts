@@ -40,7 +40,7 @@ async function resolveSessionUser(ctx: Ctx, purpose: "access" | "prepareDeletion
         const deleting =
             "db" in ctx
                 ? await isDeleting(ctx, identity.subject)
-                : await ctx.runQuery(internal.accountDeletion.isDeleting, { userId: identity.subject });
+                : await ctx.runQuery(internal.accountStatus.isDeleting, { userId: identity.subject });
         if (deleting) {
             return null;
         }

@@ -12,7 +12,7 @@ const CONFIRM_AFTER_MS = 15 * 60 * 1000;
 
 export async function eraseIfDeleted(ctx: LateWriteCtx, userId: string, failed = false) {
     const args = { attempt: 1, userId };
-    if (!(await ctx.runQuery(internal.accountDeletion.isLive, { userId }))) {
+    if (!(await ctx.runQuery(internal.accountStatus.isLive, { userId }))) {
         await ctx.scheduler.runAfter(0, internal.accountDeletion.eraseLateWrites, args);
     } else if (!failed) {
         return;

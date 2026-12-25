@@ -18,6 +18,7 @@ const UserArgs = () => ({ userId: Schema.String });
 
 export default GroupSpec.make()
     .addFunction(FunctionSpec.convexInternalMutation<typeof onCreate>()("onCreate"))
+    // Callers use `accountStatus`. `isLive` and `isDeleting` stay for one deploy, for actions already running.
     .addFunction(FunctionSpec.internalQuery({ name: "isLive", args: UserArgs, returns: () => Schema.Boolean }))
     .addFunction(FunctionSpec.internalQuery({ name: "billingPassed", args: UserArgs, returns: () => Schema.Boolean }))
     .addFunction(

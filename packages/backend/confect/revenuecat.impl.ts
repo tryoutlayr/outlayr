@@ -22,7 +22,7 @@ import {
     Scheduler,
 } from "./_generated/services";
 import analyticsChoicesTable from "./_generated/tables/analyticsChoices";
-import accountDeletionSpec from "./accountDeletion.spec";
+import accountStatusSpec from "./accountStatus.spec";
 import { setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
 import { optionalBillingId } from "./lib/auth";
 import { revenueCatSecretKey } from "./lib/config";
@@ -44,7 +44,7 @@ import spec from "./revenuecat.spec";
 import { catalogPrice } from "./stripe";
 
 const refs = refsTo({
-    accountDeletion: accountDeletionSpec,
+    accountStatus: accountStatusSpec,
     mail: mailSpec,
     referrals: referralsSpec,
     revenuecat: spec,
@@ -303,7 +303,7 @@ const reconcileFromStore = FunctionImpl.make(
         const { runQuery } = yield* QueryRunner;
         if (
             Option.isNone(yield* revenueCatSecretKey) ||
-            !(yield* runQuery(refs.internal.accountDeletion.isLive, { userId: appUserId }))
+            !(yield* runQuery(refs.internal.accountStatus.isLive, { userId: appUserId }))
         ) {
             return null;
         }
