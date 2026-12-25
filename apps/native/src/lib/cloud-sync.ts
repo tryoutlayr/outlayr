@@ -73,7 +73,7 @@ export function syncTransport(): SyncTransport {
         pull: (args) =>
             watched(
                 cloudQuery(api.sync.pullSinceV2, {
-                    compact: true,
+                    compact: 2,
                     cursor: args.cursor,
                     limit: args.limit,
                     ...(args.tables && { tables: [...args.tables] }),
