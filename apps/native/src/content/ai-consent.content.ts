@@ -250,13 +250,13 @@ const aiConsent = {
             pt: "Sim, falar",
         }),
         "aiConsent.voice.lead": t({
-            en: "What you say or type goes to a third-party AI that turns it into an expense. We don't keep your audio.",
-            de: "Was du sagst oder schreibst, geht an eine externe KI, die daraus eine Ausgabe macht. Dein Audio behalten wir nicht.",
-            es: "Lo que digas o escribas pasa por una IA externa que lo convierte en un gasto. No guardamos tu audio.",
-            fr: "Ce que vous dites ou écrivez passe par une IA externe qui en fait une dépense. Nous ne conservons pas votre audio.",
-            pt: "O que você disser ou escrever passa por uma IA externa que o transforma em gasto. Não guardamos seu áudio.",
+            en: "What you say, type or send in a photo goes to a third-party AI that works out what you want to do. We don't keep your audio or photos.",
+            de: "Was du sagst, schreibst oder als Foto schickst, geht an eine externe KI, die erkennt, was du tun möchtest. Audio und Fotos behalten wir nicht.",
+            es: "Lo que digas, escribas o mandes en una foto pasa por una IA externa que entiende qué quieres hacer. No guardamos tu audio ni tus fotos.",
+            fr: "Ce que vous dites, écrivez ou envoyez en photo passe par une IA externe qui comprend ce que vous voulez faire. Nous ne conservons ni votre audio ni vos photos.",
+            pt: "O que você disser, escrever ou enviar em foto passa por uma IA externa que entende o que você quer fazer. Não guardamos seu áudio nem suas fotos.",
             "pt-PT":
-                "O que disser ou escrever passa por uma IA externa que o transforma em despesa. Não guardamos o seu áudio.",
+                "O que disser, escrever ou enviar em foto passa por uma IA externa que percebe o que quer fazer. Não guardamos o seu áudio nem as suas fotos.",
         }),
         "aiConsent.voice.title": t({
             en: "Talk to Ori?",
