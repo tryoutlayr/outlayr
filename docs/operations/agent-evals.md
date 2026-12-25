@@ -18,7 +18,7 @@ Three suites:
 
 `effort` and `open` run at low, medium and high unless `--effort` says otherwise. [What they found](./reasoning-effort.md).
 
-`--case a,b` picks cases, `--model` the model, `--jobs` how many run at once (3), `--minutes` the limit for the agent (15; each grading command gets 5), and `--keep` leaves the sandboxes in `~/.cache/agent-evals` to look at. Every run bills the logged-in Claude subscription, except with `--dry` and `--regrade`. Those two work on `effort` and `open` only. Transcripts, the patch each run left and `runs.jsonl` land in a folder of `~/.cache/agent-evals/results`.
+`--case a,b` picks cases, `--model` the model, `--jobs` how many run at once (3), `--minutes` the limit for the agent (15; each grading command gets 5), and `--keep` leaves the sandboxes in `~/.cache/agent-evals` to look at. A run whose grader broke keeps its patch and its row, so `--regrade` can score it after the fix. Every run bills the logged-in Claude subscription, except with `--dry` and `--regrade`. Those two work on `effort` and `open` only. Transcripts, the patch each run left and `runs.jsonl` land in a folder of `~/.cache/agent-evals/results`.
 
 ## How a run works
 

@@ -10,7 +10,7 @@ import { effortCases } from "./effort";
 import { failureCases } from "./failures";
 import { openCases } from "./open";
 import { boxedSync, createSandbox, git, idleRun, patchOf, ROOT, runClaude } from "./sandbox";
-import type { EvalCase, Run } from "./sandbox";
+import type { Check, EvalCase, Run } from "./sandbox";
 
 const { values } = parseArgs({
     options: {
@@ -137,18 +137,27 @@ const runJob = async (job: Job) => {
         evalCase.setup?.(dir);
         const run = await start(dir, job);
         writeFileSync(join(out, `${name}.patch`), patchOf(run));
-        const checks = await evalCase.grade(run);
-        const score = checks.filter(({ pass }) => pass).length / checks.length;
         const { apiSeconds, costUsd, outputTokens, turns } = run;
+        const save = (graded: { checks?: Check[]; score?: number }) => {
+            const from = { arm: past?.arm ?? arm, model: past?.model ?? values.model };
+            const row = { ...from, ...graded, apiSeconds, costUsd, effort, id: evalCase.id, outputTokens, rep, turns };
+            appendFileSync(join(out, "runs.jsonl"), `${JSON.stringify(row)}\n`);
+        };
+        let checks: Check[];
+        try {
+            checks = await evalCase.grade(run);
+        } catch (error) {
+            // The run is paid for: without its row, --regrade can't score it once the grader is fixed.
+            save({});
+            throw error;
+        }
+        const score = checks.filter(({ pass }) => pass).length / checks.length;
+        save({ checks, score });
         scores.push({ apiSeconds, costUsd, effort, id: evalCase.id, outputTokens, score, turns });
         if (values.dry && (score === 1) !== (effort === "solved")) {
             console.error(`WRONG GRADER ${name}: it should ${effort === "solved" ? "pass" : "fail"}`);
             process.exitCode = 1;
         }
-        appendFileSync(
-            join(out, "runs.jsonl"),
-            `${JSON.stringify({ apiSeconds, arm: past?.arm ?? arm, checks, costUsd, effort, id: evalCase.id, model: past?.model ?? values.model, outputTokens, rep, score, turns })}\n`
-        );
         const missed = checks.filter(({ pass }) => !pass).map((check) => `${check.name} (${check.note ?? ""})`);
         console.log(
             `${score === 1 ? "pass" : "FAIL"} ${name} ${missed.join("; ").replaceAll("\n", " ").slice(0, 300)}`
