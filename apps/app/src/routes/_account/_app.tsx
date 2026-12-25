@@ -46,6 +46,7 @@ import { offerProfile, joinedProfilesQuery, limitsQuery, profileMembersQuery } f
 import { accountFigures, accountViews, currentFigures } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
 import { CHECKOUT_CONFIRMED, HELD_STATES, confirmCheckout, confirmationOptions, usePurchaseBusy } from "@/lib/billing";
+import { warmOnIntent } from "@/lib/chunk-reload";
 import { convexClient } from "@/lib/convex";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
@@ -92,8 +93,9 @@ const RefusedPaywall = lazy(async () => {
     const { RefusedPaywall: dialog } = await import("@/components/dashboard/paywall/refused");
     return { default: dialog };
 });
+const loadCommandPalette = () => import("@/components/dashboard/shell/command-palette");
 const CommandPalette = lazy(async () => {
-    const { CommandPalette: palette } = await import("@/components/dashboard/shell/command-palette");
+    const { CommandPalette: palette } = await loadCommandPalette();
     return { default: palette };
 });
 const RoutePending = lazy(async () => {
@@ -464,6 +466,21 @@ function LostProfile({ profileId }: { profileId: string | null }) {
     return null;
 }
 
+/** Mounted from its first open on, so closing it still plays and a page that never opens it never downloads it. */
+function Palette() {
+    const open = usePaletteOpen();
+    const [opened, setOpened] = useState(open);
+    useOnMount(() => warmOnIntent(loadCommandPalette));
+    if (open && !opened) {
+        setOpened(true);
+    }
+    return opened ? (
+        <Suspense fallback={null}>
+            <CommandPalette />
+        </Suspense>
+    ) : null;
+}
+
 /** The palette is off the first paint, so the key that opens it lives here; the open palette closes itself. */
 function PaletteHotkey() {
     const open = usePaletteOpen();
@@ -598,9 +615,7 @@ function LiveDashboard({ bare, books, children }: { bare: boolean; books: Ledger
                             {content}
                             <PaletteHotkey />
                             <LimitPaywallHost />
-                            <Suspense fallback={null}>
-                                <CommandPalette />
-                            </Suspense>
+                            <Palette />
                             <SyncCard />
                             <LostProfile profileId={loaded.lostProfileId} />
                             <ProfileLostNotice />

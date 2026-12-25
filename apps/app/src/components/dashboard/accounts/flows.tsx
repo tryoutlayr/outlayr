@@ -6,7 +6,7 @@ import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { warmChunk } from "@/lib/chunk-reload";
+import { warmOnIntent } from "@/lib/chunk-reload";
 import type { Notice, NoticeHost } from "@/lib/commit-notices";
 import type { EntryValues } from "@/lib/entry-writes";
 import type { PurchaseSeed } from "@/lib/installment-scan";
@@ -128,9 +128,7 @@ export function AccountFlowsProvider({ children }: { children: ReactNode }) {
     const db = useLedgerDb();
     const shown = useRef<Notice | null>(null);
     // A click on Add must not wait on the network for its form.
-    useOnMount(() => {
-        warmChunk(loadFlowDialogs);
-    });
+    useOnMount(() => warmOnIntent(loadFlowDialogs));
     const clearToast = () => {
         shown.current = null;
         setNotice(null);
