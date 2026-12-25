@@ -6,6 +6,8 @@ import { FirstExpenseComposer } from "@/components/first-expense-composer";
 import { useMeta } from "@/data/app-meta";
 import { profileRegistry } from "@/data/profile-registry";
 import type { Database } from "@/db/client";
+import { firstPullPending } from "@/domain/ledger-adoption";
+import { useFreeSyncWaiting } from "@/hooks/use-free-sync-sheet-due";
 import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { posthog } from "@/lib/posthog";
@@ -38,12 +40,19 @@ function useDeferral() {
 }
 
 function useFirstPullPending(db: Database): boolean {
-    const { gate } = useAuthSession();
+    const { accountId, gate } = useAuthSession();
+    const adoptedAccount = useMeta(db, "ledgerAdoption");
     const syncEnabled = useMeta(db, "syncEnabled");
     const syncedAt = useMeta(db, "syncedAt");
-    // Before a signed-in device's first pull, the entries may be on their way. Adoption can put off turning sync on.
-    const signedIn = syncEnabled || gate === "signed-in" || gate === "restoring";
-    return signedIn && syncedAt === null;
+    const waitingForOptIn = useFreeSyncWaiting();
+    return firstPullPending({
+        adopted: accountId !== null && adoptedAccount === accountId,
+        restoring: gate === "restoring",
+        signedIn: gate === "signed-in",
+        syncEnabled,
+        syncedAt,
+        waitingForOptIn,
+    });
 }
 
 /** While `due`, the composer replaces the empty Log and takes the tab bar's room. */

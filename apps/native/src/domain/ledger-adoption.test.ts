@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { adoptionActions, adoptionPlan, choiceActions, isDestructiveChoice } from "./ledger-adoption";
+import { adoptionActions, adoptionPlan, choiceActions, firstPullPending, isDestructiveChoice } from "./ledger-adoption";
 
 describe("adoption plan", () => {
     it("has nothing to reconcile when neither side holds a ledger", () => {
@@ -82,5 +82,27 @@ describe("adoption choice", () => {
             wipeAccount: false,
             wipeLocal: true,
         });
+    });
+});
+
+describe("first pull", () => {
+    const signedInWithSyncOff = {
+        adopted: false,
+        restoring: false,
+        signedIn: true,
+        syncedAt: null,
+        syncEnabled: false,
+        waitingForOptIn: false,
+    };
+
+    it.each([
+        ["a failed adoption will retry, whatever an older build stamped", { syncedAt: 1 }, true],
+        ["syncing for the first time", { adopted: true, syncEnabled: true }, true],
+        ["the first pull landed", { adopted: true, syncedAt: 1, syncEnabled: true }, false],
+        ["a free account that never said yes to syncing", { waitingForOptIn: true }, false],
+        ["sync switched off by hand", { adopted: true }, false],
+        ["signed out", { signedIn: false }, false],
+    ])("%s", (_, probe, pending) => {
+        expect(firstPullPending({ ...signedInWithSyncOff, ...probe })).toBe(pending);
     });
 });

@@ -73,3 +73,23 @@ export function isDestructiveChoice(choice: AdoptionChoice): boolean {
     const actions = choiceActions(choice);
     return actions.wipeLocal || actions.wipeAccount;
 }
+
+export interface FirstPullProbe {
+    /** This ledger's marker names the signed-in account. */
+    readonly adopted: boolean;
+    readonly restoring: boolean;
+    readonly signedIn: boolean;
+    readonly syncEnabled: boolean;
+    readonly syncedAt: number | null;
+    /** A free account that has not said yes to syncing yet. */
+    readonly waitingForOptIn: boolean;
+}
+
+/** Whether an empty ledger may only be empty because the account's rows have not arrived. */
+export function firstPullPending(probe: FirstPullProbe): boolean {
+    if (probe.syncEnabled || probe.restoring) {
+        return probe.syncedAt === null;
+    }
+    // Sync off by choice brings nothing. Off without one means adoption failed, and it retries.
+    return probe.signedIn && !probe.adopted && !probe.waitingForOptIn;
+}
