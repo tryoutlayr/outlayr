@@ -11,6 +11,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { periodOf } from "@/lib/dashboard-series-period";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
+import { tickIndexes } from "../chart-ticks";
 import { EveryDayTrigger } from "./every-day-trigger";
 import { useCategoryName, useDateFormat, usePaceNames } from "./format";
 import { paceCallouts, spendingPace } from "./pace";
@@ -24,17 +25,6 @@ const noPlot: (props: ComponentProps<typeof Plot>) => null = () => null;
 const PacePlot = lazy(async () => ({
     default: await import("./pace-plot").then((module) => module.PacePlot).catch(() => noPlot),
 }));
-
-function tickIndexes(length: number) {
-    if (length <= 0) {
-        return [];
-    }
-    if (length === 1) {
-        return [0];
-    }
-    const count = Math.min(MAX_TICKS, length);
-    return [...new Set(Array.from({ length: count }, (_, index) => Math.round((index * (length - 1)) / (count - 1))))];
-}
 
 function calloutPoint(points: readonly PacePoint[], callout: PaceCallout) {
     return points.find((point) => point.day >= callout.day) ?? points.at(-1);
@@ -81,17 +71,13 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
     } else if (quiet) {
         emptyTitle = copy.hero.quietTitle;
         emptyLine = copy.hero.quietLine;
-        emptyAction =
-            filters.range.key === filters.currentKey ? (
-                <Button onClick={() => open({ kind: "entry" })} type="button" variant="outline">
-                    <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
-                    {add.entry}
-                </Button>
-            ) : (
+        if (filters.range.key !== filters.currentKey) {
+            emptyAction = (
                 <Button onClick={() => setFilters({ period: null, range: null })} type="button" variant="outline">
                     {copy.transactions.backTo({ month: monthTitle })}
                 </Button>
             );
+        }
     }
 
     if (noSpending) {
@@ -115,7 +101,7 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
     }
 
     const lastValue = last?.spent ?? 0;
-    const ticks = tickIndexes(points.length)
+    const ticks = tickIndexes(points.length, MAX_TICKS)
         .map((index) => points[index]?.day)
         .filter((day): day is string => day !== undefined);
     const config = {

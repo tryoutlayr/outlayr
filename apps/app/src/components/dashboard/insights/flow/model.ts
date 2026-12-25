@@ -23,6 +23,17 @@ export interface FlowEntry {
 
 const lastDay = (ledger: Ledger, span: Period) => (ledger.today < span.to ? ledger.today : span.to);
 
+export function stepKey(keys: readonly string[], active: string | null, by: 1 | -1) {
+    if (keys.length === 0) {
+        return null;
+    }
+    const current = active === null ? -1 : keys.indexOf(active);
+    if (current === -1) {
+        return keys[by === 1 ? 0 : keys.length - 1] ?? null;
+    }
+    return keys[Math.min(Math.max(current + by, 0), keys.length - 1)] ?? null;
+}
+
 const entryOf = (row: LedgerRow, fallback: string): FlowEntry => ({
     accountId: row.accountId,
     amount: row.amount,

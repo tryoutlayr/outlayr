@@ -7,8 +7,7 @@ import { useIntlayer } from "react-intlayer";
 import { DialogContent as AppDialogContent } from "@/components/ui/dialog-content";
 import { cn } from "@/lib/utils";
 
-const CLOSE_BUTTON =
-    "text-app-muted hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 absolute end-4 top-4 z-10 grid size-8 place-items-center rounded-full outline-none transition-colors focus-visible:ring-3";
+import { CLOSE_BUTTON } from "./dialog-footer";
 
 type AppDialogContentProps = ComponentProps<typeof AppDialogContent>;
 

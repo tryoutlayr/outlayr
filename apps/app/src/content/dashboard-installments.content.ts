@@ -1093,18 +1093,6 @@ const dashboardInstallments = {
                 })
             ),
         },
-        importScreenshot: t({
-            en: "Import from a screenshot",
-            de: "Aus einem Screenshot importieren",
-            es: "Importar desde una captura",
-            fr: "Importer depuis une capture d'écran",
-            pt: "Importar de uma captura de tela",
-            "pt-PT": "Importar de uma captura de ecrã",
-            it: "Importa da screenshot",
-            nl: "Importeren vanuit een screenshot",
-            ja: "スクリーンショットからインポート",
-            ko: "스크린샷에서 가져오기",
-        }),
         kpi: {
             leftToPay: t({
                 en: "Left to pay",

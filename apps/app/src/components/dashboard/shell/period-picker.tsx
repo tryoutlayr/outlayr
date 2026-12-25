@@ -60,34 +60,20 @@ const ROW =
     "text-app-label text-app-ink min-h-11 w-full flex-nowrap gap-2 rounded-app-sm border-0 px-0 py-2 hover:bg-app-hover cursor-pointer lg:min-h-8 lg:py-1.5";
 const MONEY = "dash-figure text-app-label text-app-muted whitespace-nowrap";
 
-function spanOf(from: string, to: string, date: DateFormat) {
+function daySpanOf(from: string, to: string, date: DateFormat, withYear: boolean) {
     if (from === to) {
-        return date.full(from);
+        return withYear ? date.full(from) : date.day(from);
     }
     const fromYear = from.slice(0, YEAR_LENGTH);
     const toYear = to.slice(0, YEAR_LENGTH);
     if (fromYear !== toYear) {
         return `${date.full(from)} - ${date.full(to)}`;
     }
+    const suffix = withYear ? `, ${toYear}` : "";
     if (from.slice(0, 7) === to.slice(0, 7)) {
-        return `${date.day(from)} - ${date.dayNumber(to)}, ${toYear}`;
+        return `${date.day(from)} - ${date.dayNumber(to)}${suffix}`;
     }
-    return `${date.day(from)} - ${date.day(to)}, ${toYear}`;
-}
-
-function daySpanOf(from: string, to: string, date: DateFormat) {
-    if (from === to) {
-        return date.day(from);
-    }
-    const fromYear = from.slice(0, YEAR_LENGTH);
-    const toYear = to.slice(0, YEAR_LENGTH);
-    if (fromYear !== toYear) {
-        return `${date.full(from)} - ${date.full(to)}`;
-    }
-    if (from.slice(0, 7) === to.slice(0, 7)) {
-        return `${date.day(from)} - ${date.dayNumber(to)}`;
-    }
-    return `${date.day(from)} - ${date.day(to)}`;
+    return `${date.day(from)} - ${date.day(to)}${suffix}`;
 }
 
 function presetOf(choice: RangeChoice | null, periodKey: string, currentKey: string) {
@@ -287,7 +273,7 @@ function CustomRange({
                 </Button>
                 <span className="text-app-title text-app-ink shrink-0 font-semibold">{copy.range.custom}</span>
                 <span className="dash-figure text-app-label text-app-muted ms-auto min-w-0 truncate">
-                    {spanOf(draft.from, draft.to, date)}
+                    {daySpanOf(draft.from, draft.to, date, true)}
                 </span>
                 <StepButtons
                     disabledNext={nextDisabled}
@@ -442,31 +428,31 @@ export function PeriodPicker({
         {
             label: copy.range.today.value,
             patch: { period: null, range: "today" },
-            span: daySpanOf(ledger.today, ledger.today, date),
+            span: daySpanOf(ledger.today, ledger.today, date, false),
             value: "today",
         },
         {
             label: copy.range.thisWeek.value,
             patch: { period: null, range: "week" },
-            span: daySpanOf(weekRange.from, weekRange.to, date),
+            span: daySpanOf(weekRange.from, weekRange.to, date, false),
             value: "week",
         },
         {
             label: copy.range.last30.value,
             patch: { period: null, range: "30d" },
-            span: daySpanOf(last30Range.from, last30Range.to, date),
+            span: daySpanOf(last30Range.from, last30Range.to, date, false),
             value: "30d",
         },
         {
             label: copy.range.thisYear.value,
             patch: { period: null, range: "year" },
-            span: daySpanOf(yearRange.from, yearRange.to, date),
+            span: daySpanOf(yearRange.from, yearRange.to, date, false),
             value: "year",
         },
         {
             label: copy.range.allTime.value,
             patch: { period: null, range: "all" },
-            span: ledger.opening === null ? daySpanOf(earliest, ledger.today, date) : date.day(ledger.today),
+            span: ledger.opening === null ? daySpanOf(earliest, ledger.today, date, false) : date.day(ledger.today),
             value: "all",
         },
     ];
@@ -518,7 +504,7 @@ export function PeriodPicker({
                     <>
                         <div className="flex items-center justify-between gap-3">
                             <span className="dash-figure text-app-body text-app-ink font-semibold">
-                                {spanOf(spanRange.from, spanRange.to, date)}
+                                {daySpanOf(spanRange.from, spanRange.to, date, true)}
                             </span>
                             <StepButtons
                                 disabledNext={spanRange.to >= ledger.today}

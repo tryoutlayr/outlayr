@@ -370,6 +370,7 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
     const last = columns.at(-1)?.to ?? ledger.today;
     const context = contextOf(ledger, books);
     const categoryColor = categoryColorsOf(ledger);
+    // Only the dimensions that name a category read a split's parts; every other flow is the whole entry.
     const categoryRows = dimension === "category" || dimension === "subcategory";
     const wanted = new Set(tags);
     const kinds = incomeFlagsOf(measure);
@@ -377,8 +378,6 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
     const latest = new Map<string, number>();
     const placed: Placed[] = [];
     const sources: Source[] = [];
-    // Only the dimensions that name a category read a split's parts; every other flow is the whole entry.
-    const split = dimension === "category" || dimension === "subcategory";
     const columnOfRow = (row: LedgerRow) => {
         const column = indexOf.get(columnKeyOfDay(grouping, row.day, ledger));
         if (column === undefined || row.day < first || row.day > last) {
@@ -402,12 +401,12 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
             const column = columnOfRow(row);
             if (column !== null) {
                 sources.push({ column, row });
-                if (!split) {
+                if (!categoryRows) {
                     place(row, column);
                 }
             }
         }
-        if (split) {
+        if (categoryRows) {
             for (const row of partsOf(ledger, { accounts }, income)) {
                 const column = columnOfRow(row);
                 if (column !== null) {
@@ -446,7 +445,7 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
     }));
     // A category report places parts; its totals still read each entry whole. Every other dimension places whole rows,
     // including the same entry under each of its tags.
-    const totalsFrom: Placed[] = split ? sources.map(({ column, row }) => ({ column, keys: [], row })) : placed;
+    const totalsFrom: Placed[] = categoryRows ? sources.map(({ column, row }) => ({ column, keys: [], row })) : placed;
     return {
         columns,
         entries: sources.length,

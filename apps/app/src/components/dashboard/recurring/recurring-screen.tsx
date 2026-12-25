@@ -3,7 +3,7 @@ import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useLatest, useOnChange, useOnMount } from "@outlayr/shared/lifecycle";
 import { useLoaderData, useNavigate } from "@tanstack/react-router";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -23,6 +23,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useOnline } from "@/hooks/use-online";
 import { carriedId, monthEvents } from "@/lib/recurring";
 import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
 import {
@@ -74,22 +75,6 @@ type Dialogs =
     | { kind: "remove"; schedule: Schedule };
 
 const now = () => Date.now();
-
-const subscribeOnline = (listener: () => void) => {
-    window.addEventListener("online", listener);
-    window.addEventListener("offline", listener);
-    return () => {
-        window.removeEventListener("online", listener);
-        window.removeEventListener("offline", listener);
-    };
-};
-
-const useOnline = () =>
-    useSyncExternalStore(
-        subscribeOnline,
-        () => navigator.onLine,
-        () => true
-    );
 
 const TAB_TRIGGER =
     "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-full flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";

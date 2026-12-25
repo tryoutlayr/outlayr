@@ -1,7 +1,6 @@
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
-import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
@@ -32,6 +31,8 @@ import { cn } from "@/lib/utils";
 
 import { Dot, Meter, MonthStepper, PaceChart, RowMenu, useBudgetMonth, useMonthNames } from "./bud";
 import { BudgetFlowsProvider } from "./budget-flows";
+import { cadenceOf, useWindowNames } from "./cadence";
+import type { Cadence } from "./cadence";
 import { useBudgetFlows } from "./flow-context";
 import { allBudgetsDetail, budgetDetail, budgetsOverview, linePace, overallDetail, planLeftOf } from "./model";
 import type { BudgetDetail, BudgetLine, BudgetsOverview } from "./model";
@@ -40,25 +41,6 @@ import { OVERALL } from "./search";
 
 const RECENT_ROWS = 3;
 const DANGER_ITEM = "text-app-danger-text data-highlighted:bg-app-highlight data-highlighted:text-app-danger-text";
-
-type Cadence = "day" | "month" | "week" | "year";
-
-const cadenceOf = (type: number): Cadence => {
-    switch (type) {
-        case BUDGET_TYPE.day: {
-            return "day";
-        }
-        case BUDGET_TYPE.week: {
-            return "week";
-        }
-        case BUDGET_TYPE.year: {
-            return "year";
-        }
-        default: {
-            return "month";
-        }
-    }
-};
 
 interface PlanFigures {
     actual: number;
@@ -94,17 +76,6 @@ function useRangeLabel() {
             return copy.range({ from: date.day(from), to: date.dayNumber(to) });
         }
         return copy.range({ from: date.day(from), to: date.day(to) });
-    };
-}
-
-function useWindowLabel() {
-    const names = useMonthNames();
-    const date = useDateFormat();
-    return (from: string, cadence: Cadence) => {
-        if (cadence === "month") {
-            return names.short(from);
-        }
-        return cadence === "year" ? from.slice(0, 4) : date.day(from);
     };
 }
 
@@ -291,11 +262,11 @@ function DetailHeader({
 }) {
     const copy = useIntlayer("dashboard-budget-detail");
     const { open } = useBudgetFlows();
-    let primary: string = copy.setLimit.value;
+    let primary: string = copy.menu.setLimit.value;
     if (line) {
-        primary = copy.editLimit.value;
+        primary = copy.menu.editLimit.value;
     } else if (categoryId === OVERALL) {
-        primary = copy.setOverallLimit.value;
+        primary = copy.menu.setOverall.value;
     }
     const onPrimary = () => {
         if (line) {
@@ -704,7 +675,7 @@ function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detai
     const copy = useIntlayer("dashboard-budget-detail");
     const { ledger } = useDashboard();
     const money = useMoney();
-    const label = useWindowLabel();
+    const label = useWindowNames().bar;
     const maxSpent = Math.max(1, ...detail.history.map((window) => window.spent));
     const top = maxSpent * 1.05;
     return (
@@ -813,7 +784,7 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
     );
 }
 
-function useChanged(key: string) {
+export function useChanged(key: string) {
     const [seen, setSeen] = useState(key);
     const [changed, setChanged] = useState(false);
     if (seen !== key) {

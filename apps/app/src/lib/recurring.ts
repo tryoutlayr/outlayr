@@ -1,6 +1,6 @@
 import { transactionFields } from "@outlayr/backend/confect/lib/syncTables";
 import { decimalsFor } from "@outlayr/money/currency";
-import { DAY_MS, fromWall, isoDay, wallDay, wallMidnight } from "@outlayr/money/ledger-zone";
+import { fromWall, isoDay, wallDay } from "@outlayr/money/ledger-zone";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE, stepWall } from "@outlayr/money/recurrence";
@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import type { Ledger } from "./dashboard-series-ledger";
+import { addDays, daysBetween } from "./ledger";
 
 export const RECURRING_KEY = "recurring";
 
@@ -248,17 +249,20 @@ export function candidateChain(candidate: Candidate, offsetAt: Ledger["offsetAt"
     };
 }
 
-/** The charges a confirmation would produce, from the candidate's next one. */
-export function candidateCharges(candidate: Candidate, offsetAt: Ledger["offsetAt"], count: number): Charge[] {
-    const found = [candidate.next];
-    const chain = candidateChain(candidate, offsetAt);
-    for (const wallMs of walk({ ...chain, start: candidate.next.at + offsetAt(candidate.next.at) })) {
+function chainedCharges(first: Charge, chain: Chain, offsetAt: Ledger["offsetAt"], count: number): Charge[] {
+    const found = [first];
+    for (const wallMs of walk({ ...chain, start: first.at + offsetAt(first.at) })) {
         if (found.length >= count) {
             break;
         }
         found.push(chargeAt(wallMs, offsetAt));
     }
     return found;
+}
+
+/** The charges a confirmation would produce, from the candidate's next one. */
+export function candidateCharges(candidate: Candidate, offsetAt: Ledger["offsetAt"], count: number): Charge[] {
+    return chainedCharges(candidate.next, candidateChain(candidate, offsetAt), offsetAt, count);
 }
 
 const isCarrier = (doc: Doc) =>
@@ -349,8 +353,6 @@ const LONG_GAP = 150;
 const AMOUNT_DRIFT = 0.15;
 const MIN_SEEN = 3;
 const STALE_AFTER = 1.5;
-
-const daysBetween = (from: string, to: string) => Math.round((wallMidnight(to) - wallMidnight(from)) / DAY_MS);
 
 function median(values: readonly number[]) {
     const sorted = values.toSorted((a, b) => a - b);
@@ -515,8 +517,6 @@ export interface UpcomingRow {
     schedule: Schedule;
 }
 
-export const addDays = (day: string, days: number) => wallDay(new Date(wallMidnight(day) + days * DAY_MS));
-
 const UPCOMING_DAYS = 30;
 
 /** What is due and what lands in the next 30 days; a chain with nothing in that window shows its next charge last. */
@@ -625,14 +625,7 @@ export function nextCharges(schedule: Schedule, ledger: Clock, count: number): C
     if (next === null) {
         return [];
     }
-    const found = [next];
-    for (const wallMs of walk({ ...schedule.chain, start: next.at + ledger.offsetAt(next.at) })) {
-        if (found.length >= count) {
-            break;
-        }
-        found.push(chargeAt(wallMs, ledger.offsetAt));
-    }
-    return found;
+    return chainedCharges(next, schedule.chain, ledger.offsetAt, count);
 }
 
 const MONTH_AGO = 30;

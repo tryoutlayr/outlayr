@@ -22,9 +22,10 @@ import type { Finished } from "./file-done";
 import { isPdf, readImportFile } from "./file-flow";
 import type { Upload } from "./file-flow";
 import { MatchStep } from "./file-match";
+import { draftName } from "./file-parts";
 import { ResolveStep } from "./file-resolve";
 import type { AiStatus } from "./file-resolve";
-import { fileLabel, importable, ReviewStep, useAccountCurrency, useReviewProjection } from "./file-review";
+import { importable, ReviewStep, useAccountCurrency, useReviewProjection } from "./file-review";
 import { FileStepDirectionContext } from "./file-shell";
 import { UploadStep } from "./file-upload";
 import { peekHandOff, takeHandOff } from "./hand-off";
@@ -388,7 +389,7 @@ export function FileImport({ fromData = false, kind }: { fromData?: boolean; kin
                     currency: currencyOf(draft.targets.includes("account") ? null : draft.intoAccountId),
                     duplicates: held.duplicates,
                     id: draft.id,
-                    name: fileLabel(draft),
+                    name: draftName(draft),
                     source: draft.source,
                     statement: null,
                 },

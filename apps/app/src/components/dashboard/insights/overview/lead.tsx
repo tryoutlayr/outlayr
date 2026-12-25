@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -6,30 +5,10 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import type { Scope } from "@/lib/dashboard-series-ledger";
 
 import { useInsightsFormat } from "../format";
-import { Headline, HeadlineFigure } from "../shell/headline";
+import { figure, Headline, marked, token } from "../shell/headline";
 import type { Daybook } from "./days";
 import { useCategoryLabel, useDaybookFormat } from "./format";
 import { headlineOf } from "./headline";
-
-const MARK = "\uE000";
-const token = (slot: string) => `${MARK}${slot}${MARK}`;
-
-const figure = (value: string) => <HeadlineFigure>{value}</HeadlineFigure>;
-
-function marked(template: string, nodes: Record<string, ReactNode>): ReactNode {
-    const keys = Object.keys(nodes);
-    if (keys.length === 0) {
-        return template;
-    }
-    const pattern = new RegExp(`(${keys.join("|")})`, "u");
-    return template
-        .split(pattern)
-        .filter((part) => part !== "")
-        .map((part, index) => {
-            const node = nodes[part];
-            return node === undefined ? part : <Fragment key={index}>{node}</Fragment>;
-        });
-}
 
 export function Lead({ book, scope }: { book: Daybook; scope: Scope }) {
     const { ledger } = useDashboard();

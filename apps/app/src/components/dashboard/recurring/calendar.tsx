@@ -11,13 +11,14 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { addDays } from "@/lib/ledger";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
-import { addDays, monthEvents, upcomingOf } from "@/lib/recurring";
+import { monthEvents, upcomingOf } from "@/lib/recurring";
 import type { MonthEvent, RecurringModel, Schedule } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
 import { weekStartIso } from "@/lib/week-start";
 
-import { EventAmount, useScheduleMoney } from "./detail";
+import { EventAmount, lateDays, useScheduleMoney } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { spent, weekSpending } from "./model";
@@ -137,9 +138,7 @@ function MonthRow({
     const { chain, seed } = schedule;
     const late = event.kind === "due" && event.day < ledger.today;
     const charge = event.kind === "due" ? schedule.due.find((each) => each.day === event.day) : undefined;
-    const lateCount = late
-        ? Math.max(1, Math.round((Date.parse(ledger.today) - Date.parse(event.day)) / 86_400_000))
-        : 0;
+    const lateCount = late ? lateDays(event.day, ledger.today) : 0;
     const category = categoryLook(seed.categoryId)?.name ?? test.noCategory.value;
     const account = accountName(seed.accountId);
     let status: ReactNode;
@@ -422,9 +421,10 @@ export function CalendarView({
         );
     }
 
-    const [nextEvent] = events
-        .filter((event) => event.kind !== "logged" && event.day > selected)
-        .toSorted((a, b) => a.day.localeCompare(b.day) || a.schedule.name.localeCompare(b.schedule.name, locale));
+    const [nextEvent] = sortEvents(
+        events.filter((event) => event.kind !== "logged" && event.day > selected),
+        locale
+    );
     const nextUpcoming = nextEvent
         ? undefined
         : upcomingOf(model, ledger)

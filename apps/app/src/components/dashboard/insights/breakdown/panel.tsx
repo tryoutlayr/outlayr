@@ -144,7 +144,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
             const account = entry.accountId === null ? "" : (ledger.accounts.get(entry.accountId)?.name ?? "");
             return {
                 account,
-                amount: metric === "net" ? fmt.signed(value) : fmt.amount(value),
+                amount: amount(value),
                 day: entry.day,
                 id: entry.id,
                 name: entryNameOf(entry),

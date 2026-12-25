@@ -81,7 +81,7 @@ export function planMove(ledger: Ledger, person: DebtRow | null, planDay: string
     return { newDay: planDay, oldDay };
 }
 
-function movedRows(
+export function movedRows(
     ledger: Ledger,
     {
         amount,

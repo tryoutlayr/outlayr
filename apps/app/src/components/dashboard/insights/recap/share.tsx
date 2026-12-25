@@ -18,7 +18,7 @@ import { useCategoryColors } from "../shell/colors";
 import { CARD_SIZES, renderCard } from "./card";
 import type { CardInput } from "./card";
 import type { Recap } from "./model";
-import { topDaysOf, topDaysShareOf } from "./summary";
+import { dailyTicks, topDaysOf, topDaysShareOf } from "./summary";
 
 const LOGO = renderToStaticMarkup(<LogoMark />);
 
@@ -59,17 +59,7 @@ export function ShareDialog({ book, monthLabel, monthShort, onClose, recap }: Sh
         headline = copy.card.oneDay({ percent: fmt.share(topShare) }).value;
     }
     const days = book.kind === "year" ? [] : book.days;
-    const lastDayIndex = days.length - 1;
-    const tickIndexes = [...new Set([0, 7, 14, 21, lastDayIndex])].filter(
-        (index) => index >= 0 && index <= lastDayIndex
-    );
-    const ticks = tickIndexes.map((index) => {
-        const day = days[index];
-        if (day === undefined) {
-            return { index, label: "" };
-        }
-        return { index, label: index === 0 ? fmt.date(day.day) : String(Number(day.day.slice(8))) };
-    });
+    const ticks = dailyTicks(days, fmt.date);
     const input: CardInput = {
         categories: categories
             ? recap.rows.slice(0, 2).map((row) => ({

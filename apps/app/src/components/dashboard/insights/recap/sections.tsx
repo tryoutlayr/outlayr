@@ -18,7 +18,7 @@ import { SectionHeader } from "../shell/parts";
 import { DailyPlot } from "./daily-plot";
 import type { DailyPoint } from "./daily-plot";
 import type { Recap } from "./model";
-import { topDaysOf, topDaysShareOf } from "./summary";
+import { dailyTicks, topDaysOf, topDaysShareOf } from "./summary";
 
 const GHOST_BARS = [32, 52, 60, 44, 58, 70, 34] as const;
 const GHOST_COUNT = 35;
@@ -66,17 +66,6 @@ function barLabelOf(day: { spent: number }, category: string, baseLabel: string,
     return `${category} · ${baseLabel}`;
 }
 
-function tickLabelOf(days: readonly { day: string }[], index: number, formatDate: (day: string) => string) {
-    const day = days[index];
-    if (day === undefined) {
-        return "";
-    }
-    if (index === 0) {
-        return formatDate(day.day);
-    }
-    return String(Number(day.day.slice(8)));
-}
-
 export function RecapDaily({
     action,
     book,
@@ -106,12 +95,7 @@ export function RecapDaily({
             spent: day.spent,
         };
     });
-    const last = days.length - 1;
-    const indexes = [...new Set([0, 7, 14, 21, last])].filter((index) => index >= 0 && index <= last);
-    const ticks = indexes.map((index) => ({
-        key: String(index),
-        label: tickLabelOf(days, index, fmt.date),
-    }));
+    const ticks = dailyTicks(days, fmt.date).map(({ index, label }) => ({ key: String(index), label }));
     return (
         <section aria-label={copy.daily.title.value} className="mt-4 min-w-0">
             <SectionHeader action={action} title={copy.daily.title} />

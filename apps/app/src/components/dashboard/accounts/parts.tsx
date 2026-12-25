@@ -15,10 +15,44 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { viewTransition } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
 import { Glyph } from "./glyph";
 import type { AccountSort } from "./model";
+
+export function SectionHead({ count, right, title }: { count?: number; right?: ReactNode; title: ReactNode }) {
+    return (
+        <div className="flex min-h-9 items-center justify-between gap-3 border-b">
+            <h2 className="text-app-label min-w-0 font-semibold wrap-anywhere">{title}</h2>
+            {right ??
+                (count === undefined ? null : (
+                    <span className="text-muted-foreground text-app-caption font-mono font-normal tabular-nums">
+                        {count}
+                    </span>
+                ))}
+        </div>
+    );
+}
+
+export function Section({
+    children,
+    className,
+    right,
+    title,
+}: {
+    children: ReactNode;
+    className?: string;
+    right?: ReactNode;
+    title: ReactNode;
+}) {
+    return (
+        <section className={cn("min-w-0", className)}>
+            <SectionHead right={right} title={title} />
+            {children}
+        </section>
+    );
+}
 
 /** A bar in the ink colour: how far along, with no good or bad reading of it. */
 export function Meter({ className = "", max, value }: { className?: string; max: number; value: number }) {

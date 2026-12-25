@@ -103,8 +103,8 @@ function NoticeRow({ notice, onNavigate, unread }: { notice: Notice; onNavigate:
     const meta = [detail, account].filter((part) => part !== "").join(" · ");
     const row =
         "app-notice-row hover:bg-app-highlight relative flex min-h-12 items-start gap-3 py-2 pr-3 pl-5 outline-none focus-visible:bg-app-highlight";
-    return notice.kind === "recurring" ? (
-        <Link className={row} onClick={onNavigate} to="/recurring">
+    const body = (
+        <>
             {unread ? <span className="bg-app-tint absolute top-5 left-1.5 size-1.5 rounded-full" /> : null}
             <span className="min-w-0 flex-1">
                 <span className={`text-app-body block wrap-anywhere ${unread ? "font-medium" : "font-normal"}`}>
@@ -118,22 +118,15 @@ function NoticeRow({ notice, onNavigate, unread }: { notice: Notice; onNavigate:
                 )}
             </span>
             <span className="font-app-mono text-app-body shrink-0 font-medium tabular-nums">{amount}</span>
+        </>
+    );
+    return notice.kind === "recurring" ? (
+        <Link className={row} onClick={onNavigate} to="/recurring">
+            {body}
         </Link>
     ) : (
         <Link className={row} onClick={onNavigate} params={{ planId: notice.plan.id }} to="/installments/$planId">
-            {unread ? <span className="bg-app-tint absolute top-5 left-1.5 size-1.5 rounded-full" /> : null}
-            <span className="min-w-0 flex-1">
-                <span className={`text-app-body block wrap-anywhere ${unread ? "font-medium" : "font-normal"}`}>
-                    {title}
-                </span>
-                {meta === "" && when === null ? null : (
-                    <span className="text-app-muted text-app-label mt-0.5 flex flex-wrap items-center gap-x-2">
-                        {when === null ? null : <span>{when}</span>}
-                        {meta === "" ? null : <span>{meta}</span>}
-                    </span>
-                )}
-            </span>
-            <span className="font-app-mono text-app-body shrink-0 font-medium tabular-nums">{amount}</span>
+            {body}
         </Link>
     );
 }

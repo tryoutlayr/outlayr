@@ -1,15 +1,12 @@
 import { useIntlayer } from "react-intlayer";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
+import { SegmentedTabs } from "../reports/segmented";
 import { CONTROL } from "../shell/control";
 import { MEASURES } from "./options";
 import type { Measure } from "./options";
-
-const TRIGGER =
-    "text-muted-foreground hover:text-app-ink data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium whitespace-nowrap";
 
 function useMeasureChange(onChange: (measure: Measure) => void) {
     return (next: string | null) => {
@@ -31,22 +28,15 @@ export function MeasureTabs({
     onChange: (measure: Measure) => void;
 }) {
     const copy = useIntlayer("dashboard-insights-year");
-    const onPick = useMeasureChange(onChange);
     return (
-        <Tabs className={cn("min-w-0 gap-0", className)} onValueChange={onPick} value={measure}>
-            <TabsList
-                aria-label={copy.measure.label.value}
-                className="bg-app-rail rounded-app-sm inline-flex h-auto w-fit gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto"
-                indicatorClassName="bg-app-group rounded-app-xs shadow-(--shadow-app-segment)"
-                variant="default"
-            >
-                {MEASURES.map((each) => (
-                    <TabsTrigger className={TRIGGER} key={each} value={each}>
-                        {copy.measure[each]}
-                    </TabsTrigger>
-                ))}
-            </TabsList>
-        </Tabs>
+        <SegmentedTabs
+            ariaLabel={copy.measure.label.value}
+            className={className}
+            nowrap
+            onChange={onChange}
+            options={MEASURES.map((each) => ({ label: copy.measure[each], value: each }))}
+            value={measure}
+        />
     );
 }
 

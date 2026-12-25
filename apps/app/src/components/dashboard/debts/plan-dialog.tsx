@@ -16,11 +16,12 @@ import { openPaywall } from "@/lib/paywall-trigger";
 import { targetInstant } from "../goals/model";
 import { useDateFormat } from "../home/format";
 import { DebtShell } from "./dialog-shell";
-import { addMonths, DEFAULT_PLAN_MONTHS, planFor, usePayoffPlanGate, useWrite } from "./dialog-support";
+import { addMonths, DEFAULT_PLAN_MONTHS, usePayoffPlanGate, useWrite } from "./dialog-support";
 import { DayField } from "./fields";
 import { planAsk } from "./model";
 import type { DebtRow } from "./model";
 import { DebtForm, FieldErrorText } from "./money-fields";
+import { plansFor } from "./new-debt-write";
 import { liveLine, useRemovePlan } from "./parts";
 import { payoffPlanRows } from "./writes";
 
@@ -109,7 +110,7 @@ export function PlanDialog({
         const rows = payoffPlanRows(
             current.books,
             { accountId: account.id, balance: account.balance, currency: account.currency, name: account.name },
-            planFor(current, row),
+            plansFor(current, row),
             targetInstant(ledger, day),
             crypto.randomUUID(),
             at

@@ -8,23 +8,15 @@ import { parseReceipt } from "@outlayr/money/receipt";
 import { useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { useLedgerDb } from "@/components/dashboard/accounts/flows";
-import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { entryFiles, FILE_TYPES, MAX_FILE_BYTES, MAX_FILES } from "@/lib/entry-record";
+import { entryFiles, FILE_TYPES, MAX_FILES } from "@/lib/entry-record";
 import type { EntryFile } from "@/lib/entry-record";
-import { recordBooks, useRecordBooks } from "@/lib/ledger-db";
+import { useRecordBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
-import { useUploadPhoto } from "@/lib/photo-upload";
-import { attachedFile } from "@/lib/record-writes";
-import { settleJob } from "@/lib/settle";
 
-import { FileCard } from "./entry-record";
+import { FileCard, useAttachFile } from "./entry-record";
 import { FileViewer } from "./file-viewer-lazy";
 import { receiptMatches, receiptTotalOf } from "./review-evidence";
-
-type FileProblem = "full" | "tooLarge" | "unreadable" | "uploadFailed";
-const isFileType = (type: string): type is (typeof FILE_TYPES)[number] => FILE_TYPES.some((each) => each === type);
 
 interface ReceiptSectionProps {
     amount: number;
@@ -126,40 +118,14 @@ interface PaneFilesProps {
 
 export function PaneFiles({ currency, editable, entryId, merchant, receiptText }: PaneFilesProps) {
     const { record } = useIntlayer("dashboard-transactions");
-    const db = useLedgerDb();
-    const committer = useLedgerCommitter();
-    const upload = useUploadPhoto();
     const books = useRecordBooks();
     const picker = useRef<HTMLInputElement>(null);
-    const [uploading, setUploading] = useState(false);
-    const [problem, setProblem] = useState<FileProblem | null>(null);
-    const [viewing, setViewing] = useState<EntryFile | null>(null);
     const files = entryFiles(books, entryId, receiptText);
+    const { attach, problem, uploading } = useAttachFile(entryId, files);
+    const [viewing, setViewing] = useState<EntryFile | null>(null);
     if (!editable && files.length === 0) {
         return null;
     }
-    const attach = (file: File) => {
-        if (files.length >= MAX_FILES) {
-            return setProblem("full");
-        }
-        const { type } = file;
-        if (!isFileType(type)) {
-            return setProblem("unreadable");
-        }
-        if (file.size > MAX_FILE_BYTES) {
-            return setProblem("tooLarge");
-        }
-        setProblem(null);
-        setUploading(true);
-        return settleJob(
-            async () => {
-                const imageKey = await upload(file, type);
-                const row = attachedFile(recordBooks(db), entryId, { imageKey, name: file.name }, Date.now());
-                await committer.commit([row], { failed: record.uploadFailed.value });
-            },
-            { done: () => setUploading(false), failed: () => setProblem("uploadFailed") }
-        );
-    };
     return (
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {editable ? (

@@ -176,6 +176,27 @@ export function Categories() {
     );
     const spent = tree.reduce((sum, node) => sum + (lines.get(node.localId)?.spent ?? 0), 0);
 
+    const empty = (
+        <Empty
+            action={
+                <Button
+                    variant="default"
+                    className="max-sm:h-11"
+                    data-setting-field="categories.new"
+                    onClick={() => edit({ income, parentId: null })}
+                    size="sm"
+                    type="button"
+                >
+                    <HugeiconsIcon icon={PlusSignIcon} size={16} />
+                    {copy.newCategory}
+                </Button>
+            }
+            body={copy.emptyLine}
+            kind="list"
+            title={copy.emptyTitle}
+        />
+    );
+
     const newButton = (
         <span className="inline-flex" data-setting-field="categories.new">
             <Button
@@ -312,28 +333,7 @@ export function Categories() {
                             {copy.income}
                         </ToggleGroupItem>
                     </ToggleGroup>
-                    {tree.length === 0 ? (
-                        <Empty
-                            action={
-                                <Button
-                                    variant="default"
-                                    className="max-sm:h-11"
-                                    data-setting-field="categories.new"
-                                    onClick={() => edit({ income, parentId: null })}
-                                    size="sm"
-                                    type="button"
-                                >
-                                    <HugeiconsIcon icon={PlusSignIcon} size={16} />
-                                    {copy.newCategory}
-                                </Button>
-                            }
-                            body={copy.emptyLine}
-                            kind="list"
-                            title={copy.emptyTitle}
-                        />
-                    ) : (
-                        <ReorderList tree={tree} />
-                    )}
+                    {tree.length === 0 ? empty : <ReorderList tree={tree} />}
                 </div>
                 <CategoryEditor onClose={() => setEditorOpen(false)} open={editorOpen} target={editing} />
             </Tray>
@@ -428,24 +428,7 @@ export function Categories() {
                     </div>
                 </div>
                 {tree.length === 0 ? (
-                    <Empty
-                        action={
-                            <Button
-                                variant="default"
-                                className="max-sm:h-11"
-                                data-setting-field="categories.new"
-                                onClick={() => edit({ income, parentId: null })}
-                                size="sm"
-                                type="button"
-                            >
-                                <HugeiconsIcon icon={PlusSignIcon} size={16} />
-                                {copy.newCategory}
-                            </Button>
-                        }
-                        body={copy.emptyLine}
-                        kind="list"
-                        title={copy.emptyTitle}
-                    />
+                    empty
                 ) : (
                     <Table aria-label={copy.title.value} className="max-sm:table-fixed">
                         <TableHeader>

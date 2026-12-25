@@ -6,6 +6,7 @@ import {
     SUGGESTED_CATEGORY_PRESETS,
 } from "@outlayr/money/category-rules";
 import { categoryDeletionPlan } from "@outlayr/money/entry-deletion";
+import { TOMBSTONED_BUDGET } from "@outlayr/money/erase";
 
 import { planBooks, withId } from "./account-writes";
 import { takenWith, tombstonesOf } from "./delete-writes";
@@ -187,18 +188,7 @@ export function deletionRows(deletion: Deletion, plans: readonly PlanRow[], now:
         }),
         ...deletion.budgets.map((doc): PushRow => ({
             ...stamp,
-            fields: {
-                amount: 0,
-                amountUsd: null,
-                categoryId: null,
-                currency: null,
-                dateCreated: null,
-                green: false,
-                name: null,
-                rollover: false,
-                startDate: null,
-                type: 0,
-            },
+            fields: { ...TOMBSTONED_BUDGET },
             localId: doc.localId,
             restoredAt: doc.restoredAt,
             table: "budgets",

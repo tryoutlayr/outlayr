@@ -13,10 +13,9 @@ import { useLedgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 
-import { currentMinute, subscribeMinute } from "./minute";
+import { currentMinute, serverMinute, subscribeMinute } from "./minute";
 import { SectionHead, SettingRow, SettingsSection, StatStrip, Tray } from "./parts";
 
-const serverMinute = () => 0;
 const serverSync = () => INITIAL_SYNC;
 
 const pad = (value: number) => String(value).padStart(2, "0");

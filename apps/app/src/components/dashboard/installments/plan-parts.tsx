@@ -56,10 +56,10 @@ export function SectionHead({ className, right, title }: { className?: string; r
 
 export interface KpiCell {
     key: string;
-    label: string;
-    note: string;
+    label: ReactNode;
+    note: ReactNode;
     tone?: string;
-    value: string;
+    value: ReactNode;
 }
 
 export function usePlanKpis(view: PlanView): KpiCell[] {

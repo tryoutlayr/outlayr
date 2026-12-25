@@ -1,8 +1,6 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { Link, Navigate } from "@tanstack/react-router";
-import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -36,8 +34,9 @@ import {
     useMonthNames,
     useMoney,
 } from "./bud";
-import { DetailPage } from "./budget-detail";
+import { DetailPage, useChanged } from "./budget-detail";
 import { BudgetFlowsProvider } from "./budget-flows";
+import { cadenceOf } from "./cadence";
 import { useBudgetFlows } from "./flow-context";
 import { budgetsOverview, headline, liveMainBudget, statusFor } from "./model";
 import type { BudgetLine, BudgetsOverview, OpenLine } from "./model";
@@ -55,23 +54,6 @@ const OPEN_ACTION =
     "text-app-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 const NAME_LINK =
     "flex min-w-0 items-center gap-2.25 text-start text-app-body font-medium outline-none after:absolute after:inset-0 focus-visible:underline";
-
-const cadenceOf = (type: number) => {
-    switch (type) {
-        case BUDGET_TYPE.day: {
-            return "day" as const;
-        }
-        case BUDGET_TYPE.week: {
-            return "week" as const;
-        }
-        case BUDGET_TYPE.year: {
-            return "year" as const;
-        }
-        default: {
-            return "month" as const;
-        }
-    }
-};
 
 const stagger = (index: number) => ({ animationDelay: `${Math.min(index, 5) * 20}ms` });
 
@@ -1047,12 +1029,7 @@ function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: 
         open: model.open.length,
     };
     const viewKey = `${period.key}:${tab}:${model.phase}`;
-    const [settledKey, setSettledKey] = useState(viewKey);
-    const [moved, setMoved] = useState(false);
-    if (settledKey !== viewKey) {
-        setSettledKey(viewKey);
-        setMoved(true);
-    }
+    const motion = useChanged(viewKey);
     const onTab = (next: BudgetTab) => setSearch({ budget: null, tab: next === "budgets" ? null : next });
     const overEmpty = (
         <EmptyTab
@@ -1125,7 +1102,7 @@ function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: 
                         <PlanButton />
                     </div>
                 </div>
-                <div className="flex flex-1 flex-col" data-motion={moved ? "dissolve" : undefined} key={viewKey}>
+                <div className="flex flex-1 flex-col" data-motion={motion} key={viewKey}>
                     {content}
                 </div>
             </div>

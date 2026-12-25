@@ -11,14 +11,8 @@ import type { HistoryEntry, MonthEvent, RecurringModel, Schedule } from "@/lib/r
 import { cn } from "@/lib/utils";
 
 import { eventFigure, heldSince } from "./model";
-import { useAccountName, useCategoryLook, useDay, useRepeatText } from "./parts";
+import { ORDINAL, ORDINALS, useAccountName, useCategoryLook, useDay, useRepeatText } from "./parts";
 
-const ORDINAL = new Map([
-    ["few", "rd"],
-    ["one", "st"],
-    ["two", "nd"],
-]);
-const ORDINALS = new Intl.PluralRules("en-US", { type: "ordinal" });
 const APPROX = "≈";
 const DAY_MS = 86_400_000;
 

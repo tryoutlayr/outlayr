@@ -1,5 +1,4 @@
 import { useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { Skeleton } from "skullet/react";
 
@@ -20,6 +19,7 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
+import { Row } from "./fields";
 import { accountFacts, heldBalance, netAfterDelete } from "./model";
 import type { AccountFacts } from "./model";
 
@@ -33,15 +33,6 @@ const sampleFacts = (balance: number): AccountFacts => ({
     transactions: 1,
     transfers: 0,
 });
-
-function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
-    return (
-        <div className="text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-b-0">
-            <span className="text-muted-foreground min-w-0">{label}</span>
-            <span className="dash-figure shrink-0 font-mono whitespace-nowrap tabular-nums">{children}</span>
-        </div>
-    );
-}
 
 export function ArchiveDialog({
     account,

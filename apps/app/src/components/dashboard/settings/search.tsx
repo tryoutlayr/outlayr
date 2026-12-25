@@ -21,7 +21,7 @@ import { viewTransition } from "@/lib/motion";
 import { SECTION_GROUPS } from "./directory";
 import type { SectionId } from "./directory";
 import { matchesSearch, useSettingsRegistry } from "./registry";
-import type { SearchDestination, SearchEntry, SearchField } from "./registry";
+import type { SearchEntry } from "./registry";
 import { SettingsSearchContext } from "./search-context";
 import { requestSettingTarget, takeSettingTarget } from "./search-target";
 
@@ -77,20 +77,7 @@ function ResultValue({ value }: { value?: string }) {
     return <CommandShortcut>{value}</CommandShortcut>;
 }
 
-function FieldResult({ entry, onPick }: { entry: SearchField; onPick: (entry: SearchEntry) => void }) {
-    return (
-        <CommandItem
-            className="rounded-app-sm text-app-body min-h-10 px-3"
-            onSelect={() => onPick(entry)}
-            value={entry.id}
-        >
-            <span className="min-w-0 flex-1 wrap-anywhere">{entry.label}</span>
-            <ResultValue value={entry.value} />
-        </CommandItem>
-    );
-}
-
-function DestinationResult({ entry, onPick }: { entry: SearchDestination; onPick: (entry: SearchEntry) => void }) {
+function SearchResult({ entry, onPick }: { entry: SearchEntry; onPick: (entry: SearchEntry) => void }) {
     return (
         <CommandItem
             className="rounded-app-sm text-app-body min-h-10 px-3"
@@ -327,14 +314,14 @@ export function SettingsSearchProvider({ children }: { children: ReactNode }) {
                                 {groupedFields.map(({ fields: rows, section }) => (
                                     <CommandGroup heading={copy.sections[section].value} key={section}>
                                         {rows.map((entry) => (
-                                            <FieldResult entry={entry} key={entry.id} onPick={pick} />
+                                            <SearchResult entry={entry} key={entry.id} onPick={pick} />
                                         ))}
                                     </CommandGroup>
                                 ))}
                                 {filteredDestinations.length > 0 ? (
                                     <CommandGroup heading={frame.sectionsGroup.value}>
                                         {filteredDestinations.map((entry) => (
-                                            <DestinationResult entry={entry} key={entry.id} onPick={pick} />
+                                            <SearchResult entry={entry} key={entry.id} onPick={pick} />
                                         ))}
                                     </CommandGroup>
                                 ) : null}

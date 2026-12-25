@@ -11,7 +11,6 @@ import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { decimalsFor } from "@outlayr/money/currency";
-import { isoDay } from "@outlayr/money/ledger-zone";
 import { roundMoney } from "@outlayr/money/round";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -47,10 +46,12 @@ import {
     accountRows,
     accountsWorth,
     archivedRows,
+    checkTextOf,
     checkedAge,
     creditLine,
     groupRows,
     monthStart,
+    rateNumber,
     ratesFor,
     sortRows,
     storedSort,
@@ -155,13 +156,6 @@ interface CurrencyBook {
     rate: Rate | null;
     total: number;
     value: number;
-}
-
-function rateNumber(value: number, locale: string) {
-    return new Intl.NumberFormat(locale, {
-        maximumFractionDigits: 4,
-        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    }).format(value);
 }
 
 function MonoCount({ locale, text, value }: { locale: string; text: string; value: number }) {
@@ -453,21 +447,7 @@ function Freshness({ phone = false, row }: { phone?: boolean; row: AccountRow })
     const copy = useIntlayer("dashboard-accounts").books;
     const { open } = useAccountFlows();
     const date = useDateFormat();
-    const age = checkedAge(row.checkedAt, ledger);
-    const never = age.state === "never";
-    const stale = age.state === "stale";
-    const check = stale || never;
-    let text: string;
-    if (never) {
-        text = copy.neverChecked.value;
-    } else if (age.state === "today") {
-        text = copy.today.value;
-    } else if (age.state === "yesterday") {
-        text = copy.yesterday.value;
-    } else {
-        const at = row.checkedAt ?? ledger.now;
-        text = date.day(isoDay(at, ledger.offsetAt(at)));
-    }
+    const { check, never, text } = checkTextOf(row.checkedAt, ledger, date, copy);
     return (
         <span
             className="inline-flex min-w-0 items-center gap-1.5"

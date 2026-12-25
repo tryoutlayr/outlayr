@@ -21,18 +21,10 @@ import { carriesLabel } from "@/lib/labelled-amount";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
+import { focusNode, Row } from "./fields";
 import { heldBalance } from "./model";
 
 type Account = LedgerBooks["accounts"][number];
-
-function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
-    return (
-        <div className="text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-b-0">
-            <span className="text-muted-foreground min-w-0">{label}</span>
-            <span className="dash-figure shrink-0 font-mono whitespace-nowrap tabular-nums">{children}</span>
-        </div>
-    );
-}
 
 export function CheckDialog({
     account,
@@ -64,10 +56,6 @@ export function CheckDialog({
     const incomplete = amountDraft.pending;
     const shows = (negative ? -1 : 1) * (amount ?? 0);
     const change = different ? roundMoney(shows - has, decimals) : 0;
-    const [focusInput] = useState(() => (node: HTMLInputElement | null) => {
-        node?.focus();
-        node?.select();
-    });
 
     const save = () => {
         if (different && amountDraft.held.current) {
@@ -167,7 +155,7 @@ export function CheckDialog({
                             onChange={typed}
                             onFocus={focus}
                             onPaste={paste}
-                            ref={focusInput}
+                            ref={focusNode}
                             spellCheck={false}
                             value={shown}
                         />

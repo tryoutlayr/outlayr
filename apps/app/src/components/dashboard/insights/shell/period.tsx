@@ -11,7 +11,6 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import {
     daysFrom,
@@ -25,13 +24,14 @@ import type { Period, PeriodKind } from "@/lib/dashboard-series-period";
 import { cn } from "@/lib/utils";
 
 import { useInsightsFormat } from "../format";
+import { SegmentedTabs } from "../reports/segmented";
 import { CONTROL } from "./control";
 
 const KINDS = ["week", "month", "year"] as const satisfies readonly PeriodKind[];
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 const ITEM = "rounded-app-xs h-8 min-w-0 justify-center px-2 text-app-label font-medium";
 
-const earliestDayOf = (ledger: Pick<Ledger, "rows" | "today">) =>
+export const earliestDayOf = (ledger: Pick<Ledger, "rows" | "today">) =>
     ledger.rows.reduce((first, row) => (row.day < first ? row.day : first), ledger.today);
 
 function usePeriodStep(span: Period) {
@@ -49,32 +49,13 @@ function KindSwitch({ span }: { span: Period }) {
     const { filters } = useIntlayer("dashboard");
     const anchor = span.to < ledger.today ? span.to : ledger.today;
     return (
-        <Tabs
-            className="min-w-0 gap-0"
-            onValueChange={(next) => {
-                if (next === "week" || next === "month" || next === "year") {
-                    setFilters({ period: periodKeyIn(next, anchor, ledger) });
-                }
-            }}
+        <SegmentedTabs
+            ariaLabel={filters.period.value}
+            nowrap
+            onChange={(next) => setFilters({ period: periodKeyIn(next, anchor, ledger) })}
+            options={KINDS.map((kind) => ({ label: kinds[kind], value: kind }))}
             value={periodKindOf(span.key) ?? "month"}
-        >
-            <TabsList
-                aria-label={filters.period.value}
-                className="bg-app-rail rounded-app-sm inline-flex h-auto w-fit gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto"
-                indicatorClassName="bg-app-group rounded-app-xs shadow-(--shadow-app-segment)"
-                variant="default"
-            >
-                {KINDS.map((kind) => (
-                    <TabsTrigger
-                        className="text-muted-foreground hover:text-app-ink data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium whitespace-nowrap"
-                        key={kind}
-                        value={kind}
-                    >
-                        {kinds[kind]}
-                    </TabsTrigger>
-                ))}
-            </TabsList>
-        </Tabs>
+        />
     );
 }
 
@@ -107,16 +88,26 @@ function GridItem({
     );
 }
 
-function MonthGrid({ onDone, span }: { onDone: () => void; span: Period }) {
+export function MonthGrid({
+    latest,
+    next,
+    onDone,
+    previous,
+    span,
+}: {
+    latest: string;
+    next: string;
+    onDone: () => void;
+    previous: string;
+    span: Period;
+}) {
     const { ledger, setFilters } = useDashboard();
-    const { previous, next } = useIntlayer("dashboard-insights-bar");
     const fmt = useInsightsFormat(ledger);
     const [year, setYear] = useState(() => Number(span.key.slice(0, 4)));
     const earliest = earliestDayOf(ledger);
     const earliestMonthKey = periodKeyOf(earliest, ledger.firstDayOfMonth);
-    const currentMonthKey = periodKeyOf(ledger.today, ledger.firstDayOfMonth);
     const minYear = Number(earliestMonthKey.slice(0, 4));
-    const maxYear = Number(currentMonthKey.slice(0, 4));
+    const maxYear = Number(latest.slice(0, 4));
     const pick = (key: string) => {
         setFilters({ period: key });
         onDone();
@@ -125,7 +116,7 @@ function MonthGrid({ onDone, span }: { onDone: () => void; span: Period }) {
         <div className="flex w-64 flex-col gap-1.5">
             <div className="flex items-center justify-between gap-1">
                 <Button
-                    aria-label={previous.value}
+                    aria-label={previous}
                     className="size-7"
                     disabled={year <= minYear}
                     onClick={() => setYear((value) => value - 1)}
@@ -137,7 +128,7 @@ function MonthGrid({ onDone, span }: { onDone: () => void; span: Period }) {
                 </Button>
                 <span className="text-app-label text-app-ink font-medium">{year}</span>
                 <Button
-                    aria-label={next.value}
+                    aria-label={next}
                     className="size-7"
                     disabled={year >= maxYear}
                     onClick={() => setYear((value) => value + 1)}
@@ -154,7 +145,7 @@ function MonthGrid({ onDone, span }: { onDone: () => void; span: Period }) {
                     const selected = key === span.key;
                     return (
                         <GridItem
-                            disabled={key < earliestMonthKey || key > currentMonthKey}
+                            disabled={key < earliestMonthKey || key > latest}
                             key={key}
                             label={fmt.spanName(periodOf(key, ledger.firstDayOfMonth))}
                             onClick={() => pick(key)}
@@ -259,6 +250,7 @@ function WeekGrid({ onDone, span }: { onDone: () => void; span: Period }) {
 
 function PeriodPicker({ span }: { span: Period }) {
     const { filters } = useIntlayer("dashboard");
+    const { previous, next } = useIntlayer("dashboard-insights-bar");
     const { ledger } = useDashboard();
     const fmt = useInsightsFormat(ledger);
     const [open, setOpen] = useState(false);
@@ -273,7 +265,16 @@ function PeriodPicker({ span }: { span: Period }) {
     } else if (kind === "week") {
         grid = <WeekGrid key={gridKey} onDone={done} span={span} />;
     } else {
-        grid = <MonthGrid key={gridKey} onDone={done} span={span} />;
+        grid = (
+            <MonthGrid
+                key={gridKey}
+                latest={periodKeyOf(ledger.today, ledger.firstDayOfMonth)}
+                next={next.value}
+                onDone={done}
+                previous={previous.value}
+                span={span}
+            />
+        );
     }
     return (
         <Popover onOpenChange={setOpen} open={open}>

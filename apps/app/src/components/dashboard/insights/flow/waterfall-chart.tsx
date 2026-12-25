@@ -5,6 +5,7 @@ import type { KeyboardEvent } from "react";
 
 import { useViewport } from "@/lib/viewport";
 
+import { stepKey } from "./model";
 import type { Waterfall, WaterfallBar } from "./model";
 
 const DESKTOP_HEIGHT = 330;
@@ -153,17 +154,6 @@ function compactXScaleOf(flow: Waterfall, geometry: WaterfallGeometry) {
     };
 }
 
-function stepBarOf(list: readonly WaterfallBar[], activeId: string | null, by: 1 | -1) {
-    if (list.length === 0) {
-        return null;
-    }
-    const current = activeId === null ? -1 : list.findIndex((bar) => bar.id === activeId);
-    if (current === -1) {
-        return list[by === 1 ? 0 : list.length - 1]?.id ?? null;
-    }
-    return list[Math.min(Math.max(current + by, 0), list.length - 1)]?.id ?? null;
-}
-
 export interface WaterfallChartProps {
     activeLabel: string;
     categoryColor: (categoryId: string | null) => string;
@@ -222,15 +212,16 @@ export function WaterfallChart({
         setCursorId(bar.id);
         onSelect(bar);
     };
+    const barKeys = flow.bars.map((bar) => bar.id);
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         let next: string | null = null;
         switch (event.key) {
             case "ArrowLeft": {
-                next = stepBarOf(flow.bars, activeId, -1);
+                next = stepKey(barKeys, activeId, -1);
                 break;
             }
             case "ArrowRight": {
-                next = stepBarOf(flow.bars, activeId, 1);
+                next = stepKey(barKeys, activeId, 1);
                 break;
             }
             case "Home": {

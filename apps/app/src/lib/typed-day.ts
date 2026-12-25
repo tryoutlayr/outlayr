@@ -1,5 +1,7 @@
 import { LANGUAGES } from "@outlayr/shared/i18n";
 
+import { addDays } from "./ledger";
+
 export type Lean = "past" | "future";
 
 export type DayParse =
@@ -137,9 +139,6 @@ const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, mon
 const validDay = (year: number, month: number, day: number) =>
     year >= 1 && year <= 9999 && month >= 1 && month <= MONTHS && day >= 1 && day <= daysInMonth(year, month);
 
-export const addDayStrings = (day: string, amount: number) =>
-    new Date(new Date(`${day}T12:00:00Z`).getTime() + amount * DAY_MS).toISOString().slice(0, 10);
-
 export function addMonthsClamped(day: string, amount: number) {
     const { date, month, year } = splitDay(day);
     const total = year * MONTHS + (month - 1) + amount;
@@ -154,9 +153,7 @@ const withinCalendar = (day: string) => {
 };
 
 const shiftDays = (day: string, amount: number) =>
-    Number.isSafeInteger(amount) && Math.abs(amount) <= MAX_SHIFT_DAYS
-        ? withinCalendar(addDayStrings(day, amount))
-        : null;
+    Number.isSafeInteger(amount) && Math.abs(amount) <= MAX_SHIFT_DAYS ? withinCalendar(addDays(day, amount)) : null;
 
 const shiftMonths = (day: string, amount: number) =>
     Number.isSafeInteger(amount) && Math.abs(amount) <= MAX_SHIFT_MONTHS
@@ -477,7 +474,7 @@ const parseWeekday = (text: string, context: DayContext): DayParse | null => {
     } else if (context.lean === "past") {
         step = -gap;
     }
-    return result(addDayStrings(context.today, step), context);
+    return result(addDays(context.today, step), context);
 };
 
 const resolveMonthDay = (month: number, date: number | null, year: number | null, context: DayContext) => {
@@ -600,7 +597,7 @@ const parseRelative = (text: string, context: DayContext) => {
     if (offset === undefined) {
         return null;
     }
-    return result(addDayStrings(context.today, offset), context);
+    return result(addDays(context.today, offset), context);
 };
 
 const parseBareNumber = (text: string, context: DayContext): DayParse | null => {
@@ -894,7 +891,7 @@ export function dayPresets({
     today: string;
 }): DayPreset[] {
     const todayParts = splitDay(today);
-    const lastFriday = addDayStrings(today, -((weekdayOf(today) - 5 + WEEK) % WEEK || WEEK));
+    const lastFriday = addDays(today, -((weekdayOf(today) - 5 + WEEK) % WEEK || WEEK));
     const monthStart = isoOf(todayParts.year, todayParts.month, 1);
     const payday = clampDay(todayParts.year, todayParts.month, firstDayOfMonth);
     const lastPayday = payday <= today ? payday : addMonthsClamped(payday, -1);
@@ -910,7 +907,7 @@ export function dayPresets({
               ]
             : [
                   { day: today, key: "today" },
-                  { day: addDayStrings(today, -1), key: "yesterday" },
+                  { day: addDays(today, -1), key: "yesterday" },
                   { day: lastFriday, key: "lastFriday" },
                   { day: monthStart, key: "startOfMonth" },
                   ...(firstDayOfMonth === 1 ? [] : [{ day: lastPayday, key: "lastPayday" as const }]),

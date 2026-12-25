@@ -13,7 +13,6 @@ import TickDouble02Icon from "@hugeicons/core-free-icons/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
-import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Link } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
@@ -44,7 +43,9 @@ import type { FoldedRow } from "../home/rows";
 import { useWide } from "../insights/use-wide";
 import { EntryEditor } from "./entry-editor-lazy";
 import { useRepeatNames } from "./entry-form-parts";
+import { planOf } from "./entry-links";
 import { EntryPane } from "./entry-pane";
+import { usePaneKeys } from "./entry-pane-shell";
 import { EntryRecord } from "./entry-record";
 import { installmentTags, tally, transferMoves } from "./model";
 import { QueueBarTitle, QueueDone } from "./review-queue";
@@ -55,7 +56,6 @@ import { TransferEditor } from "./transfer-editor-lazy";
 import { TransferImpact } from "./transfer-impact";
 import { TxEmpty } from "./tx-empty";
 import { useWeekday } from "./use-day-title";
-import { useHandler } from "./use-handler";
 
 const ISO_CURRENCY = /^[A-Z]{3,4}$/u;
 function Line({ children, label, onPress }: { children: ReactNode; label: ReactNode; onPress?: () => void }) {
@@ -763,19 +763,6 @@ function DeleteDialog({
         />
     );
 }
-/** The live plan an entry belongs to, as one of its charges or as the purchase it pays off. */
-function planOf(ledger: Ledger, rowId: string, installmentId: string | null | undefined) {
-    const charged = installmentId
-        ? ledger.books.installments.find((row) => row.localId === installmentId)?.planId
-        : undefined;
-    const live = (id: string | undefined) =>
-        ledger.books.installmentPlans.find((plan) => plan.deletedAt === null && plan.localId === id)?.localId;
-    return (
-        live(charged) ??
-        ledger.books.installmentPlans.find((plan) => plan.deletedAt === null && plan.transactionId === rowId)?.localId
-    );
-}
-
 function ReadTop({
     imageUrl,
     merchant,
@@ -956,41 +943,6 @@ function ReadEntry({
     );
 }
 
-function useSheetKeys(
-    onClose: () => void,
-    onDelete: () => void,
-    onStep: (by: 1 | -1) => void,
-    onCategory: (() => void) | undefined,
-    active: boolean,
-    mode: "sheet" | "inline" = "sheet"
-) {
-    const sheet = mode === "sheet";
-    const close = useHandler(onClose);
-    const remove = useHandler(onDelete);
-    const next = useHandler(() => onStep(1));
-    const previous = useHandler(() => onStep(-1));
-    const category = useHandler(() => onCategory?.());
-    useHotkeys(
-        [
-            ...(sheet
-                ? [
-                      { callback: close, hotkey: "Escape" as const },
-                      { callback: next, hotkey: "J" as const },
-                      { callback: previous, hotkey: "K" as const },
-                  ]
-                : []),
-            { callback: remove, hotkey: "Delete" as const },
-            { callback: remove, hotkey: "Backspace" as const },
-            {
-                callback: category,
-                hotkey: "C" as const,
-                options: { enabled: active && onCategory !== undefined },
-            },
-        ],
-        { enabled: active, ignoreDefaultPrevented: true }
-    );
-}
-
 function OpenPicker({ trigger }: { trigger: RefObject<HTMLButtonElement | null> }) {
     const timers = useTimers();
     // A picker measured mid-slide lands off its trigger.
@@ -1050,7 +1002,7 @@ function EntryBody({
             setEditing("category");
         }
     };
-    useSheetKeys(onClose, remove, onStep, doc ? openCategory : undefined, active, keys);
+    usePaneKeys({ active, mode: keys, onCategory: doc ? openCategory : undefined, onClose, onDelete: remove, onStep });
     const done = (
         <Actions
             primary={

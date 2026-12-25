@@ -72,13 +72,13 @@ export function useDay() {
     return made;
 }
 
-const ORDINAL = new Map([
+export const ORDINAL = new Map([
     ["few", "rd"],
     ["one", "st"],
     ["two", "nd"],
 ]);
 
-const ORDINALS = new Intl.PluralRules("en-US", { type: "ordinal" });
+export const ORDINALS = new Intl.PluralRules("en-US", { type: "ordinal" });
 
 export function useRepeatText() {
     const { repeat } = useIntlayer("dashboard-recurring");

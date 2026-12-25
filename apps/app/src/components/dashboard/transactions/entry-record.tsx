@@ -155,32 +155,13 @@ function SplitSection({
 
 type FileProblem = "full" | "tooLarge" | "unreadable" | "uploadFailed";
 
-function FilesSection({
-    currency,
-    editable,
-    entryId,
-    files,
-    merchant,
-    receipt,
-}: {
-    currency: string;
-    editable: boolean;
-    entryId: string;
-    files: readonly EntryFile[];
-    merchant: string;
-    receipt: StoredReceipt | null;
-}) {
+export function useAttachFile(entryId: string, files: readonly EntryFile[]) {
     const { record } = useIntlayer("dashboard-transactions");
     const db = useLedgerDb();
     const committer = useLedgerCommitter();
     const upload = useUploadPhoto();
-    const picker = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
     const [problem, setProblem] = useState<FileProblem | null>(null);
-    const [viewing, setViewing] = useState<EntryFile | null>(null);
-    if (!editable && files.length === 0 && receipt === null) {
-        return null;
-    }
     const attach = (file: File) => {
         if (files.length >= MAX_FILES) {
             return setProblem("full");
@@ -203,6 +184,31 @@ function FilesSection({
             { done: () => setUploading(false), failed: () => setProblem("uploadFailed") }
         );
     };
+    return { attach, problem, uploading };
+}
+
+function FilesSection({
+    currency,
+    editable,
+    entryId,
+    files,
+    merchant,
+    receipt,
+}: {
+    currency: string;
+    editable: boolean;
+    entryId: string;
+    files: readonly EntryFile[];
+    merchant: string;
+    receipt: StoredReceipt | null;
+}) {
+    const { record } = useIntlayer("dashboard-transactions");
+    const picker = useRef<HTMLInputElement>(null);
+    const { attach, problem, uploading } = useAttachFile(entryId, files);
+    const [viewing, setViewing] = useState<EntryFile | null>(null);
+    if (!editable && files.length === 0 && receipt === null) {
+        return null;
+    }
     return (
         <>
             <Heading end={<span>{record.fileCount({ count: files.length, max: MAX_FILES })}</span>}>

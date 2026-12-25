@@ -16,16 +16,15 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { isPeriodKey, periodKeyOf, periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
+import { isPeriodKey, periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { addDays, daysBetween } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-import { Dot, KpiBand, KpiCell, PaceChart, RowMenu, useMoney } from "./bud";
+import { Dot, KpiBand, KpiCell, PaceChart, RowMenu, useBudgetMonth, useMoney } from "./bud";
 import { BudgetFlowsProvider } from "./budget-flows";
 import { useBudgetFlows } from "./flow-context";
-import { MONTHS_AHEAD } from "./model";
 import { monthKeyOf, monthOverPlan, useYearPlan } from "./plan-model";
 import type { PlanCategoryMeta, YearPlan } from "./plan-model";
 import {
@@ -49,22 +48,13 @@ interface MonthView {
     year: number;
 }
 
-function useMonthBounds() {
-    const { ledger } = useDashboard();
-    const current = periodKeyOf(ledger.today, ledger.firstDayOfMonth);
-    const earliest = ledger.rows.reduce((first, row) => (row.day < first ? row.day : first), ledger.today);
-    const first = periodKeyOf(earliest, ledger.firstDayOfMonth);
-    const last = shiftPeriodKey(current, MONTHS_AHEAD);
-    return { current, first, last };
-}
-
 function MonthBar({ view }: { view: MonthView }) {
     const copy = useIntlayer("dashboard-budgets-plan");
     const names = usePlanMonths();
     const navigate = useNavigate();
     const { ledger } = useDashboard();
     const { open } = useBudgetFlows();
-    const bounds = useMonthBounds();
+    const bounds = useBudgetMonth();
     const yearSearch = view.year === Number(ledger.today.slice(0, 4)) ? undefined : String(view.year);
     const go = (key: string) =>
         navigate({

@@ -32,6 +32,21 @@ import type { ImportSource } from "./store";
 
 export const ImportOriginContext = createContext(false);
 
+export function BackToData() {
+    const copy = useIntlayer("dashboard-import");
+    return (
+        <div className="border-app-rule flex min-h-12 min-w-0 items-center gap-2 border-b">
+            <Link
+                className="text-app-body text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 items-center gap-1.5 outline-none focus-visible:ring-2"
+                to="/settings/data"
+            >
+                <Glyph icon={ArrowLeft01Icon} size={16} />
+                {copy.backToData}
+            </Link>
+        </div>
+    );
+}
+
 export function ImportBar({
     back,
     children,
@@ -48,17 +63,7 @@ export function ImportBar({
     const fromData = useContext(ImportOriginContext);
     return (
         <div>
-            {fromData ? (
-                <div className="border-app-rule flex min-h-12 min-w-0 items-center gap-2 border-b">
-                    <Link
-                        className="text-app-body text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 items-center gap-1.5 outline-none focus-visible:ring-2"
-                        to="/settings/data"
-                    >
-                        <Glyph icon={ArrowLeft01Icon} size={16} />
-                        {copy.backToData}
-                    </Link>
-                </div>
-            ) : null}
+            {fromData ? <BackToData /> : null}
             <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 {back}
                 <h1 className="min-w-0 text-[18px] leading-6 font-semibold wrap-anywhere">{title ?? copy.title}</h1>

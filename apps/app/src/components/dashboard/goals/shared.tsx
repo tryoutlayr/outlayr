@@ -14,9 +14,7 @@ import { accountRows } from "../accounts/model";
 import { useGoalFlows } from "./flow-context";
 import { contributions, goalChart, monthlyAdded, pacePlan, projectedFinish, standingOf } from "./model";
 import type { Contribution, GoalChart, GoalView, MonthAdded, PacePlan, Projection, Standing } from "./model";
-import { useGoalMoney } from "./parts";
-
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
+import { clamp, useGoalMoney } from "./parts";
 
 /** Kept in its own hook so the compiler caches the rows apart from whatever the screen derives next. */
 export function useAccountRows() {

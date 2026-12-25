@@ -291,16 +291,22 @@ function DeliveryCell({ endpoint }: { endpoint: WebhookEndpoint }) {
     );
 }
 
-function SecretContent({ kind, secret }: { kind: "signing" | "token"; secret: string }) {
+function useCopy() {
     const copy = useIntlayer("dashboard-webhooks");
-    const write = async () => {
+    return async (value: string) => {
         try {
-            await navigator.clipboard.writeText(secret);
+            await navigator.clipboard.writeText(value);
             toast.success(copy.copied.value);
         } catch {
             toast.error(copy.copyFailed.value);
         }
     };
+}
+
+function SecretContent({ kind, secret }: { kind: "signing" | "token"; secret: string }) {
+    const copy = useIntlayer("dashboard-webhooks");
+    const copyText = useCopy();
+    const write = () => copyText(secret);
     return (
         <>
             <div className="flex min-w-0 items-center gap-3">
@@ -538,14 +544,7 @@ function WebhookSections({
 
     const fail = () => toast.error(copy.failed.value);
 
-    const copyText = async (value: string) => {
-        try {
-            await navigator.clipboard.writeText(value);
-            toast.success(copy.copied.value);
-        } catch {
-            toast.error(copy.copyFailed.value);
-        }
-    };
+    const copyText = useCopy();
 
     const createToken = () => {
         if (minting.current) {

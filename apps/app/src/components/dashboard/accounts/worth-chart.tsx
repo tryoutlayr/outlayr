@@ -1,7 +1,7 @@
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useLocale } from "react-intlayer";
-import { Line, LineChart, ReferenceLine, Text, XAxis, YAxis } from "recharts";
+import { Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
@@ -10,6 +10,8 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
+import { EdgeTick } from "../chart-tick";
+import { tickIndexes } from "../chart-ticks";
 import { niceDomain } from "./model";
 import type { WorthRange } from "./model";
 
@@ -37,48 +39,8 @@ export function useMonthShort() {
     return (day: string) => short.format(wallNoon(day)).replace(".", "");
 }
 
-function tickIndexes(length: number, max: number) {
-    if (length <= 0) {
-        return [];
-    }
-    if (length === 1) {
-        return [0];
-    }
-    const count = Math.min(max, length);
-    return [...new Set(Array.from({ length: count }, (_, index) => Math.round((index * (length - 1)) / (count - 1))))];
-}
-
-function WorthTick({
-    index,
-    payload,
-    textAnchor,
-    tickFormatter,
-    verticalAnchor,
-    visibleTicksCount,
-    x,
-    y,
-}: XAxisTickContentProps) {
-    const value = String(payload.value);
-    const label = tickFormatter?.(value, index) ?? value;
-    let anchor = textAnchor;
-    if (index === 0) {
-        anchor = "start";
-    } else if (index === visibleTicksCount - 1) {
-        anchor = "end";
-    }
-    return (
-        <Text
-            className="text-app-caption"
-            fill="var(--color-app-muted)"
-            style={{ fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums" }}
-            textAnchor={anchor}
-            verticalAnchor={verticalAnchor}
-            x={x}
-            y={y}
-        >
-            {label}
-        </Text>
-    );
+function WorthTick(props: XAxisTickContentProps) {
+    return <EdgeTick {...props} className="text-app-caption" />;
 }
 
 /** One series over time: a line with dashed rules and a tooltip, in the shadcn chart. */

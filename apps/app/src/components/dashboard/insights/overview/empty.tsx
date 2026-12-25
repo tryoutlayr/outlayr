@@ -30,23 +30,24 @@ export function EmptyOverview({ mode }: { mode: "first" | "period" }) {
     const scope = { accounts };
     const book = calendarOf(ledger, span, scope);
 
+    const firstRunAction = (
+        <Button
+            nativeButton={false}
+            render={<Link to="/import" viewTransition={viewTransition("push-left")} />}
+            size="sm"
+            type="button"
+            variant="outline"
+        >
+            {copy.firstRunAction}
+        </Button>
+    );
     let title: string;
     let body: string;
     let action: ReactNode;
     if (mode === "first") {
         title = copy.firstRunTitle.value;
         body = copy.firstRunBody.value;
-        action = (
-            <Button
-                nativeButton={false}
-                render={<Link to="/import" viewTransition={viewTransition("push-left")} />}
-                size="sm"
-                type="button"
-                variant="outline"
-            >
-                {copy.firstRunAction}
-            </Button>
-        );
+        action = firstRunAction;
     } else {
         const scoped = ledger.rows.filter(inScope(scope));
         const latestDay = scoped.reduce<string | null>(
@@ -65,17 +66,7 @@ export function EmptyOverview({ mode }: { mode: "first" | "period" }) {
             );
         } else {
             body = copy.firstRunBody.value;
-            action = (
-                <Button
-                    nativeButton={false}
-                    render={<Link to="/import" viewTransition={viewTransition("push-left")} />}
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                >
-                    {copy.firstRunAction}
-                </Button>
-            );
+            action = firstRunAction;
         }
     }
 

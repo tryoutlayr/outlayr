@@ -11,32 +11,18 @@ import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committe
 import { useProLocked } from "@/lib/account-state";
 import { frozenUsd } from "@/lib/account-writes";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { wallInstant, wallText } from "@/lib/entry-writes";
+import { wallInstant } from "@/lib/entry-writes";
 import type { CommitRow } from "@/lib/ledger-committer";
-import { createdTransfer, marketRate } from "@/lib/transfer-create";
+import { marketRate } from "@/lib/transfer-create";
 
 import type { MoveValues } from "./flow-context";
-import { plansOf } from "./model";
-import type { DebtRow } from "./model";
 import { liveLine, peopleOf, useDebts } from "./parts";
-import { debtTransferInput, movementProblem, outsideMove } from "./writes";
-import type { DebtVerb } from "./writes";
 
 export const DEFAULT_PLAN_MONTHS = 2;
 
 export type Problem = "rateMissing" | "saveFailed" | null;
 
-const sameDayAt = (ledger: Pick<Ledger, "offsetAt">, day: string, at: number) =>
-    `${day}${wallText(at, ledger).slice(10)}`;
-
-export const instantOf = (ledger: Pick<Ledger, "offsetAt" | "today">, day: string, at: number) =>
-    day === ledger.today ? at : wallInstant(sameDayAt(ledger, day, at), ledger);
-
-export function addMonths(day: string, months: number) {
-    const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
-    const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
-    return new Date(Date.UTC(year, month - 1 + months, Math.min(date, last))).toISOString().slice(0, 10);
-}
+export { addMonthsClamped as addMonths } from "@/lib/typed-day";
 
 export function useWrite() {
     const committer = useLedgerCommitter();
@@ -166,53 +152,10 @@ export const moveProblems = (move: Move, withDate = true) => ({
     usd: move.needsUsd && !((move.usd ?? 0) > 0),
 });
 
-export interface Moved {
-    amount: number;
-    at: number;
-    move: Move;
-    note: string;
-    person: { currency: string; id: string };
-    verb: DebtVerb;
-}
-
 /** A transfer when an account took part, else a move that only shifts the balance. */
 export type MovedRows = { problem: "rateMissing" | "saveFailed" } | { rows: CommitRow[] };
-
-export function movedRows(ledger: Ledger, { amount, at, move, note, person, verb }: Moved): MovedRows {
-    const date = instantOf(ledger, move.state.day, at);
-    const { account } = move;
-    if (account === null) {
-        const row = outsideMove(
-            ledger.books,
-            { amount, date, note, person, usd: move.usd, verb },
-            crypto.randomUUID(),
-            at
-        );
-        const priced = row.table === "outsideMoves" && row.fields.amountUsd !== null;
-        return priced ? { rows: [row] } : { problem: "rateMissing" as const };
-    }
-    const input = debtTransferInput({
-        account: { accountId: account.id, amount: move.cross, currency: account.currency },
-        byHand: move.crossByHand,
-        date,
-        note,
-        person: { accountId: person.id, amount, currency: person.currency },
-        verb,
-    });
-    const problem = movementProblem(ledger, input);
-    return problem === null
-        ? { rows: createdTransfer(ledger, crypto.randomUUID(), input, at) }
-        : { problem: "rateMissing" as const };
-}
 
 export function useSettledToast() {
     const { settle } = useIntlayer("dashboard-debts");
     return (name: string) => settle.toast({ name }).value;
-}
-
-export function planFor(ledger: Ledger, person: DebtRow | null) {
-    if (person === null) {
-        return { all: [], live: null };
-    }
-    return { all: plansOf(ledger, person.account.id), live: liveLine(person)?.goal ?? null };
 }

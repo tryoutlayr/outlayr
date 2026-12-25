@@ -1,6 +1,7 @@
 import { round } from "@/lib/dashboard-series-ledger";
 import type { Ledger, Scope } from "@/lib/dashboard-series-ledger";
 
+import { byId } from "./days";
 import type { Daybook } from "./days";
 
 export interface HeadlineSingleAccount {
@@ -73,13 +74,6 @@ export type HeadlineFact =
     | HeadlineWeekDay
     | HeadlineYear
     | HeadlineFallback;
-
-const byId = (a: string, b: string) => {
-    if (a < b) {
-        return -1;
-    }
-    return a > b ? 1 : 0;
-};
 
 const BUSY_DAY_MIN = 5;
 const BUSY_DAY_FACTOR = 2;

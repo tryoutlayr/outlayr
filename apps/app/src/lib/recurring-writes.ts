@@ -7,8 +7,9 @@ import type { Ledger } from "./dashboard-series-ledger";
 import { chargePush, deletionOf } from "./delete-writes";
 import { createdEntry, editedEntry } from "./entry-writes";
 import type { EntryDraft } from "./entry-writes";
+import { addDays } from "./ledger";
 import type { CommitRow } from "./ledger-committer";
-import { addDays, chainOf, chargeAt, firstFrom, seedOf, walk } from "./recurring";
+import { chainOf, chargeAt, firstFrom, seedOf, walk } from "./recurring";
 import type { Candidate, Charge, Pause, RecurringBook, Schedule, Seed } from "./recurring";
 
 type Doc = Ledger["books"]["transactions"][number];
@@ -224,14 +225,7 @@ export function skippedDue(ledger: Ledger, schedule: Schedule, at: number): Comm
         return [];
     }
     if (next === null) {
-        return [
-            nextRow(
-                "transactions",
-                carrier,
-                { accountId: carrier.accountId ?? null, recurringEndDate: carrier.date },
-                at
-            ),
-        ];
+        return stoppedSchedule(schedule, at);
     }
     return [...chargeRows(ledger, schedule.seed, next, true, at), retired(carrier, at)];
 }

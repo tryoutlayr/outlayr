@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -9,30 +8,10 @@ import { cn } from "@/lib/utils";
 import { useInsightsFormat } from "../format";
 import type { Daybook } from "../overview/days";
 import { useCategoryLabel } from "../overview/format";
-import { Headline, HeadlineFigure } from "../shell/headline";
+import { figure, Headline, marked, token } from "../shell/headline";
 import { recapHeadlineOf } from "./headline";
 import type { Recap } from "./model";
 import { topDaysOf } from "./summary";
-
-const MARK = "\uE000";
-const token = (slot: string) => `${MARK}${slot}${MARK}`;
-
-const figure = (value: string) => <HeadlineFigure>{value}</HeadlineFigure>;
-
-function marked(template: string, nodes: Record<string, ReactNode>): ReactNode {
-    const keys = Object.keys(nodes);
-    if (keys.length === 0) {
-        return template;
-    }
-    const pattern = new RegExp(`(${keys.join("|")})`, "u");
-    return template
-        .split(pattern)
-        .filter((part) => part !== "")
-        .map((part, index) => {
-            const node = nodes[part];
-            return node === undefined ? part : <Fragment key={index}>{node}</Fragment>;
-        });
-}
 
 function topDaysSupport(
     book: Daybook,

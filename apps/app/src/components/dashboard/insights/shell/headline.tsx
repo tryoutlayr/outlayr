@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -25,4 +26,25 @@ export function Headline({ className, support, title }: HeadlineProps) {
 /** A figure inside a sentence: proportional Geist with tabular figures, never the mono face. */
 export function HeadlineFigure({ children, className }: { children: ReactNode; className?: string }) {
     return <span className={cn("text-app-ink font-sans tabular-nums", className)}>{children}</span>;
+}
+
+const MARK = "\uE000";
+
+export const token = (slot: string) => `${MARK}${slot}${MARK}`;
+
+export const figure = (value: string) => <HeadlineFigure>{value}</HeadlineFigure>;
+
+export function marked(template: string, nodes: Record<string, ReactNode>): ReactNode {
+    const keys = Object.keys(nodes);
+    if (keys.length === 0) {
+        return template;
+    }
+    const pattern = new RegExp(`(${keys.join("|")})`, "u");
+    return template
+        .split(pattern)
+        .filter((part) => part !== "")
+        .map((part, index) => {
+            const node = nodes[part];
+            return node === undefined ? part : <Fragment key={index}>{node}</Fragment>;
+        });
 }

@@ -211,17 +211,6 @@ const dashboardBanks = {
             ja: "ここでは銀行同期を利用できません",
             ko: "여기서는 은행 동기화를 사용할 수 없어요",
         }),
-        noAccessBody: t({
-            en: "Manual accounts and imports still work.",
-            de: "Manuelle Konten und Importe funktionieren weiterhin.",
-            es: "Las cuentas manuales y las importaciones siguen funcionando.",
-            fr: "Les comptes manuels et les imports fonctionnent toujours.",
-            pt: "Contas manuais e importações ainda funcionam.",
-            it: "I conti manuali e le importazioni funzionano ancora.",
-            nl: "Handmatige rekeningen en imports werken nog.",
-            ja: "手動の口座とインポートは引き続き使えます。",
-            ko: "수동 계좌와 가져오기는 계속 작동해요.",
-        }),
         signInAgain: t({
             en: "Sign in again",
             de: "Erneut anmelden",

@@ -7,7 +7,7 @@ import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { installmentTags } from "./model";
 
 /** The live plan an entry belongs to, as one of its charges or as the purchase it pays off. */
-function planOf(ledger: Ledger, rowId: string, installmentId: string | null | undefined) {
+export function planOf(ledger: Ledger, rowId: string, installmentId: string | null | undefined) {
     const charged = installmentId
         ? ledger.books.installments.find((row) => row.localId === installmentId)?.planId
         : undefined;

@@ -204,7 +204,7 @@ export function ConfirmCancel({
                     ))}
                     <CompareRow
                         free={<Figure>{FREE_LIMITS.budgets}</Figure>}
-                        label={confirm.budgets}
+                        label={use.budgets}
                         now={confirm.unlimited}
                     />
                 </tbody>

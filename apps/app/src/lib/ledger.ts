@@ -5,6 +5,9 @@ import { moneyFormatter } from "./money-format";
 
 export const daysBetween = (from: string, to: string) => Math.round((wallNoon(to) - wallNoon(from)) / DAY_MS);
 
+export const daysInMonth = (day: string) =>
+    new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).getUTCDate();
+
 /** Whether a wall clock reads back unchanged after its zone maps it to an instant. */
 export function wallTimeExists(text: string, offsetAt: OffsetAt) {
     const wall = Date.parse(`${text}:00Z`);

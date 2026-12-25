@@ -14,6 +14,8 @@ interface SegmentedTabsProps<Value extends string> {
     className?: string;
     /** Stretches the track and gives every segment the same width. */
     full?: boolean;
+    /** Keeps every label on one line instead of wrapping. */
+    nowrap?: boolean;
     onChange: (value: Value) => void;
     options: readonly SegmentedOption<Value>[];
     value: Value;
@@ -24,6 +26,7 @@ export function SegmentedTabs<Value extends string>({
     ariaLabel,
     className,
     full = false,
+    nowrap = false,
     onChange,
     options,
     value,
@@ -50,7 +53,10 @@ export function SegmentedTabs<Value extends string>({
             >
                 {options.map((option) => (
                     <TabsTrigger
-                        className="text-muted-foreground hover:text-app-ink data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium wrap-anywhere whitespace-normal"
+                        className={cn(
+                            "text-muted-foreground hover:text-app-ink data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium",
+                            nowrap ? "whitespace-nowrap" : "wrap-anywhere whitespace-normal"
+                        )}
                         disabled={option.disabled}
                         key={option.value}
                         value={option.value}

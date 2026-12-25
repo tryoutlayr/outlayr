@@ -12,7 +12,7 @@ import { draftAmount, readCurrencyAmount, readPastedAmount } from "./currency-am
 import { openAccounts } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
 import { entryPush } from "./delete-writes";
-import { rateDraft } from "./exchange-quote";
+import { RATE_DECIMALS, rateDraft } from "./exchange-quote";
 import { carriesLabel, labelledFigure } from "./labelled-amount";
 import { money } from "./ledger";
 import type { CommitRow } from "./ledger-committer";
@@ -53,7 +53,6 @@ export interface EntryDraft {
 }
 
 const PERCENT = 100;
-const RATE_DECIMALS = 6;
 
 /** A code already valued at one dollar keeps no rate of its own. */
 export function entryRateTypes(currency: string): EntryRateType[] {

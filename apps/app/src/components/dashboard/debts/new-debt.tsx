@@ -804,11 +804,14 @@ function PersonPicker({
     );
 }
 
-function PersonOptionStatus({ row }: { row: DebtRow }) {
-    const { detail, v2 } = useIntlayer("dashboard-debts");
+function usePersonStanding(row: DebtRow | null) {
+    const { detail } = useIntlayer("dashboard-debts");
     const { status } = useIntlayer("dashboard-debts-new");
     const { ledger } = useDashboard();
     const figure = useFigureMoney();
+    if (row === null) {
+        return { label: null, late: false };
+    }
     const live = liveLine(row);
     const late = live !== null && live.targetDay < ledger.today;
     let label: ReactNode;
@@ -819,6 +822,12 @@ function PersonOptionStatus({ row }: { row: DebtRow }) {
     } else {
         label = status.youOwe({ amount: figure(row.amount, row.account.currency) });
     }
+    return { label, late };
+}
+
+function PersonOptionStatus({ row }: { row: DebtRow }) {
+    const { v2 } = useIntlayer("dashboard-debts");
+    const { label, late } = usePersonStanding(row);
     return (
         <span className="text-app-caption text-app-muted flex shrink-0 items-center gap-1.5 font-normal">
             {late ? <span className="text-app-danger-text">{v2.late}</span> : null}
@@ -1116,25 +1125,14 @@ function AccountSummary({
 }
 
 function PersonSummary({ person, shownName }: { person: DebtRow | null; shownName: string }) {
-    const { detail, v2 } = useIntlayer("dashboard-debts");
-    const { fields, status } = useIntlayer("dashboard-debts-new");
-    const { ledger } = useDashboard();
-    const figure = useFigureMoney();
+    const { v2 } = useIntlayer("dashboard-debts");
+    const { fields } = useIntlayer("dashboard-debts-new");
+    const { label, late } = usePersonStanding(person);
     if (shownName.trim() === "") {
         return null;
     }
     if (person === null) {
         return fields.newPerson;
-    }
-    const live = liveLine(person);
-    const late = live !== null && live.targetDay < ledger.today;
-    let label: ReactNode;
-    if (person.standing === "settled") {
-        label = detail.settled;
-    } else if (person.standing === "owesYou") {
-        label = status.owesYou({ amount: figure(person.amount, person.account.currency) });
-    } else {
-        label = status.youOwe({ amount: figure(person.amount, person.account.currency) });
     }
     return (
         <>

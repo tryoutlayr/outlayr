@@ -5,7 +5,7 @@ import { goalProgress, isPayoffPlan } from "@outlayr/money/savings-goal";
 import type { GoalProgress } from "@outlayr/money/savings-goal";
 
 import type { Ledger } from "../../../lib/dashboard-series-ledger";
-import { addDays } from "../../../lib/ledger";
+import { addDays, daysInMonth } from "../../../lib/ledger";
 import { accountEntries, inMain, plansOn } from "../accounts/model";
 import type { AccountRow } from "../accounts/model";
 import type { Goal } from "../goals/model";
@@ -377,9 +377,6 @@ const monthKeyAt = (index: number) => {
     const month = (index % MONTHS_IN_YEAR) + 1;
     return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
 };
-
-const daysInMonth = (month: string) =>
-    new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
 
 const dueDayIn = (month: string, targetDay: string) =>
     `${month}-${String(Math.min(Number(targetDay.slice(8, 10)), daysInMonth(month))).padStart(2, "0")}`;

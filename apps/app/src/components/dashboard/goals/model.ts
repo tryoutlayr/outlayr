@@ -16,7 +16,7 @@ import { endOfDay, startOfDay } from "../../../lib/dashboard-series-ledger";
 import type { Ledger } from "../../../lib/dashboard-series-ledger";
 import { accountFlows, netWorthPoints } from "../../../lib/dashboard-series-net-worth";
 import { periodKeyOf, periodOf, shiftPeriodKey } from "../../../lib/dashboard-series-period";
-import { addDays, daysBetween } from "../../../lib/ledger";
+import { addDays, daysBetween, daysInMonth } from "../../../lib/ledger";
 import type { CommitRow } from "../../../lib/ledger-committer";
 import { accountEntries, inMain } from "../accounts/model";
 import type { AccountRow } from "../accounts/model";
@@ -47,13 +47,10 @@ export const addMonths = (month: string, count: number) => shiftPeriodKey(month,
 const monthsApart = (from: string, to: string) =>
     (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
 
-const lastDayOf = (month: string) =>
-    new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-
 // A goal dated on the 31st lands on the last day of a shorter month instead of spilling into the next one.
 function dayMonthsLater(day: string, count: number) {
     const month = addMonths(monthOf(day), count);
-    const date = Math.min(Number(day.slice(8, 10)), lastDayOf(month));
+    const date = Math.min(Number(day.slice(8, 10)), daysInMonth(month));
     return `${month}-${String(date).padStart(2, "0")}`;
 }
 

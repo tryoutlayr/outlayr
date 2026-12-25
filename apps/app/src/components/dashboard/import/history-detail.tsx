@@ -113,6 +113,13 @@ export function netTone(net: number) {
     return net > 0 ? "text-app-income" : "text-app-danger-text";
 }
 
+export function netToneKind(net: number): "danger" | "default" | "income" {
+    if (net === 0) {
+        return "default";
+    }
+    return net > 0 ? "income" : "danger";
+}
+
 export function NetFigure({ record, className }: { record: ImportRecord; className?: string }) {
     const { money } = useDisplayFormat();
     const { ledger } = useDashboard();
