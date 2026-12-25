@@ -148,8 +148,9 @@ const DATE_OR_TIME = String.raw`(?:\d{1,4}-\d{1,2}-\d{1,2}|\d{1,2}:\d{2}|\d{1,2}
 const STOP = String.raw`(?=\s+(?:with|using|via|con|usando|por|desde|mediante)(?!\p{L})|\s+(?:on|el|la)\s+(?=${DATE_OR_TIME})|\s+on\s+card\s+(?:ending(?!\p{L})|\d{4}(?!\d)|[x*•]+[\s-]?\d{2,4}(?!\d)|[*•]{2,})|\s+for\s+(?:(?:your|the|a|an|this|that|my|our|their|its|each|every|all|any|credit|debit|payment|purchase|more|less|info|details|delivery|shipping|order|merchant|store)(?!\p{L})|[^\p{L}])|\s+(?:was|has\s+been|is|exceeds|exitosamente|view\s+(?:recent|details|in|activity|your)|${CANCELLED})(?!\p{L})|\s+a\s+été(?!\p{L})|\s+(?:balance|saldo|solde)(?!\p{L})|\s+(?:a|en)\s+(?:tu|your)\s+cuenta(?!\p{L})|\s+credited(?!\p{L})|\.?\s*avl\s+bal(?!\p{L})|\s+\d{1,2}:\d{2}|\s+\d{1,2}/\d{1,2}|[,;\n]|\.(?=\s|$)(?!\s+(?:inc|llc|ltd|corp|co|plc|gmbh|s\.?a|spa|ag|bv|a\.?s|oy|ab|pty)(?!\p{L}))|$)`;
 // An intro after a sentence end belongs to the bank's boilerplate ("Log in to view details"), not to the charge.
 const UNTIL_END = String.raw`(?:(?![!?]|\.(?:\s|$))[\s\S])*?`;
-// `\b` counts an accented letter as a gap, so it finds "at" inside "Ñat".
-const WORD_START = String.raw`(?<![\p{L}\w])`;
+// In JS `\b` counts an accented letter as a gap, so it finds "at" inside "Ñat". Keep `\b` over `(?<!\w)`: these
+// also run natively, where ICU's `\w` takes in the invisible half of "⚠️" and "⚠️at Store" would lose its name.
+const WORD_START = String.raw`\b(?<!\p{L})`;
 // "Rs.500.00 in CHENNAI at VETRIVEL AGENCIES" names the city with "in" and the store with a later "at".
 const CITY = String.raw`${WORD_START}(?:in|en)\s+(?!(?:(?!\.\s)[^\n])*?${WORD_START}at\s+(?!\d))`;
 const CARD = String.raw`${WORD_START}(?:with|con)\s+(?!(?:[eé]xito|your|card|credit|debit|tu|tarjeta|visa|mastercard|amex|cuenta)\b|[^\n]*?(?<![•*])[•*]{2,}\s?\d{4})`;
