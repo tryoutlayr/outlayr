@@ -125,7 +125,7 @@ jobs:
               run: npx uniwind generate-artifacts --css ./global.css --dts ./uniwind-types.d.ts
 
             # Patched tsc reports the Effect plugin's diagnostics; the standalone CLI took 9x as long on native.
-            # The patch writes in place and pnpm hardlinks these files from the cached store, so copy them first.
+            # The patch writes in place and pnpm hardlinks these files from its store, so copy them first.
             - name: Patch tsc with Effect diagnostics
               run: |
                   lib="$(dirname "$(node -p "require.resolve('typescript/package.json')")")/lib"
