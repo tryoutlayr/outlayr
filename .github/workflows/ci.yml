@@ -25,9 +25,15 @@ jobs:
             native: ${{ steps.detect.outputs.native }}
             web: ${{ steps.detect.outputs.web }}
         steps:
+            # apps/screenshots holds 450 MB of store images. Only Lint gets them: its docs index checks that paths exist.
             - uses: actions/checkout@v7
               with:
                   fetch-depth: 2
+                  sparse-checkout-cone-mode: false
+                  sparse-checkout: &without-store-images |
+                      /*
+                      !/apps/screenshots/public/
+                      !/apps/screenshots/exports/
 
             - uses: voidzero-dev/setup-vp@v1.21.2
               with:
@@ -104,6 +110,9 @@ jobs:
                 include: ${{ fromJSON(needs.changes.outputs.types) }}
         steps:
             - uses: actions/checkout@v7
+              with:
+                  sparse-checkout-cone-mode: false
+                  sparse-checkout: *without-store-images
 
             - uses: ./.github/actions/setup-native
               with:
@@ -161,6 +170,9 @@ jobs:
                 include: ${{ fromJSON(needs.changes.outputs.tests) }}
         steps:
             - uses: actions/checkout@v7
+              with:
+                  sparse-checkout-cone-mode: false
+                  sparse-checkout: *without-store-images
 
             - uses: ./.github/actions/setup-native
               with:
@@ -184,6 +196,9 @@ jobs:
         timeout-minutes: 15
         steps:
             - uses: actions/checkout@v7
+              with:
+                  sparse-checkout-cone-mode: false
+                  sparse-checkout: *without-store-images
 
             - uses: ./.github/actions/setup-native
               with:
@@ -215,6 +230,9 @@ jobs:
             VITE_CONVEX_SITE_URL: http://convex.invalid
         steps:
             - uses: actions/checkout@v7
+              with:
+                  sparse-checkout-cone-mode: false
+                  sparse-checkout: *without-store-images
 
             - uses: ./.github/actions/setup-native
               with:
