@@ -4,13 +4,14 @@ import * as Effect from "effect/Effect";
 import type * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
 
+import { speechProviders } from "#speech-registry";
+
 import { deadline } from "./deadline";
 import { failedCall } from "./errors";
 import type { ModelCallError } from "./errors";
 import { setting } from "./provider";
 import { SpeechProviderName } from "./speech-provider";
 import type { RealtimeTranscription, Transcriber } from "./speech-provider";
-import { speechProviders } from "./speech-registry";
 
 const defaultSpeechProvider = Config.schema(SpeechProviderName, "STT_PROVIDER").pipe(Config.withDefault("elevenlabs"));
 

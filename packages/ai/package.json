@@ -4,6 +4,16 @@
     "private": true,
     "license": "AGPL-3.0-only",
     "type": "module",
+    "imports": {
+        "#registry": {
+            "types": "./src/registry.types.ts",
+            "default": "./src/registry.ts"
+        },
+        "#speech-registry": {
+            "types": "./src/registry.types.ts",
+            "default": "./src/speech-registry.ts"
+        }
+    },
     "exports": {
         "./*": "./src/*.ts"
     },

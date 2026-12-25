@@ -4,10 +4,11 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { textProviders } from "#registry";
+
 import { firecrawlSearch } from "./firecrawl";
 import { parseModelRef, setting, TextProviderName } from "./provider";
 import type { ProviderOptions, TextProvider, WebSearch } from "./provider";
-import { textProviders } from "./registry";
 
 const defaultProvider = Config.schema(TextProviderName, "AI_PROVIDER").pipe(Config.withDefault("anthropic"));
 
