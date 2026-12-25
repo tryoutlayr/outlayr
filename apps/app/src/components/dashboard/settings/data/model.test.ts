@@ -88,6 +88,18 @@ describe("eraseRows", () => {
         expect(eraseRows(rows, "everything", NOW).map((push) => push.localId)).toEqual(["live", "b1"]);
     });
 
+    it("erases how an entry was split, unless the entry can still be restored", () => {
+        const split = { amount: 30, categoryId: "c1", sortOrder: 0 };
+        const rows = [
+            entry("gone", {}, { deletedAt: DELETED_AT }),
+            row("transactionSplits", "s1", { ...split, transactionId: "live" }),
+            row("transactionSplits", "s2", { ...split, transactionId: "gone" }),
+        ];
+        const pushed = eraseRows(rows, "transactions", NOW);
+        expect(pushed).toHaveLength(1);
+        expect(pushed[0]).toMatchObject({ deletedAt: NOW, fields: { amount: 0, categoryId: null }, localId: "s1" });
+    });
+
     it("clears a balance check without tombstoning the account", () => {
         const [push] = eraseRows([row("accounts", "a1", { checkedAt: NOW - 1 })], "transactions", NOW);
         expect(push).toMatchObject({ deletedAt: null, fields: { checkedAt: null }, localId: "a1" });

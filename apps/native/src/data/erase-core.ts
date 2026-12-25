@@ -1,6 +1,6 @@
 import { ERASED_DATE, ERASED_TRANSACTION, ERASED_TRANSFER } from "@outlayr/money/erase";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
-import { isNotNull, isNull } from "drizzle-orm";
+import { and, isNotNull, isNull, ne, notInArray } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -20,6 +20,7 @@ import {
     outsideMoves,
     outsidePayments,
     transactionAttachments,
+    transactionSplits,
     transactions,
     transfers,
 } from "@/db/schema";
@@ -62,6 +63,11 @@ export const eraseLedger = Effect.fn("Erase.eraseLedger")(function* eraseLedger(
         db,
         Effect.gen(function* write() {
             const erased = yield* erasedRows(db, now);
+            // An entry in Recently Deleted can still come back, so it keeps how it was split.
+            const restorable = db
+                .select({ id: transactions.id })
+                .from(transactions)
+                .where(and(isNotNull(transactions.deletedAt), ne(transactions.date, ERASED_DATE)));
             yield* query(scope, () =>
                 db.update(transactions).set(erased.transaction).where(isNull(transactions.deletedAt))
             );
@@ -89,6 +95,17 @@ export const eraseLedger = Effect.fn("Erase.eraseLedger")(function* eraseLedger(
                     .update(transactionAttachments)
                     .set({ deletedAt: now, imageKey: null, imageUri: null, name: null, updatedAt: now })
                     .where(isNull(transactionAttachments.deletedAt))
+            );
+            yield* query(scope, () =>
+                db
+                    .update(transactionSplits)
+                    .set({ amount: 0, categoryId: null, deletedAt: now, updatedAt: now })
+                    .where(
+                        and(
+                            isNull(transactionSplits.deletedAt),
+                            notInArray(transactionSplits.transactionId, restorable)
+                        )
+                    )
             );
             yield* query(scope, () =>
                 db
