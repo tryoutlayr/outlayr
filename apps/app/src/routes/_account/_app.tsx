@@ -41,6 +41,7 @@ import { StatusBarsProvider, SyncCard, leaveSession } from "@/components/dashboa
 import { Brand } from "@/components/logo-mark";
 import { useCanGoBack } from "@/components/slot-error";
 import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
+import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
 import { offerProfile, joinedProfilesQuery, limitsQuery, profileMembersQuery } from "@/lib/account-state";
 import { accountFigures, accountViews, currentFigures } from "@/lib/account-view";
@@ -466,6 +467,15 @@ function LostProfile({ profileId }: { profileId: string | null }) {
     return null;
 }
 
+const closePalette = () => setPaletteOpen(false);
+
+/** Holds the keys while the palette loads, so typing ahead never reaches the page behind it. */
+function PaletteLoading() {
+    useHotkey("Escape", closePalette);
+    useHotkey("Mod+K", closePalette);
+    return null;
+}
+
 /** Mounted from its first open on, so closing it still plays and a page that never opens it never downloads it. */
 function Palette() {
     const open = usePaletteOpen();
@@ -474,8 +484,13 @@ function Palette() {
     if (open && !opened) {
         setOpened(true);
     }
+    const loading = open ? (
+        <OverlayHotkeys>
+            <PaletteLoading />
+        </OverlayHotkeys>
+    ) : null;
     return opened ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={loading}>
             <CommandPalette />
         </Suspense>
     ) : null;
