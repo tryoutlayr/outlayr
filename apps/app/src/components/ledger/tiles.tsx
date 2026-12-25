@@ -1,12 +1,9 @@
-import FALLBACK_ICON from "@hugeicons/core-free-icons/MoreHorizontalCircle01Icon";
-import { HugeiconsIcon } from "@hugeicons/react";
-import type { IconSvgElement } from "@hugeicons/react";
 import type { accountLook } from "@outlayr/money/ledger-log";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useLocale } from "react-intlayer";
 
-import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
+import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { photoSrc } from "@/lib/photo-src";
 import { cn } from "@/lib/utils";
 
@@ -67,15 +64,11 @@ function Tile({ children, color, imageUrl, ink, size }: TileProps) {
     );
 }
 
-function Glyph({ icon, size }: { icon: IconSvgElement; size: TileSize }) {
-    return <HugeiconsIcon icon={icon} size={SIZES[size].glyph} strokeWidth={2} />;
-}
-
 function SymbolGlyph({ look, size }: { look: Pick<TileLook, "emoji" | "icon">; size: TileSize }) {
     if (!look.icon && look.emoji) {
         return <span className={cn("leading-none", SIZES[size].emoji)}>{look.emoji}</span>;
     }
-    return <Glyph icon={(look.icon && CATEGORY_ICONS.get(look.icon)) || FALLBACK_ICON} size={size} />;
+    return <CategoryGlyph name={look.icon} size={SIZES[size].glyph} strokeWidth={2} />;
 }
 
 interface LookTileProps {

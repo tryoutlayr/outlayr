@@ -1,5 +1,4 @@
 import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
-import MoreHorizontalCircle01Icon from "@hugeicons/core-free-icons/MoreHorizontalCircle01Icon";
 import Notification03Icon from "@hugeicons/core-free-icons/Notification03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
@@ -8,7 +7,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { useCategoryName, useDateFormat, usePeriodTitle } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
+import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { LogoMark } from "@/components/logo-mark";
 import { categoryBudgets, kpis, periodInstant, standingAt } from "@/lib/dashboard-series";
 import type { CategoryBudget } from "@/lib/dashboard-series";
@@ -82,7 +81,6 @@ function useCategoryFacts() {
 }
 
 function CategoryTile({ color, emoji, icon }: { color: string | null; emoji: string | null; icon: string | null }) {
-    const glyph = icon === null ? undefined : (CATEGORY_ICONS.get(icon) ?? MoreHorizontalCircle01Icon);
     return (
         <span
             aria-hidden
@@ -97,11 +95,7 @@ function CategoryTile({ color, emoji, icon }: { color: string | null; emoji: str
             {emoji ? (
                 <span className="text-app-caption leading-none">{emoji}</span>
             ) : (
-                <HugeiconsIcon
-                    icon={glyph ?? MoreHorizontalCircle01Icon}
-                    size={15}
-                    style={{ color: color ?? undefined }}
-                />
+                <CategoryGlyph name={icon} size={15} style={{ color: color ?? undefined }} />
             )}
         </span>
     );

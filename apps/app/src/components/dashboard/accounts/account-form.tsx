@@ -28,14 +28,14 @@ import { useProLocked } from "@/lib/account-state";
 import { createdAccount, editedAccount } from "@/lib/account-writes";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { openPaywall } from "@/lib/paywall-trigger";
-import { photoSrc } from "@/lib/photo-src";
+import { logoUrl, photoSrc } from "@/lib/photo-src";
 import { cn } from "@/lib/utils";
 
 import { focusNode } from "./fields";
 import { useAccountFlows } from "./flows";
 import type { AccountFlow, AccountType } from "./flows";
 import { Glyph } from "./glyph";
-import { IdentityPicker, logoIdentity, logoUrl } from "./identity-picker";
+import { IdentityPicker, logoIdentity } from "./identity-picker";
 import type { Identity } from "./identity-picker";
 import { heldBalance } from "./model";
 import { MoneyGroup } from "./money-group";

@@ -8,7 +8,6 @@ import BankIcon from "@hugeicons/core-free-icons/BankIcon";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
-import MoreHorizontalCircle01Icon from "@hugeicons/core-free-icons/MoreHorizontalCircle01Icon";
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
@@ -37,7 +36,7 @@ import type { EntryStart } from "@/components/dashboard/transactions/entry-sheet
 import { rowOf } from "@/components/dashboard/transactions/model";
 import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { useDeleteEntries } from "@/components/dashboard/transactions/use-delete";
-import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
+import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { AccountTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
 import { DialogFrame } from "@/components/ui/dialog";
@@ -414,10 +413,6 @@ function EntryGlyph({ entry }: { entry: AccountEntry }) {
     const source = ledger.books.transactions.find((row) => row.localId === entry.rowId);
     const category = ledger.books.categories.find((row) => row.localId === source?.categoryId);
     const look = source ? entryLook(source, category) : null;
-    const icon = look?.icon ? CATEGORY_ICONS.get(look.icon) : undefined;
-    if (icon) {
-        return <Glyph icon={icon} className="text-muted-foreground shrink-0" size={18} />;
-    }
     if (look?.emoji) {
         return (
             <span aria-hidden className="shrink-0 text-base leading-none">
@@ -425,7 +420,14 @@ function EntryGlyph({ entry }: { entry: AccountEntry }) {
             </span>
         );
     }
-    return <Glyph icon={MoreHorizontalCircle01Icon} className="text-muted-foreground shrink-0" size={18} />;
+    return (
+        <CategoryGlyph
+            className="text-muted-foreground shrink-0"
+            name={look?.icon ?? null}
+            size={18}
+            strokeWidth={1.5}
+        />
+    );
 }
 
 function EntryActions({
