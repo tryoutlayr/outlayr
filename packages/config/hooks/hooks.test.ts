@@ -58,6 +58,7 @@ describe("guard-bash", () => {
         "cat <<'EOF' | sh\npnpm install\nEOF",
         "cat <<'EOF'|bash\npnpm install\nEOF",
         "ssh mac 'zsh -l' <<'EOF'\npnpm install\nEOF",
+        "cat <<'EOF' | ssh mac 'zsh -l'\npnpm install\nEOF",
         "cat <<EOF\n$(pnpm --version)\nEOF",
         'git commit -m "$(date)" --no-verify',
         "git commit -m x '--no-verify'",

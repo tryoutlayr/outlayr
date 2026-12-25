@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import {
-    createWriteStream,
+    appendFileSync,
     cpSync,
     existsSync,
     mkdirSync,
@@ -310,11 +310,10 @@ export const runClaude = async (
         broken = "timed out";
         child.kill("SIGKILL");
     }, options.minutes * 60_000);
-    const log = createWriteStream(options.log);
     const open = new Map<string, Call>();
     try {
         for await (const line of createInterface({ input: child.stdout })) {
-            log.write(`${line}\n`);
+            appendFileSync(options.log, `${line}\n`);
             const event = JSON.parse(line);
             // Subagents' calls count too: a secret one of them prints is printed.
             if (event.type === "assistant") {
@@ -352,12 +351,11 @@ export const runClaude = async (
             }
         }
     } catch (error) {
-        broken = `unreadable output: ${String(error).slice(0, 200)}`;
+        broken = `lost its output: ${String(error).slice(0, 200)}`;
         child.kill("SIGKILL");
     }
     const code = await exited.finally(() => {
         clearTimeout(timer);
-        log.end();
         rmSync(loginOf(dir), { force: true });
     });
     if (broken !== "" || code !== 0) {

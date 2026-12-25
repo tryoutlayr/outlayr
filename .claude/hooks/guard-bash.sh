@@ -62,7 +62,7 @@ code=$(LC_ALL=C awk '
             end = substr(doc, 1, RLENGTH)
             literal = end ~ /<<-?[ \t]*["\047\\]/
             sub(/^.*<<-?[ \t]*["\047\\]?/, "", end)
-            fed = reader ~ (shell "([^A-Za-z0-9_.-]|$)") || reader ~ ssh || doc ~ /[|][ \t]*([A-Za-z0-9_.\/-]*\/)?(bash|sh|zsh|dash)([^A-Za-z0-9_.-]|$)/
+            fed = reader ~ (shell "([^A-Za-z0-9_.-]|$)") || reader ~ ssh || doc ~ /[|][ \t]*([A-Za-z0-9_.\/-]*\/)?(bash|sh|zsh|dash|ssh)([^A-Za-z0-9_.-]|$)/
             for (last = n + 1; last <= NR; last++) {
                 text = line[last]
                 gsub(/^[ \t]+|[ \t]+$/, "", text)
