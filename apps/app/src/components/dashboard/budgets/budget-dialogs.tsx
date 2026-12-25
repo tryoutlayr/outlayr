@@ -38,6 +38,7 @@ import { viewTransition } from "@/lib/motion";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { cn } from "@/lib/utils";
 
+import { useMoney } from "./bud";
 import { cadenceOf, useWindowNames } from "./cadence";
 import type { Cadence } from "./cadence";
 import { MoneyInput } from "./dialogs/money-input";
@@ -45,7 +46,6 @@ import { BudgetShell, DeleteShell } from "./dialogs/shell";
 import type { BudgetFlow } from "./flow-context";
 import { budgetOf, budgetsOverview, limitPreview } from "./model";
 import type { LimitPreview } from "./model";
-import { useMoney } from "./parts";
 import { PlanDialogs } from "./plan-dialogs";
 
 const CADENCES: readonly Cadence[] = ["day", "week", "month", "year"];

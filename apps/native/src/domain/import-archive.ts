@@ -102,7 +102,10 @@ export function csvFromArchive(bytes: Uint8Array): string | null {
         const income = INCOME_TABLE.test(tableName(file.name));
         const key = `${income}:${formatCsvRow(header)}`;
         const group = groups.get(key) ?? { header, income, rows: [] };
-        group.rows.push(...rows);
+        // Spreading a few hundred thousand rows into one call overflows the stack.
+        for (const row of rows) {
+            group.rows.push(row);
+        }
         groups.set(key, group);
     }
 

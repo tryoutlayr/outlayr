@@ -47,6 +47,13 @@ test("the local day follows the zone, not UTC", () => {
     });
 });
 
+test("the day starts at local midnight on the days the clocks change", () => {
+    const evening = (month: number, day: number, utcHour: number) =>
+        localClock(Date.UTC(2026, month, day, utcHour), "America/New_York").dayStartMs;
+    expect(evening(10, 1, 23)).toBe(Date.UTC(2026, 10, 1, 4));
+    expect(evening(2, 8, 22)).toBe(Date.UTC(2026, 2, 8, 5));
+});
+
 test("a reminder fires once inside its window and never for time already past", () => {
     const at = (minute: number) => ({ day: "2026-11-09", dayStartMs: 0, minute });
     const reminder = { dailyMinute: 1200, lastSentDay: null };

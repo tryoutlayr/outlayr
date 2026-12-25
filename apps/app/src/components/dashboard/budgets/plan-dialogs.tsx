@@ -28,10 +28,10 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { cn } from "@/lib/utils";
 
+import { useMoney } from "./bud";
 import { MoneyInput } from "./dialogs/money-input";
 import { BudgetShell, usePhoneDialog } from "./dialogs/shell";
 import type { BudgetFlow } from "./flow-context";
-import { useMoney } from "./parts";
 import { planStep, trimPlan, useYearPlan } from "./plan-model";
 import type { PlanCategoryMeta, YearPlan } from "./plan-model";
 import { usePlanMonths, usePlanName } from "./plan-parts";

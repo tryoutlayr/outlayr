@@ -1,3 +1,5 @@
+import { dayStart } from "@outlayr/money/ledger-zone";
+
 const SENT_WINDOW_MINUTES = 30;
 const RECORD_SIZE = 4096;
 const VAPID_LIFETIME_SECONDS = 43_200;
@@ -113,7 +115,7 @@ export interface LocalClock {
     minute: number;
 }
 
-export function localClock(now: number, timeZone: string): LocalClock {
+function wallClock(at: number, timeZone: string) {
     const parts = new Intl.DateTimeFormat("en-US", {
         day: "numeric",
         hourCycle: "h23",
@@ -123,18 +125,22 @@ export function localClock(now: number, timeZone: string): LocalClock {
         second: "numeric",
         timeZone,
         year: "numeric",
-    }).formatToParts(now);
+    }).formatToParts(at);
     const read = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value);
     const year = read("year");
     const month = read("month");
     const date = read("day");
     const hour = read("hour");
     const minute = read("minute");
-    const wallNow = Date.UTC(year, month - 1, date, hour, minute, read("second"));
-    const offset = wallNow - Math.floor(now / 1000) * 1000;
+    const wall = Date.UTC(year, month - 1, date, hour, minute, read("second"));
+    return { date, hour, minute, month, offset: wall - Math.floor(at / 1000) * 1000, year };
+}
+
+export function localClock(now: number, timeZone: string): LocalClock {
+    const { date, hour, minute, month, year } = wallClock(now, timeZone);
     return {
         day: `${year}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}`,
-        dayStartMs: Date.UTC(year, month - 1, date) - offset,
+        dayStartMs: dayStart(Date.UTC(year, month - 1, date), (at) => wallClock(at, timeZone).offset),
         minute: hour * 60 + minute,
     };
 }
