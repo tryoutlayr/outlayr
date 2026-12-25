@@ -304,30 +304,34 @@ export function deduceDateFormat(values: readonly string[], preference: { dayFir
         return null;
     }
 
-    const parseCount = new Map(
-        DATE_FORMATS.map((format) => [format, sample.filter((value) => parseCsvDate(value, format) != null).length])
-    );
-    const best = Math.max(...parseCount.values());
+    const frequencies = new Map<string, number>();
+    for (const value of sample) {
+        frequencies.set(value, (frequencies.get(value) ?? 0) + 1);
+    }
+    const scores = DATE_FORMATS.map((format) => ({ count: 0, format, leadsAboveTwelve: false }));
+    for (const [value, frequency] of frequencies) {
+        for (const score of scores) {
+            if (parseCsvDate(value, score.format) != null) {
+                score.count += frequency;
+                score.leadsAboveTwelve ||= Number.parseInt(value.slice(0, 2), 10) > 12;
+            }
+        }
+    }
+    const best = Math.max(...scores.map(({ count }) => count));
     if (best === 0 || best * 2 < sample.length) {
         return null;
     }
-    const viable = DATE_FORMATS.filter((format) => parseCount.get(format) === best);
+    const viable = scores.filter(({ count }) => count === best);
 
-    const dayFirst = viable.find((format) => format.startsWith("dd"));
-    const monthFirst = viable.find((format) => format.startsWith("MM"));
+    const dayFirst = viable.find(({ format }) => format.startsWith("dd"));
+    const monthFirst = viable.find(({ format }) => format.startsWith("MM"));
     if (dayFirst != null && monthFirst != null) {
-        const leadsAboveTwelve = sample.some(
-            (value) =>
-                (parseCsvDate(value, dayFirst) != null || parseCsvDate(value, monthFirst) != null) &&
-                Number.parseInt(value.slice(0, 2), 10) > 12
-        );
-        if (leadsAboveTwelve) {
-            return dayFirst;
-        }
-        return preference.dayFirst === true ? dayFirst : monthFirst;
+        return dayFirst.leadsAboveTwelve || monthFirst.leadsAboveTwelve || preference.dayFirst === true
+            ? dayFirst.format
+            : monthFirst.format;
     }
 
-    return viable[0] ?? null;
+    return viable[0]?.format ?? null;
 }
 
 const INCOME_WORDS = new Set(["income", "credit", "cr", "in", "deposit", "ingreso", "ingresos", "entrada", "receita"]);

@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vite-plus/test";
 
-import { detectDecimalSeparator, parseCsvDate } from "./csv-read";
+import { deduceDateFormat, detectDecimalSeparator, parseCsvDate } from "./csv-read";
 import { serializeCsvAmount } from "./transaction-csv";
 import { namedZone } from "./zoned-calendar";
 
@@ -17,6 +17,18 @@ describe("detectDecimalSeparator", () => {
 
     it("treats a lone three-digit tail as grouping, not a decimal", () => {
         expect(detectDecimalSeparator(["1,234", "5,678"])).toBe(".");
+    });
+});
+
+describe("deduceDateFormat", () => {
+    it("counts repeated rows when two date orders compete", () => {
+        expect(deduceDateFormat(["30/11/2025", "12/30/2025", " 12/30/2025 "])).toBe("MM/dd/yyyy");
+    });
+
+    it("accepts half readable nonblank rows but rejects a repeated majority of malformed dates", () => {
+        const column = [" ", "2024-02-29", "2024-02-29", "2023-02-29", "invalid"];
+        expect(deduceDateFormat(column)).toBe("yyyy-MM-dd");
+        expect(deduceDateFormat([...column, "invalid"])).toBeNull();
     });
 });
 
