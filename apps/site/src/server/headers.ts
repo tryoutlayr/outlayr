@@ -35,6 +35,49 @@ export function missingAsset(pathname: string): boolean {
     return FILE_CACHE.some(([prefix]) => pathname.startsWith(prefix));
 }
 
+const FILE_EXTENSIONS: ReadonlySet<string> = new Set([
+    "avif",
+    "br",
+    "css",
+    "eot",
+    "gif",
+    "gz",
+    "ico",
+    "jpeg",
+    "jpg",
+    "js",
+    "json",
+    "map",
+    "mjs",
+    "otf",
+    "pdf",
+    "php",
+    "png",
+    "svg",
+    "tar",
+    "ttf",
+    "txt",
+    "wasm",
+    "webp",
+    "woff",
+    "woff2",
+    "xml",
+    "zip",
+]);
+
+export function missingFile(pathname: string): boolean {
+    const name = pathname.slice(pathname.lastIndexOf("/") + 1).toLowerCase();
+    const dot = name.lastIndexOf(".");
+    return dot > 0 && FILE_EXTENSIONS.has(name.slice(dot + 1));
+}
+
+export function plainNotFound(): Response {
+    return new Response("Not Found\n", {
+        headers: { "cache-control": "no-store", "content-type": "text/plain; charset=utf-8" },
+        status: 404,
+    });
+}
+
 export function secureResponse(response: Response): Response {
     const result = new Response(response.body, response);
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {

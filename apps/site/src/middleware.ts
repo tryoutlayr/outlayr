@@ -5,20 +5,24 @@ import { cmsRequest } from "@/lib/cms-request";
 import type { CmsRequest } from "@/lib/cms-request";
 import { inLocale } from "@/lib/copy";
 import { checkSiteRequest, isEmDash } from "@/server/canonical";
-import { missingAsset, secureResponse } from "@/server/headers";
+import { missingAsset, missingFile, plainNotFound, secureResponse } from "@/server/headers";
+
+const withMissingFile = (response: Response, pathname: string) =>
+    response.status === 404 && missingFile(pathname) ? plainNotFound() : response;
 
 const secure = defineMiddleware(async (context, next) => {
-    if (context.isPrerendered || isEmDash(context.url.pathname)) {
+    const { pathname } = context.url;
+    if (context.isPrerendered || isEmDash(pathname)) {
         return next();
     }
     const response = checkSiteRequest(context.request);
     if (response) {
         return secureResponse(response);
     }
-    if (!import.meta.env.DEV && missingAsset(context.url.pathname)) {
-        return secureResponse(new Response(null, { headers: { "cache-control": "no-store" }, status: 404 }));
+    if (!import.meta.env.DEV && missingAsset(pathname)) {
+        return secureResponse(plainNotFound());
     }
-    return secureResponse(await next());
+    return secureResponse(withMissingFile(await next(), pathname));
 });
 
 // The URL alone decides the language: no cookie, no Accept-Language.
