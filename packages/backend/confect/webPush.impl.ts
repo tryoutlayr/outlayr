@@ -130,8 +130,10 @@ const due = FunctionImpl.make(
         const now = yield* Clock.currentTimeMillis;
         const rows = yield* reader.table(webPushSubscriptionsTable).index("by_endpoint").collect();
         const dueRows = [];
+        const clocks = new Map<string, ReturnType<typeof localClock>>();
         for (const row of rows) {
-            const clock = localClock(now, row.timeZone);
+            const clock = clocks.get(row.timeZone) ?? localClock(now, row.timeZone);
+            clocks.set(row.timeZone, clock);
             if (reminderDue(row, clock)) {
                 const logged = yield* reader
                     .table(transactionsTable)
