@@ -1,13 +1,12 @@
 import { isPickableCurrency } from "@outlayr/money/currency";
 import { DAY_MS } from "@outlayr/money/ledger-zone";
+import type { CategoryBranch } from "@outlayr/money/prompt-budget";
 import * as Schema from "effect/Schema";
 
 import { isMerchantDomain } from "./sanitizeLimits";
 
-export interface CategoryBranch {
-    children: readonly string[];
-    name: string;
-}
+export { MAX_NAME_LENGTH, namesWithinBudget } from "@outlayr/money/prompt-budget";
+export type { CategoryBranch } from "@outlayr/money/prompt-budget";
 
 export interface LedgerContext {
     accounts: readonly string[];
@@ -25,28 +24,6 @@ export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const LANGUAGE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,12}$/;
 export const CURRENCY_PATTERN = /^[A-Z]{3,4}$/;
 export const REGION_PATTERN = /^[A-Z]{2}$/;
-
-const MAX_CATEGORY_NAMES = 200;
-const MAX_ACCOUNT_NAMES = 50;
-const MAX_CHILDREN_PER_BRANCH = 50;
-export const MAX_NAME_LENGTH = 80;
-const MAX_TOTAL_NAMES = 400;
-
-const short = (name: string) => name.length <= MAX_NAME_LENGTH;
-
-export function namesWithinBudget(tree: readonly CategoryBranch[], accounts: readonly string[]): boolean {
-    if (tree.length > MAX_CATEGORY_NAMES || accounts.length > MAX_ACCOUNT_NAMES) {
-        return false;
-    }
-    let total = accounts.length;
-    for (const branch of tree) {
-        if (!short(branch.name) || branch.children.length > MAX_CHILDREN_PER_BRANCH || !branch.children.every(short)) {
-            return false;
-        }
-        total += 1 + branch.children.length;
-    }
-    return total <= MAX_TOTAL_NAMES && accounts.every(short);
-}
 
 // An unknown code ("RMB") would match no rate row, and folding it into the ledger's currency would be the
 // wrong denomination, so it is flagged instead.

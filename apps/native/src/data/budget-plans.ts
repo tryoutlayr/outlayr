@@ -1,8 +1,17 @@
-import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { isPayoffPlan } from "@outlayr/money/savings-goal";
 import { valuedByPart } from "@outlayr/money/split";
 import { limitIn } from "@outlayr/money/valuation";
-import { monthKey, monthKeyAt, monthKeyWindow, projectYear, shiftMonthKey } from "@outlayr/money/year-plan";
+import {
+    LOOKBACK_MONTHS,
+    monthKey,
+    monthKeyAt,
+    monthKeyWindow,
+    monthlyLimit,
+    projectYear,
+    shiftMonthKey,
+    UNCATEGORIZED_IN,
+    UNCATEGORIZED_OUT,
+} from "@outlayr/money/year-plan";
 import type { MonthKey, PlanFlow, YearPlanInput, YearProjection } from "@outlayr/money/year-plan";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, gte, isNotNull, isNull, lte } from "drizzle-orm";
@@ -21,10 +30,6 @@ import { useSavingsGoals } from "./savings-goals";
 import { useParts } from "./splits";
 import { usePendingDeletes } from "./use-deferred-delete";
 import { useValuation } from "./use-valuation";
-
-/** Entries with no category still count toward the month; they get a row but no plan of their own. */
-export const UNCATEGORIZED_IN = "uncategorized:in";
-export const UNCATEGORIZED_OUT = "uncategorized:out";
 
 export interface PlanCategoryMeta {
     color: string | null;
@@ -51,26 +56,6 @@ export interface YearPlan {
     goals: ReadonlyMap<string, PlanGoalMeta>;
     input: YearPlanInput;
     projection: YearProjection;
-}
-
-const MONTHS_PER_YEAR = 12;
-const LOOKBACK_MONTHS = 6;
-
-function monthlyLimit(amount: number, type: number): number {
-    switch (type) {
-        case BUDGET_TYPE.day: {
-            return (amount * 365) / MONTHS_PER_YEAR;
-        }
-        case BUDGET_TYPE.week: {
-            return (amount * 52) / MONTHS_PER_YEAR;
-        }
-        case BUDGET_TYPE.year: {
-            return amount / MONTHS_PER_YEAR;
-        }
-        default: {
-            return amount;
-        }
-    }
 }
 
 /**

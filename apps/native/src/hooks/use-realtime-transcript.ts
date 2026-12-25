@@ -1,4 +1,5 @@
 import type { StreamSession } from "@outlayr/backend/confect/voiceEntry.spec";
+import { resample, toPcm16 } from "@outlayr/shared/pcm";
 import { File } from "expo-file-system";
 import { useRef, useState } from "react";
 import { AudioManager, AudioRecorder, FileFormat, FilePreset } from "react-native-audio-api";
@@ -15,7 +16,6 @@ import { openTranscriptStream, TranscriptStreamError } from "@/lib/transcript-st
 import type { TranscriptProtocol, TranscriptStream, TranscriptStreamOptions } from "@/lib/transcript-stream";
 
 const CHUNK_MS = 100;
-const PCM16_MAX = 32_767;
 const MIC_RATE = 16_000;
 
 export type RealtimeStart = "started" | "denied" | "failed";
@@ -118,32 +118,6 @@ function protocolFor(
     return session.kind === "elevenlabs"
         ? scribeProtocol({ keyterms, language, model: session.model, token: session.token })
         : openAiProtocol(session);
-}
-
-function resample(samples: Float32Array, from: number, to: number): Float32Array {
-    if (from === to) {
-        return samples;
-    }
-    const ratio = from / to;
-    const out = new Float32Array(Math.floor(samples.length / ratio));
-    for (let at = 0; at < out.length; at += 1) {
-        const position = at * ratio;
-        const low = Math.floor(position);
-        const high = Math.min(low + 1, samples.length - 1);
-        out[at] = (samples[low] ?? 0) + ((samples[high] ?? 0) - (samples[low] ?? 0)) * (position - low);
-    }
-    return out;
-}
-
-function toPcm16(samples: Float32Array) {
-    const pcm = new Int16Array(samples.length);
-    let energy = 0;
-    for (let at = 0; at < samples.length; at += 1) {
-        const clamped = Math.max(-1, Math.min(1, samples[at] ?? 0));
-        energy += clamped * clamped;
-        pcm[at] = Math.round(clamped * PCM16_MAX);
-    }
-    return { pcm: new Uint8Array(pcm.buffer), rms: Math.sqrt(energy / Math.max(1, samples.length)) };
 }
 
 async function openMicrophone(recorder: AudioRecorder, overtaken: () => boolean): Promise<boolean> {

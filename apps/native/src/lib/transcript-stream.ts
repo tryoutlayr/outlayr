@@ -49,15 +49,6 @@ export function hear(heard: Heard, event: Exclude<TranscriptEvent, { kind: "fail
 
 export const heardText = ({ committed, inProgress }: Heard) => [...committed, inProgress.trim()].join(" ").trim();
 
-export function pcmToBase64(pcm: Uint8Array): string {
-    let binary = "";
-    const STEP = 32_768;
-    for (let at = 0; at < pcm.length; at += STEP) {
-        binary += String.fromCodePoint(...pcm.subarray(at, at + STEP));
-    }
-    return btoa(binary);
-}
-
 const isTextFrame = Schema.is(Schema.String);
 
 const COMMIT_TIMEOUT_MS = 3000;

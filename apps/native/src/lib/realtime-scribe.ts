@@ -1,13 +1,13 @@
+import { chunkMessage, decodeServerMessage, SCRIBE_SAMPLE_RATE } from "@outlayr/shared/scribe";
+import type { ServerErrorType } from "@outlayr/shared/scribe";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 
 import { ENV } from "@/env";
 import { languageSubtag, SUPPORTED_LANGUAGES } from "@/i18n/languages";
 
-import { pcmToBase64, TranscriptStreamError } from "./transcript-stream";
+import { TranscriptStreamError } from "./transcript-stream";
 import type { TranscriptEvent, TranscriptFailureReason, TranscriptProtocol } from "./transcript-stream";
 
-const SCRIBE_SAMPLE_RATE = 16_000;
 // apps/voice-relay forwards the socket so ElevenLabs never sees the phone, as the privacy policy says.
 const SCRIBE_RELAY = ENV.EXPO_PUBLIC_VOICE_RELAY_URL;
 const SCRIBE_LANGUAGES = [...new Set(SUPPORTED_LANGUAGES.map(languageSubtag))];
@@ -28,39 +28,6 @@ const CURRENCY_KEYTERMS = [
 const MAX_KEYTERMS = 50;
 const MAX_KEYTERM_CHARS = 1000;
 const MAX_KEYTERM_LENGTH = 50;
-
-const ServerErrorType = Schema.Literals([
-    "error",
-    "auth_error",
-    "quota_exceeded",
-    "commit_throttled",
-    "unaccepted_terms",
-    "rate_limited",
-    "queue_overflow",
-    "resource_exhausted",
-    "session_time_limit_exceeded",
-    "input_error",
-    "invalid_request",
-    "chunk_size_exceeded",
-    "insufficient_audio_activity",
-    "transcriber_error",
-]);
-
-const ServerMessage = Schema.Union([
-    Schema.Struct({ message_type: Schema.Literal("session_started") }),
-    Schema.Struct({
-        message_type: Schema.Literal("partial_transcript"),
-        text: Schema.String,
-        turn_probability: Schema.optional(Schema.Number),
-    }),
-    Schema.Struct({ message_type: Schema.Literal("committed_transcript"), text: Schema.String }),
-    Schema.Struct({
-        message_type: Schema.Literal("committed_transcript_with_timestamps"),
-        text: Schema.String,
-    }),
-    Schema.Struct({ message_type: ServerErrorType, error: Schema.optional(Schema.String) }),
-]);
-const decodeServerMessage = Schema.decodeUnknownOption(Schema.fromJsonString(ServerMessage));
 
 const REASON_BY_ERROR: Record<typeof ServerErrorType.Type, TranscriptFailureReason> = {
     auth_error: "unauthenticated",
@@ -173,14 +140,6 @@ export function readScribeMessage(data: string): TranscriptEvent | null {
         }
     }
 }
-
-const chunkMessage = (pcm: Uint8Array, commit: boolean) =>
-    JSON.stringify({
-        audio_base_64: pcmToBase64(pcm),
-        commit,
-        message_type: "input_audio_chunk",
-        sample_rate: SCRIBE_SAMPLE_RATE,
-    });
 
 export const scribeProtocol = (session: ScribeSession): TranscriptProtocol => ({
     chunk: (pcm) => chunkMessage(pcm, false),

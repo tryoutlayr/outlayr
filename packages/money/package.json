@@ -63,6 +63,7 @@
         "./page-ranges": "./src/page-ranges.ts",
         "./pattern-index": "./src/pattern-index.ts",
         "./pro-catalog": "./src/pro-catalog.ts",
+        "./prompt-budget": "./src/prompt-budget.ts",
         "./rates": "./src/rates.ts",
         "./receipt": "./src/receipt.ts",
         "./recurrence": "./src/recurrence.ts",

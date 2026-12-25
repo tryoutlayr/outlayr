@@ -1,14 +1,17 @@
-import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { fixedOffset, wallNoon } from "@outlayr/money/ledger-zone";
 import { allocationsFor, partsByEntry } from "@outlayr/money/split";
 import { limitIn } from "@outlayr/money/valuation";
 import {
+    LOOKBACK_MONTHS,
     monthKey,
     monthKeyAt,
     monthKeyParts,
     monthKeyWindow,
+    monthlyLimit,
     projectYear,
     shiftMonthKey,
+    UNCATEGORIZED_IN,
+    UNCATEGORIZED_OUT,
 } from "@outlayr/money/year-plan";
 import type {
     CategoryMonth,
@@ -30,10 +33,6 @@ import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { addDays } from "@/lib/ledger";
 import { chargesIn, isActive } from "@/lib/recurring";
 import type { Schedule } from "@/lib/recurring";
-
-/** Entries with no category still count toward the month; they get a row but no plan of their own. */
-export const UNCATEGORIZED_IN = "uncategorized:in";
-export const UNCATEGORIZED_OUT = "uncategorized:out";
 
 export interface PlanCategoryMeta {
     color: string;
@@ -60,8 +59,6 @@ export interface YearPlan {
     projection: YearProjection;
 }
 
-const MONTHS_PER_YEAR = 12;
-const LOOKBACK_MONTHS = 6;
 // Plan dates are ledger calendar days. Interpret them on the same wall clock on the server and in the browser.
 const PLAN_ZONE = { timeZone: "UTC", offsetAt: fixedOffset(0) };
 
@@ -74,23 +71,6 @@ export function periodKeyOfMonth(key: MonthKey): string {
 }
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
-
-function monthlyLimit(amount: number, type: number): number {
-    switch (type) {
-        case BUDGET_TYPE.day: {
-            return (amount * 365) / MONTHS_PER_YEAR;
-        }
-        case BUDGET_TYPE.week: {
-            return (amount * 52) / MONTHS_PER_YEAR;
-        }
-        case BUDGET_TYPE.year: {
-            return amount / MONTHS_PER_YEAR;
-        }
-        default: {
-            return amount;
-        }
-    }
-}
 
 function upcomingCharges(schedule: Schedule, ledger: Ledger, through: string) {
     const { next } = schedule;

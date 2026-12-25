@@ -15,13 +15,16 @@
         "./lifecycle": "./src/lifecycle.ts",
         "./linked-banks": "./src/linked-banks.ts",
         "./logo-mark": "./src/logo-mark.tsx",
+        "./pcm": "./src/pcm.ts",
         "./profile-claim": "./src/profile-claim.ts",
         "./referral": "./src/referral.ts",
+        "./scribe": "./src/scribe.ts",
         "./theme": "./src/theme.ts",
         "./timeout": "./src/timeout.ts",
         "./tokens.css": "./src/tokens.css",
         "./urls": "./src/urls.ts",
-        "./use-box": "./src/use-box.ts"
+        "./use-box": "./src/use-box.ts",
+        "./webhooks": "./src/webhooks.ts"
     },
     "scripts": {
         "check-types": "effect-tsgo tsc --noEmit --checkers 1",
