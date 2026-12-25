@@ -7,6 +7,15 @@ describe("longest-pattern-first (WCGW #3)", () => {
         const result = resolveMerchant("Apple Music Family Plan");
         expect(result?.domain).toBe("music.apple.com");
     });
+
+    it("prefers a longer pattern even when a different brand appears first", () => {
+        expect(resolveMerchant("Netflix Apple Music Family Plan")?.domain).toBe("music.apple.com");
+    });
+
+    it("breaks equal-length ties in catalog order regardless of statement order", () => {
+        expect(resolveMerchant("Spotify Netflix")?.domain).toBe("netflix.com");
+        expect(resolveMerchant("Netflix Spotify")?.domain).toBe("netflix.com");
+    });
 });
 
 describe("alias and token containment", () => {
@@ -26,6 +35,11 @@ describe("alias and token containment", () => {
 });
 
 describe("fuzzy matching", () => {
+    it("requires the first character to match after normalization", () => {
+        expect(resolveMerchant("*Śpotifi")?.categoryName).toBe("Entertainment");
+        expect(resolveMerchant("Xpotify")).toBeNull();
+    });
+
     it("accepts a single-character typo at least 5 characters long", () => {
         const result = resolveMerchant("Spotifi");
         expect(result?.categoryName).toBe("Entertainment");

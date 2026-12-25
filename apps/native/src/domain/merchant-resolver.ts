@@ -1,5 +1,4 @@
 import { merchantKey } from "@outlayr/money/merchant-key";
-import { containsTokenSequence } from "@outlayr/money/pattern-index";
 
 import { boundedLevenshtein } from "./edit-distance";
 import { MERCHANT_INDEX } from "./merchant-map";
@@ -11,17 +10,50 @@ export interface MerchantMatch {
     readonly tags: readonly MerchantTag[];
 }
 
+interface Alias {
+    readonly entry: MerchantEntry;
+    readonly pattern: string;
+    readonly rank: number;
+}
+
+function addAlias(index: Map<string, Alias[]>, key: string, alias: Alias) {
+    const bucket = index.get(key);
+    if (bucket) {
+        bucket.push(alias);
+    } else {
+        index.set(key, [alias]);
+    }
+}
+
+const byFirstToken = new Map<string, Alias[]>();
+const byFirstChar = new Map<string, Alias[]>();
+let rank = 0;
+for (const [pattern, entry] of MERCHANT_INDEX) {
+    if (entry.exact) {
+        continue;
+    }
+    const alias = { entry, pattern, rank };
+    rank += 1;
+    addAlias(byFirstToken, pattern.split(" ")[0] ?? "", alias);
+    addAlias(byFirstChar, pattern.charAt(0), alias);
+}
+
 function resolveAlias(key: string): MerchantEntry | null {
-    const tokens = key.split(" ");
-    for (const [pattern, entry] of MERCHANT_INDEX) {
-        if (entry.exact) {
-            continue;
-        }
-        if (containsTokenSequence(tokens, pattern.split(" "))) {
-            return entry;
+    const padded = ` ${key} `;
+    // The highest-ranked pattern wins across all tokens, regardless of statement order.
+    let best: Alias | undefined;
+    for (const token of new Set(key.split(" "))) {
+        for (const alias of byFirstToken.get(token) ?? []) {
+            if (best && alias.rank >= best.rank) {
+                break;
+            }
+            if (padded.includes(` ${alias.pattern} `)) {
+                best = alias;
+                break;
+            }
         }
     }
-    return null;
+    return best?.entry ?? null;
 }
 
 const FUZZY_MIN_KEY_LENGTH = 5;
@@ -34,13 +66,7 @@ function resolveFuzzy(key: string): MerchantEntry | null {
     }
     const firstChar = key.charAt(0);
     const matches = new Set<MerchantEntry>();
-    for (const [pattern, entry] of MERCHANT_INDEX) {
-        if (entry.exact) {
-            continue;
-        }
-        if (pattern.charAt(0) !== firstChar) {
-            continue;
-        }
+    for (const { pattern, entry } of byFirstChar.get(firstChar) ?? []) {
         if (Math.abs(pattern.length - key.length) > FUZZY_MAX_DISTANCE) {
             continue;
         }
