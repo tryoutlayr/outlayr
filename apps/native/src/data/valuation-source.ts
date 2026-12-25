@@ -36,6 +36,35 @@ export const NO_VALUATION: Valuation = {
     rates: buildRateTable([]),
 };
 
+export function valuationRatesQuery(db: SpendDb, quotes: string[]) {
+    return db
+        .select({
+            date: exchangeRates.date,
+            quote: exchangeRates.quote,
+            rate: exchangeRates.rate,
+        })
+        .from(exchangeRates)
+        .where(
+            and(
+                inArray(exchangeRates.quote, quotes),
+                // Official alone: a quote's other types price a different thing (see `p2pRows`).
+                eq(exchangeRates.rateType, RATE_TYPE)
+            )
+        );
+}
+
+export function p2pRatesQuery(db: SpendDb) {
+    return db
+        .select({
+            date: exchangeRates.date,
+            quote: exchangeRates.quote,
+            rate: exchangeRates.rate,
+            rateType: exchangeRates.rateType,
+        })
+        .from(exchangeRates)
+        .where(and(eq(exchangeRates.quote, P2P_QUOTE), inArray(exchangeRates.rateType, [...P2P_RATE_TYPE_VALUES])));
+}
+
 /**
  * Scoped to the quotes asked for: the replica holds thousands of rows across every pair. `also` adds currencies
  * a figure is restated out of, such as an account's own.
@@ -53,41 +82,13 @@ export const loadValuationIn = Effect.fn("ValuationSource.loadValuationIn")(func
 
     const rows = yield* Effect.tryPromise({
         catch: (cause) => new ValuationSourceError({ cause, operation: "rates" }),
-        try: () =>
-            db
-                .select({
-                    date: exchangeRates.date,
-                    quote: exchangeRates.quote,
-                    rate: exchangeRates.rate,
-                })
-                .from(exchangeRates)
-                .where(
-                    and(
-                        inArray(exchangeRates.quote, quotes),
-                        // Official alone: a quote's other types price a different thing (see `p2pRows`).
-                        eq(exchangeRates.rateType, RATE_TYPE)
-                    )
-                ),
+        try: () => valuationRatesQuery(db, quotes),
     });
 
     const p2pRows = quotes.includes(P2P_QUOTE)
         ? yield* Effect.tryPromise({
               catch: (cause) => new ValuationSourceError({ cause, operation: "rates" }),
-              try: () =>
-                  db
-                      .select({
-                          date: exchangeRates.date,
-                          quote: exchangeRates.quote,
-                          rate: exchangeRates.rate,
-                          rateType: exchangeRates.rateType,
-                      })
-                      .from(exchangeRates)
-                      .where(
-                          and(
-                              eq(exchangeRates.quote, P2P_QUOTE),
-                              inArray(exchangeRates.rateType, [...P2P_RATE_TYPE_VALUES])
-                          )
-                      ),
+              try: () => p2pRatesQuery(db),
           })
         : [];
 

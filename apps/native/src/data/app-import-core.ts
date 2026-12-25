@@ -20,16 +20,9 @@ import { getAccountById, accountsRepo } from "@/data/accounts-core";
 import { Meta } from "@/data/app-meta-core";
 import { TOMBSTONED_BUDGET, budgetsRepo } from "@/data/budgets-core";
 import { pickFreeCategoryIcon, categoriesRepo, presetLabel } from "@/data/categories-core";
-import { settledAccountCellQuery, toCurrencyCell } from "@/data/cell-query";
 import { erasedRows } from "@/data/erase-core";
 import { transactionsRepo } from "@/data/transactions-core";
-import {
-    settledOutsideMoveQuery,
-    settledOutsidePaymentQuery,
-    settledTransferInboundQuery,
-    settledTransferOutboundQuery,
-    toTransferCell,
-} from "@/data/transfer-cells";
+import { settledAccountCells } from "@/data/transfer-cells";
 import { stageTransfer } from "@/data/transfers-core";
 import { loadValuationIn } from "@/data/valuation-source";
 import type { Database } from "@/db/client";
@@ -698,19 +691,7 @@ export const verifyImportedBalances = Effect.fn("AppImport.verify")(function* ve
         if (account == null) {
             continue;
         }
-        // One connection: the five reads cannot run together.
-        const rows = yield* verifyQuery(() => settledAccountCellQuery(db, account.id, now, undefined, zone));
-        const outbound = yield* verifyQuery(() => settledTransferOutboundQuery(db, account.id, now, undefined, zone));
-        const inbound = yield* verifyQuery(() => settledTransferInboundQuery(db, account.id, now, undefined, zone));
-        const outside = yield* verifyQuery(() => settledOutsidePaymentQuery(db, account.id, now, undefined, zone));
-        const moves = yield* verifyQuery(() => settledOutsideMoveQuery(db, account.id, now, undefined, zone));
-        const cells = [
-            ...rows.map((row) => toCurrencyCell(row)),
-            ...outbound.map((row) => toTransferCell(row, false)),
-            ...inbound.map((row) => toTransferCell(row, true)),
-            ...outside.map((row) => toTransferCell(row, true)),
-            ...moves.map((row) => toTransferCell(row, true)),
-        ];
+        const cells = yield* settledAccountCells(db, account.id, now, zone, verifyQuery);
         const valuation = yield* loadValuationIn(db, account.currency).pipe(Effect.mapError(fail("verify")));
         const balance = accountBalance(
             { currency: account.currency, initialBalance: account.initialBalance },

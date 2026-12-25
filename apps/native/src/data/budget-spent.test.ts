@@ -2,11 +2,11 @@ import { lastMsBefore, spentForCategory, spentForMain } from "@outlayr/money/bud
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { utcDateString } from "@outlayr/money/dates";
 import { buildRateTable, sumValuedIn, valueDatedRowsIn, valueIn } from "@outlayr/money/valuation";
-import BetterSqlite3 from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { categories, transactions } from "@/db/schema";
+import { testSpendDb } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 
 import { expenseContributionQuery } from "./budget-spent";
 
@@ -17,65 +17,7 @@ const WINDOW_START = at(2025, 1, 1);
 const NOW = at(2025, 1, 31);
 
 function makeDb() {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE categories (
-			id text PRIMARY KEY NOT NULL,
-			name text,
-			color text DEFAULT '#FFFFFF',
-			icon text,
-			emoji text,
-			income integer NOT NULL DEFAULT 0,
-			sortOrder integer NOT NULL DEFAULT 0,
-			dateCreated integer,
-			parentId text,
-			preset text, customName integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-	`);
-    return drizzle({ client: sqlite });
+    return testSpendDb(sqliteWithTables("categories", "transactions"));
 }
 
 async function seed(db: TestDb): Promise<void> {

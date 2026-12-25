@@ -1,5 +1,7 @@
 import { Stack } from "expo-router";
+import { Platform } from "react-native";
 
+import { toolbarIcon } from "@/components/toolbar-icons";
 import type { InsightsMeasure, InsightsPeriod } from "@/domain/insights";
 import { useTranslation } from "@/i18n/context";
 
@@ -19,9 +21,14 @@ export function InsightsPeriodMenu({ measure, measures, onMeasure, onSelect, per
     return (
         <Stack.Toolbar placement="right">
             <Stack.Toolbar.Menu accessibilityLabel={t("insights.period.change")}>
-                <Stack.Toolbar.Label>
-                    {t(PERIODS.find((option) => option.period === period)?.labelKey ?? "insights.period.week")}
-                </Stack.Toolbar.Label>
+                {/* Android drops a label-only root menu. */}
+                {Platform.OS === "android" ? (
+                    <Stack.Toolbar.Icon {...toolbarIcon("period")} />
+                ) : (
+                    <Stack.Toolbar.Label>
+                        {t(PERIODS.find((option) => option.period === period)?.labelKey ?? "insights.period.week")}
+                    </Stack.Toolbar.Label>
+                )}
                 <Stack.Toolbar.Menu inline title={t("insights.menu.period")}>
                     {PERIODS.map((option) => (
                         <Stack.Toolbar.MenuAction

@@ -19,17 +19,10 @@ import { transaction } from "@/db/transaction";
 
 import { getAccountById } from "./accounts-core";
 import type { Account } from "./accounts-core";
-import { settledAccountCellQuery, toCurrencyCells } from "./cell-query";
 import { tombstone } from "./deletion-plan";
 import { ledgerZoneOf } from "./ledger-zone";
 import { getTransactionById, transactionsRepo } from "./transactions-core";
-import {
-    settledOutsideMoveQuery,
-    settledOutsidePaymentQuery,
-    settledTransferInboundQuery,
-    settledTransferOutboundQuery,
-    toTransferCell,
-} from "./transfer-cells";
+import { settledAccountCells } from "./transfer-cells";
 import { stageTransfer } from "./transfers-core";
 import { loadValuationIn } from "./valuation-source";
 
@@ -181,20 +174,8 @@ const loanState = Effect.fn("Loans.loanState")(function* loanState(db: Database,
     const calendar = zonedCalendar(zone);
     const valuation = yield* loadValuationIn(db, loan.currency).pipe(Effect.mapError(asLoansError("read")));
     // Importing the account hooks here would pull the pending-write drain back into itself.
-    const entries = yield* query("read", () => settledAccountCellQuery(db, loan.id, at, undefined, zone));
-    const outbound = yield* query("read", () => settledTransferOutboundQuery(db, loan.id, at, undefined, zone));
-    const inbound = yield* query("read", () => settledTransferInboundQuery(db, loan.id, at, undefined, zone));
-    const outside = yield* query("read", () => settledOutsidePaymentQuery(db, loan.id, at, undefined, zone));
-    const moves = yield* query("read", () => settledOutsideMoveQuery(db, loan.id, at, undefined, zone));
-    const balance = accountBalance(
-        loan,
-        [
-            ...toCurrencyCells(entries),
-            ...outbound.map((row) => toTransferCell(row, false)),
-            ...[...inbound, ...outside, ...moves].map((row) => toTransferCell(row, true)),
-        ],
-        valuation.rates
-    );
+    const cells = yield* settledAccountCells(db, loan.id, at, zone, (run) => query("read", run));
+    const balance = accountBalance(loan, cells, valuation.rates);
     const rows = yield* query("read", () => liveLoanPayments(db, loan.id));
     const payments = trackedLoanPayments(rows, loan.initialBalanceDate, calendar);
     return {

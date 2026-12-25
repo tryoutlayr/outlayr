@@ -1,4 +1,4 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { splitLoanPayment } from "@outlayr/money/loan";
 import { roundMoney } from "@outlayr/money/round";
 import * as Cause from "effect/Cause";
@@ -6,8 +6,7 @@ import { useRef, useState } from "react";
 import type { Ref } from "react";
 
 import { AccountPickerSheet } from "@/components/account-picker-sheet";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
+import { PresentedSheet, usePresentedSheet } from "@/components/presented-sheet";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
@@ -15,7 +14,6 @@ import type { LoanView } from "@/data/loans";
 import { useNow } from "@/data/use-now";
 import { formatAmount } from "@/domain/money";
 import { useCreateAccount } from "@/hooks/use-pro-gate";
-import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
@@ -34,30 +32,18 @@ interface LoanPaySheetProps {
 }
 
 export function LoanPaySheet({ initialPayerId, onClose, payerAccounts, ref, view }: LoanPaySheetProps) {
-    const sheetSurface = useSheetSurface();
-    const sheetBottom = useSheetBottomPadding(28);
-    const [presentation, setPresentation] = useState(0);
+    const { presentation, sheet } = usePresentedSheet();
 
     return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            enablePanDownToClose
-            onDismiss={() => setPresentation((count) => count + 1)}
-            ref={ref}
-        >
-            <SheetGestureRoot style={{}}>
-                <BottomSheetView style={{ paddingBottom: sheetBottom }}>
-                    <LoanPayBody
-                        initialPayerId={initialPayerId}
-                        key={presentation}
-                        onClose={onClose}
-                        payerAccounts={payerAccounts}
-                        view={view}
-                    />
-                </BottomSheetView>
-            </SheetGestureRoot>
-        </BottomSheetModal>
+        <PresentedSheet {...sheet} ref={ref}>
+            <LoanPayBody
+                initialPayerId={initialPayerId}
+                key={presentation}
+                onClose={onClose}
+                payerAccounts={payerAccounts}
+                view={view}
+            />
+        </PresentedSheet>
     );
 }
 

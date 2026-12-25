@@ -1,8 +1,6 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { getIosPushNotificationServiceEnvironmentAsync } from "expo-application";
 import { getRandomBytesAsync } from "expo-crypto";
 import { Platform } from "react-native";
 
@@ -13,6 +11,7 @@ import type { Database } from "@/db/client";
 import { newId } from "@/domain/ids";
 import { firstLocale } from "@/i18n/device-language";
 
+import { apnsTarget } from "./apns-target";
 import { CONVEX_SITE_URL } from "./cloud-configuration";
 import { aiConsentArgs, cloudMutation, isCloudAuthenticated } from "./convex";
 import { sharedStore } from "./shared-store";
@@ -32,13 +31,13 @@ const CAPTURE_PUSH_KEY = "capturePush";
 
 const KEY_BYTES = 32;
 
-// APNs registration never settles on a phone that can't reach Apple.
-const TOKEN_WAIT = Duration.seconds(10);
-
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /** Also scopes the results watch, so only this phone collects the answers its captures asked for. */
 export const captureDeviceLabel = () => (sharedStore ? labelIn(sharedStore) : undefined);
+
+/** Per install, not the ledger's sync id: a profile switch must not leave a second target behind. */
+export const apnsDeviceId = (): string | undefined => (Platform.OS === "ios" ? captureDeviceLabel() : undefined);
 
 type Store = NonNullable<typeof sharedStore>;
 
@@ -85,12 +84,7 @@ const registerPush = Effect.fn("CaptureLookup.registerPush")(function* registerP
     if (!(yield* Effect.tryPromise(() => notifications.getPermissionsAsync())).granted) {
         return;
     }
-    const { data: token } = yield* Effect.tryPromise(() => notifications.getDevicePushTokenAsync()).pipe(
-        Effect.timeout(TOKEN_WAIT)
-    );
-    const environment =
-        (yield* Effect.tryPromise(() => getIosPushNotificationServiceEnvironmentAsync())) ??
-        (__DEV__ ? "development" : "production");
+    const { environment, token } = yield* apnsTarget(() => notifications.getDevicePushTokenAsync());
     const address = `${environment}:${token}`;
     if (store.get(CAPTURE_PUSH_KEY) === address) {
         return;

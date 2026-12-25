@@ -4,12 +4,13 @@ import { animation, blur, opacity, overlay, padding, scrollDismissesKeyboard } f
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { EditorCta } from "@/components/editor-cta";
 import { EditorHeroBand } from "@/components/editor-hero-band";
+import { curtainHuesFor, useKeyboardLift } from "@/components/editor-identity";
 import {
     CTA_BOTTOM_PADDING,
     CTA_HEIGHT,
@@ -25,10 +26,8 @@ import { InlineFailure } from "@/components/form/inline-failure";
 import { IdentityCurtain } from "@/components/identity-curtain";
 import { HERO_RING, IdentityFlyUpLayer } from "@/components/identity-fly-up";
 import { toolbarIcon } from "@/components/toolbar-icons";
-import { useKeyboardEvent } from "@/hooks/use-keyboard-height";
 import { useTranslation } from "@/i18n/context";
 import { ACCOUNT_DETENT, LARGE_ONLY } from "@/lib/sheet-detents";
-import { glowFromEmoji } from "@/theme/glow";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
@@ -64,22 +63,10 @@ export default function ProfileEditor({ mode }: { mode: ProfileEditorMode }) {
     const heroRestTop = useDerivedValue(() => HEADER_HEIGHT + HERO_TOP_PADDING);
     const [heroBand, setHeroBand] = useState(HEADER_HEIGHT + HERO_TOP_PADDING + HERO_RING + HERO_BOTTOM_PADDING);
 
-    const keyboardLift = useSharedValue(0);
-    useKeyboardEvent("keyboardWillShow", (event) => {
-        keyboardLift.set(
-            withTiming(Math.max(0, event.endCoordinates.height - insets.bottom), { duration: event.duration })
-        );
-    });
-    useKeyboardEvent("keyboardWillHide", (event) => {
-        keyboardLift.set(withTiming(0, { duration: event.duration }));
-    });
-    const ctaStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -keyboardLift.get() }] }));
+    const ctaStyle = useKeyboardLift(insets.bottom);
 
     const symbolEmpty = !(draft.icon || draft.emoji || draft.photoUri);
-    let curtainHues: string[] | null = null;
-    if (!symbolEmpty) {
-        curtainHues = draft.emoji && !draft.photoUri ? [...glowFromEmoji(draft.emoji).slice(0, 2), tint] : [tint];
-    }
+    const curtainHues = symbolEmpty ? null : curtainHuesFor(draft.photoUri, draft.emoji, tint);
 
     const underPicker = [
         opacity(pickerOpen ? 0 : 1),

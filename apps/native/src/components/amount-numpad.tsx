@@ -1,19 +1,18 @@
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
-import { useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { AccessibilityActionEvent } from "react-native";
 
 import { useSetting } from "@/contexts/display-settings-context";
 import { currencySymbol, formatFixed, numberLocale } from "@/domain/money";
-import { applyNumpadKey, numpadMode, numpadToNumber } from "@/domain/numpad";
+import { numpadMode, numpadToNumber } from "@/domain/numpad";
 import type { NumpadKey, NumpadMode, NumpadTileKey } from "@/domain/numpad";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { useHaptics } from "@/lib/use-haptics";
 import { SANS_BY_WEIGHT } from "@/theme/body-fonts";
 import { useColors } from "@/theme/use-colors";
 
 import { Text } from "./text";
+import { ROWS, useNumpadPress } from "./use-numpad-press";
 
 const GLASS = isLiquidGlassAvailable();
 
@@ -21,13 +20,6 @@ const GLASS = isLiquidGlassAvailable();
 const GRID_GAP = { gap: 8 } as const;
 
 const CLEAR_ACTION = "clear";
-
-const ROWS: NumpadTileKey[][] = [
-    ["1", "2", "3"],
-    ["4", "5", "6"],
-    ["7", "8", "9"],
-    [".", "0", "back"],
-];
 
 interface AmountNumpadProps {
     code: string;
@@ -67,7 +59,6 @@ export function AmountNumpad({
     showDisplay = true,
 }: AmountNumpadProps) {
     const colors = useColors();
-    const haptics = useHaptics();
     const t = useTranslation();
     const { language } = useLanguage();
     const preference = useSetting("numberEntryType");
@@ -76,19 +67,7 @@ export function AmountNumpad({
     const symbol = currencySymbol(code);
     const amountColor = toneClass?.includes("income") ? colors.income : colors.foreground;
 
-    // `value` is a render-time prop, so two presses inside one commit would build on the same string and drop a digit
-    // (a tenfold error under `preDotted`). Keyed on the base, so it stops applying once a render catches up. Callers
-    // store what they are handed verbatim; one that declined a keystroke would need to say so.
-    const chained = useRef<{ base: string; next: string } | null>(null);
-
-    const press = (key: NumpadKey) => {
-        // `keyTap` is silent below the excessive haptics level, and a long press has no other tell.
-        haptics(key === "clear" ? "medium" : "keyTap");
-        const current = chained.current?.base === value ? chained.current.next : value;
-        const next = applyNumpadKey(current, key, minorUnits, mode);
-        chained.current = { base: value, next };
-        onChange(next, key);
-    };
+    const press = useNumpadPress(value, minorUnits, mode, onChange);
 
     return (
         // No horizontal inset: the caller owns it, so the keys line up with whatever sits under them.

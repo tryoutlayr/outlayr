@@ -5,6 +5,7 @@
     "type": "module",
     "exports": {
         "./analysis": "./src/analysis.ts",
+        "./archive": "./src/archive.ts",
         "./defaults": "./src/defaults.ts",
         "./import-app": "./src/import-app.ts",
         "./import-failure": "./src/import-failure.ts",

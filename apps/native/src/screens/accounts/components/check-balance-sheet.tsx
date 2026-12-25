@@ -1,4 +1,4 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
@@ -10,18 +10,16 @@ import { HeroNumber } from "@/components/amount-text";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { GrowToContent } from "@/components/import-sheet/grow-to-content";
 import { MonoLabel } from "@/components/mono-label";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { PresentedSheet, usePresentedSheet } from "@/components/presented-sheet";
 import { SheetTitleBar } from "@/components/sheet-title-bar";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
 import { formatSignedAmount } from "@/domain/account-display";
 import { balanceDifference } from "@/domain/balance-check";
 import { minorUnitsFor } from "@/domain/money";
 import { numpadToNumber } from "@/domain/numpad";
-import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { SheetCommitButton } from "@/screens/budgets/components/sheet-commit-button";
@@ -40,25 +38,12 @@ interface CheckBalanceSheetProps {
 const SHEET_HEIGHT_SHARE = 0.9;
 
 export function CheckBalanceSheet({ account, balance, onClose, ref }: CheckBalanceSheetProps) {
-    const sheetSurface = useSheetSurface();
-    const [presentation, setPresentation] = useState(0);
-    const sheetBottom = useSheetBottomPadding(28);
+    const { presentation, sheet } = usePresentedSheet();
 
     return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            enablePanDownToClose
-            onDismiss={() => setPresentation((count) => count + 1)}
-            ref={ref}
-        >
-            <SheetGestureRoot style={{}}>
-                <BottomSheetView style={{ paddingBottom: sheetBottom }}>
-                    {/* A dismissed draft must not be what the next presentation opens on. */}
-                    <CheckBody account={account} balance={balance} key={presentation} onClose={onClose} />
-                </BottomSheetView>
-            </SheetGestureRoot>
-        </BottomSheetModal>
+        <PresentedSheet {...sheet} ref={ref}>
+            <CheckBody account={account} balance={balance} key={presentation} onClose={onClose} />
+        </PresentedSheet>
     );
 }
 

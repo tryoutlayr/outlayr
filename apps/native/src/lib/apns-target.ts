@@ -1,9 +1,6 @@
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import { getIosPushNotificationServiceEnvironmentAsync } from "expo-application";
-import { Platform } from "react-native";
-
-import { captureDeviceLabel } from "./capture-lookup";
 
 export type ApnsEnvironment = "development" | "production";
 
@@ -18,6 +15,3 @@ export const apnsTarget = Effect.fn("Apns.target")(function* apnsTarget(getToken
         (__DEV__ ? "development" : "production");
     return { environment, token };
 });
-
-/** Per install, not the ledger's sync id: a profile switch must not leave a second target behind. */
-export const apnsDeviceId = (): string | undefined => (Platform.OS === "ios" ? captureDeviceLabel() : undefined);

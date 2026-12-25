@@ -1,11 +1,11 @@
 import { namedZone } from "@outlayr/money/zoned-calendar";
-import BetterSqlite3 from "better-sqlite3";
 import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { SpendDb } from "@/data/budget-spent";
 import { appMeta, budgets, categories, exchangeRates, mainBudget, transactionSplits, transactions } from "@/db/schema";
 import { migratedDatabase, testSpendDb } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 
 import { PLACEHOLDERS } from "./placeholders";
 import { buildWidgetProps as buildProps } from "./props";
@@ -13,116 +13,17 @@ import { buildWidgetProps as buildProps } from "./props";
 const buildWidgetProps = (db: SpendDb, now: Date) => Effect.runPromise(buildProps(db, now));
 
 function makeDb(): SpendDb {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE appMeta (
-			key text PRIMARY KEY NOT NULL,
-			value text
-		);
-		CREATE TABLE exchangeRates (
-			quote text NOT NULL,
-			rateType text NOT NULL,
-			date text NOT NULL,
-			rate real NOT NULL,
-			source text NOT NULL,
-			fetchedAt integer NOT NULL,
-			PRIMARY KEY (quote, rateType, date)
-		);
-		CREATE TABLE categories (
-			id text PRIMARY KEY NOT NULL,
-			name text,
-			color text DEFAULT '#FFFFFF',
-			icon text,
-			emoji text,
-			income integer NOT NULL DEFAULT 0,
-			sortOrder integer NOT NULL DEFAULT 0,
-			dateCreated integer,
-			parentId text,
-			preset text, customName integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE budgets (
-			id text PRIMARY KEY NOT NULL,
-			name text,
-			amount real NOT NULL,
-			type integer NOT NULL,
-			startDate integer,
-			dateCreated integer,
-			green integer NOT NULL DEFAULT 0,
-			rollover integer NOT NULL DEFAULT 0,
-			currency text,
-			amountUsd real,
-			categoryId text UNIQUE,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE mainBudget (
-			id text PRIMARY KEY NOT NULL,
-			name text,
-			amount real NOT NULL,
-			type integer NOT NULL,
-			startDate integer,
-			dateCreated integer,
-			green integer NOT NULL DEFAULT 0,
-			rollover integer NOT NULL DEFAULT 0,
-			currency text,
-			amountUsd real,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transactionSplits (
-			amount real NOT NULL,
-			categoryId text,
-			deletedAt integer,
-			id text PRIMARY KEY NOT NULL,
-			sortOrder integer NOT NULL DEFAULT 0,
-			transactionId text NOT NULL,
-			updatedAt integer NOT NULL
-		);
-	`);
-    return testSpendDb(sqlite);
+    return testSpendDb(
+        sqliteWithTables(
+            "appMeta",
+            "exchangeRates",
+            "categories",
+            "uniqueCategoryBudgets",
+            "mainBudget",
+            "transactions",
+            "transactionSplits"
+        )
+    );
 }
 
 const NOW = new Date(Date.UTC(2026, 6, 28, 12));

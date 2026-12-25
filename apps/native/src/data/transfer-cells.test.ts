@@ -1,10 +1,10 @@
 import { accountBalance } from "@outlayr/money/account-balance";
 import { buildRateTable } from "@outlayr/money/valuation";
-import BetterSqlite3 from "better-sqlite3";
 import { describe, expect, it } from "vite-plus/test";
 
 import { transactions, transfers } from "@/db/schema";
 import { testSpendDb } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 
 import type { SpendDb } from "./budget-spent";
 import { settledAccountCellQuery, toCurrencyCells } from "./cell-query";
@@ -40,75 +40,7 @@ async function allTransferCells(db: SpendDb) {
 const NO_RATES = buildRateTable([]);
 
 function makeDb() {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transfers (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			fromAccountId text NOT NULL,
-			toAccountId text NOT NULL,
-			fromAmount real NOT NULL,
-			fromCurrency text NOT NULL,
-			fromAmountUsd real,
-			toAmount real NOT NULL,
-			toCurrency text NOT NULL,
-			toAmountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			installmentPlanId text,
-			splitForId text,
-			restoredAt integer,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			note text DEFAULT '' NOT NULL,
-			dateCreated integer NOT NULL,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-	`);
-    return testSpendDb(sqlite);
+    return testSpendDb(sqliteWithTables("transferTransactions", "transfers"));
 }
 
 async function addTransfer(

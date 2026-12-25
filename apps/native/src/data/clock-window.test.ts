@@ -1,9 +1,9 @@
 import { startOfDay } from "@outlayr/money/calendar";
-import BetterSqlite3 from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
 import { describe, expect, it } from "vite-plus/test";
 
 import { transactions } from "@/db/schema";
+import { testSpendDb } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 import { clockAdvances } from "@/domain/clock";
 
 import { logWindowDaysQuery, logWindowRowsQuery } from "./transactions-core";
@@ -11,62 +11,7 @@ import { logWindowDaysQuery, logWindowRowsQuery } from "./transactions-core";
 type TestDb = ReturnType<typeof makeDb>;
 
 function makeDb() {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transfers (
-			deletedAt integer,
-			fromAmount real NOT NULL,
-			splitForId text
-		);
-		CREATE TABLE outbox (
-			enqueuedAt integer NOT NULL,
-			localId text NOT NULL,
-			seq integer PRIMARY KEY AUTOINCREMENT,
-			tableName text NOT NULL
-		);
-	`);
-    return drizzle({ client: sqlite });
+    return testSpendDb(sqliteWithTables("transactions", "splitTransfers", "outbox"));
 }
 
 async function save(db: TestDb, id: string, date: Date): Promise<void> {
