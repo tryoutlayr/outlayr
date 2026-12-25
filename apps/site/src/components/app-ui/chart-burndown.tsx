@@ -5,6 +5,8 @@ import { useReplica } from "./canvas";
 
 const PAD = { bottom: 10, left: 4, right: 4, top: 10 } as const;
 const THUMB_PAD = { bottom: 4, left: 4, right: 4, top: 4 } as const;
+// Round only when serialising, so paths, fills and clips share the same edges.
+const roundCoord = (value: number) => Math.round(value * 100) / 100;
 
 type Pad = typeof PAD | typeof THUMB_PAD;
 
@@ -59,10 +61,13 @@ function makePlot(burndown: Burndown, limit: number, width: number, height: numb
 }
 
 function actualPathD(burndown: Burndown, limit: number, plot: Plot): string {
-    const parts = [`M ${plot.x(1)} ${plot.y(limit)}`];
+    const parts = [`M ${roundCoord(plot.x(1))} ${roundCoord(plot.y(limit))}`];
     let previous = limit;
     for (const point of burndown.points) {
-        parts.push(`L ${plot.x(point.day)} ${plot.y(previous)}`, `L ${plot.x(point.day)} ${plot.y(point.balance)}`);
+        parts.push(
+            `L ${roundCoord(plot.x(point.day))} ${roundCoord(plot.y(previous))}`,
+            `L ${roundCoord(plot.x(point.day))} ${roundCoord(plot.y(point.balance))}`
+        );
         previous = point.balance;
     }
     return parts.join(" ");
@@ -71,9 +76,9 @@ function actualPathD(burndown: Burndown, limit: number, plot: Plot): string {
 function deficitPathD(burndown: Burndown, plot: Plot, last: BurndownPoint, crossX: number): string {
     const tail =
         burndown.projectedBalance == null
-            ? `L ${plot.x(last.day)} ${plot.zeroY}`
-            : `L ${plot.x(burndown.totalDays)} ${plot.y(burndown.projectedBalance)} L ${plot.x(burndown.totalDays)} ${plot.zeroY}`;
-    return `M ${crossX} ${plot.zeroY} L ${crossX} ${plot.y(last.balance)} L ${plot.x(last.day)} ${plot.y(last.balance)} ${tail} Z`;
+            ? `L ${roundCoord(plot.x(last.day))} ${roundCoord(plot.zeroY)}`
+            : `L ${roundCoord(plot.x(burndown.totalDays))} ${roundCoord(plot.y(burndown.projectedBalance))} L ${roundCoord(plot.x(burndown.totalDays))} ${roundCoord(plot.zeroY)}`;
+    return `M ${roundCoord(crossX)} ${roundCoord(plot.zeroY)} L ${roundCoord(crossX)} ${roundCoord(plot.y(last.balance))} L ${roundCoord(plot.x(last.day))} ${roundCoord(plot.y(last.balance))} ${tail} Z`;
 }
 
 function clipId(geometry: string) {
@@ -101,16 +106,16 @@ export function BurndownChart({ burndown, height, limit, name, thumbnail = false
     const projected = burndown.projectedBalance;
     const runwayX = burndown.runwayDay == null ? null : plot.x(burndown.runwayDay);
     const deficit = runwayX != null && last ? deficitPathD(burndown, plot, last, runwayX) : null;
-    const id = clipId(`${slot} ${theme} ${name} ${width} ${height} ${plot.zeroY} ${deficit ?? ""}`);
+    const id = clipId(`${slot} ${theme} ${name} ${width} ${height} ${roundCoord(plot.zeroY)} ${deficit ?? ""}`);
     const clip = { above: `${id}above`, below: `${id}below`, deficit: `${id}deficit` };
     return (
         <svg height={height} viewBox={`0 0 ${width} ${height}`} width={width}>
             <defs>
                 <clipPath id={clip.above}>
-                    <rect height={plot.zeroY} width={width} x={0} y={0} />
+                    <rect height={roundCoord(plot.zeroY)} width={width} x={0} y={0} />
                 </clipPath>
                 <clipPath id={clip.below}>
-                    <rect height={height - plot.zeroY} width={width} x={0} y={plot.zeroY} />
+                    <rect height={roundCoord(height - plot.zeroY)} width={width} x={0} y={roundCoord(plot.zeroY)} />
                 </clipPath>
                 {deficit ? (
                     <clipPath id={clip.deficit}>
@@ -119,7 +124,7 @@ export function BurndownChart({ burndown, height, limit, name, thumbnail = false
                 ) : null}
             </defs>
             <path
-                d={`${actual} L ${plot.x(last?.day ?? 1)} ${plot.zeroY} L ${plot.x(1)} ${plot.zeroY} Z`}
+                d={`${actual} L ${roundCoord(plot.x(last?.day ?? 1))} ${roundCoord(plot.zeroY)} L ${roundCoord(plot.x(1))} ${roundCoord(plot.zeroY)} Z`}
                 fill="var(--foreground)"
                 fillOpacity={PAINT.surplusAlpha}
             />
@@ -134,7 +139,7 @@ export function BurndownChart({ burndown, height, limit, name, thumbnail = false
                 />
             ) : null}
             <path
-                d={`M ${plot.x(1)} ${plot.y(limit)} L ${plot.x(burndown.totalDays)} ${plot.y(0)}`}
+                d={`M ${roundCoord(plot.x(1))} ${roundCoord(plot.y(limit))} L ${roundCoord(plot.x(burndown.totalDays))} ${roundCoord(plot.y(0))}`}
                 fill="none"
                 stroke="var(--muted)"
                 strokeDasharray={dashArray(CHART_DASH.reference)}
@@ -156,7 +161,7 @@ export function BurndownChart({ burndown, height, limit, name, thumbnail = false
             />
             {last && projected != null ? (
                 <path
-                    d={`M ${plot.x(last.day)} ${plot.y(last.balance)} L ${plot.x(burndown.totalDays)} ${plot.y(projected)}`}
+                    d={`M ${roundCoord(plot.x(last.day))} ${roundCoord(plot.y(last.balance))} L ${roundCoord(plot.x(burndown.totalDays))} ${roundCoord(plot.y(projected))}`}
                     fill="none"
                     stroke={projected < 0 ? "var(--over-budget)" : "var(--muted)"}
                     strokeDasharray={dashArray(CHART_DASH.projection)}
@@ -164,15 +169,15 @@ export function BurndownChart({ burndown, height, limit, name, thumbnail = false
                 />
             ) : null}
             <path
-                d={`M ${plot.plotLeft} ${plot.zeroY} L ${plot.plotRight} ${plot.zeroY}`}
+                d={`M ${roundCoord(plot.plotLeft)} ${roundCoord(plot.zeroY)} L ${roundCoord(plot.plotRight)} ${roundCoord(plot.zeroY)}`}
                 fill="none"
                 stroke="var(--foreground)"
                 strokeWidth={PAINT.axis}
             />
             {runwayX == null ? null : (
                 <circle
-                    cx={runwayX}
-                    cy={plot.zeroY}
+                    cx={roundCoord(runwayX)}
+                    cy={roundCoord(plot.zeroY)}
                     fill="none"
                     r={PAINT.runway.radius}
                     stroke="var(--over-budget)"
@@ -182,15 +187,15 @@ export function BurndownChart({ burndown, height, limit, name, thumbnail = false
             {last ? (
                 <>
                     <path
-                        d={`M ${plot.x(last.day)} ${plot.plotTop - CHART_SCRUB.ruleOvershoot} L ${plot.x(last.day)} ${plot.plotBottom + CHART_SCRUB.ruleOvershoot}`}
+                        d={`M ${roundCoord(plot.x(last.day))} ${roundCoord(plot.plotTop - CHART_SCRUB.ruleOvershoot)} L ${roundCoord(plot.x(last.day))} ${roundCoord(plot.plotBottom + CHART_SCRUB.ruleOvershoot)}`}
                         fill="none"
                         stroke="var(--foreground)"
                         strokeOpacity={PAINT.markerAlpha}
                         strokeWidth={CHART_SCRUB.ruleWidth}
                     />
                     <circle
-                        cx={plot.x(last.day)}
-                        cy={plot.y(last.balance)}
+                        cx={roundCoord(plot.x(last.day))}
+                        cy={roundCoord(plot.y(last.balance))}
                         fill={last.balance < 0 ? "var(--over-budget)" : "var(--foreground)"}
                         r={CHART_SCRUB.dotRadius}
                     />

@@ -26,6 +26,9 @@ function extentOf(values: readonly number[]): [number, number] {
     return [min - headroom, max + headroom];
 }
 
+// Round only when serialising, so tangents and control points keep full precision.
+const roundCoord = (value: number) => Math.round(value * 100) / 100;
+
 function tangents(xs: readonly number[], ys: readonly number[]): number[] {
     const n = xs.length;
     const slopes = xs.slice(0, -1).map((x, i) => ((ys[i + 1] ?? 0) - (ys[i] ?? 0)) / ((xs[i + 1] ?? 0) - x || 1));
@@ -68,14 +71,14 @@ export function sparklinePath(values: readonly number[], width: number, height: 
     const xs = values.map((_, i) => xOf(i, values.length, plot));
     const ys = values.map((value) => yOf(value, plot, min, max));
     if (xs.length < 3) {
-        return xs.map((x, i) => `${i === 0 ? "M" : "L"}${x},${ys[i]}`).join(" ");
+        return xs.map((x, i) => `${i === 0 ? "M" : "L"}${roundCoord(x)},${roundCoord(ys[i] ?? 0)}`).join(" ");
     }
     const ms = tangents(xs, ys);
-    let d = `M${xs[0]},${ys[0]}`;
+    let d = `M${roundCoord(xs[0] ?? 0)},${roundCoord(ys[0] ?? 0)}`;
     for (let i = 0; i < xs.length - 1; i += 1) {
         const [x0 = 0, x1 = 0, y0 = 0, y1 = 0, m0 = 0, m1 = 0] = [xs[i], xs[i + 1], ys[i], ys[i + 1], ms[i], ms[i + 1]];
         const dx = (x1 - x0) / 3;
-        d += ` C${x0 + dx},${y0 + m0 * dx} ${x1 - dx},${y1 - m1 * dx} ${x1},${y1}`;
+        d += ` C${roundCoord(x0 + dx)},${roundCoord(y0 + m0 * dx)} ${roundCoord(x1 - dx)},${roundCoord(y1 - m1 * dx)} ${roundCoord(x1)},${roundCoord(y1)}`;
     }
     return d;
 }
