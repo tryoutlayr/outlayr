@@ -146,38 +146,11 @@ const forgetEmailCaller = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const unkeyedAddress = /^[0-9a-f]{64}$/;
-
-const forgetUnkeyedAddressBuckets = FunctionImpl.make(
-    spec,
-    "forgetUnkeyedAddressBuckets",
-    Effect.fn("Guests.forgetUnkeyedAddressBuckets")(function* forgetUnkeyedAddressBuckets({ keys, name }) {
-        if (keys.length > 100) {
-            return yield* Effect.die(new Error("Pass at most 100 address keys per batch"));
-        }
-        const ctx = yield* MutationCtx;
-        let deleted = 0;
-        for (const key of keys) {
-            if (!unkeyedAddress.test(key)) {
-                continue;
-            }
-            // A missing bucket has timestamp zero. Reset alone cannot tell us whether it deleted anything.
-            const { ts } = yield* Effect.promise(() => authLimiter.getValue(ctx, name, { key }));
-            if (ts !== 0) {
-                yield* Effect.promise(() => authLimiter.reset(ctx, name, { key }));
-                deleted += 1;
-            }
-        }
-        return deleted;
-    }, Effect.orDie)
-);
-
 export default GroupImpl.make(spec).pipe(
     Layer.provide(retire),
     Layer.provide(forget),
     Layer.provide(forgetCaller),
     Layer.provide(spendEmailCaller),
     Layer.provide(forgetEmailCaller),
-    Layer.provide(forgetUnkeyedAddressBuckets),
     GroupImpl.finalize
 );

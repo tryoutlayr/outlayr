@@ -2,6 +2,5 @@ import registeredFunctions from "../confect/_generated/registeredFunctions/merch
 
 export const lookup = registeredFunctions.lookup;
 export const lookupMany = registeredFunctions.lookupMany;
-export const purge = registeredFunctions.purge;
 export const record = registeredFunctions.record;
 export const recordTags = registeredFunctions.recordTags;

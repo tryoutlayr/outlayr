@@ -10,7 +10,6 @@ export const EmailLimit = Schema.Literals([
     "passwordPerAddress",
     "passwordPerCaller",
 ]);
-export const AddressLimit = Schema.Literals(["emailAuth", "passwordPerAddress"]);
 
 const limits = {
     codeFailuresPerCaller: { capacity: 3, kind: "token bucket", period: HOUR, rate: 3 },

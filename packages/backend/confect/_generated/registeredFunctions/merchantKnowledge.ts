@@ -19,5 +19,4 @@ export default {
 ["lookupMany"]: RegisteredConvexFunction.register({ ...definitions["lookupMany"], handler: forward(definitions["lookupMany"].handler) }),
 ["record"]: RegisteredConvexFunction.register({ ...definitions["record"], handler: forward(definitions["record"].handler) }),
 ["recordTags"]: RegisteredConvexFunction.register({ ...definitions["recordTags"], handler: forward(definitions["recordTags"].handler) }),
-["purge"]: RegisteredConvexFunction.register({ ...definitions["purge"], handler: forward(definitions["purge"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../merchantKnowledge.spec")["default"]>;

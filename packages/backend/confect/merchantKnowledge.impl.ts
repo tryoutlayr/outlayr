@@ -106,24 +106,10 @@ const recordTags = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const purge = FunctionImpl.make(
-    spec,
-    "purge",
-    Effect.fn("MerchantKnowledge.purge")(function* purge(args) {
-        const writer = yield* DatabaseWriter;
-        const existing = yield* findByKey(args.key);
-        if (existing !== null) {
-            yield* writer.table(merchantKnowledgeTable).delete(existing._id);
-        }
-        return null;
-    }, Effect.orDie)
-);
-
 export default GroupImpl.make(spec).pipe(
     Layer.provide(lookup),
     Layer.provide(lookupMany),
     Layer.provide(record),
     Layer.provide(recordTags),
-    Layer.provide(purge),
     GroupImpl.finalize
 );

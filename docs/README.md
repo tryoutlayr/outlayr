@@ -49,7 +49,6 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [Duplicate recurring charges](./operations/occurrence-duplicates.md)
 - [Backend logs and errors](./operations/backend-logs.md)
 - [Auth signing key (JWKS)](./operations/auth-signing-key.md)
-- [Old email rate limits](./operations/auth-rate-limit-cleanup.md)
 - [Production origin lockdown](./operations/production-origin.md)
 - [Auth proxy secret](./operations/auth-proxy-secret.md)
 - [Self-hosting with Docker](./operations/self-hosting.md)
