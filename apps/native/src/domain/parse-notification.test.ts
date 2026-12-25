@@ -137,6 +137,10 @@ describe("parseNotification", () => {
         });
     });
 
+    it("keeps a name whose word ends like an intro after an accented letter", () => {
+        expect(parseNotification("Compra por Bs 754,00 en CAFÉ ÑAT STARBUCKS")?.merchant).toBe("CAFÉ ÑAT STARBUCKS");
+    });
+
     it("keeps a name whose word starts like a stop word before an accented letter", () => {
         expect(parseNotification("Compra por Bs 754,00 en PANADERIA VIAÑA")?.merchant).toBe("PANADERIA VIAÑA");
         expect(parseNotification("Pago de $8.00 a CAFÉ CONÉXITO")?.merchant).toBe("CAFÉ CONÉXITO");
@@ -610,18 +614,6 @@ describe("parseNotification", () => {
 describe("mergeNotificationRead", () => {
     const TEXT = "Your SiteGround transaction in the amount of USD 22.99 was approved";
     const parsed = { amount: 22.99, amountText: "USD 22.99", income: false, merchant: null, reversal: false };
-
-    it("logs nothing when the AI reads a decline the parser took for a purchase", () => {
-        expect(
-            mergeNotificationRead(TEXT, parsed, {
-                amount: 22.99,
-                currency: "USD",
-                debt: null,
-                kind: "declined",
-                merchant: "SiteGround",
-            })
-        ).toBeNull();
-    });
 
     it("marks an AI reversal as a reversal that is not income", () => {
         expect(

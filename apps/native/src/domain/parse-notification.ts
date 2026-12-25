@@ -148,21 +148,23 @@ const DATE_OR_TIME = String.raw`(?:\d{1,4}-\d{1,2}-\d{1,2}|\d{1,2}:\d{2}|\d{1,2}
 const STOP = String.raw`(?=\s+(?:with|using|via|con|usando|por|desde|mediante)(?!\p{L})|\s+(?:on|el|la)\s+(?=${DATE_OR_TIME})|\s+on\s+card\s+(?:ending(?!\p{L})|\d{4}(?!\d)|[x*•]+[\s-]?\d{2,4}(?!\d)|[*•]{2,})|\s+for\s+(?:(?:your|the|a|an|this|that|my|our|their|its|each|every|all|any|credit|debit|payment|purchase|more|less|info|details|delivery|shipping|order|merchant|store)(?!\p{L})|[^\p{L}])|\s+(?:was|has\s+been|is|exceeds|exitosamente|view\s+(?:recent|details|in|activity|your)|${CANCELLED})(?!\p{L})|\s+a\s+été(?!\p{L})|\s+(?:balance|saldo|solde)(?!\p{L})|\s+(?:a|en)\s+(?:tu|your)\s+cuenta(?!\p{L})|\s+credited(?!\p{L})|\.?\s*avl\s+bal(?!\p{L})|\s+\d{1,2}:\d{2}|\s+\d{1,2}/\d{1,2}|[,;\n]|\.(?=\s|$)(?!\s+(?:inc|llc|ltd|corp|co|plc|gmbh|s\.?a|spa|ag|bv|a\.?s|oy|ab|pty)(?!\p{L}))|$)`;
 // An intro after a sentence end belongs to the bank's boilerplate ("Log in to view details"), not to the charge.
 const UNTIL_END = String.raw`(?:(?![!?]|\.(?:\s|$))[\s\S])*?`;
+// `\b` counts an accented letter as a gap, so it finds "at" inside "Ñat".
+const WORD_START = String.raw`(?<![\p{L}\w])`;
 // "Rs.500.00 in CHENNAI at VETRIVEL AGENCIES" names the city with "in" and the store with a later "at".
-const CITY = String.raw`\b(?:in|en)\s+(?!(?:(?!\.\s)[^\n])*?\bat\s+(?!\d))`;
-const CARD = String.raw`\b(?:with|con)\s+(?!(?:[eé]xito|your|card|credit|debit|tu|tarjeta|visa|mastercard|amex|cuenta)\b|[^\n]*?(?<![•*])[•*]{2,}\s?\d{4})`;
+const CITY = String.raw`${WORD_START}(?:in|en)\s+(?!(?:(?!\.\s)[^\n])*?${WORD_START}at\s+(?!\d))`;
+const CARD = String.raw`${WORD_START}(?:with|con)\s+(?!(?:[eé]xito|your|card|credit|debit|tu|tarjeta|visa|mastercard|amex|cuenta)\b|[^\n]*?(?<![•*])[•*]{2,}\s?\d{4})`;
 const LABEL = String.raw`(?:^|[\s(])(?:at|to|local|merch(?:ant)?|store|payee)\s*:\s*`;
 const CREDITED = String.raw`;\s+(?=[^;\n]*\bcredited\b)`;
 const COLLECTED = String.raw`\bcollected\s+by\s+`;
 // A card's last digits, a time, a date, a phone number, an account or "your card" is not a payee.
 const NOT_PAYEE = String.raw`(?:exitosamente\b|las?\s+\d|fecha\b|operaci[oó]n\b|\d{1,2}:\d{2}|\d{4,}|\d{1,2}/\d{1,2}|(?:la\s+|the\s+|your\s+|tu\s+)?(?:cuenta|account|acct)\b|your\s+(?:card|alerts|settings|statement|balance)\b|tu\s+(?:tarjeta|cuenta)\b)`;
 const PAID_TO = new RegExp(
-    String.raw`^${UNTIL_END}(?:${CITY}|\b(?:at|to|a|de|chez|em)\s+|@\s+|${CARD}|${LABEL}|${CREDITED}|${COLLECTED})(?!${NOT_PAYEE})(.+?)${STOP}`,
+    String.raw`^${UNTIL_END}(?:${CITY}|${WORD_START}(?:at|to|a|de|chez|em)\s+|@\s+|${CARD}|${LABEL}|${CREDITED}|${COLLECTED})(?!${NOT_PAYEE})(.+?)${STOP}`,
     "iu"
 );
 const DEPOSITED = String.raw`(?=\s+(?:was|has\s+been|fue|ha\s+sido)\s+deposit)`;
 const RECEIVED_FROM = new RegExp(
-    String.raw`^${UNTIL_END}(?:\b(?:from|por\s+parte\s+de)\s+|\bde\s+|${LABEL})(?!${NOT_PAYEE})(.+?)(?:${DEPOSITED}|${STOP})`,
+    String.raw`^${UNTIL_END}(?:${WORD_START}(?:from|por\s+parte\s+de)\s+|${WORD_START}de\s+|${LABEL})(?!${NOT_PAYEE})(.+?)(?:${DEPOSITED}|${STOP})`,
     "iu"
 );
 const SENT_BY = new RegExp(String.raw`\bde\s+(\p{Lu}[\p{Lu} .'-]*\p{Lu})\s+por\s*$`, "u");
