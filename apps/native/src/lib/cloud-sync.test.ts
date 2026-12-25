@@ -58,13 +58,13 @@ afterEach(() => {
 });
 
 test("expands a compact page before the engine sees its rows", async () => {
-    const compact = compactRows(rows, true);
+    const compact = compactRows(rows, 2);
     expect(compact.packed).toBeTypeOf("string");
     expect(compact.rows).toStrictEqual([]);
     query.mockResolvedValue({ cursor: 21, hasMore: true, packed: compact.packed, rows: [] });
 
     await expect(pull(20)).resolves.toStrictEqual({ cursor: 21, hasMore: true, rows });
-    expect(query).toHaveBeenCalledWith(api.sync.pullSinceV2, { compact: true, cursor: 20, limit: 1000 });
+    expect(query).toHaveBeenCalledWith(api.sync.pullSinceV2, { compact: 2, cursor: 20, limit: 1000 });
 });
 
 test("passes an old plain page through with its cursor and profile scope", async () => {
@@ -76,7 +76,7 @@ test("passes an old plain page through with its cursor and profile scope", async
 
     expect(answer).toStrictEqual({ cursor: 4, hasMore: false, rows: plain });
     expect(query).toHaveBeenCalledWith(api.sync.pullSinceV2, {
-        compact: true,
+        compact: 2,
         cursor: 2,
         limit: 500,
         profileId: PROFILE,
