@@ -24,6 +24,7 @@ jobs:
             tests: ${{ steps.detect.outputs.tests }}
             native: ${{ steps.detect.outputs.native }}
             web: ${{ steps.detect.outputs.web }}
+            site: ${{ steps.detect.outputs.site }}
         steps:
             # apps/screenshots holds 450 MB of store images. Only Lint gets them: its docs index checks that paths exist.
             - uses: actions/checkout@v7
@@ -75,7 +76,10 @@ jobs:
                   grep -qx "$PWD/apps/app" <<<"$dirs" && web=true
                   # apps/app reaches web-icons-pro through a Vite alias, not a dependency pnpm can see.
                   grep -qx "$PWD/packages/web-icons-pro" <<<"$dirs" && web=true
-                  { echo "types=$types"; echo "tests=$tests"; echo "native=$native"; echo "web=$web"; } | tee -a "$GITHUB_OUTPUT"
+                  # apps/site imports apps/native by relative path, so pnpm cannot see that either.
+                  site=$native
+                  grep -qx "$PWD/apps/site" <<<"$dirs" && site=true
+                  { echo "types=$types"; echo "tests=$tests"; echo "native=$native"; echo "web=$web"; echo "site=$site"; } | tee -a "$GITHUB_OUTPUT"
 
     lint:
         name: Lint
@@ -263,10 +267,33 @@ jobs:
                   CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
               run: vp run boot-check
 
+    site:
+        name: Site build
+        needs: changes
+        if: needs.changes.outputs.site == 'true'
+        runs-on: ubuntu-26.04
+        timeout-minutes: 15
+        env:
+            VITE_CONVEX_URL: http://convex.invalid
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  sparse-checkout-cone-mode: false
+                  sparse-checkout: *without-store-images
+
+            - uses: ./.github/actions/setup-native
+              with:
+                  hugeicons-token: ${{ secrets.HUGEICONS_PRO_TOKEN }}
+                  minimum-release-age: ${{ vars.PNPM_MINIMUM_RELEASE_AGE }}
+
+            - name: Build
+              working-directory: apps/site
+              run: vp run build
+
     check:
         name: Check
         if: always()
-        needs: [changes, lint, types, tests, bundle, web]
+        needs: [changes, lint, types, tests, bundle, web, site]
         runs-on: ubuntu-26.04
         timeout-minutes: 5
         steps:
@@ -276,5 +303,5 @@ jobs:
               run: |
                   jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$RESULTS"
                   jq -e '.changes.outputs as $o
-                    | {types: ($o.types == "[]"), tests: ($o.tests == "[]"), bundle: ($o.native != "true"), web: ($o.web != "true")} as $skippable
+                    | {types: ($o.types == "[]"), tests: ($o.tests == "[]"), bundle: ($o.native != "true"), web: ($o.web != "true"), site: ($o.site != "true")} as $skippable
                     | all(to_entries[]; .value.result == "success" or (.value.result == "skipped" and $skippable[.key]))' <<<"$RESULTS" > /dev/null
