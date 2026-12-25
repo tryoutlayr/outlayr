@@ -97,7 +97,7 @@ export default GroupSpec.make({ experimental_reuseContext: true })
             // Null means signed out, never an empty page that would look like the end of the log.
             name: "pullSinceV2",
             args: () => ({
-                compact: Schema.optional(Schema.Boolean),
+                compact: Schema.optional(Schema.Union([Schema.Boolean, Schema.Literal(2)])),
                 cursor: Schema.Number,
                 limit: Schema.optional(Schema.Number),
                 profileId: Schema.optional(ProfileId),

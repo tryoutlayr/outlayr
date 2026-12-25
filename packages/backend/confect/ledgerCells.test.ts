@@ -778,10 +778,12 @@ describe("ledger cells", () => {
             const args = { cursor, limit: 24, tables };
             const plain = await client.query(api.sync.pullSinceV2, args);
             const compact = await client.query(api.sync.pullSinceV2, { ...args, compact: true });
-            if (!plain || !compact) {
+            const dense = await client.query(api.sync.pullSinceV2, { ...args, compact: 2 });
+            if (!plain || !compact || !dense) {
                 throw new Error("Missing sync page");
             }
             expect(expandPage(compact)).toStrictEqual(plain);
+            expect(expandPage(dense)).toStrictEqual(plain);
             if (!plain.hasMore) {
                 expect(plain.rows.find((row) => row.localId === remove.localId)?.deletedAt).toBe(1001);
                 break;
@@ -907,6 +909,7 @@ describe("ledger cells", () => {
         expect(remaining.rows.map((row) => row.localId).sort()).toStrictEqual(["gone", "old"]);
         expect(remaining.cursor).toBe(window.through);
         await expect(read({ compact: true, cursor: 0, seeded, tables })).resolves.toStrictEqual(remaining);
+        await expect(read({ compact: 2, cursor: 0, seeded, tables })).resolves.toStrictEqual(remaining);
 
         const verify = async () => {
             const expected = await t.run(async (ctx) =>
@@ -920,6 +923,7 @@ describe("ledger cells", () => {
             const args: PullSinceArgs = { cursor: 0, tables: ["transactions"] };
             expect((await read(args)).rows).toStrictEqual(expected);
             expect((await read({ ...args, compact: true })).rows).toStrictEqual(expected);
+            expect((await read({ ...args, compact: 2 })).rows).toStrictEqual(expected);
             return expected;
         };
         const rows = await verify();
