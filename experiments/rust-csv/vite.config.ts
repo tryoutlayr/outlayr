@@ -26,10 +26,11 @@ export default defineConfig(({ mode }) => ({
             : [],
     resolve: { alias: { "fast-check": at("../../packages/money/node_modules/fast-check") } },
     root: at("../.."),
+    // Not named *.test.ts: a plain `vp test` at the root would find it without the Wasm build or this alias.
     test: {
         include:
             mode === "wasm" || mode === "tuned"
                 ? ["packages/money/src/csv*.test.ts"]
-                : ["experiments/rust-csv/js/*.test.ts"],
+                : ["experiments/rust-csv/js/equivalence.check.ts"],
     },
 }));

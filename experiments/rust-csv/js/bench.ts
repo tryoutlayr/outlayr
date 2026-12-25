@@ -27,11 +27,10 @@ const csv = [
 
 type Reader = (text: string) => string[][] | number;
 
-const cpuMs = (read: Reader) => {
-    const before = process.cpuUsage();
+const elapsedMs = (read: Reader) => {
+    const start = performance.now();
     read(csv);
-    const { system, user } = process.cpuUsage(before);
-    return (system + user) / 1000;
+    return performance.now() - start;
 };
 
 const readers = new Map<string, Reader>([
@@ -53,7 +52,7 @@ if (only === "all") {
     const deadline = performance.now() + 5000;
     for (let round = 0; round < 10 || (round < 200 && performance.now() < deadline); round += 1) {
         for (const [name, read] of readers) {
-            best.set(name, Math.min(best.get(name) ?? 0, cpuMs(read)));
+            best.set(name, Math.min(best.get(name) ?? 0, elapsedMs(read)));
         }
     }
     for (const [name, ms] of best) {
@@ -64,5 +63,5 @@ if (only === "all") {
     if (!read) {
         throw new Error(`Readers: ${[...readers.keys()].join(", ")}`);
     }
-    console.log(cpuMs(read).toFixed(1));
+    console.log(elapsedMs(read).toFixed(1));
 }
