@@ -1,17 +1,16 @@
 import type { PolicyNotice } from "@outlayr/backend/confect/legal";
+import { seenThrough } from "@outlayr/backend/confect/lib/policyNotices";
 
-// Some installs saved a planned email date when they dismissed an earlier version of the sheet.
-const retiredNotices = new Map([
-    [Date.UTC(2026, 10, 16), Date.UTC(2026, 10, 2)],
-    [Date.UTC(2027, 0, 15), Date.UTC(2026, 11, 12)],
-]);
+type Seen = Readonly<Record<PolicyNotice["document"], number>>;
 
-function seenThrough(notices: readonly PolicyNotice[], document: PolicyNotice["document"], seenMs: number): number {
-    const replacement = retiredNotices.get(seenMs);
-    return replacement !== undefined &&
-        !notices.some((notice) => notice.document === document && notice.effectiveAtMs === seenMs)
-        ? replacement
-        : seenMs;
+const DAY_MS = 86_400_000;
+
+// Devices installed on the same UTC day can share a query. Only pendingNotices uses the exact install time.
+export function noticeQuerySeen(seen: Seen): Seen {
+    return {
+        privacy: Math.floor(seen.privacy / DAY_MS) * DAY_MS,
+        terms: Math.floor(seen.terms / DAY_MS) * DAY_MS,
+    };
 }
 
 function isUnseen(notices: readonly PolicyNotice[], notice: PolicyNotice, seenMs: number): boolean {
@@ -44,10 +43,7 @@ export function policyNoticeDue(due: PolicyNoticeDue): boolean {
     return due.hasPending && due.onTabs && due.lockOpen && !due.covered && !due.updateDue;
 }
 
-export function pendingNotices(
-    notices: readonly PolicyNotice[],
-    seenAt: Readonly<Record<PolicyNotice["document"], number>>
-): PolicyNotice[] {
+export function pendingNotices(notices: readonly PolicyNotice[], seenAt: Seen): PolicyNotice[] {
     const unseen = notices
         .filter((notice) => isUnseen(notices, notice, seenAt[notice.document]))
         .sort((a, b) => b.effectiveAtMs - a.effectiveAtMs);
