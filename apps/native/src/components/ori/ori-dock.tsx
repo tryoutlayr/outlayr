@@ -136,9 +136,9 @@ export function OriDock({
                         returnKeyType="send"
                         style={{
                             color: colors.foreground,
-                            flex: 1,
                             fontFamily: ROUNDED,
                             fontSize: 17,
+                            minHeight: 44,
                             paddingVertical: 8,
                         }}
                         value={text}
