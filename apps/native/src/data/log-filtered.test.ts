@@ -111,4 +111,13 @@ describe("upcomingSchedules", () => {
             new Date("2026-03-01T03:59:00Z"),
         ]);
     });
+
+    it("drops a schedule whose next charge falls after its end date", () => {
+        const ended = carrier({ date: at(2026, 10, 23, 9), recurringEndDate: at(2026, 10, 28) });
+        const live = carrier({ date: at(2026, 10, 17, 9), id: "live" });
+
+        expect(upcomingSchedules([ended, live], at(2026, 11, 2), false).rows.map((row) => row.id)).toStrictEqual([
+            "live",
+        ]);
+    });
 });

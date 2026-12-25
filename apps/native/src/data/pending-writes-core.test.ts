@@ -768,6 +768,16 @@ describe("applyPendingWrites", () => {
         ]);
     });
 
+    it("does not re-commit a replayed queue file", async () => {
+        const job = walletWrite("replayed", { dedupeKey: null });
+
+        await Effect.runPromise(applyPendingWrites(db, [job], NOW));
+        const { applied } = await Effect.runPromise(applyPendingWrites(db, [job], NOW));
+
+        expect(applied).toBe(0);
+        await expect(liveRows(db)).resolves.toHaveLength(1);
+    });
+
     it("lets a purchase the user deleted be logged again", async () => {
         await Effect.runPromise(applyPendingWrites(db, [walletWrite("auth")], NOW));
         const [row] = await liveRows(db);
@@ -1414,6 +1424,15 @@ describe("the free auto-log cap", () => {
         await Effect.runPromise(applyPendingWrites(db, [fare("w2", "Philz", 1)], NOW));
 
         expect((await liveRows(db)).map((row) => row.note)).toStrictEqual(["Philz"]);
+    });
+
+    it("holds a replayed entry once", async () => {
+        const held = fare("w1", "Blue Bottle", 0);
+
+        await Effect.runPromise(applyPendingWrites(db, [held], NOW));
+        await Effect.runPromise(applyPendingWrites(db, [held], NOW));
+
+        await expect(Effect.runPromise(readAutologWaiting(db))).resolves.toHaveLength(1);
     });
 
     it("does not file a held capture a claim replays after the hold committed", async () => {

@@ -8,6 +8,10 @@ describe("assistantForClient", () => {
         expect(assistantForClient("ChatGPT")?.id).toBe("chatgpt");
     });
 
+    it("files Cursor, now Grok Build, under Grok", () => {
+        expect(assistantForClient("Cursor")?.id).toBe("grok");
+    });
+
     it("matches whole words only", () => {
         expect(assistantForClient("MaxAI")).toBeNull();
         expect(assistantForClient("Claude Code (outlayr)")?.id).toBe("claude");

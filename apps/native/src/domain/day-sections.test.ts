@@ -41,6 +41,20 @@ describe("groupByDay", () => {
         expect(itemAt(sections, 0).data).toStrictEqual([late, early]);
     });
 
+    it("buckets a day's total per currency rather than adding two together", () => {
+        const [section] = groupByDay(
+            [{ ...row("2026-07-24", 40) }, { ...row("2026-07-24", 10), currency: "EUR" }],
+            "USD"
+        );
+        if (section === undefined) {
+            throw new Error("expected a section");
+        }
+        expect(section.totals.map((bucket) => [bucket.currencyCode, bucket.amount])).toStrictEqual([
+            ["USD", -40],
+            ["EUR", -10],
+        ]);
+    });
+
     it("folds a card fee onto its purchase and keeps it in the day total", () => {
         const purchase = { ...row("2026-07-24", 10), id: "glovo" };
         const fee = { ...row("2026-07-24", 0.44), feeForId: "glovo", id: "fee" };

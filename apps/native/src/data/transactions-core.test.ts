@@ -748,6 +748,20 @@ describe("transactionsRepo.markReviewed", () => {
 });
 
 describe("transactionsRepo.setUncleared", () => {
+    it("moves the clock one tick past the last write, so an unpulled bank correction two ahead still wins", async () => {
+        const db = makeDb();
+        const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, uncleared: true }));
+        await db.update(transactions).set({ updatedAt: LONG_AGO });
+
+        const cleared = await Effect.runPromise(transactionsRepo.setUncleared(db, id, false));
+
+        const [row] = await db
+            .select({ uncleared: transactions.uncleared, updatedAt: transactions.updatedAt })
+            .from(transactions);
+        expect(cleared).toBe(true);
+        expect(row).toStrictEqual({ uncleared: false, updatedAt: new Date(LONG_AGO.getTime() + 1) });
+    });
+
     it("moves each flip one tick past the last, so an undo during a push still outranks the clear", async () => {
         const db = syncedDb();
         const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, uncleared: true }));

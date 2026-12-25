@@ -593,6 +593,12 @@ describe("runway projection", () => {
         expect(months.flatMap((month) => month.rows)).toStrictEqual([]);
     });
 
+    it("keeps a missed card bill on today", () => {
+        expect(septemberOf({ dues: [{ ...visaBill, dueOn: day(NEW_YORK, 2026, 9, 6) }] })).toStrictEqual([
+            ["card", 8, -100],
+        ]);
+    });
+
     const carLoan: RunwayLoanInput = {
         accountId: "car",
         currency: "USD",

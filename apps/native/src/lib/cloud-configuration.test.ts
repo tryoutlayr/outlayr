@@ -8,4 +8,10 @@ describe("readConvexUrl", () => {
             "https://a.convex.cloud"
         );
     });
+
+    it("rejects the placeholder host with a message that says what to replace", () => {
+        expect(() => readConvexUrl("K", "https://example.convex.cloud", "example.convex.cloud")).toThrow(
+            "Replace the example.convex.cloud placeholder before running the app"
+        );
+    });
 });

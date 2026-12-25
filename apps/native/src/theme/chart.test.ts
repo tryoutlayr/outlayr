@@ -21,6 +21,11 @@ describe("compactMagnitude", () => {
         expect(compactMagnitude(15_000)).toBe("15k");
         expect(compactMagnitude(3_000_000)).toBe("3M");
     });
+
+    it("keeps one decimal only below the ten-unit mark", () => {
+        expect(compactMagnitude(9900)).toBe("9.9k");
+        expect(compactMagnitude(99_000)).toBe("99k");
+    });
 });
 
 describe("roundAxisDomain", () => {

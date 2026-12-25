@@ -264,8 +264,18 @@ export function probeIn(zone: string, argv: string[], input = ""): string {
     const home = process.env.TZ;
     process.env.TZ = zone;
     try {
+        // Without this, a switch that stops working leaves the DST tests passing in Caracas, which has no DST.
+        const { timeZone } = new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions();
+        if (new Intl.DateTimeFormat("en").resolvedOptions().timeZone !== timeZone) {
+            throw new Error(`the process did not move to ${zone}`);
+        }
         return answer(argv, input);
     } finally {
-        process.env.TZ = home;
+        // Assigning undefined would store the string "undefined".
+        if (home === undefined) {
+            delete process.env.TZ;
+        } else {
+            process.env.TZ = home;
+        }
     }
 }

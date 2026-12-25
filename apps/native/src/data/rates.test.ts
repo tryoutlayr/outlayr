@@ -5,11 +5,18 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Database } from "@/db/client";
 import { appMeta, exchangeRates } from "@/db/schema";
 import { testDatabase, withAsyncTransactions } from "@/db/test-database";
+import { chunkRows } from "@/lib/chunk";
 import { asCloudCall } from "@/lib/fake-cloud";
 
 import { applyRecentRates, isThrottled, pullRatesIfDue, RATE_ROWS_PER_CHUNK, RATES_THROTTLE_MS } from "./rates";
 import type { PullRatesFn, RateWireRow } from "./rates";
 import { ratesRevision, subscribeRatesRevision } from "./rates-revision";
+
+describe("chunkRows", () => {
+    it("splits into contiguous chunks with a possibly short tail", () => {
+        expect(chunkRows([1, 2, 3, 4, 5], 2)).toStrictEqual([[1, 2], [3, 4], [5]]);
+    });
+});
 
 describe("isThrottled", () => {
     const now = 1_700_000_000_000;
