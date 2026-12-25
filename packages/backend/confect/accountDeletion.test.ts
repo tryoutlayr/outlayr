@@ -158,7 +158,7 @@ describe("sweeping abandoned jobs", () => {
             }
         });
         await t.mutation(internal.accountDeletion.cleanupExpired, {});
-        await expect(t.query(internal.accountDeletion.isLive, { userId })).resolves.toBeFalsy();
+        await expect(t.query(internal.accountStatus.isLive, { userId })).resolves.toBeFalsy();
         await expect(t.query(api.accountDeletion.poll, resume)).resolves.toMatchObject({ phase: "providersRevoked" });
         await expect(t.mutation(api.accountDeletion.advance, resume)).resolves.toMatchObject({ phase: "purged" });
     });

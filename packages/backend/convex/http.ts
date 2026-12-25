@@ -165,7 +165,7 @@ function guardToken(handler: HttpHandler) {
             : null;
         if (grant) {
             const { userId, grantId } = grant;
-            if (await ctx.runQuery(internal.accountDeletion.isLive, { userId })) {
+            if (await ctx.runQuery(internal.accountStatus.isLive, { userId })) {
                 return response;
             }
             await ctx.runMutation(components.mcp.grants.revoke, { grantId, userId });

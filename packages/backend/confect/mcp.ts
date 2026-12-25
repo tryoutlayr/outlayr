@@ -100,7 +100,7 @@ function hasRunQuery(ctx: { auth: Auth }): ctx is ActionCtx | MutationCtx | Quer
 class AccountMcpServer extends McpServer {
     override async authenticate(ctx: ToolCtx, request: Request) {
         const user = await super.authenticate(ctx, request);
-        return user && (await ctx.runQuery(internal.accountDeletion.isLive, { userId: user.userId })) ? user : null;
+        return user && (await ctx.runQuery(internal.accountStatus.isLive, { userId: user.userId })) ? user : null;
     }
 }
 
@@ -627,7 +627,7 @@ async function mintApiKey(ctx: ActionCtx, userId: string, name: string, requeste
         resource: url,
         hash: await runEdge(sha256Hex(apiKey)),
     });
-    if (!(await ctx.runQuery(internal.accountDeletion.isLive, { userId }))) {
+    if (!(await ctx.runQuery(internal.accountStatus.isLive, { userId }))) {
         await ctx.runMutation(components.mcp.grants.revoke, { grantId: id, userId });
         throw new ConvexError("Not signed in");
     }
