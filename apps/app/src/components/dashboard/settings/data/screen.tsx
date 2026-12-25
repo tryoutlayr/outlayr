@@ -65,6 +65,7 @@ const DELETED_TABLES = [
     "installments",
     "outsidePayments",
     "installmentAllocations",
+    "transfers",
 ] as const;
 const DELETED_KEY = ["settings.deletedEntries"];
 const nowMs = () => Date.now();
