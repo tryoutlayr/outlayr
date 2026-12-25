@@ -22,6 +22,7 @@ function makeDb(): Database {
             "installmentAllocations",
             "outsideMoves",
             "transactionAttachments",
+            "transactionPhotos",
             "eraseSplits",
             "appMeta",
             "checkedAccounts"

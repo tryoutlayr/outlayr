@@ -18,6 +18,7 @@ import {
     outbox,
     savingsGoals,
     tags,
+    transactionPhotos,
     transactions,
     transactionTags,
     transfers,
@@ -1341,6 +1342,41 @@ describe("applyPulledRows", () => {
             picked,
             removed: null,
             same: imageUri,
+        });
+    });
+
+    it("forgets a legacy photo's file when a peer erases it, but not when a peer deletes it", async () => {
+        await addTransaction(db, "t1");
+        const imageUri = "file:///photos/old.jpg";
+        const imageKey = "transaction-photos/user-1/old.jpg";
+        await db.insert(transactionPhotos).values(
+            ["erased", "deleted"].map((id) => ({
+                id,
+                imageKey,
+                imageUri,
+                transactionId: "t1",
+                updatedAt: new Date(1000),
+            }))
+        );
+        const pulled = (localId: string, seq: number, key: string | null): PulledRow => ({
+            deletedAt: 9000,
+            deviceId: "device-b",
+            fields: { imageColor: null, imageKey: key, sortOrder: 0, transactionId: "t1" },
+            localId,
+            restoredAt: null,
+            seq,
+            table: "transactionPhotos",
+            updatedAt: 9000,
+        });
+
+        await Effect.runPromise(
+            applyPulledRows(db, { cursor: 2, rows: [pulled("erased", 1, null), pulled("deleted", 2, imageKey)] })
+        );
+
+        const rows = await db.select().from(transactionPhotos);
+        expect(Object.fromEntries(rows.map((row) => [row.id, row.imageUri]))).toStrictEqual({
+            deleted: imageUri,
+            erased: null,
         });
     });
 

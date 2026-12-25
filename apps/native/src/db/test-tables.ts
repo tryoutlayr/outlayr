@@ -72,6 +72,10 @@ const tables = {
         id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, imageKey text, imageUri text,
         name text, sortOrder integer NOT NULL DEFAULT 0, updatedAt integer NOT NULL,
         deletedAt integer);`,
+    transactionPhotos: `CREATE TABLE transactionPhotos (
+        id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, imageKey text, imageUri text,
+        imageColor text, sortOrder integer NOT NULL DEFAULT 0, updatedAt integer NOT NULL,
+        deletedAt integer);`,
     transactionSplits: `CREATE TABLE transactionSplits (
         amount real NOT NULL, categoryId text, deletedAt integer, id text PRIMARY KEY NOT NULL,
         sortOrder integer NOT NULL DEFAULT 0, transactionId text NOT NULL,

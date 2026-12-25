@@ -15,6 +15,7 @@ import {
     outsideMoves,
     outsidePayments,
     transactionAttachments,
+    transactionPhotos,
     transactionSplits,
     transactions,
 } from "@/db/schema";
@@ -263,6 +264,25 @@ describe("eraseLedger", () => {
             throw new Error("expected move");
         }
         expect(move).toMatchObject({ amount: 0, amountUsd: null, deletedAt: expect.any(Date), note: "" });
+    });
+
+    it("strips a photo saved before attachments down to a tombstone that names no file", async () => {
+        await db.insert(transactionPhotos).values({
+            id: "photo-1",
+            imageColor: "#445566",
+            imageKey: "photos/tx-1.jpg",
+            imageUri: "file:///photos/tx-1.jpg",
+            transactionId: "tx-1",
+            updatedAt: AUTHORED,
+        });
+        await Effect.runPromise(eraseLedger(db, "transactions"));
+        const [row] = await db.select().from(transactionPhotos);
+        expect(row).toMatchObject({
+            deletedAt: expect.any(Date),
+            imageColor: null,
+            imageKey: null,
+            imageUri: null,
+        });
     });
 
     it("strips an attachment down to a tombstone that names no file", async () => {

@@ -100,6 +100,13 @@ describe("eraseRows", () => {
         expect(pushed[0]).toMatchObject({ deletedAt: NOW, fields: { amount: 0, categoryId: null }, localId: "s1" });
     });
 
+    it("erases a photo saved before attachments", () => {
+        const photo = row("transactionPhotos", "p1", { imageColor: "#445566", imageKey: "photos/live.jpg" });
+        expect(eraseRows([photo], "transactions", NOW)).toMatchObject([
+            { deletedAt: NOW, fields: { imageColor: null, imageKey: null }, localId: "p1" },
+        ]);
+    });
+
     it("clears a balance check without tombstoning the account", () => {
         const [push] = eraseRows([row("accounts", "a1", { checkedAt: NOW - 1 })], "transactions", NOW);
         expect(push).toMatchObject({ deletedAt: null, fields: { checkedAt: null }, localId: "a1" });
