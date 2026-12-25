@@ -20,6 +20,7 @@ import {
     outsideMoves,
     outsidePayments,
     transactionAttachments,
+    transactionPhotos,
     transactionSplits,
     transactions,
     transfers,
@@ -95,6 +96,12 @@ export const eraseLedger = Effect.fn("Erase.eraseLedger")(function* eraseLedger(
                     .update(transactionAttachments)
                     .set({ deletedAt: now, imageKey: null, imageUri: null, name: null, updatedAt: now })
                     .where(isNull(transactionAttachments.deletedAt))
+            );
+            yield* query(scope, () =>
+                db
+                    .update(transactionPhotos)
+                    .set({ deletedAt: now, imageColor: null, imageKey: null, imageUri: null, updatedAt: now })
+                    .where(isNull(transactionPhotos.deletedAt))
             );
             yield* query(scope, () =>
                 db

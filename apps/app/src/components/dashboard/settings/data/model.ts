@@ -39,6 +39,7 @@ const ERASE_CHANGES: Partial<Record<SyncedTable, Change>> = {
     outsideMoves: { amount: 0, amountUsd: null, date: ERASED_DAY, note: "" },
     outsidePayments: { amount: 0, amountUsd: null, date: ERASED_DAY },
     transactionAttachments: { imageKey: null, name: null },
+    transactionPhotos: { imageColor: null, imageKey: null },
     transactionSplits: { amount: 0, categoryId: null },
     transactions: wire(ERASED_TRANSACTION),
     transfers: wire(ERASED_TRANSFER),

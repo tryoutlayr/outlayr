@@ -1168,6 +1168,19 @@ const leaveOutGoal = Effect.fn("SyncCore.leaveOutGoal")(function* leaveOutGoal(
     return "verbatim" as const;
 });
 
+function detachesFile(row: PulledRow, local: Row | undefined, { imageKey }: Row) {
+    const { photos } = SYNCED_SPECS[row.table];
+    if (photos === null || !isWireString(local?.imageUri) || !isWireString(local.imageKey)) {
+        return false;
+    }
+    if (photos.dormant) {
+        // A plain delete keeps the key, so only a peer's erase sends a deleted legacy photo without one.
+        return row.deletedAt !== null && imageKey === null;
+    }
+    // Only detach the old key's file. A different file is a local replacement still waiting to upload.
+    return local.imageKey !== imageKey && !needsUpload(local.imageUri, local.imageKey);
+}
+
 const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
     db: Database,
     row: PulledRow,
@@ -1208,14 +1221,7 @@ const writeRow = Effect.fn("SyncCore.writeRow")(function* writeRow(
     if (lostCategory) {
         values.categoryId = null;
     }
-    // Only detach the old key's file. A different file is a local replacement still waiting to upload.
-    if (
-        spec.photos?.dormant === false &&
-        isWireString(local?.imageUri) &&
-        isWireString(local.imageKey) &&
-        local.imageKey !== values.imageKey &&
-        !needsUpload(local.imageUri, local.imageKey)
-    ) {
+    if (detachesFile(row, local, values)) {
         values.imageUri = null;
     }
     if (row.table === "transactions" && retiresSchedule(values)) {
