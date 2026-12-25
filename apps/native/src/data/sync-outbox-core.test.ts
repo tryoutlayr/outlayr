@@ -1,9 +1,10 @@
+import { asc, sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { accounts, categories, outbox, transactions } from "@/db/schema";
-import { migratedDatabase, storeMetaText } from "@/db/test-database";
+import { migratedDatabase, storeMetaText, transactionalDatabase } from "@/db/test-database";
 
 import { CorruptMetaError, Meta } from "./app-meta-core";
 import { META_NAMES } from "./app-meta-registry";
@@ -119,7 +120,7 @@ describe("enqueueAllForSync", () => {
     let db: Database;
 
     beforeEach(() => {
-        db = migratedDatabase();
+        db = transactionalDatabase();
     });
 
     it("queues rows written before the gate opened, tombstones included", async () => {
@@ -150,17 +151,35 @@ describe("enqueueAllForSync", () => {
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(4);
     });
 
-    it("re-queues an already pending row under a new seq", async () => {
+    it("re-queues pending rows in restore order and leaves unrelated pointers alone", async () => {
+        await db.insert(categories).values({ id: "same", updatedAt: new Date(1) });
         await Effect.runPromise(setSyncEnabled(db, true));
-        await addTransaction(db, "t1");
-        const before = await db.select().from(outbox);
+        await addTransaction(db, "same");
+        const missing = { enqueuedAt: new Date(1), localId: "missing", seq: 7, tableName: "transactions" };
+        await db.insert(outbox).values(missing);
 
         await Effect.runPromise(enqueueAllForSync(db));
 
-        const after = await db.select().from(outbox);
-        const queued = after.filter((row) => row.tableName === "transactions" && row.localId === "t1");
-        expect(queued).toHaveLength(1);
-        expect(queued.at(0)?.seq).toBeGreaterThan(before.find((row) => row.localId === "t1")?.seq ?? 0);
+        const queued = await db.select().from(outbox).orderBy(asc(outbox.seq));
+        expect(queued).toStrictEqual([
+            missing,
+            { enqueuedAt: expect.any(Date), localId: "same", seq: 8, tableName: "categories" },
+            { enqueuedAt: queued[1]?.enqueuedAt, localId: "same", seq: 9, tableName: "transactions" },
+        ]);
+    });
+
+    it("restores pending sequences if a later table fails to enqueue", async () => {
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await db.insert(categories).values({ id: "c1", updatedAt: new Date(1) });
+        await addTransaction(db, "t1");
+        const before = await db.select().from(outbox).orderBy(asc(outbox.seq));
+        db.run(sql`CREATE TRIGGER fail_enqueue BEFORE INSERT ON outbox WHEN NEW.tableName = 'transactions'
+            BEGIN SELECT RAISE(ABORT, 'queue unavailable'); END`);
+
+        const failure = await Effect.runPromise(Effect.flip(enqueueAllForSync(db)));
+
+        expect(failure.step).toBe("enqueue");
+        await expect(db.select().from(outbox).orderBy(asc(outbox.seq))).resolves.toStrictEqual(before);
     });
 
     it("queues only account-scoped meta keys", async () => {

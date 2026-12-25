@@ -1,5 +1,5 @@
-import { and, count, eq, isNotNull, or } from "drizzle-orm";
-import * as DateTime from "effect/DateTime";
+import { count, isNotNull, sql } from "drizzle-orm";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -10,9 +10,6 @@ import { newId } from "@/domain/ids";
 
 import { Meta } from "./app-meta-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
-
-/** 999 bound variables per statement, three columns per queue entry. */
-const ENQUEUE_CHUNK = 300;
 
 const SyncOutboxStep = Schema.Literals(["gate", "subject", "device", "cursor", "count", "enqueue", "stamp", "reset"]);
 
@@ -121,47 +118,23 @@ export const outboxPendingCount = Effect.fn("SyncOutbox.outboxPendingCount")(fun
  * Run it after a "replace" adoption, or it pushes the seed categories the replace discards (convex-sync.md §5).
  */
 export const enqueueAllForSync = Effect.fn("SyncOutbox.enqueueAllForSync")(function* enqueueAllForSync(db: Database) {
-    const enqueuedAt = yield* DateTime.nowAsDate;
-    const entries: {
-        tableName: string;
-        localId: string;
-        enqueuedAt: Date;
-    }[] = [];
-
-    const collect = Effect.fn("SyncOutbox.collect")(function* collect(
-        tableName: string,
-        read: () => PromiseLike<{ localId: string }[]>
-    ) {
-        for (const row of yield* query("enqueue", read)) {
-            entries.push({ enqueuedAt, localId: row.localId, tableName });
-        }
-    });
-
-    for (const table of SYNCED_TABLES) {
-        const { id, scope, table: synced } = SYNCED_SPECS[table];
-        yield* collect(table, () => db.select({ localId: id }).from(synced).where(scope));
-    }
-
+    const enqueuedAt = yield* Clock.currentTimeMillis;
+    const columns = sql.join(
+        [outbox.tableName, outbox.localId, outbox.enqueuedAt].map((column) => sql.identifier(column.name)),
+        sql`, `
+    );
     yield* transaction(
         db,
-        Effect.gen(function* write() {
-            for (let from = 0; from < entries.length; from += ENQUEUE_CHUNK) {
-                const chunk = entries.slice(from, from + ENQUEUE_CHUNK);
-                // The chunks share the one SQLite connection this transaction is open on, so issuing them together
-                // interleaves statements against that transaction.
-                yield* query("enqueue", () =>
-                    db
-                        .delete(outbox)
-                        .where(
-                            or(
-                                ...chunk.map((entry) =>
-                                    and(eq(outbox.tableName, entry.tableName), eq(outbox.localId, entry.localId))
-                                )
-                            )
-                        )
-                );
-                yield* query("enqueue", () => db.insert(outbox).values(chunk));
-            }
+        Effect.try({
+            catch: failedAt("enqueue"),
+            try: () => {
+                for (const table of SYNCED_TABLES) {
+                    const { id, scope, table: synced } = SYNCED_SPECS[table];
+                    // REPLACE gives pending rows a fresh seq so an in-flight drain cannot clear them.
+                    db.run(sql`INSERT OR REPLACE INTO ${outbox} (${columns})
+                        SELECT ${table}, ${id}, ${enqueuedAt} FROM ${synced} ${scope && sql`WHERE ${scope}`}`);
+                }
+            },
         }),
         failedAt("enqueue")
     );
