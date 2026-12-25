@@ -34,7 +34,7 @@ const finalConfig = withVarlockMetroConfig(
 
 // RevenueCat's ~1 MB web SDK only runs in browser mode; native builds always carry `RNPurchases`.
 // Intlayer's visual editor, off here, is the only reader of `unmerged`: a second copy of every translation.
-// The AI SDK's `zod/v4` resolves to `.cjs` while the app's `zod` gets `.js`: a second ~500 KB zod.
+// The AI SDK's `zod/v4` resolves to `.cjs` while other packages' `zod` gets `.js`: a second ~500 KB zod.
 const UNUSED_ON_DEVICE = new Set(["@intlayer/dictionaries-entry/unmerged", "@revenuecat/purchases-js-hybrid-mappings"]);
 const FREE_ICONS = process.env.OUTLAYR_FREE_ICONS === "1";
 const DRIZZLE_EFFECT_SCHEMA = `${path.sep}drizzle-orm${path.sep}effect-schema${path.sep}`;

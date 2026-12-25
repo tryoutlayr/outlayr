@@ -134,7 +134,6 @@ jobs:
             - name: Set the build number
               run: echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
-            # What `eas-build-post-install` ran on EAS Build.
             - name: Build the i18n dictionaries
               run: vp exec intlayer build
 
