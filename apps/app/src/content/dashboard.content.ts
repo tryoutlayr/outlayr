@@ -4,19 +4,6 @@ import type { Dictionary } from "intlayer";
 const dashboard = {
     content: {
         account: {
-            accountSettings: t({
-                en: "Account settings",
-                de: "Kontoeinstellungen",
-                es: "Ajustes de la cuenta",
-                "es-ES": "Ajustes de cuenta",
-                fr: "Réglages du compte",
-                pt: "Configurações da conta",
-                "pt-PT": "Definições da conta",
-                it: "Impostazioni account",
-                nl: "Accountinstellingen",
-                ja: "アカウント設定",
-                ko: "계정 설정",
-            }),
             connections: t({
                 en: "Connections",
                 de: "Verbindungen",
@@ -131,29 +118,6 @@ const dashboard = {
             }),
         },
         add: {
-            hint: t({
-                en: "Add an entry and it shows up here.",
-                de: "Füge einen Eintrag hinzu, dann erscheint er hier.",
-                es: "Añade un movimiento y aparece aquí.",
-                fr: "Ajoutez une opération et elle s'affichera ici.",
-                pt: "Adicione um lançamento e ele aparece aqui.",
-                "pt-PT": "Adicione um registo e ele aparece aqui.",
-                it: "Aggiungi un movimento e comparirà qui.",
-                nl: "Voeg een transactie toe en die verschijnt hier.",
-                ja: "記録を追加すると、ここに表示されます。",
-                ko: "기록을 추가하면 여기에 표시돼요.",
-            }),
-            label: t({
-                en: "Add",
-                de: "Hinzufügen",
-                es: "Añadir",
-                fr: "Ajouter",
-                pt: "Adicionar",
-                it: "Aggiungi",
-                nl: "Toevoegen",
-                ja: "追加",
-                ko: "추가",
-            }),
             entry: t({
                 en: "Add entry",
                 de: "Eintrag hinzufügen",
@@ -180,17 +144,6 @@ const dashboard = {
             ko: "가계부를 불러오는 중",
         }),
         filters: {
-            accounts: t({
-                en: "accounts",
-                de: "Konten",
-                es: "cuentas",
-                fr: "comptes",
-                pt: "contas",
-                it: "conti",
-                nl: "rekeningen",
-                ja: "口座",
-                ko: "계좌",
-            }),
             accountsChip: t({
                 en: "Accounts",
                 de: "Konten",
@@ -459,7 +412,6 @@ const dashboard = {
                     ja: "今年",
                     ko: "올해",
                 }),
-                to: t({ en: "to", de: "bis", es: "al", fr: "au", pt: "a", it: "a", nl: "tot", ja: "〜", ko: "~" }),
                 today: t({
                     en: "Today",
                     de: "Heute",
@@ -555,32 +507,6 @@ const dashboard = {
                 ja: "年",
                 ko: "연",
             }),
-            category: insert(
-                t({
-                    en: "{{name}} filter",
-                    de: "Filter {{name}}",
-                    es: "Filtro {{name}}",
-                    fr: "Filtre {{name}}",
-                    pt: "Filtro {{name}}",
-                    it: "Filtro {{name}}",
-                    nl: "Filter {{name}}",
-                    ja: "{{name}}のフィルター",
-                    ko: "{{name}} 필터",
-                })
-            ),
-            removeCategory: insert(
-                t({
-                    en: "Remove {{name}} filter",
-                    de: "Filter {{name}} entfernen",
-                    es: "Quitar filtro {{name}}",
-                    fr: "Retirer le filtre {{name}}",
-                    pt: "Remover filtro {{name}}",
-                    it: "Rimuovi il filtro {{name}}",
-                    nl: "Filter {{name}} verwijderen",
-                    ja: "{{name}}のフィルターを削除",
-                    ko: "{{name}} 필터 제거",
-                })
-            ),
         },
         nav: {
             accounts: t({

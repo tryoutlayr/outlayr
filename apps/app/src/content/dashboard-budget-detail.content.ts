@@ -25,52 +25,6 @@ const dashboardBudgetDetail = {
             ja: "予算に戻る",
             ko: "예산으로 돌아가기",
         }),
-        cadence: {
-            day: t({
-                en: "Daily",
-                de: "Täglich",
-                es: "Diario",
-                fr: "Quotidien",
-                pt: "Diário",
-                it: "Giornaliero",
-                nl: "Dagelijks",
-                ja: "毎日",
-                ko: "매일",
-            }),
-            month: t({
-                en: "Monthly",
-                de: "Monatlich",
-                es: "Mensual",
-                fr: "Mensuel",
-                pt: "Mensal",
-                it: "Mensile",
-                nl: "Maandelijks",
-                ja: "毎月",
-                ko: "매월",
-            }),
-            week: t({
-                en: "Weekly",
-                de: "Wöchentlich",
-                es: "Semanal",
-                fr: "Hebdomadaire",
-                pt: "Semanal",
-                it: "Settimanale",
-                nl: "Wekelijks",
-                ja: "毎週",
-                ko: "매주",
-            }),
-            year: t({
-                en: "Yearly",
-                de: "Jährlich",
-                es: "Anual",
-                fr: "Annuel",
-                pt: "Anual",
-                it: "Annuale",
-                nl: "Jaarlijks",
-                ja: "毎年",
-                ko: "매년",
-            }),
-        },
         carryOver: t({
             en: "Carry over",
             de: "Übertragen",
@@ -179,30 +133,6 @@ const dashboardBudgetDetail = {
             })
         ),
         kpi: {
-            closed: t({
-                en: "Closed",
-                de: "Abgeschlossen",
-                es: "Cerrado",
-                fr: "Clos",
-                pt: "Fechado",
-                it: "Chiuso",
-                nl: "Afgesloten",
-                ja: "終了",
-                ko: "마감",
-            }),
-            cadenceTypical: insert(
-                t({
-                    en: "{{cadence}} · {{amount}} typical",
-                    de: "{{cadence}} · {{amount}} üblich",
-                    es: "{{cadence}} · {{amount}} habitual",
-                    fr: "{{cadence}} · {{amount}} habituel",
-                    pt: "{{cadence}} · {{amount}} típico",
-                    it: "{{cadence}} · {{amount}} tipico",
-                    nl: "{{cadence}} · {{amount}} gebruikelijk",
-                    ja: "{{cadence}} · 通常 {{amount}}",
-                    ko: "{{cadence}} · 평소 {{amount}}",
-                })
-            ),
             effectiveLimit: t({
                 en: "Effective limit",
                 de: "Wirksames Limit",
@@ -260,54 +190,6 @@ const dashboardBudgetDetail = {
                     ko: "{{month}} 계획",
                 })
             ),
-            ofAllSpending: t({
-                en: "Of all spending",
-                de: "Anteil aller Ausgaben",
-                es: "Del total gastado",
-                fr: "Des dépenses totales",
-                pt: "Do total gasto",
-                it: "Della spesa totale",
-                nl: "Van alle uitgaven",
-                ja: "総支出のうち",
-                ko: "전체 지출 중",
-            }),
-            out: insert(
-                t({
-                    en: "Out {{date}}",
-                    de: "Aufgebraucht am {{date}}",
-                    es: "Se acaba el {{date}}",
-                    fr: "Épuisé le {{date}}",
-                    pt: "Acaba em {{date}}",
-                    it: "Finisce il {{date}}",
-                    nl: "Op {{date}}",
-                    ja: "{{date}}になくなります",
-                    ko: "{{date}}에 소진",
-                })
-            ),
-            overLimit: t({
-                en: "Over limit",
-                de: "Über dem Limit",
-                es: "Límite excedido",
-                fr: "Limite dépassée",
-                pt: "Acima do limite",
-                it: "Oltre il limite",
-                nl: "Boven de limiet",
-                ja: "上限超過",
-                ko: "한도 초과",
-            }),
-            perDay: insert(
-                t({
-                    en: "{{amount}} a day",
-                    de: "{{amount}} pro Tag",
-                    es: "{{amount}} al día",
-                    fr: "{{amount}} par jour",
-                    pt: "{{amount}} por dia",
-                    it: "{{amount}} al giorno",
-                    nl: "{{amount}} per dag",
-                    ja: "1日 {{amount}}",
-                    ko: "하루 {{amount}}",
-                })
-            ),
             share: t({
                 en: "Share",
                 de: "Anteil",
@@ -330,19 +212,6 @@ const dashboardBudgetDetail = {
                 ja: "支出",
                 ko: "지출",
             }),
-            typical: insert(
-                t({
-                    en: "Typical {{amount}}",
-                    de: "Üblich {{amount}}",
-                    es: "Habitual {{amount}}",
-                    fr: "Habituel {{amount}}",
-                    pt: "Típico {{amount}}",
-                    it: "Tipico {{amount}}",
-                    nl: "Gebruikelijk {{amount}}",
-                    ja: "通常 {{amount}}",
-                    ko: "평소 {{amount}}",
-                })
-            ),
             typicalMonth: t({
                 en: "Typical month",
                 de: "Üblicher Monat",

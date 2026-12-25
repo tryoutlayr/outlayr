@@ -1,4 +1,4 @@
-import { insert, plural, t } from "intlayer";
+import { insert, t } from "intlayer";
 import type { Dictionary } from "intlayer";
 
 const dashboardDebts = {
@@ -108,17 +108,6 @@ const dashboardDebts = {
                 ja: "開く",
                 ko: "열기",
             }),
-            payBack: t({
-                en: "Pay back",
-                de: "Zurückzahlen",
-                es: "Pagar",
-                fr: "Rembourser",
-                pt: "Pagar",
-                it: "Restituisci",
-                nl: "Terugbetalen",
-                ja: "返済",
-                ko: "갚기",
-            }),
             removePlan: t({
                 en: "Remove plan",
                 de: "Plan entfernen",
@@ -199,17 +188,6 @@ const dashboardDebts = {
                 ja: "金額",
                 ko: "금액",
             }),
-            balance: t({
-                en: "Balance",
-                de: "Saldo",
-                es: "Saldo",
-                fr: "Solde",
-                pt: "Saldo",
-                it: "Saldo",
-                nl: "Saldo",
-                ja: "残高",
-                ko: "잔액",
-            }),
             date: t({
                 en: "Date",
                 de: "Datum",
@@ -220,17 +198,6 @@ const dashboardDebts = {
                 nl: "Datum",
                 ja: "日付",
                 ko: "날짜",
-            }),
-            last: t({
-                en: "Last movement",
-                de: "Letzte Bewegung",
-                es: "Último movimiento",
-                fr: "Dernier mouvement",
-                pt: "Último movimento",
-                it: "Ultimo movimento",
-                nl: "Laatste transactie",
-                ja: "最後の記録",
-                ko: "마지막 기록",
             }),
             movement: t({
                 en: "Movement",
@@ -254,72 +221,8 @@ const dashboardDebts = {
                 ja: "名前",
                 ko: "이름",
             }),
-            note: t({
-                en: "Note",
-                de: "Notiz",
-                es: "Nota",
-                fr: "Note",
-                pt: "Nota",
-                it: "Nota",
-                nl: "Notitie",
-                ja: "メモ",
-                ko: "메모",
-            }),
-            plan: t({
-                en: "Plan",
-                de: "Plan",
-                es: "Plan",
-                fr: "Plan",
-                pt: "Plano",
-                it: "Piano",
-                nl: "Plan",
-                ja: "返済プラン",
-                ko: "상환 계획",
-            }),
-            type: t({
-                en: "Type",
-                de: "Art",
-                es: "Tipo",
-                fr: "Type",
-                pt: "Tipo",
-                "pt-PT": "Tipo",
-                it: "Tipo",
-                nl: "Type",
-                ja: "種類",
-                ko: "유형",
-            }),
         },
         delete: {
-            body: insert(
-                t({
-                    en: "Everything recorded with them is deleted too: {{count}} movements and a {{amount}} balance.",
-                    de: "Alles, was mit dieser Person erfasst wurde, wird ebenfalls gelöscht: {{count}} Bewegungen und ein Saldo von {{amount}}.",
-                    es: "También se elimina todo lo registrado con esta persona: {{count}} movimientos y un saldo de {{amount}}.",
-                    fr: "Tout ce qui est enregistré avec elle est aussi supprimé : {{count}} mouvements et un solde de {{amount}}.",
-                    pt: "Tudo o que foi registrado com essa pessoa também é excluído: {{count}} movimentos e um saldo de {{amount}}.",
-                    "pt-PT":
-                        "Tudo o que foi registado com essa pessoa também é eliminado: {{count}} movimentos e um saldo de {{amount}}.",
-                    it: "Verrà eliminato anche tutto ciò che è registrato con questa persona: {{count}} movimenti e un saldo di {{amount}}.",
-                    nl: "Alles wat met deze persoon is vastgelegd wordt ook verwijderd: {{count}} transacties en een saldo van {{amount}}.",
-                    ja: "この相手との記録もすべて削除されます。{{count}}件の記録と{{amount}}の残高が対象です。",
-                    ko: "이 사람과 기록한 내용이 모두 삭제돼요. 기록 {{count}}건과 잔액 {{amount}}도 포함돼요.",
-                })
-            ),
-            bodyOne: insert(
-                t({
-                    en: "Everything recorded with them is deleted too: 1 movement and a {{amount}} balance.",
-                    de: "Alles, was mit dieser Person erfasst wurde, wird ebenfalls gelöscht: 1 Bewegung und ein Saldo von {{amount}}.",
-                    es: "También se elimina todo lo registrado con esta persona: 1 movimiento y un saldo de {{amount}}.",
-                    fr: "Tout ce qui est enregistré avec elle est aussi supprimé : 1 mouvement et un solde de {{amount}}.",
-                    pt: "Tudo o que foi registrado com essa pessoa também é excluído: 1 movimento e um saldo de {{amount}}.",
-                    "pt-PT":
-                        "Tudo o que foi registado com essa pessoa também é eliminado: 1 movimento e um saldo de {{amount}}.",
-                    it: "Verrà eliminato anche tutto ciò che è registrato con questa persona: 1 movimento e un saldo di {{amount}}.",
-                    nl: "Alles wat met deze persoon is vastgelegd wordt ook verwijderd: 1 transactie en een saldo van {{amount}}.",
-                    ja: "この相手との記録もすべて削除されます。1件の記録と{{amount}}の残高が対象です。",
-                    ko: "이 사람과 기록한 내용이 모두 삭제돼요. 기록 1건과 잔액 {{amount}}도 포함돼요.",
-                })
-            ),
             confirm: t({
                 en: "Delete",
                 de: "Löschen",
@@ -344,20 +247,6 @@ const dashboardDebts = {
                 ja: "削除できませんでした。もう一度お試しください。",
                 ko: "삭제하지 못했어요. 다시 시도해 주세요.",
             }),
-            title: insert(
-                t({
-                    en: "Delete {{name}}",
-                    de: "{{name}} löschen",
-                    es: "Eliminar a {{name}}",
-                    fr: "Supprimer {{name}}",
-                    pt: "Excluir {{name}}",
-                    "pt-PT": "Eliminar {{name}}",
-                    it: "Elimina {{name}}",
-                    nl: "{{name}} verwijderen",
-                    ja: "{{name}}を削除",
-                    ko: "{{name}} 삭제",
-                })
-            ),
             toast: insert(
                 t({
                     en: "{{name}} deleted",
@@ -385,56 +274,6 @@ const dashboardDebts = {
                 ja: "残高",
                 ko: "잔액",
             }),
-            borrowed: t({
-                en: "Borrowed",
-                de: "Geliehen",
-                es: "Prestado a ti",
-                fr: "Emprunté",
-                pt: "Emprestado a você",
-                "pt-PT": "Emprestado a",
-                it: "Preso in prestito",
-                nl: "Geleend",
-                ja: "借入",
-                ko: "빌림",
-            }),
-            borrowedTotal: insert(
-                t({
-                    en: "{{amount}} borrowed",
-                    de: "{{amount}} geliehen",
-                    es: "{{amount}} prestado a ti",
-                    fr: "{{amount}} emprunté",
-                    pt: "{{amount}} emprestado a você",
-                    "pt-PT": "{{amount}} emprestado a",
-                    it: "{{amount}} presi in prestito",
-                    nl: "{{amount}} geleend",
-                    ja: "借入{{amount}}",
-                    ko: "빌린 금액 {{amount}}",
-                })
-            ),
-            lent: t({
-                en: "Lent",
-                de: "Verliehen",
-                es: "Prestado",
-                fr: "Prêté",
-                pt: "Emprestado",
-                it: "Prestato",
-                nl: "Uitgeleend",
-                ja: "貸出",
-                ko: "빌려줌",
-            }),
-            lentTotal: insert(
-                t({
-                    en: "{{amount}} lent",
-                    de: "{{amount}} verliehen",
-                    es: "{{amount}} prestado",
-                    fr: "{{amount}} prêté",
-                    pt: "{{amount}} emprestado",
-                    it: "{{amount}} prestati",
-                    nl: "{{amount}} uitgeleend",
-                    ja: "貸出{{amount}}",
-                    ko: "빌려준 금액 {{amount}}",
-                })
-            ),
             movements: t({
                 en: "Movements",
                 de: "Bewegungen",
@@ -468,29 +307,6 @@ const dashboardDebts = {
                 ja: "この貸し借りは見つかりません。",
                 ko: "이 항목은 더 이상 없어요.",
             }),
-            once: t({
-                en: "1 time",
-                de: "1-mal",
-                es: "1 vez",
-                fr: "1 fois",
-                pt: "1 vez",
-                it: "1 volta",
-                nl: "1 keer",
-                ja: "1回",
-                ko: "1회",
-            }),
-            onTrack: t({
-                en: "On track",
-                de: "Im Plan",
-                es: "Al día",
-                fr: "Dans les temps",
-                pt: "Em dia",
-                "pt-PT": "Atualizado",
-                it: "In regola",
-                nl: "Op schema",
-                ja: "順調",
-                ko: "순조로움",
-            }),
             outside: t({
                 en: "Outside Outlayr",
                 de: "Außerhalb von Outlayr",
@@ -513,19 +329,6 @@ const dashboardDebts = {
                 ja: "返済済み",
                 ko: "상환함",
             }),
-            paidBackTotal: insert(
-                t({
-                    en: "{{amount}} paid back",
-                    de: "{{amount}} zurückgezahlt",
-                    es: "{{amount}} pagado",
-                    fr: "{{amount}} remboursé",
-                    pt: "{{amount}} pago",
-                    it: "{{amount}} restituiti",
-                    nl: "{{amount}} terugbetaald",
-                    ja: "返済{{amount}}",
-                    ko: "상환한 금액 {{amount}}",
-                })
-            ),
             plan: t({
                 en: "Plan",
                 de: "Plan",
@@ -548,140 +351,6 @@ const dashboardDebts = {
                 ja: "完済",
                 ko: "상환 완료",
             }),
-            since: insert(
-                t({
-                    en: "Since {{date}}",
-                    de: "Seit {{date}}",
-                    es: "Desde el {{date}}",
-                    fr: "Depuis le {{date}}",
-                    pt: "Desde {{date}}",
-                    it: "Dal {{date}}",
-                    nl: "Sinds {{date}}",
-                    ja: "{{date}}から",
-                    ko: "{{date}}부터",
-                })
-            ),
-            theyPay: insert(
-                t({
-                    en: "{{name}} pays you back by {{date}}",
-                    de: "{{name}} zahlt dir bis {{date}} zurück",
-                    es: "{{name}} te paga antes del {{date}}",
-                    fr: "{{name}} vous rembourse d'ici le {{date}}",
-                    pt: "{{name}} te paga até {{date}}",
-                    "pt-PT": "{{name}} paga-lhe até {{date}}",
-                    it: "{{name}} ti restituisce tutto entro il {{date}}",
-                    nl: "{{name}} betaalt je terug voor {{date}}",
-                    ja: "{{name}}が{{date}}までに返済します",
-                    ko: "{{name}} 님이 {{date}}까지 갚을 예정이에요",
-                })
-            ),
-            times: insert(
-                t({
-                    en: "{{count}} times",
-                    de: "{{count}}-mal",
-                    es: "{{count}} veces",
-                    fr: "{{count}} fois",
-                    pt: "{{count}} vezes",
-                    it: "{{count}} volte",
-                    nl: "{{count}} keer",
-                    ja: "{{count}}回",
-                    ko: "{{count}}회",
-                })
-            ),
-            youPay: insert(
-                t({
-                    en: "You pay {{name}} back by {{date}}",
-                    de: "Du zahlst {{name}} bis {{date}} zurück",
-                    es: "Le pagas a {{name}} antes del {{date}}",
-                    fr: "Vous remboursez {{name}} d'ici le {{date}}",
-                    pt: "Você paga {{name}} até {{date}}",
-                    "pt-PT": "Paga {{name}} até {{date}}",
-                    it: "Restituisci {{name}} entro il {{date}}",
-                    nl: "Je betaalt {{name}} terug voor {{date}}",
-                    ja: "{{name}}に{{date}}までに返済します",
-                    ko: "{{name}}에게 {{date}}까지 갚을 예정이에요",
-                })
-            ),
-        },
-        due: {
-            summary: insert(
-                t({
-                    en: "{{count}} payments · next {{name}} {{date}}",
-                    de: "{{count}} Zahlungen · als Nächstes {{name}} {{date}}",
-                    es: "{{count}} pagos · el próximo, {{name}} el {{date}}",
-                    fr: "{{count}} paiements · prochain : {{name}} le {{date}}",
-                    pt: "{{count}} pagamentos · o próximo, {{name}} em {{date}}",
-                    it: "{{count}} rate · prossima {{name}} {{date}}",
-                    nl: "{{count}} termijnen · volgende {{name}} {{date}}",
-                    ja: "{{count}}件の支払い · 次は{{name}} {{date}}",
-                    ko: "{{count}}건 · 다음은 {{name}} {{date}}",
-                })
-            ),
-            summaryOne: insert(
-                t({
-                    en: "1 payment · {{name}} {{date}}",
-                    de: "1 Zahlung · {{name}} {{date}}",
-                    es: "1 pago · {{name}} el {{date}}",
-                    fr: "1 paiement · {{name}} le {{date}}",
-                    pt: "1 pagamento · {{name}} em {{date}}",
-                    it: "1 rata · {{name}} {{date}}",
-                    nl: "1 termijn · {{name}} {{date}}",
-                    ja: "1件の支払い · {{name}} {{date}}",
-                    ko: "1건 · {{name}} {{date}}",
-                })
-            ),
-            overdue: insert(
-                t({
-                    en: "{{count}} payments · {{name}} overdue since {{date}}",
-                    de: "{{count}} Zahlungen · {{name}} überfällig seit {{date}}",
-                    es: "{{count}} pagos · {{name}} vencido desde el {{date}}",
-                    fr: "{{count}} paiements · {{name}} en retard depuis le {{date}}",
-                    pt: "{{count}} pagamentos · {{name}} atrasado desde {{date}}",
-                    it: "{{count}} rate · {{name}} in ritardo dal {{date}}",
-                    nl: "{{count}} termijnen · {{name}} te laat sinds {{date}}",
-                    ja: "{{count}}件の支払い · {{name}}は{{date}}から延滞中",
-                    ko: "{{count}}건 · {{name}} {{date}}부터 연체",
-                })
-            ),
-            overdueOne: insert(
-                t({
-                    en: "1 payment · {{name}} overdue since {{date}}",
-                    de: "1 Zahlung · {{name}} überfällig seit {{date}}",
-                    es: "1 pago · {{name}} vencido desde el {{date}}",
-                    fr: "1 paiement · {{name}} en retard depuis le {{date}}",
-                    pt: "1 pagamento · {{name}} atrasado desde {{date}}",
-                    it: "1 rata · {{name}} in ritardo dal {{date}}",
-                    nl: "1 termijn · {{name}} te laat sinds {{date}}",
-                    ja: "1件の支払い · {{name}}は{{date}}から延滞中",
-                    ko: "1건 · {{name}} {{date}}부터 연체",
-                })
-            ),
-            open: t({
-                en: "Open installments",
-                de: "Raten öffnen",
-                es: "Abrir cuotas",
-                "es-ES": "Abrir plazos",
-                fr: "Ouvrir les paiements échelonnés",
-                pt: "Abrir parcelas",
-                "pt-PT": "Abrir prestações",
-                it: "Rate aperte",
-                nl: "Openstaande termijnen",
-                ja: "未払いの分割",
-                ko: "남은 할부",
-            }),
-            title: insert(
-                t({
-                    en: "Due in the next {{days}} days",
-                    de: "Fällig in den nächsten {{days}} Tagen",
-                    es: "Por pagar en los próximos {{days}} días",
-                    fr: "À payer dans les {{days}} prochains jours",
-                    pt: "A pagar nos próximos {{days}} dias",
-                    it: "In scadenza nei prossimi {{days}} giorni",
-                    nl: "Te betalen in de komende {{days}} dagen",
-                    ja: "今後{{days}}日以内の期日",
-                    ko: "앞으로 {{days}}일 안에 납부",
-                })
-            ),
         },
         empty: {
             tabLine: t({
@@ -913,31 +582,6 @@ const dashboardDebts = {
                 ja: "相手を選ぶか、名前を入力してください。",
                 ko: "사람을 선택하거나 이름을 입력해 주세요.",
             }),
-            newPerson: insert(
-                t({
-                    en: "Add “{{name}}”",
-                    de: "„{{name}}“ hinzufügen",
-                    es: "Agregar “{{name}}”",
-                    "es-ES": "Añadir “{{name}}”",
-                    fr: "Ajouter « {{name}} »",
-                    pt: "Adicionar “{{name}}”",
-                    it: "Aggiungi “{{name}}”",
-                    nl: "“{{name}}” toevoegen",
-                    ja: "「{{name}}」を追加",
-                    ko: "“{{name}}” 추가",
-                })
-            ),
-            none: t({
-                en: "None",
-                de: "Keine",
-                es: "Ninguna",
-                fr: "Aucun",
-                pt: "Nenhuma",
-                it: "Nessuno",
-                nl: "Geen",
-                ja: "なし",
-                ko: "없음",
-            }),
             note: t({
                 en: "Note",
                 de: "Notiz",
@@ -1019,19 +663,6 @@ const dashboardDebts = {
                 ko: "저장하지 못했어요. 다시 시도해 주세요.",
             }),
         },
-        groups: {
-            settled: t({
-                en: "Settled",
-                de: "Beglichen",
-                es: "Saldadas",
-                fr: "Soldées",
-                pt: "Quitadas",
-                it: "Saldati",
-                nl: "Afbetaald",
-                ja: "完済",
-                ko: "상환 완료",
-            }),
-        },
         kinds: {
             borrowed: t({
                 en: "Borrowed",
@@ -1102,17 +733,6 @@ const dashboardDebts = {
             }),
         },
         kpi: {
-            allClear: t({
-                en: "All clear",
-                de: "Alles in Ordnung",
-                es: "Todo saldado",
-                fr: "Tout est réglé",
-                pt: "Tudo quitado",
-                it: "Tutto in regola",
-                nl: "Alles in orde",
-                ja: "問題なし",
-                ko: "모두 정상",
-            }),
             behind: insert(
                 t({
                     en: "{{amount}} behind",
@@ -1171,18 +791,6 @@ const dashboardDebts = {
                 nl: "Geen",
                 ja: "なし",
                 ko: "없음",
-            }),
-            onTrack: t({
-                en: "On track",
-                de: "Im Plan",
-                es: "Al día",
-                fr: "Dans les temps",
-                pt: "Em dia",
-                "pt-PT": "Atualizado",
-                it: "In regola",
-                nl: "Op schema",
-                ja: "順調",
-                ko: "순조로움",
             }),
             owesYou: t({
                 en: "Owes you",
@@ -1271,32 +879,6 @@ const dashboardDebts = {
                     ko: "{{amount}} 전액",
                 })
             ),
-            gotTitle: insert(
-                t({
-                    en: "{{name}} paid you back",
-                    de: "{{name}} hat dir zurückgezahlt",
-                    es: "{{name}} te pagó",
-                    fr: "{{name}} vous a remboursé",
-                    pt: "{{name}} te pagou",
-                    "pt-PT": "{{name}} pagou-lhe",
-                    it: "{{name}} ti ha restituito",
-                    nl: "{{name}} heeft je terugbetaald",
-                    ja: "{{name}}からの返済",
-                    ko: "{{name}}에게 돌려받기",
-                })
-            ),
-            owesYouNow: t({
-                en: "Owes you now",
-                de: "Schuldet dir jetzt",
-                es: "Te debe ahora",
-                fr: "Vous doit maintenant",
-                pt: "Te deve agora",
-                "pt-PT": "Deve-lhe agora",
-                it: "Ora ti deve",
-                nl: "Moet je nu nog",
-                ja: "現在の貸し分",
-                ko: "현재 받을 돈",
-            }),
             monthDetail: insert(
                 t({
                     en: "{{amount}} for {{month}} and {{behind}} behind",
@@ -1308,32 +890,6 @@ const dashboardDebts = {
                     nl: "{{amount}} voor {{month}} en {{behind}} achterstand",
                     ja: "{{month}}分{{amount}}と遅れ{{behind}}",
                     ko: "{{month}} {{amount}}과 밀린 {{behind}}",
-                })
-            ),
-            monthUntil: insert(
-                t({
-                    en: "A month until {{date}}",
-                    de: "Pro Monat bis {{date}}",
-                    es: "Al mes hasta el {{date}}",
-                    fr: "Par mois jusqu'au {{date}}",
-                    pt: "Por mês até {{date}}",
-                    it: "Un mese, fino al {{date}}",
-                    nl: "Een maand, tot {{date}}",
-                    ja: "{{date}}まで1か月",
-                    ko: "{{date}}까지 1개월",
-                })
-            ),
-            payTitle: insert(
-                t({
-                    en: "Pay back {{name}}",
-                    de: "{{name}} zurückzahlen",
-                    es: "Pagarle a {{name}}",
-                    fr: "Rembourser {{name}}",
-                    pt: "Pagar {{name}}",
-                    it: "Restituisci a {{name}}",
-                    nl: "{{name}} terugbetalen",
-                    ja: "{{name}}に返済",
-                    ko: "{{name}}에게 갚기",
                 })
             ),
             perMonth: insert(
@@ -1362,32 +918,6 @@ const dashboardDebts = {
                     ko: "계획대로 {{amount}}",
                 })
             ),
-            record: insert(
-                t({
-                    en: "Record {{amount}}",
-                    de: "{{amount}} erfassen",
-                    es: "Registrar {{amount}}",
-                    fr: "Enregistrer {{amount}}",
-                    pt: "Registrar {{amount}}",
-                    "pt-PT": "Registar {{amount}}",
-                    it: "Registra {{amount}}",
-                    nl: "{{amount}} vastleggen",
-                    ja: "{{amount}}を記録",
-                    ko: "{{amount}} 기록",
-                })
-            ),
-            recordEmpty: t({
-                en: "Record",
-                de: "Erfassen",
-                es: "Registrar",
-                fr: "Enregistrer",
-                pt: "Registrar",
-                "pt-PT": "Registar",
-                it: "Registra",
-                nl: "Vastleggen",
-                ja: "記録",
-                ko: "기록",
-            }),
             saved: insert(
                 t({
                     en: "{{amount}} recorded with {{name}}",
@@ -1452,18 +982,6 @@ const dashboardDebts = {
                     ko: "밀린 금액 포함 {{amount}}",
                 })
             ),
-            youOweNow: t({
-                en: "You owe now",
-                de: "Du schuldest jetzt",
-                es: "Debes ahora",
-                fr: "Vous devez maintenant",
-                pt: "Você deve agora",
-                "pt-PT": "Deve agora",
-                it: "Ora devi",
-                nl: "Je moet nu nog",
-                ja: "現在の借り分",
-                ko: "현재 갚을 돈",
-            }),
         },
         plan: {
             by: insert(
@@ -1492,19 +1010,6 @@ const dashboardDebts = {
                     ko: "{{date}}까지",
                 })
             ),
-            byDays: insert(
-                t({
-                    en: "By {{date}} · {{count}} days",
-                    de: "Bis {{date}} · {{count}} Tage",
-                    es: "Antes del {{date}} · {{count}} días",
-                    fr: "D'ici le {{date}} · {{count}} jours",
-                    pt: "Até {{date}} · {{count}} dias",
-                    it: "Entro il {{date}} · {{count}} giorni",
-                    nl: "Voor {{date}} · {{count}} dagen",
-                    ja: "{{date}}まで · {{count}}日",
-                    ko: "{{date}}까지 · {{count}}일",
-                })
-            ),
             dateRequired: t({
                 en: "Pick a day after today.",
                 de: "Wähle einen Tag nach heute.",
@@ -1515,71 +1020,6 @@ const dashboardDebts = {
                 nl: "Kies een dag na vandaag.",
                 ja: "今日より後の日付を選んでください。",
                 ko: "오늘 이후 날짜를 선택해 주세요.",
-            }),
-            early: insert(
-                t({
-                    en: "Paid back {{date}}, {{count}} days early",
-                    de: "{{date}} zurückgezahlt, {{count}} Tage zu früh",
-                    es: "Pagado el {{date}}, {{count}} días antes",
-                    fr: "Remboursé le {{date}}, {{count}} jours en avance",
-                    pt: "Pago em {{date}}, {{count}} dias antes",
-                    it: "Restituito il {{date}}, {{count}} giorni prima",
-                    nl: "Terugbetaald op {{date}}, {{count}} dagen eerder",
-                    ja: "{{date}}に返済、{{count}}日早く完了",
-                    ko: "{{date}}에 상환, {{count}}일 일찍 완료",
-                })
-            ),
-            months: plural({
-                one: insert(
-                    t({
-                        en: "{{count}} month",
-                        de: "{{count}} Monat",
-                        es: "{{count}} mes",
-                        fr: "{{count}} mois",
-                        pt: "{{count}} mês",
-                        it: "{{count}} mese",
-                        nl: "{{count}} maand",
-                        ja: "{{count}}か月",
-                        ko: "{{count}}개월",
-                    })
-                ),
-                other: insert(
-                    t({
-                        en: "{{count}} months",
-                        de: "{{count}} Monate",
-                        es: "{{count}} meses",
-                        fr: "{{count}} mois",
-                        pt: "{{count}} meses",
-                        it: "{{count}} mesi",
-                        nl: "{{count}} maanden",
-                        ja: "{{count}}か月",
-                        ko: "{{count}}개월",
-                    })
-                ),
-            }),
-            monthUntil: insert(
-                t({
-                    en: "A month until {{date}}",
-                    de: "Pro Monat bis {{date}}",
-                    es: "Al mes hasta el {{date}}",
-                    fr: "Par mois jusqu'au {{date}}",
-                    pt: "Por mês até {{date}}",
-                    it: "Un mese, fino al {{date}}",
-                    nl: "Een maand, tot {{date}}",
-                    ja: "{{date}}まで1か月",
-                    ko: "{{date}}까지 1개월",
-                })
-            ),
-            none: t({
-                en: "No plan",
-                de: "Kein Plan",
-                es: "Sin plan",
-                fr: "Pas de plan",
-                pt: "Sem plano",
-                it: "Nessun piano",
-                nl: "Geen plan",
-                ja: "プランなし",
-                ko: "계획 없음",
             }),
             noRate: t({
                 en: "No exchange rate prices this balance yet.",
@@ -1593,19 +1033,6 @@ const dashboardDebts = {
                 ja: "この残高を換算する為替レートがまだありません。",
                 ko: "이 잔액을 환산할 환율이 아직 없어요.",
             }),
-            illPay: insert(
-                t({
-                    en: "I'll pay {{date}}",
-                    de: "Ich zahle am {{date}}",
-                    es: "Voy a pagar el {{date}}",
-                    fr: "Je paierai le {{date}}",
-                    pt: "Vou pagar em {{date}}",
-                    it: "Pagherò il {{date}}",
-                    nl: "Ik betaal op {{date}}",
-                    ja: "{{date}}に返済",
-                    ko: "{{date}}에 갚기",
-                })
-            ),
             paidBack: insert(
                 t({
                     en: "Paid back {{date}}",
@@ -1617,32 +1044,6 @@ const dashboardDebts = {
                     nl: "Terugbetaald op {{date}}",
                     ja: "{{date}}に返済済み",
                     ko: "{{date}}에 상환함",
-                })
-            ),
-            paidOff: insert(
-                t({
-                    en: "Paid off {{date}}",
-                    de: "Abbezahlt am {{date}}",
-                    es: "Liquidado el {{date}}",
-                    fr: "Soldé le {{date}}",
-                    pt: "Quitado em {{date}}",
-                    it: "Saldato il {{date}}",
-                    nl: "Afbetaald op {{date}}",
-                    ja: "{{date}}に完済",
-                    ko: "{{date}}에 상환 완료",
-                })
-            ),
-            payOff: insert(
-                t({
-                    en: "Pay off by {{date}}",
-                    de: "Abbezahlen bis {{date}}",
-                    es: "Liquidar antes del {{date}}",
-                    fr: "Solder d'ici le {{date}}",
-                    pt: "Quitar até {{date}}",
-                    it: "Salda entro il {{date}}",
-                    nl: "Aflossen voor {{date}}",
-                    ja: "{{date}}までに完済",
-                    ko: "{{date}}까지 상환",
                 })
             ),
             payOffBy: t({
@@ -1737,17 +1138,6 @@ const dashboardDebts = {
                 nl: "Plan wijzigen",
                 ja: "プランを変更",
                 ko: "계획 변경",
-            }),
-            year: t({
-                en: "1 year",
-                de: "1 Jahr",
-                es: "1 año",
-                fr: "1 an",
-                pt: "1 ano",
-                it: "1 anno",
-                nl: "1 jaar",
-                ja: "1年",
-                ko: "1년",
             }),
         },
         rename: {
@@ -1869,17 +1259,6 @@ const dashboardDebts = {
             ),
         },
         tabs: {
-            all: t({
-                en: "All",
-                de: "Alle",
-                es: "Todas",
-                fr: "Toutes",
-                pt: "Todas",
-                it: "Tutti",
-                nl: "Alle",
-                ja: "すべて",
-                ko: "전체",
-            }),
             owesYou: t({
                 en: "Owes you",
                 de: "Schuldet dir",
@@ -1917,32 +1296,6 @@ const dashboardDebts = {
             }),
         },
         v2: {
-            borrowedOn: insert(
-                t({
-                    en: "Borrowed {{date}}, {{account}}",
-                    de: "Geliehen am {{date}}, {{account}}",
-                    es: "Prestado el {{date}}, {{account}}",
-                    fr: "Emprunté le {{date}}, {{account}}",
-                    pt: "Pegado em {{date}}, {{account}}",
-                    it: "Preso il {{date}}, {{account}}",
-                    nl: "Geleend op {{date}}, {{account}}",
-                    ja: "{{date}}に借入、{{account}}",
-                    ko: "{{date}}에 빌림, {{account}}",
-                })
-            ),
-            lentOn: insert(
-                t({
-                    en: "Lent {{date}}, {{account}}",
-                    de: "Verliehen am {{date}}, {{account}}",
-                    es: "Prestado el {{date}}, {{account}}",
-                    fr: "Prêté le {{date}}, {{account}}",
-                    pt: "Emprestado em {{date}}, {{account}}",
-                    it: "Prestato il {{date}}, {{account}}",
-                    nl: "Uitgeleend op {{date}}, {{account}}",
-                    ja: "{{date}}に貸出、{{account}}",
-                    ko: "{{date}}에 빌려줌, {{account}}",
-                })
-            ),
             byDueDate: t({
                 en: "By due date",
                 de: "Nach Fälligkeit",
@@ -1965,17 +1318,6 @@ const dashboardDebts = {
                 ja: "相手順",
                 ko: "상대순",
             }),
-            card: t({
-                en: "Card",
-                de: "Karte",
-                es: "Tarjeta",
-                fr: "Carte",
-                pt: "Cartão",
-                it: "Carta",
-                nl: "Kaart",
-                ja: "カード",
-                ko: "카드",
-            }),
             catchUp: t({
                 en: "Catch up",
                 de: "Aufholen",
@@ -1988,17 +1330,6 @@ const dashboardDebts = {
                 ko: "따라잡기",
             }),
             columns: {
-                due: t({
-                    en: "Due",
-                    de: "Fällig",
-                    es: "Vence",
-                    fr: "Échéance",
-                    pt: "Vence",
-                    it: "Scadenza",
-                    nl: "Vervalt",
-                    ja: "期日",
-                    ko: "납부일",
-                }),
                 left: t({
                     en: "Left",
                     de: "Übrig",
@@ -2009,28 +1340,6 @@ const dashboardDebts = {
                     nl: "Over",
                     ja: "残り",
                     ko: "남음",
-                }),
-                next: t({
-                    en: "Next",
-                    de: "Nächste",
-                    es: "Próximo",
-                    fr: "Prochain",
-                    pt: "Próximo",
-                    it: "Prossima",
-                    nl: "Volgende",
-                    ja: "次回",
-                    ko: "다음",
-                }),
-                schedule: t({
-                    en: "Schedule",
-                    de: "Plan",
-                    es: "Plan",
-                    fr: "Plan",
-                    pt: "Plano",
-                    it: "Piano",
-                    nl: "Schema",
-                    ja: "予定",
-                    ko: "일정",
                 }),
             },
             gotPaidBackAmount: insert(
@@ -2046,17 +1355,6 @@ const dashboardDebts = {
                     ko: "{{amount}} 돌려받음",
                 })
             ),
-            lastOne: t({
-                en: "Last one",
-                de: "Letzte",
-                es: "Última",
-                fr: "Dernière",
-                pt: "Última",
-                it: "Ultima",
-                nl: "Laatste",
-                ja: "最後",
-                ko: "마지막",
-            }),
             late: t({
                 en: "Late",
                 de: "Überfällig",
@@ -2079,71 +1377,6 @@ const dashboardDebts = {
                     nl: "Later in {{month}}",
                     ja: "{{month}}の後半",
                     ko: "{{month}} 이후",
-                })
-            ),
-            leftCount: insert(
-                t({
-                    en: "{{count}} left",
-                    de: "{{count}} übrig",
-                    es: "Quedan {{count}}",
-                    fr: "{{count}} restants",
-                    pt: "Faltam {{count}}",
-                    it: "{{count}} rimaste",
-                    nl: "{{count}} over",
-                    ja: "残り{{count}}回",
-                    ko: "{{count}}회 남음",
-                })
-            ),
-            leftOf: insert(
-                t({
-                    en: "left of {{total}}, {{amount}} a month until {{date}}",
-                    de: "von {{total}} übrig, {{amount}} im Monat bis {{date}}",
-                    es: "quedan de {{total}}, {{amount}} al mes hasta el {{date}}",
-                    fr: "restants sur {{total}}, {{amount}} par mois jusqu'au {{date}}",
-                    pt: "restam de {{total}}, {{amount}} por mês até {{date}}",
-                    it: "restano di {{total}}, {{amount}} al mese fino al {{date}}",
-                    nl: "over van {{total}}, {{amount}} per maand tot {{date}}",
-                    ja: "{{total}}のうち残り、{{date}}まで月{{amount}}",
-                    ko: "{{total}} 중 남음, {{date}}까지 월 {{amount}}",
-                })
-            ),
-            leftUntil: insert(
-                t({
-                    en: "left, {{amount}} a month until {{date}}",
-                    de: "übrig, {{amount}} im Monat bis {{date}}",
-                    es: "queda, {{amount}} al mes hasta el {{date}}",
-                    fr: "restant, {{amount}} par mois jusqu'au {{date}}",
-                    pt: "resta, {{amount}} por mês até {{date}}",
-                    it: "resta, {{amount}} al mese fino al {{date}}",
-                    nl: "over, {{amount}} per maand tot {{date}}",
-                    ja: "残り、{{date}}まで月{{amount}}",
-                    ko: "남음, {{date}}까지 월 {{amount}}",
-                })
-            ),
-            nextOn: insert(
-                t({
-                    en: "Next payment {{amount}} on {{date}}",
-                    de: "Nächste Zahlung {{amount}} am {{date}}",
-                    es: "Próximo pago {{amount}} el {{date}}",
-                    fr: "Prochain paiement {{amount}} le {{date}}",
-                    pt: "Próximo pagamento {{amount}} em {{date}}",
-                    it: "Prossimo pagamento {{amount}} il {{date}}",
-                    nl: "Volgende betaling {{amount}} op {{date}}",
-                    ja: "次の支払い {{amount}}、{{date}}",
-                    ko: "다음 결제 {{amount}}, {{date}}",
-                })
-            ),
-            nextPayment: insert(
-                t({
-                    en: "Next payment {{day}}, {{name}}",
-                    de: "Nächste Zahlung {{day}}, {{name}}",
-                    es: "Próximo pago {{day}}, {{name}}",
-                    fr: "Prochain paiement {{day}}, {{name}}",
-                    pt: "Próximo pagamento {{day}}, {{name}}",
-                    it: "Prossimo pagamento {{day}}, {{name}}",
-                    nl: "Volgende betaling {{day}}, {{name}}",
-                    ja: "次の支払い {{day}}、{{name}}",
-                    ko: "다음 결제 {{day}}, {{name}}",
                 })
             ),
             noDate: t({
@@ -2201,46 +1434,6 @@ const dashboardDebts = {
                 ja: "未払い",
                 ko: "미결제",
             }),
-            overdue: t({
-                en: "Overdue",
-                de: "Überfällig",
-                es: "Vencido",
-                "es-ES": "Vencido",
-                fr: "En retard",
-                pt: "Vencido",
-                it: "In ritardo",
-                nl: "Achterstallig",
-                ja: "延滞中",
-                ko: "연체",
-            }),
-            paidBackTimes: plural({
-                one: insert(
-                    t({
-                        en: "Paid back once since {{date}}",
-                        de: "Seit {{date}} einmal zurückgezahlt",
-                        es: "Pagado una vez desde el {{date}}",
-                        fr: "Remboursé une fois depuis le {{date}}",
-                        pt: "Pago uma vez desde {{date}}",
-                        it: "Restituito una volta dal {{date}}",
-                        nl: "Sinds {{date}} één keer terugbetaald",
-                        ja: "{{date}}から1回返済",
-                        ko: "{{date}}부터 1회 상환",
-                    })
-                ),
-                other: insert(
-                    t({
-                        en: "Paid back {{count}} times since {{date}}",
-                        de: "{{count}} Mal zurückgezahlt seit {{date}}",
-                        es: "Pagado {{count}} veces desde el {{date}}",
-                        fr: "Remboursé {{count}} fois depuis le {{date}}",
-                        pt: "Pago {{count}} vezes desde {{date}}",
-                        it: "Restituito {{count}} volte dal {{date}}",
-                        nl: "{{count}} keer terugbetaald sinds {{date}}",
-                        ja: "{{date}}から{{count}}回返済",
-                        ko: "{{date}}부터 {{count}}회 상환",
-                    })
-                ),
-            }),
             paidMoney: insert(
                 t({
                     en: "{{paid}} of {{start}} paid",
@@ -2252,32 +1445,6 @@ const dashboardDebts = {
                     nl: "{{paid}} van {{start}} betaald",
                     ja: "{{start}}のうち{{paid}}支払い済み",
                     ko: "{{start}} 중 {{paid}} 상환",
-                })
-            ),
-            payBackAmount: insert(
-                t({
-                    en: "Pay back {{amount}}",
-                    de: "{{amount}} zurückzahlen",
-                    es: "Pagar {{amount}}",
-                    fr: "Rembourser {{amount}}",
-                    pt: "Pagar {{amount}}",
-                    it: "Restituisci {{amount}}",
-                    nl: "{{amount}} terugbetalen",
-                    ja: "{{amount}}を返済",
-                    ko: "{{amount}} 갚기",
-                })
-            ),
-            paymentsLate: insert(
-                t({
-                    en: "{{count}} payments, {{amount}} late",
-                    de: "{{count}} Zahlungen, {{amount}} überfällig",
-                    es: "{{count}} pagos, {{amount}} atrasado",
-                    fr: "{{count}} paiements, {{amount}} en retard",
-                    pt: "{{count}} pagamentos, {{amount}} atrasado",
-                    it: "{{count}} pagamenti, {{amount}} in ritardo",
-                    nl: "{{count}} betalingen, {{amount}} achterstallig",
-                    ja: "支払い{{count}}件、延滞{{amount}}",
-                    ko: "결제 {{count}}건, 연체 {{amount}}",
                 })
             ),
             payments: insert(
@@ -2317,19 +1484,6 @@ const dashboardDebts = {
                     ko: "{{total}}개 중 {{at}}번째",
                 })
             ),
-            since: insert(
-                t({
-                    en: "since {{date}}",
-                    de: "seit {{date}}",
-                    es: "desde el {{date}}",
-                    fr: "depuis le {{date}}",
-                    pt: "desde {{date}}",
-                    it: "dal {{date}}",
-                    nl: "sinds {{date}}",
-                    ja: "{{date}}から",
-                    ko: "{{date}}부터",
-                })
-            ),
             thisWeek: t({
                 en: "This week",
                 de: "Diese Woche",
@@ -2340,28 +1494,6 @@ const dashboardDebts = {
                 nl: "Deze week",
                 ja: "今週",
                 ko: "이번 주",
-            }),
-            youGet: t({
-                en: "You get, 30 days",
-                de: "Du bekommst, 30 Tage",
-                es: "Recibes, 30 días",
-                fr: "Vous recevez, 30 jours",
-                pt: "Você recebe, 30 dias",
-                it: "Ricevi, 30 giorni",
-                nl: "Jij ontvangt, 30 dagen",
-                ja: "30日間に入る",
-                ko: "30일 수입",
-            }),
-            youPay: t({
-                en: "You pay, 30 days",
-                de: "Du zahlst, 30 Tage",
-                es: "Pagas, 30 días",
-                fr: "Vous payez, 30 jours",
-                pt: "Você paga, 30 dias",
-                it: "Paghi, 30 giorni",
-                nl: "Jij betaalt, 30 dagen",
-                ja: "30日間に支払う",
-                ko: "30일 지출",
             }),
         },
         book: {
@@ -2512,20 +1644,6 @@ const dashboardDebts = {
                 ja: "レートを見る",
                 ko: "환율 보기",
             }),
-            weekRange: insert(
-                t({
-                    en: "{{from}} - {{to}}",
-                    de: "{{from}} - {{to}}",
-                    es: "{{from}} - {{to}}",
-                    fr: "{{from}} - {{to}}",
-                    pt: "{{from}} - {{to}}",
-                    "pt-PT": "{{from}} - {{to}}",
-                    it: "{{from}} - {{to}}",
-                    nl: "{{from}} - {{to}}",
-                    ja: "{{from}} - {{to}}",
-                    ko: "{{from}} - {{to}}",
-                })
-            ),
         },
         page: {
             clear: insert(

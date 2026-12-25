@@ -842,17 +842,6 @@ const dashboardCategories = {
                 "지출 카테고리 {{max}}개 중 {{used}}개를 사용 중이에요. 여기서 새로 만드는 카테고리는 수입이에요."
             ),
         }),
-        census: t({
-            en: insert("Categories {{categories}} · Subcategories {{subcategories}}"),
-            de: insert("Kategorien {{categories}} · Unterkategorien {{subcategories}}"),
-            es: insert("Categorías {{categories}} · Subcategorías {{subcategories}}"),
-            fr: insert("Catégories {{categories}} · Sous-catégories {{subcategories}}"),
-            pt: insert("Categorias {{categories}} · Subcategorias {{subcategories}}"),
-            it: insert("Categorie {{categories}} · Sottocategorie {{subcategories}}"),
-            nl: insert("Categorieën {{categories}} · Subcategorieën {{subcategories}}"),
-            ja: insert("カテゴリ {{categories}} · サブカテゴリ {{subcategories}}"),
-            ko: insert("카테고리 {{categories}} · 하위 카테고리 {{subcategories}}"),
-        }),
         categoryCount: plural({
             one: insert(
                 t({

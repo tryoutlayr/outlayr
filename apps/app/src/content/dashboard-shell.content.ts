@@ -54,34 +54,6 @@ export default {
             ),
         },
         confirm: {
-            balanceDown: insert(
-                t({
-                    en: "{{account}} goes back down by the same amount.",
-                    de: "{{account}} sinkt wieder um denselben Betrag.",
-                    es: "{{account}} vuelve a bajar en el mismo monto.",
-                    "es-ES": "{{account}} vuelve a bajar en el mismo importe.",
-                    fr: "{{account}} redescend du même montant.",
-                    pt: "{{account}} volta a cair no mesmo valor.",
-                    it: "{{account}} scende di nuovo dello stesso importo.",
-                    nl: "{{account}} gaat weer met hetzelfde bedrag omlaag.",
-                    ja: "{{account}}は同じ金額だけ元に戻って減ります。",
-                    ko: "{{account}}이(가) 같은 금액만큼 다시 줄어요.",
-                })
-            ),
-            balanceUp: insert(
-                t({
-                    en: "{{account}} goes back up by the same amount.",
-                    de: "{{account}} steigt wieder um denselben Betrag.",
-                    es: "{{account}} vuelve a subir en el mismo monto.",
-                    "es-ES": "{{account}} vuelve a subir en el mismo importe.",
-                    fr: "{{account}} remonte du même montant.",
-                    pt: "{{account}} volta a subir no mesmo valor.",
-                    it: "{{account}} risale dello stesso importo.",
-                    nl: "{{account}} gaat weer met hetzelfde bedrag omhoog.",
-                    ja: "{{account}}は同じ金額だけ元に戻って増えます。",
-                    ko: "{{account}}이(가) 같은 금액만큼 다시 늘어요.",
-                })
-            ),
             cancel: t({
                 en: "Cancel",
                 de: "Abbrechen",
@@ -105,19 +77,6 @@ export default {
                 ja: "削除",
                 ko: "삭제",
             }),
-            summary: insert(
-                t({
-                    en: "{{name}}, {{amount}} on {{date}}.",
-                    de: "{{name}}, {{amount}} am {{date}}.",
-                    es: "{{name}}, {{amount}} el {{date}}.",
-                    fr: "{{name}}, {{amount}} le {{date}}.",
-                    pt: "{{name}}, {{amount}} em {{date}}.",
-                    it: "{{name}}, {{amount}} il {{date}}.",
-                    nl: "{{name}}, {{amount}} op {{date}}.",
-                    ja: "{{name}}、{{amount}}、{{date}}。",
-                    ko: "{{name}}, {{amount}}, {{date}}.",
-                })
-            ),
             title: t({
                 en: "Delete this entry?",
                 de: "Diesen Eintrag löschen?",
@@ -129,18 +88,6 @@ export default {
                 nl: "Deze transactie verwijderen?",
                 ja: "この記録を削除しますか？",
                 ko: "이 기록을 삭제할까요?",
-            }),
-            transfer: t({
-                en: "Both accounts go back by the same amount.",
-                de: "Beide Konten gehen um denselben Betrag zurück.",
-                es: "Ambas cuentas vuelven atrás en el mismo monto.",
-                "es-ES": "Ambas cuentas vuelven atrás en el mismo importe.",
-                fr: "Les deux comptes reviennent du même montant.",
-                pt: "As duas contas voltam no mesmo valor.",
-                it: "Entrambi i conti tornano indietro dello stesso importo.",
-                nl: "Beide rekeningen gaan met hetzelfde bedrag terug.",
-                ja: "両方の口座が同じ金額だけ元に戻ります。",
-                ko: "두 계좌 모두 같은 금액만큼 되돌아가요.",
             }),
         },
         crash: {
@@ -258,35 +205,6 @@ export default {
             }),
         },
         loadError: {
-            bank: insert(
-                t({
-                    en: "Couldn't reach {{bank}}. Last synced {{when}}",
-                    de: "{{bank}} nicht erreichbar. Zuletzt synchronisiert: {{when}}",
-                    es: "No se pudo conectar con {{bank}}. Última sincronización: {{when}}",
-                    fr: "Impossible d'atteindre {{bank}}. Dernière synchro : {{when}}",
-                    pt: "Não foi possível alcançar {{bank}}. Última sincronização: {{when}}",
-                    "pt-PT": "Não foi possível contactar {{bank}}. Última sincronização: {{when}}",
-                    it: "Impossibile raggiungere {{bank}}. Ultima sincronizzazione: {{when}}",
-                    nl: "Kon {{bank}} niet bereiken. Laatst gesynchroniseerd: {{when}}",
-                    ja: "{{bank}}に接続できませんでした。最終同期: {{when}}",
-                    ko: "{{bank}}에 연결하지 못했어요. 마지막 동기화: {{when}}",
-                })
-            ),
-            bankNoTime: insert(
-                t({
-                    en: "Couldn't reach {{bank}}.",
-                    de: "{{bank}} nicht erreichbar.",
-                    es: "No se pudo conectar con {{bank}}.",
-                    "es-ES": "No se pudo contactar con {{bank}}.",
-                    fr: "Impossible d'atteindre {{bank}}.",
-                    pt: "Não foi possível alcançar {{bank}}.",
-                    "pt-PT": "Não foi possível contactar {{bank}}.",
-                    it: "Impossibile raggiungere {{bank}}.",
-                    nl: "Kon {{bank}} niet bereiken.",
-                    ja: "{{bank}}に接続できませんでした。",
-                    ko: "{{bank}}에 연결하지 못했어요.",
-                })
-            ),
             copy: t({
                 en: "Copy for support",
                 de: "Für den Support kopieren",
@@ -620,17 +538,6 @@ export default {
                 ja: "確認するものはありません",
                 ko: "모두 확인했어요",
             }),
-            back: t({
-                en: "Back",
-                de: "Zurück",
-                es: "Volver",
-                fr: "Retour",
-                pt: "Voltar",
-                it: "Indietro",
-                nl: "Terug",
-                ja: "戻る",
-                ko: "뒤로",
-            }),
             dueToday: insert(
                 t({
                     en: "{{name}} due today",
@@ -654,30 +561,6 @@ export default {
                 nl: "Eerder",
                 ja: "以前",
                 ko: "이전",
-            }),
-            emptyBody: t({
-                en: "Repeating entries and installments show up here on the day they're due.",
-                de: "Wiederkehrende Einträge und Raten erscheinen hier an dem Tag, an dem sie fällig sind.",
-                es: "Los movimientos que se repiten y las cuotas aparecen aquí el día en que vencen.",
-                "es-ES": "Los movimientos que se repiten y los plazos aparecen aquí el día en que vencen.",
-                fr: "Les opérations récurrentes et les échéances apparaissent ici le jour où elles tombent.",
-                pt: "Lançamentos recorrentes e parcelas aparecem aqui no dia em que vencem.",
-                "pt-PT": "Registos recorrentes e prestações aparecem aqui no dia em que vencem.",
-                it: "I movimenti ripetuti e le rate compaiono qui nel giorno della scadenza.",
-                nl: "Terugkerende transacties en termijnen verschijnen hier op de dag dat ze vervallen.",
-                ja: "繰り返しの記録と分割払いは、期日の日にここに表示されます。",
-                ko: "반복 기록과 할부는 납부일에 여기에 표시돼요.",
-            }),
-            emptyTitle: t({
-                en: "Nothing due",
-                de: "Nichts fällig",
-                es: "Nada pendiente",
-                fr: "Rien à payer",
-                pt: "Nada pendente",
-                it: "Niente in scadenza",
-                nl: "Niets dat vervalt",
-                ja: "期日のものはありません",
-                ko: "납부할 항목이 없어요",
             }),
             installmentDueToday: insert(
                 t({
@@ -749,28 +632,6 @@ export default {
                     ko: "{{count}}개 중 {{paid}}개",
                 })
             ),
-            purchase: t({
-                en: "Purchase",
-                de: "Kauf",
-                es: "Compra",
-                fr: "Achat",
-                pt: "Compra",
-                it: "Acquisto",
-                nl: "Aankoop",
-                ja: "購入",
-                ko: "구매",
-            }),
-            seeComing: t({
-                en: "See what's coming",
-                de: "Anstehendes ansehen",
-                es: "Ver lo que viene",
-                fr: "Voir ce qui arrive",
-                pt: "Ver o que vem",
-                it: "Guarda cosa sta arrivando",
-                nl: "Bekijk wat eraan komt",
-                ja: "今後の予定を見る",
-                ko: "다가오는 일정 보기",
-            }),
             seenFailed: t({
                 en: "Couldn't mark these as read.",
                 de: "Konnte nicht als gelesen markiert werden.",
@@ -1220,17 +1081,6 @@ export default {
                 ja: "ログイン",
                 ko: "로그인",
             }),
-            title: t({
-                en: "Session expired",
-                de: "Sitzung abgelaufen",
-                es: "La sesión expiró",
-                fr: "Session expirée",
-                pt: "Sessão expirada",
-                it: "Sessione scaduta",
-                nl: "Sessie verlopen",
-                ja: "セッションの有効期限切れ",
-                ko: "세션 만료",
-            }),
         },
         skip: t({
             en: "Skip to content",
@@ -1317,17 +1167,6 @@ export default {
                 nl: "Een overboeking verplaatst geld tussen je eigen rekeningen. Maak er een aan om te beginnen.",
                 ja: "振替は、自分の口座間でお金を動かします。作成して始めましょう。",
                 ko: "이체는 내 계좌 사이에서 돈을 옮겨요. 하나 만들어서 시작하세요.",
-            }),
-            noAccounts: t({
-                en: "No accounts",
-                de: "Keine Konten",
-                es: "Sin cuentas",
-                fr: "Aucun compte",
-                pt: "Nenhuma conta",
-                it: "Nessun conto",
-                nl: "Geen rekeningen",
-                ja: "口座なし",
-                ko: "계좌 없음",
             }),
         },
     },

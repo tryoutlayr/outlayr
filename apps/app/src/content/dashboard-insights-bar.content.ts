@@ -4,17 +4,6 @@ import type { Dictionary } from "intlayer";
 const dashboardInsightsBar = {
     content: {
         kinds: {
-            label: t({
-                en: "Period length",
-                de: "Zeitraumlänge",
-                es: "Duración del periodo",
-                fr: "Durée de la période",
-                pt: "Duração do período",
-                it: "Durata del periodo",
-                nl: "Lengte van de periode",
-                ja: "期間の長さ",
-                ko: "기간 길이",
-            }),
             month: t({
                 en: "Month",
                 de: "Monat",

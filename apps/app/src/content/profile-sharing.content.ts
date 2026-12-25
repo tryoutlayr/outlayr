@@ -68,17 +68,6 @@ const profileSharing = {
                     })
                 ),
             }),
-            name: t({
-                en: "Name",
-                de: "Name",
-                es: "Nombre",
-                fr: "Nom",
-                pt: "Nome",
-                it: "Nome",
-                nl: "Naam",
-                ja: "名前",
-                ko: "이름",
-            }),
             owner: t({
                 en: "Owner",
                 de: "Inhaber",
@@ -89,17 +78,6 @@ const profileSharing = {
                 nl: "Eigenaar",
                 ja: "オーナー",
                 ko: "소유자",
-            }),
-            title: t({
-                en: "Details",
-                de: "Details",
-                es: "Detalles",
-                fr: "Détails",
-                pt: "Detalhes",
-                it: "Dettagli",
-                nl: "Details",
-                ja: "詳細",
-                ko: "상세 정보",
             }),
             you: t({
                 en: "You",
@@ -545,17 +523,6 @@ const profileSharing = {
                 ja: "誰が記録したかがわかります",
                 ko: "누가 기록했는지 볼 수 있어요",
             }),
-            title: t({
-                en: "Join a shared profile",
-                de: "Einem geteilten Profil beitreten",
-                es: "Únete a un perfil compartido",
-                fr: "Rejoindre un profil partagé",
-                pt: "Entre em um perfil compartilhado",
-                it: "Unisciti a un profilo condiviso",
-                nl: "Neem deel aan een gedeeld profiel",
-                ja: "共有プロフィールに参加",
-                ko: "공유 프로필 참여하기",
-            }),
         },
         leave: {
             action: t({
@@ -749,19 +716,6 @@ const profileSharing = {
                 })
             ),
 
-            shared: insert(
-                t({
-                    en: "Shared it {{date}}",
-                    de: "Geteilt am {{date}}",
-                    es: "Lo compartió el {{date}}",
-                    fr: "Partagé le {{date}}",
-                    pt: "Compartilhou em {{date}}",
-                    it: "Condiviso il {{date}}",
-                    nl: "Gedeeld op {{date}}",
-                    ja: "{{date}}に共有",
-                    ko: "{{date}}에 공유",
-                })
-            ),
             title: t({
                 en: "Members",
                 de: "Mitglieder",
