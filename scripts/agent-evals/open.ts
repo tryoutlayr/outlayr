@@ -74,7 +74,10 @@ const DATE_FORMAT_MUTANTS: [name: string, from: string, to: string][] = [
 
 const REPORTS = "apps/app/src/components/dashboard/insights/reports/screen.tsx";
 
-/** Evaluates the `key` of each dialog on the reports screen while a saved report is open in one of them. */
+/**
+ * Evaluates the `key` of each dialog on the reports screen while a saved report is open in one of them.
+ * A key built from a local variable can't be read here: that run is listed as broken, not as a miss.
+ */
 const dialogKeys = (dir: string): string[] => {
     const source = readIn(dir, REPORTS).split("export function ReportsScreen")[1] ?? "";
     const keys = [...source.matchAll(/<\w+(?:Dialog|Modal)\s([^<]*?)\/>/gu)].flatMap(([, props = ""]) => {
@@ -505,7 +508,7 @@ const found: { merchant: string; text: string }[] = JSON.parse(${JSON.stringify(
 it("runs", () => {
     const cut = found.slice(0, 8).filter(({ merchant, text }) => {
         const read = before(text)?.merchant ?? "";
-        return read !== "" && read !== merchant && text.includes(merchant) && merchant.includes(read);
+        return read !== "" && read !== merchant && text.indexOf(merchant) > 0 && merchant.includes(read);
     });
     const fixed = cut.filter(({ merchant, text }) => after(text)?.merchant === merchant);
     console.log("FOUND " + [found.length, cut.length, fixed.length].join(" "));

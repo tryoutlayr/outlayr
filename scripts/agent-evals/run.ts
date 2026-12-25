@@ -1,7 +1,7 @@
 // Replays failures from real agent sessions through Claude Code and scores them.
 // Usage: vpx scripts/agent-evals/run.ts [--suite failures|effort|open] [--case <ids>] [--effort <levels>] [--dry]
 // Runbook with every option: docs/operations/agent-evals.md.
-import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -53,8 +53,9 @@ const efforts = values.dry
     : (values.effort ?? (values.suite === "failures" ? "high" : "low,medium,high")).split(",");
 
 const RESULTS = join(homedir(), ".cache/agent-evals/results");
-const out = join(RESULTS, new Date().toISOString().replaceAll(/[:.]/gu, "-"));
-mkdirSync(out, { recursive: true });
+mkdirSync(RESULTS, { recursive: true });
+// Two runs can start in the same millisecond, and would overwrite each other's patches.
+const out = mkdtempSync(join(RESULTS, `${new Date().toISOString().replaceAll(/[:.]/gu, "-")}-`));
 
 type Usage = Pick<Run, "apiSeconds" | "costUsd" | "outputTokens" | "turns">;
 interface Job {
@@ -95,6 +96,12 @@ if (queue.length === 0) {
     process.exit(1);
 }
 const levels = new Set(queue.map(({ effort }) => effort));
+const labels = new Set(
+    queue.map(({ past }) => {
+        const from = past?.arm ?? arm;
+        return `${from === "." ? "this checkout" : from.slice(0, 9)}, ${past?.model ?? values.model}`;
+    })
+);
 const scores: (Usage & { effort: string; id: string; score: number })[] = [];
 
 const broken: string[] = [];
@@ -170,8 +177,7 @@ const work = async () => {
 await Promise.all(Array.from({ length: Number(values.jobs) }, work));
 
 const mean = (numbers: number[]) => numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
-const label = arm === "." ? "this checkout" : arm.slice(0, 9);
-console.log(`\n${values.suite} on ${label}, ${values.model}`);
+console.log(`\n${values.suite} on ${[...labels].join(" and ")}`);
 for (const effort of levels) {
     const rows = scores.filter((row) => row.effort === effort);
     for (const { id } of cases) {
