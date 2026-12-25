@@ -9,10 +9,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { mcp } from "./mcp";
-import { authenticatedAs, logoResponse, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
+import {
+    authenticatedAs,
+    categoryPush,
+    logoResponse,
+    modules,
+    revokePro,
+    seedAuthUser,
+    seedProUser,
+} from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 beforeEach(() => {
     vi.stubEnv("CONVEX_SITE_URL", "https://example.convex.site");
@@ -56,24 +62,7 @@ async function connect(t: Client, userId: string, scopes?: string[]) {
 async function seedCategory(t: Client, owner: SeededIdentity, localId: string, name: string, income = false) {
     await authenticatedAs(t, owner).mutation(api.sync.push, {
         deviceId: "phone",
-        rows: [
-            {
-                deletedAt: null,
-                fields: {
-                    color: null,
-                    dateCreated: null,
-                    emoji: null,
-                    icon: null,
-                    income,
-                    name,
-                    parentId: null,
-                    sortOrder: 0,
-                },
-                localId,
-                table: "categories",
-                updatedAt: 1,
-            },
-        ],
+        rows: [categoryPush(localId, name, income)],
     });
 }
 

@@ -10,9 +10,7 @@ import schema from "../convex/schema";
 import { authLimiter } from "./lib/authLimits";
 import { runEdge } from "./lib/runEdge";
 import { isPro } from "./revenuecat";
-import { grantPro, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { grantPro, modules, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
     vi.useRealTimers();

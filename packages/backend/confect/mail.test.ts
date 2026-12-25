@@ -8,9 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { authComponent } from "./lib/betterAuth";
-import { seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { modules, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
     vi.restoreAllMocks();

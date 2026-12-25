@@ -14,7 +14,7 @@ import schema from "../convex/schema";
 import { DELETION_JOBS_PER_USER } from "./accountDeletion";
 import { SYNCED_TABLES } from "./lib/syncTables";
 import { PUSH_BATCH_LIMIT } from "./sync";
-import { authenticatedAs, grantPro, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
+import { authenticatedAs, grantPro, modules, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
 
 function harness() {
@@ -23,8 +23,6 @@ function harness() {
     revenuecatTest.register(t);
     return t;
 }
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 type TestClient = TestConvex<typeof schema>;
 
@@ -522,7 +520,16 @@ describe("push table coverage", () => {
         expect(transaction?.fields.accountId).toBe("acct-1");
     });
 
-    it("keeps an account's check when a build that predates it renames the account", async () => {
+    it.each([
+        {
+            field: { checkedAt: 1_700_000_500_000 },
+            name: "keeps an account's check when a build that predates it renames the account",
+        },
+        {
+            field: { archivedAt: 1_700_000_500_000 },
+            name: "keeps an account archived when a build that predates it renames the account",
+        },
+    ])("$name", async ({ field }) => {
         const t = harness();
         const owner = await seedProUser(t);
         const account = (updatedAt: number, fields: Partial<Arm<"accounts">["fields"]>): Arm<"accounts"> => ({
@@ -533,29 +540,11 @@ describe("push table coverage", () => {
             updatedAt,
         });
 
-        await pushAs(t, owner, DEVICE_A, [account(1, { checkedAt: 1_700_000_500_000 })]);
+        await pushAs(t, owner, DEVICE_A, [account(1, field)]);
         await pushAs(t, owner, DEVICE_B, [account(2, { name: "Everyday" })]);
 
         const [row] = (await pullAs(t, owner, 0)).rows;
-        expect(row?.fields).toMatchObject({ checkedAt: 1_700_000_500_000, name: "Everyday" });
-    });
-
-    it("keeps an account archived when a build that predates it renames the account", async () => {
-        const t = harness();
-        const owner = await seedProUser(t);
-        const account = (updatedAt: number, fields: Partial<Arm<"accounts">["fields"]>): Arm<"accounts"> => ({
-            deletedAt: null,
-            fields: accountFields(fields),
-            localId: "acct-1",
-            table: "accounts",
-            updatedAt,
-        });
-
-        await pushAs(t, owner, DEVICE_A, [account(1, { archivedAt: 1_700_000_500_000 })]);
-        await pushAs(t, owner, DEVICE_B, [account(2, { name: "Everyday" })]);
-
-        const [row] = (await pullAs(t, owner, 0)).rows;
-        expect(row?.fields).toMatchObject({ archivedAt: 1_700_000_500_000, name: "Everyday" });
+        expect(row?.fields).toMatchObject({ ...field, name: "Everyday" });
     });
 
     it("round-trips resolved and pending custom transaction rate triples", async () => {

@@ -15,12 +15,10 @@ import { purgeUserBatch } from "./lib/account";
 import { runEdge } from "./lib/runEdge";
 import { sha256Hex } from "./lib/sha256Hex";
 import { endpointUrl, signatureHeader } from "./lib/webhooks";
-import { authenticatedAs, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
+import { authenticatedAs, modules, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
 import { parseInbound, receiveInbound } from "./webhooks";
 import { MAX_FAILURES } from "./webhooks.spec";
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 const TOKEN = "t".repeat(40);
 const SECRET = "s".repeat(40);

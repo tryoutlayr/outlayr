@@ -5,9 +5,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 const reminder = {
     auth: "auth",

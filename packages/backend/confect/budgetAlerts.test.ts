@@ -8,9 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { authenticatedAs, seedAuthUser, seedProUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedAuthUser, seedProUser } from "./test.helpers";
 
 const DEVICE = "device-aaaa";
 const TOKEN = "a".repeat(64);

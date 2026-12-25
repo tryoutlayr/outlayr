@@ -8,9 +8,7 @@ import schema from "../convex/schema";
 import { purgeUserBatch } from "./lib/account";
 import { runEdge } from "./lib/runEdge";
 import type { SharedReport } from "./sharedReports.spec";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 const DAY_MS = 86_400_000;
 

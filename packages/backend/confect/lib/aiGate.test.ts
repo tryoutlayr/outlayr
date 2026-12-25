@@ -8,12 +8,10 @@ import * as Effect from "effect/Effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import schema from "../../convex/schema";
-import { authenticatedAs, grantPro, seedAuthUser } from "../test.helpers";
+import { authenticatedAs, grantPro, modules, seedAuthUser } from "../test.helpers";
 import { openAiGate, refuse } from "./aiGate";
 import type { AiRefused } from "./aiGate";
 import { runEdge } from "./runEdge";
-
-const modules = import.meta.glob("../../convex/**/*.ts");
 
 afterEach(() => {
     vi.unstubAllEnvs();

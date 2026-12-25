@@ -25,9 +25,14 @@ import {
 } from "./enrichment";
 import { suggestArgs } from "./enrichment.spec";
 import { fixedBurst } from "./lib/limits";
-import { authenticatedAs, logoResponse, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import {
+    asIdentity,
+    authenticatedAs,
+    logoResponse,
+    modules,
+    scheduledGroundedRuns,
+    seedAuthUser,
+} from "./test.helpers";
 
 afterEach(() => {
     vi.useRealTimers();
@@ -356,19 +361,6 @@ describe("latency/retry regression guard (task 3.13)", () => {
 });
 
 describe(maybeScheduleGrounded, () => {
-    async function scheduledGroundedRuns(t: ReturnType<typeof convexTest>) {
-        const rows = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-        return rows.filter((row) => row.name.includes("groundedLookup"));
-    }
-
-    /** `authenticatedAs` widens to `AnyTestConvex`; `t.withIdentity` keeps this file's `DataModel`. */
-    function asIdentity(t: ReturnType<typeof convexTest>, identity: Awaited<ReturnType<typeof seedAuthUser>>) {
-        return t.withIdentity({
-            sessionId: identity.sessionId,
-            subject: identity.subject,
-        });
-    }
-
     it("does not schedule when the client arg is false", async () => {
         const t = convexTest(schema, modules);
         const identity = await seedAuthUser(t);

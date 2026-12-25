@@ -8,9 +8,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { api, components, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { authenticatedAs, grantPro, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, grantPro, modules, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
     vi.useRealTimers();

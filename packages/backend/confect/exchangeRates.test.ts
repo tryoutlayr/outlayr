@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, test, vi } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { ANCHOR_PAIR_CATALOG, nextPruneStep } from "./exchangeRates";
+import { ANCHOR_PAIR_CATALOG, MS_PER_DAY, nextPruneStep } from "./exchangeRates";
 import { expandRates } from "./lib/compactRates";
 import type { RateSource } from "./lib/currencies";
 
@@ -115,8 +115,6 @@ describe("upsertRates", () => {
         expect(all[0]).toMatchObject({ quote: "EUR", rate: 0.92 });
     });
 });
-
-const MS_PER_DAY = 86_400_000;
 
 function daysAgoDate(days: number): string {
     return new Date(Date.now() - days * MS_PER_DAY).toISOString().slice(0, 10);

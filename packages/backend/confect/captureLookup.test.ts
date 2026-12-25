@@ -17,9 +17,7 @@ import { captureEnrich } from "./captureLookup";
 import { rateLimiter } from "./enrichment";
 import { purgeUserBatch } from "./lib/account";
 import { runEdge } from "./lib/runEdge";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 const KEY = "k".repeat(43);
 const CAPTURE = {

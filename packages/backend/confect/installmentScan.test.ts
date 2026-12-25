@@ -13,9 +13,7 @@ import type { ModelOrder } from "./installmentScan";
 import { MAX_IMAGE_BYTES } from "./lib/captureArgs";
 import { captureLimiter, FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { runEdge } from "./lib/runEdge";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
     vi.unstubAllEnvs();

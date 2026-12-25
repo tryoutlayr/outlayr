@@ -13,9 +13,7 @@ import { rateLimiter } from "./enrichment";
 import { runGroundedLookup, runGroundedLookupCall } from "./groundedLookup";
 import type { GroundedLookupCtx, GroundedRunArgs } from "./groundedLookup";
 import { runEdge } from "./lib/runEdge";
-import { logoResponse } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { logoResponse, modules } from "./test.helpers";
 
 beforeEach(() => {
     vi.stubGlobal("fetch", () => Promise.resolve(logoResponse()));

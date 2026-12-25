@@ -12,7 +12,10 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 
 import { components } from "../convex/_generated/api";
+import type { Doc } from "../convex/_generated/dataModel";
 import { createAuth } from "./lib/betterAuth";
+
+export const modules = import.meta.glob("../convex/**/*.ts");
 
 // `safeGetAuthUser` needs both an unexpired `session` row (`identity.sessionId`) and a `user` row (`identity.subject`).
 
@@ -97,6 +100,57 @@ export function authenticatedAs(t: AnyTestConvex, identity: SeededIdentity): Any
         sessionId: identity.sessionId,
         subject: identity.subject,
     }) as AnyTestConvex;
+}
+
+/** `authenticatedAs` widens to `AnyTestConvex`; `t.withIdentity` keeps the caller's DataModel. */
+export function asIdentity<T extends AnyTestConvex>(t: T, identity: SeededIdentity): T {
+    return t.withIdentity({
+        sessionId: identity.sessionId,
+        subject: identity.subject,
+    }) as T;
+}
+
+export async function scheduledGroundedRuns(t: AnyTestConvex) {
+    const rows = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    return rows.filter((row) => row.name.includes("groundedLookup"));
+}
+
+export function categoryPush(localId: string, name: string, income = false) {
+    return {
+        deletedAt: null,
+        fields: {
+            color: null,
+            dateCreated: null,
+            emoji: null,
+            icon: null,
+            income,
+            name,
+            parentId: null,
+            sortOrder: 0,
+        },
+        localId,
+        table: "categories" as const,
+        updatedAt: 1,
+    };
+}
+
+type AccountDeletionJobRow = Omit<Doc<"accountDeletionJobs">, "_creationTime" | "_id">;
+
+export function accountDeletionJob(
+    userId: string,
+    overrides: Partial<Omit<AccountDeletionJobRow, "userId">> = {}
+): AccountDeletionJobRow {
+    return {
+        errorCode: null,
+        expiresAt: Date.now() + 60_000,
+        googleReceiptChallengeHash: null,
+        googleReceiptDigest: null,
+        phase: "providersRevoked",
+        provider: "credentialOnly",
+        secretHash: "hash",
+        ...overrides,
+        userId,
+    };
 }
 
 export async function seedProUser(t: AnyTestConvex, options?: SeedOptions): Promise<SeededIdentity> {

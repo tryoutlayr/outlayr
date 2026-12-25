@@ -12,7 +12,7 @@ import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { photoKeyFor } from "./lib/photoKeys";
 import { MAX_PHOTO_BYTES, PHOTO_QUOTA_BYTES, PHOTO_QUOTA_FREE_BYTES, PHOTO_URL_BATCH_LIMIT } from "./photos";
-import { authenticatedAs, seedAuthUser, seedProUser } from "./test.helpers";
+import { authenticatedAs, modules, seedAuthUser, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
 
 function harness() {
@@ -27,8 +27,6 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
 });
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 type TestClient = TestConvex<typeof schema>;
 type PushRows = FunctionArgs<typeof api.sync.push>["rows"];

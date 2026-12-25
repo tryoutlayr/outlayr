@@ -10,9 +10,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { subscribe, unsubscribe } from "./hookSubscriptions";
 import { runEdge } from "./lib/runEdge";
-import { authenticatedAs, seedAuthUser, seedProUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedAuthUser, seedProUser } from "./test.helpers";
 
 const SECRET = "s".repeat(40);
 const URL = "https://hooks.example.com/outlayr";

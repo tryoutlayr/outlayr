@@ -9,12 +9,10 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import schema from "../../convex/schema";
 import { reader } from "../limits";
-import { authenticatedAs, grantPro, seedAuthUser } from "../test.helpers";
+import { authenticatedAs, grantPro, modules, seedAuthUser } from "../test.helpers";
 import type { SeededIdentity } from "../test.helpers";
 import { admitCapture, FREE_CAPTURE_CONFIG } from "./captures";
 import { runEdge } from "./runEdge";
-
-const modules = import.meta.glob("../../convex/**/*.ts");
 
 function harness() {
     const t = convexTest(schema, modules);

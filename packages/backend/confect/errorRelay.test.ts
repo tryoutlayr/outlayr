@@ -4,9 +4,8 @@ import { convexTest } from "convex-test";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import schema from "../convex/schema";
-import { seedAuthUser } from "./test.helpers";
+import { accountDeletionJob, modules, seedAuthUser } from "./test.helpers";
 
-const modules = import.meta.glob("../convex/**/*.ts");
 const relayKey = "test-relay-secret";
 const message = `ArgumentValidationError: Invalid entry
 
@@ -194,18 +193,7 @@ test("deletion during a linked send schedules immediate and follow-up erasure", 
     const { erasures, send, t, userId } = await linkedAccount();
     vi.stubGlobal("fetch", async (_url: URL, init: RequestInit) => {
         expect(JSON.parse(String(init.body))).toMatchObject({ batch: [{ distinct_id: userId }] });
-        await t.run((ctx) =>
-            ctx.db.insert("accountDeletionJobs", {
-                errorCode: null,
-                expiresAt: Date.now() + 60_000,
-                googleReceiptChallengeHash: null,
-                googleReceiptDigest: null,
-                phase: "providersRevoked",
-                provider: "credentialOnly",
-                secretHash: "hash",
-                userId,
-            })
-        );
+        await t.run((ctx) => ctx.db.insert("accountDeletionJobs", accountDeletionJob(userId)));
         return new Response(null);
     });
     expect((await send()).status).toBe(200);

@@ -13,10 +13,8 @@ import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { photoKeyFor } from "./lib/photoKeys";
 import { PROFILE_INVITE_TTL_MS, PROFILE_MEMBER_LIMIT } from "./profileSharing";
-import { authenticatedAs, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
+import { authenticatedAs, modules, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 type TestClient = TestConvex<typeof schema>;
 type PushRows = FunctionArgs<typeof api.sync.push>["rows"];

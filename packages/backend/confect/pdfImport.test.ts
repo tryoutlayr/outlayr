@@ -27,14 +27,12 @@ import {
     statementKeyFor,
 } from "./pdfImport";
 import { PDF_CONTENT_TYPE } from "./pdfImport.spec";
-import { authenticatedAs, grantPro, seedAuthUser, statementPdf, statementPdfPages } from "./test.helpers";
+import { authenticatedAs, grantPro, modules, seedAuthUser, statementPdf, statementPdfPages } from "./test.helpers";
 
 vi.mock(import("@outlayr/ai/model"), async (importOriginal) => ({
     ...(await importOriginal()),
     resolveTextModel: vi.fn<typeof resolveTextModel>(),
 }));
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 type TestClient = TestConvex<typeof schema>;
 
