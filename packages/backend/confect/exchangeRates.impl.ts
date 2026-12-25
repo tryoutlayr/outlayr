@@ -216,7 +216,12 @@ const pullRecentRates = FunctionImpl.make(
             .index("by_date", (q) => q.gte("date", utcDateString(at - MS_PER_DAY)))
             .take(RECENT_ROWS_LIMIT);
         const rates = rows.filter((row) => CATALOG_PAIR_KEYS.has(`${row.quote}:${row.rateType}`)).map(toRateWire);
-        return compact ? (compactRates(rates) ?? rates) : rates;
+        if (!compact) {
+            return rates;
+        }
+        // The index answers day by day. Kept together, a pair's days share one entry, and the client keys each row.
+        const byPair = rates.toSorted((a, b) => a.quote.localeCompare(b.quote) || a.rateType.localeCompare(b.rateType));
+        return compactRates(byPair) ?? rates;
     }, Effect.orDie)
 );
 
