@@ -1,3 +1,4 @@
+import { expandRates } from "@outlayr/backend/confect/lib/compactRates";
 import type { RateLookup } from "@outlayr/money/rates";
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { createSelectSchema } from "drizzle-orm/effect-schema";
@@ -27,6 +28,7 @@ const decodeRateWireRows = Schema.decodeUnknownEffect(Schema.Array(RateWireRow))
 
 export interface PullRatesPage {
     nextCursor?: number | null;
+    packed?: string;
     rows: readonly RateWireRow[];
     windowStart: string;
 }
@@ -76,7 +78,16 @@ const fetchAllRates = Effect.fn("Rates.fetchAllRates")(function* fetchAllRates(p
     for (;;) {
         // Each page's nextCursor is the only way to address the next one, so the walk cannot be parallelised.
         const page = yield* fetchPage(pull, cursor);
-        const rows = yield* decodeRateWireRows(page.rows).pipe(
+        const rows = yield* Effect.try(() => {
+            if (page.packed === undefined) {
+                return page.rows;
+            }
+            if (page.rows.length !== 0) {
+                throw new Error("Mixed plain and packed rates");
+            }
+            return expandRates(page.packed);
+        }).pipe(
+            Effect.flatMap(decodeRateWireRows),
             Effect.mapError((cause) => new RatesError({ cause, operation: "fetch" }))
         );
         all.push(...rows);

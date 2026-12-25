@@ -191,6 +191,36 @@ describe("pullRatesIfDue", () => {
         await expect(lastPullAt(db)).resolves.toBeNull();
     });
 
+    it("keeps the cache and pull stamp when a later page references a missing rate stamp", async () => {
+        const db = makeDb();
+        await db.insert(exchangeRates).values(wireRow("VES", "2020-01-01"));
+        const windowStart = "2026-07-01";
+        const packed = JSON.stringify({
+            stamps: [["2026-07-28", "frankfurter", NOW]],
+            pairs: [
+                {
+                    quote: "GBP",
+                    rateType: "official",
+                    rates: [
+                        [0, 0.78],
+                        [1, 0.79],
+                    ],
+                },
+            ],
+        });
+        const pull = asCloudCall(async (args?: { cursor?: number }) =>
+            args?.cursor === undefined
+                ? { nextCursor: 1, rows: [wireRow("EUR", "2026-07-28")], windowStart }
+                : { nextCursor: null, packed, rows: [], windowStart }
+        );
+
+        await expect(Effect.runPromise(Effect.flip(pullRatesIfDue(db, pull, { now: NOW })))).resolves.toMatchObject({
+            operation: "fetch",
+        });
+        await expect(storedRates(db)).resolves.toStrictEqual([{ date: "2020-01-01", quote: "VES" }]);
+        await expect(lastPullAt(db)).resolves.toBeNull();
+    });
+
     it("rolls the wipe back when the replacement fails part-way", async () => {
         const db = makeDb();
         await db.insert(exchangeRates).values(wireRow("VES", "2020-01-01"));

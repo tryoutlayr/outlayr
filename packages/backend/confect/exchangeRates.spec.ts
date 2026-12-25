@@ -41,10 +41,15 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.publicQuery({
             name: "pullRates",
-            args: () => ({ at: Schema.optional(Schema.Number), cursor: Schema.optional(Schema.Number) }),
+            args: () => ({
+                at: Schema.optional(Schema.Number),
+                compact: Schema.optional(Schema.Boolean),
+                cursor: Schema.optional(Schema.Number),
+            }),
             returns: () =>
                 Schema.Struct({
                     nextCursor: Schema.NullOr(Schema.Number),
+                    packed: Schema.optional(Schema.String),
                     rows: Schema.Array(exchangeRates.Fields),
                     windowStart: Schema.String,
                 }),
@@ -53,7 +58,7 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.publicQuery({
             name: "pullRecentRates",
-            args: () => ({ at: Schema.Number }),
-            returns: () => Schema.Array(exchangeRates.Fields),
+            args: () => ({ at: Schema.Number, compact: Schema.optional(Schema.Boolean) }),
+            returns: () => Schema.Union([Schema.Array(exchangeRates.Fields), Schema.String]),
         })
     );

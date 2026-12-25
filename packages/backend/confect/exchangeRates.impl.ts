@@ -13,6 +13,7 @@ import exchangeRatesTable from "./_generated/tables/exchangeRates";
 import {
     ANCHOR_PAIR_CATALOG,
     CATALOG_PAIR_KEYS,
+    COMPACT_PAIRS_PER_PAGE,
     monthEndBound,
     MONTHLY_ANCHOR_LIMIT,
     MS_PER_DAY,
@@ -25,6 +26,7 @@ import {
     RECENT_ROWS_LIMIT,
 } from "./exchangeRates";
 import spec from "./exchangeRates.spec";
+import { compactRates } from "./lib/compactRates";
 
 const toRateWire = ({ date, fetchedAt, quote, rate, rateType, source }: ExchangeRatesDoc) => ({
     date,
@@ -167,7 +169,8 @@ const pullRates = FunctionImpl.make(
         const at = args.at ?? (yield* Clock.currentTimeMillis);
         const windowStart = ratesWindowStart(Math.max(0, at));
         const start = args.cursor ?? 0;
-        const pagePairs = ANCHOR_PAIR_CATALOG.slice(start, start + PAIRS_PER_PAGE);
+        const nextIndex = start + (args.compact ? COMPACT_PAIRS_PER_PAGE : PAIRS_PER_PAGE);
+        const pagePairs = ANCHOR_PAIR_CATALOG.slice(start, nextIndex);
 
         const pairPages = yield* Effect.all(
             pagePairs.map(({ quote, rateType }) =>
@@ -192,8 +195,11 @@ const pullRates = FunctionImpl.make(
                 return [...daily, ...anchors];
             })
             .map(toRateWire);
-        const nextIndex = start + PAIRS_PER_PAGE;
         const nextCursor = nextIndex < ANCHOR_PAIR_CATALOG.length ? nextIndex : null;
+        const packed = args.compact ? compactRates(rows) : undefined;
+        if (packed !== undefined) {
+            return { nextCursor, packed, rows: [], windowStart };
+        }
         return { nextCursor, rows, windowStart };
     }, Effect.orDie)
 );
@@ -201,13 +207,14 @@ const pullRates = FunctionImpl.make(
 const pullRecentRates = FunctionImpl.make(
     spec,
     "pullRecentRates",
-    Effect.fn("ExchangeRates.pullRecentRates")(function* pullRecentRates({ at }) {
+    Effect.fn("ExchangeRates.pullRecentRates")(function* pullRecentRates({ at, compact }) {
         const reader = yield* DatabaseReader;
         const rows = yield* reader
             .table(exchangeRatesTable)
             .index("by_date", (q) => q.gte("date", utcDateString(at - MS_PER_DAY)))
             .take(RECENT_ROWS_LIMIT);
-        return rows.filter((row) => CATALOG_PAIR_KEYS.has(`${row.quote}:${row.rateType}`)).map(toRateWire);
+        const rates = rows.filter((row) => CATALOG_PAIR_KEYS.has(`${row.quote}:${row.rateType}`)).map(toRateWire);
+        return compact ? (compactRates(rates) ?? rates) : rates;
     }, Effect.orDie)
 );
 

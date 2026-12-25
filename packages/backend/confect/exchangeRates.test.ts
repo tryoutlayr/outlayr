@@ -2,11 +2,13 @@ import type { MarketRateType } from "@outlayr/money/rates";
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import type { TestConvex } from "convex-test";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import type { FunctionReturnType } from "convex/server";
+import { afterEach, describe, expect, it, test, vi } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { nextPruneStep } from "./exchangeRates";
+import { ANCHOR_PAIR_CATALOG, nextPruneStep } from "./exchangeRates";
+import { expandRates } from "./lib/compactRates";
 import type { RateSource } from "./lib/currencies";
 
 const modules = import.meta.glob("../convex/**/*.ts");
@@ -351,6 +353,48 @@ describe("pullRates", () => {
     });
 });
 
+async function walkRates(t: TestClient, args: { at: number; compact?: boolean }) {
+    const rows: ReturnType<typeof expandRates> = [];
+    let cursor: number | null = 0;
+    while (cursor !== null) {
+        const page: FunctionReturnType<typeof api.exchangeRates.pullRates> = await t.query(
+            api.exchangeRates.pullRates,
+            { ...args, cursor }
+        );
+        rows.push(...(page.packed === undefined ? page.rows : expandRates(page.packed)));
+        cursor = page.nextCursor;
+    }
+    return rows;
+}
+
+test("round-trips history and recent rates in query order across shared dates, providers and fetch times", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-03T12:00:00Z"));
+    const t = convexTest(schema, modules);
+    const at = Date.now();
+    const today = { date: daysAgoDate(0), fetchedAt: 1000, rateType: "official", source: "frankfurter" } as const;
+    await seedRates(
+        t,
+        ANCHOR_PAIR_CATALOG.map((pair) => ({ ...officialRate(pair.quote, daysAgoDate(3)), rateType: pair.rateType }))
+    );
+    await seedOfficialRate(t, "VES", daysAgoDate(1));
+    await seed(t, { ...today, quote: "AED", rate: 3.6725 });
+    await seed(t, { ...today, quote: "VES", rate: 41.123456789, source: "cotizave" });
+    await seed(t, { ...today, quote: "AUD", rate: 1.54, fetchedAt: 2000 });
+    await seed(t, { ...today, quote: "ARS", rate: 1234.56 });
+    await seed(t, { ...today, quote: "VES", rate: 42, rateType: "binance", source: "binance" });
+
+    const recent = await t.query(api.exchangeRates.pullRecentRates, { at });
+    const packed = await t.query(api.exchangeRates.pullRecentRates, { at, compact: true });
+    if (typeof packed !== "string") {
+        throw new TypeError("Expected compact rate responses");
+    }
+    const plain = await walkRates(t, { at });
+    expect(plain.length).toBeGreaterThan(ANCHOR_PAIR_CATALOG.length);
+    await expect(walkRates(t, { at, compact: true })).resolves.toStrictEqual(plain);
+    expect(expandRates(packed)).toStrictEqual(recent);
+});
+
 describe("pullRecentRates", () => {
     it("serves the catalog rows from the caller's previous UTC day onward", async () => {
         vi.useFakeTimers();
@@ -362,6 +406,9 @@ describe("pullRecentRates", () => {
         await seedOfficialRate(t, "BTC", daysAgoDate(0));
 
         const rows = await t.query(api.exchangeRates.pullRecentRates, { at: Date.now() });
+        if (typeof rows === "string") {
+            throw new TypeError("Expected plain recent rates");
+        }
 
         const served = rows.map((row) => `${row.quote} ${row.date}`);
         expect(served).toHaveLength(2);
