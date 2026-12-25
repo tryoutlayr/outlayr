@@ -622,7 +622,7 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
 });
 
 interface PullSinceArgs {
-    readonly compact?: boolean;
+    readonly compact?: boolean | 2;
     readonly cursor: number;
     readonly limit?: number;
     readonly profileId?: string;

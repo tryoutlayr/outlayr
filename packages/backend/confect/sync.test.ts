@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { DELETION_JOBS_PER_USER } from "./accountDeletion";
+import { compactRows, expandPage, expandRows } from "./lib/compactSync";
 import { SYNCED_TABLES } from "./lib/syncTables";
 import { PUSH_BATCH_LIMIT } from "./sync";
 import { authenticatedAs, grantPro, modules, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
@@ -1039,6 +1040,64 @@ describe("push conflict resolution", () => {
         expect(result.accepted).toBe(1);
         const [stored] = await t.run((ctx) => ctx.db.query("transactions").collect());
         expect(stored).toMatchObject({ amountUsd: 2.5, exchangeRate: 40, exchangeRateType: "official" });
+    });
+});
+
+describe("packed sync pages", () => {
+    const time = 1_700_000_000_000;
+    const rows = Array.from({ length: 40 }, (_, seq): Parameters<typeof compactRows>[0][number] => ({
+        seq,
+        table: "transactions",
+        deviceId: seq % 3 ? DEVICE_A : DEVICE_B,
+        localId: `entry-${seq}`,
+        updatedAt: time + seq,
+        deletedAt: seq === 2 || seq === 5 ? time : null,
+        restoredAt: seq === 5 ? time + 1 : null,
+        fields: {
+            date: time - seq * 1000,
+            amount: seq % 2 ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER,
+            ...(seq % 5 && { receipt: seq % 3 ? "Lunch with friends" : null }),
+        },
+    }));
+
+    it("keeps tombstones, restores, absent fields and descending dates in sequence order", () => {
+        for (const layout of [true, 2] as const) {
+            const page = compactRows(rows, layout);
+            expect(page.packed).toBeDefined();
+            expect(expandPage(page)).toStrictEqual({ rows });
+        }
+    });
+
+    it("preserves numbers JSON would turn into zero or null", () => {
+        for (const amount of [-0, Number.NaN, Infinity]) {
+            const changed = rows.map((row) => ({ ...row, fields: { ...row.fields, amount } }));
+            expect(expandPage(compactRows(changed, 2))).toStrictEqual({ rows: changed });
+        }
+    });
+
+    it("rejects incomplete or unknown layouts before the cursor can pass missing rows", () => {
+        const block = {
+            count: 2,
+            table: "transactions",
+            headers: [[1, 2], ["a", "b"], DEVICE_A, time, null, null],
+            columns: {},
+        };
+        const packed = (columns: unknown) => ({ version: 2, blocks: [{ ...block, columns }] });
+        for (const page of [
+            { version: 3, blocks: [block] },
+            { version: 2, blocks: [] },
+            { version: 2, blocks: [{ ...block, count: 0 }] },
+            { version: 2, blocks: [{ ...block, headers: block.headers.slice(0, -1) }] },
+            { version: 2, blocks: [{ ...block, count: 1 }] },
+            packed({ ["__proto__"]: null }),
+            packed({ amount: [1] }),
+            packed({ date: { delta: [time] } }),
+            packed({ date: { delta: [Number.MAX_SAFE_INTEGER, 1] } }),
+            packed({ note: { dict: ["food"], indices: [0, 1] } }),
+            [{ table: "transactions", headers: [[1, "a", DEVICE_A, time, null]], columns: {} }],
+        ]) {
+            expect(() => expandRows(JSON.stringify(page))).toThrow();
+        }
     });
 });
 
