@@ -3,7 +3,7 @@ import { ledgerGlance } from "@outlayr/money/ledger-view";
 import { assert, describe, expect, it } from "vite-plus/test";
 
 import type { LedgerBooks, RateRow } from "@/lib/ledger-books";
-import { accountRow, docOf, ledgerBooks, rateRow, transactionRow, transferRow } from "@/lib/test-ledger";
+import { accountRow, docOf, envelope, ledgerBooks, rateRow, transactionRow, transferRow } from "@/lib/test-ledger";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { accountRows } from "../accounts/model";
@@ -31,15 +31,6 @@ import type { Goal } from "./model";
 
 const DAY_MS = 86_400_000;
 const NOW = Date.parse("2026-11-08T15:00:00Z");
-
-const envelope = (localId: string) => ({
-    deletedAt: null,
-    deviceId: "device",
-    localId,
-    seq: 1,
-    updatedAt: 0,
-    userId: "owner",
-});
 
 const goal = (localId: string, fields: Partial<Goal> = {}) =>
     docOf<"savingsGoals">({
@@ -498,14 +489,6 @@ describe("pace plan", () => {
             { amount: 1000, finishDay: "2027-06-08" },
             { amount: 1200, finishDay: "2027-05-08" },
         ]);
-    });
-
-    it("skips a step that lands on the month the row above already finishes", () => {
-        const [view] = booked.views;
-        const plan = view && pacePlan(booked.ledger, view);
-        const days = (plan?.scenarios ?? []).map((scenario) => scenario.finishDay);
-        expect(days.every((day) => day !== null)).toBe(true);
-        expect(new Set(days).size).toBe(days.length);
         expect(plan?.scenarios.filter((scenario) => scenario.kind === "step")).toHaveLength(3);
     });
 
@@ -543,6 +526,7 @@ describe("pace plan", () => {
         const plan = view ? pacePlan(summer.ledger, view) : null;
         expect(plan?.needed).toBe(100);
         expect(plan?.scenarios[1]?.finishDay).toBe("2026-08-01");
+        expect(goalsSummary(summer.ledger, summer.views).monthly).toBe(100);
     });
 
     it("needs the whole remaining amount inside the final month but offers no pace plan", () => {
@@ -562,25 +546,6 @@ describe("pace plan", () => {
         const [view] = soon.views;
         expect(view && neededPerMonth(soon.ledger, view)).toBe(500);
         expect(view && pacePlan(soon.ledger, view)).toBeNull();
-    });
-
-    it("needs the same calendar-month amount in the summary as in the panel", () => {
-        const summer = views(
-            [
-                goal("trip", {
-                    targetAmount: 1100,
-                    targetAmountUsd: 1100,
-                    targetDate: Date.parse("2026-08-31T12:00:00Z"),
-                }),
-            ],
-            [],
-            { currency: "USD", initialBalance: 1000 },
-            Date.parse("2026-07-01T15:00:00Z")
-        );
-        const [view] = summer.views;
-        const plan = view ? pacePlan(summer.ledger, view) : null;
-        expect(plan?.needed).toBe(100);
-        expect(goalsSummary(summer.ledger, summer.views).monthly).toBe(100);
     });
 
     it("clears a payment that divides exactly instead of rounding up to one more month", () => {

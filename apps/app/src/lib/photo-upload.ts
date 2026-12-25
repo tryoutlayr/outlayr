@@ -51,8 +51,8 @@ export function useUploadPhoto() {
             name: `web-${crypto.randomUUID()}.${EXTENSIONS[type]}`,
             ...profileArgs(profileId ?? null),
         });
-        // Convex file storage takes only POST, a bucket url only PUT; an older bucket server sends no method.
-        const response = await fetch(url, { body, headers: { "Content-Type": type }, method: method ?? "PUT" });
+        // Convex file storage takes only POST, a bucket url only PUT.
+        const response = await fetch(url, { body, headers: { "Content-Type": type }, method });
         if (!response.ok) {
             throw new Error(`Photo upload failed: ${response.status}`);
         }

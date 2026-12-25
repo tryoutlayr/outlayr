@@ -3,22 +3,12 @@ import { budgetStanding } from "@outlayr/money/budget-standing";
 import type { StoredBudget } from "@outlayr/money/budget-standing";
 import { previousPeriodStart } from "@outlayr/money/budget-window";
 import { fromWall, wall } from "@outlayr/money/ledger-zone";
-import { merchantKey } from "@outlayr/money/merchant-key";
 import type { AreaChartDatum } from "panelui-web/area-chart";
 
-import {
-    endOfDay,
-    foldParts,
-    partsBetween,
-    partsOf,
-    round,
-    rowsBetween,
-    startOfDay,
-    total,
-} from "./dashboard-series-ledger";
+import { endOfDay, partsBetween, round, rowsBetween, startOfDay, total } from "./dashboard-series-ledger";
 import type { Expense, Ledger, LedgerRow, Scope } from "./dashboard-series-ledger";
 import { netWorthPoints } from "./dashboard-series-net-worth";
-import { daysFrom, priorSlice, periodOf, shiftPeriodKey } from "./dashboard-series-period";
+import { daysFrom, priorSlice } from "./dashboard-series-period";
 import type { Period } from "./dashboard-series-period";
 import { addDays, daysBetween } from "./ledger";
 import type { LedgerBooks } from "./ledger-books";
@@ -346,104 +336,4 @@ export function monthlyBudgets(ledger: Ledger, month: Period) {
     return [...categoryBudgets(ledger, month)].filter(
         ([, standing]) => standing.from === month.from && (standing.to === month.to || standing.to === nextDay)
     );
-}
-
-interface ShareRow {
-    amount: number;
-    id: string | null;
-    name: string;
-    share: number;
-}
-
-interface MerchantRow {
-    amount: number;
-    count: number;
-    name: string;
-    share: number;
-}
-
-export interface CategoryDetail {
-    average: number | null;
-    byAccount: readonly ShareRow[];
-    byDay: readonly { amount: number; date: string }[];
-    count: number;
-    merchants: readonly MerchantRow[];
-    months: readonly { amount: number; key: string }[];
-    peak: { amount: number; date: string } | null;
-    spent: number;
-    versus: number | null;
-}
-
-const COMPARED_PERIODS = 3;
-const MERCHANTS_SHOWN = 5;
-
-export function categoryDetail(
-    ledger: Ledger,
-    categoryId: string,
-    period: Period,
-    scope: Scope,
-    merchantLimit = MERCHANTS_SHOWN
-): CategoryDetail {
-    const last = ledger.today < period.to ? ledger.today : period.to;
-    const category = ledger.categories.get(categoryId);
-    const filed = foldParts(partsOf(ledger, scope, false).filter((row) => row.topId === categoryId));
-    const within = (from: string, to: string) => filed.filter((row) => row.day >= from && row.day <= to);
-    const rows = within(period.from, last);
-    const spent = total(ledger, rows);
-    const share = (amount: number) => (spent > 0 ? amount / spent : 0);
-    const dayTotals = Map.groupBy(rows, (row) => row.day);
-    const byDay = daysFrom(period.from, last).map((date) => ({
-        amount: total(ledger, dayTotals.get(date) ?? []),
-        date,
-    }));
-    const peak = byDay.reduce<{ amount: number; date: string } | null>(
-        (top, day) => (day.amount > (top?.amount ?? 0) ? day : top),
-        null
-    );
-    const merchants = [
-        ...Map.groupBy(
-            rows.toSorted((a, b) => b.at - a.at),
-            (row) => merchantKey(row.note) || merchantKey(category?.name ?? "")
-        ).values(),
-    ]
-        .map((members) => {
-            const amount = total(ledger, members);
-            return {
-                amount,
-                count: members.length,
-                name: members[0]?.note.trim() || (category?.name ?? ""),
-                share: share(amount),
-            };
-        })
-        .toSorted((a, b) => b.amount - a.amount)
-        .slice(0, merchantLimit);
-    const byAccount = [...Map.groupBy(rows, (row) => row.accountId).entries()]
-        .map(([id, members]) => {
-            const amount = total(ledger, members);
-            return { amount, id, name: id === null ? "" : (ledger.accounts.get(id)?.name ?? ""), share: share(amount) };
-        })
-        .toSorted((a, b) => b.amount - a.amount);
-    const periods = Array.from({ length: COMPARED_PERIODS + 1 }, (_, index) =>
-        periodOf(shiftPeriodKey(period.key, index - COMPARED_PERIODS), ledger.firstDayOfMonth)
-    );
-    const months = periods.map((each) => ({ amount: total(ledger, within(each.from, each.to)), key: each.key }));
-    const firstDay = ledger.rows.reduce((first, row) => (row.day < first ? row.day : first), ledger.today);
-    const before = periods.slice(0, COMPARED_PERIODS);
-    const average = before.every((each) => each.from >= firstDay)
-        ? round(
-              ledger,
-              months.slice(0, COMPARED_PERIODS).reduce((sum, month) => sum + month.amount, 0) / COMPARED_PERIODS
-          )
-        : null;
-    return {
-        average,
-        byAccount,
-        byDay,
-        count: rows.length,
-        merchants,
-        months,
-        peak,
-        spent,
-        versus: average === null ? null : round(ledger, spent - average),
-    };
 }

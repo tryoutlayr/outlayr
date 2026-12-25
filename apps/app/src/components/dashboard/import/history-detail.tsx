@@ -310,7 +310,6 @@ export function HistoryDetail({
     const { money } = useDisplayFormat();
     const { ledger } = useDashboard();
     const day = useRecordDay();
-    const recordDay = day;
     const account = useRecordAccount();
     const see = useSeeEntries();
     const rowsEnter = useRowsEnter();
@@ -365,7 +364,7 @@ export function HistoryDetail({
                     <StatusText undone={undone} />
                 </DetailRow>
                 <DetailRow label={history.date} mono>
-                    {recordDay.date(record.at)}
+                    {day.date(record.at)}
                 </DetailRow>
                 <DetailRow label={history.account}>
                     <IntoCell record={record} />

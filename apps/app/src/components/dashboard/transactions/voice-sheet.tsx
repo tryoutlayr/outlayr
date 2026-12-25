@@ -82,7 +82,7 @@ function Review({
     };
     if (resolved.kind === "transfer") {
         const { values } = resolved;
-        const sent = parseAmount(values.sentText, decimalsFor(resolved.currency)) ?? 0;
+        const sent = parseAmount(values.sentText, decimalsFor(resolved.currency));
         const side = (id: string | null) => {
             const account = accountOf(id);
             return account ? (
@@ -123,7 +123,7 @@ function Review({
     const parent = category?.parentId ? ledger.books.categories.find((row) => row.localId === category.parentId) : null;
     const dot = (parent ?? category)?.color ?? NEUTRAL_COLOR;
     const account = accountOf(values.accountId);
-    const amount = parseAmount(values.amountText, decimalsFor(values.currency)) ?? 0;
+    const amount = parseAmount(values.amountText, decimalsFor(values.currency));
     return (
         <>
             <p className="text-muted-foreground text-app-label">{voice.heard}</p>

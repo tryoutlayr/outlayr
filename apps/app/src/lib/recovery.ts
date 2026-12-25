@@ -35,11 +35,3 @@ export function retryDeadline(retryAfter: number | undefined, now = Date.now()) 
 export function testCooldownUntil(testedAt: number | undefined, cooldownMs: number) {
     return testedAt === undefined ? null : testedAt + cooldownMs;
 }
-
-export function testCooldown(testedAt: number | undefined, cooldownMs: number, now: number) {
-    const until = testCooldownUntil(testedAt, cooldownMs);
-    if (until === null || until <= now) {
-        return null;
-    }
-    return { until, wait: retryWait(until - now) };
-}

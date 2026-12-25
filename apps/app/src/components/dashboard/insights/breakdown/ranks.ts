@@ -338,10 +338,7 @@ export function headlineOf(chart: RankChart): RankHeadline | null {
         return null;
     }
 
-    const tied = Map.groupBy(
-        latest.filter((each) => each.latestRank !== null),
-        (each) => each.latestRank ?? 0
-    );
+    const tied = Map.groupBy(latest, (each) => each.latestRank ?? 0);
     const [tie] = [...tied.entries()].filter(([, members]) => members.length >= 2).toSorted((a, b) => a[0] - b[0]);
     if (tie !== undefined) {
         const [rank, members] = tie;

@@ -413,7 +413,7 @@ function nextAsk(line: PlanLine, left: number, today: string, currency: string, 
 }
 
 /** The open debts with the next ask, the plan ladder and the day it lands on. */
-export function dueRows(_ledger: Ledger, rows: readonly DebtRow[], today: string): DueRow[] {
+export function dueRows(rows: readonly DebtRow[], today: string): DueRow[] {
     return rows
         .filter((row) => row.standing !== "settled")
         .map((row) => {

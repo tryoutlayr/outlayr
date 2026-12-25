@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { QUIET_ROW } from "@/components/dashboard/accounts/fields";
-import { DateTimeField } from "@/components/ui/date-time-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import type { PickOption } from "@/components/ui/pick";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -55,31 +54,6 @@ export function Slot({
 
 export { Pick, SUB_OPTION } from "@/components/ui/pick";
 export type { PickOption } from "@/components/ui/pick";
-
-/** The day and time of an entry, through the shared date and time fields. */
-export function DateRow({
-    onChange,
-    onDayInvalid,
-    onInvalid,
-    quiet,
-    text,
-}: {
-    onChange: (text: string) => void;
-    onDayInvalid?: (invalid: boolean) => void;
-    onInvalid?: (invalid: boolean) => void;
-    quiet: boolean;
-    text: string;
-}) {
-    return (
-        <DateTimeField
-            onDayInvalid={onDayInvalid}
-            onInvalid={onInvalid}
-            onValue={onChange}
-            quiet={quiet}
-            value={text}
-        />
-    );
-}
 
 /** What a repeat setting reads as. */
 export function useRepeatNames() {

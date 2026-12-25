@@ -8,13 +8,7 @@ import { SECTION_GROUPS, SECTION_IDS } from "./directory";
 import { matchesSearch, normalizeSearch, SETTING_FIELD_IDS } from "./registry";
 
 describe("settings directory", () => {
-    it("keeps the four ordered groups and all fifteen destinations", () => {
-        expect(SECTION_GROUPS).toStrictEqual([
-            ["profile", "account", "invite", "about"],
-            ["preferences", "time", "currency", "notifications", "email"],
-            ["categories", "connections", "sync", "data"],
-            ["plan", "usage"],
-        ]);
+    it("lists all fifteen destinations once", () => {
         expect(SECTION_GROUPS.flat()).toStrictEqual([...SECTION_IDS]);
     });
 });

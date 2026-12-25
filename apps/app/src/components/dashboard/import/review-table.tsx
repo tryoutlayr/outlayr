@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 import { ROW_HEAD, ROW_WRAP } from "../recurring/row-style";
 import { useEntryDay } from "./file-parts";
-import { netTone } from "./history";
+import { netTone } from "./history-detail";
 import type { ModelRow } from "./model";
 import { ReviewCategoryPick } from "./review-category";
 import { IMPORT_ROW, importRowStyle } from "./row-motion";

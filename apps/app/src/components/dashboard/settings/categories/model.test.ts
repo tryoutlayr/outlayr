@@ -5,7 +5,7 @@ import { UNCATEGORIZED_ID } from "../../../../lib/dashboard-series-ledger";
 import type { LedgerRow } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
 import { categoryRow } from "../../../../lib/test-ledger";
-import { budgetProgress, categoryDeleteCheck, categoryProblem, categoryShare, categoryTree } from "./model";
+import { budgetProgress, categoryDeleteCheck, categoryProblem, categoryFigures, categoryTree } from "./model";
 import type { Category } from "./model";
 
 const category = (localId: string, extra: Partial<Category> = {}): Category =>
@@ -82,16 +82,21 @@ describe("a category's share", () => {
     const december = periodOf("2026-12", 1);
 
     it("divides by the whole period, so uncategorized spending lowers the share", () => {
+        const rows = [
+            row("food", "2026-12-02", 10, { categoryId: "food", topId: "food" }),
+            row("loose", "2026-12-03", 90),
+            row("older", "2026-11-03", 500, { categoryId: "food", topId: "food" }),
+        ];
+        // SAFETY: fixtures carry only the fields categoryFigures reads.
         const ledger = {
             currency: "USD",
-            rows: [
-                row("food", "2026-12-02", 10, { categoryId: "food", topId: "food" }),
-                row("loose", "2026-12-03", 90),
-                row("older", "2026-11-03", 500, { categoryId: "food", topId: "food" }),
-            ],
-        };
+            firstDayOfMonth: 1,
+            parts: rows,
+            rows,
+            today: "2026-12-31",
+        } as never;
 
-        expect(categoryShare(ledger, false, december, 10)).toBeCloseTo(0.1);
+        expect(categoryFigures(ledger, category("food"), december).share).toBeCloseTo(0.1);
     });
 });
 

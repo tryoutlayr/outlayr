@@ -32,16 +32,6 @@ function TableBody({ className, ...props }: ComponentProps<"tbody">) {
     return <tbody data-slot="table-body" className={cn("[&_tr:last-child]:border-b-0", className)} {...props} />;
 }
 
-function TableFooter({ className, ...props }: ComponentProps<"tfoot">) {
-    return (
-        <tfoot
-            data-slot="table-footer"
-            className={cn("border-app-rule bg-app-fill text-app-label border-t font-medium", className)}
-            {...props}
-        />
-    );
-}
-
 function TableRow({ className, ...props }: ComponentProps<"tr">) {
     return (
         <tr
@@ -100,4 +90,4 @@ function TableCaption({ className, ...props }: ComponentProps<"caption">) {
     );
 }
 
-export { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow };
+export { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow };

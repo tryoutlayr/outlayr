@@ -116,11 +116,7 @@ export function PauseDialog({
                     </Button>
                     <Button
                         disabled={mode === "until" && (resumes === null || untilInvalid)}
-                        onClick={() => {
-                            if (mode !== "until" || !untilInvalid) {
-                                onPause(mode, until);
-                            }
-                        }}
+                        onClick={() => onPause(mode, until)}
                         type="button"
                         variant="default"
                     >
@@ -479,16 +475,7 @@ export function ConfirmDialog({
                     <Button onClick={onClose} type="button" variant="outline">
                         {copy.actions.cancel}
                     </Button>
-                    <Button
-                        disabled={!valid}
-                        onClick={() => {
-                            if (valid) {
-                                confirm();
-                            }
-                        }}
-                        type="button"
-                        variant="default"
-                    >
+                    <Button disabled={!valid} onClick={confirm} type="button" variant="default">
                         {copy.confirm.confirm}
                     </Button>
                 </>

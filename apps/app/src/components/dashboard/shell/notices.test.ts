@@ -5,6 +5,7 @@ import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import { EMPTY_RECURRING, recurringModel } from "@/lib/recurring";
 import {
     accountRow,
+    envelope,
     installmentPlanRow,
     installmentRow,
     ledgerBooks,
@@ -17,8 +18,6 @@ import { isUnread, noticesOf } from "./notices";
 // 11:00 on Nov 10 in Caracas (UTC-4).
 const NOW = Date.parse("2026-11-10T15:00:00Z");
 const DUE = ["2026-10-01", "2026-11-01", "2026-11-10", "2026-12-01"] as const;
-
-const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 0, userId: "u" });
 
 const entry = (localId: string, note: string, day: string, recurringType: number) =>
     transactionRow({

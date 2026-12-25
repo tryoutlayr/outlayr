@@ -5,7 +5,7 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
-import { categoryRow, transactionRow } from "../../../../lib/test-ledger";
+import { categoryRow, ledgerBooks, transactionRow } from "../../../../lib/test-ledger";
 import { spanLinkOf } from "../flow/links";
 import { niceScale } from "./chart";
 import { selectionFlows } from "./model";
@@ -27,24 +27,12 @@ const entry = (localId: string, iso: string, amount: number, categoryId: string)
         localId,
     });
 
-const books = (transactions: Doc<"transactions">[], categories: Doc<"categories">[]): LedgerBooks => ({
-    accounts: [],
-    appMeta: [{ key: "timeZone", value: "UTC" }],
-    budgetPlans: [],
-    budgets: [],
-    categories,
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    transactions,
-    transfers: [],
-});
+const books = (transactions: Doc<"transactions">[], categories: Doc<"categories">[]): LedgerBooks =>
+    ledgerBooks({
+        appMeta: [{ key: "timeZone", value: "UTC" }],
+        categories,
+        transactions,
+    });
 
 const ledgerOf = (entries: [string, string, number, string][], ids: string[]) =>
     prepareLedger(

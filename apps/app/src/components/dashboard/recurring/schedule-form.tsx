@@ -736,7 +736,7 @@ function FormBody({
     if (problems.has("amount")) {
         amountError = copy.form.errors.amount({ zero: amountText(0, currency, numberLocale) }).value;
     }
-    const showStop = Boolean(onStop) && schedule?.state === "active";
+    const showStop = schedule?.state === "active";
     let additions: ReactNode = null;
     if (perMonth > 0 && !amountDraft.pending) {
         const formatted = moneyFormat(perMonth, currency);

@@ -64,8 +64,9 @@ import {
 } from "@/lib/ledger-db";
 import { serverLedger } from "@/lib/ledger-server";
 import { claimHomeZone } from "@/lib/ledger-settings";
+import { lightPathOf } from "@/lib/ledger-window";
 import { profileOf } from "@/lib/ledger-write";
-import { lightPathOf, viewCovered } from "@/lib/light-views";
+import { viewCovered } from "@/lib/light-views";
 import { viewTransition } from "@/lib/motion";
 import { onboardingGate, readProgress, subscribeProgress } from "@/lib/onboarding";
 import { closePaywall, openPaywall, usePaywallTrigger } from "@/lib/paywall-trigger";

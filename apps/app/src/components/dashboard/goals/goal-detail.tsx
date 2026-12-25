@@ -37,8 +37,6 @@ import {
 } from "./shared";
 import type { GoalDetailData } from "./shared";
 
-export { GoalDetailSkeleton } from "./skeleton";
-
 interface KpiItem {
     key: string;
     label: string;

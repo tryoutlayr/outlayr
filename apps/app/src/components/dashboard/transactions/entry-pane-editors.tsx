@@ -35,9 +35,6 @@ const TOKEN_TRIGGER =
     "group rounded-app-sm hover:bg-app-hover focus-visible:ring-ring/30 data-popup-open:text-app-tint data-popup-open:underline data-popup-open:decoration-app-tint data-popup-open:decoration-1 data-popup-open:underline-offset-4 inline-flex max-w-full min-w-0 items-center gap-1 outline-none focus-visible:ring-3";
 const POPOVER = "w-[23rem] max-w-[calc(100vw-2rem)] p-3.5";
 
-export { useEntryCommit } from "./entry-pane-commit";
-export type { EntryCommit } from "./entry-pane-commit";
-
 interface AmountEditorProps {
     children: ReactNode;
     commit: EntryCommit;

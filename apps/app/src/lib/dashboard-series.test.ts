@@ -13,9 +13,9 @@ import {
     spentByCategory,
 } from "../components/dashboard/accounts/model";
 import { everyDay } from "../components/dashboard/home/model";
-import { heatOf } from "../components/dashboard/insights/breakdown/model";
+import { selectionFlows } from "../components/dashboard/insights/breakdown/model";
 import { accountFigures, advanceAccounts } from "./account-view";
-import { categoryBudget, categoryBudgets, categoryDetail, kpis, priorNetWorth, spendSeries } from "./dashboard-series";
+import { categoryBudget, categoryBudgets, kpis, priorNetWorth, spendSeries } from "./dashboard-series";
 import { cashFlow, categorySpend, monthlyTotals, netWorthHistory } from "./dashboard-series-insights";
 import { endOfDay, prepareLedger } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
@@ -28,7 +28,9 @@ import {
     budgetRow,
     categoryRow,
     docOf,
+    envelope,
     installmentPlanRow,
+    ledgerBooks,
     outsideMoveRow,
     outsidePaymentRow,
     transactionRow,
@@ -40,12 +42,6 @@ const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-10-20T15:00:00Z");
 const ALL = { accounts: [] } as const;
 const ALL_CATEGORIES = { ...ALL, category: null } as const;
-
-let sequence = 0;
-const envelope = (localId: string) => {
-    sequence += 1;
-    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
-};
 
 const category = (
     localId: string,
@@ -118,29 +114,10 @@ const budget = (categoryId: string, limit: number) =>
         type: BUDGET_TYPE.month,
     });
 
-const NO_BOOKS: LedgerBooks = {
-    accounts: [],
-    appMeta: [],
-    budgetPlans: [],
-    budgets: [],
-    categories: [],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    transactions: [],
-    transfers: [],
-};
-
 const caracas = [{ key: "timeZone", value: "America/Caracas" }];
 
 const books = (fields: Partial<LedgerBooks> = {}): LedgerBooks => ({
-    ...NO_BOOKS,
+    ...ledgerBooks(),
     accounts: [account("chase", "Chase"), account("cash", "Cash")],
     appMeta: caracas,
     categories: [
@@ -457,7 +434,7 @@ describe("monthly totals for one account", () => {
 });
 
 describe("an empty ledger", () => {
-    const ledger = prepareLedger(NO_BOOKS, NOW);
+    const ledger = prepareLedger(ledgerBooks(), NOW);
 
     it("reads as zeros and empty lists, never throwing", () => {
         const { income, kept, netWorth, spent } = kpis(ledger, oct, ALL);
@@ -468,40 +445,6 @@ describe("an empty ledger", () => {
         expect(cashFlow(ledger, oct, ALL).links).toStrictEqual([]);
         expect(monthlyTotals(ledger, oct, ALL)).toStrictEqual([{ ended: false, income: 0, key: "2026-10", spent: 0 }]);
         expect(netWorthHistory(ledger, oct, ALL)).toHaveLength(12);
-        expect(categoryDetail(ledger, "groceries", oct, ALL).average).toBeNull();
-    });
-});
-
-describe("category detail", () => {
-    const detail = categoryDetail(prepareLedger(october(), NOW), "groceries", oct, ALL);
-
-    it("merges a merchant's spellings and ranks merchants by amount", () => {
-        expect(detail.merchants.map(({ amount, count, name }) => ({ amount, count, name }))).toStrictEqual([
-            { amount: 140, count: 2, name: "Costco" },
-            { amount: 54, count: 1, name: "Whole Foods" },
-        ]);
-    });
-
-    it("finds the peak day and the shares by account", () => {
-        expect(detail.peak).toStrictEqual({ amount: 100, date: "2026-10-03" });
-        expect(detail.byAccount.map(({ id, share }) => [id, Math.round(share * 100)])).toStrictEqual([
-            ["chase", 79],
-            ["cash", 21],
-        ]);
-    });
-
-    it("sets this month against the mean of the three before it", () => {
-        expect(detail.months.map(({ amount }) => amount)).toStrictEqual([100, 200, 300, 194]);
-        expect([detail.average, detail.versus]).toStrictEqual([200, -6]);
-    });
-
-    it("gives no average until the three months before lie inside the history", () => {
-        const recent = prepareLedger(
-            books({ transactions: [entry("only", "2026-09-05T16:00:00Z", 300, { categoryId: "groceries" })] }),
-            NOW
-        );
-
-        expect(categoryDetail(recent, "groceries", oct, ALL).average).toBeNull();
     });
 });
 
@@ -832,29 +775,17 @@ describe("an entry split across categories", () => {
             ["groceries", 70],
             ["home", 30],
         ]);
-        const matrix = heatOf(ledger, ALL, oct, { category: "home", dimension: "merchant", metric: "spent" });
-
-        expect(matrix.rows.map((row) => row.values.at(-1))).toStrictEqual([30]);
-    });
-
-    it("lists a category's entry once and its parts still add up to the figure", () => {
-        const ledger = prepareLedger(
-            books({
-                categories: [
-                    category("groceries", { color: null, name: "Groceries" }),
-                    category("costco", { color: null, name: "Costco", parentId: "groceries" }),
-                    category("market", { color: null, name: "Market", parentId: "groceries" }),
-                ],
-                transactionSplits: [part("run", "costco", 70, 0), part("run", "market", 30, 1)],
-                transactions: [entry("run", "2026-10-04T16:00:00Z", 100, { categoryId: "costco" })],
-            }),
-            NOW
+        const flows = selectionFlows(
+            ledger,
+            ALL,
+            oct.from,
+            oct.to,
+            { category: "home", dimension: "merchant", metric: "spent" },
+            { links: [], tags: [] },
+            "uncategorized:home"
         );
-        const detail = categoryDetail(ledger, "groceries", oct, ALL);
 
-        expect(detail.spent).toBe(100);
-        expect(detail.count).toBe(1);
-        expect(detail.merchants).toStrictEqual([{ amount: 100, count: 1, name: "Groceries", share: 1 }]);
+        expect(flows.map(({ value }) => value)).toStrictEqual([30]);
     });
 });
 

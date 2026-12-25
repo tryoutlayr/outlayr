@@ -49,12 +49,12 @@ export interface AccountRow {
     value: number;
 }
 
-/** `accountBalances` keeps open accounts in `sortOrder` and one row each, so the two line up by index. */
 export const isCard = (row: AccountRow) =>
     row.kind === "liability" && row.loanTermMonths == null && (row.statementDay !== null || row.creditLimit !== null);
 
 export function accountRows(ledger: Ledger, overview: Overview): AccountRow[] {
     return openAccounts(ledger.books).flatMap((row, index) => {
+        // `accountBalances` keeps open accounts in `sortOrder` and one row each, so the two line up by index.
         const shown = overview.balances.accounts[index];
         if (!shown || shown.name !== row.name) {
             return [];

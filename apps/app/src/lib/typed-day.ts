@@ -7,11 +7,6 @@ export type DayParse =
     | { kind: "empty" }
     | { kind: "invalid"; reason: "unreadable" | "noSuchDay" | "outOfBounds" };
 
-export type RangeParse =
-    | { kind: "range"; from: string; reversed?: true; single: boolean; to: string }
-    | { kind: "empty" }
-    | { kind: "invalid"; reason: "unreadable" | "noSuchDay" | "outOfBounds" };
-
 export type DayTimeParse =
     | { kind: "dayTime"; day: string; minute: number | null }
     | { kind: "empty" }
@@ -19,22 +14,16 @@ export type DayTimeParse =
 
 export interface FieldWords {
     ago: string;
-    allTime: string;
     am: readonly string[];
     at: string;
     clear: string;
     clockError: string;
-    custom: string;
     addTime: string;
     dateLabel: string;
-    endBeforeStart: string;
     endOf: string;
-    from: string;
     hint: string;
     inWord: string;
     last: string;
-    lastMonth: string;
-    lastYear: string;
     missingTime: string;
     next: string;
     noDate: string;
@@ -56,11 +45,8 @@ export interface FieldWords {
     };
     required: string;
     startOf: string;
-    thisMonth: string;
-    thisYear: string;
     timeHint: string;
     timeLabel: string;
-    to: string;
     unreadable: string;
     units: {
         day: readonly string[];
@@ -68,7 +54,6 @@ export interface FieldWords {
         week: readonly string[];
         year: readonly string[];
     };
-    until: string;
 }
 
 interface NamedIndex {
@@ -91,7 +76,6 @@ export interface DayLexicon {
         next: readonly string[];
         of: readonly string[];
         startOf: readonly string[];
-        to: readonly string[];
     };
     dateLocale: string;
     months: readonly NamedIndex[];
@@ -238,21 +222,15 @@ const metasOf = (locale: string) => {
 export const ENGLISH_FIELD_WORDS: FieldWords = {
     addTime: "Add a time",
     ago: "ago",
-    allTime: "all time",
     am: ["am", "a"],
     at: "at",
     clear: "Clear",
     clockError: "Use a time like 9:30 PM or 21:30",
-    custom: "Custom",
     dateLabel: "Date",
-    endBeforeStart: "Ends before it starts",
     endOf: "end of",
-    from: "From",
     hint: "MM/DD/YYYY",
     inWord: "in",
     last: "last",
-    lastMonth: "last month",
-    lastYear: "last year",
     missingTime: "This time doesn't exist on that day",
     next: "next",
     noDate: "No date",
@@ -274,11 +252,8 @@ export const ENGLISH_FIELD_WORDS: FieldWords = {
     },
     required: "Pick a date first",
     startOf: "start of",
-    thisMonth: "this month",
-    thisYear: "this year",
     timeHint: "Type any time, 21:40 or 9:40p",
     timeLabel: "Time",
-    to: "to",
     unreadable: "Unreadable date",
     units: {
         day: ["day", "days"],
@@ -286,7 +261,6 @@ export const ENGLISH_FIELD_WORDS: FieldWords = {
         week: ["week", "weeks"],
         year: ["year", "years"],
     },
-    until: "Until",
 };
 
 const unitWordsOf = (words: FieldWords): UnitWord[] => {
@@ -316,7 +290,6 @@ function compile(locale: string, words: FieldWords): DayLexicon {
         next: normalizeList([words.next]),
         of: normalizeList([words.of]),
         startOf: normalizeList([words.startOf]),
-        to: normalizeList([words.to]),
     };
     return {
         connective,
@@ -350,7 +323,6 @@ export function dayLexicon(locale: string, words: FieldWords): DayLexicon {
             next: mergeWords("next"),
             of: mergeWords("of"),
             startOf: mergeWords("startOf"),
-            to: mergeWords("to"),
         },
         dateLocale: local.dateLocale,
         months: mergeNamed(local.months, ENGLISH_LEXICON.months),
@@ -678,96 +650,6 @@ export function parseDay(text: string, context: DayContext): DayParse {
         parseNumeric(normalized, context) ??
         parseBareNumber(normalized, context) ?? { kind: "invalid", reason: "unreadable" }
     );
-}
-
-const rangeOf = (from: string, to: string): RangeParse => ({ kind: "range", from, single: false, to });
-
-const rangeSpecial = (text: string, context: DayContext): RangeParse | null => {
-    const { words } = context.lexicon;
-    const today = splitDay(context.today);
-    const monthStart = isoOf(today.year, today.month, 1);
-    const monthEnd = isoOf(today.year, today.month, daysInMonth(today.year, today.month));
-    const previousMonthStart = addMonthsClamped(monthStart, -1);
-    const previousMonthEnd = addDayStrings(monthStart, -1);
-    const yearStart = isoOf(today.year, 1, 1);
-    const yearEnd = isoOf(today.year, MONTHS, 31);
-    const previousYearStart = isoOf(today.year - 1, 1, 1);
-    const previousYearEnd = isoOf(today.year - 1, MONTHS, 31);
-    const phrase = (local: string, english: string) =>
-        text === normalizeTyped(local) || text === normalizeTyped(english);
-    if (phrase(words.allTime, ENGLISH_FIELD_WORDS.allTime)) {
-        return rangeOf("", "");
-    }
-    if (phrase(words.thisMonth, ENGLISH_FIELD_WORDS.thisMonth)) {
-        return rangeOf(monthStart, monthEnd);
-    }
-    if (phrase(words.lastMonth, ENGLISH_FIELD_WORDS.lastMonth)) {
-        return rangeOf(previousMonthStart, previousMonthEnd);
-    }
-    if (phrase(words.thisYear, ENGLISH_FIELD_WORDS.thisYear)) {
-        return rangeOf(yearStart, yearEnd);
-    }
-    if (phrase(words.lastYear, ENGLISH_FIELD_WORDS.lastYear)) {
-        return rangeOf(previousYearStart, previousYearEnd);
-    }
-    const lastWord = context.lexicon.connective.last.join("|");
-    const units = unitPattern(context.lexicon);
-    const lastMatch =
-        new RegExp(`^(?:${lastWord})\\s+(\\d+)\\s*(${units})$`).exec(text) ??
-        new RegExp(`^(${units})\\s+(\\d+)\\s+(?:${lastWord})$`).exec(text);
-    if (lastMatch !== null) {
-        const swapped = new RegExp(`^(${units})\\s+(\\d+)`).test(text);
-        const amount = Number(swapped ? lastMatch[2] : lastMatch[1]);
-        const rawUnit = swapped ? lastMatch[1] : lastMatch[2];
-        const unit = context.lexicon.unitWords.find((entry) => entry.word === rawUnit)?.unit ?? "d";
-        let from: string | null;
-        if (unit === "m") {
-            from = shiftMonths(context.today, -amount);
-        } else if (unit === "y") {
-            from = shiftMonths(context.today, -amount * MONTHS);
-        } else {
-            from = shiftDays(context.today, unit === "w" ? -amount * WEEK : -amount);
-        }
-        return from === null ? { kind: "invalid", reason: "outOfBounds" } : rangeOf(from, context.today);
-    }
-    return null;
-};
-
-export function parseRange(text: string, context: DayContext): RangeParse {
-    const normalized = normalizeTyped(text);
-    if (normalized === "") {
-        return { kind: "empty" };
-    }
-    const special = rangeSpecial(normalized, context);
-    if (special !== null) {
-        return special;
-    }
-    const connectors = unique([...context.lexicon.connective.to, ...ENGLISH_LEXICON.connective.to])
-        .filter(Boolean)
-        .toSorted((left, right) => right.length - left.length);
-    const splitAt = (connector: string) => {
-        const at = normalized.indexOf(` ${connector} `);
-        return at === -1 ? null : ([normalized.slice(0, at), normalized.slice(at + connector.length + 2)] as const);
-    };
-    const dash = normalized.split(" - ");
-    const fromDash: [string, string] | null = dash.length === 2 ? [dash[0] ?? "", dash[1] ?? ""] : null;
-    const parts = connectors.map(splitAt).find((part) => part !== null) ?? fromDash;
-    if (parts !== null) {
-        const [left, right] = parts;
-        const from = parseDay(left, context);
-        if (from.kind !== "day") {
-            return from.kind === "empty" ? { kind: "empty" } : from;
-        }
-        const to = parseDay(right, context);
-        if (to.kind !== "day") {
-            return to.kind === "empty" ? { kind: "empty" } : to;
-        }
-        return from.day <= to.day
-            ? { kind: "range", from: from.day, single: false, to: to.day }
-            : { kind: "range", from: from.day, reversed: true, single: false, to: to.day };
-    }
-    const day = parseDay(normalized, context);
-    return day.kind === "day" ? { kind: "range", from: day.day, single: true, to: day.day } : day;
 }
 
 interface ClockMark {

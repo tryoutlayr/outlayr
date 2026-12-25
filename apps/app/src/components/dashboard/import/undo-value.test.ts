@@ -3,19 +3,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { heldBalance } from "@/components/dashboard/accounts/model";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
-import type { LedgerBooks } from "@/lib/ledger-books";
 
-import { accountRow, transactionRow, transferRow } from "../../../lib/test-ledger";
+import { accountRow, envelope, ledgerBooks, transactionRow, transferRow } from "../../../lib/test-ledger";
 import { balanceAfterRemoval, removedValue, undoPlan } from "./undo-value";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-12-04T15:00:00Z");
-
-let sequence = 0;
-const envelope = (localId: string) => {
-    sequence += 1;
-    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
-};
 
 const account = accountRow({
     ...envelope("visa"),
@@ -43,28 +36,15 @@ const entry = (localId: string, iso: string, amount: number, fields: EntryFields
         ...fields,
     });
 
-const books: LedgerBooks = {
+const books = ledgerBooks({
     accounts: [account],
     appMeta: [{ key: "timeZone", value: "UTC" }],
-    budgetPlans: [],
-    budgets: [],
-    categories: [],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    savingsGoals: [],
-    transactionSplits: [],
     transactions: [
         entry("normal", "2026-12-02T16:00:00Z", 20),
         entry("foreign", "2026-12-03T16:00:00Z", 100, { currency: "VES", amountUsd: 1 }),
         entry("future", "2026-12-11T16:00:00Z", 15.49),
     ],
-    transfers: [],
-};
+});
 
 describe("removedValue", () => {
     it("leaves out future-dated rows and values a foreign row in the account currency", () => {

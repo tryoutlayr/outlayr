@@ -78,14 +78,6 @@ const shareOf = (ledger: Pick<Ledger, "currency">, pool: readonly LedgerRow[], p
     return everything > 0 ? spent / everything : 0;
 };
 
-/** One share for the list and the detail: the period total includes uncategorized entries. */
-export const categoryShare = (
-    ledger: Pick<Ledger, "currency" | "rows">,
-    income: boolean,
-    period: Period,
-    spent: number
-) => shareOf(ledger, rowsOf(ledger, NO_SCOPE, income), period, spent);
-
 export function categoryFigures(ledger: Ledger, category: Category, period: Period): CategoryFigures {
     const pool = rowsOf(ledger, NO_SCOPE, category.income);
     const mine = partsOf(ledger, NO_SCOPE, category.income).filter((row) =>

@@ -421,9 +421,6 @@ function DatabasesDialog({
         }
     };
 
-    const openRead = () => read();
-    const openDisconnect = () => disconnect();
-
     let primaryLabel: ReactNode = notion.importSelected;
     if (chosen.size === 1) {
         primaryLabel = notion.importOne;
@@ -431,7 +428,7 @@ function DatabasesDialog({
         primaryLabel = notion.importDatabases({ count: chosen.size });
     }
     let primaryDisabled = busy || chosen.size === 0;
-    let primaryAction: () => void = openRead;
+    let primaryAction: () => void = read;
     if (busy) {
         primaryLabel = notion.reading;
         primaryDisabled = true;
@@ -488,7 +485,7 @@ function DatabasesDialog({
                 loadingText={notion.loading}
                 sources={sources}
             />
-            <MoreSection onConnect={connect} onDisconnect={openDisconnect} onUpload={upload} />
+            <MoreSection onConnect={connect} onDisconnect={disconnect} onUpload={upload} />
             {stale ? (
                 <div className="border-app-rule text-app-body text-app-ink border-y px-1 py-3">
                     <b className="block font-medium">{notion.staleTitle}</b>

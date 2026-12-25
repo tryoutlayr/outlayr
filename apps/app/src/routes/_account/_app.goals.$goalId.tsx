@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { GoalDetail, GoalDetailSkeleton } from "@/components/dashboard/goals/goal-detail";
+import { GoalDetail } from "@/components/dashboard/goals/goal-detail";
+import { GoalDetailSkeleton } from "@/components/dashboard/goals/skeleton";
 import { pageHead } from "@/lib/route-title";
 
 export const Route = createFileRoute("/_account/_app/goals/$goalId")({

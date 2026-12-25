@@ -905,7 +905,7 @@ export function EmptyDebts() {
 
 export function EmptyTab({ counts, onTab, tab }: { counts: Record<Tab, number>; onTab: (tab: Tab) => void; tab: Tab }) {
     const { empty, tabs, v2 } = useIntlayer("dashboard-debts");
-    const fallback: Tab = TABS.find((each) => each !== tab && (counts[each] ?? 0) > 0) ?? "open";
+    const fallback: Tab = TABS.find((each) => each !== tab && counts[each] > 0) ?? "open";
     const labels: Record<Tab, ReactNode> = {
         open: v2.open,
         owesYou: tabs.owesYou,

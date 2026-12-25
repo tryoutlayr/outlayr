@@ -38,15 +38,7 @@ export interface SplitDialogProps {
     parts: readonly Allocation[];
 }
 
-export function SplitDialog({
-    entry,
-    onClose,
-    parts: saved,
-}: {
-    entry: SplitEntry;
-    onClose: () => void;
-    parts: readonly Allocation[];
-}) {
+export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter();

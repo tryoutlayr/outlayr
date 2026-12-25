@@ -18,7 +18,7 @@ import { ROW_WRAP } from "../recurring/row-style";
 import { useRowsEnter } from "../use-rows-enter";
 import type { CurrencyTotals } from "./done-totals";
 import { useEntryDay } from "./file-parts";
-import { netTone } from "./history";
+import { netTone } from "./history-detail";
 import { IMPORT_ROW, importRowStyle } from "./row-motion";
 
 export interface Fix {
@@ -79,28 +79,27 @@ export function DoneFigures({
     const { done } = copy;
     const { money } = useDisplayFormat();
     const numberLocale = useNumberLocale();
-    const currencies = byCurrency.length > 0 ? byCurrency : [];
-    const received = currencies.map((row) => ({
+    const received = byCurrency.map((row) => ({
         currency: row.currency,
         tone: "text-app-income",
         value: money(row.in, row.currency),
     }));
-    const spent = currencies.map((row) => ({
+    const spent = byCurrency.map((row) => ({
         currency: row.currency,
         tone: "text-app-danger-text",
         value: money(row.out, row.currency),
     }));
-    const spentPhone = currencies.map((row) => ({
+    const spentPhone = byCurrency.map((row) => ({
         currency: row.currency,
         tone: "text-app-danger-text",
         value: money(-row.out, row.currency, "always"),
     }));
-    const net = currencies.map((row) => ({
+    const net = byCurrency.map((row) => ({
         currency: row.currency,
         tone: "",
         value: money(row.net, row.currency, "always"),
     }));
-    const netPhone = currencies.map((row) => ({
+    const netPhone = byCurrency.map((row) => ({
         currency: row.currency,
         tone: netTone(row.net),
         value: money(row.net, row.currency, "always"),

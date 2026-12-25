@@ -1,4 +1,3 @@
-import { matches } from "./rules";
 import type { Action, CategoryKinds, Condition, Rule, RuleEntry } from "./rules";
 
 type TextCondition = Extract<Condition, { field: "merchant" | "description" }>;
@@ -139,6 +138,3 @@ export function ruleFromPicks(picks: RulePicks, id: string): Rule {
         on: true,
     };
 }
-
-export const matchedBy = (rule: Rule, entries: readonly RuleEntry[], kinds: CategoryKinds) =>
-    entries.filter((entry) => matches(rule, entry, kinds)).length;

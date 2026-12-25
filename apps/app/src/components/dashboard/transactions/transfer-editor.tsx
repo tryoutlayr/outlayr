@@ -17,6 +17,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { AccountTile } from "@/components/ledger/tiles";
 import { useAmountDraft } from "@/components/ui/amount-draft";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { ExchangeField } from "@/components/ui/exchange-field";
 import { FeeInput } from "@/components/ui/fee-input";
 import { parseAmount } from "@/lib/account-writes";
@@ -41,7 +42,7 @@ import {
 } from "@/lib/transfer-writes";
 import type { TransferDoc, TransferProblem, TransferValues } from "@/lib/transfer-writes";
 
-import { DateRow, NoteSlot, QUIET_INPUT, Slot } from "./entry-form-parts";
+import { NoteSlot, QUIET_INPUT, Slot } from "./entry-form-parts";
 
 const FEE_SIDES = ["source", "destination"] as const satisfies readonly FeeSide[];
 // Native offers EUR (BCV) only for money arriving in bolivars.
@@ -312,16 +313,16 @@ export function TransferEditor({
             />
             <div className="mt-4">
                 <Slot error={dateError} label={detail.date} quiet>
-                    <DateRow
-                        onChange={pickDate}
+                    <DateTimeField
                         onDayInvalid={(invalid) => {
                             dateInvalid.current = invalid;
                         }}
                         onInvalid={(invalid) => {
                             timeInvalid.current = invalid;
                         }}
+                        onValue={pickDate}
                         quiet
-                        text={values.dateText}
+                        value={values.dateText}
                     />
                 </Slot>
                 {FEE_SIDES.map((side) => {

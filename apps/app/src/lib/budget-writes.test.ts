@@ -6,31 +6,13 @@ import type { Budget, BudgetDraft } from "./budget-writes";
 import { budgetPlanId, createdBudget, editedBudget, plannedMonths, windowAnchorDay } from "./budget-writes";
 import { prepareLedger, startOfDay } from "./dashboard-series-ledger";
 import type { LedgerBooks } from "./ledger-books";
-import { docOf } from "./test-ledger";
+import { docOf, ledgerBooks } from "./test-ledger";
 
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 10, 10, 18);
 const EARLIER = NOW - 1000;
 
-const books = (extra: Partial<LedgerBooks> = {}): LedgerBooks => ({
-    accounts: [],
-    appMeta: [],
-    budgetPlans: [],
-    budgets: [],
-    categories: [],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    transactions: [],
-    transfers: [],
-    ...extra,
-});
+const books = ledgerBooks;
 
 const ledgerOf = (extra: Partial<LedgerBooks> = {}) => ({
     ...prepareLedger(books(extra), NOW),

@@ -53,11 +53,10 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
     const summaryId = `pace-summary-${useId().replaceAll(":", "")}`;
     const points = spendingPace(ledger, filters.range, filters, filters.categories);
     const callouts = paceCallouts(ledger, filters.range, filters, filters.categories);
-    const end = points.at(-1);
-    const last = end;
+    const last = points.at(-1);
     const lastDay = last?.day ?? filters.range.to;
-    const compare = (end?.previous ?? 0) > 0;
-    const noSpending = quiet || !end?.spent;
+    const compare = (last?.previous ?? 0) > 0;
+    const noSpending = quiet || !last?.spent;
     const filtered = filters.accounts.length > 0 || filters.categories.length > 0;
     const current = periodOf(filters.currentKey, ledger.firstDayOfMonth);
     const month = date.month(current.key);

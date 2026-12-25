@@ -62,7 +62,6 @@ import { readTyped } from "@/lib/typed-amount";
 import { useIncomingRules } from "../rules/incoming";
 import { ruleInput, useAddEntry } from "./entry-add";
 import {
-    DateRow,
     KindTabs,
     merchantOf,
     NoteSlot,
@@ -85,10 +84,6 @@ const REPEATS = [
 const NO_ACCOUNT = "none";
 const carriesFiles = (data: DataTransfer | null): data is DataTransfer =>
     data !== null && [...data.types].includes("Files");
-/**
- * The fields the Add dialog and the edit drawer share. `onChange` carries a typed change and `onPick` a choice,
- * which a drawer saves at once while it waits for the blur on text.
- */
 function feeOfRate({ amountText, currency }: EntryValues, rate: number) {
     const decimals = decimalsFor(currency);
     return roundMoney(parseAmount(amountText, decimals) * rate, decimals);
@@ -846,12 +841,12 @@ function EntryFields({
                     {categoryField}
                     {noAccountLine}
                     <Slot error={dateError} label={form.date} quiet={quiet}>
-                        <DateRow
-                            onChange={(dateText) => onPick({ dateText })}
+                        <DateTimeField
                             onDayInvalid={onDateInvalid}
                             onInvalid={onTimeInvalid}
+                            onValue={(dateText) => onPick({ dateText })}
                             quiet
-                            text={values.dateText}
+                            value={values.dateText}
                         />
                     </Slot>
                     {feeField}

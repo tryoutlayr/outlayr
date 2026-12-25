@@ -4,18 +4,12 @@ import { describe, expect, it } from "vite-plus/test";
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
-import { categoryRow, transactionRow } from "../../../../lib/test-ledger";
+import { categoryRow, envelope, ledgerBooks, transactionRow } from "../../../../lib/test-ledger";
 import { headlineOf, monthEvidenceOf, plotOf, yearOf, yearOfSpan } from "./model";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-11-20T15:00:00Z");
 const scope = { accounts: [] } as const;
-
-let sequence = 0;
-const envelope = (localId: string) => {
-    sequence += 1;
-    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
-};
 
 const category = (localId: string, name: string) =>
     categoryRow({
@@ -36,24 +30,12 @@ const entry = (localId: string, iso: string, amount: number, categoryId: string,
         recurringType: RECURRING_TYPE.none,
     });
 
-const books = (transactions: LedgerBooks["transactions"]): LedgerBooks => ({
-    accounts: [],
-    appMeta: [{ key: "timeZone", value: "UTC" }],
-    budgetPlans: [],
-    budgets: [],
-    categories: [category("rent", "Salary"), category("food", "Groceries")],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    transactions,
-    transfers: [],
-});
+const books = (transactions: LedgerBooks["transactions"]): LedgerBooks =>
+    ledgerBooks({
+        appMeta: [{ key: "timeZone", value: "UTC" }],
+        categories: [category("rent", "Salary"), category("food", "Groceries")],
+        transactions,
+    });
 
 const partialRows = [
     entry("sep-pay", "2026-09-01T12:00:00Z", 900, "rent", true),

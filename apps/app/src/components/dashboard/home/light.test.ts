@@ -12,8 +12,10 @@ import {
     accountRow,
     budgetRow,
     categoryRow,
+    envelope,
     installmentPlanRow,
     installmentRow,
+    ledgerBooks,
     outsideMoveRow,
     outsidePaymentRow,
     rateRow,
@@ -24,7 +26,8 @@ import {
 import { categoryBudgets, kpis } from "../../../lib/dashboard-series";
 import { periodTotal, prepareLedger, rowsBetween, total } from "../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../lib/dashboard-series-period";
-import { lightSince, reachesOpening, viewCovered } from "../../../lib/light-views";
+import { lightSince } from "../../../lib/ledger-window";
+import { reachesOpening, viewCovered } from "../../../lib/light-views";
 import { accountEntries, accountRows, accountsCovered, earlierEntries, statementOf } from "../accounts/model";
 import { budgetsOverview } from "../budgets/model";
 import { periodKeysOf } from "../shell/period-keys";
@@ -49,11 +52,6 @@ function seededRandom(seed: number) {
     };
 }
 
-let sequence = 0;
-const envelope = (localId: string) => {
-    sequence += 1;
-    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
-};
 const accountDoc = (localId: string, fields: Partial<Doc<"accounts">>) =>
     accountRow({
         ...envelope(localId),
@@ -144,13 +142,12 @@ function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
     };
     const account = (localId: string, currency: string, kind?: string) =>
         accountDoc(localId, { currency, initialBalance: 250, initialBalanceDate: FIRST_DAY, kind, name: localId });
-    return {
+    return ledgerBooks({
         accounts: [account("cash", "USD"), account("bank", "VES"), account("card", "EUR", "credit")],
         appMeta: [
             { key: "timeZone", value: "America/Caracas" },
             { key: "currency", value: "VES" },
         ],
-        budgetPlans: [],
         budgets: [
             budgetDoc("budget-food", {
                 amount: 400,
@@ -179,18 +176,13 @@ function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
                 rateDoc(`eur-${date}`, { date, quote: "EUR", rate: 0.9 + index * 0.0001 }),
             ];
         }).flat(),
-        installmentAllocations: [],
         installmentPlans: [installmentPlanDoc("plan", { accountId: "card" })],
-        installments: [],
-        mainBudget: [],
         outsideMoves: Array.from({ length: 80 }, (_, index) =>
             outsideMoveDoc(`move-${index}`, { ...stamp(), accountId: pick(ACCOUNT_IDS) })
         ),
         outsidePayments: Array.from({ length: 80 }, (_, index) =>
             outsidePaymentDoc(`payment-${index}`, { ...stamp(), planId: "plan" })
         ),
-        savingsGoals: [],
-        transactionSplits: [],
         transactions: Array.from({ length: 4000 }, (_, index) => {
             const categoryId = pick(CATEGORY_IDS);
             return transactionDoc(`entry-${index}`, {
@@ -224,7 +216,7 @@ function books(budget: Partial<Doc<"budgets">> = {}): LedgerBooks {
                 toCurrency: pick(CURRENCIES),
             });
         }),
-    };
+    });
 }
 
 function opened(all: LedgerBooks, cutoff = CUTOFF) {

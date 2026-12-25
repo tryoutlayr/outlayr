@@ -1,4 +1,4 @@
-import { useOnChange, useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
 import type { ChangeEvent, ClipboardEvent, FocusEvent, ReactNode } from "react";
 
@@ -13,9 +13,7 @@ import { carriesLabel } from "@/lib/labelled-amount";
 /** A goal amount: the label above an input group with the fixed currency as its leading addon. */
 export function GoalMoneyField({
     amount,
-    autoFocus = false,
     currency,
-    disabled = false,
     error,
     invalid = false,
     label,
@@ -24,9 +22,7 @@ export function GoalMoneyField({
     requiredMessage,
 }: {
     amount: number | null;
-    autoFocus?: boolean;
     currency: string;
-    disabled?: boolean;
     error?: ReactNode;
     invalid?: boolean;
     label: ReactNode;
@@ -52,12 +48,6 @@ export function GoalMoneyField({
         held.current = pending;
         onDraft?.(pending);
     };
-    useOnMount(() => {
-        if (autoFocus) {
-            input.current?.focus();
-            input.current?.select();
-        }
-    });
     useOnUnmount(() => report(false));
     useSubmitGuard(input, held, () => {
         setWarned(true);
@@ -149,7 +139,6 @@ export function GoalMoneyField({
                     aria-invalid={bad || undefined}
                     autoComplete="off"
                     className="dash-figure text-app-body text-right font-mono tabular-nums"
-                    disabled={disabled}
                     id={inputId}
                     inputMode="decimal"
                     onBlur={blur}

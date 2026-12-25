@@ -56,7 +56,7 @@ const forgetUnsent = () => {
     }
 };
 
-const storedKeys = (profileId: string | null) => {
+export const unsentKeys = (profileId: string | null) => {
     try {
         const prefix = unsentPrefix(profileId);
         return Object.keys(localStorage).filter(
@@ -67,11 +67,9 @@ const storedKeys = (profileId: string | null) => {
     }
 };
 
-export const unsentKeys = storedKeys;
-
 export function forgetProfileUnsent(profileId: string | null) {
     try {
-        for (const key of storedKeys(profileId)) {
+        for (const key of unsentKeys(profileId)) {
             localStorage.removeItem(key);
         }
     } catch {

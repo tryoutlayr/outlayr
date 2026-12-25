@@ -199,7 +199,6 @@ export function MerchantGroups({
         }
         data.setPage(page);
     };
-    const openRule = (groupRows: readonly FoldedRow[]) => setRuleRows(groupRows);
 
     return (
         <div className="@container flex min-w-0 flex-col">
@@ -405,7 +404,7 @@ export function MerchantGroups({
                                                 {copy.viewEntries({ name: group.name })}
                                                 <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={2} />
                                             </Button>
-                                            <Button onClick={() => openRule(group.rows)} size="sm" variant="outline">
+                                            <Button onClick={() => setRuleRows(group.rows)} size="sm" variant="outline">
                                                 {copy.createRule}
                                             </Button>
                                         </>

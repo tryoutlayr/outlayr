@@ -367,12 +367,7 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
             return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
         };
         let debtSort = 3;
-        const addAccount = (
-            localId: string,
-            name: string,
-            currency: string,
-            extra: Record<string, number | string | null> = {}
-        ) => {
+        const addAccount = (localId: string, name: string, currency: string) => {
             rows.push({
                 ...meta,
                 table: "accounts",
@@ -387,7 +382,6 @@ export function fixtureRows({ features = false }: { features?: boolean } = {}) {
                     kind: "person",
                     name,
                     sortOrder: debtSort,
-                    ...extra,
                 } as Extract<PushRow, { table: "accounts" }>["fields"],
             });
             debtSort += 1;

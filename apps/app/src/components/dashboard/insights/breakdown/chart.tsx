@@ -20,12 +20,10 @@ const LABEL_GAP_PHONE = 22;
 const LABEL_GAP_DESKTOP = 24;
 const AMOUNT_LABEL_GAP_PHONE = 24;
 const AMOUNT_LABEL_GAP_DESKTOP = 30;
-const ROW_HEIGHT_PHONE = 30;
-const ROW_HEIGHT_DESKTOP = 30;
+const ROW_HEIGHT = 30;
 const AXIS_TOP_PHONE = 28;
 const AXIS_TOP_DESKTOP = 30;
-const AXIS_BOTTOM_PHONE = 16;
-const AXIS_BOTTOM_DESKTOP = 16;
+const AXIS_BOTTOM = 16;
 const AMOUNT_HEIGHT_PHONE = 250;
 const AMOUNT_HEIGHT_DESKTOP = 340;
 const DIM = 0.55;
@@ -50,7 +48,6 @@ interface LabelItem {
 }
 
 interface Geometry {
-    axisBottom: number;
     axisTop: number;
     compact: boolean;
     height: number;
@@ -60,7 +57,6 @@ interface Geometry {
     plotLeft: number;
     plotRight: number;
     plotTop: number;
-    rowHeight: number;
     scale: { high: number; low: number; ticks: number[] };
     width: number;
     xOf: (index: number) => number;
@@ -108,29 +104,26 @@ function geometryOf(chart: RankChart, mode: ChartMode, width: number): Geometry 
     }
     const plotRight = labelX - rightGap;
     const axisTop = compact ? AXIS_TOP_PHONE : AXIS_TOP_DESKTOP;
-    const axisBottom = compact ? AXIS_BOTTOM_PHONE : AXIS_BOTTOM_DESKTOP;
-    const rowHeight = compact ? ROW_HEIGHT_PHONE : ROW_HEIGHT_DESKTOP;
-    const rankHeight = axisTop + chart.maxRank * rowHeight + axisBottom;
-    const labelRoom = axisTop + chart.visible.length * labelGap + axisBottom;
+    const rankHeight = axisTop + chart.maxRank * ROW_HEIGHT + AXIS_BOTTOM;
+    const labelRoom = axisTop + chart.visible.length * labelGap + AXIS_BOTTOM;
     let height = compact ? AMOUNT_HEIGHT_PHONE : AMOUNT_HEIGHT_DESKTOP;
     if (mode === "rank") {
         height = Math.max(rankHeight, labelRoom);
     }
     const plotTop = axisTop + 4;
-    const plotBottom = height - axisBottom;
+    const plotBottom = height - AXIS_BOTTOM;
     const count = chart.columns.length;
     const allValues = chart.visible.flatMap((series) =>
         series.values.flatMap((value) => (value === null ? [] : [value]))
     );
     const scale = niceScale(Math.min(...allValues, 0), Math.max(...allValues, 0));
     const xOf = (index: number) => (count <= 1 ? plotLeft : plotLeft + (index / (count - 1)) * (plotRight - plotLeft));
-    const yOfRank = (rank: number) => axisTop + (rank - 0.5) * rowHeight;
+    const yOfRank = (rank: number) => axisTop + (rank - 0.5) * ROW_HEIGHT;
     const yOfAmount = (value: number) =>
         plotBottom - ((value - scale.low) / (scale.high - scale.low)) * (plotBottom - plotTop);
     const yOf = (rank: number | null, value: number) =>
         mode === "rank" ? yOfRank(rank ?? chart.maxRank) : yOfAmount(value);
     return {
-        axisBottom,
         axisTop,
         compact,
         height,
@@ -140,7 +133,6 @@ function geometryOf(chart: RankChart, mode: ChartMode, width: number): Geometry 
         plotLeft,
         plotRight,
         plotTop,
-        rowHeight,
         scale,
         width,
         xOf,
@@ -532,21 +524,8 @@ export function MoverChart({
 
     const width = Math.max(box.width, phone ? 320 : 560);
     const geometry = geometryOf(chart, mode, width);
-    const {
-        axisTop,
-        compact,
-        height,
-        labelX,
-        plotBottom,
-        plotLeft,
-        plotRight,
-        rowHeight,
-        scale,
-        xOf,
-        yOf,
-        yOfAmount,
-        yOfRank,
-    } = geometry;
+    const { axisTop, compact, height, labelX, plotBottom, plotLeft, plotRight, scale, xOf, yOf, yOfAmount, yOfRank } =
+        geometry;
     const { columns } = chart;
     const count = columns.length;
     const validHover = hoverId !== null && chart.visible.some((series) => series.id === hoverId) ? hoverId : null;
@@ -755,7 +734,7 @@ export function MoverChart({
                             <g key={column.key}>
                                 {mode === "rank" ? (
                                     <path
-                                        d={`M${xOf(index)} ${axisTop}V${axisTop + chart.maxRank * rowHeight}`}
+                                        d={`M${xOf(index)} ${axisTop}V${axisTop + chart.maxRank * ROW_HEIGHT}`}
                                         fill="none"
                                         stroke="var(--color-app-rule)"
                                         strokeWidth={1}

@@ -18,8 +18,6 @@ export type Phase = "ahead" | "closed" | "current";
 
 export type LineStatus = "held" | "near" | "notStarted" | "onTrack" | "over";
 
-/** Share of the effective limit at which a running budget reads as near its limit. */
-
 /** Prior windows used for typical spend, the draft preview and the overview. */
 export const LOOKBACK = 4;
 const HISTORY_WINDOWS = 6;
@@ -691,7 +689,7 @@ function detailOf(
         name: line.customName ?? line.categoryName,
         phase,
         rows,
-        selected: selected === -1 && phase === "ahead" ? -1 : selected,
+        selected,
         share: total > 0 ? spent / total : 0,
         spent,
         typical: typicalAcross(history.slice(start, selected === -1 ? undefined : selected)),
@@ -771,7 +769,7 @@ export function allBudgetsDetail(ledger: Ledger, period: Period): BudgetDetail {
         name: "",
         phase,
         rows,
-        selected: selected === -1 && phase === "ahead" ? -1 : selected,
+        selected,
         share: total > 0 ? overview.totals.spent / total : 0,
         spent: overview.totals.spent,
         typical: typicalAcross(history.slice(start, selected === -1 ? undefined : selected)),
