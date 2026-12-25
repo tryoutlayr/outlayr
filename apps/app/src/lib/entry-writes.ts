@@ -139,8 +139,17 @@ export interface EntryBase {
     start: EntryValues;
 }
 
-const liveFeeOf = (books: Ledger["books"], id: string) =>
-    books.transactions.find((row) => row.deletedAt === null && row.feeForId === id);
+export interface EditLedger extends Ledger {
+    entryIndex?: {
+        byId: ReadonlyMap<string, Doc>;
+        fees: ReadonlyMap<string, Doc>;
+    };
+}
+
+const liveFeeOf = ({ books, entryIndex }: EditLedger, id: string) =>
+    entryIndex
+        ? entryIndex.fees.get(id)
+        : books.transactions.find((row) => row.deletedAt === null && row.feeForId === id);
 
 /** A saved fee as its field shows it: ungrouped, in the number locale, so typing over it reads the mark it shows. */
 export const feeTextOf = (fee: Doc | undefined, locale = "en-US") => {
@@ -152,7 +161,7 @@ export const feeTextOf = (fee: Doc | undefined, locale = "en-US") => {
         : `${rateDraft(roundMoney(fee.feeRate * PERCENT, RATE_DECIMALS - 2), locale)}%`;
 };
 
-export function valuesOf(ledger: Ledger, doc: Doc, locale = "en-US"): EntryValues {
+export function valuesOf(ledger: EditLedger, doc: Doc, locale = "en-US"): EntryValues {
     const currency = doc.currency ?? ledger.currency;
     const rateType =
         doc.exchangeRateType === "custom" || doc.exchangeRateType === "eur_reference"
@@ -166,7 +175,7 @@ export function valuesOf(ledger: Ledger, doc: Doc, locale = "en-US"): EntryValue
         currencyByHand: true,
         dateText: wallText(doc.date, ledger),
         details: doc.details ?? "",
-        feeText: feeTextOf(liveFeeOf(ledger.books, doc.localId), locale),
+        feeText: feeTextOf(liveFeeOf(ledger, doc.localId), locale),
         income: doc.income,
         note: doc.note,
         rateText: rateType === "custom" && doc.exchangeRate !== null ? rateDraft(doc.exchangeRate, locale) : "",
@@ -215,13 +224,18 @@ export const isPlanPurchase = (books: Ledger["books"], doc: Doc) =>
 /** A plan's purchase or one of its charges. Bulk changes and rules leave both alone. */
 export const isFinanced = (books: Ledger["books"], doc: Doc) => doc.installmentId != null || isPlanPurchase(books, doc);
 
-export const baseOf = (ledger: Ledger, doc: Doc, locale = "en-US"): EntryBase => ({
+export const baseOf = (ledger: EditLedger, doc: Doc, locale = "en-US"): EntryBase => ({
     doc,
-    fee: liveFeeOf(ledger.books, doc.localId),
+    fee: liveFeeOf(ledger, doc.localId),
     start: valuesOf(ledger, doc, locale),
 });
 
-const rateOf = (ledger: Ledger, values: EntryValues, base: EntryBase | null, locale: string): EntryDraft["rate"] => {
+const rateOf = (
+    ledger: EditLedger,
+    values: EntryValues,
+    base: EntryBase | null,
+    locale: string
+): EntryDraft["rate"] => {
     if (values.rateType === "custom") {
         const same = base?.start.rateType === "custom" && values.rateText === base.start.rateText;
         const read = readTyped(values.rateText, RATE_DECIMALS, locale);
@@ -234,7 +248,11 @@ const rateOf = (ledger: Ledger, values: EntryValues, base: EntryBase | null, loc
         return { custom, type: "custom" };
     }
     // The drawer saves as it goes, so "back to official" is judged against the row as it stands, not as it opened.
-    const live = ledger.books.transactions.find((row) => row.localId === base?.doc.localId) ?? base?.doc;
+    const current =
+        ledger.entryIndex && base
+            ? ledger.entryIndex.byId.get(base.doc.localId)
+            : ledger.books.transactions.find((row) => row.localId === base?.doc.localId);
+    const live = current ?? base?.doc;
     // Official is what an untouched entry already froze at, and asking for it would re-freeze a row with no type.
     return values.rateType === "official" && (live?.exchangeRateType ?? "official") === "official"
         ? undefined
@@ -242,7 +260,7 @@ const rateOf = (ledger: Ledger, values: EntryValues, base: EntryBase | null, loc
 };
 
 export function draftOf(
-    ledger: Ledger,
+    ledger: EditLedger,
     values: EntryValues,
     base: EntryBase | null,
     feeNote: string,
@@ -421,9 +439,9 @@ export function createdEntry(ledger: Ledger, id: string, draft: EntryDraft, at: 
  * The rows that rewrite an entry. Only what the form owns moves, so a logo, a photo or a payment method set on the
  * phone survives, and the frozen USD stays unless amount, currency, date or rate did change.
  */
-export function editedEntry(ledger: Ledger, doc: Doc, draft: EntryDraft, at: number): CommitRow[] {
+export function editedEntry(ledger: EditLedger, doc: Doc, draft: EntryDraft, at: number): CommitRow[] {
     const { frozen: row, kept } = frozenOf(ledger, doc.localId, draft, doc, at);
-    const existing = liveFeeOf(ledger.books, doc.localId);
+    const existing = liveFeeOf(ledger, doc.localId);
     const fee = feeValuesOf(ledger, row, draft, existing);
     const edited = nextRow(
         "transactions",

@@ -92,6 +92,23 @@ const fieldsOf = (rows: ReturnType<typeof run>["rows"], id: string) =>
     new Map(Object.entries(rows.find((row) => row.localId === id)?.fields ?? {}));
 
 describe("bulkEdited", () => {
+    it("keeps selection order and follows each repeated purchase with its first live fee", () => {
+        const fee = { amount: 3, amountUsd: 3, feeForId: "a" };
+        const { rows, skipped } = run(
+            [
+                entry("a"),
+                entry("b"),
+                entry("deleted", { ...fee, deletedAt: NOW }),
+                entry("first", fee),
+                entry("second", fee),
+            ],
+            ["b", "a", "missing", "a"],
+            toCategory("rent", false)
+        );
+        expect(rows.map((row) => row.localId)).toStrictEqual(["b", "a", "first", "a", "first"]);
+        expect(skipped).toBe(1);
+    });
+
     it("moves an entry and its card fee to a new account without touching what they cost", () => {
         const fee = entry("fee", { amount: 3, amountUsd: 3, categoryId: null, feeForId: "a", feeRate: null });
         const { count, rows } = run([entry("a"), fee], ["a"], toAccount("amex"));

@@ -1,6 +1,6 @@
 import type { Ledger } from "./dashboard-series-ledger";
 import { baseOf, draftOf, editedEntry, entryProblem, isFinanced } from "./entry-writes";
-import type { Doc, EntryProblem, EntryValues } from "./entry-writes";
+import type { Doc, EditLedger, EntryProblem, EntryValues } from "./entry-writes";
 import type { CommitRow } from "./ledger-committer";
 import type { RecordBooks } from "./ledger-db";
 import { splitProblem } from "./record-writes";
@@ -33,13 +33,16 @@ export const toAmount =
 /** Why one entry refused a change: a single-entry rule, or an entry these writes never touch. */
 export type EditRefusal = EntryProblem | "locked" | "skipped";
 
+function editable(doc: Doc | undefined) {
+    return doc && doc.feeForId == null && doc.transferId == null && doc.installmentId == null ? doc : undefined;
+}
+
 /**
  * The live entry the drawer's rules let a change rewrite: not a transfer leg, a card fee or a plan's charge.
  * A plan's purchase is editable as on the phone, and its plan keeps the schedule it already has.
  */
 export function editableDoc(books: Ledger["books"], id: string) {
-    const doc = books.transactions.find((row) => row.localId === id && row.deletedAt === null);
-    return doc && doc.feeForId == null && doc.transferId == null && doc.installmentId == null ? doc : undefined;
+    return editable(books.transactions.find((row) => row.localId === id && row.deletedAt === null));
 }
 
 /**
@@ -61,7 +64,7 @@ export function entryEdit(
 type EditResult = { refusal: EditRefusal } | { rows: CommitRow[] };
 
 function docEdit(
-    ledger: Ledger,
+    ledger: EditLedger,
     records: RecordBooks,
     doc: Doc,
     change: BulkChange,
@@ -88,6 +91,28 @@ function docEdit(
     return problem === null ? { rows: editedEntry(ledger, doc, draft, at) } : { refusal: problem };
 }
 
+function indexedForEdit(ledger: Ledger) {
+    const byId = new Map<string, Doc>();
+    const live = new Map<string, Doc>();
+    const fees = new Map<string, Doc>();
+    // Match the first row each drawer lookup would find. Only the rate check includes deleted rows.
+    for (const row of ledger.books.transactions) {
+        if (!byId.has(row.localId)) {
+            byId.set(row.localId, row);
+        }
+        if (row.deletedAt !== null) {
+            continue;
+        }
+        if (!live.has(row.localId)) {
+            live.set(row.localId, row);
+        }
+        if (row.feeForId != null && !fees.has(row.feeForId)) {
+            fees.set(row.feeForId, row);
+        }
+    }
+    return { ledger: { ...ledger, entryIndex: { byId, fees } }, live };
+}
+
 /**
  * {@link entryEdit} over many entries. Anything refused stays as it is and counts as skipped, and so does a plan's
  * purchase: only an edit made to it alone may move what its plan was priced from.
@@ -103,11 +128,13 @@ export function bulkEdited(
     const rows: CommitRow[] = [];
     let count = 0;
     let skipped = 0;
+    let index: ReturnType<typeof indexedForEdit> | undefined;
     for (const id of ids) {
-        const doc = editableDoc(ledger.books, id);
+        index ??= indexedForEdit(ledger);
+        const doc = editable(index.live.get(id));
         const edit =
             doc && !isFinanced(ledger.books, doc)
-                ? docEdit(ledger, records, doc, change, feeNoteOf, at)
+                ? docEdit(index.ledger, records, doc, change, feeNoteOf, at)
                 : { refusal: "locked" as const };
         if ("rows" in edit) {
             rows.push(...edit.rows);
