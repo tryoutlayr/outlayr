@@ -190,6 +190,8 @@ describe("the focused draft", () => {
         for (const [locale, code, amount] of [
             [ENGLISH, "USD", 1234.56],
             [GERMAN, "USD", 1234.56],
+            ["es-ES", "USD", 12_345.67],
+            ["es-ES", "USD", 1000],
             [ENGLISH, "XAU", 1.234],
             [GERMAN, "XAU", 1.234],
         ] as const) {
