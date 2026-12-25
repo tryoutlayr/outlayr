@@ -20,8 +20,8 @@ jobs:
         runs-on: ubuntu-26.04
         timeout-minutes: 5
         outputs:
-            typecheck: ${{ steps.detect.outputs.typecheck }}
-            test: ${{ steps.detect.outputs.test }}
+            types: ${{ steps.detect.outputs.types }}
+            tests: ${{ steps.detect.outputs.tests }}
             native: ${{ steps.detect.outputs.native }}
             web: ${{ steps.detect.outputs.web }}
         steps:
@@ -41,24 +41,35 @@ jobs:
                   EVENT_NAME: ${{ github.event_name }}
               run: |
                   inert='^(apps|packages)/|^docs/|^\.(agents|claude)/|^[^/]+\.md$|^LICENSE$'
+                  everything=false
                   if [ "$EVENT_NAME" != pull_request ] || git diff --name-only --no-renames HEAD^1 HEAD | grep -qvE "$inert"; then
                     echo "Runs everything"
-                    { echo "typecheck=-r"; echo "test=-r"; echo "native=true"; echo "web=true"; } >> "$GITHUB_OUTPUT"
-                    exit 0
+                    everything=true
+                    dirs=$(vp pm list -r --filter '!outlayr' --depth 0 --json | jq -r '.[].path')
+                    # An empty list here would skip every job and still pass Check.
+                    [ -n "$dirs" ]
+                  else
+                    dirs=$(vp pm list -r --filter '...[HEAD^1]' --filter '!outlayr' --depth 0 --json | jq -r '.[].path')
                   fi
-                  dirs=$(vp pm list -r --filter '...[HEAD^1]' --filter '!outlayr' --depth 0 --json | jq -r '.[].path')
-                  filters() {
+                  # A slow package shares its runner with nothing; the others split one.
+                  legs() {
                     for dir in $dirs; do
-                      jq -r --arg task "$1" 'select(.scripts[$task]) | "--filter \(.name)"' "$dir/package.json"
-                    done | xargs
+                      jq -r --arg task "$1" 'select(.scripts[$task]) | .name' "$dir/package.json"
+                    done | jq -Rnc --argjson solo "$2" '
+                      [inputs] as $names
+                      | ($names - $solo) as $rest
+                      | [$solo[] | select(IN($names[])) | {name: ltrimstr("@outlayr/"), filters: "--filter \(.)"}]
+                        + if $rest == [] then [] else [{name: "rest", filters: ($rest | map("--filter \(.)") | join(" "))}] end'
                   }
-                  native=false
+                  types=$(legs check-types '["@outlayr/native", "@outlayr/app"]')
+                  tests=$(legs test '["@outlayr/native"]')
+                  native=$everything
                   grep -qx "$PWD/apps/native" <<<"$dirs" && native=true
-                  web=false
+                  web=$everything
                   grep -qx "$PWD/apps/app" <<<"$dirs" && web=true
                   # apps/app reaches web-icons-pro through a Vite alias, not a dependency pnpm can see.
                   grep -qx "$PWD/packages/web-icons-pro" <<<"$dirs" && web=true
-                  { echo "typecheck=$(filters check-types)"; echo "test=$(filters test)"; echo "native=$native"; echo "web=$web"; } | tee -a "$GITHUB_OUTPUT"
+                  { echo "types=$types"; echo "tests=$tests"; echo "native=$native"; echo "web=$web"; } | tee -a "$GITHUB_OUTPUT"
 
     lint:
         name: Lint
@@ -82,13 +93,15 @@ jobs:
               run: node scripts/docs-index.mjs
 
     types:
-        name: Types
+        name: Types (${{ matrix.name }})
         needs: changes
-        if: needs.changes.outputs.typecheck != ''
+        if: needs.changes.outputs.types != '[]'
         runs-on: ubuntu-26.04
         timeout-minutes: 15
-        env:
-            TYPECHECK: ${{ needs.changes.outputs.typecheck }}
+        strategy:
+            fail-fast: false
+            matrix:
+                include: ${{ fromJSON(needs.changes.outputs.types) }}
         steps:
             - uses: actions/checkout@v7
 
@@ -98,7 +111,7 @@ jobs:
                   minimum-release-age: ${{ vars.PNPM_MINIMUM_RELEASE_AGE }}
 
             - name: Generate uniwind artifacts
-              if: needs.changes.outputs.native == 'true'
+              if: matrix.name == 'native'
               working-directory: apps/native
               run: npx uniwind generate-artifacts --css ./global.css --dts ./uniwind-types.d.ts
 
@@ -117,10 +130,11 @@ jobs:
             - name: Typecheck
               env:
                   NODE_OPTIONS: --max-old-space-size=6144
-              run: vp run $TYPECHECK check-types
+                  FILTERS: ${{ matrix.filters }}
+              run: vp run $FILTERS check-types
 
             - name: Confect codegen is committed
-              if: env.TYPECHECK == '-r' || contains(env.TYPECHECK, '@outlayr/backend')
+              if: contains(matrix.filters, '@outlayr/backend')
               working-directory: packages/backend
               run: |
                   vp exec confect codegen
@@ -128,21 +142,23 @@ jobs:
                   git diff --exit-code -- confect convex
 
             - name: i18n coverage
-              if: needs.changes.outputs.native == 'true'
+              if: matrix.name == 'native'
               run: vp run --filter @outlayr/native i18n:test
 
             - name: Site translations
-              if: env.TYPECHECK == '-r' || contains(env.TYPECHECK, '@outlayr/site')
+              if: contains(matrix.filters, '@outlayr/site')
               run: vp run --filter @outlayr/site i18n:check
 
     tests:
-        name: Tests
+        name: Tests (${{ matrix.name }})
         needs: changes
-        if: needs.changes.outputs.test != ''
+        if: needs.changes.outputs.tests != '[]'
         runs-on: ubuntu-26.04
         timeout-minutes: 15
-        env:
-            TEST: ${{ needs.changes.outputs.test }}
+        strategy:
+            fail-fast: false
+            matrix:
+                include: ${{ fromJSON(needs.changes.outputs.tests) }}
         steps:
             - uses: actions/checkout@v7
 
@@ -152,10 +168,12 @@ jobs:
                   minimum-release-age: ${{ vars.PNPM_MINIMUM_RELEASE_AGE }}
 
             - name: Tests
-              run: vp run $TEST test
+              env:
+                  FILTERS: ${{ matrix.filters }}
+              run: vp run $FILTERS test
 
             - name: React Compiler
-              if: needs.changes.outputs.native == 'true'
+              if: matrix.name == 'native'
               run: vp run --filter @outlayr/native test:compiler
 
     bundle:
@@ -240,5 +258,5 @@ jobs:
               run: |
                   jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$RESULTS"
                   jq -e '.changes.outputs as $o
-                    | {types: (($o.typecheck // "") == ""), tests: (($o.test // "") == ""), bundle: ($o.native != "true"), web: ($o.web != "true")} as $skippable
+                    | {types: ($o.types == "[]"), tests: ($o.tests == "[]"), bundle: ($o.native != "true"), web: ($o.web != "true")} as $skippable
                     | all(to_entries[]; .value.result == "success" or (.value.result == "skipped" and $skippable[.key]))' <<<"$RESULTS" > /dev/null
