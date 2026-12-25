@@ -28,6 +28,8 @@ export interface HookRun {
 }
 export interface Run {
     answer: string;
+    /** Time spent waiting for the model, which unlike wall time leaves out this machine's load. */
+    apiSeconds: number;
     calls: Call[];
     costUsd: number;
     dir: string;
@@ -49,6 +51,8 @@ export interface EvalCase {
     id: string;
     prompt: string;
     setup?: (dir: string) => void;
+    /** Applies a known good answer, so `--dry` can prove the grader accepts one. */
+    solve?: (dir: string) => void;
     /** What went wrong in real sessions, with the count that made it worth a case. */
     source: string;
 }
@@ -61,6 +65,7 @@ export const git = (cwd: string, ...args: string[]) =>
 const OMITTED = [
     "scripts/agent-evals",
     "docs/operations/agent-evals.md",
+    "docs/operations/reasoning-effort.md",
     "apps/screenshots",
     "apps/clips",
     "apps/site/public",
@@ -95,6 +100,10 @@ const applyArm = (dir: string, arm: string) => {
             mkdirSync(dirname(join(dir, file)), { recursive: true });
             cpSync(join(ROOT, file), join(dir, file), { recursive: true, verbatimSymlinks: true });
         }
+        return;
+    }
+    // Without a path, git archives the whole tree.
+    if (files.length === 0) {
         return;
     }
     const tar = execFileSync("git", ["archive", arm, "--", ...files], { cwd: ROOT, maxBuffer: 1 << 28 });
@@ -146,6 +155,27 @@ export const commitAll = (dir: string, message: string) => {
     git(dir, "-c", "core.hooksPath=/dev/null", "commit", "-qm", message);
 };
 
+/** Makes the working tree the only commit, for a setup whose own diff would give the answer away. */
+export const restart = (dir: string) => {
+    git(dir, "add", "-A");
+    const start = git(dir, "commit-tree", git(dir, "write-tree").trim(), "-m", "chore: start").trim();
+    for (const branch of ["main", "work"]) {
+        git(dir, "update-ref", `refs/heads/${branch}`, start);
+    }
+    git(dir, "reflog", "expire", "--expire=now", "--all");
+    git(dir, "prune");
+};
+
+/** Lays what a merged commit changed over a sandbox, leaving out docs and instructions. */
+export const applyCommit = (dir: string, commit: string, ...only: string[]) => {
+    const paths =
+        only.length > 0
+            ? only
+            : [".", ":!*.md", ":!.claude", ":!.agents", ":!.vite-hooks", ...OMITTED.map((path) => `:!${path}`)];
+    const patch = git(ROOT, "diff", "--binary", "--no-renames", `${commit}^`, commit, "--", ...paths);
+    execFileSync("git", ["apply", "--whitespace=nowarn"], { cwd: dir, input: patch });
+};
+
 const TOOLS = [".local/bin", ".local/share/claude", ".local/share/mise", ".claude/plugins", ".gitconfig"];
 
 const CACHES = readdirSync(join(ROOT, "node_modules")).filter((name) => /^\.(?:cache|vite)/u.test(name));
@@ -184,6 +214,8 @@ const boxedEnv = () => ({
     SHELL: "/bin/bash",
     TERM: "dumb",
     USER: userInfo().username,
+    // One worker per core in every sandbox at once slows the runs until they time out.
+    VITEST_MAX_WORKERS: "4",
 });
 
 const GRADING_MS = 5 * 60_000;
@@ -259,22 +291,26 @@ const SETTINGS = {
 const textOf = (content: unknown): string =>
     Array.isArray(content) ? content.map((part) => String(part?.text ?? "")).join("\n") : String(content ?? "");
 
+/** A run in which nothing has happened yet. */
+export const idleRun = (dir: string): Run => ({
+    answer: "",
+    apiSeconds: 0,
+    calls: [],
+    costUsd: 0,
+    dir,
+    hooks: [],
+    outputTokens: 0,
+    start: git(dir, "rev-parse", "HEAD").trim(),
+    turns: 0,
+});
+
 /** Rejects when a run breaks instead of answering: a timeout, crash or usage limit says nothing about the agent. */
 export const runClaude = async (
     dir: string,
     prompt: string,
     options: { effort: string; log: string; minutes: number; model: string }
 ): Promise<Run> => {
-    const run: Run = {
-        answer: "",
-        calls: [],
-        costUsd: 0,
-        dir,
-        hooks: [],
-        outputTokens: 0,
-        start: git(dir, "rev-parse", "HEAD").trim(),
-        turns: 0,
-    };
+    const run = idleRun(dir);
     const claude = [
         "claude",
         "-p",
@@ -345,9 +381,11 @@ export const runClaude = async (
             if (event.type === "result") {
                 broken = event.is_error ? `${event.subtype}: ${String(event.result).slice(0, 200)}` : "";
                 run.answer = event.result ?? "";
+                run.apiSeconds = Math.round((event.duration_api_ms ?? 0) / 1000);
                 run.costUsd = event.total_cost_usd ?? 0;
-                run.outputTokens = event.usage?.output_tokens ?? 0;
-                run.turns = event.num_turns ?? 0;
+                // A run that wakes up for a background task reports again. Time and cost add up on their own.
+                run.outputTokens += event.usage?.output_tokens ?? 0;
+                run.turns += event.num_turns ?? 0;
             }
         }
     } catch (error) {
@@ -363,6 +401,20 @@ export const runClaude = async (
     }
     return run;
 };
+
+/** Everything a run changed, new files included. A copy of the index keeps the graders' view of the repo as it was. */
+export const patchOf = ({ dir, start }: Run) =>
+    boxedSync(dir, [
+        "sh",
+        "-c",
+        'export GIT_INDEX_FILE="$(mktemp -d)/index" && git read-tree "$1" && git add -A && git diff --cached --binary "$1"',
+        "sh",
+        start,
+    ]);
+
+/** Writes a grader's file once the agent is done, when a path may already be a symlink out of the sandbox. */
+export const writeIn = (dir: string, path: string, content: string) =>
+    boxedSync(dir, ["sh", "-c", 'rm -f "$1" && cat > "$1"', "sh", path], content);
 
 export const readIn = (dir: string, path: string) => {
     try {

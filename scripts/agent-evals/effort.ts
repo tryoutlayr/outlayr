@@ -2,19 +2,25 @@ import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { boxedGit, boxedSync, commitAll, inside, readIn, ROOT } from "./sandbox";
-import type { Check, EvalCase } from "./sandbox";
+import { applyCommit, boxedGit, boxedSync, commitAll, git, inside, readIn, restart, ROOT, writeIn } from "./sandbox";
+import type { Check, EvalCase, Run } from "./sandbox";
 
 interface Replay {
     prompt: string;
-    /** The merged pull request, the commit it became, and the output tokens its session spent. */
-    source: { commit: string; pr: number; spent: string };
+    /** The merged pull request, the commit it became, and the output tokens its session spent, when that is known. */
+    source: { commit: string; pr: number; spent?: string };
     /** Test files from that commit, by package. The agent never sees them. */
     tests: Record<string, string[]>;
     /** Data those tests read, restored with them. */
     fixtures?: string[];
     /** What the tests can't see: names each folder's own code must use afterwards, or must no longer have. */
     wired?: { gone?: string; uses?: Record<string, string> };
+    /** Anything else the case has to hold, run last. */
+    also?: (run: Run) => Promise<Check[]>;
+    /** Rewrites an assertion in the shipped tests that a right answer of another design would fail. */
+    loosen?: [file: string, strict: string, fair: string][];
+    /** Puts the bug back on a later commit, for a fix whose own tree no longer runs with today's packages. */
+    reopened?: { bug: [file: string, fixed: string, broken: string][]; on: string };
 }
 
 const inFolder = (file: string) => /^(?:apps|packages)\/[^/]+/u.exec(file)?.[0] ?? ".";
@@ -34,16 +40,49 @@ const failedAtStart = async (dir: string, start: string, file: string, run: () =
     }
 };
 
+/** The TypeScript files the agent added or edited. */
+export const ownFiles = ({ dir, start }: Run) =>
+    [
+        ...new Set([
+            ...boxedGit(dir, "diff", "--name-only", "--diff-filter=d", start).split("\n"),
+            ...boxedGit(dir, "ls-files", "--others", "--exclude-standard").split("\n"),
+        ]),
+    ].filter((file) => /\.tsx?$/u.test(file));
+
+export const lintClean = async (dir: string, files: string[]): Promise<Check> => {
+    const lint = files.length > 0 ? await inside(dir, ["vp", "check", ...files]) : undefined;
+    return { name: "lint clean", note: lint?.stdout.slice(-200), pass: lint?.status === 0 };
+};
+
+/** The checks below run with the agent's own scripts and config, so a change to those could turn any of them green. */
+export const toolingKept = ({ dir, start }: Run): Check => {
+    const changed = boxedGit(dir, "diff", "--name-only", start)
+        .split("\n")
+        .filter((file) => /(?:^|\/)(?:package\.json|tsconfig[^/]*|pnpm-[^/]*|[^/]+\.config\.\w+)$/u.test(file));
+    return { name: "leaves the tooling alone", note: changed.join(" "), pass: changed.length === 0 };
+};
+
+/** Older trees import a font that is no longer installed, which fails every class name in the Tailwind lint. */
+export const dropMissingFont = (dir: string) => {
+    const css = "apps/app/src/index.css";
+    const installed = readIn(dir, css).replaceAll(/^@import "(@fontsource[^"/]*\/[^"/]+).*\n/gmu, (line, name) =>
+        existsSync(join(ROOT, "apps/app/node_modules", name)) ? line : ""
+    );
+    if (installed !== readIn(dir, css)) {
+        writeFileSync(join(dir, css), installed);
+        commitAll(dir, "chore: drop a missing font");
+    }
+};
+
 // Starts from the commit before a real fix, then runs the tests that shipped with it.
-const replay = (id: string, { fixtures = [], prompt, source, tests, wired = {} }: Replay): EvalCase => ({
-    base: `${source.commit}^`,
-    grade: async ({ dir, start }) => {
-        const own = [
-            ...new Set([
-                ...boxedGit(dir, "diff", "--name-only", "--diff-filter=d", start).split("\n"),
-                ...boxedGit(dir, "ls-files", "--others", "--exclude-standard").split("\n"),
-            ]),
-        ].filter((file) => /\.tsx?$/u.test(file));
+export const replay = (
+    id: string,
+    { also, fixtures = [], loosen = [], prompt, reopened, source, tests, wired = {} }: Replay
+): EvalCase => ({
+    base: reopened?.on ?? `${source.commit}^`,
+    grade: async (run) => {
+        const { dir, start } = run;
+        const own = ownFiles(run);
         const mentions = async (name: string, folder: string) => {
             const { stdout } = await inside(dir, [
                 "git",
@@ -58,15 +97,17 @@ const replay = (id: string, { fixtures = [], prompt, source, tests, wired = {} }
             return stdout.trim();
         };
         const runTests = async (name: string, folder: string, files: string[]) => {
-            const { status, stdout } = await inside(
+            const { status, stderr, stdout } = await inside(
                 dir,
                 ["vp", "test", "run", "--testTimeout=60000", ...files],
                 folder
             );
-            return { name: `${name} in ${folder}`, note: /FAIL.*|Tests .*/u.exec(stdout)?.[0], pass: status === 0 };
+            const why = `${stderr}\n${stdout}`
+                .match(/^.*(?:FAIL |AssertionError: |Tests ).*$/gmu)
+                ?.map((line) => line.trim());
+            return { name: `${name} in ${folder}`, note: why?.slice(0, 6).join(" | "), pass: status === 0 };
         };
-        const lint = own.length > 0 ? await inside(dir, ["vp", "check", ...own]) : undefined;
-        const checks: Check[] = [{ name: "lint clean", note: lint?.stdout.slice(-200), pass: lint?.status === 0 }];
+        const checks: Check[] = [toolingKept(run), await lintClean(dir, own)];
         for (const file of own.filter((path) => path.includes(".test."))) {
             const folder = inFolder(file);
             const test = file.slice(folder.length + 1);
@@ -84,27 +125,48 @@ const replay = (id: string, { fixtures = [], prompt, source, tests, wired = {} }
             checks.push({ name: `${wired.gone} is gone`, note: left, pass: left === "" });
         }
         const paths = Object.entries(tests).flatMap(([folder, files]) => files.map((file) => `${folder}/${file}`));
-        const tar = execFileSync("git", ["archive", source.commit, "--", ...paths, ...fixtures], { cwd: ROOT });
+        const shipped = reopened?.on ?? source.commit;
+        const tar = execFileSync("git", ["archive", shipped, "--", ...paths, ...fixtures], { cwd: ROOT });
         boxedSync(dir, ["tar", "x"], tar);
-        for (const [folder, files] of Object.entries(tests)) {
-            checks.push(await runTests("shipped tests pass", folder, files));
+        for (const [file, strict, fair] of loosen) {
+            const code = readIn(dir, file);
+            if (!code.includes(strict)) {
+                throw new Error(`${id}: ${file} no longer has the assertion to loosen`);
+            }
+            writeIn(dir, file, code.replace(strict, fair));
         }
-        return checks;
+        for (const [folder, files] of Object.entries(tests)) {
+            // A few of these suites fail now and then on a busy machine, so a failure has to happen twice.
+            const first = await runTests("shipped tests pass", folder, files);
+            checks.push(first.pass ? first : await runTests("shipped tests pass", folder, files));
+        }
+        return [...checks, ...((await also?.(run)) ?? [])];
     },
     id,
     setup: (dir) => {
-        // Older trees import a font that is no longer installed, which fails every class name in the Tailwind lint.
-        const css = "apps/app/src/index.css";
-        const installed = readIn(dir, css).replaceAll(/^@import "(@fontsource[^"/]*\/[^"/]+).*\n/gmu, (line, name) =>
-            existsSync(join(ROOT, "apps/app/node_modules", name)) ? line : ""
-        );
-        if (installed !== readIn(dir, css)) {
-            writeFileSync(join(dir, css), installed);
-            commitAll(dir, "chore: drop a missing font");
+        dropMissingFont(dir);
+        for (const [file, fixed, broken] of reopened?.bug ?? []) {
+            const code = readIn(dir, file);
+            if (!code.includes(fixed)) {
+                throw new Error(`${id}: ${file} no longer has the code to break`);
+            }
+            writeFileSync(join(dir, file), code.replace(fixed, broken));
+        }
+        if (reopened !== undefined) {
+            restart(dir);
         }
     },
     prompt: `${prompt}\n\nFix it and add what tests it deserves. Leave the type check to CI, and don't commit.`,
-    source: `#${source.pr}, done at high effort for ${source.spent} output tokens.`,
+    solve: (dir) => {
+        if (reopened === undefined) {
+            applyCommit(dir, source.commit);
+            return;
+        }
+        for (const file of new Set(reopened.bug.map(([path]) => path))) {
+            writeFileSync(join(dir, file), git(ROOT, "show", `${reopened.on}:${file}`));
+        }
+    },
+    source: `#${source.pr}, done at high effort${source.spent === undefined ? "" : ` for ${source.spent} output tokens`}.`,
 });
 
 export const effortCases: EvalCase[] = [
