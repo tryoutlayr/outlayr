@@ -1,3 +1,4 @@
+import { LogoMark } from "@outlayr/shared/logo-mark";
 import { APP_URL } from "@outlayr/shared/urls";
 
 import { useCopy } from "@/lib/copy";
@@ -6,7 +7,6 @@ import { SOURCE_URL } from "@/lib/site";
 import { GetAppButton } from "./get-app";
 import { Icon } from "./icon";
 import { LocalizedLink } from "./localized-link";
-import { LogoMark } from "./logo-mark";
 import type { NavLinks } from "./site-header";
 
 const MENU_LINK = "fluid hover:bg-foreground/5 block rounded-2xl px-3 py-3 text-3xl font-semibold tracking-tight";

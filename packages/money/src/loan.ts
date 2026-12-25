@@ -1,5 +1,4 @@
 import { DEFAULT_MONEY_DECIMALS } from "./currency";
-import { paymentToFinish } from "./debt-interest";
 import { roundMoney } from "./round";
 import type { ZonedCalendar } from "./zoned-calendar";
 
@@ -87,15 +86,6 @@ export function splitLoanPayment(
     const interest = roundMoney(Math.min(payment, monthlyInterestOf(balance, annualRate, decimals)), decimals);
     const principal = roundMoney(Math.min(payment - interest, balance), decimals);
     return { interest, principal };
-}
-
-export function suggestedLoanPayment(
-    principal: number,
-    annualRate: number | null,
-    termMonths: number,
-    decimals: number = DEFAULT_MONEY_DECIMALS
-): number {
-    return paymentToFinish(principal, annualRate, termMonths, decimals);
 }
 
 export function scheduledLoanBalance(

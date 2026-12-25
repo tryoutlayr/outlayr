@@ -3,6 +3,7 @@ import PencilEdit02Icon from "@hugeicons/core-free-icons/PencilEdit02Icon";
 import UserSearch01Icon from "@hugeicons/core-free-icons/UserSearch01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { claimStatusKind } from "@outlayr/shared/profile-claim";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { Avatar } from "panelui-web/avatar";
 import { Button } from "panelui-web/button";
@@ -20,35 +21,10 @@ import { readProfileInvite } from "@/lib/profile-invite";
 import type { ProfileInvite } from "@/lib/profile-invite";
 import type { ProfileLook } from "@/lib/profile-registry";
 import { inviteLook, normalizeInviteCode, PROFILE_SEAT_LIMIT } from "@/lib/profile-sharing";
-import type { ClaimStatus } from "@/lib/profile-sharing";
 import { switchToProfile } from "@/lib/profile-switch";
 import { settleJob } from "@/lib/settle";
 
 type JoinKind = "expired" | "full" | "generic" | "invalid" | "lapsed" | "own";
-
-const kindOfStatus = (status: Exclude<ClaimStatus, "rateLimited">): JoinKind => {
-    switch (status) {
-        case "claimed":
-        case "invalid": {
-            return "invalid";
-        }
-        case "expired": {
-            return "expired";
-        }
-        case "full": {
-            return "full";
-        }
-        case "own": {
-            return "own";
-        }
-        case "ownerLapsed": {
-            return "lapsed";
-        }
-        default: {
-            return "generic";
-        }
-    }
-};
 
 const kindOfState = (invite: NonNullable<ProfileInvite>): JoinKind | "member" | "open" => {
     switch (invite.state) {
@@ -168,7 +144,7 @@ function JoinSheet({ code, invite }: { code: string; invite: NonNullable<Profile
                     recovery.rateLimit();
                     return;
                 }
-                setRefusal(kindOfStatus(result.status));
+                setRefusal(claimStatusKind(result.status));
             },
             {
                 done: () => setBusy(false),

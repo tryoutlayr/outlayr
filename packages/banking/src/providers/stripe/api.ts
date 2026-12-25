@@ -49,7 +49,6 @@ export const StripeTransaction = Schema.Struct({
     status: Schema.Literals(["pending", "posted", "void"]),
     status_transitions: Schema.Struct({
         posted_at: Schema.NullOr(Schema.Int),
-        void_at: Schema.NullOr(Schema.Int),
     }),
     transacted_at: Schema.Int,
 });

@@ -2,10 +2,10 @@ import Unlink01Icon from "@hugeicons/core-free-icons/Unlink01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES, localeFromParam } from "@outlayr/shared/i18n";
+import { LogoMark } from "@outlayr/shared/logo-mark";
 import type { ReactNode } from "react";
 
 import { LocalizedLink } from "@/components/localized-link";
-import { LogoMark } from "@/components/logo-mark";
 import { useCopy, useLocale } from "@/lib/copy";
 import { formatMoney, formatPercent } from "@/lib/money";
 import type { Arrangement, Measure, Report, SharedReport } from "@/lib/report/model";

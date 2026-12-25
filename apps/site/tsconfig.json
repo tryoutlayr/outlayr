@@ -8,7 +8,6 @@
         "types": ["astro/client"],
         "moduleDetection": "force",
         "noEmit": true,
-        "allowImportingTsExtensions": true,
         "paths": {
             "@/*": ["./src/*"]
         }

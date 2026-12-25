@@ -4,3 +4,7 @@ export const LEDGER_MCP_ORIGIN = "https://edge.tryoutlayr.com";
 export const APP_STORE_URL = "https://apps.apple.com/app/id6801652978";
 export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.tryoutlayr.app";
 export const SUPPORT_EMAIL = "support@tryoutlayr.com";
+
+export function profileInviteLink(code: string): string {
+    return `${SITE_URL}/join/${code.toLowerCase()}`;
+}

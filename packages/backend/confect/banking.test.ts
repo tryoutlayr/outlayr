@@ -346,7 +346,7 @@ const stripeFetch = () =>
                         description: "Coffee",
                         id: "tx_1",
                         status: "posted",
-                        status_transitions: { posted_at: null, void_at: null },
+                        status_transitions: { posted_at: null },
                         transacted_at: at("2027-01-04T15:00:00Z") / 1000,
                     },
                 ],

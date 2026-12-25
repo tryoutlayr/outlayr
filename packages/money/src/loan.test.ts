@@ -1,7 +1,6 @@
-import { describe, expect, it, test } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { paymentToFinish } from "./debt-interest";
-import { loanDueDate, loanStanding, scheduledLoanBalance, splitLoanPayment, suggestedLoanPayment } from "./loan";
+import { loanDueDate, loanStanding, scheduledLoanBalance, splitLoanPayment } from "./loan";
 import type { LoanTerms } from "./loan";
 import { namedZone, zonedCalendar } from "./zoned-calendar";
 
@@ -61,11 +60,6 @@ describe("splitLoanPayment", () => {
         expect(splitLoanPayment(50, 0, 100, 2)).toStrictEqual({ interest: 0, principal: 50 });
         expect(splitLoanPayment(50, 0.12, 100, 2)).toStrictEqual({ interest: 0.5, principal: 50 });
     });
-});
-
-test("suggests the same payoff payment as debt-interest", () => {
-    expect(suggestedLoanPayment(4800, 0.18, 7, 2)).toBe(paymentToFinish(4800, 0.18, 7, 2));
-    expect(suggestedLoanPayment(4800, 0.18, 7, 2)).toBe(727.47);
 });
 
 describe("scheduledLoanBalance", () => {

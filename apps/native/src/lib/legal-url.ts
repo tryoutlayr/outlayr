@@ -1,3 +1,5 @@
+import { SITE_URL } from "@outlayr/shared/urls";
+
 import type { Language } from "@/i18n/languages";
 
 const SITE_LANGUAGE = {
@@ -34,7 +36,6 @@ export function legalUrl(
     section?: keyof typeof PRIVACY_SECTIONS
 ): string {
     const siteLanguage = SITE_LANGUAGE[language];
-    const path =
-        siteLanguage === "en" ? `https://tryoutlayr.com/${page}` : `https://tryoutlayr.com/${siteLanguage}/${page}`;
+    const path = siteLanguage === "en" ? `${SITE_URL}/${page}` : `${SITE_URL}/${siteLanguage}/${page}`;
     return section ? `${path}#${PRIVACY_SECTIONS[section][siteLanguage]}` : path;
 }

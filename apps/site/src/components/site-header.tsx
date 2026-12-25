@@ -1,3 +1,4 @@
+import { LogoMark } from "@outlayr/shared/logo-mark";
 import { APP_URL } from "@outlayr/shared/urls";
 
 import { useCopy } from "@/lib/copy";
@@ -6,7 +7,6 @@ import { SOURCE_URL } from "@/lib/site";
 import { GetAppButton } from "./get-app";
 import { Icon } from "./icon";
 import { LocalizedLink } from "./localized-link";
-import { LogoMark } from "./logo-mark";
 import { SiteMenu } from "./site-menu";
 import { PoweredBy } from "./stripe-wordmark";
 import { ThemeToggle } from "./theme-switch";

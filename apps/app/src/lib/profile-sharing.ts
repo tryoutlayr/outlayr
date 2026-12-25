@@ -1,14 +1,12 @@
 import type { api } from "@outlayr/backend/convex/_generated/api";
-import { SITE_URL } from "@outlayr/shared/urls";
 import { useQuery } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 
 import { joinedProfilesQuery, profileMembersQuery, profileSharingEnabledQuery } from "./account-state";
 import type { ProfileLook } from "./profile-registry";
 
-export { normalizeReferralCode as normalizeInviteCode } from "@outlayr/money/contract";
-
-export const PROFILE_SEAT_LIMIT = 5;
+export { normalizeReferralCode as normalizeInviteCode, PROFILE_SEAT_LIMIT } from "@outlayr/money/contract";
+export { profileInviteLink } from "@outlayr/shared/urls";
 
 export type JoinedProfile = NonNullable<FunctionReturnType<typeof api.profileSharing.joinedV2>>[number];
 
@@ -19,8 +17,6 @@ export type ProfileMember = ProfileMembersView["members"][number];
 export type ClaimResult = FunctionReturnType<typeof api.profileSharing.claim>;
 
 export type ClaimStatus = ClaimResult["status"];
-
-export const profileInviteLink = (code: string) => `${SITE_URL}/join/${code.toLowerCase()}`;
 
 interface SharedLook {
     customColor: string | null;

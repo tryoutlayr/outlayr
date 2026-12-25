@@ -25,6 +25,25 @@ export function curtainShade(hex: string, isDark: boolean): string {
 
 /** `CategoryTileShading.washOpacity`: the tint's alpha behind a category glyph. */
 export const TILE_WASH_OPACITY = 0.22;
+
+// Only 28 and 34 fall out of the tiles' proportional 0.52; the rest are pinned or their glyph comes out too big.
+export const GLYPH_RAMP = new Map<number, number>([
+    [28, 15],
+    [34, 18],
+    [36, 20],
+    [90, 42],
+]);
+
+export function tileRadius(size: number): number {
+    if (size >= 72) {
+        return 20;
+    }
+    if (size >= 32) {
+        return 10;
+    }
+    return 8;
+}
+
 /** `CategoryTileShading.targetContrast`: WCAG graphics minimum, with headroom. */
 const TARGET_CONTRAST = 3.5;
 

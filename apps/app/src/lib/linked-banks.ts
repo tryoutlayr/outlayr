@@ -1,5 +1,6 @@
 import type { BankAccountView, InstitutionView } from "@outlayr/backend/confect/banking.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import type { InstitutionGroup as SharedInstitutionGroup } from "@outlayr/shared/linked-banks";
 
 import { convexClient } from "./convex";
 import { track } from "./launch-analytics";
@@ -8,31 +9,14 @@ import { collectBankAccounts } from "./stripe-link";
 
 export type LinkedBankAccount = typeof BankAccountView.Type;
 export type BankInstitution = typeof InstitutionView.Type;
+export type InstitutionGroup = SharedInstitutionGroup<LinkedBankAccount>;
+
+export { byInstitution } from "@outlayr/shared/linked-banks";
 
 export const BANK_PROVIDER_NAMES = {
     plaid: "Plaid",
     stripe: "Stripe",
 } as const satisfies Record<BankInstitution["provider"], string>;
-
-export interface InstitutionGroup {
-    accounts: LinkedBankAccount[];
-    institution: string;
-    linkedAt: number;
-}
-
-export function byInstitution(accounts: readonly LinkedBankAccount[]): InstitutionGroup[] {
-    const groups = new Map<string, LinkedBankAccount[]>();
-    for (const account of accounts) {
-        groups.set(account.institution, [...(groups.get(account.institution) ?? []), account]);
-    }
-    return [...groups]
-        .map(([institution, rows]) => ({
-            accounts: [...rows].sort((a, b) => a.name.localeCompare(b.name)),
-            institution,
-            linkedAt: Math.min(...rows.map((row) => row.linkedAt)),
-        }))
-        .sort((a, b) => a.linkedAt - b.linkedAt);
-}
 
 export type BankLinkOutcome =
     | { kind: "linked"; added: readonly LinkedBankAccount["id"][]; repaired: boolean }
