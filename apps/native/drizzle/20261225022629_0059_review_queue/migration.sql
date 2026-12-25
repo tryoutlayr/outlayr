@@ -1,0 +1,1 @@
+CREATE INDEX `transactions_review_idx` ON `transactions` (`unreviewed`,`date`) WHERE "transactions"."deletedAt" IS NULL AND "transactions"."unreviewed" = 1;

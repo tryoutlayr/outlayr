@@ -229,6 +229,9 @@ export const transactions = sqliteTable(
         index("transactions_recurring_idx")
             .on(table.recurringType)
             .where(sql`${table.deletedAt} IS NULL AND ${table.recurringType} > 0`),
+        index("transactions_review_idx")
+            .on(table.unreviewed, table.date)
+            .where(sql`${table.deletedAt} IS NULL AND ${table.unreviewed} = 1`),
         // The composite serves the log's `orderBy(desc(day), desc(date))`, which otherwise cannot walk an index.
         index("transactions_date_idx").on(table.date),
         index("transactions_day_date_idx").on(table.day, table.date),
