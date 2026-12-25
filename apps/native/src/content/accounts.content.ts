@@ -32,13 +32,6 @@ const accounts = {
             fr: "Modifier le solde",
             pt: "Editar o saldo",
         }),
-        "accounts.a11y.reorder": t({
-            en: "Reorder accounts",
-            de: "Konten neu anordnen",
-            es: "Reordenar cuentas",
-            fr: "Réorganiser les comptes",
-            pt: "Reordenar contas",
-        }),
         "accounts.add.account": t({
             en: "An account",
             de: "Ein Konto",
@@ -843,13 +836,6 @@ const accounts = {
             fr: "Sort",
             pt: "Sai",
         }),
-        "accounts.section.people": t({
-            en: "People",
-            de: "Personen",
-            es: "Personas",
-            fr: "Personnes",
-            pt: "Pessoas",
-        }),
         "accounts.sortByBalance": t({
             en: "Sort by Balance",
             de: "Nach Kontostand sortieren",
@@ -863,30 +849,6 @@ const accounts = {
             es: "Cuentas",
             fr: "Comptes",
             pt: "Contas",
-        }),
-        "accounts.totals.inAccounts": t({
-            en: "In accounts",
-            de: "Auf Konten",
-            es: "En cuentas",
-            fr: "Sur vos comptes",
-            pt: "Nas contas",
-            "pt-PT": "Nas contas",
-        }),
-        "accounts.totals.owe": t({
-            en: "Owe",
-            de: "Du schuldest",
-            es: "Debes",
-            fr: "Vous devez",
-            pt: "Você deve",
-            "pt-PT": "Deve",
-        }),
-        "accounts.totals.owedToYou": t({
-            en: "Owed to you",
-            de: "Dir geschuldet",
-            es: "Te deben",
-            fr: "On vous doit",
-            pt: "Devem a você",
-            "pt-PT": "Devem-lhe",
         }),
         "accounts.archive": t({
             en: "Archive",

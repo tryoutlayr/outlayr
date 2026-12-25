@@ -606,14 +606,6 @@ const debts = {
             fr: "Rembourser avant le",
             pt: "Prazo",
         }),
-        "debts.plan.payBackByEmpty": t({
-            en: "Add a date",
-            de: "Datum hinzufügen",
-            es: "Agregar fecha",
-            "es-ES": "Añadir fecha",
-            fr: "Ajouter une date",
-            pt: "Adicionar data",
-        }),
         "debts.plan.payOffBy": t({
             en: "Pay off by",
             de: "Abbezahlen bis",

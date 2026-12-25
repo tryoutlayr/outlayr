@@ -1,4 +1,6 @@
 import { buildImportPlan, skipMatchCount, writtenBalanceGaps } from "@outlayr/importer/plan";
+import { importCapsPassed } from "@outlayr/importer/pro-caps";
+import type { ImportCap } from "@outlayr/importer/pro-caps";
 import { Stack, useRouter } from "expo-router";
 import { View } from "react-native";
 
@@ -9,8 +11,6 @@ import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { tc } from "@/domain/app-import/count-labels";
-import { importCapsPassed } from "@/domain/app-import/pro-caps";
-import type { ImportCap } from "@/domain/app-import/pro-caps";
 import { balanceAccounts } from "@/domain/app-import/stated-balance";
 import { formatTargetDate, formatTargetMonth } from "@/domain/dates";
 import { IMPORT_APP_EXPORTS_BALANCES, IMPORT_APP_NAMES } from "@/domain/import-apps";

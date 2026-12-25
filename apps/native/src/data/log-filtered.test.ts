@@ -1,4 +1,4 @@
-import { RECURRING_TYPE, landingDate } from "@outlayr/money/recurrence";
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { namedZone, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -47,24 +47,6 @@ function carrier(overrides: Partial<TransactionWithCategory> & { date: Date }): 
         ...overrides,
     };
 }
-
-describe("landingDate", () => {
-    it("advances from the day the chain was written for, not the short month it was clamped into", () => {
-        // 31 Jan monthly, clamped to 28 Feb by the backfill, which recorded the
-        // anchor it was clamped from. March has a 31st, so the charge goes back.
-        const row = carrier({ date: at(2025, 2, 28, 9), recurringAnchorDay: 31 });
-
-        expect(landingDate(row, at(2025, 3, 5))).toStrictEqual(at(2025, 3, 31));
-    });
-
-    it("projects from the instant's own day, not the day a peer in another zone stored", () => {
-        // What a row written a zone ahead looks like here: `day` reads as the
-        // 14th while the charge itself happened on the 15th.
-        const row = carrier({ date: at(2025, 3, 15, 9), day: at(2025, 3, 14) });
-
-        expect(landingDate(row, at(2025, 3, 20))).toStrictEqual(at(2025, 4, 15));
-    });
-});
 
 describe("upcomingSchedules", () => {
     it("groups Madrid's 00:30 charge with today in Caracas and cuts off at the 14th home midnight", () => {

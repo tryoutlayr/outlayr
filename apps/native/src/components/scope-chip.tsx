@@ -14,7 +14,6 @@ interface ScopeChipProps {
     accessibilityLabel?: string;
     actions?: MenuAction[];
     clearAccessibilityLabel?: string;
-    menuTitle?: string;
     onAction?: (id: string) => void;
     onClear?: () => void;
     title: string;
@@ -25,7 +24,6 @@ export function ScopeChip({
     actions,
     onAction,
     onClear,
-    menuTitle,
     accessibilityLabel,
     clearAccessibilityLabel,
 }: ScopeChipProps) {
@@ -53,7 +51,6 @@ export function ScopeChip({
                     actions={actions}
                     onPressAction={({ nativeEvent }) => onAction(nativeEvent.event)}
                     shouldOpenOnLongPress={false}
-                    title={menuTitle}
                 >
                     {label}
                 </MenuView>

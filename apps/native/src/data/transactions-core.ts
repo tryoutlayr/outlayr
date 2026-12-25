@@ -331,17 +331,13 @@ const toRow = Effect.fn("Transactions.toRow")(function* toRow(db: Database, id: 
         input.note.trim() === "" && categoryId != null
             ? yield* read("row", () => getCategoryById(db, categoryId))
             : null;
-    const currency = input.currency ?? (yield* displayCurrency(db));
+    const currency = input.currency ?? (yield* Meta.get(db, "currency"));
     return yield* entryRow(localRateLookup(db), id, input, {
         calendar: zonedCalendar(yield* ledgerZoneOf(db)).calendar,
         categoryName: category?.name ?? null,
         currency,
         now: yield* DateTime.nowAsDate,
     }).pipe(Effect.mapError((cause) => new TransactionsError({ cause, operation: "row" })));
-});
-
-const displayCurrency = Effect.fn("Transactions.displayCurrency")(function* displayCurrency(db: Database) {
-    return yield* Meta.get(db, "currency");
 });
 
 /**

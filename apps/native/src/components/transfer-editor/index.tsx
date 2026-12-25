@@ -716,7 +716,6 @@ export default function TransferEditor({
                             draft.setDate(next);
                             enter("amount");
                         }}
-                        pickLabel={t("transaction.sentence.when.pick")}
                     />
                 );
             }

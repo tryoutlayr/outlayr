@@ -186,7 +186,7 @@ function OwnerView({
             <SectionHeader count={count} />
             <View className="border-border border-t">
                 <Row>
-                    <MemberAvatar id={accountId ?? "owner"} name={t("sharing.members.you")} size={40} />
+                    <MemberAvatar id={accountId ?? "owner"} name={t("sharing.members.you")} />
                     <Names label={t("sharing.members.you")} note={t("sharing.members.owner")} />
                 </Row>
                 {people
@@ -236,7 +236,7 @@ function MemberRow({ id, member }: { id: string; member: ProfileMember }) {
 
     return (
         <Row>
-            <MemberAvatar id={member.id} name={name} size={40} />
+            <MemberAvatar id={member.id} name={name} />
             <Text className="text-foreground text-body font-sans-semibold flex-1" numberOfLines={1}>
                 {name}
             </Text>
@@ -359,7 +359,7 @@ function Person({ label, member }: { label?: string; member: ProfileMember }) {
     const name = member.name ?? t("sharing.member.unknown");
     return (
         <Row>
-            <MemberAvatar id={member.id} name={name} size={40} />
+            <MemberAvatar id={member.id} name={name} />
             <Names label={label ?? name} note={member.owner ? t("sharing.members.owner") : undefined} />
         </Row>
     );

@@ -50,7 +50,7 @@ export function InsightsTransactionList({
     const nowMs = useNow();
     const openRowActions = useTransactionRowActions(nowMs, onRequestDelete);
     const [showAll, setShowAll] = useState(false);
-    const rows = transactions.filter((transaction) => !goesWithPendingDelete(transaction, pendingDeleteId ?? null));
+    const rows = transactions.filter((transaction) => !goesWithPendingDelete(transaction, pendingDeleteId));
     const cut = showAll ? rows.length : capAtDayEnd(rows, LIST_CAP, zone);
     const sections = grouped ? groupByDay(rows.slice(0, cut), currency, rates, zone) : [];
 

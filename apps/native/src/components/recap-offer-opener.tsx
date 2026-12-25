@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
+import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "@outlayr/money/monthly-recap-offer";
 import { useRouter, useSegments } from "expo-router";
 
 import { useUpdateWaiting } from "@/components/update-sheet";
@@ -7,7 +8,6 @@ import { useLedgerZone } from "@/data/ledger-zone";
 import { useMonthRecap } from "@/data/use-month-recap";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
-import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "@/domain/monthly-recap-offer";
 import { pendingNotices } from "@/domain/policy-notice";
 import { recapMonthKey } from "@/domain/recap-month";
 import { useProLocked } from "@/hooks/use-pro-locked";

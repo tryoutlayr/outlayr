@@ -8,14 +8,14 @@ import { useLiveQuery } from "./live-query";
 export const RECENT_CATEGORY_LIMIT = 5;
 
 // Ids only: `useLiveQuery` listens to one table, so a joined name or colour would go stale.
-export function recentCategoryIdsQuery(db: Database, income: boolean, limit: number = RECENT_CATEGORY_LIMIT) {
+export function recentCategoryIdsQuery(db: Database, income: boolean) {
     return db
         .select({ categoryId: transactions.categoryId })
         .from(transactions)
         .where(and(eq(transactions.income, income), isNotNull(transactions.categoryId), isNull(transactions.deletedAt)))
         .groupBy(transactions.categoryId)
         .orderBy(desc(max(transactions.date)))
-        .limit(limit);
+        .limit(RECENT_CATEGORY_LIMIT);
 }
 
 export function useRecentCategoryIds(db: Database, income: boolean): string[] {

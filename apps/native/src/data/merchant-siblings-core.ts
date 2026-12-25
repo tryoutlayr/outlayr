@@ -16,7 +16,7 @@ import { restoreStamp } from "./sync-engine-core";
 // `merchantKey` folds diacritics and SQLite can't, so the match runs in JS over a recency window.
 const SIBLING_WINDOW = 500;
 
-const MerchantSiblingsOperation = Schema.Literals(["logo", "patch", "scan", "tags"]);
+const MerchantSiblingsOperation = Schema.Literals(["patch", "scan", "tags"]);
 
 export class MerchantSiblingsError extends Schema.TaggedError<MerchantSiblingsError>()("MerchantSiblingsError", {
     cause: Schema.Defect(),
@@ -98,10 +98,7 @@ export const applyMerchantToSiblings = Effect.fn("MerchantSiblings.applyMerchant
             }
             const chosenIdentity = row.emoji != null || row.icon != null || row.customColor != null;
             if (persistLogo != null && !chosenIdentity) {
-                const logo = yield* persistLogo.pipe(
-                    Effect.mapError(failedAt("logo")),
-                    Effect.catchTags({ MerchantSiblingsError: () => Effect.succeed(null) })
-                );
+                const logo = yield* persistLogo.pipe(Effect.orElseSucceed(() => null));
                 if (logo != null) {
                     patch.imageUri = logo.imageUri;
                     patch.imageColor = logo.imageColor;

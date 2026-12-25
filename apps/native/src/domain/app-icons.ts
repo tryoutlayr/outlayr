@@ -165,7 +165,6 @@ export function appIconLabel(active: string | null): TranslationKey {
     return appIconChoice(active).label;
 }
 
-/** Pinned against `app.config.ts` by `app-icons.test.ts`, so it cannot drift from the build's `extra`. */
 export const RELEASE_PRIMARY_ICON = "Outlayr";
 
 /**

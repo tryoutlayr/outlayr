@@ -14,7 +14,7 @@ import { daysBetween } from "./local-day";
  */
 function dateName(key: string, language: Language, params?: Readonly<Record<string, string | number>>): string {
     return translate(key, {
-        catalog: CATALOGS[language] ?? EN,
+        catalog: CATALOGS[language],
         fallback: EN,
         params,
     });

@@ -2,6 +2,8 @@ import { cellFigures, cellTotals, currencyTotals, toCells, valueCell } from "@ou
 import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
+import { itemAt } from "@/lib/test-items";
+
 function entry(amount: number, income = false, currency: string | null = null) {
     return { amount, currency, income };
 }
@@ -33,14 +35,6 @@ const eurRates = buildRateTable([
 
 function priced(amount: number, currency: string, amountUsd: number | null, date: Date, income = false) {
     return { amount, amountUsd, currency, date, income };
-}
-
-function itemAt<T>(values: readonly T[], index: number): T {
-    const value = values[index];
-    if (value === undefined) {
-        throw new Error(`expected item ${index}`);
-    }
-    return value;
 }
 
 describe("currencyTotals with rates", () => {

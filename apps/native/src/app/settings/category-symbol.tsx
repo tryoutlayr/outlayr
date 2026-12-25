@@ -11,7 +11,7 @@ export default function CategorySymbolScreen() {
 
     return (
         <CategorySymbol
-            editId={params.editId && params.editId !== "" ? params.editId : null}
+            editId={params.editId || null}
             income={params.income === "1"}
             isSubcategory={params.subcategory === "1"}
         />

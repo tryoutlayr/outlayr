@@ -47,7 +47,7 @@ class AccountLifecycleFailure extends Schema.TaggedError<AccountLifecycleFailure
 
 export class AccountLifecycleError extends Schema.TaggedError<AccountLifecycleError>()("AccountLifecycleError", {
     cause: Schema.Defect(),
-    stage: Schema.Literals(["deleteAccount", "resetDevice", "revokeProvider", "signOut"]),
+    stage: Schema.Literals(["resetDevice", "revokeProvider", "signOut"]),
 }) {
     override get message(): string {
         return `Account lifecycle failed during ${this.stage}`;

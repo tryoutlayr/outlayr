@@ -9,7 +9,6 @@ export const WindowStepper: typeof WindowStepperBase = ({ actions, onAction, tit
         <ScopeChip
             accessibilityLabel={t("insights.window.shown")}
             actions={actions}
-            menuTitle={t("insights.window.title")}
             onAction={onAction}
             title={title}
         />

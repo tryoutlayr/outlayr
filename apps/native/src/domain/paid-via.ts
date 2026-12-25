@@ -1,7 +1,6 @@
+import { cardFeeAmount } from "@outlayr/money/card-fee";
+import type { CardFee } from "@outlayr/money/card-fee";
 import { merchantKey } from "@outlayr/money/merchant-key";
-
-import { cardFeeAmount } from "./card-fee";
-import type { CardFee } from "./card-fee";
 
 export const PAID_VIA = ["pagoMovil", "transfer", "sameBankTransfer", "card", "cash"] as const;
 

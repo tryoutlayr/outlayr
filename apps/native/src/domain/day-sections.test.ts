@@ -1,18 +1,12 @@
 import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
+import { itemAt } from "@/lib/test-items";
+
 import { capAtDayEnd, groupByDay, groupByDayAsItGrows, groupByMonth, joinDaySections } from "./day-sections";
 
 function row(day: string, amount: number, income = false) {
     return { amount, day: new Date(`${day}T00:00:00`), income };
-}
-
-function itemAt<T>(values: readonly T[], index: number): T {
-    const value = values[index];
-    if (value === undefined) {
-        throw new Error(`expected item ${index}`);
-    }
-    return value;
 }
 
 describe("groupByDay", () => {

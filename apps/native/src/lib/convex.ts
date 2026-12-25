@@ -1,12 +1,12 @@
 import { Suggestion } from "@outlayr/backend/confect/enrichment.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import { getFunctionName, makeFunctionReference } from "convex/server";
 import type { DefaultFunctionArgs, FunctionReference, FunctionReturnType, OptionalRestArgs } from "convex/server";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
-import { AI_CONSENT_VERSION } from "@/domain/ai-consent";
 import type { RemoteEnrichmentResult } from "@/domain/enrichment-cache";
 
 import { CloudError } from "./cloud-error";

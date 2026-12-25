@@ -109,14 +109,12 @@ export function FileStep({ onChoose, onSeePro, busy = false }: FileStepProps) {
     }
 
     if (error != null) {
-        // SAFETY: ERROR_BODY is keyed by the same cause union the branch tests, and
-        // every value in it is a key of the catalog.
         return (
             <View className="flex-1 gap-4 px-5 pt-4">
                 <View className="border-border gap-2 border-y py-3">
                     <Text className="font-sans-medium text-body text-danger">{t(ERROR_TITLE[error.cause])}</Text>
                     <Text className="text-footnote text-muted">
-                        {error.cause === "io" ? t(error.key) : t(ERROR_BODY[error.cause] as TranslationKey)}
+                        {error.cause === "io" ? t(error.key) : t(ERROR_BODY[error.cause])}
                     </Text>
                 </View>
                 {error.cause === "notEntitled" ? (

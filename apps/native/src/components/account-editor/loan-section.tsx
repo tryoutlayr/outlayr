@@ -48,7 +48,6 @@ const CAPTION = font({ design: "rounded", textStyle: "footnote" });
 const HERO = font({ design: "rounded", textStyle: "largeTitle", weight: "bold" });
 const CHEVRON = font({ design: "rounded", textStyle: "footnote", weight: "semibold" });
 const SECTION = font({ design: "rounded", textStyle: "title3", weight: "semibold" });
-const UNSET = "unset";
 const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 
 interface LoanSectionProps {
@@ -222,11 +221,7 @@ export function LoanSection({ fields, hairline, mutedColor, tintColor }: LoanSec
                 <Picker
                     label={fields.paymentDayLabel}
                     modifiers={[pickerStyle("menu"), tint(tintColor)]}
-                    onSelectionChange={(next) => {
-                        if (next !== UNSET) {
-                            fields.onPaymentDayChange(Number(next));
-                        }
-                    }}
+                    onSelectionChange={(next) => fields.onPaymentDayChange(Number(next))}
                     selection={String(fields.paymentDay)}
                 >
                     {MONTH_DAYS.map((day) => (

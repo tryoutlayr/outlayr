@@ -1,5 +1,6 @@
 import { LegendList } from "@legendapp/list/react-native";
 import type { LegendListRef } from "@legendapp/list/react-native";
+import { FAVOURITE_CURRENCY_LIMIT } from "@outlayr/money/favourite-currencies";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import type { HostInstance, StyleProp, ViewInstance, ViewStyle } from "react-native";
@@ -8,7 +9,6 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { currencyPickerRows } from "@/domain/currency-picker-rows";
 import type { CurrencyCode, CurrencyPickerRow } from "@/domain/currency-picker-rows";
-import { FAVOURITE_CURRENCY_LIMIT } from "@/domain/favourite-currencies";
 import { useMirror, useTimers } from "@/lib/lifecycle";
 import { EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
 

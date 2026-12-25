@@ -13,7 +13,7 @@ import type { LogoOutcome, MerchantImageRequest } from "@/lib/logo-fetch";
 
 import { candidateLogoIds, dismissedLogoIds, readRetryDeadlines, writeRetryDeadlines } from "./logo-backfill-state";
 
-const LogoBackfillOperation = Schema.Literals(["paint", "pending", "persist", "resolve"]);
+const LogoBackfillOperation = Schema.Literals(["paint", "pending"]);
 
 export class LogoBackfillError extends Schema.TaggedError<LogoBackfillError>()("LogoBackfillError", {
     cause: Schema.Defect(),
@@ -229,9 +229,8 @@ const resolveDomain = Effect.fn("LogoBackfill.resolveDomain")(function* resolveD
         return answer;
     }
     const asked = yield* enrich({ currency: group.currency, income: group.income, name: group.note.trim() }).pipe(
-        Effect.mapError((cause) => new LogoBackfillError({ cause, operation: "resolve" })),
         Effect.map((sent) => ({ failed: false as const, sent })),
-        Effect.catchTags({ LogoBackfillError: () => Effect.succeed({ failed: true as const }) })
+        Effect.orElseSucceed(() => ({ failed: true as const }))
     );
     if (asked.failed) {
         const answer: DomainAnswer = { kind: "none", retryIn: RETRY_GROUNDING_MS, spentRemote: true };
@@ -321,10 +320,7 @@ export const attachMissingLogos = Effect.fn("LogoBackfill.attachMissingLogos")(f
             if (deps.cancelled?.()) {
                 break;
             }
-            const logo = yield* deps.persist(outcome.bytes, domain).pipe(
-                Effect.mapError((cause) => new LogoBackfillError({ cause, operation: "persist" })),
-                Effect.catchTags({ LogoBackfillError: () => Effect.succeed(null) })
-            );
+            const logo = yield* deps.persist(outcome.bytes, domain).pipe(Effect.orElseSucceed(() => null));
             if (logo === null) {
                 continue;
             }

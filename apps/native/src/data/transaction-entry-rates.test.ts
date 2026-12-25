@@ -5,8 +5,6 @@ import { migratedDatabase } from "@/db/test-database";
 
 import { transactionRateSuggestions } from "./transaction-entry-rates";
 
-const makeDb = migratedDatabase;
-
 const SELECTED_DATE = new Date("2026-08-10T12:00:00.000Z");
 
 function customRow(
@@ -33,7 +31,7 @@ function customRow(
 
 describe("transactionRateSuggestions", () => {
     it("suggests the newest official and EUR-reference rows on or before the transaction date", () => {
-        const db = makeDb();
+        const db = migratedDatabase();
         db.insert(exchangeRates)
             .values([
                 {
@@ -83,7 +81,7 @@ describe("transactionRateSuggestions", () => {
     });
 
     it("never suggests EUR-reference outside VES", () => {
-        const db = makeDb();
+        const db = migratedDatabase();
         db.insert(exchangeRates)
             .values({
                 date: "2026-08-10",
@@ -99,7 +97,7 @@ describe("transactionRateSuggestions", () => {
     });
 
     it("suggests the latest earlier positive custom transaction rate for the same currency", () => {
-        const db = makeDb();
+        const db = migratedDatabase();
         db.insert(transactions)
             .values([
                 customRow("older", "2026-08-01T12:00:00.000Z", { exchangeRate: 48 }),
@@ -114,7 +112,7 @@ describe("transactionRateSuggestions", () => {
     });
 
     it("ignores future deleted zero and other-currency custom rows", () => {
-        const db = makeDb();
+        const db = migratedDatabase();
         db.insert(transactions)
             .values([
                 customRow("valid", "2026-08-01T12:00:00.000Z", { exchangeRate: 48 }),

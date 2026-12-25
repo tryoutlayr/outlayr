@@ -95,7 +95,6 @@ export function DebtSections({ currency, debts }: SectionsProps) {
                 plan={line && plan && "date" in plan ? { ...plan, line } : null}
                 row={item}
                 sign={sign}
-                signColor={sign === "+" ? colors.income : LABEL}
                 subtitle={paidOff ?? subtitle.text}
                 subtitleColor={paidOff === null ? tones[subtitle.tone] : colors.income}
             />
@@ -212,38 +211,24 @@ interface DebtRowProps {
     plan: { a11y: string; date: string; line: PayoffLine; overdue: boolean } | null;
     row: DebtListRow;
     sign?: "+" | "−";
-    signColor?: string | typeof LABEL;
     subtitle: string | null;
     subtitleColor: string;
 }
 
-function DebtRow({
-    colors,
-    currency,
-    format,
-    onOpen,
-    plan,
-    row,
-    sign,
-    signColor,
-    subtitle,
-    subtitleColor,
-}: DebtRowProps) {
+function DebtRow({ colors, currency, format, onOpen, plan, row, sign, subtitle, subtitleColor }: DebtRowProps) {
     const { account } = row;
     const selection = useListSelection();
     const selected = selection !== null && selection.selectedId === account.id;
     const stacked = useAccessibilityTextSize();
     const label = [account.name, plan?.a11y, subtitle].filter(Boolean).join(", ");
-    const amountColor = sign === "+" ? (signColor ?? LABEL) : LABEL;
+    const amountColor = sign === "+" ? colors.income : LABEL;
     const amount = (
         <>
             {row.exact ? null : (
                 <SwiftText modifiers={[APPROX, foregroundStyle(colors.subtle)]}>{`${currency}?`}</SwiftText>
             )}
             {sign === undefined ? null : (
-                <SwiftText modifiers={[AMOUNT, monospacedDigit(), foregroundStyle(signColor ?? LABEL)]}>
-                    {sign}
-                </SwiftText>
+                <SwiftText modifiers={[AMOUNT, monospacedDigit(), foregroundStyle(amountColor)]}>{sign}</SwiftText>
             )}
             <SwiftText modifiers={[AMOUNT, monospacedDigit(), lineLimit(1), fixedSize(), foregroundStyle(amountColor)]}>
                 {format(Math.abs(row.amount))}

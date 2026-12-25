@@ -18,23 +18,23 @@ const CLEAR_ACTION = "clear";
 
 interface CategoryBreakdownRowProps {
     code: string;
-    dimmed?: boolean;
+    dimmed: boolean;
     entry: CategoryBreakdownEntry;
     measure: InsightsMeasure;
-    onClear?: () => void;
-    onPress?: () => void;
-    selected?: boolean;
-    showCents?: boolean;
+    onClear: () => void;
+    onPress: () => void;
+    selected: boolean;
+    showCents: boolean;
 }
 
 export function CategoryBreakdownRow({
     entry,
     measure,
     code,
-    showCents = true,
+    showCents,
     onPress,
-    selected = false,
-    dimmed = false,
+    selected,
+    dimmed,
     onClear,
 }: CategoryBreakdownRowProps) {
     const colors = useColors();
@@ -61,7 +61,7 @@ export function CategoryBreakdownRow({
                 {formatAmount(entry.amount, code, showCents, language)}
             </Text>
             <Text className="text-label text-muted min-w-[34px] text-right font-mono">{pct}%</Text>
-            {selected && onClear ? (
+            {selected ? (
                 <Pressable
                     accessibilityElementsHidden
                     accessibilityLabel={t("insights.category.clearFilter")}
@@ -105,20 +105,15 @@ export function CategoryBreakdownRow({
         </View>
     );
 
-    if (!onPress) {
-        return body;
-    }
-
-    const clearable = selected && onClear !== undefined;
     return (
         <Pressable
             accessibilityActions={
-                clearable ? [{ label: t("insights.category.clearFilter"), name: CLEAR_ACTION }] : undefined
+                selected ? [{ label: t("insights.category.clearFilter"), name: CLEAR_ACTION }] : undefined
             }
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onAccessibilityAction={
-                clearable
+                selected
                     ? (event: AccessibilityActionEvent) => {
                           if (event.nativeEvent.actionName === CLEAR_ACTION) {
                               onClear();

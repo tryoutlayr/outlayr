@@ -5,9 +5,6 @@ import type { Language } from "@/i18n/languages";
 import { numberLocale } from "./money";
 import { numpadToNumber } from "./numpad";
 
-export { cardFeeAmount, cardFeeBase } from "@outlayr/money/card-fee";
-export type { CardFee } from "@outlayr/money/card-fee";
-
 export type FeeDraft =
     | { kind: "none" }
     | { kind: "percent"; rate: number }

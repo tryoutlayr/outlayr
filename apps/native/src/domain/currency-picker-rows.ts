@@ -1,6 +1,5 @@
 import { CURRENCY_META, PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
-
-import { isFavourite } from "./favourite-currencies";
+import { isFavourite } from "@outlayr/money/favourite-currencies";
 
 export type CurrencyCode = (typeof PICKABLE_CURRENCY_CODES)[number];
 

@@ -26,8 +26,6 @@ import { resolvePerson } from "./new-debt-form";
 import { oweTargetDate } from "./owe-target-date";
 import type { PayBy } from "./owe-target-date";
 
-export type { PayBy } from "./owe-target-date";
-
 export type OweSlot = "amount" | "category" | "what" | "when" | "who";
 
 export interface OweProps {
@@ -199,9 +197,7 @@ export function useOweForm({ onDirtyChange, onDone }: OweProps) {
         days,
         failure,
         name,
-        onSave: () => {
-            void save();
-        },
+        onSave: save,
         payBy,
         person,
         pickerKey,

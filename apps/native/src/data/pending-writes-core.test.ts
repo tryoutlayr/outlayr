@@ -12,13 +12,13 @@ import { withAutologEntry } from "@/domain/autolog-cap";
 import type { AutologUsage } from "@/domain/meta-values";
 import { DEFAULT_CURRENCY } from "@/domain/money";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
+import { WALLET_DEDUPE_WINDOW_MS } from "@/lib/queue-file";
 import type { ClaimedWrites, PendingWrite } from "@/lib/queue-file";
 
 import { Meta } from "./app-meta-core";
 import { readAutologWaiting, writeAutologAccess } from "./autolog-cap-core";
 import { cardFeeFor } from "./card-fees-core";
 import { inboundEntryId } from "./inbound-entry-id";
-import { WALLET_DEDUPE_WINDOW_MS } from "./pending-write-decision";
 import {
     applyPendingWrites,
     closeDrains,
@@ -32,8 +32,6 @@ import {
 import { backfillRecurring } from "./recurrence-backfill";
 import { transactionsRepo } from "./transactions-core";
 import { fileWaitingPurchases, pickCardAccount, takeRepriced } from "./wallet-state-core";
-
-const makeDb = migratedDatabase;
 
 const NOW = new Date("2026-03-04T09:00:00Z");
 const PURCHASE = "wallet:expense:blue bottle:640";
@@ -303,7 +301,7 @@ describe("applyPendingWrites", () => {
     let db: Database;
 
     beforeEach(async () => {
-        db = makeDb();
+        db = migratedDatabase();
         await seedCategories(db);
         // The baseline is someone who allowed the AI providers, so an unseen merchant waits on the lookup.
         await Effect.runPromise(Meta.set(db, "aiConsentV2", true));
@@ -1070,7 +1068,7 @@ describe("drainPendingWrites", () => {
     let db: Database;
 
     beforeEach(async () => {
-        db = makeDb();
+        db = migratedDatabase();
         await seedCategories(db);
     });
 
@@ -1379,7 +1377,7 @@ describe("the free auto-log cap", () => {
         });
 
     beforeEach(async () => {
-        db = makeDb();
+        db = migratedDatabase();
         reopenDrains();
         await seedCategories(db);
         await Effect.runPromise(writeAutologAccess(db, "free"));
@@ -1662,7 +1660,7 @@ describe("closeDrains", () => {
     let db: Database;
 
     beforeEach(async () => {
-        db = makeDb();
+        db = migratedDatabase();
         await seedCategories(db);
         reopenDrains();
     });

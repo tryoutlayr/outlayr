@@ -55,7 +55,6 @@ function requestFor(parsed: ParsedImportFile, overrides: Partial<CsvImport.Resol
         categoryIdByKey: new Map([[categoryKey("Food"), FOOD_ID]]),
         categoryTree: [{ children: [], name: "Food" }],
         chars: 40,
-        draft: MAPPING,
         groundedLookup: false,
         labels: parsed.rows.map((row) => row[2] ?? ""),
         parsed,

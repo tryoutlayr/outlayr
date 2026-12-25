@@ -9,7 +9,7 @@ export function readLoanTerm(text: string): number | null | undefined {
         return undefined;
     }
     const value = Number.parseInt(trimmed, 10);
-    if (!Number.isFinite(value) || value < 1 || value > MAX_TERM_MONTHS) {
+    if (value < 1 || value > MAX_TERM_MONTHS) {
         return undefined;
     }
     return value;

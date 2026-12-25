@@ -17,8 +17,6 @@ import { useAccountTransactions, useSettledAccountCells } from "./accounts";
 
 const AUG_9 = new Date(Date.UTC(2026, 7, 9, 12));
 
-const makeDb = migratedDatabase;
-
 async function addAccount(
     db: Database,
     id: string,
@@ -83,7 +81,7 @@ describe("an account's transfers", () => {
     let db: Database;
 
     beforeEach(async () => {
-        db = makeDb();
+        db = migratedDatabase();
         await addAccount(db, "checking", "Checking");
         await addAccount(db, "savings", "Savings");
     });

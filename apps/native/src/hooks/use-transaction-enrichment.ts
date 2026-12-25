@@ -413,8 +413,7 @@ const runTiers = Effect.fn("TransactionEnrichment.runTiers")(function* runTiers(
     }
     const recalled = force
         ? null
-        : ((yield* latest.current.recallMerchant?.(nameRef.current, latest.current.currency) ?? Effect.succeed(null)) ??
-          null);
+        : yield* latest.current.recallMerchant?.(nameRef.current, latest.current.currency) ?? Effect.succeed(null);
     if (merchantKey(nameRef.current) !== key) {
         return;
     }

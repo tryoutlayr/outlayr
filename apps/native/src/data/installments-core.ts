@@ -668,20 +668,16 @@ export const installmentsRepo = {
                     free.set(row.transferId, available - minor);
                     accepted.push({ ...row, amount: minor / 10 ** decimalsFor(transfer.toCurrency) });
                 }
-                const ids = accepted.map(() => newId());
-                yield* query("apply-allocations", () =>
-                    db.insert(installmentAllocations).values(
-                        accepted.map((row, index) => ({
-                            amount: row.amount,
-                            dateCreated: now,
-                            id: ids[index] ?? newId(),
-                            planId: row.planId,
-                            transferId: row.transferId,
-                            updatedAt: now,
-                        }))
-                    )
-                );
-                return ids;
+                const rowsToInsert = accepted.map((row) => ({
+                    amount: row.amount,
+                    dateCreated: now,
+                    id: newId(),
+                    planId: row.planId,
+                    transferId: row.transferId,
+                    updatedAt: now,
+                }));
+                yield* query("apply-allocations", () => db.insert(installmentAllocations).values(rowsToInsert));
+                return rowsToInsert.map((row) => row.id);
             }),
             (cause) => new InstallmentsError({ cause, operation: "apply-allocations" })
         );

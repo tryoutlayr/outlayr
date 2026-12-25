@@ -18,7 +18,7 @@ import type { AutologAccess, NotificationDebt, PendingWriteLedgerEntry as Ledger
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { firstLocale } from "@/i18n/device-language";
 import type { NotificationReader, NotificationReads } from "@/lib/notification-read";
-import { autologSourceOf } from "@/lib/queue-file";
+import { autologSourceOf, WALLET_DEDUPE_WINDOW_MS } from "@/lib/queue-file";
 import type { ClaimedWrites, PendingWrite } from "@/lib/queue-file";
 
 import { accountsRepo, getAccountById } from "./accounts-core";
@@ -51,7 +51,6 @@ import {
     readNotification,
     reversedMatch,
     settleWindow,
-    WALLET_DEDUPE_WINDOW_MS,
 } from "./pending-write-decision";
 import type {
     AutopayInstallment,

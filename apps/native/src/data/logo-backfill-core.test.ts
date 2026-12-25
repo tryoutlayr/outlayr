@@ -13,8 +13,6 @@ import { attachMissingLogos } from "./logo-backfill-core";
 import type { LogoBackfillDeps } from "./logo-backfill-core";
 import { rememberLogoCandidate, rememberLogoDismissal } from "./logo-backfill-state";
 
-const makeDb = migratedDatabase;
-
 const NOW = new Date("2026-09-07T21:00:00Z");
 const JUST_AFTER_NOW = new Date(NOW.getTime() + 1);
 const LOGO = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
@@ -90,7 +88,7 @@ describe("attachMissingLogos", () => {
     let db: Database;
 
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
         clearEnrichmentCache();
     });
 

@@ -60,7 +60,6 @@ interface BudgetLimitBodyProps {
     currency: string;
     nowMs: number;
     onCommit: (commit: LimitCommit) => void;
-    periodChoice?: boolean;
     target: LimitTarget;
 }
 
@@ -68,15 +67,7 @@ const PERIODS = [BUDGET_TYPE.day, BUDGET_TYPE.week, BUDGET_TYPE.month, BUDGET_TY
 
 const STATED = "font-sans-medium text-[19px] leading-[28px] tracking-tight text-grammar";
 
-export function BudgetLimitBody({
-    target,
-    contributions,
-    currency,
-    nowMs,
-    calendar,
-    periodChoice = true,
-    onCommit,
-}: BudgetLimitBodyProps) {
+export function BudgetLimitBody({ target, contributions, currency, nowMs, calendar, onCommit }: BudgetLimitBodyProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const zone = useLedgerZone(useDatabase());
@@ -152,16 +143,9 @@ export function BudgetLimitBody({
                             <Pressable
                                 accessibilityRole="button"
                                 accessibilityState={{ expanded: pickingPeriod }}
-                                disabled={!periodChoice}
                                 onPress={() => setPickingPeriod((open) => !open)}
                             >
-                                <Text
-                                    className={cn(
-                                        STATED,
-                                        periodChoice ? "text-tint" : "text-foreground",
-                                        periodChoice && "border-tint border-b-[1.5px]"
-                                    )}
-                                >
+                                <Text className={cn(STATED, "text-tint", "border-tint border-b-[1.5px]")}>
                                     {periodPhrase}
                                 </Text>
                             </Pressable>

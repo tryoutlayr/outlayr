@@ -183,7 +183,6 @@ export const writeShares = Effect.fn("ExpenseShares.write")(function* writeShare
         const [kept] = byPerson.get(personId) ?? [];
         const moneyKept =
             kept !== undefined &&
-            kept.toAccountId === personId &&
             kept.fromAmount === amount &&
             kept.fromCurrency === entryCurrency &&
             kept.toCurrency === person.currency &&

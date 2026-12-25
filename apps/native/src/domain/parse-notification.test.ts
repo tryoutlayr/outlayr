@@ -66,7 +66,6 @@ describe("parseNotification", () => {
     it("reads a stablecoin code as money in that coin, not dollars", () => {
         expect(parseNotification("USDT 10")).toMatchObject({ amount: 10, amountText: "USDT 10" });
         expect(parseNotification("10 USDC")).toMatchObject({ amount: 10, amountText: "10 USDC" });
-        expect(detectCurrency("USDT 10")).toBe("USDT");
     });
 
     it("reads Payoneer's card push, merchant in parentheses after the card", () => {

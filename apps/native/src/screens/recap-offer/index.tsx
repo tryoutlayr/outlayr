@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
+import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "@outlayr/money/monthly-recap-offer";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
@@ -19,7 +20,6 @@ import { useMonthRecap } from "@/data/use-month-recap";
 import { useNow } from "@/data/use-now";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount, maskedAmount } from "@/domain/money";
-import { monthlyRecapOfferMonth, recapOfferMark, recapOfferWorthShowing } from "@/domain/monthly-recap-offer";
 import { newYearOpen } from "@/domain/new-year-promo";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { previousMonth, recapMonth } from "@/domain/recap-month";

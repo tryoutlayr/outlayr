@@ -4,14 +4,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { withAutologEntry } from "@/domain/autolog-cap";
 import type { AutologUsage, PendingWriteLedgerEntry } from "@/domain/meta-values";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
+import { WALLET_DEDUPE_WINDOW_MS } from "@/lib/queue-file";
 import type { PendingWrite } from "@/lib/queue-file";
 
-import {
-    decidePendingWrite,
-    matchInstallmentPlan,
-    readNotification,
-    WALLET_DEDUPE_WINDOW_MS,
-} from "./pending-write-decision";
+import { decidePendingWrite, matchInstallmentPlan, readNotification } from "./pending-write-decision";
 import type { OpenPlan, FiledRow, PendingWriteFacts, SubscriptionRow } from "./pending-write-decision";
 
 const NOW = new Date("2026-03-04T09:00:00Z").getTime();

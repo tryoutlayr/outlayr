@@ -141,7 +141,7 @@ export const readLedgerState = Effect.fn("AppImport.readLedgerState")(function* 
         currency,
         currencyChosen,
         entries: entryRows.map((row) => ({
-            accountId: row.accountId ?? null,
+            accountId: row.accountId,
             amount: row.amount,
             currency: row.currency ?? currency,
             date: row.date.getTime(),

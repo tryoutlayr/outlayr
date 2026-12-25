@@ -62,13 +62,6 @@ const transfers = {
             pt: "Trocar dólares",
             "pt-PT": "Trocar dólares",
         }),
-        "transfers.fee.chargedTo": t({
-            en: "Charged to",
-            de: "Abgebucht von",
-            es: "Se cobra en",
-            fr: "Prélevés sur",
-            pt: "Cobrada em",
-        }),
         "transfers.fee.included": t({
             en: "Included",
             de: "Enthalten",

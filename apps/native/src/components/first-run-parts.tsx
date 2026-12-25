@@ -319,11 +319,7 @@ export function Title({ className, leading, title }: { className: string; leadin
     );
 }
 
-function HeaderArc({ value }: { value: number }) {
-    return <SmileProgress value={value} />;
-}
-
-const headerArcFor = (value: number) => HeaderArc.bind(null, { value });
+const headerArcFor = (value: number) => SmileProgress.bind(null, { value });
 
 /** The arc replaces the header's title, so the step's own progress sits beside the OS back button. */
 export function ProgressHeader({ value }: { value: number }) {

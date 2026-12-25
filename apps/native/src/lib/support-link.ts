@@ -14,11 +14,11 @@ import { fireAtomCommand } from "@/state/use-atom-action";
 
 export const SUPPORT_EMAIL = "support@tryoutlayr.com";
 
-export function supportDiagnostics(version: string = APP_VERSION, build: string = APP_BUILD): SupportDiagnostics {
+export function supportDiagnostics(): SupportDiagnostics {
     return {
-        appBuild: build,
+        appBuild: APP_BUILD,
         appName: Constants.expoConfig?.name ?? "Outlayr",
-        appVersion: version,
+        appVersion: APP_VERSION,
         deviceName: Constants.deviceName ?? "",
         osName: Platform.select({ android: "Android", ios: "iOS" }) ?? Platform.OS,
         osVersion: String(Platform.Version),

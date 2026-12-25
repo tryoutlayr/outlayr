@@ -50,14 +50,9 @@ function SignedInInvite() {
     );
 }
 
-function useRewardSeenAt(): number {
-    const db = useDatabase();
-    return useMeta(db, "referralRewardSeen");
-}
-
 function RewardLanded({ overview }: { overview: ReferralOverview }) {
     const db = useDatabase();
-    const seenAt = useRewardSeenAt();
+    const seenAt = useMeta(db, "referralRewardSeen");
     const focused = useIsFocused();
     const lockOpen = useAppLockOpen();
     const covered = useAuthCovered();

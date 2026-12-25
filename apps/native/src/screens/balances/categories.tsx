@@ -686,7 +686,7 @@ function SpendRow({ color, currency, emoji, icon, name, onPress, row, scale, typ
     const typicalLabel = typical === null ? null : formatAmount(typical, currency, showCents, language);
     const deviation = typical === null ? 0 : row.spent - typical;
     const over = deviation > 0;
-    const percent = (value: number) => (scale > 0 ? Math.min(100, (value / scale) * 100) : 0);
+    const percent = (value: number) => Math.min(100, (value / scale) * 100);
 
     return (
         <Pressable

@@ -322,13 +322,6 @@ const appImport = {
             fr: "La mettre dans",
             pt: "Colocar em",
         }),
-        "appImport.categorySheet.suggested": t({
-            en: "One of Outlayr's categories.",
-            de: "Eine der Kategorien von Outlayr.",
-            es: "Una de las categorías de Outlayr.",
-            fr: "Une des catégories d'Outlayr.",
-            pt: "Uma das categorias do Outlayr.",
-        }),
         "appImport.categorySheet.under": t({
             en: "Under {parent}",
             de: "Unter {parent}",
@@ -1889,13 +1882,6 @@ const appImport = {
             es: "Deshacer",
             fr: "Annuler",
             pt: "Desfazer",
-        }),
-        "appImport.undo.done": t({
-            en: "Import undone",
-            de: "Import rückgängig gemacht",
-            es: "Importación deshecha",
-            fr: "Importation annulée",
-            pt: "Importação desfeita",
         }),
         "appImport.undo.failed": t({
             en: "Couldn't undo the import",

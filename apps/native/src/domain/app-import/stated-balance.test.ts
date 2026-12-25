@@ -1,56 +1,26 @@
 import { analyzeSnapshot } from "@outlayr/importer/analysis";
 import { defaultChoices } from "@outlayr/importer/defaults";
 import { buildImportPlan } from "@outlayr/importer/plan";
-import { readMoneyManagerArchive } from "@outlayr/importer/sources/money-manager/archive";
-import { readMoneyManagerSnapshot } from "@outlayr/importer/sources/money-manager/snapshot";
-import type { SqlAll } from "@outlayr/importer/sources/money-manager/snapshot";
-import type { OutlayrLedgerState } from "@outlayr/importer/types";
-import { deviceOffset } from "@outlayr/money/ledger-zone";
-import BetterSqlite3 from "better-sqlite3";
 import { describe, expect, it } from "vite-plus/test";
 
-import { presetLabel } from "@/data/categories-core";
 import type { AppImportDraft } from "@/lib/app-import-session";
+import { emptyLedger, openMoneyManagerSnapshot } from "@/lib/test-money-manager";
 
-import { buildMoneyManagerFixture } from "./fixture";
 import { typedBalance, withStatedBalance } from "./stated-balance";
-
-const EMPTY: OutlayrLedgerState = {
-    accounts: [],
-    budgetCategoryIds: [],
-    presetLabel: (preset) => presetLabel(preset),
-    categories: [],
-    currency: "USD",
-    currencyChosen: false,
-    entries: [],
-    offsetAt: deviceOffset,
-};
-
-function opened() {
-    const archive = readMoneyManagerArchive(buildMoneyManagerFixture());
-    if (!archive.ok) {
-        throw new Error(archive.error.kind);
-    }
-    const sqlite = new BetterSqlite3(Buffer.from(archive.database));
-    const all: SqlAll = (sql) => sqlite.prepare(sql).all() as Record<string, unknown>[];
-    const snapshot = readMoneyManagerSnapshot(all);
-    sqlite.close();
-    return snapshot;
-}
 
 /** Rial's export carries no balances, so every account starts from its movements. */
 function rialDraft(): AppImportDraft {
-    const base = opened();
+    const base = openMoneyManagerSnapshot();
     const snapshot = {
         ...base,
         accounts: base.accounts.map((account) => ({ ...account, storedBalance: null })),
     };
-    const analysis = analyzeSnapshot(snapshot, EMPTY);
+    const analysis = analyzeSnapshot(snapshot, emptyLedger);
     return {
         analysis,
-        choices: defaultChoices(snapshot, analysis, EMPTY),
+        choices: defaultChoices(snapshot, analysis, emptyLedger),
         fileName: "rial-movimientos.csv",
-        ledger: EMPTY,
+        ledger: emptyLedger,
         snapshot,
         source: { app: "rial", name: "rial-movimientos.csv", uri: "file:///rial-movimientos.csv" },
         unresolvedAccounts: [],

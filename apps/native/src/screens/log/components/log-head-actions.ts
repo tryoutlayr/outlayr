@@ -1,4 +1,4 @@
-import type { MenuAction } from "@expo/ui/community/menu";
+import type { MenuAction, MenuState } from "@expo/ui/community/menu";
 
 import type { LogPeriod } from "@/data/log-totals";
 import { LOG_PERIOD_ORDER } from "@/data/log-totals";
@@ -16,8 +16,7 @@ export interface LogHeadMenuProps {
     onPressAction: (id: string) => void;
 }
 
-// SAFETY: keeps `state` the union rather than one literal.
-const checked = (on: boolean) => (on ? "on" : "off") as "on" | "off";
+const checked = (on: boolean): MenuState => (on ? "on" : "off");
 
 export function logPeriodActions(period: LogPeriod, t: TranslateFn): MenuAction[] {
     return [

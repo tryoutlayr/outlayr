@@ -463,7 +463,6 @@ function ArbitraryFields({
 }
 
 function Field({
-    autoCapitalize,
     keyboardType,
     label,
     onChange,
@@ -471,7 +470,6 @@ function Field({
     placeholder,
     value,
 }: {
-    autoCapitalize?: "characters" | "none" | "sentences" | "words";
     keyboardType?: "default" | "phone-pad";
     label: string;
     onChange: (value: string) => void;
@@ -485,7 +483,6 @@ function Field({
             <Text className="text-muted text-caption font-sans">{label}</Text>
             <TextInput
                 accessibilityLabel={label}
-                autoCapitalize={autoCapitalize}
                 autoCorrect={false}
                 keyboardType={keyboardType}
                 onChangeText={onChange}

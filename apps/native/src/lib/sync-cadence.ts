@@ -20,28 +20,3 @@ export function affectsWidgets(tableName: string): boolean {
 export function affectsSpotlight(tableName: string): boolean {
     return SPOTLIGHT_TABLES.has(tableName);
 }
-
-export interface Debounced {
-    cancel: () => void;
-    schedule: () => void;
-}
-
-export function debounce(delayMs: number, run: () => void): Debounced {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const cancel = () => {
-        if (timer) {
-            clearTimeout(timer);
-            timer = null;
-        }
-    };
-    return {
-        cancel,
-        schedule: () => {
-            cancel();
-            timer = setTimeout(() => {
-                timer = null;
-                run();
-            }, delayMs);
-        },
-    };
-}

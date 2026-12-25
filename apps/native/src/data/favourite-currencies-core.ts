@@ -1,8 +1,8 @@
+import { toggleFavourite } from "@outlayr/money/favourite-currencies";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 
 import type { Database } from "@/db/client";
-import { toggleFavourite } from "@/domain/favourite-currencies";
 
 import { Meta } from "./app-meta-core";
 

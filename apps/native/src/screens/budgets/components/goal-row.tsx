@@ -11,6 +11,7 @@ import { formatAmount } from "@/domain/money";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useChartDraw } from "@/hooks/use-chart-draw";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import type { TranslateFn } from "@/i18n/context";
 
 interface GoalRowProps {
     currency: string;
@@ -106,7 +107,7 @@ function standingWord(
     measured: boolean,
     onPace: boolean,
     ahead: boolean,
-    t: ReturnType<typeof useTranslation>
+    t: TranslateFn
 ): string | null {
     if (reached) {
         return t("goals.reached");

@@ -9,12 +9,10 @@ import { Meta } from "./app-meta-core";
 import type { BoolSettingKey } from "./app-meta-registry";
 import { noteDeviceZone, remoteEnrichmentOn, seedClockPreference, setHomeTimeZone } from "./settings-core";
 
-const makeDb = migratedDatabase;
-
 describe("the 12/24-hour clock", () => {
     let db: Database;
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
     });
 
     it("never overrules a stored choice, not even a stored false", async () => {
@@ -26,7 +24,7 @@ describe("the 12/24-hour clock", () => {
 
 describe("the device time zone", () => {
     it("reports only changes on this phone and never mirrors them over a pulled zone", async () => {
-        const db = makeDb();
+        const db = migratedDatabase();
         const note = (zone: string | null) => Effect.runPromise(noteDeviceZone(db, zone));
         await expect(note("America/Caracas")).resolves.toBe(false);
         expect(Meta.getSync(db, "timeZone")).toBeNull();

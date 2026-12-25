@@ -94,9 +94,9 @@ export function rateDeltaLine(t: TranslateFn, { bcv, code, difference, language,
 
 const NAMED_LIMIT = 28;
 
-export function namedWithCount(names: readonly string[], limit = NAMED_LIMIT): string {
+export function namedWithCount(names: readonly string[]): string {
     let shown = 1;
-    while (shown < names.length && names.slice(0, shown + 1).join(", ").length <= limit) {
+    while (shown < names.length && names.slice(0, shown + 1).join(", ").length <= NAMED_LIMIT) {
         shown += 1;
     }
     const stated = names.slice(0, shown).join(", ");
