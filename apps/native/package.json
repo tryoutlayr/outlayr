@@ -9,7 +9,6 @@
         "check-types": "vp run i18n:build && effect-tsgo tsc --noEmit --checkers 1",
         "db:generate": "drizzle-kit generate",
         "dev": "vp run i18n:build && expo start --dev-client --clear",
-        "eas-build-post-install": "intlayer build",
         "gen:app-icon-previews": "node --import vite-plus/register scripts/generate-app-icon-previews.ts",
         "gen:icons": "node --import vite-plus/register scripts/generate-icons.ts",
         "i18n:test": "intlayer test",
@@ -108,8 +107,7 @@
         "tailwindcss": "^4.3.5",
         "thinking-orbs": "^0.3.2",
         "uniwind": "^1.14.1",
-        "varlock": "catalog:",
-        "zod": "catalog:"
+        "varlock": "catalog:"
     },
     "devDependencies": {
         "@bacons/apple-targets": "5.0.0",
