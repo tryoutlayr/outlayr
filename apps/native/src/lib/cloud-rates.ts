@@ -1,3 +1,4 @@
+import { expandRates } from "@outlayr/backend/confect/lib/compactRates";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { utcDateString } from "@outlayr/money/dates";
 import * as Option from "effect/Option";
@@ -15,20 +16,25 @@ function rateWindowAt(): number {
 }
 
 export function ratesPuller(): PullRatesFn {
-    return (args) => cloudQuery(api.exchangeRates.pullRates, { ...args, at: rateWindowAt() });
+    return (args) => cloudQuery(api.exchangeRates.pullRates, { ...args, at: rateWindowAt(), compact: true });
 }
 
 const decodeRateWireRows = Schema.decodeUnknownOption(Schema.mutable(Schema.Array(RateWireRow)));
+const isPacked = Schema.is(Schema.String);
 
 export function watchRecentRates(onRows: (rows: RateWireRow[]) => void): () => void {
     if (cloudRuntime === null) {
         return () => undefined;
     }
-    const watch = cloudRuntime.convex.watchQuery(api.exchangeRates.pullRecentRates, { at: rateWindowAt() });
+    const watch = cloudRuntime.convex.watchQuery(api.exchangeRates.pullRecentRates, {
+        at: rateWindowAt(),
+        compact: true,
+    });
     return watch.onUpdate(() => {
         let rows: ReturnType<typeof decodeRateWireRows> | null = null;
         try {
-            rows = decodeRateWireRows(watch.localQueryResult());
+            const result = watch.localQueryResult();
+            rows = decodeRateWireRows(isPacked(result) ? expandRates(result) : result);
         } catch {
             rows = null;
         }

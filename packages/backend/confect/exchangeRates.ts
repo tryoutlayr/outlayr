@@ -75,6 +75,8 @@ export const RATE_ROWS_PER_PAIR = RATES_WINDOW_DAYS + 1 + CALLER_SKEW_DAYS + MON
 
 // 12 pairs x 511 rows = at most 6,132 docs per page, under Convex's 16,384 ceiling.
 export const PAIRS_PER_PAGE = 12;
+// At most 12,264 docs. Only packed pages can be this wide: Convex rejects an array of more than 8,192 rows.
+export const COMPACT_PAIRS_PER_PAGE = 24;
 
 export const RECENT_ROWS_LIMIT = 1000;
 export const CATALOG_PAIR_KEYS = new Set(ANCHOR_PAIR_CATALOG.map(({ quote, rateType }) => `${quote}:${rateType}`));
