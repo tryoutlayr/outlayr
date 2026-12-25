@@ -60,7 +60,7 @@ docker compose exec convex ./generate_admin_key.sh
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-Builds need no Hugeicons Pro token: source and published builds use the free icons, and only the hosted image adds the solid active-row icons through the optional `packages/web-icons-pro`. The install runs with `--trust-lockfile` like `railpack.app.json`. The app image's build stage installs `g++`, `make` and `python3` to compile native modules; the backend image skips install scripts and needs none.
+Builds need no Hugeicons Pro token: source and published builds use the free icons, and only the hosted image adds the solid active-row icons through the optional `packages/web-icons-pro`. The install runs with `--trust-lockfile`. The app image's build stage installs `g++`, `make` and `python3` to compile native modules; the backend image skips install scripts and needs none.
 
 ## Variables
 

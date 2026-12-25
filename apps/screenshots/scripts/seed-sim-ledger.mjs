@@ -116,15 +116,6 @@ function merchantLogoUrl(domain) {
     return `https://logos.tryoutlayr.com/merchants/${encodeURIComponent(domain)}`;
 }
 
-const HAS_MAGICK = (() => {
-    try {
-        execFileSync("magick", ["-version"], { stdio: "ignore" });
-        return true;
-    } catch {
-        return false;
-    }
-})();
-
 function scoreColors(counted) {
     let best = null;
     for (const { count, hex } of counted) {
@@ -144,36 +135,6 @@ function scoreColors(counted) {
         }
     }
     return best?.hex ?? null;
-}
-
-function dominantColorMagick(file) {
-    const raw = execFileSync(
-        "magick",
-        [
-            file,
-            "-alpha",
-            "remove",
-            "-alpha",
-            "off",
-            "-resize",
-            "64x64!",
-            "-colors",
-            "8",
-            "-format",
-            "%c",
-            "histogram:info:",
-        ],
-        { encoding: "utf-8" }
-    );
-    const counted = [];
-    for (const line of raw.split("\n")) {
-        const hex = line.match(/#([0-9A-Fa-f]{6})/);
-        const count = line.trim().match(/^(\d+):/);
-        if (hex && count) {
-            counted.push({ count: Number(count[1]), hex: hex[1] });
-        }
-    }
-    return scoreColors(counted);
 }
 
 async function dominantColorSharp(bytes) {
@@ -252,28 +213,7 @@ async function icoToPng(bytes) {
         .toBuffer();
 }
 
-async function flattenToJpeg(png, bytes, jpg) {
-    if (HAS_MAGICK) {
-        execFileSync("magick", [
-            png,
-            "-background",
-            "white",
-            "-alpha",
-            "remove",
-            "-alpha",
-            "off",
-            "-resize",
-            "512x512^",
-            "-gravity",
-            "center",
-            "-extent",
-            "512x512",
-            "-quality",
-            "92",
-            jpg,
-        ]);
-        return;
-    }
+async function flattenToJpeg(bytes, jpg) {
     const { default: sharp } = await import("sharp");
     await sharp(bytes)
         .flatten({ background: "#ffffff" })
@@ -301,14 +241,12 @@ async function brandFor(domain) {
         throw new Error(`The logo Worker answered ${response.status} for ${domain}`);
     }
     const bytes = Buffer.from(await response.arrayBuffer());
-    const png = join(tmp, `${domain.replaceAll(/[^a-z0-9]/gi, "-")}.png`);
     const jpg = join(tmp, `${domain.replaceAll(/[^a-z0-9]/gi, "-")}.jpg`);
     let brand;
     try {
         const image = isIco(bytes) ? await icoToPng(bytes) : bytes;
-        writeFileSync(png, image);
-        await flattenToJpeg(png, image, jpg);
-        brand = { color: HAS_MAGICK ? dominantColorMagick(png) : await dominantColorSharp(image), jpg };
+        await flattenToJpeg(image, jpg);
+        brand = { color: await dominantColorSharp(image), jpg };
     } catch (error) {
         console.warn(`No logo for ${domain}: ${error instanceof Error ? error.message : error}`);
         brandCache.set(domain, null);
