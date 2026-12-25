@@ -84,6 +84,14 @@ describe("daily reminder", () => {
         });
     });
 
+    it("offers the no-spend screen only to an evening reminder, since a morning one asks about yesterday", () => {
+        expect(plan({ last: null })[0]?.data).toStrictEqual({ kind: "first_expense", open: "create" });
+        expect(plan({ last: null, time: { hour: 8, minute: 0 } })[0]?.data).toStrictEqual({
+            kind: "daily",
+            open: "create",
+        });
+    });
+
     it("goes quiet once a weekday name would point back at the same weekday", () => {
         expect(plan({ last: { ...mercadona, date: new Date(2026, 9, 7, 9, 0) } })).toStrictEqual([]);
     });

@@ -358,6 +358,17 @@ export const features = {
             { see: "Nothing logged yet" },
         ],
     },
+    "first-expense-reminder": {
+        link: "/transactions/first",
+        proves: "The evening reminder's screen for an empty ledger: the first-expense composer, and a no-spend answer that adds no expense.",
+        says: ["evening reminder with nothing logged", "I spent nothing today", "no spend today"],
+        steps: [
+            { see: "How much was the last thing you paid for?" },
+            { press: 'label="I spent nothing today"' },
+            { see: "No expense was added." },
+            { press: 'label="Done"' },
+        ],
+    },
     "review-inbox": {
         link: "/",
         proves: "Unconfirmed bank and auto-log entries sit on top of the Log, open in their own sheet, and confirm in one tap.",
