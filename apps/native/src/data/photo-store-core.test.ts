@@ -1,9 +1,9 @@
-import BetterSqlite3 from "better-sqlite3";
 import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { accounts, transactionAttachments, transactions } from "@/db/schema";
 import { testSpendDb } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 
 import type { SpendDb } from "./budget-spent";
 import { PHOTO_PURGE_GRACE_MS, reconcilePhotos } from "./photo-store-core";
@@ -15,92 +15,7 @@ const NOW = Date.UTC(2026, 6, 29, 12);
 const SETTLED = NOW - PHOTO_PURGE_GRACE_MS - 1;
 
 function makeDb(): SpendDb {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE accounts (
-			id text PRIMARY KEY NOT NULL,
-			name text NOT NULL,
-			currency text NOT NULL,
-			initialBalance real NOT NULL DEFAULT 0,
-			initialBalanceUsd real,
-			initialBalanceDate integer NOT NULL,
-			kind text NOT NULL DEFAULT 'asset',
-			checkedAt integer,
-			archivedAt integer,
-			creditLimit real, paymentDay integer, statementDay integer, interestRate real, maturityDate integer,
-			loanAutopay integer NOT NULL DEFAULT 0, loanFirstDue integer, loanFromAccountId text, loanLender text,
-			loanPayment real, loanPrincipal real, loanTermMonths integer,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			sortOrder integer NOT NULL DEFAULT 0,
-			dateCreated integer NOT NULL,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transactionAttachments (
-			id text PRIMARY KEY NOT NULL,
-			transactionId text NOT NULL,
-			imageKey text,
-			imageUri text,
-			name text,
-			sortOrder integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE profiles (
-			id text PRIMARY KEY NOT NULL,
-			imageKey text,
-			imageUri text,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-	`);
-    return testSpendDb(sqlite);
+    return testSpendDb(sqliteWithTables("transactions", "accounts", "transactionAttachments", "profiles"));
 }
 
 async function insert(db: SpendDb, id: string, imageUri: string | null, deletedAt: Date | null = null) {

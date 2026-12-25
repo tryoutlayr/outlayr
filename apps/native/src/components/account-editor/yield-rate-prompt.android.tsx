@@ -17,7 +17,7 @@ const TITLE_FONT = { ...TEXT_FONT, typography: "headlineSmall" } as const;
 const LABEL_FONT = { fontFamily: "GoogleSansFlex_500Medium" } as const;
 
 /** Android has no `Alert.prompt`, so the rate is edited in the dialog the debt screens use. */
-export function useYieldRatePrompt(text: string, onSave: (text: string) => void) {
+export function useYieldRatePrompt(text: string, onSave: (text: string, rate: number | null) => void) {
     const [editing, setEditing] = useState(false);
 
     return {
@@ -25,9 +25,9 @@ export function useYieldRatePrompt(text: string, onSave: (text: string) => void)
             <YieldRateDialog
                 current={text}
                 onCancel={() => setEditing(false)}
-                onSave={(next) => {
+                onSave={(next, rate) => {
                     setEditing(false);
-                    onSave(next);
+                    onSave(next, rate);
                 }}
             />
         ) : null,
@@ -42,7 +42,7 @@ function YieldRateDialog({
 }: {
     current: string;
     onCancel: () => void;
-    onSave: (text: string) => void;
+    onSave: (text: string, rate: number | null) => void;
 }) {
     const t = useTranslation();
     const { language } = useLanguage();
@@ -52,7 +52,7 @@ function YieldRateDialog({
 
     const submit = () => {
         if (rate !== undefined) {
-            onSave(rate === null ? "" : interestRateText(rate, language));
+            onSave(rate === null ? "" : interestRateText(rate, language), rate);
         }
     };
 
@@ -84,7 +84,7 @@ function YieldRateDialog({
                         </OutlinedTextField.Suffix>
                     </OutlinedTextField>
                     {current === "" ? null : (
-                        <TextButton onClick={() => onSave("")}>
+                        <TextButton onClick={() => onSave("", null)}>
                             <ComposeText style={LABEL_FONT}>{t("debts.interest.remove")}</ComposeText>
                         </TextButton>
                     )}

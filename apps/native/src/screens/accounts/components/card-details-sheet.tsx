@@ -1,4 +1,4 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import * as Cause from "effect/Cause";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
@@ -6,15 +6,13 @@ import { View } from "react-native";
 
 import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { InlineFailure } from "@/components/form/inline-failure";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { PresentedSheet, usePresentedSheet } from "@/components/presented-sheet";
 import { SheetTitleBar } from "@/components/sheet-title-bar";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account, AccountInput } from "@/data/accounts-core";
 import { CARD_DAYS } from "@/domain/card-details";
 import { formatAmount, minorUnitsFor, roundToMinorUnits } from "@/domain/money";
 import { numpadToNumber } from "@/domain/numpad";
-import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { EditorRow } from "@/screens/budgets/components/editor-row";
@@ -32,25 +30,12 @@ interface CardDetailsSheetProps {
 }
 
 export function CardDetailsSheet({ account, onClose, ref }: CardDetailsSheetProps) {
-    const sheetSurface = useSheetSurface();
-    const [presentation, setPresentation] = useState(0);
-    const sheetBottom = useSheetBottomPadding(28);
+    const { presentation, sheet } = usePresentedSheet();
 
     return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            enablePanDownToClose
-            onDismiss={() => setPresentation((count) => count + 1)}
-            ref={ref}
-        >
-            <SheetGestureRoot style={{}}>
-                <BottomSheetView style={{ paddingBottom: sheetBottom }}>
-                    {/* A dismissed draft must not be what the next presentation opens on. */}
-                    <CardDetailsBody account={account} key={presentation} onClose={onClose} />
-                </BottomSheetView>
-            </SheetGestureRoot>
-        </BottomSheetModal>
+        <PresentedSheet {...sheet} ref={ref}>
+            <CardDetailsBody account={account} key={presentation} onClose={onClose} />
+        </PresentedSheet>
     );
 }
 

@@ -1,54 +1,15 @@
-import { parseCsv, parseCsvAmount } from "@outlayr/money/csv-read";
+import { archiveTables, INCOME_TABLE, JOINED_HEADER } from "@outlayr/importer/archive";
+import type { Table } from "@outlayr/importer/archive";
+import { parseCsvAmount } from "@outlayr/money/csv-read";
 import { formatCsvRow } from "@outlayr/money/transaction-csv";
 import { strFromU8, unzipSync } from "fflate";
 
 import { guessTargets } from "./import-file";
 import type { Target } from "./import-file";
 
-const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
-const ALL_ROWS_SUFFIX = "_all.csv";
-const CSV_EXTENSION = /\.csv$/i;
+export { isZip } from "@outlayr/importer/archive";
+
 const MAX_CSV_CHARS = 20_000_000;
-const MAX_NESTED_ZIP_BYTES = 512 * 1024 * 1024;
-const INCOME_TABLE = /\b(?:income|ingresos?|receitas?|entradas?|revenue|earnings)\b/i;
-const JOINED_HEADER = ["Date", "Amount", "Category", "Note", "Type", "Currency"];
-
-export const isZip = (bytes: Uint8Array) => ZIP_SIGNATURE.every((byte, index) => bytes[index] === byte);
-
-interface Table {
-    header: readonly string[];
-    income: boolean;
-    rows: readonly (readonly string[])[];
-}
-
-/** Notion nests a zip per workspace page inside the export, so one level of zips inside the zip is opened too. */
-function csvEntries(bytes: Uint8Array, nested: boolean, budget: { chars: number; zips: number }) {
-    const entries = unzipSync(bytes, {
-        filter: ({ name, originalSize }) => {
-            if (name.startsWith("__MACOSX/")) {
-                return false;
-            }
-            if (CSV_EXTENSION.test(name)) {
-                budget.chars -= originalSize;
-                if (budget.chars < 0) {
-                    throw new RangeError("The archive holds more CSV text than an import reads");
-                }
-                return true;
-            }
-            if (!nested && name.toLowerCase().endsWith(".zip")) {
-                budget.zips -= originalSize;
-                if (budget.zips < 0) {
-                    throw new RangeError("The nested archives are too large to open");
-                }
-                return true;
-            }
-            return false;
-        },
-    });
-    return Object.entries(entries).flatMap(([name, content]): { name: string; text: string }[] =>
-        CSV_EXTENSION.test(name) ? [{ name, text: strFromU8(content) }] : csvEntries(content, true, budget)
-    );
-}
 
 function columnsOf(header: readonly string[], rows: readonly (readonly string[])[]) {
     const targets = guessTargets({ header, rows: rows.slice(0, 50), width: header.length });
@@ -119,37 +80,8 @@ function csvFromTables(tables: readonly Table[]): string | null {
 
 /** A Notion export's ledger as one CSV, or null when the zip holds no CSV. Throws RangeError past the size budget. */
 export function csvFromArchive(bytes: Uint8Array): string | null {
-    let files: { name: string; text: string }[];
-    try {
-        files = csvEntries(bytes, false, { chars: MAX_CSV_CHARS, zips: MAX_NESTED_ZIP_BYTES });
-    } catch (error) {
-        if (error instanceof RangeError) {
-            throw error;
-        }
-        return null;
-    }
-    const names = new Set(files.map(({ name }) => name.toLowerCase()));
-    const groups = new Map<string, { header: string[]; income: boolean; rows: string[][] }>();
-    for (const file of files) {
-        const name = file.name.toLowerCase();
-        // Notion writes a database twice, once filtered to its view and once as `_all`; the `_all` copy wins.
-        if (!name.endsWith(ALL_ROWS_SUFFIX) && names.has(name.replace(CSV_EXTENSION, ALL_ROWS_SUFFIX))) {
-            continue;
-        }
-        const [header, ...rows] = parseCsv(file.text);
-        if (header === undefined) {
-            continue;
-        }
-        const income = INCOME_TABLE.test((file.name.split("/").at(-1) ?? file.name).replace(CSV_EXTENSION, ""));
-        const key = `${income}:${formatCsvRow(header)}`;
-        const group = groups.get(key) ?? { header, income, rows: [] };
-        // A spread push overflows the call stack on an export with a few hundred thousand rows.
-        for (const line of rows) {
-            group.rows.push(line);
-        }
-        groups.set(key, group);
-    }
-    return csvFromTables([...groups.values()]);
+    const tables = archiveTables(bytes, MAX_CSV_CHARS, { strFromU8, unzipSync });
+    return tables === null ? null : csvFromTables(tables);
 }
 
 export function csvFromNotionTables(

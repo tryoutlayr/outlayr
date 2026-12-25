@@ -4,7 +4,7 @@ import { interestRateText, readInterestRate } from "@/domain/interest-rate";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
 /** The numeric-edit the debt screens use, reused for an asset's yield. `text` is the `%` figure, `""` for none. */
-export function useYieldRatePrompt(text: string, onSave: (text: string) => void) {
+export function useYieldRatePrompt(text: string, onSave: (text: string, rate: number | null) => void) {
     const t = useTranslation();
     const { language } = useLanguage();
 
@@ -12,7 +12,13 @@ export function useYieldRatePrompt(text: string, onSave: (text: string) => void)
         const remove =
             text === ""
                 ? []
-                : [{ onPress: () => onSave(""), style: "destructive" as const, text: t("debts.interest.remove") }];
+                : [
+                      {
+                          onPress: () => onSave("", null),
+                          style: "destructive" as const,
+                          text: t("debts.interest.remove"),
+                      },
+                  ];
         Alert.prompt(
             t("debts.interest.title"),
             undefined,
@@ -26,7 +32,7 @@ export function useYieldRatePrompt(text: string, onSave: (text: string) => void)
                             Alert.alert(t("debts.interest.title"), t("debts.interest.invalid"));
                             return;
                         }
-                        onSave(rate === null ? "" : interestRateText(rate, language));
+                        onSave(rate === null ? "" : interestRateText(rate, language), rate);
                     },
                     text: t("common.save"),
                 },

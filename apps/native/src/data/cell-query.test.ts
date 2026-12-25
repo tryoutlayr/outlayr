@@ -1,60 +1,16 @@
 import { cellFigures } from "@outlayr/money/currency-totals";
 import { buildRateTable } from "@outlayr/money/valuation";
-import BetterSqlite3 from "better-sqlite3";
 import { describe, expect, it } from "vite-plus/test";
 
 import { transactionSplits, transactions } from "@/db/schema";
 import { migratedDatabase, testSpendDb } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 
 import type { SpendDb } from "./budget-spent";
 import { categoryCellQuery, logCellQuery, toCurrencyCells } from "./cell-query";
 
 function makeDb() {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-	`);
-    return testSpendDb(sqlite);
+    return testSpendDb(sqliteWithTables("transactions"));
 }
 
 const NOW = new Date(Date.UTC(2026, 6, 31, 23));

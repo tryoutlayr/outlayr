@@ -16,7 +16,7 @@ import {
 import { Stack, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
-import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccountPickerSheet } from "@/components/account-picker-sheet";
@@ -24,6 +24,7 @@ import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { EditorCta } from "@/components/editor-cta";
 import { EditorHeroBand } from "@/components/editor-hero-band";
+import { curtainHuesFor, useKeyboardLift } from "@/components/editor-identity";
 import {
     CTA_BOTTOM_PADDING,
     CTA_HEIGHT,
@@ -40,11 +41,9 @@ import { IdentityCurtain } from "@/components/identity-curtain";
 import { HERO_RING, IdentityFlyUpLayer } from "@/components/identity-fly-up";
 import { Text } from "@/components/text";
 import { toolbarIcon } from "@/components/toolbar-icons";
-import { useKeyboardEvent } from "@/hooks/use-keyboard-height";
 import { useTranslation } from "@/i18n/context";
 import { ACCOUNT_DETENT, heightDetent, LARGE_ONLY } from "@/lib/sheet-detents";
 import { useWideScreen } from "@/navigation/screen-frame";
-import { glowFromEmoji } from "@/theme/glow";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
@@ -54,16 +53,6 @@ import type { AccountEditorProps } from "./use-account-form";
 
 /** The open Duo's 0.72 detent leaves the balance row under the pinned CTA; this clears it. */
 const WIDE_ACCOUNT_HEIGHT = 560;
-
-function curtainHuesFor(photoUri: string | null, emoji: string | null, tint: string): string[] {
-    if (photoUri) {
-        return [tint];
-    }
-    if (emoji) {
-        return [...glowFromEmoji(emoji).slice(0, 2), tint];
-    }
-    return [tint];
-}
 
 export default function AccountEditor(props: AccountEditorProps) {
     const router = useRouter();
@@ -112,20 +101,7 @@ export default function AccountEditor(props: AccountEditorProps) {
     );
 
     // The balance field's decimal pad has no return key, and the CTA is pinned to the bottom: unreachable without this.
-    const keyboardLift = useSharedValue(0);
-    useKeyboardEvent("keyboardWillShow", (event) => {
-        keyboardLift.set(
-            withTiming(Math.max(0, event.endCoordinates.height - insets.bottom), {
-                duration: event.duration,
-            })
-        );
-    });
-    useKeyboardEvent("keyboardWillHide", (event) => {
-        keyboardLift.set(withTiming(0, { duration: event.duration }));
-    });
-    const ctaStyle = useAnimatedStyle(() => ({
-        transform: [{ translateY: -keyboardLift.get() }],
-    }));
+    const ctaStyle = useKeyboardLift(insets.bottom);
 
     const symbolEmpty = !(draft.icon || draft.emoji || draft.photoUri);
     const curtainHues = symbolEmpty ? null : curtainHuesFor(draft.photoUri, draft.emoji, tint);

@@ -1,4 +1,4 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { firstShortRun, isShort, trimEffect, trimMonths } from "@outlayr/money/year-plan";
 import type { MonthKey, MonthProjection } from "@outlayr/money/year-plan";
 import { useState } from "react";
@@ -11,18 +11,16 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { HeroNumber } from "@/components/amount-text";
 import { MonoLabel } from "@/components/mono-label";
+import { PresentedSheet, usePresentedSheet } from "@/components/presented-sheet";
 import { Sentence } from "@/components/sentence/sentence";
 import { revealEntering } from "@/components/sentence/sentence-motion";
 import { SheetDragRegion } from "@/components/sheet-drag-region";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useYearPlan } from "@/data/budget-plans";
 import type { PlanCategoryMeta } from "@/data/budget-plans";
 import type { Database } from "@/db/client";
 import { formatAmount } from "@/domain/money";
-import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { withAlpha } from "@/theme/shade";
@@ -55,31 +53,20 @@ interface TrimSheetProps {
 }
 
 export function TrimSheet({ db, nowMs, onCommit, ref, target }: TrimSheetProps) {
-    const sheetSurface = useSheetSurface();
-    const [presentation, setPresentation] = useState(0);
-    const sheetBottom = useSheetBottomPadding(28);
+    const { presentation, sheet } = usePresentedSheet();
+
     return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            enablePanDownToClose
-            onDismiss={() => setPresentation((count) => count + 1)}
-            ref={ref}
-        >
-            <SheetGestureRoot style={{}}>
-                <BottomSheetView style={{ paddingBottom: sheetBottom, paddingTop: 14 }}>
-                    {target ? (
-                        <TrimBody
-                            db={db}
-                            key={`${target.categoryId}:${target.viewedKey}:${presentation}`}
-                            nowMs={nowMs}
-                            onCommit={onCommit}
-                            target={target}
-                        />
-                    ) : null}
-                </BottomSheetView>
-            </SheetGestureRoot>
-        </BottomSheetModal>
+        <PresentedSheet {...sheet} paddingTop={14} ref={ref}>
+            {target ? (
+                <TrimBody
+                    db={db}
+                    key={`${target.categoryId}:${target.viewedKey}:${presentation}`}
+                    nowMs={nowMs}
+                    onCommit={onCommit}
+                    target={target}
+                />
+            ) : null}
+        </PresentedSheet>
     );
 }
 

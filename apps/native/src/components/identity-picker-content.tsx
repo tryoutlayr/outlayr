@@ -34,11 +34,10 @@ import {
 import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
 import Link01Icon from "@hugeicons-pro/core-stroke-rounded/Link01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import * as Cause from "effect/Cause";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { InputGroup } from "panelui-native/components/input-group";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { PlatformColor, Pressable, View } from "react-native";
 
@@ -48,7 +47,6 @@ import {
     TRANSACTION_TABS,
     withEmoji,
     withIcon,
-    withPhoto,
 } from "@/components/identity-picker-shared";
 import type { IdentityPickerContentProps, IdentityTab } from "@/components/identity-picker-shared";
 import {
@@ -62,23 +60,17 @@ import {
     SymbolIconCell,
     symbolCellSize,
 } from "@/components/identity-symbol-cells";
-import { LINK_FOUND_LABEL, shownLinkStatus, useLinkLogo } from "@/components/use-link-logo";
-import type { LinkStatus } from "@/components/use-link-logo";
+import { useIdentityPickerActions } from "@/components/use-identity-picker-actions";
+import { LINK_FOUND_LABEL, shownLinkStatus } from "@/components/use-link-logo";
+import type { LinkStatus, useLinkLogo } from "@/components/use-link-logo";
 import { CATEGORY_PALETTE } from "@/data/categories-core";
-import {
-    CATEGORY_EMOJI_GROUPS,
-    CATEGORY_ICON_GROUPS,
-    categoryIconLabelKey,
-    iconKeysMatching,
-} from "@/domain/category-icon-catalog";
+import { CATEGORY_EMOJI_GROUPS, CATEGORY_ICON_GROUPS, iconKeysMatching } from "@/domain/category-icon-catalog";
 import { useTranslation } from "@/i18n/context";
 import { chunkRows } from "@/lib/chunk";
 import { outline } from "@/lib/swift-ui-geometry";
 import { useHaptics } from "@/lib/use-haptics";
 import { useScreenSize } from "@/navigation/screen-frame";
-import { SILENT } from "@/state/atom-command";
 import { pickLibraryPhotoCommand } from "@/state/identity-commands";
-import { useAtomAction } from "@/state/use-atom-action";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
@@ -136,28 +128,22 @@ function IdentityPickerContent({
     // Native state lets the clear button empty the field; React state recomputes the results.
     const queryState = useNativeState("");
     const [query, setQuery] = useState("");
-    const [photoFailed, setPhotoFailed] = useState(false);
+    const haptics = useHaptics();
+    const { labelFor, link, photoFailed, pickColor, pickPhoto } = useIdentityPickerActions(
+        { value, onChange, onLinkedWebsite },
+        pickLibraryPhotoCommand,
+        t,
+        haptics
+    );
+
     const searching = query.trim() !== "";
-    const labelFor = (key: string) => {
-        const labelKey = categoryIconLabelKey(key);
-        return labelKey === undefined ? "" : t(labelKey);
-    };
+
     const searchResults = searching ? iconKeysMatching(query, labelFor) : [];
 
-    const haptics = useHaptics();
     const colors = useColors();
     const effectiveColor = value.color ?? CATEGORY_PALETTE[0];
     const glyphTint = tint ?? effectiveColor;
 
-    const link = useLinkLogo((logo) => {
-        onChange(withPhoto(value, logo.photoUri, logo.hue === null ? [] : [logo.hue]));
-        onLinkedWebsite?.(logo);
-    });
-
-    const pickColor = (color: string) => {
-        haptics("selection");
-        onChange({ ...value, color });
-    };
     const pickEmoji = (emoji: string) => {
         haptics("selection");
         link.drop();
@@ -167,38 +153,6 @@ function IdentityPickerContent({
         haptics("selection");
         link.drop();
         onChange(withIcon(value, icon));
-    };
-
-    const picking = useRef(false);
-    const pickFromLibrary = useAtomAction(
-        pickLibraryPhotoCommand,
-        {
-            onFailure: (cause) => {
-                console.error("Failed to pick a photo", Cause.squash(cause));
-                setPhotoFailed(true);
-            },
-            onSettled: () => {
-                picking.current = false;
-            },
-            onSuccess: (next) => {
-                if (next != null) {
-                    link.drop();
-                    onChange(next);
-                }
-            },
-        },
-        SILENT
-    );
-
-    // A rejected launch (revoked permission, host torn down) looks like a missed tap, so it is said out loud,
-    // inline under the well: the sheet covers the toast viewport, and an alert would be a second modal.
-    const pickPhoto = () => {
-        if (picking.current) {
-            return;
-        }
-        picking.current = true;
-        setPhotoFailed(false);
-        pickFromLibrary(value);
     };
 
     let panel: ReactNode;

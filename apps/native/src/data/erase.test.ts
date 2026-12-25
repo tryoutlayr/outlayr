@@ -1,4 +1,3 @@
-import BetterSqlite3 from "better-sqlite3";
 import { isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -7,122 +6,31 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
 import { testDatabase } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 
 import { eraseData } from "./erase";
 import type { EraseResidue } from "./erase";
 
-const TRANSACTIONS_DDL = `
-	CREATE TABLE transactions (
-		createdBy text,
-		id text PRIMARY KEY NOT NULL,
-		amount real NOT NULL,
-		income integer NOT NULL,
-		currency text,
-		note text NOT NULL DEFAULT '',
-		details text,
-		date integer NOT NULL,
-		day integer NOT NULL,
-		month integer NOT NULL,
-		icon text,
-		emoji text,
-		customColor text,
-		imageColor text,
-		imageUri text,
-		imageKey text,
-		onceRecurring integer NOT NULL DEFAULT 0,
-		recurringType integer NOT NULL DEFAULT 0,
-		recurringCoefficient integer NOT NULL DEFAULT 1,
-		recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-		reminderLeadDays integer,
-		categoryId text,
-		accountId text,
-		amountUsd real,
-		exchangeRate real,
-		exchangeRateType text,
-		transferId text,
-		feeForId text,
-		feeRate real,
-		paidVia text,
-		receipt text,
-		installmentId text,
-		restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-		updatedAt integer NOT NULL,
-		deletedAt integer
-	);
-`;
-
-const TRANSFERS_DDL = `
-		CREATE TABLE transfers (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			fromAccountId text NOT NULL,
-			toAccountId text NOT NULL,
-			fromAmount real NOT NULL,
-			fromCurrency text NOT NULL,
-			fromAmountUsd real,
-			toAmount real NOT NULL,
-			toCurrency text NOT NULL,
-			toAmountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			installmentPlanId text,
-			splitForId text,
-			restoredAt integer,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			note text DEFAULT '' NOT NULL,
-			dateCreated integer NOT NULL,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-`;
-
-const INSTALLMENTS_DDL = `
-	CREATE TABLE installmentPlans (
-		id text PRIMARY KEY NOT NULL, accountId text NOT NULL, transactionId text NOT NULL,
-		dateCreated integer NOT NULL, updatedAt integer NOT NULL, deletedAt integer, restoredAt integer
-	);
-	CREATE TABLE installments (
-		id text PRIMARY KEY NOT NULL, planId text NOT NULL, sequence integer NOT NULL, dueDate integer NOT NULL,
-		amount real NOT NULL, updatedAt integer NOT NULL, deletedAt integer, restoredAt integer
-	);
-	CREATE TABLE outsidePayments (
-		id text PRIMARY KEY NOT NULL, planId text NOT NULL, date integer NOT NULL, amount real NOT NULL,
-		amountUsd real, updatedAt integer NOT NULL, deletedAt integer, restoredAt integer
-	);
-	CREATE TABLE installmentAllocations (
-		id text PRIMARY KEY NOT NULL, planId text NOT NULL, transferId text NOT NULL, amount real NOT NULL,
-		dateCreated integer NOT NULL, updatedAt integer NOT NULL, deletedAt integer, restoredAt integer
-	);
-	CREATE TABLE outsideMoves (
-		id text PRIMARY KEY NOT NULL, accountId text NOT NULL, date integer NOT NULL, amount real NOT NULL,
-		amountUsd real, note text DEFAULT '' NOT NULL, updatedAt integer NOT NULL, deletedAt integer, restoredAt integer
-	);
-	CREATE TABLE transactionAttachments (
-		id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, imageKey text, imageUri text, name text,
-		sortOrder integer DEFAULT 0 NOT NULL, updatedAt integer NOT NULL, deletedAt integer
-	);
-	CREATE TABLE transactionSplits (
-		id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, categoryId text, amount real NOT NULL,
-		sortOrder integer DEFAULT 0 NOT NULL, updatedAt integer NOT NULL, deletedAt integer
-	);
-	CREATE TABLE appMeta (key text PRIMARY KEY NOT NULL, value text);
-	CREATE TABLE accounts (id text PRIMARY KEY NOT NULL, checkedAt integer, updatedAt integer NOT NULL);
-`;
-
-function makeDb(ddl = `${TRANSACTIONS_DDL}${TRANSFERS_DDL}${INSTALLMENTS_DDL}`): Database {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(ddl);
-    return testDatabase(sqlite);
+function makeDb(): Database {
+    return testDatabase(
+        sqliteWithTables(
+            "transactions",
+            "transfers",
+            "installmentPlans",
+            "installments",
+            "outsidePayments",
+            "installmentAllocations",
+            "outsideMoves",
+            "transactionAttachments",
+            "eraseSplits",
+            "appMeta",
+            "checkedAccounts"
+        )
+    );
 }
 
 /** Missing `transfers`, so the ledger write throws part-way through. */
-const makeUnwritableDb = (): Database => makeDb(TRANSACTIONS_DDL);
+const makeUnwritableDb = (): Database => testDatabase(sqliteWithTables("transactions"));
 
 const AUTHORED = new Date("2026-03-04T10:00:00.000Z");
 

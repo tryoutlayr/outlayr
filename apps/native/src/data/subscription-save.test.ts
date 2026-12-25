@@ -1,5 +1,4 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import BetterSqlite3 from "better-sqlite3";
 import { asc, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
@@ -7,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
 import { testDatabase } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 
 import { backfillRecurring, RecurrenceBackfillError } from "./recurrence-backfill";
 import { transactionsRepo } from "./transactions-core";
@@ -38,63 +38,7 @@ interface Harness {
 }
 
 function makeDb(): Harness {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE appMeta (
-			key text PRIMARY KEY NOT NULL,
-			value text
-		);
-		CREATE TABLE exchangeRates (
-			quote text NOT NULL,
-			rateType text NOT NULL,
-			date text NOT NULL,
-			rate real NOT NULL,
-			source text NOT NULL,
-			fetchedAt integer NOT NULL,
-			PRIMARY KEY (quote, rateType, date)
-		);
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-	`);
+    const sqlite = sqliteWithTables("appMeta", "exchangeRates", "transactions");
     return {
         breakRateReplica: () => sqlite.exec("DROP TABLE exchangeRates;"),
         db: testDatabase(sqlite),

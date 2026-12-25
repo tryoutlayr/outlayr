@@ -2,11 +2,12 @@ import type { CurrencyCell } from "@outlayr/money/currency-totals";
 import { MICROS } from "@outlayr/money/valuation";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { and, count, eq, isNull, lte, or, sql, sum } from "drizzle-orm";
+import type * as Effect from "effect/Effect";
 
 import type { SpendDb } from "@/data/budget-spent";
 import { accounts, installmentPlans, outsideMoves, outsidePayments, transfers } from "@/db/schema";
 
-import { microSum } from "./cell-query";
+import { microSum, settledAccountCellQuery, toCurrencyCells } from "./cell-query";
 import type { CellRow } from "./cell-query";
 import { kept, NO_PENDING_DELETES } from "./deletion-plan";
 import type { PendingDeletes } from "./deletion-plan";
@@ -24,33 +25,22 @@ const LEG_IN = sql<TransferLeg>`'in'`;
  * No `income` column: a transfer row has no direction of its own, so {@link toTransferCell}
  * stamps it from the side the row is read from.
  */
-const OUTBOUND_COLUMNS = {
-    currency: transfers.fromCurrency,
-    dateKey: TRANSFER_UTC_DAY.as("dateKey"),
-    rows: count().as("rows"),
-    total: sum(transfers.fromAmount).as("total"),
-    totalUsd: microSum(transfers.fromAmountUsd).as("totalUsd"),
-    unconverted: microSum(sql`CASE WHEN ${transfers.fromAmountUsd} IS NULL THEN ${transfers.fromAmount} ELSE 0 END`).as(
-        "unconverted"
-    ),
-    unconvertedRows: sql<number>`SUM(CASE WHEN ${transfers.fromAmountUsd} IS NULL THEN 1 ELSE 0 END)`.as(
-        "unconvertedRows"
-    ),
-} as const;
+function transferColumns<Side extends "from" | "to">(side: Side) {
+    const amount = transfers[`${side}Amount`];
+    const amountUsd = transfers[`${side}AmountUsd`];
+    return {
+        currency: transfers[`${side}Currency`],
+        dateKey: TRANSFER_UTC_DAY.as("dateKey"),
+        rows: count().as("rows"),
+        total: sum(amount).as("total"),
+        totalUsd: microSum(amountUsd).as("totalUsd"),
+        unconverted: microSum(sql`CASE WHEN ${amountUsd} IS NULL THEN ${amount} ELSE 0 END`).as("unconverted"),
+        unconvertedRows: sql<number>`SUM(CASE WHEN ${amountUsd} IS NULL THEN 1 ELSE 0 END)`.as("unconvertedRows"),
+    } as const;
+}
 
-const INBOUND_COLUMNS = {
-    currency: transfers.toCurrency,
-    dateKey: TRANSFER_UTC_DAY.as("dateKey"),
-    rows: count().as("rows"),
-    total: sum(transfers.toAmount).as("total"),
-    totalUsd: microSum(transfers.toAmountUsd).as("totalUsd"),
-    unconverted: microSum(sql`CASE WHEN ${transfers.toAmountUsd} IS NULL THEN ${transfers.toAmount} ELSE 0 END`).as(
-        "unconverted"
-    ),
-    unconvertedRows: sql<number>`SUM(CASE WHEN ${transfers.toAmountUsd} IS NULL THEN 1 ELSE 0 END)`.as(
-        "unconvertedRows"
-    ),
-} as const;
+const OUTBOUND_COLUMNS = transferColumns("from");
+const INBOUND_COLUMNS = transferColumns("to");
 
 export function settledTransferOutboundQuery(
     db: SpendDb,
@@ -349,4 +339,26 @@ export function toTransferCell(row: Omit<CellRow, "income">, income: boolean): C
         unconvertedAmount: Number(row.unconverted ?? 0) / MICROS,
         unconvertedCount: Number(row.unconvertedRows ?? 0),
     };
+}
+
+// One connection: the five reads cannot run together.
+export function* settledAccountCells<E>(
+    db: SpendDb,
+    accountId: string,
+    now: Date,
+    zone: typeof DEVICE_ZONE,
+    query: <A>(run: () => PromiseLike<A>) => Effect.Effect<A, E>
+) {
+    const entries = yield* query(() => settledAccountCellQuery(db, accountId, now, undefined, zone));
+    const outbound = yield* query(() => settledTransferOutboundQuery(db, accountId, now, undefined, zone));
+    const inbound = yield* query(() => settledTransferInboundQuery(db, accountId, now, undefined, zone));
+    const outside = yield* query(() => settledOutsidePaymentQuery(db, accountId, now, undefined, zone));
+    const moves = yield* query(() => settledOutsideMoveQuery(db, accountId, now, undefined, zone));
+    return [
+        ...toCurrencyCells(entries),
+        ...outbound.map((row) => toTransferCell(row, false)),
+        ...inbound.map((row) => toTransferCell(row, true)),
+        ...outside.map((row) => toTransferCell(row, true)),
+        ...moves.map((row) => toTransferCell(row, true)),
+    ];
 }

@@ -1,11 +1,11 @@
 import { buildRateTable } from "@outlayr/money/valuation";
-import BetterSqlite3 from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as Effect from "effect/Effect";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { loadContributions } from "@/data/insights-contributions";
 import { categories, transactionSplits, transactions } from "@/db/schema";
+import { testSpendDb } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 import { itemAt } from "@/lib/test-items";
 
 import {
@@ -30,74 +30,7 @@ const at = (y: number, m: number, d: number, h = 0, min = 0): Date => new Date(y
 const NOW = at(2025, 7, 15, 12, 0);
 
 function makeDb() {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE categories (
-			id text PRIMARY KEY NOT NULL,
-			name text,
-			color text DEFAULT '#FFFFFF',
-			icon text,
-			emoji text,
-			income integer NOT NULL DEFAULT 0,
-			sortOrder integer NOT NULL DEFAULT 0,
-			dateCreated integer,
-			parentId text,
-			preset text, customName integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transactionSplits (
-			amount real NOT NULL,
-			categoryId text,
-			deletedAt integer,
-			id text PRIMARY KEY NOT NULL,
-			sortOrder integer NOT NULL DEFAULT 0,
-			transactionId text NOT NULL,
-			updatedAt integer NOT NULL
-		);
-	`);
-    return drizzle({ client: sqlite });
+    return testSpendDb(sqliteWithTables("categories", "transactions", "transactionSplits"));
 }
 
 async function seed(db: TestDb): Promise<void> {

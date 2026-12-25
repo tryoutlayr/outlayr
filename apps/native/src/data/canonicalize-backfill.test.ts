@@ -1,10 +1,10 @@
-import BetterSqlite3 from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { accounts, appMeta, budgets, exchangeRates, mainBudget, transactions } from "@/db/schema";
 import { migratedDatabase, testSpendDb } from "@/db/test-database";
+import { sqliteWithTables } from "@/db/test-tables";
 
 import { accountsRepo } from "./accounts-core";
 import type { SpendDb } from "./budget-spent";
@@ -19,94 +19,7 @@ import {
 } from "./canonicalize-backfill";
 
 function makeDb(): SpendDb {
-    const sqlite = new BetterSqlite3(":memory:");
-    sqlite.exec(`
-		CREATE TABLE appMeta (
-			key text PRIMARY KEY NOT NULL,
-			value text,
-			updatedAt integer
-		);
-		CREATE TABLE exchangeRates (
-			quote text NOT NULL,
-			rateType text NOT NULL,
-			date text NOT NULL,
-			rate real NOT NULL,
-			source text NOT NULL,
-			fetchedAt integer NOT NULL,
-			PRIMARY KEY (quote, rateType, date)
-		);
-		CREATE TABLE budgets (
-			id text PRIMARY KEY NOT NULL,
-			name text,
-			amount real NOT NULL,
-			type integer NOT NULL,
-			startDate integer,
-			dateCreated integer,
-			green integer NOT NULL DEFAULT 0,
-			rollover integer NOT NULL DEFAULT 0,
-			currency text,
-			amountUsd real,
-			categoryId text,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE mainBudget (
-			id text PRIMARY KEY NOT NULL,
-			name text,
-			amount real NOT NULL,
-			type integer NOT NULL,
-			startDate integer,
-			dateCreated integer,
-			green integer NOT NULL DEFAULT 0,
-			rollover integer NOT NULL DEFAULT 0,
-			currency text,
-			amountUsd real,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-		CREATE TABLE transactions (
-			createdBy text,
-			id text PRIMARY KEY NOT NULL,
-			amount real NOT NULL,
-			income integer NOT NULL,
-			currency text,
-			note text NOT NULL DEFAULT '',
-			details text,
-			date integer NOT NULL,
-			day integer NOT NULL,
-			month integer NOT NULL,
-			icon text,
-			emoji text,
-			customColor text,
-			imageColor text,
-			imageUri text,
-			imageKey text,
-			onceRecurring integer NOT NULL DEFAULT 0,
-			recurringType integer NOT NULL DEFAULT 0,
-			recurringCoefficient integer NOT NULL DEFAULT 1,
-			recurringEndDate integer,
-			occurrencePeriod text,
-			recurringAnchorDay integer,
-			reminderLeadDays integer,
-			categoryId text,
-			accountId text,
-			amountUsd real,
-			exchangeRate real,
-			exchangeRateType text,
-			transferId text,
-			feeForId text,
-			feeRate real,
-			paidVia text,
-			receipt text,
-			installmentId text,
-			restoredAt integer,
-			uncleared integer NOT NULL DEFAULT 0,
-			unreviewed integer NOT NULL DEFAULT 0,
-			updatedAt integer NOT NULL,
-			deletedAt integer
-		);
-	`);
-    return testSpendDb(sqlite);
+    return testSpendDb(sqliteWithTables("datedMeta", "exchangeRates", "budgets", "mainBudget", "transactions"));
 }
 
 const JULY_28 = new Date(Date.UTC(2026, 6, 28, 12));

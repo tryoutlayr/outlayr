@@ -1,20 +1,19 @@
 import { SymbolView } from "expo-symbols";
-import { useRef } from "react";
 import { Pressable, View } from "react-native";
 import type { AccessibilityActionEvent } from "react-native";
 
 import { useSetting } from "@/contexts/display-settings-context";
 import { currencySymbol, formatFixed, numberLocale } from "@/domain/money";
-import { applyNumpadKey, numpadMode, numpadToNumber } from "@/domain/numpad";
-import type { NumpadKey, NumpadTileKey } from "@/domain/numpad";
+import { numpadMode, numpadToNumber } from "@/domain/numpad";
+import type { NumpadTileKey } from "@/domain/numpad";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { useHaptics } from "@/lib/use-haptics";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
 import type { AmountNumpad as AmountNumpadBase } from "./amount-numpad";
 import { Text } from "./text";
+import { ROWS, useNumpadPress } from "./use-numpad-press";
 
 const CLEAR_ACTION = "clear";
 
@@ -22,13 +21,6 @@ const PRESSED_ALPHA = 0.1;
 
 const GLYPH_MAX_SCALE = 1.2;
 const BACKSPACE_GLYPH = 24;
-
-const ROWS: NumpadTileKey[][] = [
-    ["1", "2", "3"],
-    ["4", "5", "6"],
-    ["7", "8", "9"],
-    [".", "0", "back"],
-];
 
 export const AmountNumpad: typeof AmountNumpadBase = ({
     value,
@@ -42,7 +34,6 @@ export const AmountNumpad: typeof AmountNumpadBase = ({
     showDisplay = true,
 }) => {
     const colors = useColors();
-    const haptics = useHaptics();
     const t = useTranslation();
     const { language } = useLanguage();
     const preference = useSetting("numberEntryType");
@@ -51,16 +42,7 @@ export const AmountNumpad: typeof AmountNumpadBase = ({
     const symbol = currencySymbol(code);
     const amountColor = toneClass?.includes("income") ? colors.income : colors.foreground;
 
-    // See `amount-numpad.tsx`: two presses inside one commit must not drop a digit.
-    const chained = useRef<{ base: string; next: string } | null>(null);
-
-    const press = (key: NumpadKey) => {
-        haptics(key === "clear" ? "medium" : "keyTap");
-        const current = chained.current?.base === value ? chained.current.next : value;
-        const next = applyNumpadKey(current, key, minorUnits, mode);
-        chained.current = { base: value, next };
-        onChange(next, key);
-    };
+    const press = useNumpadPress(value, minorUnits, mode, onChange);
 
     return (
         // In `fill`, rows and the spacer start from zero and grow to their full size, so a scroll container's

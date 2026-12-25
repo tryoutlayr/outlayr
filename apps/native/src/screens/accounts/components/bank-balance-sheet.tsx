@@ -1,17 +1,15 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { Ref } from "react";
 import { View } from "react-native";
 
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { PresentedSheet, usePresentedSheet } from "@/components/presented-sheet";
 import { SheetTitleBar } from "@/components/sheet-title-bar";
 import { Text } from "@/components/text";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { BANK_LINK_ROUTE } from "@/domain/linked-banks";
 import type { LinkedBankAccount } from "@/domain/linked-banks";
-import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useTranslation } from "@/i18n/context";
 
 interface BankBalanceSheetProps {
@@ -21,24 +19,12 @@ interface BankBalanceSheetProps {
 }
 
 export function BankBalanceSheet({ account, onClose, ref }: BankBalanceSheetProps) {
-    const sheetSurface = useSheetSurface();
-    const [presentation, setPresentation] = useState(0);
-    const sheetBottom = useSheetBottomPadding(28);
+    const { presentation, sheet } = usePresentedSheet();
 
     return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            enablePanDownToClose
-            onDismiss={() => setPresentation((count) => count + 1)}
-            ref={ref}
-        >
-            <SheetGestureRoot style={{}}>
-                <BottomSheetView style={{ paddingBottom: sheetBottom }}>
-                    {account === null ? null : <BalanceBody account={account} key={presentation} onClose={onClose} />}
-                </BottomSheetView>
-            </SheetGestureRoot>
-        </BottomSheetModal>
+        <PresentedSheet {...sheet} ref={ref}>
+            {account === null ? null : <BalanceBody account={account} key={presentation} onClose={onClose} />}
+        </PresentedSheet>
     );
 }
 

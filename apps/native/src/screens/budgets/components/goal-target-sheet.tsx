@@ -1,4 +1,4 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { goalProgress } from "@outlayr/money/savings-goal";
 import type { GoalProgress } from "@outlayr/money/savings-goal";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
@@ -10,12 +10,11 @@ import Animated from "react-native-reanimated";
 import { AmountNumpad } from "@/components/amount-numpad";
 import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { MonoLabel } from "@/components/mono-label";
+import { PresentedSheet, usePresentedSheet } from "@/components/presented-sheet";
 import { Sentence } from "@/components/sentence/sentence";
 import { revealEntering } from "@/components/sentence/sentence-motion";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { payoffPace } from "@/data/payoff-plans";
@@ -24,7 +23,6 @@ import { formatSentenceDate, formatTargetMonth } from "@/domain/dates";
 import { addLocalMonths, daysBetween, localDayKey, startOfLocalDay, tomorrowLocal } from "@/domain/local-day";
 import { formatAmount, maskedAmount, minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
-import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
@@ -71,33 +69,20 @@ const DEFAULT_HORIZON_MONTHS = 6;
 const PAYOFF_HORIZON_MONTHS = 3;
 
 export function GoalTargetSheet({ target, onCommit, onRemove, ref }: GoalTargetSheetProps) {
-    const sheetSurface = useSheetSurface();
-    const [presentation, setPresentation] = useState(0);
-    const sheetBottom = useSheetBottomPadding(28);
+    const { presentation, sheet } = usePresentedSheet();
 
     return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            enablePanDownToClose
-            onDismiss={() => setPresentation((count) => count + 1)}
-            ref={ref}
-        >
-            {/* Sized to its content: a root that doesn't flex (chrome contract 1b). */}
-            <SheetGestureRoot style={{}}>
-                <BottomSheetView style={{ paddingBottom: sheetBottom, paddingTop: 14 }}>
-                    {target ? (
-                        <GoalTargetBody
-                            // A dismissed draft must not be what the next presentation opens on.
-                            key={`${target.accountId}:${target.existing?.targetAmount ?? "new"}:${presentation}`}
-                            onCommit={onCommit}
-                            onRemove={onRemove}
-                            target={target}
-                        />
-                    ) : null}
-                </BottomSheetView>
-            </SheetGestureRoot>
-        </BottomSheetModal>
+        <PresentedSheet {...sheet} paddingTop={14} ref={ref}>
+            {target ? (
+                <GoalTargetBody
+                    // A dismissed draft must not be what the next presentation opens on.
+                    key={`${target.accountId}:${target.existing?.targetAmount ?? "new"}:${presentation}`}
+                    onCommit={onCommit}
+                    onRemove={onRemove}
+                    target={target}
+                />
+            ) : null}
+        </PresentedSheet>
     );
 }
 

@@ -1,18 +1,15 @@
-import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { Button } from "panelui-native/components/button";
-import { useState } from "react";
 import type { Ref } from "react";
 import { View } from "react-native";
 
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { PresentedSheet, usePresentedSheet } from "@/components/presented-sheet";
 import { SheetTitleBar } from "@/components/sheet-title-bar";
 import { Text } from "@/components/text";
-import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import type { CardPaymentSuggestionView } from "@/domain/card-payments";
 import { formatSentenceDate } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
-import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
 interface CardPaymentSheetProps {
@@ -38,36 +35,24 @@ export function CardPaymentSheet({
     suggestion,
     to,
 }: CardPaymentSheetProps) {
-    const sheetSurface = useSheetSurface();
-    const [presentation, setPresentation] = useState(0);
-    const sheetBottom = useSheetBottomPadding(28);
+    const { presentation, sheet } = usePresentedSheet();
 
     return (
-        <BottomSheetModal
-            backgroundStyle={{ backgroundColor: sheetSurface }}
-            enableDynamicSizing
-            enablePanDownToClose
-            onDismiss={() => setPresentation((count) => count + 1)}
-            ref={ref}
-        >
-            <SheetGestureRoot style={{}}>
-                <BottomSheetView style={{ paddingBottom: sheetBottom }}>
-                    {suggestion === null ? null : (
-                        <CardPaymentBody
-                            busy={busy}
-                            changed={changed}
-                            from={from}
-                            key={presentation}
-                            onClose={onClose}
-                            onConfirm={onConfirm}
-                            onDismiss={onDismiss}
-                            suggestion={suggestion}
-                            to={to}
-                        />
-                    )}
-                </BottomSheetView>
-            </SheetGestureRoot>
-        </BottomSheetModal>
+        <PresentedSheet {...sheet} ref={ref}>
+            {suggestion === null ? null : (
+                <CardPaymentBody
+                    busy={busy}
+                    changed={changed}
+                    from={from}
+                    key={presentation}
+                    onClose={onClose}
+                    onConfirm={onConfirm}
+                    onDismiss={onDismiss}
+                    suggestion={suggestion}
+                    to={to}
+                />
+            )}
+        </PresentedSheet>
     );
 }
 
