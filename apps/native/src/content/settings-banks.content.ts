@@ -27,7 +27,7 @@ const settingsBanks = {
         "settings.banks.kind.cash": t({
             en: "Cash",
             de: "Konto",
-            es: "Efectivo",
+            es: "Cuenta",
             fr: "Compte",
             pt: "Conta",
         }),
@@ -216,7 +216,7 @@ const settingsBanks = {
         }),
         "settings.banks.search.noMatch": t({
             en: 'No bank called "{query}"',
-            de: 'Keine Bank namens „{query}"',
+            de: "Keine Bank namens „{query}“",
             es: 'Ningún banco se llama "{query}"',
             fr: "Aucune banque nommée « {query} »",
             pt: 'Nenhum banco chamado "{query}"',

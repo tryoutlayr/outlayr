@@ -1,4 +1,4 @@
-import { insert, t } from "intlayer";
+import { insert, plural, t } from "intlayer";
 import type { Dictionary } from "intlayer";
 
 const dashboardRules = {
@@ -1715,20 +1715,36 @@ const dashboardRules = {
                 ja: "一致する過去の記録はありません",
                 ko: "일치하는 지난 기록이 없어요",
             }),
-            entries: insert(
-                t({
-                    en: "{{count}} entries",
-                    de: "{{count}} Einträge",
-                    es: "{{count}} movimientos",
-                    fr: "{{count}} opérations",
-                    pt: "{{count}} lançamentos",
-                    "pt-PT": "{{count}} registos",
-                    it: "{{count}} movimenti",
-                    nl: "{{count}} transacties",
-                    ja: "{{count}}件の記録",
-                    ko: "기록 {{count}}건",
-                })
-            ),
+            entries: plural({
+                one: insert(
+                    t({
+                        en: "{{count}} entry",
+                        de: "{{count}} Eintrag",
+                        es: "{{count}} movimiento",
+                        fr: "{{count}} opération",
+                        pt: "{{count}} lançamento",
+                        "pt-PT": "{{count}} registo",
+                        it: "{{count}} movimento",
+                        nl: "{{count}} transactie",
+                        ja: "{{count}}件の記録",
+                        ko: "기록 {{count}}건",
+                    })
+                ),
+                other: insert(
+                    t({
+                        en: "{{count}} entries",
+                        de: "{{count}} Einträge",
+                        es: "{{count}} movimientos",
+                        fr: "{{count}} opérations",
+                        pt: "{{count}} lançamentos",
+                        "pt-PT": "{{count}} registos",
+                        it: "{{count}} movimenti",
+                        nl: "{{count}} transacties",
+                        ja: "{{count}}件の記録",
+                        ko: "기록 {{count}}건",
+                    })
+                ),
+            }),
             fieldDescription: t({
                 en: "description",
                 de: "Beschreibung",

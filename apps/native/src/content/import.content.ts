@@ -400,14 +400,28 @@ const importSheet = {
             fr: "Rien n'a quitté votre appareil",
             pt: "Nada saiu do seu dispositivo",
         }),
-        "import.resolveDetailRows": t({
+        "import.resolveDetailRows_one": t({
+            en: "{count} row read",
+            de: "{count} Zeile gelesen",
+            es: "{count} fila leída",
+            fr: "{count} ligne lue",
+            pt: "{count} linha lida",
+        }),
+        "import.resolveDetailRows_other": t({
             en: "{count} rows read",
             de: "{count} Zeilen gelesen",
             es: "{count} filas leídas",
             fr: "{count} lignes lues",
             pt: "{count} linhas lidas",
         }),
-        "import.resolveDetailSent": t({
+        "import.resolveDetailSent_one": t({
+            en: "{count} merchant name sent",
+            de: "{count} Händlername gesendet",
+            es: "{count} nombre de comercio enviado",
+            fr: "{count} nom de commerçant envoyé",
+            pt: "{count} nome de estabelecimento enviado",
+        }),
+        "import.resolveDetailSent_other": t({
             en: "{count} merchant names sent",
             de: "{count} Händlernamen gesendet",
             es: "{count} nombres de comercios enviados",
@@ -444,7 +458,15 @@ const importSheet = {
             "pt-PT":
                 "Só enviamos os nomes de estabelecimentos sem correspondência e os nomes das suas categorias. Nunca os seus valores, datas ou o próprio ficheiro.",
         }),
-        "import.resolveReviewCta": t({
+        "import.resolveReviewCta_one": t({
+            en: "Review {count} transaction",
+            de: "{count} Eintrag prüfen",
+            es: "Revisar {count} transacción",
+            fr: "Vérifier {count} opération",
+            pt: "Revisar {count} lançamento",
+            "pt-PT": "Rever {count} registo",
+        }),
+        "import.resolveReviewCta_other": t({
             en: "Review {count} transactions",
             de: "{count} Einträge prüfen",
             es: "Revisar {count} transacciones",

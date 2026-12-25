@@ -174,7 +174,15 @@ const loans = {
             pt: "Prazo",
             "pt-PT": "Prazo",
         }),
-        "loans.field.termMonths": t({
+        "loans.field.termMonths_one": t({
+            en: "{count} month",
+            de: "{count} Monat",
+            es: "{count} mes",
+            fr: "{count} mois",
+            pt: "{count} mês",
+            "pt-PT": "{count} mês",
+        }),
+        "loans.field.termMonths_other": t({
             en: "{count} months",
             de: "{count} Monate",
             es: "{count} meses",

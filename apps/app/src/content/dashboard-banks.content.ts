@@ -1,4 +1,4 @@
-import { insert, t } from "intlayer";
+import { insert, plural, t } from "intlayer";
 import type { Dictionary } from "intlayer";
 
 const dashboardBanks = {
@@ -14,19 +14,34 @@ const dashboardBanks = {
             ja: "銀行",
             ko: "은행",
         }),
-        accountsCount: insert(
-            t({
-                en: "{{count}} accounts",
-                de: "{{count}} Konten",
-                es: "{{count}} cuentas",
-                fr: "{{count}} comptes",
-                pt: "{{count}} contas",
-                it: "{{count}} conti",
-                nl: "{{count}} rekeningen",
-                ja: "{{count}}口座",
-                ko: "계좌 {{count}}개",
-            })
-        ),
+        accountsCount: plural({
+            one: insert(
+                t({
+                    en: "{{count}} account",
+                    de: "{{count}} Konto",
+                    es: "{{count}} cuenta",
+                    fr: "{{count}} compte",
+                    pt: "{{count}} conta",
+                    it: "{{count}} conto",
+                    nl: "{{count}} rekening",
+                    ja: "{{count}}口座",
+                    ko: "계좌 {{count}}개",
+                })
+            ),
+            other: insert(
+                t({
+                    en: "{{count}} accounts",
+                    de: "{{count}} Konten",
+                    es: "{{count}} cuentas",
+                    fr: "{{count}} comptes",
+                    pt: "{{count}} contas",
+                    it: "{{count}} conti",
+                    nl: "{{count}} rekeningen",
+                    ja: "{{count}}口座",
+                    ko: "계좌 {{count}}개",
+                })
+            ),
+        }),
         link: t({
             en: "Link a bank",
             de: "Bank verknüpfen",
@@ -394,7 +409,7 @@ const dashboardBanks = {
         noMatch: insert(
             t({
                 en: 'No bank called "{{query}}"',
-                de: 'Keine Bank namens „{{query}}"',
+                de: "Keine Bank namens „{{query}}“",
                 es: 'Ningún banco se llama "{{query}}"',
                 fr: "Aucune banque nommée « {{query}} »",
                 pt: 'Nenhum banco chamado "{{query}}"',

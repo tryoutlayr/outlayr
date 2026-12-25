@@ -189,7 +189,7 @@ function GoalTargetBody({
         if (pace.monthsLeft === 0) {
             return t("goals.sheet.demandsNow", { amount: money(pace.perMonth) });
         }
-        return t("goals.sheet.demands", { amount: money(pace.perMonth), months: pace.monthsLeft });
+        return t("goals.sheet.demands", { amount: money(pace.perMonth), count: pace.monthsLeft });
     })();
 
     return (

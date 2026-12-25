@@ -2229,7 +2229,6 @@ const dashboardImport = {
                     es: "Tú",
                     fr: "Vous",
                     pt: "Você",
-                    "pt-PT": "",
                     it: "Tu",
                     nl: "Jij",
                     ja: "自分",

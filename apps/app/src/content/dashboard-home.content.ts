@@ -817,7 +817,7 @@ const dashboardHome = {
                     en: "{{name}} is your biggest spend. Give it a limit.",
                     de: "{{name}} ist deine größte Ausgabe. Gib ihr ein Limit.",
                     es: "{{name}} es tu mayor gasto. Ponle un límite.",
-                    fr: "{{name}} est ta plus grosse dépense. Fixe-lui une limite.",
+                    fr: "{{name}} est votre plus grosse dépense. Fixez-lui une limite.",
                     pt: "{{name}} é o seu maior gasto. Defina um limite.",
                     it: "{{name}} è la tua spesa maggiore. Dalle un limite.",
                     nl: "{{name}} is je grootste uitgave. Geef er een limiet aan.",

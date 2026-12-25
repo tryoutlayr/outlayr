@@ -309,13 +309,21 @@ const goals = {
             pt: "Criar meta",
             "pt-PT": "Criar objetivo",
         }),
-        "goals.sheet.demands": t({
-            en: "Demands {amount} a month for {months} months",
-            de: "Verlangt {amount} pro Monat für {months} Monate",
-            es: "Necesitas {amount} al mes durante {months} meses",
-            fr: "Soit {amount} par mois pendant {months} mois",
-            pt: "Você precisa de {amount} por mês durante {months} meses",
-            "pt-PT": "Precisa de {amount} por mês durante {months} meses",
+        "goals.sheet.demands_one": t({
+            en: "Demands {amount} a month for {count} month",
+            de: "Verlangt {amount} pro Monat für {count} Monat",
+            es: "Necesitas {amount} al mes durante {count} mes",
+            fr: "Soit {amount} par mois pendant {count} mois",
+            pt: "Você precisa de {amount} por mês durante {count} mês",
+            "pt-PT": "Precisa de {amount} por mês durante {count} mês",
+        }),
+        "goals.sheet.demands_other": t({
+            en: "Demands {amount} a month for {count} months",
+            de: "Verlangt {amount} pro Monat für {count} Monate",
+            es: "Necesitas {amount} al mes durante {count} meses",
+            fr: "Soit {amount} par mois pendant {count} mois",
+            pt: "Você precisa de {amount} por mês durante {count} meses",
+            "pt-PT": "Precisa de {amount} por mês durante {count} meses",
         }),
         "goals.sheet.demandsNow": t({
             en: "That date is here: the whole {amount} is due now",
