@@ -1,14 +1,8 @@
-import { currencyTotals } from "@outlayr/money/currency-totals";
-import type { CurrencyBucket } from "@outlayr/money/currency-totals";
 import { landingDate } from "@outlayr/money/recurrence";
-import type { RateTable } from "@outlayr/money/valuation";
-import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
-import { chargesBetween } from "@/domain/upcoming";
-
 import type { DuePayment } from "./due-payments";
-import { dueBetween } from "./due-payments";
 import type { TransactionWithCategory } from "./transactions";
 
 export type UpcomingEntry =
@@ -71,29 +65,4 @@ export function mergeUpcoming(
         entries.push({ date: due.dueOn, due, id: due.id, kind: "due" });
     }
     return entries.sort((a, b) => a.date.getTime() - b.date.getTime() || a.id.localeCompare(b.id));
-}
-
-/** The expense total from the start of today through the end of this month, transfers left out. */
-export function monthDueTotals(
-    transactions: readonly TransactionWithCategory[],
-    dues: readonly DuePayment[],
-    now: Date,
-    currency: string,
-    rates: RateTable,
-    zone = DEVICE_ZONE
-): CurrencyBucket[] {
-    const calendar = zonedCalendar(zone);
-    const today = calendar.startOfDay(now);
-    const end =
-        zone.timeZone === null
-            ? calendar.addMonths(calendar.firstOfMonth(today), 1)
-            : calendar.monthPeriodStart(today, 1, 1);
-    const charges = chargesBetween(
-        transactionsWithoutDues(transactions, dues).filter((transaction) => transaction.transferId === null),
-        now,
-        today,
-        end,
-        zone
-    );
-    return currencyTotals([...charges, ...dueBetween(dues, today, end)], currency, rates);
 }

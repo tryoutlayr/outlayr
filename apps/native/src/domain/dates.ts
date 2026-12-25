@@ -158,6 +158,17 @@ export function formatWeekdayDay(date: Date, language: Language = runtimeLanguag
     return `${dateName(`dates.weekday.${zonedCalendar(zone).parts(date.getTime()).weekday}`, language)} ${dayOfMonth(date, language, zone)}`;
 }
 
+/** e.g. "Friday 25 Dec", for a screen reader: every part spoken in full where it can be. */
+export function formatSpokenDay(date: Date, language: Language = runtimeLanguage(), zone = DEVICE_ZONE): string {
+    const weekday = dateName(`dates.weekdayLong.${zonedCalendar(zone).parts(date.getTime()).weekday}`, language);
+    return `${weekday} ${formatSentenceDate(date, language, zone)}`;
+}
+
+/** `weekday` counts from 0, Sunday. */
+export function weekdayShort(weekday: number, language: Language = runtimeLanguage()): string {
+    return dateName(`dates.weekday.${weekday}`, language);
+}
+
 export function formatUpcomingDate(date: Date, language: Language = runtimeLanguage(), zone = DEVICE_ZONE): string {
     return `${dayOfMonth(date, language, zone)} ${monthAbbrev(date, language, zone)}`;
 }

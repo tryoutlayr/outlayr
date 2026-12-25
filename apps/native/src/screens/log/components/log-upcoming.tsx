@@ -15,7 +15,7 @@ import type { DuePayment } from "@/data/due-payments";
 import type { PurchaseIdentity } from "@/data/purchase-identities";
 import type { TransactionWithCategory } from "@/data/transactions";
 import { mergeUpcoming } from "@/data/upcoming-merge";
-import { formatDueDay, monthLongTitle } from "@/domain/dates";
+import { formatChargeDate, formatDueDay, monthLongTitle } from "@/domain/dates";
 import { foldFees, valueRows } from "@/domain/day-sections";
 import { cadenceLabel } from "@/domain/transaction-form-labels";
 import { groupByMonth } from "@/domain/upcoming";
@@ -61,17 +61,33 @@ export function valueUpcoming(
 }
 
 interface UpcomingRowProps extends Omit<UpcomingRowsProps, "transactions"> {
+    /** The occurrence this row stands for; the next one unless given. */
+    date?: Date;
+    /** Already charged, so it reads as a settled entry. */
+    paid?: boolean;
     transaction: TransactionWithCategory;
 }
 
-function UpcomingRow({ transaction, currency, rates, nowMs, onPress, menuItems, authorOf, zone }: UpcomingRowProps) {
+export function UpcomingRow({
+    date,
+    paid = false,
+    transaction,
+    currency,
+    rates,
+    nowMs,
+    onPress,
+    menuItems,
+    authorOf,
+    zone,
+}: UpcomingRowProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const selectedId = useLogSelectedId();
     const selected = selectedId === transaction.id;
     const now = new Date(nowMs);
     const { recurringCoefficient: every, recurringType } = transaction;
-    const day = formatDueDay(landingDate(transaction, now, zone), now, language, zone);
+    const at = date ?? landingDate(transaction, now, zone);
+    const day = paid ? formatChargeDate(at, now, language, zone) : formatDueDay(at, now, language, zone);
     const cadence =
         every > 1
             ? t("transaction.schedule.every", { interval: intervalPhrase(t, recurringType, every) })
@@ -83,7 +99,7 @@ function UpcomingRow({ transaction, currency, rates, nowMs, onPress, menuItems, 
                 zone={zone}
                 author={authorOf(transaction.createdBy, transaction.unsent)}
                 currency={currency}
-                future
+                future={!paid}
                 menuItems={menuItems(transaction)}
                 onPress={onPress}
                 rates={rates}

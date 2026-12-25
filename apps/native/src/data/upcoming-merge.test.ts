@@ -1,10 +1,9 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { DuePayment } from "./due-payments";
 import type { TransactionWithCategory } from "./transactions";
-import { mergeUpcoming, monthDueTotals } from "./upcoming-merge";
+import { mergeUpcoming } from "./upcoming-merge";
 
 const at = (year: number, month: number, day: number, hour = 0): Date => new Date(year, month - 1, day, hour);
 
@@ -43,27 +42,6 @@ function transaction(
         unreviewed: false,
         unsent: false,
         ...overrides,
-    };
-}
-
-function cuotaDue(id: string, dueOn: Date, purchaseId: string, amount = 40): DuePayment {
-    return {
-        accountId: "visa",
-        amount,
-        count: 2,
-        currency: "USD",
-        date: dueOn,
-        dueOn,
-        id,
-        income: false,
-        index: 1,
-        installmentId: `installment-${id}`,
-        billed: false,
-        kind: "cuota",
-        name: "Shoes",
-        overdue: false,
-        planId: "plan",
-        purchase: { amount: 80, date: at(2026, 12, 1), id: purchaseId, note: "Shoes" },
     };
 }
 
@@ -122,36 +100,5 @@ describe("mergeUpcoming", () => {
         );
 
         expect(entries.map((entry) => entry.id)).toStrictEqual(["expense"]);
-    });
-});
-
-describe("monthDueTotals", () => {
-    it("counts the month's expenses and dues, not the transfer that pays a card", () => {
-        const transactions = [
-            transaction({ amount: 20, date: at(2026, 12, 18), id: "coffee" }),
-            transaction({ amount: 300, date: at(2026, 12, 21), id: "transfer", transferId: "transfer" }),
-            transaction({ amount: 50, date: at(2027, 1, 2), id: "next-month" }),
-        ];
-        const totals = monthDueTotals(
-            transactions,
-            [debtDue("due", at(2026, 12, 20), 100)],
-            at(2026, 12, 15),
-            "USD",
-            buildRateTable([])
-        );
-
-        expect(totals).toStrictEqual([{ amount: -120, currencyCode: "USD", transactionCount: 2 }]);
-    });
-
-    it("counts the cuota and not its purchase", () => {
-        const totals = monthDueTotals(
-            [transaction({ amount: 80, date: at(2026, 12, 20), id: "shoes" })],
-            [cuotaDue("cuota:first", at(2026, 12, 25), "shoes")],
-            at(2026, 12, 15),
-            "USD",
-            buildRateTable([])
-        );
-
-        expect(totals).toStrictEqual([{ amount: -40, currencyCode: "USD", transactionCount: 1 }]);
     });
 });
