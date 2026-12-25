@@ -1,6 +1,7 @@
 import { canonicalOccurrence, occurrenceFeeId, occurrenceRow, successorRow } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE, anchorDayOf, nextDateInZone } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -200,15 +201,58 @@ export const backfillAllRecurring = Effect.fn("RecurrenceBackfill.backfillAllRec
     const now = at ?? (yield* DateTime.nowAsDate);
     const live = yield* query("backfill", () =>
         db
-            .select({ id: transactions.id })
+            .select({
+                date: transactions.date,
+                id: transactions.id,
+                recurringAnchorDay: transactions.recurringAnchorDay,
+                recurringCoefficient: transactions.recurringCoefficient,
+                recurringType: transactions.recurringType,
+            })
             .from(transactions)
-            .where(and(gt(transactions.recurringType, RECURRING_TYPE.none), isNull(transactions.deletedAt)))
+            .where(
+                and(
+                    gt(transactions.recurringType, RECURRING_TYPE.none),
+                    isNull(transactions.deletedAt),
+                    eq(transactions.onceRecurring, true)
+                )
+            )
     );
+    if (live.length === 0) {
+        return;
+    }
 
-    // Every iteration writes through the one SQLite connection these rows share, so the sweep advances one chain at a
-    // time.
+    const futureIn = (zone: LedgerZone) => {
+        const { startOfDay } = zonedCalendar(zone);
+        const today = startOfDay(now).getTime();
+        return (row: (typeof live)[number]) => {
+            const next = nextDateInZone(
+                zone,
+                row.date,
+                row.recurringType,
+                row.recurringCoefficient,
+                anchorDayOf(row, zone)
+            );
+            return startOfDay(next ?? row.date).getTime() > today;
+        };
+    };
+
+    let isFuture = futureIn(yield* ledgerZoneOf(db));
+    let zoneMayHaveChanged = false;
     for (const row of live) {
+        // A queued write rechecks its own source and zone. Sync can change the calendar while we wait, so
+        // refresh it before skipping another chain.
+        if (isFuture(row)) {
+            if (!zoneMayHaveChanged) {
+                continue;
+            }
+            isFuture = futureIn(yield* ledgerZoneOf(db));
+            zoneMayHaveChanged = false;
+            if (isFuture(row)) {
+                continue;
+            }
+        }
         yield* backfillRecurring(db, row.id, now);
+        zoneMayHaveChanged = true;
     }
 });
 

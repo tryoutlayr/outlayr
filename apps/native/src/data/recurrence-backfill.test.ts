@@ -3,11 +3,11 @@ import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { asc, eq, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
 import { exchangeRates, transactions } from "@/db/schema";
-import { migratedDatabase } from "@/db/test-database";
+import { migratedDatabase, storeMetaText, transactionalDatabase } from "@/db/test-database";
 
 import {
     backfillAllRecurring,
@@ -541,6 +541,38 @@ describe("backfillAllRecurring", () => {
         await Effect.runPromise(backfillAllRecurring(db, NOW));
 
         await expect(allRows(db)).resolves.toHaveLength(first);
+    });
+
+    it("charges the 30th even when the previous month's payment landed on the 2nd", async () => {
+        const id = await seedSource(db, { date: at(2026, 11, 2), recurringAnchorDay: 31 });
+
+        await Effect.runPromise(backfillAllRecurring(db, at(2026, 11, 30)));
+
+        expect((await generatedRows(db, id)).map((row) => row.date)).toStrictEqual([at(2026, 11, 30)]);
+    });
+
+    it("picks up a charge due in the zone synced while an earlier chain waited to write", async () => {
+        db = transactionalDatabase({ foreignKeys: false });
+        storeMetaText(db, "homeTimeZone", "America/Caracas");
+        await seedSource(db, {
+            date: new Date("2026-03-07T12:00:00Z"),
+            id: "daily",
+            recurringType: RECURRING_TYPE.daily,
+        });
+        await seedSource(db, { date: new Date("2026-02-09T12:00:00Z"), id: "monthly" });
+        const begin = db.$client.withTransactionAsync.bind(db.$client);
+        vi.spyOn(db.$client, "withTransactionAsync").mockImplementationOnce(async (task) => {
+            storeMetaText(db, "homeTimeZone", "Europe/Madrid");
+            await begin(task);
+        });
+
+        await Effect.runPromise(backfillAllRecurring(db, new Date("2026-03-09T01:30:00Z")));
+
+        const carriers = (await allRows(db)).filter((row) => row.recurringType !== RECURRING_TYPE.none);
+        expect(carriers.map((row) => row.date)).toStrictEqual([
+            new Date("2026-03-09T12:00:00Z"),
+            new Date("2026-03-09T12:00:00Z"),
+        ]);
     });
 
     // The carrier is a different row after every sweep, so surviving two proves the hand-off isn't a one-time copy.
