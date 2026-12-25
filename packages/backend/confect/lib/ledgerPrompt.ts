@@ -1,4 +1,5 @@
 import { isPickableCurrency } from "@outlayr/money/currency";
+import { DAY_MS } from "@outlayr/money/ledger-zone";
 import * as Schema from "effect/Schema";
 
 import { isMerchantDomain } from "./sanitizeLimits";
@@ -30,7 +31,6 @@ const MAX_ACCOUNT_NAMES = 50;
 const MAX_CHILDREN_PER_BRANCH = 50;
 export const MAX_NAME_LENGTH = 80;
 const MAX_TOTAL_NAMES = 400;
-const DAY_MS = 86_400_000;
 
 const short = (name: string) => name.length <= MAX_NAME_LENGTH;
 

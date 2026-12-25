@@ -1,11 +1,10 @@
 import * as Effect from "effect/Effect";
 
 import { DatabaseReader, DatabaseWriter } from "../_generated/services";
-import type mailState from "../_generated/tables/mailState";
 import mailStateTable from "../_generated/tables/mailState";
 import { liveUser } from "./syncGuards";
 
-export type MailState = typeof mailState.Doc.Type;
+export type MailState = typeof mailStateTable.Doc.Type;
 
 export const stateOf = Effect.fn("Mail.stateOf")(function* stateOf(userId: string) {
     const reader = yield* DatabaseReader;

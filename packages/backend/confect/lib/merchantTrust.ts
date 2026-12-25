@@ -1,4 +1,5 @@
 import { CANONICAL_CATEGORY_NAMES } from "@outlayr/money/contract";
+import { DAY_MS } from "@outlayr/money/ledger-zone";
 import { isMatchableKey, merchantKey } from "@outlayr/money/merchant-key";
 
 import { isMerchantDomain, MAX_TAG_LENGTH, MAX_TAGS, PICTOGRAPHIC } from "./sanitizeLimits";
@@ -17,7 +18,6 @@ export function isKnowledgeKey(key: string): boolean {
     );
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 export const MODEL_TTL_MS = 30 * DAY_MS;
 export const WEB_TTL_MS = 90 * DAY_MS;
 

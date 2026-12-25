@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -12,7 +13,6 @@ import { MAX_CONTEXT, rateLimiter, requestRow, supportEmail } from "./featureReq
 import spec from "./featureRequests.spec";
 import type { submitArgs } from "./featureRequests.spec";
 import { sessionUser } from "./lib/authUser";
-import { SUPPORT_EMAIL } from "./lib/email";
 import { recipientOf } from "./lib/mailRecipient";
 import { refsTo } from "./lib/refsTo";
 import { sendEmail } from "./lib/sendEmail";
