@@ -356,6 +356,28 @@ type Money = (value: number) => string;
 
 type EntryMoney = (value: number, code: string | null) => string;
 
+/** The oldest date the widgets, the watch or a budget shows. Undefined reads everything, which rollover needs. */
+function historyStart(
+    now: Date,
+    calendar: InsightsCalendar,
+    oldestEntry: Date,
+    budgets: readonly (Pick<typeof budgetsTable.$inferSelect, "rollover" | "startDate" | "type"> | undefined)[]
+) {
+    if (budgets.some((budget) => budget?.rollover)) {
+        return undefined;
+    }
+    const zone = calendar.zone ?? DEVICE_ZONE;
+    const { addDays, startOfDay } = zonedCalendar(zone);
+    const starts = ledgerStarts(now, calendar);
+    const watchStart = startOfDay(addDays(startOfDay(now), 1 - WEEK_DAYS));
+    const budgetStarts = budgets.flatMap((budget) =>
+        budget?.startDate ? [advanceBudgetWindow(budget.startDate, budget.type, now, zone).start.getTime()] : []
+    );
+    return new Date(
+        Math.min(starts.week, starts.month, starts.year, watchStart.getTime(), oldestEntry.getTime(), ...budgetStarts)
+    );
+}
+
 const loadWidgetLedger = Effect.fn("Widgets.loadLedger")(function* loadWidgetLedger(
     db: SpendDb,
     now: Date,
@@ -371,26 +393,7 @@ const loadWidgetLedger = Effect.fn("Widgets.loadLedger")(function* loadWidgetLed
     );
     const recent = yield* loadRecentRows(db, now);
 
-    const { addDays, startOfDay } = zonedCalendar(zone);
-    const starts = ledgerStarts(now, calendar);
-    const watchStart = startOfDay(addDays(startOfDay(now), 1 - WEEK_DAYS));
-    const oldestEntry = recent.at(-1)?.date ?? now;
-    let since: Date | undefined = new Date(
-        Math.min(starts.week, starts.month, starts.year, watchStart.getTime(), oldestEntry.getTime())
-    );
-    for (const budget of [main, ...categoryBudgets]) {
-        if (budget?.rollover) {
-            since = undefined;
-            break;
-        }
-        if (budget?.startDate && budget.startDate < since) {
-            const { start } = advanceBudgetWindow(budget.startDate, budget.type, now, zone);
-            if (start < since) {
-                since = start;
-            }
-        }
-    }
-
+    const since = historyStart(now, calendar, recent.at(-1)?.date ?? now, [main, ...categoryBudgets]);
     const {
         entries: wholeContributions,
         rows: contributions,

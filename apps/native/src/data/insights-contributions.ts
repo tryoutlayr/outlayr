@@ -24,6 +24,9 @@ export class InsightsError extends Schema.TaggedError<InsightsError>()("Insights
 
 export type LedgerContribution = InsightsContribution & { id: string };
 
+// FX rounding is shared by all entries in a UTC day, even those before a local window opens.
+const utcDayOf = (date: Date) => new Date(utcDayStart(date.getTime()));
+
 // The reactive hook builds this same query itself and this async form feeds the tests, so keep them in step.
 export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger")(function* loadContributionLedger(
     db: SpendDb,
@@ -31,8 +34,7 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
     valuation: Valuation = NO_VALUATION,
     since?: Date
 ) {
-    // FX rounding is shared by all entries in a UTC day, even those before a local window opens.
-    const from = since && new Date(utcDayStart(since.getTime()));
+    const from = since && utcDayOf(since);
     const [rows, categoryRows, partRows] = yield* Effect.all(
         [
             Effect.tryPromise({
