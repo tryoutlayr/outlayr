@@ -178,12 +178,13 @@ jobs:
 
             - name: Bundle
               working-directory: apps/native
-              run: npx expo export --platform ios --output-dir /tmp/export-ci
+              run: npx expo export --platform ios --output-dir /tmp/export-ci --source-maps
 
             # Covers the JS packages only: without an ios/ build the pod entries are carried over, so release checks those.
+            # Reads the export above: without --export the script bundles the app a second time.
             - name: Licenses list matches the bundle
               working-directory: apps/native
-              run: node --import tsx scripts/licenses.ts --check
+              run: node --import tsx scripts/licenses.ts --check --export /tmp/export-ci
 
     web:
         name: Web build (budget, boot)

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { nativeRoot, readIosBundle } from "./export-ios-bundle";
+import { nativeRoot, readIosBundle, readIosSourceMap } from "./export-ios-bundle";
 
 type License = (typeof import("../src/screens/settings/licenses.json"))[number];
 
@@ -24,7 +24,7 @@ const LICENSE_FILE = /^(licen[cs]e|copying)/i;
 const LINE_EDGES = /^[ \t]+|[ \t]+$/gm;
 const HARD_WRAP = /(?<=\S)\n(?=(?!\d+\.\s|[-*•]\s|\([a-z0-9]+\)\s)\S)/g;
 
-const { values: args } = parseArgs({ options: { check: { type: "boolean" } } });
+const { values: args } = parseArgs({ options: { check: { type: "boolean" }, export: { type: "string" } } });
 
 interface Entry {
     licenses: Set<string>;
@@ -117,7 +117,11 @@ function addPods(): void {
     }
 }
 
-readIosBundle((_bundle, map) => addPackages(map));
+if (args.export) {
+    addPackages(readIosSourceMap(args.export));
+} else {
+    readIosBundle((_bundle, map) => addPackages(map));
+}
 addPods();
 
 const list: License[] = [...entries]
