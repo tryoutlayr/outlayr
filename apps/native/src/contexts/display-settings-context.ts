@@ -48,7 +48,7 @@ const settingRowsAtom = Atom.withEquality(
 
 // Two atoms over one subscription: the display atom holds three booleans, so it stays stable across other setting
 // writes, while `settingsAtom` republishes on every write.
-const settingsAtom = Atom.make((get) => settingsSnapshot(get(settingRowsAtom))).pipe(
+export const settingsAtom = Atom.make((get) => settingsSnapshot(get(settingRowsAtom))).pipe(
     Atom.withLabel("display-settings:snapshot")
 );
 const displaySettingsAtom = Atom.make((get) => selectDisplaySettings(get(settingsAtom))).pipe(
