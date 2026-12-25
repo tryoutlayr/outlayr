@@ -835,6 +835,13 @@ describe("search_transactions", () => {
         expect(urgent.entries.find((row) => row.id === "later")?.tags).toStrictEqual(["Urgent", "Work"]);
         const work = await t.query(internal.mcpLedger.searchTransactions, { tag: " work ", user });
         expect(work.entries.map((row) => row.id)).toStrictEqual(["later"]);
+        const urgentEarlier = await t.query(internal.mcpLedger.searchTransactions, {
+            query: "EARL",
+            tag: "urgent",
+            user,
+        });
+        expect(urgentEarlier.entries.map((row) => row.id)).toStrictEqual(["earlier"]);
+        expect(urgentEarlier.entries.find((row) => row.id === "earlier")?.tags).toStrictEqual(["Urgent"]);
     });
 });
 

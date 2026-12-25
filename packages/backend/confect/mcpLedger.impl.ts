@@ -264,17 +264,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
             "desc"
         )
         .paginate({ cursor: cursor ?? null, numItems });
-    const pageLinks: readonly (readonly TransactionTagsDoc[])[] = yield* Effect.all(
-        page.map((row) =>
-            reader
-                .table(transactionTagsTable)
-                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", row.localId))
-                .collect()
-        ),
-        { concurrency: "unbounded" }
-    );
-    const linksByEntry = new Map(page.map((row, index) => [row.localId, pageLinks[index] ?? []]));
-    const entries = page.flatMap((row) => {
+    const candidates = page.flatMap((row) => {
         const date = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day)));
         if (term !== "" && !row.note.toLowerCase().includes(term)) {
             return [];
@@ -301,6 +291,19 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
         if (kind !== undefined && row.income !== (kind === "income")) {
             return [];
         }
+        return [{ date, row }];
+    });
+    const candidateLinks: readonly (readonly TransactionTagsDoc[])[] = yield* Effect.all(
+        candidates.map(({ row }) =>
+            reader
+                .table(transactionTagsTable)
+                .index("by_user_and_transactionId", (q) => q.eq("userId", userId).eq("transactionId", row.localId))
+                .collect()
+        ),
+        { concurrency: "unbounded" }
+    );
+    const linksByEntry = new Map(candidates.map(({ row }, index) => [row.localId, candidateLinks[index] ?? []]));
+    const entries = candidates.flatMap(({ date, row }) => {
         const links = linksByEntry.get(row.localId) ?? [];
         if (tagId === null && tag !== undefined) {
             return [];
