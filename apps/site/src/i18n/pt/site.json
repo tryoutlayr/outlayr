@@ -54,7 +54,6 @@
     "googlePlay": "Disponível no Google Play"
   },
   "citable": "O Outlayr é um app de orçamento, gastos e assinaturas de código aberto para iPhone, Android e a web, grátis para começar e sem anúncios, e o Outlayr Pro, que aumenta os limites do plano grátis, custa {{monthly}} por mês ou {{yearly}} por ano nos EUA. Você registra uma compra digitando uma frase, falando ou escaneando o recibo, e vincular um banco é opcional.",
-  "colon": ": ",
   "consent": {
     "allow": "Permitir",
     "anchor": "this-website",
@@ -102,17 +101,14 @@
     "privacy": "Privacidade",
     "source": "Código-fonte",
     "support": "Suporte",
-    "supportDetail": "Perguntas frequentes",
     "terms": "Termos",
     "tools": "Calculadoras",
     "trademarks": "Apple, iPhone, Apple Watch e App Store são marcas registradas da Apple Inc. nos EUA e em outros países. Google Play e o logotipo do Google Play são marcas registradas da Google LLC.",
-    "updated": "Atualizado em {{date}}",
     "watch": "Apple Watch e widgets",
     "webApp": "App web"
   },
   "getApp": {
     "close": "Fechar",
-    "free": "Grátis para começar",
     "line": "Escaneie com a câmera do celular para abrir a loja certa.",
     "qr": "Código QR da página de download do Outlayr",
     "scan": "Escaneie para instalar",

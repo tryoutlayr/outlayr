@@ -45,7 +45,7 @@ function readCatalog(file: string): Json | undefined {
     }
 }
 
-// Copy joined into sentences, like site.colon, needs its edge spaces; translators tend to trim them.
+// Copy joined into sentences needs its edge spaces; translators tend to trim them.
 const dropsEdgeSpace = (source: string, translated: string) =>
     (/^\s/u.test(source) && !/^\s/u.test(translated)) || (/\s$/u.test(source) && !/\s$/u.test(translated));
 

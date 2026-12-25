@@ -54,7 +54,6 @@
     "googlePlay": "Disponible sur Google Play"
   },
   "citable": "Outlayr, application open source de suivi du budget, des dépenses et des abonnements sur iPhone, Android et le web, est gratuite au départ, sans publicité, et Outlayr Pro, qui augmente les limites de la formule gratuite, coûte {{monthly}} par mois ou {{yearly}} par an aux États-Unis. On saisit un achat par une phrase tapée ou dictée, ou en scannant le ticket, et lier une banque reste facultatif.",
-  "colon": " : ",
   "consent": {
     "allow": "Autoriser",
     "anchor": "this-website",
@@ -102,17 +101,14 @@
     "privacy": "Confidentialité",
     "source": "Code source",
     "support": "Assistance",
-    "supportDetail": "Questions fréquentes",
     "terms": "Conditions",
     "tools": "Calculateurs",
     "trademarks": "Apple, iPhone, Apple Watch et App Store sont des marques d'Apple Inc., déposées aux États-Unis et dans d'autres pays. Google Play et le logo Google Play sont des marques de Google LLC.",
-    "updated": "Mis à jour le {{date}}",
     "watch": "Apple Watch et widgets",
     "webApp": "App web"
   },
   "getApp": {
     "close": "Fermer",
-    "free": "Gratuit pour commencer",
     "line": "Scannez avec l'appareil photo de votre téléphone pour ouvrir la bonne boutique.",
     "qr": "Code QR de la page de téléchargement d'Outlayr",
     "scan": "Scannez pour installer",

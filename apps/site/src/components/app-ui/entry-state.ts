@@ -99,9 +99,9 @@ export const CATEGORY_KEYS = {
 export const ENTRY_CATEGORIES = SEEDED_CATEGORY_NAMES.expense;
 
 interface CatalogueMerchant {
+    key: string;
     label: string;
     logo: string | null;
-    patterns: readonly string[];
     tags: readonly AppKey[];
 }
 
@@ -116,9 +116,9 @@ function catalogue(ledger: Ledger): readonly CatalogueMerchant[] {
             ledger.rows.flatMap((row) => (row.logo === null ? [] : [[row.note, row.logo] as const]))
         );
         merchants = [...brands].map(([label, logo]) => ({
+            key: merchantKey(label),
             label,
             logo,
-            patterns: [merchantKey(label)],
             tags: label === merchant.name ? [heroTag] : [],
         }));
         CATALOGUES.set(ledger, merchants);
@@ -138,11 +138,10 @@ function suggestMerchants(ledger: Ledger, query: string, limit: number, exclude:
     const skip = new Set(exclude.map(merchantKey));
     const ranked: { label: string; length: number }[] = [];
     for (const entry of catalogue(ledger)) {
-        const [canonical] = entry.patterns;
-        if (canonical === undefined || skip.has(canonical) || !entry.patterns.some((p) => p.startsWith(key))) {
+        if (skip.has(entry.key) || !entry.key.startsWith(key)) {
             continue;
         }
-        ranked.push({ label: entry.label, length: canonical.length });
+        ranked.push({ label: entry.label, length: entry.key.length });
     }
     return ranked
         .toSorted((a, b) => a.length - b.length)
@@ -177,7 +176,7 @@ export function merchantNames(ledger: Ledger, query: string): string[] {
 
 export function merchantIdentity(ledger: Ledger, name: string): CatalogueMerchant | null {
     const key = merchantKey(name);
-    return key === "" ? null : (catalogue(ledger).find((entry) => entry.patterns.includes(key)) ?? null);
+    return key === "" ? null : (catalogue(ledger).find((entry) => entry.key === key) ?? null);
 }
 
 const SHARED_SYMBOLS: ReadonlySet<string> = new Set(

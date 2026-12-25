@@ -10,6 +10,17 @@ import { CategoryIconTile } from "./tile";
 
 const BADGE_OFFSET = -5;
 
+export function RecurringBadge({ type }: { type: number }) {
+    return type > 0 ? (
+        <div
+            className="bg-surface-secondary text-foreground absolute rounded-md"
+            style={{ bottom: BADGE_OFFSET, padding: 3, right: BADGE_OFFSET }}
+        >
+            <HugeiconsIcon icon={RefreshIcon} size={12} strokeWidth={2} />
+        </div>
+    ) : null;
+}
+
 export function TransactionRow({ row }: { row: DemoRow }) {
     const { ledger, locale, t } = useReplica();
     const identity = categoryStyle(row.category);
@@ -23,14 +34,7 @@ export function TransactionRow({ row }: { row: DemoRow }) {
                     radius={10}
                     size={32}
                 />
-                {row.recurringType > 0 ? (
-                    <div
-                        className="bg-surface-secondary text-foreground absolute rounded-md"
-                        style={{ bottom: BADGE_OFFSET, padding: 3, right: BADGE_OFFSET }}
-                    >
-                        <HugeiconsIcon icon={RefreshIcon} size={12} strokeWidth={2} />
-                    </div>
-                ) : null}
+                <RecurringBadge type={row.recurringType} />
             </div>
             <div className="flex-1">
                 <div className="flex-row items-center gap-1.5">

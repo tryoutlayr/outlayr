@@ -6,7 +6,7 @@ import { copyFor } from "@/lib/copy";
 import { displayOrder } from "../../../../native/src/domain/account-order";
 import { AppFragment, AppScreen, useLedger, useReplica } from "./canvas";
 import type { CanvasProps } from "./canvas";
-import { SymbolMask, SystemText, TabBar, TOOLBAR_SYMBOLS } from "./chrome";
+import { GLASS_EDGE, SymbolMask, SystemText, TITLE, TabBar, TOOLBAR_SYMBOLS } from "./chrome";
 import type { AccountId, DemoAccount, Ledger } from "./ledger";
 import { formatAmount, formatSignedAmount } from "./money";
 import { interpolate } from "./strings";
@@ -28,9 +28,7 @@ const CHEVRON = { height: 14, width: 10 } as const;
 const MONO = { ascent: 1.005, line: 1.3 } as const;
 const INK = "var(--title-ink)";
 
-const TITLE = { baseline: 90.3, size: 17, weight: 590 } as const;
 const TOOLBAR = { gap: 8, icon: 22, item: 44, left: 290, top: 62 } as const;
-const GLASS_EDGE = "0 0 0 0.67px var(--glass-edge), 0 2px 8px var(--glass-shadow), inset 0 0 0 0.67px var(--glass-rim)";
 
 const PICKER = {
     height: 32,

@@ -1,5 +1,3 @@
-/* Ported from the throwaway feature mocks, scoped to the phone stage. */
-
 .ld-fs-play {
     position: absolute;
     inset: 0;
@@ -1340,8 +1338,7 @@
     line-height: 1.3;
 }
 
-[data-app-replica] .ld-fy-primary,
-[data-app-replica] .ld-fy-secondary {
+[data-app-replica] .ld-fy-primary {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -1358,11 +1355,6 @@
     margin-top: 14px;
     background: var(--tint);
     color: var(--accent-foreground);
-}
-
-[data-app-replica] .ld-fy-secondary {
-    background: var(--surface-secondary);
-    color: var(--foreground);
 }
 
 [data-app-replica] .ld-fy-avatar {
@@ -2184,18 +2176,8 @@
     animation-delay: var(--d, 0s);
 }
 
-.ld-fs-play[data-play="on"] .ld-fl-a-grow {
-    animation: ld-fl-grow 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
-    animation-delay: var(--d, 0s);
-}
-
 .ld-fs-play[data-play="on"] .ld-fl-a-ring .ld-fl-ring-fill {
     animation: ld-fl-ring 1.7s cubic-bezier(0.4, 0, 0.2, 1) both;
-    animation-delay: var(--d, 0s);
-}
-
-.ld-fs-play[data-play="on"] .ld-fl-a-check path {
-    animation: ld-fl-check 0.6s cubic-bezier(0.16, 1.5, 0.4, 1) both;
     animation-delay: var(--d, 0s);
 }
 
@@ -2271,30 +2253,12 @@
     }
 }
 
-@keyframes ld-fl-grow {
-    from {
-        transform: scaleX(0);
-    }
-    to {
-        transform: none;
-    }
-}
-
 @keyframes ld-fl-ring {
     from {
         stroke-dashoffset: var(--ld-fl-circ, 440px);
     }
     to {
         stroke-dashoffset: var(--ld-fl-dash, 0px);
-    }
-}
-
-@keyframes ld-fl-check {
-    from {
-        stroke-dashoffset: 24;
-    }
-    to {
-        stroke-dashoffset: 0;
     }
 }
 
@@ -2326,11 +2290,6 @@
     opacity: 0;
 }
 
-.ld-fs-play .ld-fl-check path {
-    stroke-dasharray: 24;
-    stroke-dashoffset: 0;
-}
-
 @media (prefers-reduced-motion: no-preference) {
     .ld-fs-play[data-play="off"] .ld-fl-a-drop,
     .ld-fs-play[data-play="off"] .ld-fl-a-rise,
@@ -2352,16 +2311,8 @@
         clip-path: inset(0 100% 0 0);
     }
 
-    .ld-fs-play[data-play="off"] .ld-fl-a-grow {
-        transform: scaleX(0);
-    }
-
     .ld-fs-play[data-play="off"] .ld-fl-a-ring .ld-fl-ring-fill {
         stroke-dashoffset: var(--ld-fl-circ, 440px);
-    }
-
-    .ld-fs-play[data-play="off"] .ld-fl-a-check path {
-        stroke-dashoffset: 24;
     }
 
     .ld-fs-play[data-play="off"] .ld-fl-a-tapped {
@@ -2407,7 +2358,6 @@
     animation-delay: 1.5s;
 }
 
-[data-app-replica] .ld-fy-appearance *,
 [data-app-replica] .ld-fy-spring__icon {
     transition:
         background-color 0.55s ease,
@@ -2518,7 +2468,6 @@
         animation: none;
     }
 
-    [data-app-replica] .ld-fy-appearance *,
     [data-app-replica] .ld-fy-spring__icon {
         transition: none;
     }

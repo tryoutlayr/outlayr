@@ -1,3 +1,4 @@
+import { symbolPrefix } from "@outlayr/money/amount-text";
 import { currencyDisplayFor, decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
 import type { SiteLocale } from "@outlayr/shared/i18n";
@@ -15,7 +16,6 @@ const NUMBERS = {
 } as const satisfies Record<SiteLocale, { decimal: string; group: string }>;
 
 const THOUSANDS = /\B(?=(\d{3})+(?!\d))/g;
-const SPACED_SYMBOL = /[^\p{S}]$/u;
 
 export interface AmountParts {
     decimal: string;
@@ -37,9 +37,7 @@ export function formatFixed(value: number, decimals: number, locale: SiteLocale)
     return `${sign}${fraction === "" ? integer : `${integer}${NUMBERS[locale].decimal}${fraction}`}`;
 }
 
-export function symbolPrefix(symbol: string): string {
-    return SPACED_SYMBOL.test(symbol) ? `${symbol}\u00A0` : symbol;
-}
+export { symbolPrefix } from "@outlayr/money/amount-text";
 
 export function amountParts(amount: number, code: string, locale: SiteLocale): AmountParts {
     const minorUnits = decimalsFor(code);

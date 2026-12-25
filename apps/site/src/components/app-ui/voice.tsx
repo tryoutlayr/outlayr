@@ -20,7 +20,7 @@ import {
 } from "./capture-parts";
 import type { FrameStyle } from "./capture-parts";
 import { formatDayTitle } from "./dates";
-import { parseSentence, Words } from "./entry-sentence";
+import { Rule, parseSentence, Words } from "./entry-sentence";
 import { CATEGORY_KEYS, accountOf } from "./entry-state";
 import { DEMO_NOW } from "./ledger";
 import type { Ledger } from "./ledger";
@@ -92,10 +92,7 @@ function Part({ part }: { part: VoicePart }) {
                     <div className="absolute inset-0" style={{ background: rule.background }} />
                 </div>
             ) : (
-                <div
-                    className="absolute inset-x-0 rounded-full"
-                    style={{ background: rule.background, bottom: RULE_BOTTOM, height: STROKE }}
-                />
+                <Rule background={rule.background} />
             )}
         </div>
     );

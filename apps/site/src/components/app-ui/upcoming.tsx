@@ -1,5 +1,3 @@
-import RefreshIcon from "@hugeicons/core-free-icons/RefreshIcon";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { startOfDay } from "@outlayr/money/calendar";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { monthlySubscriptionCost } from "@outlayr/money/subscription-cost";
@@ -9,12 +7,14 @@ import { copyFor } from "@/lib/copy";
 
 import { daysBetween } from "../../../../native/src/domain/local-day";
 import { groupByMonth } from "../../../../native/src/domain/upcoming";
+import { MonoLabel } from "./budgets";
 import { AppFragment, AppScreen, SCREEN, useLedger, useReplica } from "./canvas";
 import type { CanvasProps } from "./canvas";
-import { GlassCircle, SystemText } from "./chrome";
+import { TITLE, GlassCircle, SystemText } from "./chrome";
 import { dayOfMonth, MONTHS, MONTHS_LONG, WEEKDAYS, WEEKDAYS_LONG } from "./dates";
 import { categoryStyle, DEMO_NOW } from "./ledger";
 import type { Ledger, UpcomingCharge } from "./ledger";
+import { RecurringBadge } from "./list";
 import { formatAmount, formatDayTotal } from "./money";
 import { SettingsSection } from "./parts";
 import { appTranslator, interpolate } from "./strings";
@@ -24,10 +24,8 @@ import { fontAscent } from "./type";
 
 const GUTTER = 20;
 const CONTENT_TOP = 116;
-const TITLE = { baseline: 90.3, size: 17, weight: 590 } as const;
 const BACK = { left: 16, size: 44, top: 62 } as const;
 const TILE = { radius: 9, size: 36 } as const;
-const BADGE_OFFSET = -5;
 const ROW_HEIGHT = 16 + 23 + 1 / 3 + 2 + 21 + 1 / 3;
 const MONTH_HEADER_HEIGHT = 10 + 15 + 1 / 3 + 5 + 1.3;
 const TOTAL_PAD = 16;
@@ -108,10 +106,6 @@ function entryText(charge: UpcomingCharge, now: Date, locale: SiteLocale, t: App
     return `${charge.row.note}, ${chargeAmount(charge, locale)}, ${upcomingLabel(charge, now, locale, t)}`;
 }
 
-function MonoLabel({ children }: { children: string }) {
-    return <span className="text-eyebrow tracking-eyebrow text-muted font-mono uppercase">{children}</span>;
-}
-
 function UpcomingEntryRow({ charge, now }: { charge: UpcomingCharge; now: Date }) {
     const { ledger, locale, t } = useReplica();
     const identity = categoryStyle(charge.row.category);
@@ -126,14 +120,7 @@ function UpcomingEntryRow({ charge, now }: { charge: UpcomingCharge; now: Date }
                     radius={TILE.radius}
                     size={TILE.size}
                 />
-                {charge.row.recurringType > 0 ? (
-                    <div
-                        className="bg-surface-secondary text-foreground absolute rounded-md"
-                        style={{ bottom: BADGE_OFFSET, padding: 3, right: BADGE_OFFSET }}
-                    >
-                        <HugeiconsIcon icon={RefreshIcon} size={12} strokeWidth={2} />
-                    </div>
-                ) : null}
+                <RecurringBadge type={charge.row.recurringType} />
             </div>
             <div className="flex-1 gap-0.5">
                 <div className="flex-row items-center gap-1.5">

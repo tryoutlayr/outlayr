@@ -6,6 +6,7 @@ import { AccountsListFragment } from "@/components/app-ui/accounts";
 import { DemoCastContext } from "@/components/app-ui/canvas";
 import { demoCast } from "@/components/app-ui/cast";
 import { SentenceCard } from "@/components/app-ui/entry";
+import { GetOutlayr } from "@/components/countries/get-outlayr";
 import { Icon } from "@/components/icon";
 import { LocalizedLink } from "@/components/localized-link";
 import { StoreBadges } from "@/components/store-badges";
@@ -87,7 +88,6 @@ export function CountryPage({
 }) {
     const { calculator, faqHeading, hub, linksHeading, prices: pricesCopy, ratesHeading } = useCopy("countries");
     const { labels } = useCopy("tools");
-    const answers = useCopy("answers").labels;
     const { more } = useCopy("pricing");
     const horizon = useCopy("horizon").pricing;
     const { locale } = useLocale();
@@ -269,19 +269,7 @@ export function CountryPage({
                 </ul>
             </section>
 
-            <section
-                className="bg-surface mt-24 scroll-mt-24 rounded-3xl px-6 py-16 md:px-16 md:py-20"
-                data-reveal
-                id="get-outlayr"
-            >
-                <h2 className="max-w-[680px] pb-2 text-3xl font-semibold tracking-tighter md:text-5xl">
-                    {answers.cta.title}
-                </h2>
-                <p className="text-muted mt-4 max-w-[680px] text-lg">{answers.cta.lead}</p>
-                <div className="mt-8">
-                    <StoreBadges placement="answer" />
-                </div>
-            </section>
+            <GetOutlayr />
         </main>
     );
 }

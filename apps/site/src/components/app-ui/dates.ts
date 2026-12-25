@@ -121,14 +121,12 @@ export function formatDayTitle(day: Date, now: Date, locale: SiteLocale, t: AppT
 }
 
 export function formatTime(date: Date, locale: SiteLocale, t: AppT): string {
-    const hours = date.getHours();
-    const mm = String(date.getMinutes()).padStart(2, "0");
+    const clock = formatClock(date, locale);
     if (!TWELVE_HOUR[locale]) {
-        return `${String(hours).padStart(2, "0")}:${mm}`;
+        return clock;
     }
-    const hour12 = hours % 12 === 0 ? 12 : hours % 12;
-    const meridiem = t(hours >= 12 ? "dates.meridiem.pm" : "dates.meridiem.am");
-    return locale === "ko" ? `${meridiem} ${hour12}:${mm}` : `${hour12}:${mm} ${meridiem}`;
+    const meridiem = t(date.getHours() >= 12 ? "dates.meridiem.pm" : "dates.meridiem.am");
+    return locale === "ko" ? `${meridiem} ${clock}` : `${clock} ${meridiem}`;
 }
 
 export function formatDateHeader(day: Date, now: Date, locale: SiteLocale, t: AppT): string {

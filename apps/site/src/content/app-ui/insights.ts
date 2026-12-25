@@ -84,7 +84,6 @@ export const insightsCopy = {
     "insights.answers.subs.kicker": "Subscriptions",
     "insights.answers.subs.title_one": "{count} subscription costs you {amount} a month",
     "insights.answers.subs.title_other": "{count} subscriptions cost you {amount} a month",
-    "insights.answers.subs.unnamed": "Subscription",
     "insights.answers.thisWeek": "This week",
     "insights.answers.total": "You've spent {amount} so far",
     "insights.title": "Insights",

@@ -1,33 +1,4 @@
 {
-  "days": [
-    "S",
-    "M",
-    "D",
-    "M",
-    "D",
-    "F",
-    "S"
-  ],
-  "entry": {
-    "account": "Konto",
-    "amount": "Betrag",
-    "category": "Kategorie",
-    "date": "Datum",
-    "merchant": "Händler"
-  },
-  "insights": {
-    "income": "Einnahmen",
-    "label": "Auswertungen vom 6. bis 12. Sept.: 597,95 $ ausgegeben, 74 % weniger als in der Woche davor. Einnahmen 1.450 $, netto 852,05 $.",
-    "movers": "Veränderungen",
-    "net": "Netto",
-    "note": "1.685,51 $ weniger als vom 30. Aug. bis 5. Sept. Allein die Miete brachte 1.850,00 $ zurück.",
-    "range": "Ausgegeben · 6. bis 12. Sept.",
-    "utilities": "Nebenkosten",
-    "versus": "ggü. 30. Aug. bis 5. Sept.",
-    "groceries": "Lebensmittel",
-    "rent": "Miete",
-    "fresh": "neu"
-  },
   "labels": {
     "accountRow": "Konto {name} in Outlayr, in {code}, mit {amount}.",
     "accountsList": "Konten in Outlayr: {accounts}.",
@@ -79,11 +50,6 @@
   },
   "log": {
     "label": "Der Verlauf in Outlayr. Diese Woche: {net} netto, {in} Eingang, {out} Ausgang. Darunter die Ausgaben jedes Tages mit der Tagessumme."
-  },
-  "months": {
-    "nov": "Nov.",
-    "oct": "Okt.",
-    "sep": "Sept."
   },
   "native": {
     "accounts.census_one": "{count} Konto",
@@ -257,7 +223,6 @@
     "insights.answers.subs.kicker": "Abos",
     "insights.answers.subs.title_one": "{count} Abo kostet dich {amount} im Monat",
     "insights.answers.subs.title_other": "{count} Abos kosten dich {amount} im Monat",
-    "insights.answers.subs.unnamed": "Abo",
     "insights.answers.thisWeek": "Diese Woche",
     "insights.answers.total": "Du hast bisher {amount} ausgegeben",
     "insights.title": "Auswertungen",
@@ -301,11 +266,5 @@
     "nav.tab.insights": "Auswertungen",
     "nav.tab.log": "Verlauf",
     "nav.tab.settings": "Einstellungen"
-  },
-  "upcoming": {
-    "label": "Anstehend: 2.036,54 $ im Monat für Amazon Prime, ChatGPT, iCloud, Verizon, Spotify, Miete, Netflix und Planet Fitness.",
-    "perMonth": "Pro Monat",
-    "rent": "Miete",
-    "title": "Anstehend"
   }
 }

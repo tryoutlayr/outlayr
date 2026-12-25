@@ -14,7 +14,6 @@ const RECENT_LIMIT = 3;
 
 export interface WatchCategory {
     color: string;
-    emoji: string;
     id: string;
     income: boolean;
     name: string;
@@ -26,7 +25,6 @@ export interface WatchEntry {
     category: string;
     color: string;
     date: string;
-    emoji: string;
     id: string;
     income: boolean;
     note: string;
@@ -132,7 +130,6 @@ export function watchSnapshot(
             .filter((name) => used.get(name) === (kind === "income"))
             .map((name) => ({
                 color: categoryStyle(name).color,
-                emoji: "",
                 id: categoryId(name, kind === "income"),
                 income: kind === "income",
                 name: categoryName(name, t),
@@ -148,7 +145,6 @@ export function watchSnapshot(
             category: categoryName(row.category, t),
             color: ledger.imageColor(row.logo) ?? categoryStyle(row.category).color,
             date: formatDateHeader(row.date, now, locale, t),
-            emoji: "",
             id: row.id,
             income: row.income,
             note: row.note,

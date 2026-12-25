@@ -9,7 +9,7 @@ import { useCopy, useLocale } from "@/lib/copy";
 import { skipCache } from "@/lib/cms-request";
 import { loadRates } from "@/lib/get-rates";
 import { marketFor } from "@/lib/markets";
-import { faqPage, ldJson, pageMeta } from "@/lib/seo";
+import { breadcrumbList, faqPage, ldJson, pageMeta } from "@/lib/seo";
 
 export const prerender = false;
 
@@ -39,15 +39,13 @@ const url = pageUrl(`/countries/${slug}`, locale);
 <Base
     meta={pageMeta(page.meta.title, page.meta.description, { country: market.cast, kind: "country", locale })}
     scripts={[
-        ldJson({
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-                { "@type": "ListItem", item: pageUrl("/", locale), name: "Outlayr", position: 1 },
-                { "@type": "ListItem", item: pageUrl("/countries", locale), name: hub.name, position: 2 },
-                { "@type": "ListItem", item: url, name: page.country, position: 3 },
-            ],
-        }),
+        ldJson(
+            breadcrumbList([
+                { name: "Outlayr", url: pageUrl("/", locale) },
+                { name: hub.name, url: pageUrl("/countries", locale) },
+                { name: page.country, url },
+            ])
+        ),
         ldJson(faqPage(page.faq, LANGUAGES[locale].lang)),
     ]}
 >

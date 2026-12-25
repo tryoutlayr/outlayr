@@ -7,6 +7,7 @@ import {
     MODAL,
     ModalBackdrop,
     ModalBody,
+    ORI_CELL,
     ORI_SETTLED,
     ORI_SIZE,
     OriSprite,
@@ -327,9 +328,6 @@ const SETTLE = { buttons: 6.95, happy: 6.83, heard: 7.13, step: 0.033 } as const
 const LIT_CELLS = [22, 23, 24, 25] as const;
 const HAPPY_FIRST = 26;
 const HAPPY_LAST = 39;
-const ORI_IDLE = 0;
-const ORI_LISTENING = 3;
-const ORI_THINKING = 19;
 
 function SayBody() {
     const { ledger, locale, t } = useReplica();
@@ -390,9 +388,9 @@ function SayBody() {
     ];
 
     const oriBeats: Beat[] = [
-        { at: 0, node: <OriSprite cell={ORI_IDLE} shifted={false} /> },
-        { at: SAY.ready, node: <OriSprite cell={ORI_LISTENING} shifted={false} /> },
-        { at: SAY.sending, node: <OriSprite cell={ORI_THINKING} shifted /> },
+        { at: 0, node: <OriSprite cell={ORI_CELL.idle} shifted={false} /> },
+        { at: SAY.ready, node: <OriSprite cell={ORI_CELL.listening} shifted={false} /> },
+        { at: SAY.sending, node: <OriSprite cell={ORI_CELL.thinking} shifted /> },
         ...LIT_CELLS.map((cell, index) => ({
             at: SAY.result + (index * (SETTLE.happy - SAY.result)) / LIT_CELLS.length,
             node: <OriSprite cell={cell} shifted />,

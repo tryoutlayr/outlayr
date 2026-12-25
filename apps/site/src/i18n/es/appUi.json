@@ -1,33 +1,4 @@
 {
-  "days": [
-    "D",
-    "L",
-    "M",
-    "X",
-    "J",
-    "V",
-    "S"
-  ],
-  "entry": {
-    "account": "cuenta",
-    "amount": "monto",
-    "category": "categoría",
-    "date": "fecha",
-    "merchant": "comercio"
-  },
-  "insights": {
-    "income": "Ingreso",
-    "label": "Estadísticas del 6 al 12 de sep: $597.95 gastados, 74% menos que la semana anterior. Ingresos $1,450, neto $852.05.",
-    "movers": "Cambios",
-    "net": "Neto",
-    "note": "$1,685.51 menos que 30 ago – 5 sep. Solo Renta bajó $1,850.00.",
-    "range": "Gastado · 6 – 12 sep",
-    "utilities": "Servicios",
-    "versus": "vs. 30 ago – 5 sep",
-    "groceries": "Súper",
-    "rent": "Renta",
-    "fresh": "nuevo"
-  },
   "labels": {
     "accountRow": "Cuenta {name} en Outlayr, en {code}, con {amount}.",
     "accountsList": "Cuentas en Outlayr: {accounts}.",
@@ -79,11 +50,6 @@
   },
   "log": {
     "label": "La pantalla Registro de Outlayr. Esta semana: {net} neto, {in} de entrada, {out} de salida. Debajo, los gastos de cada día con su total."
-  },
-  "months": {
-    "nov": "nov",
-    "oct": "oct",
-    "sep": "sep"
   },
   "native": {
     "accounts.census_one": "{count} cuenta",
@@ -257,7 +223,6 @@
     "insights.answers.subs.kicker": "Suscripciones",
     "insights.answers.subs.title_one": "{count} suscripción te cuesta {amount} al mes",
     "insights.answers.subs.title_other": "{count} suscripciones te cuestan {amount} al mes",
-    "insights.answers.subs.unnamed": "Suscripción",
     "insights.answers.thisWeek": "Esta semana",
     "insights.answers.total": "Llevas {amount} gastados",
     "insights.title": "Estadísticas",
@@ -301,11 +266,5 @@
     "nav.tab.insights": "Estadísticas",
     "nav.tab.log": "Registro",
     "nav.tab.settings": "Configuración"
-  },
-  "upcoming": {
-    "label": "Próximos: $2,036.54 al mes entre Amazon Prime, ChatGPT, iCloud, Verizon, Spotify, renta, Netflix y Planet Fitness.",
-    "perMonth": "Al mes",
-    "rent": "Renta",
-    "title": "Próximos"
   }
 }

@@ -71,7 +71,7 @@ export function reportFigures({ definition, report, words }: FiguresInput) {
     const { copy } = words;
     const span = report.columns.length;
     const unit = copy.groupings[definition.columns];
-    const figures: Figure[] = [
+    return [
         {
             label:
                 definition.columns === "none"
@@ -83,8 +83,7 @@ export function reportFigures({ definition, report, words }: FiguresInput) {
             ? []
             : [{ label: unit.average, value: words.measureValue(definition.measure, report.totals.average) }]),
         riseFigure({ definition, report, words }),
-    ].slice(0, 3);
-    return figures;
+    ];
 }
 
 function Legend({ report }: { report: Report }) {
