@@ -1,24 +1,12 @@
-import {
-    Line,
-    LineChart,
-    ReferenceDot,
-    ReferenceLine,
-    XAxis,
-    YAxis,
-    useChartWidth,
-    usePlotArea,
-    useXAxisScale,
-    useYAxisScale,
-} from "recharts";
-import type { XAxisTickContentProps } from "recharts";
+import { useEventListener } from "@outlayr/shared/lifecycle";
+import { useBox } from "@outlayr/shared/use-box";
+import { useState, useSyncExternalStore } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, TouchEvent } from "react";
 
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
-import type { ChartConfig } from "@/components/ui/chart";
-
-import { EdgeTick } from "../chart-tick";
 import type { PacePoint } from "./pace";
+import { monotonePath, paceGeometry } from "./pace-geometry";
+import type { CurvePoint, PaceGeometry } from "./pace-geometry";
 
-const MARGIN = { bottom: 28, left: 2, right: 104, top: 30 };
 const HEADROOM = 1.18;
 const END_LABEL_GAP = 8;
 const END_LABEL_INSET = 2;
@@ -33,6 +21,11 @@ const MIN_LABEL_CHARS = 4;
 const MAX_LABEL_CHARS = 14;
 const MAX_CALLOUT_CHARS = 14;
 const TICK_GAP = 12;
+const TICK_TEXT_OFFSET = 8;
+const TOOLTIP_OFFSET = 10;
+const TOOLTIP_TRANSITION = "transform 400ms ease";
+const REDUCE_MOTION = "(prefers-reduced-motion: reduce)";
+const SVG_ACCESSIBILITY = { role: "application", tabIndex: 0 };
 
 export interface AnnotationCallout {
     amount: string;
@@ -47,10 +40,17 @@ export interface EndAnnotation {
     value: number;
 }
 
+interface PaceConfigEntry {
+    color?: string;
+    label?: ReactNode;
+}
+
+type PaceConfig = Record<string, PaceConfigEntry>;
+
 interface PacePlotProps {
     callouts: readonly AnnotationCallout[];
     compare: boolean;
-    config: ChartConfig;
+    config: PaceConfig;
     current: EndAnnotation | null;
     formatAmount: (value: number) => string;
     formatDay: (day: string) => string;
@@ -63,11 +63,41 @@ interface PacePlotProps {
     ticks: string[];
 }
 
-function PaceTick(props: XAxisTickContentProps) {
-    return <EdgeTick {...props} className="text-app-caption" />;
+interface HoverState {
+    active: boolean;
+    index: number | null;
+    y: number;
 }
 
-const labelWidth = (label: string) => label.length * MONO_CHAR_WIDTH;
+interface KeyboardState {
+    active: boolean;
+    index: number | null;
+}
+
+function subscribeReducedMotion(onChange: () => void) {
+    const query = window.matchMedia(REDUCE_MOTION);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+}
+
+function useReducedMotion() {
+    return useSyncExternalStore(
+        subscribeReducedMotion,
+        () => window.matchMedia(REDUCE_MOTION).matches,
+        () => true
+    );
+}
+
+function indexWithin(index: number | null, count: number) {
+    if (index === null || count === 0) {
+        return null;
+    }
+    return Math.min(Math.max(index, 0), count - 1);
+}
+
+function labelWidth(label: string) {
+    return label.length * MONO_CHAR_WIDTH;
+}
 
 /** Keeps the first and last ticks and every middle one that clears its neighbours. */
 function fitTicks(
@@ -109,45 +139,68 @@ function fitTicks(
     return labels;
 }
 
-function PaceXAxis({
-    days,
-    format,
-    ticks,
-}: {
-    days: readonly string[];
-    format: PacePlotProps["formatTick"];
-    ticks: readonly string[];
-}) {
-    // The axis scale depends on its ticks, so reading it here loops; the chart width does not.
-    const width = useChartWidth();
-    const plotWidth = width ? width - MARGIN.left - MARGIN.right : 0;
-    // A LineChart's category axis is a point scale: the first and last days sit on the plot edges.
-    const xOf = (day: string) => {
-        const index = days.indexOf(day);
-        if (plotWidth <= 0 || index === -1) {
-            return undefined;
-        }
-        return MARGIN.left + (days.length > 1 ? (index / (days.length - 1)) * plotWidth : plotWidth / 2);
-    };
-    const labels = fitTicks(ticks, xOf, format);
-    return (
-        <XAxis
-            axisLine={{ stroke: "var(--color-app-rule)", strokeWidth: 1 }}
-            dataKey="day"
-            interval={0}
-            tick={PaceTick}
-            tickFormatter={(value: string) => labels.get(value) ?? value}
-            tickLine={false}
-            ticks={[...labels.keys()]}
-        />
-    );
-}
-
 function truncate(text: string, max: number) {
     if (text.length <= max) {
         return text;
     }
     return `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
+}
+
+function PaceTick({
+    anchor,
+    label,
+    x,
+    y,
+}: {
+    anchor: "start" | "middle" | "end";
+    label: string;
+    x: number;
+    y: number;
+}) {
+    return (
+        <text
+            className="text-app-caption"
+            fill="var(--color-app-muted)"
+            style={{ fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums" }}
+            textAnchor={anchor}
+            x={x}
+            y={y}
+        >
+            <tspan x={x} dy="0.71em">
+                {label}
+            </tspan>
+        </text>
+    );
+}
+
+function PaceXAxisTicks({
+    format,
+    geometry,
+    ticks,
+}: {
+    format: PacePlotProps["formatTick"];
+    geometry: PaceGeometry;
+    ticks: readonly string[];
+}) {
+    const entries = [...fitTicks(ticks, geometry.xOf, format)];
+    const y = geometry.plot.y + geometry.plot.height + TICK_TEXT_OFFSET;
+    return (
+        <>
+            {entries.map(([value, label], index) => {
+                const x = geometry.xOf(value);
+                if (x === undefined) {
+                    return null;
+                }
+                let anchor: "end" | "middle" | "start" = "middle";
+                if (index === 0) {
+                    anchor = "start";
+                } else if (index === entries.length - 1) {
+                    anchor = "end";
+                }
+                return <PaceTick anchor={anchor} key={value} label={label} x={x} y={y} />;
+            })}
+        </>
+    );
 }
 
 function CalloutAnnotation({
@@ -212,24 +265,20 @@ function EndLabel({
 function PaceAnnotations({
     callouts,
     current,
+    geometry,
     lastDay,
     previous,
 }: {
     callouts: readonly AnnotationCallout[];
     current: EndAnnotation | null;
+    geometry: PaceGeometry;
     lastDay: string;
     previous: EndAnnotation | null;
 }) {
-    const width = useChartWidth();
-    const plotArea = usePlotArea();
-    const xScale = useXAxisScale();
-    const yScale = useYAxisScale();
-    if (!width || !plotArea || !xScale || !yScale) {
+    const { plot, width, xOf, yOf } = geometry;
+    if (!width) {
         return null;
     }
-
-    const xOf = (day: string) => xScale(day, { position: "middle" });
-    const yOf = (value: number) => yScale(value);
     const endX = xOf(lastDay);
     const available = endX === undefined ? 0 : width - endX - END_LABEL_GAP - END_LABEL_INSET;
     const labelChars = Math.max(MIN_LABEL_CHARS, Math.min(MAX_LABEL_CHARS, Math.floor(available / MONO_CHAR_WIDTH)));
@@ -238,8 +287,8 @@ function PaceAnnotations({
     const currentHigher = previous !== null && current !== null && current.value > previous.value;
     const aboveY = currentHigher ? currentY : previousY;
     const belowY = currentHigher ? previousY : currentY;
-    const plotTop = plotArea.y;
-    const plotBottom = plotArea.y + plotArea.height;
+    const plotTop = plot.y;
+    const plotBottom = plot.y + plot.height;
     const clampTop = (top: number) => Math.min(Math.max(top, plotTop), plotBottom - END_LABEL_HEIGHT);
     let aboveTop = aboveY === undefined ? undefined : aboveY - END_LABEL_ABOVE;
     let belowTop = belowY;
@@ -305,6 +354,232 @@ function PaceAnnotations({
     );
 }
 
+function linePointsOf(points: readonly PacePoint[], geometry: PaceGeometry, key: "previous" | "spent"): CurvePoint[] {
+    const curve: CurvePoint[] = [];
+    for (const [index, point] of points.entries()) {
+        const x = geometry.xAt(index);
+        const y = geometry.yOf(point[key]);
+        if (x !== undefined && y !== undefined) {
+            curve.push({ x, y });
+        }
+    }
+    return curve;
+}
+
+function PaceLine({
+    dash,
+    points,
+    stroke,
+    strokeWidth,
+}: {
+    dash?: string;
+    points: readonly CurvePoint[];
+    stroke: string;
+    strokeWidth: number;
+}) {
+    if (points.length === 0) {
+        return null;
+    }
+    if (points.length === 1) {
+        const [only] = points;
+        if (only === undefined) {
+            return null;
+        }
+        return (
+            <circle
+                cx={only.x}
+                cy={only.y}
+                fill="#fff"
+                r={3}
+                stroke={stroke}
+                strokeDasharray={dash}
+                strokeWidth={strokeWidth}
+            />
+        );
+    }
+    return (
+        <path d={monotonePath(points)} fill="none" stroke={stroke} strokeDasharray={dash} strokeWidth={strokeWidth} />
+    );
+}
+
+function PaceTooltipCard({
+    compare,
+    config,
+    formatAmount,
+    formatDay,
+    point,
+}: {
+    compare: boolean;
+    config: PaceConfig;
+    formatAmount: (value: number) => string;
+    formatDay: (day: string) => string;
+    point: PacePoint;
+}) {
+    const rows = [
+        ...(compare
+            ? [
+                  {
+                      caption: formatDay(point.priorDay),
+                      color: "var(--color-app-ghost)",
+                      key: "previous",
+                      label: config.previous?.label ?? "previous",
+                      value: formatAmount(point.previous),
+                  },
+              ]
+            : []),
+        {
+            caption: formatDay(point.day),
+            color: "var(--color-app-trace)",
+            key: "spent",
+            label: config.spent?.label ?? "spent",
+            value: formatAmount(point.spent),
+        },
+    ];
+    return (
+        <div className="border-app-strong bg-app-float text-app-ink rounded-app-lg grid min-w-36 items-start gap-1.5 border px-2.5 py-1.5 shadow-(--shadow-app-popover)">
+            <div className="grid gap-1.5">
+                {rows.map((row) => (
+                    <div className="flex w-full flex-wrap items-center gap-2" key={row.key}>
+                        <div className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: row.color }} />
+                        <div className="flex flex-1 items-center justify-between gap-x-4 leading-none">
+                            <div className="grid min-w-0 gap-1.5">
+                                <span className="text-app-muted">
+                                    <span className="flex flex-col gap-0.5">
+                                        <span>{row.label}</span>
+                                        <span className="dash-figure text-app-caption">{row.caption}</span>
+                                    </span>
+                                </span>
+                            </div>
+                            <span className="text-app-ink dash-figure font-medium whitespace-nowrap">{row.value}</span>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function tooltipShift(coordinate: number, size: number, offset: number, viewStart: number, viewSize: number) {
+    const negative = coordinate - size - Math.max(offset, 0);
+    const positive = coordinate + offset;
+    if (positive + size > viewStart + viewSize) {
+        return Math.max(negative, viewStart);
+    }
+    return Math.max(positive, viewStart);
+}
+
+function usePaceInteraction(days: readonly string[], points: readonly PacePoint[], geometry: PaceGeometry) {
+    const [hover, setHover] = useState<HoverState>({ active: false, index: null, y: 0 });
+    const [keyboard, setKeyboard] = useState<KeyboardState>({ active: false, index: null });
+    const { plot } = geometry;
+    const keyboardIndex = indexWithin(keyboard.index, days.length);
+    const activeHoverIndex = hover.active ? indexWithin(hover.index, days.length) : null;
+    const activeKeyboardIndex = keyboard.active ? keyboardIndex : null;
+    const activeIndex = activeHoverIndex ?? activeKeyboardIndex;
+    const keyboardY = (plot.y + geometry.height) / 2;
+    const coordinateIndex =
+        activeHoverIndex ?? (keyboard.active ? keyboardIndex : indexWithin(hover.index, days.length));
+    const coordinateX = coordinateIndex === null ? undefined : geometry.xAt(coordinateIndex);
+    let coordinateY = hover.y;
+    if (activeHoverIndex === null && keyboard.active) {
+        coordinateY = keyboardY;
+    }
+    const coordinate = coordinateX === undefined ? undefined : { x: coordinateX, y: coordinateY };
+    const activePoint = points[activeIndex ?? -1];
+    const active = activePoint !== undefined && coordinate !== undefined;
+    const [dismissed, setDismissed] = useState(false);
+
+    // On the document: the pointer can show the tooltip while focus is elsewhere.
+    useEventListener(
+        (listener: (event: globalThis.KeyboardEvent) => void) => {
+            document.addEventListener("keydown", listener);
+            return () => document.removeEventListener("keydown", listener);
+        },
+        (event) => {
+            if (event.key === "Escape" && active) {
+                setDismissed(true);
+            }
+        }
+    );
+
+    const blurChart = () => {
+        setKeyboard((last) => (last.active ? { ...last, active: false } : last));
+    };
+    const hoverAt = (clientX: number, clientY: number, target: SVGSVGElement) => {
+        const rect = target.getBoundingClientRect();
+        const scaleX = rect.width > 0 ? rect.width / geometry.width : 1;
+        const scaleY = rect.height > 0 ? rect.height / geometry.height : 1;
+        const x = Math.round((clientX - rect.left) / scaleX);
+        const y = Math.round((clientY - rect.top) / scaleY);
+        const inside = x >= plot.x && x <= plot.x + plot.width && y >= plot.y && y <= plot.y + plot.height;
+        const index = geometry.nearestIndex(x);
+        if (!inside || days[index] === undefined) {
+            return false;
+        }
+        if (keyboard.active || hover.index !== index || hover.y !== y) {
+            setDismissed(false);
+        }
+        blurChart();
+        setHover((last) => (last.active && last.index === index && last.y === y ? last : { active: true, index, y }));
+        return true;
+    };
+    const hideHover = () => {
+        setHover((last) => (last.active ? { ...last, active: false } : last));
+    };
+    const selectDay = (index: number) => {
+        setDismissed(false);
+        setKeyboard({ active: true, index });
+    };
+    const focusChart = () => {
+        // Only the first focus opens the tooltip; clicking or tabbing back must not reopen the last day.
+        if (keyboard.index === null && days.length > 0) {
+            selectDay(0);
+        }
+    };
+    const keyDownOnChart = (event: KeyboardEvent<SVGSVGElement>) => {
+        if (keyboardIndex === null) {
+            return;
+        }
+        if (event.key === "Enter") {
+            setKeyboard({ active: !keyboard.active, index: keyboardIndex });
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            const next = keyboardIndex + (event.key === "ArrowRight" ? 1 : -1);
+            if (next >= 0 && next < days.length) {
+                selectDay(next);
+            }
+        }
+    };
+    const onMouse = (event: MouseEvent<SVGSVGElement>) => {
+        if (!hoverAt(event.clientX, event.clientY, event.currentTarget)) {
+            hideHover();
+        }
+    };
+    // A finger that slides off the plot keeps the last day, and touching down to scroll opens nothing.
+    const onTouchMove = (event: TouchEvent<SVGSVGElement>) => {
+        const touch = event.touches.item(0);
+        if (touch !== null) {
+            hoverAt(touch.clientX, touch.clientY, event.currentTarget);
+        }
+    };
+
+    return {
+        active,
+        activePoint,
+        coordinate,
+        dismissed,
+        handlers: {
+            onBlur: blurChart,
+            onClick: blurChart,
+            onFocus: focusChart,
+            onKeyDown: keyDownOnChart,
+            onMouseEnter: onMouse,
+            onMouseLeave: hideHover,
+            onMouseMove: onMouse,
+            onTouchMove,
+        },
+    };
+}
+
 export function PacePlot({
     callouts,
     compare,
@@ -319,71 +594,153 @@ export function PacePlot({
     previous,
     ticks,
 }: PacePlotProps) {
+    const [ref, box] = useBox<HTMLDivElement>();
+    const prefersReducedMotion = useReducedMotion();
+    const [tooltipBox, setTooltipBox] = useState({ height: 0, width: 0 });
+    const days = points.map((point) => point.day);
     const maxValue = Math.max(...points.map((point) => Math.max(point.spent, point.previous)), 1);
     const ceiling = maxValue * HEADROOM;
+    const { height, width } = box;
+    const geometry = paceGeometry(days, width, height, ceiling);
+    const { plot, xOf, yOf } = geometry;
+    const { active, activePoint, coordinate, dismissed, handlers } = usePaceInteraction(days, points, geometry);
+    const spentPoints = linePointsOf(points, geometry, "spent");
+    const previousPoints = compare ? linePointsOf(points, geometry, "previous") : [];
+    const activeY = yOf(activePoint?.spent ?? Number.NaN);
+    const lastX = xOf(lastDay);
+    const lastY = yOf(lastValue);
+    const placed =
+        active && coordinate !== undefined && tooltipBox.width > 0 && tooltipBox.height > 0
+            ? {
+                  x: tooltipShift(coordinate.x, tooltipBox.width, TOOLTIP_OFFSET, plot.x, plot.width),
+                  y: tooltipShift(coordinate.y, tooltipBox.height, TOOLTIP_OFFSET, plot.y, plot.height),
+              }
+            : undefined;
+    const tooltipContent =
+        active && activePoint !== undefined ? (
+            <PaceTooltipCard
+                compare={compare}
+                config={config}
+                formatAmount={formatAmount}
+                formatDay={formatDay}
+                point={activePoint}
+            />
+        ) : null;
+    const measureTooltip = (node: HTMLDivElement | null) => {
+        if (node === null) {
+            return;
+        }
+        if (tooltipContent === null) {
+            if (tooltipBox.height !== 0 || tooltipBox.width !== 0) {
+                setTooltipBox({ height: 0, width: 0 });
+            }
+            return;
+        }
+        const rect = node.getBoundingClientRect();
+        if (Math.abs(rect.height - tooltipBox.height) > 1 || Math.abs(rect.width - tooltipBox.width) > 1) {
+            setTooltipBox({ height: rect.height, width: rect.width });
+        }
+    };
+    const tooltipStyle: CSSProperties = {
+        left: 0,
+        pointerEvents: "none",
+        position: "absolute",
+        top: 0,
+        transition: active && !prefersReducedMotion ? TOOLTIP_TRANSITION : undefined,
+        transform: placed === undefined ? undefined : `translate(${placed.x}px, ${placed.y}px)`,
+        visibility: active && !dismissed && placed !== undefined ? "visible" : "hidden",
+    };
 
     return (
-        <ChartContainer className="h-full w-full" config={config}>
-            <LineChart data={points} margin={MARGIN}>
-                <PaceXAxis days={points.map((point) => point.day)} format={formatTick} ticks={ticks} />
-                <YAxis domain={[0, ceiling]} hide />
-                <ChartTooltip
-                    content={
-                        <ChartTooltipContent
-                            className="min-w-36"
-                            hideLabel
-                            itemCaption={(item) => {
-                                // SAFETY: Recharts puts each Line's data row object in payload.
-                                const point = item.payload as PacePoint | undefined;
-                                if (!point) {
-                                    return undefined;
-                                }
-                                return formatDay(item.dataKey === "previous" ? point.priorDay : point.day);
-                            }}
-                            valueFormatter={(value) => formatAmount(Number(value))}
+        <div
+            className="rounded-app-sm has-[svg:focus-visible]:outline-app-tint relative flex h-full w-full justify-center has-[svg:focus-visible]:outline-2 has-[svg:focus-visible]:outline-offset-2 [&_svg]:outline-hidden"
+            data-slot="chart"
+            ref={ref}
+        >
+            {width > 0 && height > 0 ? (
+                <div className="relative" style={{ cursor: "default", height, width }}>
+                    <div ref={measureTooltip} style={tooltipStyle} tabIndex={-1}>
+                        {tooltipContent}
+                    </div>
+                    <svg
+                        {...SVG_ACCESSIBILITY}
+                        {...handlers}
+                        height={height}
+                        style={{ width: "100%", height: "100%", display: "block" }}
+                        viewBox={`0 0 ${width} ${height}`}
+                        width={width}
+                    >
+                        <PaceAnnotations
+                            callouts={callouts}
+                            current={current}
+                            geometry={geometry}
+                            lastDay={lastDay}
+                            previous={previous}
                         />
-                    }
-                    cursor={{ stroke: "var(--color-app-rule)", strokeDasharray: "3 3", strokeWidth: 1 }}
-                />
-                <ReferenceLine stroke="var(--color-app-ghost)" strokeDasharray="3 4" strokeWidth={1} x={lastDay} />
-                {compare ? (
-                    <Line
-                        activeDot={false}
-                        dataKey="previous"
-                        dot={false}
-                        isAnimationActive={false}
-                        name="previous"
-                        stroke="var(--color-app-ghost)"
-                        strokeDasharray="4 4"
-                        strokeWidth={1.5}
-                        type="monotone"
-                    />
-                ) : null}
-                <Line
-                    activeDot={{
-                        fill: "var(--color-app-trace)",
-                        r: 3,
-                        stroke: "var(--color-app-bg)",
-                        strokeWidth: 2,
-                    }}
-                    dataKey="spent"
-                    dot={false}
-                    isAnimationActive={false}
-                    name="spent"
-                    stroke="var(--color-app-trace)"
-                    strokeWidth={2}
-                    type="monotone"
-                />
-                <ReferenceDot
-                    fill="var(--color-app-trace)"
-                    r={4}
-                    stroke="var(--color-app-bg)"
-                    strokeWidth={2}
-                    x={lastDay}
-                    y={lastValue}
-                />
-                <PaceAnnotations callouts={callouts} current={current} lastDay={lastDay} previous={previous} />
-            </LineChart>
-        </ChartContainer>
+                        {lastX === undefined ? null : (
+                            <line
+                                fill="none"
+                                stroke="var(--color-app-ghost)"
+                                strokeDasharray="3 4"
+                                strokeWidth={1}
+                                x1={lastX}
+                                x2={lastX}
+                                y1={plot.y + plot.height}
+                                y2={plot.y}
+                            />
+                        )}
+                        {compare ? (
+                            <PaceLine
+                                dash="4 4"
+                                points={previousPoints}
+                                stroke="var(--color-app-ghost)"
+                                strokeWidth={1.5}
+                            />
+                        ) : null}
+                        <PaceLine points={spentPoints} stroke="var(--color-app-trace)" strokeWidth={2} />
+                        <line
+                            fill="none"
+                            stroke="var(--color-app-rule)"
+                            strokeWidth={1}
+                            x1={plot.x}
+                            x2={plot.x + plot.width}
+                            y1={plot.y + plot.height}
+                            y2={plot.y + plot.height}
+                        />
+                        {lastX === undefined || lastY === undefined ? null : (
+                            <circle
+                                cx={lastX}
+                                cy={lastY}
+                                fill="var(--color-app-trace)"
+                                r={4}
+                                stroke="var(--color-app-bg)"
+                                strokeWidth={2}
+                            />
+                        )}
+                        {active && coordinate !== undefined ? (
+                            <path
+                                d={`M${coordinate.x},${plot.y}L${coordinate.x},${plot.y + plot.height}`}
+                                fill="none"
+                                pointerEvents="none"
+                                stroke="var(--color-app-rule)"
+                                strokeDasharray="3 3"
+                                strokeWidth={1}
+                            />
+                        ) : null}
+                        {active && coordinate !== undefined && activeY !== undefined ? (
+                            <circle
+                                cx={coordinate.x}
+                                cy={activeY}
+                                fill="var(--color-app-trace)"
+                                r={3}
+                                stroke="var(--color-app-bg)"
+                                strokeWidth={2}
+                            />
+                        ) : null}
+                        <PaceXAxisTicks format={formatTick} geometry={geometry} ticks={ticks} />
+                    </svg>
+                </div>
+            ) : null}
+        </div>
     );
 }
