@@ -16,11 +16,17 @@ let site: Promise<AgentSite> | undefined;
 
 async function fetchSite(): Promise<AgentSite> {
     const response = await fetch(`/agent-tools/${locale}.json`);
+    if (!response.ok) {
+        throw new Error(`The page list answered ${response.status}`);
+    }
     return response.json();
 }
 
 function loadSite() {
-    site ??= fetchSite();
+    site ??= fetchSite().catch((error: unknown) => {
+        site = undefined;
+        throw error;
+    });
     return site;
 }
 

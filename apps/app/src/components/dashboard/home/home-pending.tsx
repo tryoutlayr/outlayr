@@ -84,8 +84,8 @@ export function HomePending() {
                         </div>
                     </div>
                     <div className="divide-app-rule mt-3 flex flex-col divide-y">
-                        {TRANSACTION_ROWS.map((width) => (
-                            <div className="py-2" key={width}>
+                        {TRANSACTION_ROWS.map((width, index) => (
+                            <div className="py-2" key={index}>
                                 <PendingRow width={width} />
                             </div>
                         ))}
@@ -101,8 +101,8 @@ export function HomePending() {
                     <div className="min-w-0">
                         <Block className="h-5 w-40" />
                         <div className="mt-4 flex flex-col gap-3.5">
-                            {CATEGORY_BARS.map((width) => (
-                                <div className="flex flex-col gap-2" key={width}>
+                            {CATEGORY_BARS.map((width, index) => (
+                                <div className="flex flex-col gap-2" key={index}>
                                     <div className="flex justify-between gap-2">
                                         <Block className={`h-3 ${width}`} />
                                         <Block className="h-3 w-16" />
@@ -118,8 +118,8 @@ export function HomePending() {
                             <Block className="h-3 w-16" />
                         </div>
                         <div className="mt-2 flex flex-col">
-                            {UPCOMING_ROWS.map((width) => (
-                                <PendingRow key={width} width={width} />
+                            {UPCOMING_ROWS.map((width, index) => (
+                                <PendingRow key={index} width={width} />
                             ))}
                         </div>
                     </div>

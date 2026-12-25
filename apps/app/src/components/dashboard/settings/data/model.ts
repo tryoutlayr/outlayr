@@ -475,4 +475,4 @@ export function inRange(at: number, range: Range, today: string, offsetAt: Offse
 
 export const csvFileName = (now: Date) => `outlayr-${dayStamp(now)}.csv`;
 
-export const archiveFileName = (now: Date) => `outlayr-archive-${now.toISOString().slice(0, 10)}.json`;
+export const archiveFileName = (now: Date) => `outlayr-archive-${dayStamp(now)}.json`;
