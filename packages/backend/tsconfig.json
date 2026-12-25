@@ -1,6 +1,9 @@
 {
     "extends": "./convex/tsconfig.json",
     "compilerOptions": {
+        "incremental": true,
+        // A warm check re-checks only what changed. Under node_modules so a fresh install or CI starts cold.
+        "tsBuildInfoFile": "./node_modules/.cache/tsconfig.tsbuildinfo",
         "plugins": [
             {
                 "name": "@effect/language-service",

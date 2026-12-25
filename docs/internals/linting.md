@@ -65,7 +65,7 @@ Overrides live in `vite.config.ts`; these are the ones whose reason is not visib
 
 `@effect/language-service` is a TypeScript plugin. Plain `tsc` ignores plugins, so locally the diagnostics show in the editor and from `vp exec effect-language-service diagnostics --project <tsconfig> --strict`, not in `check-types`. `apps/native` and `packages/backend` start from Expo's and Convex's tsconfig bases, so each repeats the plugin block.
 
-CI's `Types` job patches `tsc` (`effect-language-service patch`), so an error or warning fails `check-types`. It copies `typescript.js` and `_tsc.js` first to break pnpm's hardlinks into the cached store. Local `tsc` stays unpatched for the same reason: the write would change `typescript` for every worktree on the machine.
+CI's `Types` job patches `tsc` (`effect-language-service patch`), so an error or warning fails `check-types`. It copies `typescript.js` and `_tsc.js` first to break pnpm's hardlinks into the cached store. Local `tsc` stays unpatched for the same reason: the write would change `typescript` for every worktree on the machine. If you patch it anyway, delete the package's `node_modules/.cache/tsconfig.tsbuildinfo` first: `apps/native`, `apps/app` and `packages/backend` type-check incrementally, and a warm check can replay what the unpatched `tsc` found.
 
 ## Tailwind
 
