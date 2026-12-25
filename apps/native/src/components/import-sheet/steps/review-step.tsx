@@ -369,20 +369,23 @@ function ReviewList({ entryRows, review, sections, skippedRows }: ReviewListProp
 
     const { outTotals, dayTotals } = selectionTotals(entryRows, review.excluded, review.currency);
 
-    const renderItem = ({ item }: { item: ReviewEntryListRow }) => (
-        <EntryRow
-            categoryName={review.categoryName.get(item.entry.categoryId)}
-            checked={!review.excluded.has(item.entry.row)}
-            currency={review.currency}
-            displayName={enrichment.get(item.index)?.displayName ?? item.entry.note}
-            duplicate={item.duplicate}
-            entry={item.entry}
-            index={item.index}
-            logoUri={enrichment.get(item.index)?.logoUri ?? null}
-            onToggle={review.onToggle}
-            tile={review.categoryTile.get(item.entry.categoryId)}
-        />
-    );
+    const renderItem = ({ item }: { item: ReviewEntryListRow }) => {
+        const merchant = enrichment.get(item.index);
+        return (
+            <EntryRow
+                categoryName={review.categoryName.get(item.entry.categoryId)}
+                checked={!review.excluded.has(item.entry.row)}
+                currency={review.currency}
+                displayName={merchant?.displayName ?? item.entry.note}
+                duplicate={item.duplicate}
+                entry={item.entry}
+                index={item.index}
+                logoUri={merchant?.logoUri ?? null}
+                onToggle={review.onToggle}
+                tile={review.categoryTile.get(item.entry.categoryId)}
+            />
+        );
+    };
 
     const renderSectionHeader = ({ section }: { section: ReviewDaySection }) => (
         <DayHeader day={section.day} first={section.first} totals={dayTotals.get(dayKeyOf(section.day)) ?? []} />
