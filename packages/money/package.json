@@ -10,6 +10,7 @@
         "./account-kind": "./src/account-kind.ts",
         "./account-overview": "./src/account-overview.ts",
         "./amount-text": "./src/amount-text.ts",
+        "./bank-balance": "./src/bank-balance.ts",
         "./budget-figures": "./src/budget-figures.ts",
         "./budget-rollover": "./src/budget-rollover.ts",
         "./budget-spent": "./src/budget-spent.ts",

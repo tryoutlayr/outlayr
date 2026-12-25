@@ -1,9 +1,8 @@
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
-import { scopedStorageKey } from "@/lib/profile";
+import { scopedList } from "@/lib/scoped-list";
 
 export const ImportSource = Schema.Literals([
     "csv",
@@ -45,58 +44,17 @@ export const ImportRecord = Schema.Struct({
 export type ImportRecord = typeof ImportRecord.Type;
 
 const KEY = "outlayr.imports.v1";
-const decodeRecord = Schema.decodeUnknownOption(ImportRecord);
 const NONE: readonly ImportRecord[] = [];
 
-function readStored(key: string): readonly ImportRecord[] {
-    try {
-        const parsed: unknown = JSON.parse(globalThis.localStorage?.getItem(key) ?? "[]");
-        return Array.isArray(parsed) ? parsed.flatMap((item) => Option.toArray(decodeRecord(item))) : NONE;
-    } catch {
-        return NONE;
-    }
-}
-
 function storeFor(userId: string) {
-    const key = scopedStorageKey(`${KEY}:${userId}`);
-    const listeners = new Set<() => void>();
-    let current: readonly ImportRecord[] | null = null;
-    const snapshot = () => (current ??= readStored(key));
-    const commit = (next: readonly ImportRecord[]) => {
-        current = next;
-        let stored = false;
-        try {
-            const storage: Storage | undefined = globalThis.localStorage;
-            storage?.setItem(key, JSON.stringify(next));
-            stored = storage !== undefined;
-        } catch {
-            // Blocked or full storage keeps the history for this tab only.
-        }
-        for (const listener of listeners) {
-            listener();
-        }
-        return stored;
-    };
+    const { commit, snapshot, subscribe } = scopedList(`${KEY}:${userId}`, ImportRecord, NONE);
     return {
         add: (record: ImportRecord) => commit([record, ...snapshot().filter((row) => row.id !== record.id)]),
         change: (id: string, change: Partial<ImportRecord>) =>
             commit(snapshot().map((row) => (row.id === id ? { ...row, ...change } : row))),
         forget: (id: string) => commit(snapshot().filter((row) => row.id !== id)),
         snapshot,
-        subscribe: (listener: () => void) => {
-            const onStorage = (event: StorageEvent) => {
-                if (event.key === key || event.key === null) {
-                    current = null;
-                    listener();
-                }
-            };
-            listeners.add(listener);
-            globalThis.addEventListener("storage", onStorage);
-            return () => {
-                listeners.delete(listener);
-                globalThis.removeEventListener("storage", onStorage);
-            };
-        },
+        subscribe,
     };
 }
 

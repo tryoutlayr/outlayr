@@ -2,7 +2,7 @@ import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 
-import { useMonthNames } from "./parts";
+import { useMonthNames } from "./bud";
 
 export type Cadence = "day" | "month" | "week" | "year";
 

@@ -10,9 +10,9 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { decimalsFor, isUsdValued } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
-import { useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useOnChange } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
-import type { ChangeEvent, ClipboardEvent, FocusEvent, ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
@@ -20,7 +20,6 @@ import type { AccountRow } from "@/components/dashboard/accounts/model";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { CapStatus } from "@/components/dashboard/paywall/cap-copy";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useSubmitGuard } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
 import { SingleCalendar } from "@/components/ui/calendar";
 import {
@@ -40,19 +39,18 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
+import { useMoneyField } from "@/components/ui/use-money-field";
 import { currencyOptionsFor } from "@/lib/currency-pick";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText } from "@/lib/exchange-quote";
-import { carriesLabel } from "@/lib/labelled-amount";
 import { addDays, currencyMark, money as ledgerMoney } from "@/lib/ledger";
 import { ledgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { cn } from "@/lib/utils";
 
+import { useOpener, usePhoneDialog } from "../budgets/dialogs/shell";
 import { useCategoryOptions } from "../transactions/entry-form-parts";
-import { usePhoneDialog } from "./dialog-shell";
 import {
     addMonths,
     defaultAccount,
@@ -105,35 +103,6 @@ function payDays(today: string) {
     return { endOfMonth, friday, tomorrow };
 }
 
-function useOpener() {
-    const opener = useRef<HTMLElement | null>(null);
-    const restore = () => {
-        const from = opener.current;
-        opener.current = null;
-        if (!from?.isConnected) {
-            return null;
-        }
-        const active = document.activeElement;
-        if (active === document.body) {
-            return from;
-        }
-        const surface = active?.closest(
-            "[data-slot=dialog-content], [data-slot=drawer-popup], [data-slot=combobox-content]"
-        );
-        if (surface === null || surface === undefined) {
-            return false;
-        }
-        return from;
-    };
-    const capture = (event: FocusEvent<HTMLElement>) => {
-        const from = event.relatedTarget;
-        if (opener.current === null && from instanceof HTMLElement && !event.currentTarget.contains(from)) {
-            opener.current = from;
-        }
-    };
-    return { capture, restore };
-}
-
 function NewDebtShell({
     children,
     footer,
@@ -151,7 +120,7 @@ function NewDebtShell({
     open: boolean;
     title: ReactNode;
 }) {
-    const { capture, restore } = useOpener();
+    const { capture, restore } = useOpener("combobox-content");
     const phone = usePhoneDialog();
     const closeLabel = useIntlayer("dashboard-debts-dialogs").actions.close.value;
     const controls = {
@@ -230,123 +199,6 @@ function NewDebtShell({
     );
 }
 
-interface MoneyFieldOptions {
-    amount: number | null;
-    currency: string;
-    input: RefObject<HTMLInputElement | null>;
-    onAmount: (amount: number | null) => void;
-    onDraft?: (pending: boolean) => void;
-    onTouch?: () => void;
-    replaceKey?: number;
-}
-
-function useMoneyField({ amount, currency, input, onAmount, onDraft, onTouch, replaceKey = 0 }: MoneyFieldOptions) {
-    const numberLocale = useNumberLocale();
-    const [draft, setDraft] = useState<string | null>(null);
-    const [warned, setWarned] = useState(false);
-    const held = useRef(false);
-    const committed = useRef({ amount, currency });
-    const replace = useRef(replaceKey);
-    useOnUnmount(() => {
-        if (held.current) {
-            held.current = false;
-            onDraft?.(false);
-        }
-    });
-    useSubmitGuard(input, held, () => {
-        setWarned(true);
-        input.current?.focus();
-    });
-    useOnChange([amount, currency, replaceKey], ([nextAmount, nextCurrency, nextKey]) => {
-        const replaced = replace.current !== nextKey;
-        replace.current = nextKey;
-        const last = committed.current;
-        if (!replaced && last.amount === nextAmount && last.currency === nextCurrency) {
-            return;
-        }
-        const currencyChanged = last.currency !== nextCurrency;
-        committed.current = { amount: nextAmount, currency: nextCurrency };
-        if (!replaced && !currencyChanged && held.current) {
-            return;
-        }
-        setDraft(null);
-        setWarned(false);
-        if (held.current) {
-            held.current = false;
-            onDraft?.(false);
-        }
-    });
-    const shown = draft ?? (amount === null ? "" : figureText(amount, currency, numberLocale));
-    const typed = (event: ChangeEvent<HTMLInputElement>) => {
-        const text = event.target.value;
-        if (/[-\u2212]/.test(text)) {
-            event.target.value = shown;
-            return;
-        }
-        const read = readCurrencyAmount(text, currency, numberLocale);
-        if (read === null) {
-            event.target.value = shown;
-            return;
-        }
-        onTouch?.();
-        setDraft(read.text);
-        if (held.current === read.publish) {
-            held.current = !read.publish;
-            onDraft?.(!read.publish);
-        }
-        if (read.publish) {
-            setWarned(false);
-            committed.current = { amount: read.amount, currency };
-            onAmount(read.amount);
-        }
-    };
-    const paste = (event: ClipboardEvent<HTMLInputElement>) => {
-        const pasted = event.clipboardData.getData("text");
-        if (!carriesLabel(pasted)) {
-            return;
-        }
-        event.preventDefault();
-        onTouch?.();
-        if (/[-\u2212]/.test(pasted)) {
-            setWarned(true);
-            return;
-        }
-        const pastedAmount = readPastedAmount(pasted, currency, numberLocale);
-        if (pastedAmount === null) {
-            setWarned(true);
-            return;
-        }
-        const text = pastedAmount.publish
-            ? draftAmount(pastedAmount.amount ?? 0, currency, numberLocale)
-            : pastedAmount.text;
-        setDraft(text);
-        if (held.current === pastedAmount.publish) {
-            held.current = !pastedAmount.publish;
-            onDraft?.(!pastedAmount.publish);
-        }
-        if (pastedAmount.publish) {
-            setWarned(false);
-            committed.current = { amount: pastedAmount.amount, currency };
-            onAmount(pastedAmount.amount);
-        }
-    };
-    const blur = () => {
-        if (held.current) {
-            setWarned(true);
-            return;
-        }
-        setDraft(null);
-        setWarned(false);
-    };
-    const focus = (event: FocusEvent<HTMLInputElement>) => {
-        event.currentTarget.select();
-        if (!held.current && draft === null && amount !== null && amount > 0) {
-            setDraft(draftAmount(amount, currency, numberLocale));
-        }
-    };
-    return { blur, focus, numberLocale, paste, shown, typed, warned };
-}
-
 function HeroAmount({
     amount,
     canPickCurrency,
@@ -375,6 +227,8 @@ function HeroAmount({
         amount,
         currency,
         input,
+        keepPending: true,
+        positiveOnlyOnFocus: true,
         onAmount,
         onDraft,
         onTouch,
@@ -505,6 +359,8 @@ function InlineMoneyField({
         amount,
         currency,
         input,
+        keepPending: true,
+        positiveOnlyOnFocus: true,
         onAmount,
         onDraft,
         replaceKey,

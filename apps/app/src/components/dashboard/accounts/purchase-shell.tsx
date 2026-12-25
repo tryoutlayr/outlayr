@@ -1,7 +1,6 @@
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useRef } from "react";
-import type { FocusEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
@@ -9,31 +8,9 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 
-import { usePhoneDialog } from "../budgets/dialogs/shell";
+import { useOpener, usePhoneDialog } from "../budgets/dialogs/shell";
 
 const drawerRole = "dialog" as const;
-
-function useOpener() {
-    const opener = useRef<HTMLElement | null>(null);
-    const restore = () => {
-        const from = opener.current;
-        opener.current = null;
-        if (!from?.isConnected) {
-            return null;
-        }
-        const active = document.activeElement;
-        return active === document.body || active?.closest("[data-slot=dialog-content], [data-slot=drawer-popup]")
-            ? from
-            : false;
-    };
-    const capture = (event: FocusEvent<HTMLElement>) => {
-        const from = event.relatedTarget;
-        if (opener.current === null && from instanceof HTMLElement && !event.currentTarget.contains(from)) {
-            opener.current = from;
-        }
-    };
-    return { capture, restore };
-}
 
 export function PurchaseShell({
     children,

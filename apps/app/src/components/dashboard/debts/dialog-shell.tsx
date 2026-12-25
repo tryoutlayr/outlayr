@@ -1,8 +1,7 @@
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useRef } from "react";
-import type { FocusEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import {
@@ -15,33 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
-import { useViewport } from "@/lib/viewport";
 
-export const usePhoneDialog = () => useViewport({ below: 40 });
-
-function useOpener() {
-    const opener = useRef<HTMLElement | null>(null);
-    const restore = () => {
-        const from = opener.current;
-        opener.current = null;
-        if (!from?.isConnected) {
-            return null;
-        }
-        const active = document.activeElement;
-        // `false` keeps Base UI's guard: focus that moved to another surface stays there.
-        return active === document.body ||
-            active?.closest("[data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=drawer-popup]")
-            ? from
-            : false;
-    };
-    const capture = (event: FocusEvent<HTMLElement>) => {
-        const from = event.relatedTarget;
-        if (opener.current === null && from instanceof HTMLElement && !event.currentTarget.contains(from)) {
-            opener.current = from;
-        }
-    };
-    return { capture, restore };
-}
+import { useOpener, usePhoneDialog } from "../budgets/dialogs/shell";
 
 interface ShellProps {
     children?: ReactNode;
@@ -67,7 +41,7 @@ function Shell({
     open,
     title,
 }: ShellProps & { alert: boolean }) {
-    const { capture, restore } = useOpener();
+    const { capture, restore } = useOpener("alert-dialog-content");
     const phone = usePhoneDialog();
     const copy = useIntlayer("dashboard-debts-dialogs");
     const controls = {

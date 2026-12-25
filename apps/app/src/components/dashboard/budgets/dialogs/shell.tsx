@@ -41,7 +41,8 @@ export function usePhoneDialog() {
     return useViewport({ below: 40 });
 }
 
-function useOpener() {
+export function useOpener(extra?: "alert-dialog-content" | "combobox-content") {
+    const surfaces = "[data-slot=dialog-content], [data-slot=drawer-popup]";
     const opener = useRef<HTMLElement | null>(null);
     const restore = () => {
         const from = opener.current;
@@ -51,7 +52,7 @@ function useOpener() {
         }
         const active = document.activeElement;
         // `false` keeps Base UI's guard: focus that moved to another surface stays there.
-        return active === document.body || active?.closest("[data-slot=dialog-content], [data-slot=drawer-popup]")
+        return active === document.body || active?.closest(extra ? `${surfaces}, [data-slot=${extra}]` : surfaces)
             ? from
             : false;
     };

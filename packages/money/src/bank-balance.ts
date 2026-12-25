@@ -1,5 +1,5 @@
-import { decimalsFor } from "@outlayr/money/currency";
-import { roundMoney } from "@outlayr/money/round";
+import { decimalsFor } from "./currency";
+import { roundMoney } from "./round";
 
 export interface BankBalanceView {
     asOf: number;

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import { undoable } from "./store";
+import { importStore, undoable } from "./store";
 import type { ImportRecord } from "./store";
 
 const record = (id: string, patch: Partial<ImportRecord> = {}): ImportRecord => ({
@@ -24,6 +24,24 @@ const record = (id: string, patch: Partial<ImportRecord> = {}): ImportRecord => 
     undoPending: false,
     undoneAt: null,
     ...patch,
+});
+
+it("keeps legacy imports beside broken rows and reports a failed undo write", () => {
+    const legacy = { ...record("old"), repairPending: undefined, transferIds: undefined, undoPending: undefined };
+    vi.stubGlobal("localStorage", {
+        getItem: (key: string) => (key === "outlayr.imports.v1:reader" ? JSON.stringify([{}, legacy]) : null),
+        setItem: () => {
+            throw new DOMException("Quota exceeded", "QuotaExceededError");
+        },
+    });
+    try {
+        const store = importStore("reader");
+        expect(store.snapshot()).toStrictEqual([record("old")]);
+        expect(store.change("old", { undoPending: true })).toBe(false);
+        expect(undoable(store.snapshot())).toBeNull();
+    } finally {
+        vi.unstubAllGlobals();
+    }
 });
 
 describe("undoable", () => {

@@ -353,7 +353,6 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated }: EntryDr
                         }
                     }}
                     value={{ amount, code: values.currency }}
-                    variant="popover"
                 />
             </div>
             <label className="flex flex-col gap-1.5">

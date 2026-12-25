@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
-import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -22,7 +21,7 @@ import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { useGoalFlows } from "./flow-context";
-import type { GoalView, Standing } from "./model";
+import type { GoalView } from "./model";
 
 export const PERCENT = 100;
 
@@ -111,49 +110,6 @@ export function GoalBar({
             </span>
         </span>
     );
-}
-
-export function StandingBadge({
-    standing,
-    undated = false,
-}: {
-    standing: Standing | null;
-    /** Draw "Undated" when the goal has no target date, instead of nothing. */
-    undated?: boolean;
-}) {
-    const { pace } = useIntlayer("dashboard-goals");
-    const format = useGoalMoney();
-    const { currency } = useDashboard().ledger;
-    if (standing === null) {
-        if (!undated) {
-            return null;
-        }
-        return (
-            <span className="text-muted-foreground text-app-label font-medium whitespace-nowrap">{pace.undated}</span>
-        );
-    }
-    let tone = "text-app-ink";
-    let label: ReactNode;
-    switch (standing.kind) {
-        case "ahead": {
-            label = pace.ahead({ amount: format(standing.amount, currency) });
-            break;
-        }
-        case "behind": {
-            tone = "text-app-warn";
-            label = pace.behind({ amount: format(standing.amount, currency) });
-            break;
-        }
-        case "onPace": {
-            label = pace.onPace;
-            break;
-        }
-        default: {
-            tone = "text-app-warn";
-            label = pace.noRate;
-        }
-    }
-    return <span className={cn("text-app-label font-medium whitespace-nowrap", tone)}>{label}</span>;
 }
 
 export function ReachedBadge({ children }: { children?: ReactNode }) {

@@ -13,7 +13,7 @@ import { accountLook } from "@outlayr/money/ledger-log";
 import type { EntryRateType } from "@outlayr/money/rates";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
-import { useEventListener, useLayoutMirror, useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useEventListener, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -1108,21 +1108,14 @@ export function EntryDialog({
     );
 }
 
-export interface ReviewEditor {
-    prepare: () => { draft?: ReturnType<typeof draftOf> } | null;
-}
-
-/** The inspector autosaves. The review desk holds the draft until the user reviews it. */
 export function EntryEditor({
     accountTrigger,
     autoAmountFocus = true,
     categoryTrigger,
     children,
     doc,
-    handleRef,
     imageUrl,
     onDelete,
-    onDirtyChange,
     onEditMerchant,
     onLogAgain,
     total,
@@ -1132,10 +1125,8 @@ export function EntryEditor({
     categoryTrigger?: RefObject<HTMLButtonElement | null>;
     children?: ReactNode;
     doc: Doc;
-    handleRef?: RefObject<ReviewEditor | null>;
     imageUrl?: string;
     onDelete?: () => void;
-    onDirtyChange?: (dirty: boolean) => void;
     onEditMerchant?: () => void;
     onLogAgain?: () => void;
     total?: ReactNode;
@@ -1220,9 +1211,6 @@ export function EntryEditor({
         return { at, current, draft: { ...draft, feeNote }, key, live, nextText };
     };
     const save = (next: EntryValues, closing = false) => {
-        if (handleRef) {
-            return;
-        }
         const prepared = prepare(next, closing);
         if (!prepared) {
             return;
@@ -1242,33 +1230,6 @@ export function EntryEditor({
             }
         });
     };
-    const dirty =
-        Boolean(handleRef) &&
-        (amountDraft.pending ||
-            feeDraft.pending ||
-            rateDraft.pending ||
-            JSON.stringify(values) !== JSON.stringify(base.start));
-    useLayoutMirror([handleRef, prepare, dirty], ([handle, read, changed]) => {
-        if (!handle) {
-            return undefined;
-        }
-        handle.current = {
-            prepare: () => {
-                if (!changed && !dateInvalid.current && !timeInvalid.current) {
-                    return {};
-                }
-                const prepared = read(latest.current);
-                return prepared ? { draft: prepared.draft } : null;
-            },
-        };
-        return () => {
-            handle.current = null;
-        };
-    });
-    useOnChange([dirty], ([changed]) => {
-        onDirtyChange?.(changed);
-        return undefined;
-    });
     // Esc and J K unmount this with no blur to save on.
     useOnUnmount(() => save(latest.current, true));
     return (
@@ -1313,21 +1274,19 @@ export function EntryEditor({
                 />
             </div>
             {children}
-            {handleRef ? null : (
-                <div className="flex flex-wrap items-center gap-2 py-4">
-                    <Button onClick={onLogAgain} size="sm" variant="outline">
-                        <HugeiconsIcon icon={Copy01Icon} size={14} />
-                        {form.logAgain}
-                    </Button>
-                    <Button onClick={onDelete} size="sm" variant="outline">
-                        <HugeiconsIcon icon={Delete02Icon} size={14} />
-                        {bulk.delete}
-                    </Button>
-                    <span className="text-muted-foreground text-app-label ml-auto">
-                        {form.total} <span className="text-foreground font-mono tabular-nums">{total}</span>
-                    </span>
-                </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2 py-4">
+                <Button onClick={onLogAgain} size="sm" variant="outline">
+                    <HugeiconsIcon icon={Copy01Icon} size={14} />
+                    {form.logAgain}
+                </Button>
+                <Button onClick={onDelete} size="sm" variant="outline">
+                    <HugeiconsIcon icon={Delete02Icon} size={14} />
+                    {bulk.delete}
+                </Button>
+                <span className="text-muted-foreground text-app-label ml-auto">
+                    {form.total} <span className="text-foreground font-mono tabular-nums">{total}</span>
+                </span>
+            </div>
         </>
     );
 }

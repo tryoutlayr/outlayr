@@ -70,9 +70,11 @@ export function StandingLabel({
     className,
     reached = false,
     standing,
+    undated,
 }: {
     className?: string;
     reached?: boolean;
+    undated?: ReactNode;
     standing: Standing | null | undefined;
 }) {
     const copy = useIntlayer("dashboard-goals");
@@ -91,7 +93,7 @@ export function StandingLabel({
         return null;
     }
     if (standing === null) {
-        return <span className={cn(base, "text-muted-foreground", className)}>{copy.detail.undated}</span>;
+        return <span className={cn(base, "text-muted-foreground", className)}>{undated ?? copy.detail.undated}</span>;
     }
     switch (standing.kind) {
         case "ahead": {
