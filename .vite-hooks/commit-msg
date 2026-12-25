@@ -6,7 +6,7 @@ subject=$(head -n1 "$1")
 case "$subject" in
     "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
 esac
-if ! printf '%s\n' "$subject" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9-]+\))?!?: .+'; then
+if ! printf '%s\n' "$subject" | grep -qE '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test|wip)(\([a-z0-9-]+\))?!?: .+'; then
     echo "commit-msg: use a Conventional Commits subject, like fix(native): keep merchant names that hold a number" >&2
     exit 1
 fi

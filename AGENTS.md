@@ -5,6 +5,8 @@ Vite+ (`vp`) is the toolchain, with pnpm underneath: never call pnpm directly. O
 - `vp install` after pulling. `vp check --fix <paths>` formats and lints the files you touched in seconds; without paths it takes minutes on a busy machine, and CI already runs that. `vp test` runs the suites next to what you touched.
 - `vp <name>` is a built-in; `vp run <name>` runs a `package.json` script or `vite.config.ts` task. `vp run -r <task>` runs it across the workspace (`--no-cache` for a real run).
 - `vpx <file>` runs a TypeScript script.
+- Updating one app's dependency changes that app's `package.json` only. The catalog in `pnpm-workspace.yaml` is shared with the other apps and the backend: leave it, and pin the version in the app instead of `catalog:`.
+- An app's environment variables, with types and docs, are in the generated `apps/<app>/src/env.ts`. Read that, never an env file.
 
 A rule a lint, test or hook can enforce becomes one. This file holds only what no check can.
 
