@@ -43,7 +43,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { useRef, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentProps } from "react";
 
 import { CATEGORY_ICONS } from "./category-icons";
@@ -95,7 +95,7 @@ const COMMON_ICONS: Icons = new Map([
 ]);
 
 let fetched: Icons | undefined;
-let fetching = false;
+let request: Promise<boolean> | undefined;
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -108,16 +108,21 @@ const allIcons = createIsomorphicFn()
     .server((): Icons | undefined => CATEGORY_ICONS)
     .client((): Icons | undefined => fetched);
 
-async function fetchIcons() {
-    if (fetching) {
-        return;
-    }
-    fetching = true;
-    // A failed chunk draws the fallback icon; the chunk-reload guard still reloads after a stale deploy.
-    fetched = await import("./category-icons").then((module) => module.CATEGORY_ICONS).catch(() => COMMON_ICONS);
-    for (const listener of listeners) {
-        listener();
-    }
+/** Answers whether the set arrived. A failure leaves every icon already on screen alone, and the next one retries. */
+function fetchIcons() {
+    request ??= import("./category-icons")
+        .then((module) => {
+            fetched = module.CATEGORY_ICONS;
+            for (const listener of listeners) {
+                listener();
+            }
+            return true;
+        })
+        .catch(() => {
+            request = undefined;
+            return false;
+        });
+    return request;
 }
 
 type GlyphProps = Omit<ComponentProps<typeof HugeiconsIcon>, "icon" | "ref"> & { name: string };
@@ -126,13 +131,14 @@ type GlyphProps = Omit<ComponentProps<typeof HugeiconsIcon>, "icon" | "ref"> & {
 function RareGlyph({ name, ...props }: GlyphProps) {
     const icons = useSyncExternalStore(subscribe, allIcons, allIcons);
     const drawn = useRef<SVGSVGElement>(null);
+    const [failed, setFailed] = useState(false);
     useOnMount(() => {
         if (drawn.current?.childElementCount === 0) {
-            void fetchIcons();
+            void fetchIcons().then((arrived) => setFailed(!arrived));
         }
     });
-    if (icons) {
-        return <HugeiconsIcon icon={icons.get(name) ?? FALLBACK_ICON} {...props} />;
+    if (icons || failed) {
+        return <HugeiconsIcon icon={icons?.get(name) ?? FALLBACK_ICON} {...props} />;
     }
     return (
         <svg
