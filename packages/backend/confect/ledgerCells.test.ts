@@ -386,6 +386,11 @@ describe("ledger cells", () => {
         await expectCellsToMatchRows(t, owner.userId);
     });
 
+    it("project nothing for an account deleted before the scheduled run", async () => {
+        const t = harness();
+        await expect(t.mutation(internal.ledgerCells.project, { userId: "deleted" })).resolves.toBeNull();
+    });
+
     it("are not kept for a ledger that was never built", async () => {
         const t = harness();
         const owner = await seedProUser(t);

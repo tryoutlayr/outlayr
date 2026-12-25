@@ -74,8 +74,10 @@ const project = FunctionImpl.make(
     spec,
     "project",
     Effect.fn("LedgerCells.project")(function* project({ userId }) {
-        yield* projectAccounts(userId);
-        yield* scheduleWindow(userId);
+        const state = yield* projectAccounts(userId);
+        if (!state?.cells?.building && !state?.cells?.pending) {
+            yield* scheduleWindow(userId);
+        }
         return null;
     }, Effect.orDie)
 );

@@ -384,7 +384,7 @@ const projectionFits = (cells: readonly OpeningCell[]) =>
 export const projectAccounts = Effect.fn("LedgerCells.projectAccounts")(function* projectAccounts(userId: string) {
     const state = yield* syncStateOf(userId);
     if (!state?.cells || state.cells.version !== LEDGER_CELLS_VERSION || state.cells.building || state.cells.pending) {
-        return;
+        return state;
     }
     const now = yield* Clock.currentTimeMillis;
     const since = accountCutoff(now);
@@ -394,7 +394,7 @@ export const projectAccounts = Effect.fn("LedgerCells.projectAccounts")(function
         state.accountProjection.since === since &&
         state.accountProjection.through === through
     ) {
-        return;
+        return state;
     }
     // Read the months once for all three cutoffs. A month rollover or an oversized opening uses the live fold.
     const home = ledgerCutoff(now, 13);
@@ -426,6 +426,7 @@ export const projectAccounts = Effect.fn("LedgerCells.projectAccounts")(function
     yield* (yield* DatabaseWriter).table(syncStateTable).patch(state._id, {
         accountProjection: { openings, cells: fallback ? [] : cells, noEarlierTransfers, fallback, since, through },
     });
+    return state;
 });
 
 export const openingBefore = Effect.fn("LedgerCells.openingBefore")(function* openingBefore(

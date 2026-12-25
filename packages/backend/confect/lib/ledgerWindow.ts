@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import { isBoolean, isNumber, isString } from "effect/Predicate";
 
 import type { MutationCtx, QueryCtx } from "../../convex/_generated/server";
+import type { LedgerWindowsDoc } from "../_generated/docs";
 import { PULL_PAGE_MAX, toWire } from "../sync";
 import { compactRows, expandRows } from "./compactSync";
 import type { Block } from "./compactSync";
@@ -23,9 +24,10 @@ const savedWindow = (ctx: QueryCtx, userId: string) =>
         .withIndex("by_userId", (q) => q.eq("userId", userId))
         .unique();
 
+const windowView = (saved: LedgerWindowsDoc | null) => (saved?.version === WINDOW_VERSION ? saved : null);
+
 async function currentWindow(ctx: QueryCtx, userId: string) {
-    const saved = await savedWindow(ctx, userId);
-    return saved?.version === WINDOW_VERSION ? saved : null;
+    return windowView(await savedWindow(ctx, userId));
 }
 
 const inWindow = (row: ReturnType<typeof toWire>, since: number) =>
@@ -211,8 +213,13 @@ function packWindow(rows: ReturnType<typeof toWire>[], complete: boolean, since:
     return { complete: false, packed, home: packed && summarizeHome(rows, since) };
 }
 
-async function nextWindow(ctx: MutationCtx, userId: string, since: number, through: number) {
-    const saved = await currentWindow(ctx, userId);
+async function nextWindow(
+    ctx: MutationCtx,
+    userId: string,
+    since: number,
+    through: number,
+    saved: LedgerWindowsDoc | null
+) {
     if (
         saved?.complete !== undefined &&
         saved.home !== undefined &&
@@ -271,11 +278,11 @@ export const projectTransactions = Effect.fn("LedgerWindow.projectTransactions")
             return;
         }
         const through = state.nextSeq - 1;
-        const projection = await nextWindow(ctx, userId, since, through);
+        const saved = await savedWindow(ctx, userId);
+        const projection = await nextWindow(ctx, userId, since, through, windowView(saved));
         if (!projection) {
             return;
         }
-        const saved = await savedWindow(ctx, userId);
         const window = { ...projection, since, through, userId, version: WINDOW_VERSION };
         await (saved ? ctx.db.replace(saved._id, window) : ctx.db.insert("ledgerWindows", window));
     });
