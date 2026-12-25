@@ -117,6 +117,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
         [EDIT]: "Change or delete your entries, add transfers, link payments to installments, and create, rename or archive accounts",
     },
     title: "Outlayr ledger",
+    warnings: false,
     tools: withAnalytics(
         SERVER,
         writesNeedPro(
