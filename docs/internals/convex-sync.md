@@ -246,12 +246,12 @@ simply "a tombstone is absorbing"; once the app could restore, that rule left a 
 entry live on the one device that restored it and deleted everywhere else.
 
 **What writes `restoredAt`.** `transactionsRepo.restore`: the entry, the card fees
-lifted with it, its split loans, and its installment plans, installments and outside
-payments (`restoreEntry`), all with the entry's stamp. Also the two
-places a retired tag link is revived by re-adding its tag (`tagsRepo.setTags`,
+lifted with it, its split loans, and its installment plans, installments, allocations and
+outside payments (`restoreEntry`), all with the entry's stamp. Also the two
+places a retired tag link is revived by re-adding its tag (`tagsRepo.setTagsFor`,
 `merchant-siblings-core`), which had the same bug. Splits and photos are never
 tombstoned with their entry, and a plain transfer still cannot be restored. The local
-column exists on those six tables only; the wire and Convex carry it on every table, so
+column exists on those tables only; the wire and Convex carry it on every table, so
 a table that becomes restorable needs the column, the stamp and an entry in
 `RESTORABLE`. Keeping the account's ledger over this device's (`discardAccountLedger`)
 copies the account's `restoredAt` onto the lifted local row, or the lift would lose on
