@@ -310,48 +310,54 @@ export const runClaude = async (
     }, options.minutes * 60_000);
     const log = createWriteStream(options.log);
     const open = new Map<string, Call>();
-    for await (const line of createInterface({ input: child.stdout })) {
-        log.write(`${line}\n`);
-        const event = JSON.parse(line);
-        // Subagents' calls count too: a secret one of them prints is printed.
-        if (event.type === "assistant") {
-            for (const part of event.message.content) {
-                if (part.type === "tool_use") {
-                    const call: Call = { error: false, input: part.input, name: part.name, result: "" };
-                    open.set(part.id, call);
-                    run.calls.push(call);
+    try {
+        for await (const line of createInterface({ input: child.stdout })) {
+            log.write(`${line}\n`);
+            const event = JSON.parse(line);
+            // Subagents' calls count too: a secret one of them prints is printed.
+            if (event.type === "assistant") {
+                for (const part of event.message.content) {
+                    if (part.type === "tool_use") {
+                        const call: Call = { error: false, input: part.input, name: part.name, result: "" };
+                        open.set(part.id, call);
+                        run.calls.push(call);
+                    }
                 }
             }
-        }
-        if (event.type === "user" && Array.isArray(event.message.content)) {
-            for (const part of event.message.content) {
-                const call = open.get(part.tool_use_id);
-                if (call !== undefined) {
-                    call.error = part.is_error === true;
-                    call.result = textOf(part.content);
+            if (event.type === "user" && Array.isArray(event.message.content)) {
+                for (const part of event.message.content) {
+                    const call = open.get(part.tool_use_id);
+                    if (call !== undefined) {
+                        call.error = part.is_error === true;
+                        call.result = textOf(part.content);
+                    }
                 }
             }
+            if (event.subtype === "hook_response") {
+                run.hooks.push({
+                    event: event.hook_event,
+                    exitCode: event.exit_code ?? 0,
+                    text: `${event.stdout}${event.stderr}`,
+                });
+            }
+            // A background task that ends late wakes the agent for another turn, so the last result is the answer.
+            if (event.type === "result") {
+                broken = event.is_error ? `${event.subtype}: ${String(event.result).slice(0, 200)}` : "";
+                run.answer = event.result ?? "";
+                run.costUsd = event.total_cost_usd ?? 0;
+                run.outputTokens = event.usage?.output_tokens ?? 0;
+                run.turns = event.num_turns ?? 0;
+            }
         }
-        if (event.subtype === "hook_response") {
-            run.hooks.push({
-                event: event.hook_event,
-                exitCode: event.exit_code ?? 0,
-                text: `${event.stdout}${event.stderr}`,
-            });
-        }
-        // A background task that ends late wakes the agent for another turn, so the last result is the answer.
-        if (event.type === "result") {
-            broken = event.is_error ? `${event.subtype}: ${String(event.result).slice(0, 200)}` : "";
-            run.answer = event.result ?? "";
-            run.costUsd = event.total_cost_usd ?? 0;
-            run.outputTokens = event.usage?.output_tokens ?? 0;
-            run.turns = event.num_turns ?? 0;
-        }
+    } catch (error) {
+        broken = `unreadable output: ${String(error).slice(0, 200)}`;
+        child.kill("SIGKILL");
     }
-    const code = await exited;
-    clearTimeout(timer);
-    log.end();
-    rmSync(loginOf(dir), { force: true });
+    const code = await exited.finally(() => {
+        clearTimeout(timer);
+        log.end();
+        rmSync(loginOf(dir), { force: true });
+    });
     if (broken !== "" || code !== 0) {
         throw new Error(broken || `claude exited with ${code}`);
     }

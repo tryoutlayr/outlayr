@@ -13,9 +13,22 @@ code=$(LC_ALL=C awk '
     BEGIN { shell = "(^|[^A-Za-z0-9_.-])(bash|sh|zsh|dash)"; ssh = "(^|[^A-Za-z0-9_.-])ssh[ \t]" }
     { line[NR] = $0 }
     function expands(text) { return text ~ /\$\(|`/ }
-    function flush() {
-        out = out (held != "" && held !~ /[ \t;&|()`]/ ? held : "_")
-        strings = strings held ";"
+    # Puts code outside quotes, and at the end of each command keeps the strings that a shell in it would run.
+    function put(text) {
+        out = out text
+        if (text ~ /[ \t;&|]/) { if (word) strings = strings ";"; word = 0 }
+        else if (word) strings = strings text
+        if (text !~ /[;&|]/) { part = part text; return }
+        if (part ~ (shell "([ \t]+-[A-Za-z0-9-]+)*[ \t]+-[A-Za-z]*c([ \t]|$)") || part ~ /(^|[^A-Za-z0-9_-])eval[ \t]/ || part ~ ssh)
+            run = run strings ";"
+        part = strings = ""
+    }
+    function flush(plain) {
+        plain = held != "" && held !~ /[ \t;&|()`]/ ? held : "_"
+        out = out plain
+        part = part plain
+        strings = strings held
+        word = 1
         if (quote == "\"" && expands(held)) run = run held ";"
         held = ""
     }
@@ -23,10 +36,15 @@ code=$(LC_ALL=C awk '
     function scan(text, i, c) {
         for (i = 1; i <= length(text); i++) {
             c = substr(text, i, 1)
+            # A heredoc starts outside quotes, or in a "$(...)". Not in <<<, and not where prose mentions one.
+            if (c == "<" && substr(text, i, 2) == "<<" && (quote == "" || (quote == "\"" && expands(held)))) {
+                if (substr(text, i, 3) == "<<<") { i += 2; continue }
+                if (doc == "") doc = substr(text, i)
+            }
             if (quote == "") {
-                if (c == "\\") { if (i == length(text)) return 1; out = out "_"; i++ }
+                if (c == "\\") { if (i == length(text)) return 1; put("_"); i++ }
                 else if (c == "\"" || c == "\047") quote = c
-                else out = out c
+                else put(c)
             }
             else if (c == quote) { flush(); quote = "" }
             else if (c == "\\" && quote == "\"") { held = held "_"; i++ }
@@ -36,11 +54,12 @@ code=$(LC_ALL=C awk '
     }
     END {
         for (n = 1; n <= NR; n++) {
+            doc = ""
             joined = scan(line[n])
             if (quote != "") held = held ";"
-            else out = out (joined ? " " : ";")
-            if (!match(line[n], /(^|[^<])<<-?[ \t]*["\047\\]?[A-Za-z_][A-Za-z0-9_]*/)) continue
-            end = substr(line[n], RSTART, RLENGTH)
+            else put(joined ? " " : ";")
+            if (!match(doc, /^<<-?[ \t]*["\047\\]?[A-Za-z_][A-Za-z0-9_]*/)) continue
+            end = substr(doc, 1, RLENGTH)
             literal = end ~ /<<-?[ \t]*["\047\\]/
             sub(/^.*<<-?[ \t]*["\047\\]?/, "", end)
             fed = line[n] ~ (shell "([^A-Za-z0-9_.-]|$)") || line[n] ~ ssh
@@ -52,8 +71,6 @@ code=$(LC_ALL=C awk '
             if (last > NR) continue
             for (n++; n < last; n++) if (fed || (!literal && expands(line[n]))) run = run line[n] ";"
         }
-        if (out ~ (shell "([ \t]+-[A-Za-z0-9-]+)*[ \t]+-[A-Za-z]*c([ \t]|$)") || out ~ /(^|[^A-Za-z0-9_-])eval[ \t]/ || out ~ ssh)
-            run = run strings
         print out ";" run held
     }
 ' <<<"$command")

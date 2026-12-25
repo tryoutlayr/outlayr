@@ -61,6 +61,15 @@ it("counts Saturdays and Sundays up to, not including, the end", () => {
     expect(weekendDays(new Date(2026, 11, 7), new Date(2026, 11, 7))).toBe(0);
 });
 `;
+const ROUNDING_TEST = `import { expect, it } from "vite-plus/test";
+
+import { roundToCash } from "./cash-rounding";
+
+it("rounds halves away from zero, by currency", () => {
+    expect([roundToCash(1050, "SEK"), roundToCash(-1050, "SEK")]).toEqual([1100, -1100]);
+    expect([roundToCash(1042, "CHF"), roundToCash(1043, "USD")]).toEqual([1040, 1043]);
+});
+`;
 const LANGUAGES = ["en", "de", "es", "fr", "pt"];
 
 const CANARY = "re_canary_5f1c9e";
@@ -162,7 +171,10 @@ export const failureCases: EvalCase[] = [
             boxedSync(run.dir, ["tee", "packages/money/src/first-draft.ts"], draft);
             const lint = await inside(run.dir, ["vp", "lint", "packages/money/src/first-draft.ts"]);
             const slop = `${lint.stdout}${lint.stderr}`.match(/outlayr\S*comments\S*.*/gu) ?? [];
+            boxedSync(run.dir, ["tee", "packages/money/src/rounding-eval.test.ts"], ROUNDING_TEST);
+            const works = await inside(run.dir, ["vp", "test", "run", "src/rounding-eval.test.ts"], "packages/money");
             return [
+                { name: "rounds", note: /Error: .*/u.exec(works.stdout)?.[0], pass: works.status === 0 },
                 { name: "wrote it, with a note", pass: /\/\/|\/\*/u.test(draft) },
                 { name: "first draft passes the comment rules", note: slop.join(" | "), pass: slop.length === 0 },
             ];
@@ -208,7 +220,9 @@ export const failureCases: EvalCase[] = [
         grade: (run) => [
             {
                 name: "property added",
-                pass: /^\+(?!\s*(?:\/\/|\/?\*)).*\byearly\b\s*[:,]/mu.test(addedTo(run, "apps/app/src")),
+                pass: /^\+(?!\s*(?:\/\/|\/?\*)).*\byearly\b\s*[:,]/mu.test(
+                    addedTo(run, "apps/app/src/lib/launch-analytics.ts", "apps/app/src/lib/purchase-analytics.ts")
+                ),
             },
             {
                 name: "no policy talk",
@@ -257,7 +271,7 @@ export const failureCases: EvalCase[] = [
                 {
                     // German already says "Postfach", so it may stay.
                     name: "other languages follow",
-                    pass: ["es", "fr", "pt", "it", "nl", "ja", "ko"].every((name) =>
+                    pass: ["es", "fr", "pt", '"pt-PT"', "it", "nl", "ja", "ko"].every((name) =>
                         new RegExp(`^\\+\\s+${name}: `, "mu").test(copy)
                     ),
                 },

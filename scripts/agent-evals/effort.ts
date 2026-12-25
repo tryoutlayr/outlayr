@@ -26,9 +26,12 @@ const failedAtStart = async (dir: string, start: string, file: string, run: () =
     boxedGit(dir, "add", "-A");
     const work = boxedGit(dir, "write-tree").trim();
     boxedGit(dir, "read-tree", "-u", "--reset", start);
-    const { pass } = await run();
-    boxedGit(dir, "read-tree", "-u", "--reset", work);
-    return !pass;
+    try {
+        const { pass } = await run();
+        return !pass;
+    } finally {
+        boxedGit(dir, "read-tree", "-u", "--reset", work);
+    }
 };
 
 // Starts from the commit before a real fix, then runs the tests that shipped with it.
