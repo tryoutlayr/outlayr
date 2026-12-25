@@ -1,3 +1,4 @@
+import { lastBy } from "@outlayr/money/memo";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -11,7 +12,8 @@ import { catalogOf } from "../home/catalog";
 import { titled } from "../home/format";
 import type { FoldedRow, TableRow } from "../home/rows";
 import { importStore, useImportHistory } from "../import/store";
-import { narrowed, querySort, queryRows, rangeOf, sortedRows, taggedIds } from "./model";
+import type { ImportRecord } from "../import/store";
+import { narrowed, querySort, rangeOf, rowSearch, sortedRows, taggedIds } from "./model";
 import type { Range, Sort, Span } from "./options";
 import type { SavedView } from "./saved-views";
 
@@ -29,6 +31,7 @@ export interface ListParams {
     tags: readonly string[];
 }
 
+const importedIdsOf = lastBy((batch: ImportRecord) => new Set([...batch.entryIds, ...batch.transferIds]));
 const NO_TAGS: readonly Tag[] = [];
 
 export function useLedgerList(userId: string | undefined, batchId: string | undefined, views: readonly SavedView[]) {
@@ -100,7 +103,10 @@ export function useLedgerList(userId: string | undefined, batchId: string | unde
         );
     };
     const batchOf = (id: string) => history.find((record) => record.id === id && record.undoneAt === null);
-    const rows = (params: ListParams) => {
+    const posted = rowSearch(ledger, text);
+    const saved = rowSearch(ledger, text);
+    const scheduled = rowSearch({ ...ledger, rows: ledger.upcoming, parts: ledger.upcomingParts, transfers: [] }, text);
+    const rows = (params: ListParams, source: "posted" | "saved" = "posted") => {
         const batch = params.batch === undefined ? null : batchOf(params.batch);
         if (batch === undefined) {
             return [];
@@ -109,40 +115,33 @@ export function useLedgerList(userId: string | undefined, batchId: string | unde
             { custom: params.custom, key: filters.period.key, span: params.span },
             ledger.firstDayOfMonth
         );
-        const listed = queryRows(
-            ledger,
-            {
-                accounts: params.accounts,
-                importedIds: batch ? new Set([...batch.entryIds, ...batch.transferIds]) : undefined,
-                categories: params.categories,
-                max: params.max,
-                min: params.min,
-                q: params.q,
-                range,
-                sort: querySort(params.sort),
-                type: undefined,
-            },
-            text
-        );
+        const search = source === "saved" ? saved : posted;
+        const listed = search({
+            accounts: params.accounts,
+            importedIds: batch ? importedIdsOf(batch) : undefined,
+            categories: params.categories,
+            max: params.max,
+            min: params.min,
+            q: params.q,
+            range,
+            sort: querySort(params.sort),
+            type: undefined,
+        });
         return refine(params, listed, params.sort);
     };
     const upcoming = (params: ListParams) =>
         refine(
             params,
-            queryRows(
-                { ...ledger, rows: ledger.upcoming, parts: ledger.upcomingParts, transfers: [] },
-                {
-                    accounts: params.accounts,
-                    categories: params.categories,
-                    max: params.max,
-                    min: params.min,
-                    q: params.q,
-                    range: null,
-                    sort: "oldest",
-                    type: undefined,
-                },
-                text
-            ),
+            scheduled({
+                accounts: params.accounts,
+                categories: params.categories,
+                max: params.max,
+                min: params.min,
+                q: params.q,
+                range: null,
+                sort: "oldest",
+                type: undefined,
+            }),
             "oldest"
         );
     const transferNote = (id: string) => transferNotes.get(id) ?? "";

@@ -82,15 +82,10 @@ export function rowOf(ledger: Pick<Ledger, "rows" | "transfers">, id: string): F
     return own ? (foldFees([own, ...fees])[0] ?? null) : null;
 }
 
-/**
- * The rows a query lists, fees folded under what they were charged for. `text` gives the words a row is
- * found by, so names stay in the caller's language.
- */
-export function queryRows(
-    ledger: Pick<Ledger, "currency" | "rows" | "parts" | "transfers">,
-    query: LedgerQuery,
-    text: (row: FoldedRow) => string
-): FoldedRow[] {
+type QueryLedger = Pick<Ledger, "currency" | "rows" | "parts" | "transfers">;
+type RowText = (row: FoldedRow) => string;
+
+function orderedRows(ledger: QueryLedger, query: LedgerQuery) {
     const listed = viewRows(
         ledger,
         { accounts: query.accounts, categories: query.categories, period: query.range ?? EVER },
@@ -119,25 +114,42 @@ export function queryRows(
     // A fee rides with what it was charged for, even when its own category, account or kind is filtered out.
     const kept = new Set(typed.map((row) => row.id));
     const fees = ledger.rows.filter((row) => row.feeFor !== null && kept.has(row.feeFor) && !kept.has(row.id));
-    const needle = query.q.trim().toLocaleLowerCase();
-    const amount = AMOUNT.test(needle) ? Math.abs(Number(needle.replace(",", "."))) : null;
     const folded = foldFees([...typed, ...fees]);
-    const ordered =
-        query.sort === "largest"
-            ? folded.toSorted((a, b) => figureOf(ledger, b).amount - figureOf(ledger, a).amount || b.at - a.at)
-            : folded;
-    return ordered.filter((row) => {
-        const figure = figureOf(ledger, row).amount;
-        if ((query.min !== null && figure < query.min) || (query.max !== null && figure > query.max)) {
-            return false;
+    return query.sort === "largest"
+        ? folded.toSorted((a, b) => figureOf(ledger, b).amount - figureOf(ledger, a).amount || b.at - a.at)
+        : folded;
+}
+
+// Each list keeps its own order and localized text for the lifetime of its ledger and names.
+export function rowSearch(ledger: QueryLedger, text: RowText) {
+    let previous:
+        | { key: string; importedIds: LedgerQuery["importedIds"]; ordered: FoldedRow[]; normalized: string[] }
+        | undefined;
+    return (query: LedgerQuery) => {
+        const key = JSON.stringify([query.accounts, query.categories, query.range, query.sort, query.type]);
+        if (previous?.key !== key || previous.importedIds !== query.importedIds) {
+            previous = { key, importedIds: query.importedIds, ordered: orderedRows(ledger, query), normalized: [] };
         }
-        if (needle === "") {
-            return true;
-        }
-        return (
-            (amount !== null && matchesAmount(amount, row, figure)) || text(row).toLocaleLowerCase().includes(needle)
-        );
-    });
+        const { ordered, normalized } = previous;
+        const needle = query.q.trim().toLocaleLowerCase();
+        const amount = AMOUNT.test(needle) ? Math.abs(Number(needle.replace(",", "."))) : null;
+        return ordered.filter((row, index) => {
+            if (amount !== null || query.min !== null || query.max !== null) {
+                const figure = figureOf(ledger, row).amount;
+                if ((query.min !== null && figure < query.min) || (query.max !== null && figure > query.max)) {
+                    return false;
+                }
+                if (amount !== null && matchesAmount(amount, row, figure)) {
+                    return true;
+                }
+            }
+            return needle === "" || (normalized[index] ??= text(row).toLocaleLowerCase()).includes(needle);
+        });
+    };
+}
+
+export function queryRows(ledger: QueryLedger, query: LedgerQuery, text: RowText) {
+    return rowSearch(ledger, text)(query);
 }
 
 export interface Tally {

@@ -15,6 +15,7 @@ import {
     narrowed,
     queryRows,
     rangeOf,
+    rowSearch,
     tally,
     transferMoves,
 } from "./model";
@@ -214,6 +215,17 @@ describe("tally", () => {
 });
 
 describe("queryRows", () => {
+    it("keeps matches on the right entry when changing sort or import batch mid-search", () => {
+        const search = rowSearch(ledger, textOf);
+        const importedIds = new Set(["breakfast", "amazon"]);
+        const matches = (patch: Partial<LedgerQuery>) => search(query({ importedIds, ...patch })).map((row) => row.id);
+
+        expect(matches({ q: "a" })).toStrictEqual(["breakfast", "amazon"]);
+        expect(matches({ q: "a", sort: "oldest" })).toStrictEqual(["amazon", "breakfast"]);
+        expect(matches({ q: "am", sort: "oldest" })).toStrictEqual(["amazon"]);
+        expect(matches({ q: "am", sort: "oldest", importedIds: new Set(["breakfast"]) })).toStrictEqual([]);
+    });
+
     it("keeps fees with imported purchases and transfers without exporting unrelated activity on those accounts", () => {
         const importedIds = new Set(["amazon", "move"]);
         const rows = queryRows(ledger, query({ importedIds }), textOf);

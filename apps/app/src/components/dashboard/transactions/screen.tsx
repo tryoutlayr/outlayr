@@ -336,7 +336,7 @@ const viewCountsOf = (views: readonly SavedView[], list: LedgerListModel, author
             const scoped = pageQueryOf(patched({}, appliedPatch(each)));
             const accounts = each.params.accounts?.split(",") ?? [];
             const categories = each.params.category?.split(",") ?? [];
-            const rows = list.rows(listParamsOf(scoped, accounts, categories));
+            const rows = list.rows(listParamsOf(scoped, accounts, categories), "saved");
             const matched = byAuthor(rows, scoped, authors).filter((row) => inTab(scoped.tab, row, list.review));
             return [each.id, matched.length];
         })
