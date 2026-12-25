@@ -39,17 +39,6 @@ const dashboardInvite = {
             ja: "獲得した月数",
             ko: "받은 개월 수",
         }),
-        lifetime: t({
-            en: "Lifetime",
-            de: "Insgesamt",
-            es: "En total",
-            fr: "Au total",
-            pt: "No total",
-            it: "In totale",
-            nl: "Totaal",
-            ja: "累計",
-            ko: "누적",
-        }),
         yearlyLimit: t({
             en: "Yearly limit",
             de: "Jahreslimit",
@@ -570,17 +559,6 @@ const dashboardInvite = {
             nl: "Je code werkt nog.",
             ja: "コードは引き続き使えます。",
             ko: "코드는 계속 유효해요.",
-        }),
-        retry: t({
-            en: "Retry",
-            de: "Erneut versuchen",
-            es: "Reintentar",
-            fr: "Réessayer",
-            pt: "Tentar de novo",
-            it: "Riprova",
-            nl: "Opnieuw",
-            ja: "再試行",
-            ko: "재시도",
         }),
         claim: {
             title: insert(

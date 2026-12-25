@@ -3,28 +3,6 @@ import type { Dictionary } from "intlayer";
 
 const exchange = {
     content: {
-        convertFrom: t({
-            en: "Convert from",
-            de: "Umrechnen von",
-            es: "Convertir de",
-            fr: "Convertir depuis",
-            pt: "Converter de",
-            it: "Converti da",
-            nl: "Omrekenen van",
-            ja: "換算元",
-            ko: "환산할 통화",
-        }),
-        convertTo: t({
-            en: "Convert to",
-            de: "Umrechnen in",
-            es: "Convertir a",
-            fr: "Convertir vers",
-            pt: "Converter para",
-            it: "Converti in",
-            nl: "Omrekenen naar",
-            ja: "換算先",
-            ko: "환산 결과 통화",
-        }),
         currency: t({
             en: "Currency",
             de: "Währung",
@@ -36,30 +14,6 @@ const exchange = {
             ja: "通貨",
             ko: "통화",
         }),
-        close: t({
-            en: "Close",
-            de: "Schließen",
-            es: "Cerrar",
-            fr: "Fermer",
-            pt: "Fechar",
-            it: "Chiudi",
-            nl: "Sluiten",
-            ja: "閉じる",
-            ko: "닫기",
-        }),
-        changeCurrency: insert(
-            t({
-                en: "{{name}}, change currency",
-                de: "{{name}}, Währung ändern",
-                es: "{{name}}, cambiar moneda",
-                fr: "{{name}}, changer de devise",
-                pt: "{{name}}, trocar moeda",
-                it: "{{name}}, cambia valuta",
-                nl: "{{name}}, valuta wijzigen",
-                ja: "{{name}}、通貨を変更",
-                ko: "{{name}}, 통화 변경",
-            })
-        ),
         amountIn: insert(
             t({
                 en: "Amount in {{name}}",
@@ -102,19 +56,6 @@ const exchange = {
                 ko: "{{to}}당 {{from}}",
             })
         ),
-        unitIn: insert(
-            t({
-                en: "in {{name}}",
-                de: "in {{name}}",
-                es: "en {{name}}",
-                fr: "en {{name}}",
-                pt: "em {{name}}",
-                it: "in {{name}}",
-                nl: "in {{name}}",
-                ja: "{{name}}",
-                ko: "{{name}}",
-            })
-        ),
         myRate: t({
             en: "My rate",
             de: "Mein Kurs",
@@ -142,18 +83,6 @@ const exchange = {
                 ko: "공식 {{amount}}",
             })
         ),
-        rate: t({
-            en: "Rate",
-            de: "Kurs",
-            es: "Tasa",
-            "es-ES": "Tipo de cambio",
-            fr: "Taux",
-            pt: "Cotação",
-            it: "Tasso",
-            nl: "Koers",
-            ja: "レート",
-            ko: "환율",
-        }),
         useOfficialRate: t({
             en: "Use official rate",
             de: "Offiziellen Kurs verwenden",

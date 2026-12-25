@@ -209,17 +209,6 @@ const dashboardAccounts = {
             }),
         },
         books: {
-            addAccountLine: t({
-                en: "Add a bank account, a card or cash.",
-                de: "Füge ein Bankkonto, eine Karte oder Bargeld hinzu.",
-                es: "Añade una cuenta bancaria, una tarjeta o efectivo.",
-                fr: "Ajoutez un compte bancaire, une carte ou des espèces.",
-                pt: "Adicione uma conta bancária, um cartão ou dinheiro.",
-                it: "Aggiungi un conto bancario, una carta o contanti.",
-                nl: "Voeg een bankrekening, een kaart of contant geld toe.",
-                ja: "銀行口座、カード、現金を追加しましょう。",
-                ko: "은행 계좌, 카드 또는 현금을 추가하세요.",
-            }),
             allUpToDate: t({
                 en: "All up to date",
                 de: "Alles aktuell",
@@ -2828,28 +2817,6 @@ const dashboardAccounts = {
             }),
         },
         list: {
-            nothingScheduled: t({
-                en: "Nothing scheduled.",
-                de: "Nichts geplant.",
-                es: "Nada programado.",
-                fr: "Rien de prévu.",
-                pt: "Nada agendado.",
-                it: "Niente in programma.",
-                nl: "Niets gepland.",
-                ja: "予定はありません。",
-                ko: "예정된 항목이 없어요.",
-            }),
-            accounts: t({
-                en: "Accounts",
-                de: "Konten",
-                es: "Cuentas",
-                fr: "Comptes",
-                pt: "Contas",
-                it: "Conti",
-                nl: "Rekeningen",
-                ja: "口座",
-                ko: "계좌",
-            }),
             installments: t({
                 en: "Installments",
                 de: "Raten",
@@ -2896,19 +2863,6 @@ const dashboardAccounts = {
                     nl: "{{amount}} over",
                     ja: "残り{{amount}}",
                     ko: "{{amount}} 남음",
-                })
-            ),
-            planNth: insert(
-                t({
-                    en: "{{name}} {{sequence}} of {{count}}",
-                    de: "{{name}} {{sequence}} von {{count}}",
-                    es: "{{name}} {{sequence}} de {{count}}",
-                    fr: "{{name}} {{sequence}} sur {{count}}",
-                    pt: "{{name}} {{sequence}} de {{count}}",
-                    it: "{{name}} {{sequence}} di {{count}}",
-                    nl: "{{name}} {{sequence}} van {{count}}",
-                    ja: "{{name}} {{sequence}}/{{count}}",
-                    ko: "{{name}} {{sequence}}/{{count}}",
                 })
             ),
             planPaid: insert(
@@ -2970,17 +2924,6 @@ const dashboardAccounts = {
                     ko: "{{name}}(으)로",
                 })
             ),
-            upcoming: t({
-                en: "Upcoming",
-                de: "Anstehend",
-                es: "Próximos",
-                fr: "À venir",
-                pt: "Próximos",
-                it: "In arrivo",
-                nl: "Gepland",
-                ja: "今後の予定",
-                ko: "예정",
-            }),
             accountCount: plural({
                 one: insert(
                     t({
@@ -3130,21 +3073,6 @@ const dashboardAccounts = {
                 ja: "口座を選んでください。",
                 ko: "계좌를 선택하세요.",
             }),
-            appsIn: insert(
-                t({
-                    en: "Installments in {{region}}",
-                    de: "Ratenzahlung in {{region}}",
-                    es: "Cuotas en {{region}}",
-                    "es-ES": "Plazos en {{region}}",
-                    fr: "Paiement fractionné en {{region}}",
-                    pt: "Parcelas em {{region}}",
-                    "pt-PT": "Prestações em {{region}}",
-                    it: "Pagamenti a rate in {{region}}",
-                    nl: "Termijnen in {{region}}",
-                    ja: "{{region}}の分割払い",
-                    ko: "{{region}}의 할부",
-                })
-            ),
             add: t({
                 en: "Add",
                 de: "Hinzufügen",
@@ -3302,17 +3230,6 @@ const dashboardAccounts = {
                 ja: "購入したもの",
                 ko: "구매한 것",
             }),
-            importScreenshot: t({
-                en: "Import from a screenshot",
-                de: "Aus einem Screenshot importieren",
-                es: "Importar de una captura",
-                fr: "Importer une capture",
-                pt: "Importar de uma captura",
-                it: "Importa da uno screenshot",
-                nl: "Importeren uit een screenshot",
-                ja: "スクリーンショットからインポート",
-                ko: "스크린샷에서 가져오기",
-            }),
             nameRequired: t({
                 en: "Name the purchase.",
                 de: "Benenne den Kauf.",
@@ -3361,17 +3278,6 @@ const dashboardAccounts = {
                 ja: "今払う額",
                 ko: "지금 결제",
             }),
-            pick: t({
-                en: "Pick one",
-                de: "Wähle eine",
-                es: "Elige una",
-                fr: "Choisir",
-                pt: "Escolher",
-                it: "Scegline uno",
-                nl: "Kies er een",
-                ja: "選択",
-                ko: "선택",
-            }),
             range: insert(
                 t({
                     en: "{{from}} to {{to}}",
@@ -3409,21 +3315,6 @@ const dashboardAccounts = {
                 ja: "この購入を保存できませんでした。もう一度お試しください。",
                 ko: "이 구매를 저장하지 못했어요. 다시 시도해 주세요.",
             }),
-            thenMixed: insert(
-                t({
-                    en: "Then {{count}} installments",
-                    de: "Danach {{count}} Raten",
-                    es: "Luego {{count}} cuotas",
-                    "es-ES": "Luego {{count}} plazos",
-                    fr: "Puis {{count}} échéances",
-                    pt: "Depois {{count}} parcelas",
-                    "pt-PT": "Depois {{count}} prestações",
-                    it: "Poi {{count}} rate",
-                    nl: "Daarna {{count}} termijnen",
-                    ja: "その後{{count}}回の分割",
-                    ko: "이후 {{count}}회 할부",
-                })
-            ),
             due: t({
                 en: "Due",
                 de: "Fällig",

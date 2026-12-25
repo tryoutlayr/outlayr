@@ -784,17 +784,6 @@ const dashboardOnboarding = {
                 ja: "最初の記録はここに入ります。",
                 ko: "첫 기록이 여기에 들어와요.",
             }),
-            date: t({
-                en: "Date",
-                de: "Datum",
-                es: "Fecha",
-                fr: "Date",
-                pt: "Data",
-                it: "Data",
-                nl: "Datum",
-                ja: "日付",
-                ko: "날짜",
-            }),
             failed: t({
                 en: "Outlayr could not save your entry. Try again.",
                 de: "Outlayr konnte deinen Eintrag nicht speichern. Versuch es noch mal.",

@@ -3,19 +3,6 @@ import type { Dictionary } from "intlayer";
 
 const actions = {
     content: {
-        showResults: insert(
-            t({
-                en: "Show results ({{count}})",
-                de: "Ergebnisse anzeigen ({{count}})",
-                es: "Ver resultados ({{count}})",
-                fr: "Voir les résultats ({{count}})",
-                pt: "Ver resultados ({{count}})",
-                it: "Mostra risultati ({{count}})",
-                nl: "Resultaten tonen ({{count}})",
-                ja: "結果を表示（{{count}}件）",
-                ko: "결과 보기 ({{count}})",
-            })
-        ),
         dataRows: t({
             en: "CSV data rows",
             de: "CSV-Datenzeilen",
@@ -38,32 +25,6 @@ const actions = {
                 nl: "Alle {{count}} resultaten selecteren",
                 ja: "該当する{{count}}件をすべて選択",
                 ko: "검색 결과 {{count}}개 모두 선택",
-            })
-        ),
-        onPage: insert(
-            t({
-                en: "{{count}} on this page",
-                de: "{{count}} auf dieser Seite",
-                es: "{{count}} en esta página",
-                fr: "{{count}} sur cette page",
-                pt: "{{count}} nesta página",
-                it: "{{count}} in questa pagina",
-                nl: "{{count}} op deze pagina",
-                ja: "このページに{{count}}件",
-                ko: "현재 페이지 {{count}}개",
-            })
-        ),
-        changePreview: insert(
-            t({
-                en: "{{count}} will change, {{skipped}} unchanged",
-                de: "{{count}} werden geändert, {{skipped}} bleiben unverändert",
-                es: "Se cambiarán {{count}} y {{skipped}} quedarán sin cambios",
-                fr: "{{count}} seront modifiées, {{skipped}} resteront inchangées",
-                pt: "{{count}} serão alteradas, {{skipped}} sem alterações",
-                it: "{{count}} da modificare, {{skipped}} invariate",
-                nl: "{{count}} wijzigen, {{skipped}} ongewijzigd",
-                ja: "{{count}}件を変更、{{skipped}}件は変更なし",
-                ko: "{{count}}개 변경, {{skipped}}개 변경 없음",
             })
         ),
         allReview: t({
@@ -164,17 +125,6 @@ const actions = {
             nl: "Deze pagina selecteren",
             ja: "このページを選択",
             ko: "현재 페이지 선택",
-        }),
-        moreFields: t({
-            en: "More details",
-            de: "Weitere Details",
-            es: "Más detalles",
-            fr: "Plus de détails",
-            pt: "Mais detalhes",
-            it: "Altri dettagli",
-            nl: "Meer details",
-            ja: "その他の詳細",
-            ko: "추가 정보",
         }),
         selectChanged: t({
             en: "Selection cleared",
