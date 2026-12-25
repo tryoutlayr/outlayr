@@ -11,39 +11,27 @@ export interface ReviewEnrichment {
     logoUri: string | null;
 }
 
-function onDiskLogos(identities: readonly ReturnType<typeof reviewEntryIdentity>[]): Map<string, string | null> {
-    const map = new Map<string, string | null>();
-    for (const identity of identities) {
-        if (identity.domain == null) {
-            continue;
-        }
-        const key = logoCacheKey(identity.domain, identity.domain);
-        if (!map.has(key)) {
-            map.set(key, cachedLogoUri(key));
-        }
-    }
-    return map;
-}
+type ReviewLookup = Pick<ReadonlyMap<number, ReviewEnrichment>, "get">;
 
-export function useReviewEnrichment(entries: readonly ImportEntry[]): ReadonlyMap<number, ReviewEnrichment> {
+export function useReviewEnrichment(entries: readonly ImportEntry[]): ReviewLookup {
     const identities = entries.map((entry) => reviewEntryIdentity(entry.note));
-
-    // Once per distinct merchant: `cachedLogoUri` makes several blocking file-system calls, and per row that is
-    // O(rows x domains) syscalls on the JS thread.
-    const onDisk = onDiskLogos(identities);
-
-    const result = useAtomValue(
-        fetchedLogosAtom(
-            logoDomainsKey(identities.flatMap((identity) => (identity.domain == null ? [] : [identity.domain])))
-        )
-    );
+    const domains = identities.flatMap((identity) => (identity.domain == null ? [] : [identity.domain]));
+    const result = useAtomValue(fetchedLogosAtom(logoDomainsKey(domains)));
     const fetched = AsyncResult.isSuccess(result) ? result.value : NO_FETCHED_LOGOS;
 
-    const map = new Map<number, ReviewEnrichment>();
-    for (const [index, identity] of identities.entries()) {
-        const key = identity.domain == null ? null : logoCacheKey(identity.domain, identity.domain);
-        const logoUri = key == null ? null : (onDisk.get(key) ?? fetched.get(key) ?? null);
-        map.set(index, { displayName: identity.displayName, logoUri });
-    }
-    return map;
+    return {
+        get(index) {
+            const identity = identities[index];
+            if (identity == null) {
+                return undefined;
+            }
+            const { displayName, domain } = identity;
+            if (domain == null) {
+                return { displayName, logoUri: null };
+            }
+            // Files can be evicted or refreshed while the same import is on screen.
+            const key = logoCacheKey(domain, domain);
+            return { displayName, logoUri: cachedLogoUri(key) ?? fetched.get(key) ?? null };
+        },
+    };
 }
