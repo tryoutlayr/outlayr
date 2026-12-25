@@ -31,6 +31,7 @@ vi.mock("expo-store-review", () => ({
 
 const mockStoreReview = vi.mocked(StoreReview);
 const ASKED_AT_KEY = "outlayr.review-asked-at";
+const FIRST_SAVE_KEY = "outlayr.review-first-save-at";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -60,20 +61,57 @@ describe("askForReview", () => {
     beforeEach(async () => {
         db = migratedDatabase();
         await AsyncStorage.clear();
+        await AsyncStorage.setItem(FIRST_SAVE_KEY, String(Date.now() - DAY_MS));
         AppState.currentState = "active";
         mockStoreReview.isAvailableAsync.mockResolvedValue(true);
         mockStoreReview.requestReview.mockClear();
         capture.mockClear();
     });
 
-    it("asks after three live entries on one day, and records the ask", async () => {
+    it("asks after three live entries once the person is back, and records the ask", async () => {
         await writeEntries(db, [3]);
 
         await askForReview(db);
         await askForReview(db);
 
         expect(mockStoreReview.requestReview).toHaveBeenCalledOnce();
-        expect(capture).toHaveBeenCalledExactlyOnceWith("review_prompt_requested");
+        expect(capture).toHaveBeenCalledExactlyOnceWith("review_prompt_requested", { ask: 1, entries: "1-9" });
+    });
+
+    it("waits for a return visit after the first save, even when the entries span several days", async () => {
+        await AsyncStorage.removeItem(FIRST_SAVE_KEY);
+        await writeEntries(db, [3, 3, 3]);
+
+        await askForReview(db);
+        const firstSave = Number(await AsyncStorage.getItem(FIRST_SAVE_KEY));
+        expect(firstSave).toBeGreaterThan(0);
+
+        await AsyncStorage.setItem(FIRST_SAVE_KEY, String(firstSave - 11 * HOUR_MS));
+        await askForReview(db);
+        expect(mockStoreReview.requestReview).not.toHaveBeenCalled();
+
+        await AsyncStorage.setItem(FIRST_SAVE_KEY, String(firstSave - 12 * HOUR_MS));
+        await askForReview(db);
+        expect(mockStoreReview.requestReview).toHaveBeenCalledOnce();
+    });
+
+    it("asks on the first visit after ten entries", async () => {
+        await AsyncStorage.removeItem(FIRST_SAVE_KEY);
+        await writeEntries(db, [10]);
+
+        await askForReview(db);
+
+        expect(mockStoreReview.requestReview).toHaveBeenCalledOnce();
+    });
+
+    it("treats someone asked before this rule as already back", async () => {
+        await AsyncStorage.removeItem(FIRST_SAVE_KEY);
+        await AsyncStorage.setItem(ASKED_AT_KEY, JSON.stringify([Date.now() - 31 * DAY_MS]));
+        await writeEntries(db, [3]);
+
+        await askForReview(db);
+
+        expect(mockStoreReview.requestReview).toHaveBeenCalledOnce();
     });
 
     it("re-asks after 30 days, then after 90, then no more inside the year", async () => {
