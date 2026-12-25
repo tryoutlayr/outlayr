@@ -135,12 +135,28 @@ jobs:
                   done
                   vp exec effect-language-service patch
 
+            # Pull requests recheck what changed since a main build. Main never restores, so it always checks everything.
+            - name: Restore the last typecheck
+              if: matrix.name != 'rest' && github.event_name == 'pull_request'
+              uses: actions/cache/restore@v6
+              with:
+                  path: apps/${{ matrix.name }}/node_modules/.cache/tsconfig.tsbuildinfo
+                  key: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**') }}-${{ github.sha }}
+                  restore-keys: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**') }}-
+
             # apps/app needs about 3.8 GB, so close to Node's 4 GB default that it ran out at random.
             - name: Typecheck
               env:
                   NODE_OPTIONS: --max-old-space-size=6144
                   FILTERS: ${{ matrix.filters }}
               run: vp run $FILTERS check-types
+
+            - name: Save the typecheck
+              if: matrix.name != 'rest' && github.event_name == 'push'
+              uses: actions/cache/save@v6
+              with:
+                  path: apps/${{ matrix.name }}/node_modules/.cache/tsconfig.tsbuildinfo
+                  key: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**') }}-${{ github.sha }}
 
             - name: Confect codegen is committed
               if: contains(matrix.filters, '@outlayr/backend')

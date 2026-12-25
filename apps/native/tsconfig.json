@@ -2,7 +2,7 @@
     "extends": "expo/tsconfig.base",
     "compilerOptions": {
         "incremental": true,
-        // A warm check re-checks only what changed. Under node_modules so a fresh install or CI starts cold.
+        // A warm check re-checks only what changed. Under node_modules so a fresh install starts cold; CI restores main's for pull requests.
         "tsBuildInfoFile": "./node_modules/.cache/tsconfig.tsbuildinfo",
         "strict": true,
         "noUncheckedIndexedAccess": true,
