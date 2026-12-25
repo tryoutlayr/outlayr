@@ -219,7 +219,7 @@ const dashboardBudgetDetail = {
                 fr: "Mois habituel",
                 pt: "Mês típico",
                 it: "Mese tipico",
-                nl: "Gebruikelijk maand",
+                nl: "Gebruikelijke maand",
                 ja: "通常の月",
                 ko: "평소 월",
             }),

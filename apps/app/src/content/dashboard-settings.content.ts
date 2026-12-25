@@ -2208,7 +2208,7 @@ const dashboardSettings = {
                 en: "Every account converts at the day's rate",
                 de: "Jedes Konto wird zum Kurs des jeweiligen Tages umgerechnet",
                 es: "Cada cuenta se convierte a la tasa del día",
-                "es-ES": "Cada cuenta se convierte a la Tipo de cambio del día",
+                "es-ES": "Cada cuenta se convierte al tipo de cambio del día",
                 fr: "Chaque compte est converti au taux du jour",
                 pt: "Cada conta é convertida pela taxa do dia",
                 it: "Ogni conto viene convertito al tasso del giorno",

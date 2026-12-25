@@ -95,7 +95,7 @@ function Band({ active, conflicts, data }: { active: number; conflicts: number; 
             <Figure
                 icon={TransactionHistoryIcon}
                 label={copy.kpi.matches}
-                note={copy.test.entries({ count: String(data.entries.length) })}
+                note={copy.test.entries({ count: data.entries.length })}
                 value={data.stats.matched}
             />
             <Figure

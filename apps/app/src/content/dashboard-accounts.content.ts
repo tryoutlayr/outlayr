@@ -1075,7 +1075,7 @@ const dashboardAccounts = {
                 it: "Credito usato",
                 nl: "Gebruikt krediet",
                 ja: "利用済み",
-                ko: "사용한도",
+                ko: "사용 금액",
             }),
             creditUsedOf: insert(
                 t({

@@ -522,21 +522,38 @@ const dashboardBudgetDialogs = {
                 ja: "支出を追加",
                 ko: "지출 추가",
             }),
-            allChange: insert(
-                t({
-                    en: "All {{count}} months change together",
-                    de: "Alle {{count}} Monate ändern sich gemeinsam",
-                    es: "Los {{count}} meses cambian juntos",
-                    "es-ES": "Los {{count}} meses cambian juntos",
-                    fr: "Les {{count}} mois changent ensemble",
-                    pt: "Todos os {{count}} meses mudam juntos",
-                    "pt-PT": "Todos os {{count}} meses mudam juntos",
-                    it: "Tutti i {{count}} mesi cambiano insieme",
-                    nl: "Alle {{count}} maanden veranderen samen",
-                    ja: "{{count}}か月すべてが一緒に変わります",
-                    ko: "{{count}}개월이 모두 함께 바뀌어요",
-                })
-            ),
+            allChange: plural({
+                one: insert(
+                    t({
+                        en: "Only {{count}} month changes",
+                        de: "Nur {{count}} Monat ändert sich",
+                        es: "Solo cambia {{count}} mes",
+                        "es-ES": "Solo cambia {{count}} mes",
+                        fr: "Seul {{count}} mois change",
+                        pt: "Só {{count}} mês muda",
+                        "pt-PT": "Só {{count}} mês muda",
+                        it: "Cambia solo {{count}} mese",
+                        nl: "Alleen {{count}} maand verandert",
+                        ja: "{{count}}か月だけ変わります",
+                        ko: "{{count}}개월만 바뀌어요",
+                    })
+                ),
+                other: insert(
+                    t({
+                        en: "All {{count}} months change together",
+                        de: "Alle {{count}} Monate ändern sich gemeinsam",
+                        es: "Los {{count}} meses cambian juntos",
+                        "es-ES": "Los {{count}} meses cambian juntos",
+                        fr: "Les {{count}} mois changent ensemble",
+                        pt: "Todos os {{count}} meses mudam juntos",
+                        "pt-PT": "Todos os {{count}} meses mudam juntos",
+                        it: "Tutti i {{count}} mesi cambiano insieme",
+                        nl: "Alle {{count}} maanden veranderen samen",
+                        ja: "{{count}}か月すべてが一緒に変わります",
+                        ko: "{{count}}개월이 모두 함께 바뀌어요",
+                    })
+                ),
+            }),
             appliesTo: t({
                 en: "Applies to",
                 de: "Gilt für",
@@ -683,21 +700,38 @@ const dashboardBudgetDialogs = {
                     ko: "독립된 {{count}}개월",
                 })
             ),
-            linkedMonths: insert(
-                t({
-                    en: "{{count}} linked months",
-                    de: "{{count}} verknüpfte Monate",
-                    es: "{{count}} meses vinculados",
-                    "es-ES": "{{count}} meses vinculados",
-                    fr: "{{count}} mois liés",
-                    pt: "{{count}} meses vinculados",
-                    "pt-PT": "{{count}} meses associados",
-                    it: "{{count}} mesi collegati",
-                    nl: "{{count}} gekoppelde maanden",
-                    ja: "連動した{{count}}か月",
-                    ko: "연동된 {{count}}개월",
-                })
-            ),
+            linkedMonths: plural({
+                one: insert(
+                    t({
+                        en: "{{count}} linked month",
+                        de: "{{count}} verknüpfter Monat",
+                        es: "{{count}} mes vinculado",
+                        "es-ES": "{{count}} mes vinculado",
+                        fr: "{{count}} mois lié",
+                        pt: "{{count}} mês vinculado",
+                        "pt-PT": "{{count}} mês associado",
+                        it: "{{count}} mese collegato",
+                        nl: "{{count}} gekoppelde maand",
+                        ja: "連動した{{count}}か月",
+                        ko: "연동된 {{count}}개월",
+                    })
+                ),
+                other: insert(
+                    t({
+                        en: "{{count}} linked months",
+                        de: "{{count}} verknüpfte Monate",
+                        es: "{{count}} meses vinculados",
+                        "es-ES": "{{count}} meses vinculados",
+                        fr: "{{count}} mois liés",
+                        pt: "{{count}} meses vinculados",
+                        "pt-PT": "{{count}} meses associados",
+                        it: "{{count}} mesi collegati",
+                        nl: "{{count}} gekoppelde maanden",
+                        ja: "連動した{{count}}か月",
+                        ko: "연동된 {{count}}개월",
+                    })
+                ),
+            }),
             lockedMonths: insert(
                 t({
                     en: "{{from}} - {{to}} locked",

@@ -1807,7 +1807,7 @@ const dashboardImportApp = {
                 "Changer l'ensemble des catégories réinitialise aussi les choix de catégories et de budgets.",
                 "Mudar o conjunto de categorias também reinicia as escolhas de categorias e orçamentos.",
                 {
-                    it: "Cambiare il set di categorie reseta anche le scelte di categorie e budget.",
+                    it: "Cambiare il set di categorie reimposta anche le scelte di categorie e budget.",
                     nl: "Het wijzigen van de categorieset zet ook categorie- en budgetkeuzes terug.",
                     ja: "カテゴリセットを変えると、カテゴリと予算の選択もリセットされます。",
                     ko: "카테고리 세트를 바꾸면 카테고리와 예산 선택도 초기화돼요.",

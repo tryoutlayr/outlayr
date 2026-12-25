@@ -674,7 +674,7 @@ const dashboardImportReview = {
                 "Repair still pending. Undo is unavailable until saving finishes.",
                 "Korrektur läuft noch. Rückgängig ist erst nach dem Speichern wieder verfügbar.",
                 "La corrección sigue pendiente. Deshacer no está disponible hasta que termine de guardarse.",
-                "La correction est still en attente. L'annulation reste indisponible jusqu'à la fin de l'enregistrement.",
+                "La correction est toujours en attente. L'annulation reste indisponible jusqu'à la fin de l'enregistrement.",
                 "A correção ainda está pendente. Desfazer fica indisponível até o salvamento terminar.",
                 {
                     it: "Correzione ancora in corso. L'annullamento non è disponibile finché il salvataggio non termina.",

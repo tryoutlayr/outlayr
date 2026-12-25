@@ -21,8 +21,8 @@ const dashboardDebtsNew = {
                 borrowed: t({
                     en: "borrowed",
                     de: "geliehen",
-                    es: "prestado",
-                    "es-ES": "prestado",
+                    es: "pedido prestado",
+                    "es-ES": "pedido prestado",
                     fr: "emprunté",
                     pt: "pegou emprestado",
                     "pt-PT": "pediu emprestado",

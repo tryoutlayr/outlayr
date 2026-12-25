@@ -49,7 +49,7 @@ const appImport = {
             en: "What you spend on it counts as owed.",
             de: "Was du damit ausgibst, zählt als geschuldet.",
             es: "Lo que gastas con ella cuenta como deuda.",
-            fr: "Ce que vous dépensez avec compte comme dû.",
+            fr: "Ce que vous dépensez avec cette carte compte comme dû.",
             pt: "O que você gasta nele conta como dívida.",
             "pt-PT": "O que gasta nele conta como dívida.",
         }),

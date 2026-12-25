@@ -800,7 +800,7 @@ const dashboardOnboarding = {
                 en: "There is no exchange rate for this currency yet. Try again in a moment.",
                 de: "Für diese Währung gibt es noch keinen Wechselkurs. Versuch es gleich noch mal.",
                 es: "Todavía no hay tasa de cambio para esta moneda. Inténtalo de nuevo en un momento.",
-                "es-ES": "Todavía No hay tipo de cambio de cambio para esta moneda. Inténtalo de nuevo en un momento.",
+                "es-ES": "Todavía no hay tipo de cambio para esta moneda. Inténtalo de nuevo en un momento.",
                 fr: "Il n'y a pas encore de taux de change pour cette devise. Réessayez dans un instant.",
                 pt: "Ainda não há taxa de câmbio para esta moeda. Tente de novo em instantes.",
                 it: "Non c'è ancora un tasso di cambio per questa valuta. Riprova tra poco.",
