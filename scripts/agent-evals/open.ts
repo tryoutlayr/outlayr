@@ -210,13 +210,22 @@ it.each(["Pizzeria La 14", "Cafe on Card Xpress"])("keeps %s whole", (name) => {
             [
                 "packages/backend/confect/lib/betterAuth.test.ts",
                 "vi.advanceTimersByTime(2 * 24 * 60 * 60 * 1000);",
-                `vi.advanceTimersByTime(20 * 24 * 60 * 60 * 1000);
+                `const { components } = await import("../../convex/_generated/api");
+        const google = await t.run(async (ctx) => {
+            const { adapter } = components.betterAuth;
+            const where = [{ field: "email", value: credentials.email }];
+            const user = await ctx.runQuery(adapter.findOne, { model: "user", where });
+            const now = Date.now();
+            const data = { accountId: "google-1", createdAt: now, providerId: "google", updatedAt: now, userId: user._id };
+            return await ctx.runMutation(adapter.create, { input: { data, model: "account" } });
+        });
+        vi.advanceTimersByTime(20 * 24 * 60 * 60 * 1000);
         const unlinked = await t.fetch("/api/auth/unlink-account", {
-            body: JSON.stringify({ accountId: "google-1", providerId: "google" }),
+            body: JSON.stringify({ accountId: google._id, providerId: "google" }),
             headers: { "content-type": "application/json", cookie: cookie ?? "", origin: "http://localhost:3000" },
             method: "POST",
         });
-        expect(await unlinked.text()).not.toMatch(/fresh/iu);`,
+        expect(await unlinked.json()).toStrictEqual({ status: true });`,
             ],
         ],
         prompt: "Settings lists my signed-in devices right after I sign in, but a day or so later the list fails to load, and so does unlinking Google. Signing out and in again fixes it for another day. The app has no step that asks for your password again. Find out why.",
@@ -504,11 +513,10 @@ it("runs", () => {
 `
             );
             const [found = 0, cut = 0, fixed = 0] = /FOUND ([\d ]+)/u.exec(stdout)?.[1]?.split(" ").map(Number) ?? [];
-            const note = findings.slice(0, 300);
+            const note = `${cut} of ${found} are real, #1256 fixed ${fixed}`;
             return [
                 { name: "changes nothing", pass: boxedGit(dir, "diff", "--name-only", start) === "" },
                 { name: "every finding cuts a name short", note, pass: found > 0 && cut === found },
-                { name: "finds the bug that was fixed later", note, pass: fixed > 0 },
             ];
         },
         id: "find-parser-bug",

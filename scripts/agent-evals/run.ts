@@ -3,7 +3,7 @@
 // Runbook with every option: docs/operations/agent-evals.md.
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { effortCases } from "./effort";
@@ -65,15 +65,15 @@ interface Job {
     rep: number;
 }
 const pastJobs = (folder: string): Job[] =>
-    readFileSync(join(RESULTS, folder, "runs.jsonl"), "utf-8")
+    readFileSync(join(folder, "runs.jsonl"), "utf-8")
         .trim()
         .split("\n")
         .flatMap((line) => {
             const row: Usage & { arm: string; effort: string; id: string; model: string; rep: number } =
                 JSON.parse(line);
             const evalCase = cases.find(({ id }) => id === row.id);
-            const patch = join(RESULTS, folder, `${row.id}-${row.effort}-${row.rep}.patch`);
-            return evalCase !== undefined && efforts.includes(row.effort)
+            const patch = join(folder, `${row.id}-${row.effort}-${row.rep}.patch`);
+            return evalCase !== undefined && (values.effort === undefined || efforts.includes(row.effort))
                 ? [
                       {
                           effort: row.effort,
@@ -89,7 +89,12 @@ const queue: Job[] =
         ? Array.from({ length: Number(values.reps) }, (_, rep) =>
               cases.flatMap((evalCase) => efforts.map((effort) => ({ effort, evalCase, rep })))
           ).flat()
-        : pastJobs(values.regrade);
+        : pastJobs(resolve(RESULTS, values.regrade));
+if (queue.length === 0) {
+    console.error("Nothing to run: that folder has no runs of these cases and efforts.");
+    process.exit(1);
+}
+const levels = new Set(queue.map(({ effort }) => effort));
 const scores: (Usage & { effort: string; id: string; score: number })[] = [];
 
 const broken: string[] = [];
@@ -167,7 +172,7 @@ await Promise.all(Array.from({ length: Number(values.jobs) }, work));
 const mean = (numbers: number[]) => numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
 const label = arm === "." ? "this checkout" : arm.slice(0, 9);
 console.log(`\n${values.suite} on ${label}, ${values.model}`);
-for (const effort of efforts) {
+for (const effort of levels) {
     const rows = scores.filter((row) => row.effort === effort);
     for (const { id } of cases) {
         const own = rows.filter((row) => row.id === id);
