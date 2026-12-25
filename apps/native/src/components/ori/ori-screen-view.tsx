@@ -199,15 +199,14 @@ function outcomeOf({
         };
     }
     const body = t(FAILURE_KEY[phase.reason]);
+    const manual = { label: t("voice.action.manual"), onPress: handlers.onManual };
     if (phase.reason === "notEntitled") {
-        return { body, primary: entitled ? again : { label: t("pro.action.see"), onPress: handlers.onSeePro } };
+        const seePro = { label: t("pro.action.see"), onPress: handlers.onSeePro };
+        return { body, primary: entitled ? again : seePro, secondary: manual };
     }
-    return {
-        body,
-        primary: again,
-        secondary:
-            phase.reason === "denied" ? { label: t("voice.action.settings"), onPress: handlers.onSettings } : undefined,
-    };
+    // Trying the mic again is still in the dock.
+    const settings = { label: t("voice.action.settings"), onPress: handlers.onSettings };
+    return { body, primary: phase.reason === "denied" ? settings : again, secondary: manual };
 }
 
 /** Null while Ori stands in the middle, listening to a first request. */
@@ -275,6 +274,38 @@ function ActionStack({
     );
 }
 
+/** Ori in the middle, ready for a request. */
+function OriWaiting({
+    examples,
+    onExample,
+    onManual,
+    partial,
+    phase,
+}: Pick<OriScreenViewProps, "examples" | "onExample"> & {
+    /** The + is still the way to write an entry in, so from there it stays one tap away. */
+    onManual: (() => void) | null;
+    partial: string;
+    phase: VoicePhase["kind"];
+}) {
+    const t = useTranslation();
+    const { fontScale, height } = useWindowDimensions();
+    // Ori rests only while someone writes, and on a short screen the keyboard leaves no room for the examples.
+    const crowded = phase === "idle" && height / fontScale < SHORT_SCREEN;
+    return (
+        <>
+            <OriListening partial={partial} phase={phase} />
+            {partial.trim() === "" && !crowded ? (
+                <Animated.View className="px-6 pb-6" entering={QUICK_IN}>
+                    <OriExamples examples={examples} onPick={onExample} />
+                </Animated.View>
+            ) : null}
+            {onManual !== null && phase === "idle" ? (
+                <ActionStack primary={null} secondary={{ label: t("voice.action.manual"), onPress: onManual }} />
+            ) : null}
+        </>
+    );
+}
+
 export interface OriScreenViewProps {
     accountName: (id: string) => string | null;
     answer: ReactNode;
@@ -282,6 +313,8 @@ export interface OriScreenViewProps {
     closeDisabled?: boolean;
     entitled: boolean;
     examples: readonly string[];
+    /** Opened with the + button, which they may have tapped to write it in themselves. */
+    fromAdd?: boolean;
     fromName: string | null;
     inputRef: RefObject<OriInputHandle | null>;
     inputText: string;
@@ -445,6 +478,7 @@ export function OriScreenView({
     closeDisabled = false,
     entitled,
     examples,
+    fromAdd = false,
     fromName,
     inputRef,
     inputText,
@@ -495,9 +529,6 @@ export function OriScreenView({
     // The iOS modal card starts below the window, which the keyboard is measured against, and the dock already
     // keeps clear of the home indicator that the keyboard covers.
     const insets = useSafeAreaInsets();
-    // Ori rests only while someone writes, and on a short screen the keyboard leaves no room for the examples.
-    const { fontScale, height } = useWindowDimensions();
-    const short = height / fontScale < SHORT_SCREEN;
     const state = oriStateOf(phase);
     const listening = phase.kind === "starting" || phase.kind === "listening";
     // Ori waits in the middle for a request, spoken or written.
@@ -567,14 +598,13 @@ export function OriScreenView({
             );
     } else if (waiting) {
         content = (
-            <>
-                <OriListening partial={partial} phase={phase.kind} />
-                {partial.trim() === "" && !(phase.kind === "idle" && short) ? (
-                    <Animated.View className="px-6 pb-6" entering={QUICK_IN}>
-                        <OriExamples examples={examples} onPick={onExample} />
-                    </Animated.View>
-                ) : null}
-            </>
+            <OriWaiting
+                examples={examples}
+                onExample={onExample}
+                onManual={fromAdd ? onManual : null}
+                partial={partial}
+                phase={phase.kind}
+            />
         );
     } else if (working) {
         content = null;
@@ -632,7 +662,7 @@ export function OriScreenView({
     const headerText = headerTextOf({ correcting, listening: waiting, partial, requestText, t });
     return (
         <View className="bg-background flex-1">
-            <OriStage arrival={arrivalOf(phase)} level={level} state={state}>
+            <OriStage arrival={arrivalOf(phase)} fromAdd={fromAdd} level={level} state={state}>
                 <ModalClose
                     accessibilityLabel={t("voice.close")}
                     disabled={closeDisabled}

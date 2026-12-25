@@ -4,7 +4,7 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RecurringType } from "@outlayr/money/recurrence";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import { useNavigation, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import type { Href } from "expo-router";
 import { useRef, useState } from "react";
 import { Alert, Keyboard, View } from "react-native";
@@ -37,7 +37,7 @@ import { useNow } from "@/data/use-now";
 import { pendingCategoryFor } from "@/domain/category-presets";
 import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
-import { openHref } from "@/domain/ori-open";
+import { isOriFromAdd, openHref } from "@/domain/ori-open";
 import { chosenWrites, isSettingWrite } from "@/domain/ori-plan";
 import type { PlanWrite } from "@/domain/ori-plan";
 import { needsNotifications } from "@/domain/ori-setup";
@@ -159,7 +159,10 @@ export function OriVoiceScreen() {
     const runFlow = useAtomCommand(voidFlowCommand);
     const createAccount = useCreateAccount();
     const entitled = useProEntitled();
-    const { accounts, currency, live, locked, proposal, readPlan, recording, rows } = useVoiceRecorder(db, false);
+    const fromAdd = isOriFromAdd(useLocalSearchParams<{ from?: string }>());
+    const { accounts, currency, live, locked, proposal, readPlan, recording, rows } = useVoiceRecorder(db, {
+        waits: fromAdd,
+    });
     const {
         attach,
         cancel,
@@ -748,6 +751,7 @@ export function OriVoiceScreen() {
                 closeDisabled={saving}
                 entitled={entitled}
                 examples={examples}
+                fromAdd={fromAdd}
                 fromName={fromName}
                 inputRef={inputRef}
                 inputText={inputText}

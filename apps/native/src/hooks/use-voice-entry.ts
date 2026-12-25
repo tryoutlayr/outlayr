@@ -138,6 +138,8 @@ interface UseVoiceEntryArgs<Context> {
     zone?: LedgerZone;
     request: Omit<SpeakRequest, "after" | "audio" | "card" | "captureId" | "takeId" | "threadId" | "today">;
     transport?: VoiceThreadTransport;
+    /** Opens without listening. */
+    waits?: boolean;
 }
 
 export interface UseVoiceEntryResult<Context> {
@@ -878,8 +880,9 @@ export function useVoiceEntry<Context>({
     request,
     zone = DEVICE_ZONE,
     transport,
+    waits = false,
 }: UseVoiceEntryArgs<Context>): UseVoiceEntryResult<Context> {
-    const [phase, setPhase] = useState<VoicePhase<Context>>({ kind: "starting" });
+    const [phase, setPhase] = useState<VoicePhase<Context>>({ kind: waits ? "idle" : "starting" });
     const [answered, setAnswered] = useState<Answered<Context> | null>(null);
     const [reviewed, setReviewed] = useState<Reviewed<Context> | null>(null);
     const [threadId, setThreadId] = useState<string | null>(null);
@@ -961,9 +964,10 @@ export function useVoiceEntry<Context>({
                             if (disposed || take !== takeRef.current) {
                                 return Effect.void;
                             }
-                            return photo === undefined
-                                ? startTake(portsRef.current)
-                                : sendPhoto(portsRef.current, photo);
+                            if (photo !== undefined) {
+                                return sendPhoto(portsRef.current, photo);
+                            }
+                            return waits ? Effect.void : startTake(portsRef.current);
                         })
                     )
                 );

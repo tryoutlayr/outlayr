@@ -234,7 +234,7 @@ function OnboardingRecorder({ onEntry }: OnboardingVoiceProps) {
     const router = useRouter();
     const navigation = useNavigation();
     const t = useTranslation();
-    const { proposal, recording } = useVoiceRecorder(useDatabase(), true);
+    const { proposal, recording } = useVoiceRecorder(useDatabase(), { onboarding: true });
     const { cancel, finish, level, partial, phase } = recording;
     useHandoffHaptics(phase.kind);
     const close = () => {

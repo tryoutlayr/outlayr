@@ -38,12 +38,12 @@ const tour = {
             "pt-PT": "Abra qualquer linha para ver mais, da discriminação ao seu plano do ano.",
         }),
         "tour.log.add": t({
-            en: "Tap + to add an expense, scan a receipt or say it out loud.",
-            de: "Tippe auf +, um eine Ausgabe einzutragen, einen Beleg zu scannen oder sie zu diktieren.",
-            es: "Toca + para anotar un gasto, escanear un recibo o dictarlo.",
-            fr: "Touchez + pour ajouter une dépense, scanner un reçu ou la dicter.",
-            pt: "Toque em + para anotar um gasto, escanear um recibo ou ditá-lo.",
-            "pt-PT": "Toque em + para registar uma despesa, digitalizar um recibo ou ditá-la.",
+            en: "Tap + to add anything. Hold it to see the whole menu.",
+            de: "Tippe auf +, um etwas hinzuzufügen. Halte es, um das ganze Menü zu sehen.",
+            es: "Toca + para agregar lo que sea. Mantenlo presionado para ver todo el menú.",
+            fr: "Touchez + pour ajouter ce que vous voulez. Maintenez-le pour voir tout le menu.",
+            pt: "Toque em + para adicionar o que quiser. Segure para ver o menu completo.",
+            "pt-PT": "Toque em + para adicionar o que quiser. Mantenha premido para ver o menu completo.",
         }),
         "tour.log.profiles": t({
             en: "Tap the title to switch profiles, like work or family.",
