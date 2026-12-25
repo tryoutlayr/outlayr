@@ -160,6 +160,10 @@ export const resetSyncForAccountSwitch = Effect.fn("SyncOutbox.resetSyncForAccou
                     }
                 }
                 yield* query("reset", () => db.delete(outbox));
+                // An older build's yes names nobody, so it can't outlive the account it was given for.
+                if ((yield* Meta.get(db, "freeSyncOptIn").pipe(Effect.mapError(failedAt("reset")))) === "true") {
+                    yield* Meta.remove(db, ["freeSyncOptIn"]);
+                }
                 yield* Meta.remove(db, [
                     "freeSyncSheetSeen",
                     "syncAccountSubject",

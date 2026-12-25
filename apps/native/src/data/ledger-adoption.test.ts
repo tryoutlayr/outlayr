@@ -155,6 +155,15 @@ describe("adoption marker", () => {
         await expect(Effect.runPromise(Meta.get(db, "freeSyncSheetSeen"))).resolves.toBe(false);
     });
 
+    it("account-switch-drops-a-yes-from-a-build-that-did-not-name-the-account", async () => {
+        await Effect.runPromise(markAdopted(db, "account-a"));
+        await Effect.runPromise(Meta.set(db, "freeSyncOptIn", "true"));
+
+        await Effect.runPromise(prepareAccountAdoption(db, "account-b"));
+
+        await expect(Effect.runPromise(Meta.get(db, "freeSyncOptIn"))).resolves.toBeNull();
+    });
+
     it("account-switch-forgets-photo-keys-so-held-photos-upload-again", async () => {
         await Effect.runPromise(markAdopted(db, "account-a"));
         await addTransaction(db, "held");
