@@ -1,7 +1,7 @@
 import { useEventListener } from "@outlayr/shared/lifecycle";
 import { useBox } from "@outlayr/shared/use-box";
 import { useState, useSyncExternalStore } from "react";
-import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, TouchEvent } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, TouchEvent } from "react";
 
 import type { PacePoint } from "./pace";
 import { monotonePath, paceGeometry } from "./pace-geometry";
@@ -487,10 +487,7 @@ function usePaceInteraction(days: readonly string[], points: readonly PacePoint[
     const coordinate = coordinateX === undefined ? undefined : { x: coordinateX, y: coordinateY };
     const activePoint = points[activeIndex ?? -1];
     const active = activePoint !== undefined && coordinate !== undefined;
-    const [dismissedAt, setDismissedAt] = useState<CurvePoint | null>(null);
-    if (dismissedAt !== null && (dismissedAt.x !== coordinateX || dismissedAt.y !== coordinateY)) {
-        setDismissedAt(null);
-    }
+    const [dismissed, setDismissed] = useState(false);
 
     // On the document: the pointer can show the tooltip while focus is elsewhere.
     useEventListener(
@@ -500,11 +497,14 @@ function usePaceInteraction(days: readonly string[], points: readonly PacePoint[
         },
         (event) => {
             if (event.key === "Escape" && active) {
-                setDismissedAt({ x: coordinate.x, y: coordinate.y });
+                setDismissed(true);
             }
         }
     );
 
+    const blurChart = () => {
+        setKeyboard((last) => (last.active ? { ...last, active: false } : last));
+    };
     const hoverAt = (clientX: number, clientY: number, target: SVGSVGElement) => {
         const rect = target.getBoundingClientRect();
         const scaleX = rect.width > 0 ? rect.width / geometry.width : 1;
@@ -512,65 +512,50 @@ function usePaceInteraction(days: readonly string[], points: readonly PacePoint[
         const x = Math.round((clientX - rect.left) / scaleX);
         const y = Math.round((clientY - rect.top) / scaleY);
         const inside = x >= plot.x && x <= plot.x + plot.width && y >= plot.y && y <= plot.y + plot.height;
-        if (inside) {
-            const index = geometry.nearestIndex(x);
-            if (days[index] !== undefined) {
-                setHover((last) =>
-                    last.active && last.index === index && last.y === y ? last : { active: true, index, y }
-                );
-                return;
-            }
+        const index = geometry.nearestIndex(x);
+        if (!inside || days[index] === undefined) {
+            return false;
         }
-        setHover((last) => (last.active ? { ...last, active: false } : last));
+        if (keyboard.active || hover.index !== index || hover.y !== y) {
+            setDismissed(false);
+        }
+        blurChart();
+        setHover((last) => (last.active && last.index === index && last.y === y ? last : { active: true, index, y }));
+        return true;
     };
     const hideHover = () => {
         setHover((last) => (last.active ? { ...last, active: false } : last));
     };
-    const focusChart = () => {
-        if (days.length === 0) {
-            return;
-        }
-        setKeyboard((last) => {
-            const index = indexWithin(last.index, days.length) ?? 0;
-            return last.active && last.index === index ? last : { active: true, index };
-        });
+    const selectDay = (index: number) => {
+        setDismissed(false);
+        setKeyboard({ active: true, index });
     };
-    const blurChart = () => {
-        setKeyboard((last) => (last.active ? { ...last, active: false } : last));
+    const focusChart = () => {
+        // Only the first focus opens the tooltip; clicking or tabbing back must not reopen the last day.
+        if (keyboard.index === null && days.length > 0) {
+            selectDay(0);
+        }
     };
     const keyDownOnChart = (event: KeyboardEvent<SVGSVGElement>) => {
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-            const currentIndex = indexWithin(keyboard.index, days.length);
-            if (currentIndex === null) {
-                return;
-            }
-            const next = currentIndex + (event.key === "ArrowRight" ? 1 : -1);
-            if (next < 0 || next >= days.length) {
-                return;
-            }
-            setKeyboard({ active: true, index: next });
+        if (keyboardIndex === null) {
             return;
         }
         if (event.key === "Enter") {
-            const currentIndex = indexWithin(keyboard.index, days.length);
-            if (currentIndex !== null) {
-                setKeyboard((last) => ({ active: !last.active, index: currentIndex }));
+            setKeyboard({ active: !keyboard.active, index: keyboardIndex });
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            const next = keyboardIndex + (event.key === "ArrowRight" ? 1 : -1);
+            if (next >= 0 && next < days.length) {
+                selectDay(next);
             }
         }
     };
     const onMouse = (event: MouseEvent<SVGSVGElement>) => {
-        hoverAt(event.clientX, event.clientY, event.currentTarget);
-    };
-    const onPointer = (event: PointerEvent<SVGSVGElement>) => {
-        hoverAt(event.clientX, event.clientY, event.currentTarget);
-    };
-    const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
-        if (event.pointerType === "mouse") {
-            return;
+        if (!hoverAt(event.clientX, event.clientY, event.currentTarget)) {
+            hideHover();
         }
-        hoverAt(event.clientX, event.clientY, event.currentTarget);
     };
-    const onTouch = (event: TouchEvent<SVGSVGElement>) => {
+    // A finger that slides off the plot keeps the last day, and touching down to scroll opens nothing.
+    const onTouchMove = (event: TouchEvent<SVGSVGElement>) => {
         const touch = event.touches.item(0);
         if (touch !== null) {
             hoverAt(touch.clientX, touch.clientY, event.currentTarget);
@@ -581,18 +566,16 @@ function usePaceInteraction(days: readonly string[], points: readonly PacePoint[
         active,
         activePoint,
         coordinate,
-        dismissed: dismissedAt !== null,
+        dismissed,
         handlers: {
             onBlur: blurChart,
+            onClick: blurChart,
             onFocus: focusChart,
             onKeyDown: keyDownOnChart,
             onMouseEnter: onMouse,
             onMouseLeave: hideHover,
             onMouseMove: onMouse,
-            onPointerDown,
-            onPointerMove: onPointer,
-            onTouchMove: onTouch,
-            onTouchStart: onTouch,
+            onTouchMove,
         },
     };
 }
