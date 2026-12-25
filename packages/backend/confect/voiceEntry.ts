@@ -8,6 +8,7 @@ import type { Infer, ObjectType } from "convex/values";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -271,13 +272,27 @@ function stepDraft(step: StepOutput, context: LedgerContext): VoiceDraft | null 
           );
 }
 
+/** A new list with all of the unsaved one in it takes its place: kept apart, what they share would be saved twice. */
+function holdsAll(plan: readonly PlanStep[], planned: readonly PlanStep[]): boolean {
+    const left = [...plan];
+    return (
+        planned.length > 0 &&
+        planned.every((shown) => {
+            const at = left.findIndex((step) => Equal.equals(step, shown));
+            return at !== -1 && left.splice(at, 1).length > 0;
+        })
+    );
+}
+
 /** What an answer that files nothing by itself carries: several changes, a question, or why it is a miss. */
-function withoutDraft(output: ModelOutput, context: LedgerContext): ProposedDraft {
+function withoutDraft(output: ModelOutput, context: LedgerContext, planned: readonly PlanStep[] = []): ProposedDraft {
     if (output.plan !== undefined && output.plan.length > 0) {
         const plan = normalizePlan(output.plan, context, (step) => stepDraft(step, context));
-        return plan === null
-            ? { draft: null, miss: "unsupported", quotes: [] }
-            : { draft: null, miss: "unsupported", plan, quotes: [], ...(output.correction && { changed: [] }) };
+        if (plan === null) {
+            return { draft: null, miss: "unsupported", quotes: [] };
+        }
+        const replaces = output.correction || holdsAll(plan, planned);
+        return { draft: null, miss: "unsupported", plan, quotes: [], ...(replaces && { changed: [] }) };
     }
     if (output.question !== undefined) {
         const question = normalizeQuestion(output.question, context);
@@ -290,11 +305,12 @@ export function proposeDraft(
     output: ModelOutput,
     context: LedgerContext,
     sentence: string,
-    previous?: VoiceDraft
+    previous?: VoiceDraft,
+    planned?: readonly PlanStep[]
 ): ProposedDraft {
     const { correction, fields } = output;
     if (!output.found) {
-        return withoutDraft(output, context);
+        return withoutDraft(output, context, planned);
     }
     if (correction && (!previous || fields.length === 0)) {
         return { draft: null, quotes: [] };
