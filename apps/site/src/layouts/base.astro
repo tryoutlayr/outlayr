@@ -23,18 +23,31 @@ interface Props {
     comparisons?: ReadonlyMap<string, string>;
     /** False on the 404 page, which has no canonical URL. */
     found?: boolean;
+    /** False on pages that cannot open the get-app dialog. */
+    getAppDialog?: boolean;
     links?: HTMLAttributes<"link">[];
     meta?: MetaTag[];
     /** "article" on guides, blog posts, help articles and comparisons. */
     ogType?: "article" | "website";
     scripts?: ReturnType<typeof LdJson>[];
+    /** False on pages that don't need the site-wide JSON-LD graph. */
+    structuredData?: boolean;
 }
 
 const WEBMCP_ORIGIN_TRIAL_TOKEN =
     "AmXsqnUfQanGf2Z3U7kIUNIS15/9h0sdWrJfGJ1okqWUu4XO/D5tck+LGejaRD+S9FRKDutkkQFKZLMHpR5KTgoAAABOeyJvcmlnaW4iOiJodHRwczovL3RyeW91dGxheXIuY29tOjQ0MyIsImZlYXR1cmUiOiJXZWJNQ1AiLCJleHBpcnkiOjE4MDYzNjQ4MDB9";
 const HTML_FILE = /\.html$/u;
 
-const { chrome = true, found = true, links = [], meta = [], ogType = "website", scripts = [] } = Astro.props;
+const {
+    chrome = true,
+    found = true,
+    getAppDialog = true,
+    links = [],
+    meta = [],
+    ogType = "website",
+    scripts = [],
+    structuredData = true,
+} = Astro.props;
 const { locale } = useLocale();
 const { hero, meta: home } = useCopy("home");
 // With build.format "file" a prerendered page sees its own file name.
@@ -112,7 +125,7 @@ for (const tag of all) {
         <link href="/llms.txt" rel="service-doc" type="text/plain" />
         <script is:inline set:html={THEME_SCRIPT} />
         {
-            [ldJson(siteGraph(locale)), ...scripts].map((script) => (
+            [...(structuredData ? [ldJson(siteGraph(locale))] : []), ...scripts].map((script) => (
                 <script is:inline set:html={script.children} type={script.type} />
             ))
         }
@@ -123,7 +136,7 @@ for (const tag of all) {
         <div class="flex-1"><slot /></div>
         {chrome ? <SiteFooter comparisons={comparisons} path={path} year={year} /> : null}
         <ConsentBanner />
-        <GetAppDialog />
+        {getAppDialog ? <GetAppDialog /> : null}
         <script>
             import "@/scripts/site";
         </script>

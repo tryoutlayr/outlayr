@@ -24,7 +24,9 @@ Astro.response.headers.set("x-robots-tag", "noindex");
 
 <Base
     chrome={false}
+    getAppDialog={false}
     meta={[...pageMeta(meta.title, meta.description, { kind: "page", locale }), { content: "noindex", name: "robots" }]}
+    structuredData={false}
 >
     <GetPage platform={platform} search={search} />
 </Base>
