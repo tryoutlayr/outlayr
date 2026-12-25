@@ -40,7 +40,8 @@ function PaymentIntro({
     target: InstallmentView;
     view: PlanView;
 }) {
-    const { pay, row } = useIntlayer("dashboard-installments-dialogs");
+    const { pay, row: dialogRow } = useIntlayer("dashboard-installments-dialogs");
+    const { row } = useIntlayer("dashboard-installments");
     const date = useDateFormat();
     const { money } = useDisplayFormat();
     const format = (value: number) => money(value, view.currency);
@@ -66,7 +67,7 @@ function PaymentIntro({
         return (
             <Intro
                 view={view}
-                title={row.installmentsTwo({
+                title={dialogRow.installmentsTwo({
                     count,
                     first: index,
                     second: second.sequence,
@@ -224,7 +225,8 @@ function usePaymentValidation({
 export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: DialogState & PayProps) {
     const { ledger } = useDashboard();
     const { current, noticesFor } = usePaymentCommit();
-    const { cancel, fee: feeCopy, pay } = useIntlayer("dashboard-installments-dialogs");
+    const { cancel, pay } = useIntlayer("dashboard-installments-dialogs");
+    const { fee: feeCopy, pay: paymentCopy } = useIntlayer("dashboard-installments");
     const date = useDateFormat();
     const { money } = useDisplayFormat();
     const { currency, name } = view;
@@ -348,7 +350,7 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
         dialog.onClose();
     };
     const title = all ? pay.allTitle({ name }) : pay.title({ account: name });
-    const action = payment ? pay.apply({ amount: format(amount) }) : pay.submit({ amount: format(amount) });
+    const action = payment ? pay.apply({ amount: format(amount) }) : paymentCopy.submit({ amount: format(amount) });
 
     return (
         <FormShell
@@ -360,7 +362,7 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
                         {cancel}
                     </Button>
                     <Button disabled={invalid || !dialog.open} form={formId} type="submit" variant="default">
-                        {invalid ? pay.submitEmpty : action}
+                        {invalid ? paymentCopy.submitEmpty : action}
                     </Button>
                 </>
             }

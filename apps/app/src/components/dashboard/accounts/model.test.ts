@@ -1,6 +1,6 @@
+import { bankBalanceGap } from "@outlayr/money/bank-balance";
 import { describe, expect, it } from "vite-plus/test";
 
-import { bankBalanceGap } from "../../../lib/bank-balance";
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { accountRow, ledgerBooks, rateRow, transactionRow, transferRow } from "../../../lib/test-ledger";
 import {

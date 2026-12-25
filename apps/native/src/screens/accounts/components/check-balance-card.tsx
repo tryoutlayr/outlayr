@@ -1,6 +1,7 @@
 import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { toAccountKind } from "@outlayr/money/account-kind";
+import type { BankBalanceGap } from "@outlayr/money/bank-balance";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -12,7 +13,6 @@ import type { Account } from "@/data/accounts-core";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { formatSignedAmount } from "@/domain/account-display";
 import { checkedAge } from "@/domain/balance-check";
-import type { BankBalanceGap } from "@/domain/bank-balance";
 import { formatSentenceDate, formatTime } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";

@@ -221,7 +221,6 @@ export function AmountForm({
                     setProblem(null);
                 }}
                 value={value}
-                variant="popover"
             />
             {needsOwnRate ? ownRateLine : detailLine}
             {problem === null ? null : (

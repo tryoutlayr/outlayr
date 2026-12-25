@@ -1,11 +1,12 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
+import { useConfirmAction } from "@/components/ui/confirm-dialog";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { cn } from "@/lib/utils";
 
@@ -176,21 +177,7 @@ export function SettingsConfirmDialog({
     tone,
 }: SettingsConfirmDialogProps) {
     const cancelButton = useRef<HTMLButtonElement>(null);
-    const [busy, setBusy] = useState(false);
-    const act = () => {
-        const result = onAction();
-        if (!(result instanceof Promise)) {
-            onOpenChange(false);
-            return;
-        }
-        setBusy(true);
-        result
-            .then(() => {
-                setBusy(false);
-                onOpenChange(false);
-            })
-            .catch(() => setBusy(false));
-    };
+    const { act, busy } = useConfirmAction(onAction, onOpenChange);
     return (
         <SettingsDialogFrame
             description={body}

@@ -27,7 +27,8 @@ import { PayDialog } from "./pay-dialog";
 
 export function useDeleteInstallment() {
     const committer = useLedgerCommitter(notices);
-    const { edit, failed, row } = useIntlayer("dashboard-installments-dialogs");
+    const { edit, failed } = useIntlayer("dashboard-installments-dialogs");
+    const { row } = useIntlayer("dashboard-installments");
     return (view: PlanView, item: InstallmentView) => {
         const current = committer.current();
         const found = planById(planViews(current), view.id)?.rows.find((each) => each.id === item.id);
@@ -46,7 +47,8 @@ export function useDeleteInstallment() {
 function EditInstallment({ item, view, ...dialog }: DialogState & { item: InstallmentView; view: PlanView }) {
     const { ledger } = useDashboard();
     const committer = useLedgerCommitter(notices);
-    const { cancel, edit, failed, fee: feeCopy, pay } = useIntlayer("dashboard-installments-dialogs");
+    const { cancel, edit, failed, pay } = useIntlayer("dashboard-installments-dialogs");
+    const { fee: feeCopy } = useIntlayer("dashboard-installments");
     const remove = useDeleteInstallment();
     const { money } = useDisplayFormat();
     const date = useDateFormat();

@@ -1,6 +1,5 @@
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
-import { useRef } from "react";
-import type { FocusEvent, ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -18,32 +17,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
-import { useViewport } from "@/lib/viewport";
 
-export const usePhoneDialog = () => useViewport({ below: 40 });
+import { useOpener, usePhoneDialog } from "../budgets/dialogs/shell";
 
-function useOpener() {
-    const opener = useRef<HTMLElement | null>(null);
-    const restore = () => {
-        const from = opener.current;
-        opener.current = null;
-        if (!from?.isConnected) {
-            return null;
-        }
-        const active = document.activeElement;
-        return active === document.body ||
-            active?.closest("[data-slot=dialog-content], [data-slot=alert-dialog-content], [data-slot=drawer-popup]")
-            ? from
-            : false;
-    };
-    const capture = (event: FocusEvent<HTMLElement>) => {
-        const from = event.relatedTarget;
-        if (opener.current === null && from instanceof HTMLElement && !event.currentTarget.contains(from)) {
-            opener.current = from;
-        }
-    };
-    return { capture, restore };
-}
+export { usePhoneDialog } from "../budgets/dialogs/shell";
 
 function CloseButton({ className, onClose }: { className?: string; onClose: () => void }) {
     const { close } = useIntlayer("dashboard-import");
@@ -78,7 +55,7 @@ const DESKTOP_DIALOG =
 export function ImportDialog({ children, footer, footerLead, onClose, onExited, open, title }: DialogShellProps) {
     const phone = usePhoneDialog();
     const copy = useIntlayer("dashboard-import");
-    const { capture, restore } = useOpener();
+    const { capture, restore } = useOpener("alert-dialog-content");
     if (phone) {
         return (
             <Drawer
@@ -200,7 +177,7 @@ export function ImportConfirm({
     trigger,
 }: ConfirmProps & { trigger?: ReactElement }) {
     const phone = usePhoneDialog();
-    const { capture, restore } = useOpener();
+    const { capture, restore } = useOpener("alert-dialog-content");
     if (phone) {
         return (
             <Drawer

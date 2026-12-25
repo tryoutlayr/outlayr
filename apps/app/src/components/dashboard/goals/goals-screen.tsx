@@ -41,10 +41,10 @@ import {
     standingOf,
 } from "./model";
 import type { GoalView, GoalsSummary, SharedAccount } from "./model";
-import { GoalBar, GoalMenu, PERCENT, ReachedBadge, StandingBadge, useGoalMoney } from "./parts";
+import { GoalBar, GoalMenu, PERCENT, ReachedBadge, useGoalMoney } from "./parts";
 import { goalFor } from "./search";
 import type { GoalsSearch, SetGoalsSearch } from "./search";
-import { missingRateMessage } from "./shared";
+import { missingRateMessage, StandingLabel } from "./shared";
 
 const GRID =
     "grid grid-cols-[1.62fr_1.48fr_1fr_1fr_1.3fr_1.12fr_36px] items-center gap-x-4 @max-[56rem]:grid-cols-[1.45fr_1.36fr_1fr_1.2fr_36px] @max-[56rem]:[&>*:nth-child(4)]:hidden @max-[56rem]:[&>*:nth-child(6)]:hidden";
@@ -293,12 +293,8 @@ function GoalRow({ onOpen, selected, view }: { onOpen: () => void; selected: boo
             <td className="dash-figure text-end whitespace-nowrap">
                 <RollingMoney currency={view.targetCurrency} value={view.target} />
             </td>
-            <td className="flex min-w-0 justify-end text-end">
-                {reached ? (
-                    <ReachedBadge />
-                ) : (
-                    <StandingBadge standing={standingOf(view)} undated={view.targetDay === null} />
-                )}
+            <td className="text-app-ink flex min-w-0 justify-end text-end">
+                {reached ? <ReachedBadge /> : <StandingLabel standing={standingOf(view)} undated={copy.pace.undated} />}
             </td>
             <td className="text-end whitespace-nowrap">
                 {due === null ? (
@@ -363,11 +359,11 @@ function PhoneGoalRow({ onOpen, selected, view }: { onOpen: () => void; selected
                 </div>
             ) : null}
             <div className="mt-2.5 flex items-center justify-between gap-3">
-                <span className="text-app-caption">
+                <span className="text-app-ink text-app-caption">
                     {reached ? (
                         <ReachedBadge />
                     ) : (
-                        <StandingBadge standing={standingOf(view)} undated={view.targetDay === null} />
+                        <StandingLabel standing={standingOf(view)} undated={copy.pace.undated} />
                     )}
                 </span>
                 <span className="dash-figure text-muted-foreground text-app-caption whitespace-nowrap">

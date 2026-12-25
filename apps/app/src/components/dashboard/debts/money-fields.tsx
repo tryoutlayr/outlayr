@@ -1,20 +1,16 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
-import { useOnChange, useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useOnMount } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
-import type { ChangeEvent, ClipboardEvent, FocusEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import type { AccountRow } from "@/components/dashboard/accounts/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { useSubmitGuard } from "@/components/ui/amount-draft";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
-import { useNumberLocale } from "@/lib/exchange-locale";
-import { figureText } from "@/lib/exchange-quote";
-import { carriesLabel } from "@/lib/labelled-amount";
+import { useMoneyField } from "@/components/ui/use-money-field";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
 import { useDateFormat } from "../home/format";
@@ -62,111 +58,26 @@ function MoneyInput({
     replaceKey = 0,
     requiredMessage,
 }: MoneyInputProps) {
-    const numberLocale = useNumberLocale();
     const { form } = useIntlayer("dashboard-debts");
     const id = useId();
     const inputId = `${id}-amount`;
     const errorId = `${id}-error`;
     const input = useRef<HTMLInputElement>(null);
-    const [draft, setDraft] = useState<string | null>(null);
-    const [warned, setWarned] = useState(false);
-    const held = useRef(false);
-    const committed = useRef({ amount, currency });
-    const replace = useRef(replaceKey);
-    const shown = draft ?? (amount === null ? "" : figureText(amount, currency, numberLocale));
-    const report = (pending: boolean) => {
-        if (held.current === pending) {
-            return;
-        }
-        held.current = pending;
-        onDraft?.(pending);
-    };
     useOnMount(() => {
         if (autoFocus) {
             input.current?.focus();
             input.current?.select();
         }
     });
-    useOnUnmount(() => report(false));
-    useSubmitGuard(input, held, () => {
-        setWarned(true);
-        input.current?.focus();
+    const { blur, focus, paste, shown, typed, warned } = useMoneyField({
+        amount,
+        currency,
+        input,
+        onAmount,
+        onDraft,
+        keepPending: true,
+        replaceKey,
     });
-    useOnChange([amount, currency, replaceKey], ([nextAmount, nextCurrency, nextKey]) => {
-        const replaced = replace.current !== nextKey;
-        replace.current = nextKey;
-        const last = committed.current;
-        if (!replaced && last.amount === nextAmount && last.currency === nextCurrency) {
-            return;
-        }
-        const currencyChanged = last.currency !== nextCurrency;
-        committed.current = { amount: nextAmount, currency: nextCurrency };
-        if (!replaced && !currencyChanged && held.current) {
-            return;
-        }
-        setDraft(null);
-        setWarned(false);
-        report(false);
-    });
-    const typed = (event: ChangeEvent<HTMLInputElement>) => {
-        const text = event.target.value;
-        if (/[-\u2212]/.test(text)) {
-            event.target.value = shown;
-            return;
-        }
-        const read = readCurrencyAmount(text, currency, numberLocale);
-        if (read === null) {
-            event.target.value = shown;
-            return;
-        }
-        setDraft(read.text);
-        report(!read.publish);
-        if (read.publish) {
-            setWarned(false);
-            committed.current = { amount: read.amount, currency };
-            onAmount(read.amount);
-        }
-    };
-    const paste = (event: ClipboardEvent<HTMLInputElement>) => {
-        const pasted = event.clipboardData.getData("text");
-        if (!carriesLabel(pasted)) {
-            return;
-        }
-        event.preventDefault();
-        if (/[-\u2212]/.test(pasted)) {
-            setWarned(true);
-            return;
-        }
-        const pastedAmount = readPastedAmount(pasted, currency, numberLocale);
-        if (pastedAmount === null) {
-            setWarned(true);
-            return;
-        }
-        const text = pastedAmount.publish
-            ? draftAmount(pastedAmount.amount ?? 0, currency, numberLocale)
-            : pastedAmount.text;
-        setDraft(text);
-        report(!pastedAmount.publish);
-        if (pastedAmount.publish) {
-            setWarned(false);
-            committed.current = { amount: pastedAmount.amount, currency };
-            onAmount(pastedAmount.amount);
-        }
-    };
-    const blur = () => {
-        if (held.current) {
-            setWarned(true);
-            return;
-        }
-        setDraft(null);
-        setWarned(false);
-    };
-    const focus = (event: FocusEvent<HTMLInputElement>) => {
-        event.currentTarget.select();
-        if (!held.current && draft === null && amount !== null) {
-            setDraft(draftAmount(amount, currency, numberLocale));
-        }
-    };
     const fallback = requiredMessage ?? form.amountRequired;
     let warning: ReactNode = null;
     if (invalid) {

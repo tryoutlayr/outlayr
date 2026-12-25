@@ -27,42 +27,6 @@ const dashboardInstallmentsDialogs = {
             ko: "변경 사항을 저장하지 못했어요",
         }),
         fee: {
-            add: t({
-                en: "Add late fee",
-                de: "Verzugsgebühr hinzufügen",
-                es: "Agregar recargo",
-                "es-ES": "Añadir recargo",
-                fr: "Ajouter des frais de retard",
-                pt: "Adicionar multa",
-                it: "Aggiungi mora",
-                nl: "Boete toevoegen",
-                ja: "延滞料を追加",
-                ko: "연체료 추가",
-            }),
-            label: t({
-                en: "Late fee",
-                de: "Verzugsgebühr",
-                es: "Recargo",
-                fr: "Frais de retard",
-                pt: "Multa",
-                it: "Mora",
-                nl: "Boete",
-                ja: "延滞料",
-                ko: "연체료",
-            }),
-            note: insert(
-                t({
-                    en: "Late fee · {{order}}",
-                    de: "Verzugsgebühr · {{order}}",
-                    es: "Recargo · {{order}}",
-                    fr: "Frais de retard · {{order}}",
-                    pt: "Multa · {{order}}",
-                    it: "Mora · {{order}}",
-                    nl: "Boete · {{order}}",
-                    ja: "延滞料 · {{order}}",
-                    ko: "연체료 · {{order}}",
-                })
-            ),
             remove: t({
                 en: "Remove late fee",
                 de: "Verzugsgebühr entfernen",
@@ -268,21 +232,6 @@ const dashboardInstallmentsDialogs = {
             }),
         },
         row: {
-            installment: insert(
-                t({
-                    en: "Installment {{index}} of {{count}}",
-                    de: "Rate {{index}} von {{count}}",
-                    es: "Cuota {{index}} de {{count}}",
-                    "es-ES": "Plazo {{index}} de {{count}}",
-                    fr: "Échéance {{index}} sur {{count}}",
-                    pt: "Parcela {{index}} de {{count}}",
-                    "pt-PT": "Prestação {{index}} de {{count}}",
-                    it: "Rata {{index}} di {{count}}",
-                    nl: "Termijn {{index}} van {{count}}",
-                    ja: "第{{index}}回 / 全{{count}}回",
-                    ko: "{{index}}/{{count}}회차",
-                })
-            ),
             installmentsTwo: insert(
                 t({
                     en: "Installments {{first}} and {{second}} of {{count}}",
@@ -298,18 +247,6 @@ const dashboardInstallmentsDialogs = {
                     ko: "{{first}}·{{second}}/{{count}}회차",
                 })
             ),
-            upfront: t({
-                en: "Upfront",
-                de: "Anzahlung",
-                es: "Inicial",
-                "es-ES": "Entrada",
-                fr: "Acompte",
-                pt: "Entrada",
-                it: "Anticipo",
-                nl: "Aanbetaling",
-                ja: "頭金",
-                ko: "선결제",
-            }),
         },
         pay: {
             overdue: t({
@@ -533,30 +470,6 @@ const dashboardInstallmentsDialogs = {
                     ko: "{{name}}에 {{amount}}을(를) 결제했어요",
                 })
             ),
-            submit: insert(
-                t({
-                    en: "Pay {{amount}}",
-                    de: "{{amount}} zahlen",
-                    es: "Pagar {{amount}}",
-                    fr: "Payer {{amount}}",
-                    pt: "Pagar {{amount}}",
-                    it: "Paga {{amount}}",
-                    nl: "{{amount}} betalen",
-                    ja: "{{amount}}を支払う",
-                    ko: "{{amount}} 결제",
-                })
-            ),
-            submitEmpty: t({
-                en: "Pay",
-                de: "Zahlen",
-                es: "Pagar",
-                fr: "Payer",
-                pt: "Pagar",
-                it: "Paga",
-                nl: "Betalen",
-                ja: "支払う",
-                ko: "결제",
-            }),
             subtitle: insert(
                 t({
                     en: "{{name}} · {{index}} of {{count}}",

@@ -20,20 +20,10 @@ interface ConfirmDialogProps {
     tone?: AlertDialogTone;
 }
 
-export function ConfirmDialog({
-    action,
-    actionClassName,
-    body,
-    bodyClassName,
-    cancel,
-    onAction,
-    onOpenChange,
-    open,
-    title,
-    titleClassName,
-    tone,
-}: ConfirmDialogProps) {
-    const cancelButton = useRef<HTMLButtonElement>(null);
+export function useConfirmAction(
+    onAction: ConfirmDialogProps["onAction"],
+    onOpenChange: ConfirmDialogProps["onOpenChange"]
+) {
     const [busy, setBusy] = useState(false);
     const act = () => {
         const result = onAction();
@@ -49,6 +39,24 @@ export function ConfirmDialog({
             })
             .catch(() => setBusy(false));
     };
+    return { act, busy };
+}
+
+export function ConfirmDialog({
+    action,
+    actionClassName,
+    body,
+    bodyClassName,
+    cancel,
+    onAction,
+    onOpenChange,
+    open,
+    title,
+    titleClassName,
+    tone,
+}: ConfirmDialogProps) {
+    const cancelButton = useRef<HTMLButtonElement>(null);
+    const { act, busy } = useConfirmAction(onAction, onOpenChange);
     return (
         <DialogFrame
             description={body}

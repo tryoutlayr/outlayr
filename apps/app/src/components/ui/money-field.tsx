@@ -1,16 +1,15 @@
-import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
-import { currencyDisplayFor, decimalsFor } from "@outlayr/money/currency";
+import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
-import { useOnChange, useOnMount, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
-import type { ChangeEvent, ClipboardEvent, ComponentProps, FocusEvent, ReactNode } from "react";
+import type { ChangeEvent, ClipboardEvent, FocusEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useSubmitGuard } from "@/components/ui/amount-draft";
 import { Pick } from "@/components/ui/pick";
 import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
 import { currencyOptionsFor } from "@/lib/currency-pick";
-import { useExchangeLocale, useNumberLocale } from "@/lib/exchange-locale";
+import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText } from "@/lib/exchange-quote";
 import { carriesLabel } from "@/lib/labelled-amount";
 import { cn } from "@/lib/utils";
@@ -20,62 +19,35 @@ export interface MoneyFieldValue {
     code: string;
 }
 
-export interface MoneyFieldProps extends Omit<ComponentProps<"div">, "defaultValue" | "onChange"> {
-    codes?: readonly string[];
-    /** Shown in an empty field. */
-    placeholder?: string;
-    /** The quieter line under the amount. */
-    detail?: ReactNode;
-    disabled?: boolean;
-    label?: ReactNode;
-    /** Set when the form already paints this field's error, so the field does not repeat it. */
-    invalid?: boolean;
-    /** The caller's error id, so the input still names the message that paints it. */
-    describedBy?: string;
-    /** The draft the caller keeps, so a remount restores a half-typed figure and its submit guard. */
-    initialDraft?: string | null;
-    onDraft?: (pending: boolean) => void;
-    /** Reports the text the field holds as a draft, or null while it shows the published figure. */
-    onDraftText?: (text: string | null) => void;
-    /** Runs after this field refuses a submit, so a form holding other drafts can point at the first one. */
-    onRefused?: () => void;
-    onValueChange?: (value: MoneyFieldValue) => void;
-    /** A changed key replaces whatever draft the field holds, as a preset amount choice does. */
-    replaceKey?: number;
-    value?: MoneyFieldValue;
-    defaultValue?: MoneyFieldValue;
-    /** The entry pane's editor: a large amount with the currency as a trailing pill. */
-    variant?: "default" | "popover";
+interface MoneyFieldProps {
+    className?: string;
+    codes: readonly string[];
+    label: ReactNode;
+    onDraft: (pending: boolean) => void;
+    onDraftText: (text: string | null) => void;
+    onValueChange: (value: MoneyFieldValue) => void;
+    value: MoneyFieldValue;
 }
 
 function CurrencyControl({
     code,
     codes,
-    disabled,
     labelId,
     onPick,
     options,
-    popover,
 }: {
     code: string;
     codes: readonly string[];
-    disabled: boolean | undefined;
-    labelId: string | undefined;
+    labelId: string;
     onPick: (value: string) => void;
     options: ReturnType<typeof currencyOptionsFor>;
-    popover: boolean;
 }) {
     if (codes.length > 1) {
         return (
             <Pick
-                align={popover ? "end" : "start"}
-                className={
-                    popover
-                        ? "text-app-ink bg-app-fill data-popup-open:bg-app-fill data-popup-open:text-app-ink hover:bg-app-fill text-app-body ms-0 me-0 h-9 min-w-0 shrink-0 gap-1.5 rounded-full border-0 px-3 py-0 font-semibold shadow-none"
-                        : "w-auto max-w-full"
-                }
+                align="end"
+                className="text-app-ink bg-app-fill data-popup-open:bg-app-fill data-popup-open:text-app-ink hover:bg-app-fill text-app-body ms-0 me-0 h-9 min-w-0 shrink-0 gap-1.5 rounded-full border-0 px-3 py-0 font-semibold shadow-none"
                 countUnit="currency"
-                disabled={disabled}
                 fallbackLabel={code}
                 labelledBy={labelId}
                 onPick={onPick}
@@ -86,56 +58,14 @@ function CurrencyControl({
         );
     }
     return (
-        <span
-            className={
-                popover
-                    ? "bg-app-fill text-app-ink text-app-body inline-flex h-9 shrink-0 items-center rounded-full px-3 py-0 font-mono font-semibold"
-                    : "text-app-body text-app-muted font-mono"
-            }
-        >
+        <span className="bg-app-fill text-app-ink text-app-body inline-flex h-9 shrink-0 items-center rounded-full px-3 py-0 font-mono font-semibold">
             {code}
         </span>
     );
 }
 
-const fieldClass = (popover: boolean, className: string | undefined) =>
-    cn(
-        popover
-            ? "rounded-app-2xl bg-app-group has-[input:focus-visible]:border-app-tint has-[input:focus-visible]:ring-app-tint/22 flex w-full flex-col gap-1.5 border border-transparent px-5 pt-3.5 pb-4 has-[input:focus-visible]:ring-3"
-            : "rounded-app-lg bg-card has-[input:focus-visible]:ring-ring/30 flex w-full max-w-sm flex-col gap-1 border px-3.5 py-2.5 has-[input:focus-visible]:ring-3",
-        className
-    );
-const labelClass = (popover: boolean) => (popover ? "text-app-body text-app-muted" : "text-app-label text-app-muted");
-const rowClass = (popover: boolean) => (popover ? "flex items-center gap-3" : "flex items-end justify-between gap-3");
-const amountClass = (popover: boolean) =>
-    cn(
-        "dash-figure rounded-app-sm aria-invalid:text-app-warn min-w-0 flex-1 bg-transparent outline-none",
-        popover ? "text-app-display text-start font-medium tracking-tight" : "text-app-figure text-right font-semibold"
-    );
-
-export function MoneyField({
-    className,
-    codes = PICKABLE_CURRENCY_CODES,
-    defaultValue,
-    describedBy,
-    detail,
-    disabled,
-    initialDraft,
-    invalid = false,
-    label,
-    onDraft,
-    onDraftText,
-    onRefused,
-    onValueChange,
-    placeholder,
-    ref,
-    replaceKey = 0,
-    value,
-    variant = "default",
-    ...props
-}: MoneyFieldProps) {
+export function MoneyField({ className, codes, label, onDraft, onDraftText, onValueChange, value }: MoneyFieldProps) {
     const { form } = useIntlayer("dashboard-transactions");
-    const { amountIn } = useExchangeLocale();
     const locale = useNumberLocale();
     const { locale: uiLocale } = useLocale();
     const id = useId();
@@ -144,69 +74,46 @@ export function MoneyField({
     const warnId = `${id}-warning`;
     const input = useRef<HTMLInputElement>(null);
     const [warned, setWarned] = useState(false);
-    const [draft, setDraft] = useState<string | null>(initialDraft ?? null);
-    const [uncontrolled, setUncontrolled] = useState(defaultValue);
-    const current = value ?? uncontrolled;
-    const code = current?.code ?? codes[0] ?? "";
-    const amount = current?.amount ?? null;
+    const [draft, setDraft] = useState<string | null>(null);
+    const { amount, code } = value;
     const shown = draft ?? (amount === null ? "" : figureText(amount, code, locale));
     const committed = useRef<MoneyFieldValue>({ amount, code });
-    const replace = useRef(replaceKey);
-    const restoredPending =
-        initialDraft !== null &&
-        initialDraft !== undefined &&
-        readCurrencyAmount(initialDraft, code, locale)?.publish === false;
-    const held = useRef(restoredPending);
-    const ownDescription = warned ? warnId : undefined;
-    const inputDescription = invalid ? describedBy : ownDescription;
+    const held = useRef(false);
     const report = (pending: boolean) => {
         if (held.current === pending) {
             return;
         }
         held.current = pending;
-        onDraft?.(pending);
+        onDraft(pending);
     };
-    useOnMount(() => {
-        if (restoredPending) {
-            setWarned(true);
-            onDraft?.(true);
-        }
-    });
     useOnUnmount(() => report(false));
     useSubmitGuard(input, held, () => {
         setWarned(true);
         input.current?.focus();
-        onRefused?.();
     });
-    useOnChange([amount, code, replaceKey], ([nextAmount, nextCode, nextKey]) => {
-        const replaced = replace.current !== nextKey;
-        replace.current = nextKey;
+    useOnChange([amount, code], ([nextAmount, nextCode]) => {
         const last = committed.current;
-        if (!replaced && last.amount === nextAmount && last.code === nextCode) {
+        if (last.amount === nextAmount && last.code === nextCode) {
             return;
         }
         const currencyChanged = last.code !== nextCode;
         committed.current = { amount: nextAmount, code: nextCode };
-        // A suggestion can move under a draft, as a fee change does in Pay; a preset or a new currency replaces it.
-        if (!replaced && !currencyChanged && held.current) {
+        // An amount change can leave an unfinished draft in place. A new currency replaces it.
+        if (!currencyChanged && held.current) {
             return;
         }
         setDraft(null);
-        onDraftText?.(null);
+        onDraftText(null);
         setWarned(false);
         report(false);
     });
     if (code === "") {
         return null;
     }
-    const popover = variant === "popover";
     const options = currencyOptionsFor(codes, uiLocale);
     const commit = (next: MoneyFieldValue) => {
         committed.current = next;
-        if (value === undefined) {
-            setUncontrolled(next);
-        }
-        onValueChange?.(next);
+        onValueChange(next);
     };
     const typed = (event: ChangeEvent<HTMLInputElement>) => {
         const read = readCurrencyAmount(event.target.value, code, locale);
@@ -216,7 +123,7 @@ export function MoneyField({
             return;
         }
         setDraft(read.text);
-        onDraftText?.(read.text);
+        onDraftText(read.text);
         report(!read.publish);
         if (read.publish) {
             setWarned(false);
@@ -229,7 +136,7 @@ export function MoneyField({
             return;
         }
         setDraft(null);
-        onDraftText?.(null);
+        onDraftText(null);
         setWarned(false);
     };
     const focus = (event: FocusEvent<HTMLInputElement>) => {
@@ -237,7 +144,7 @@ export function MoneyField({
         if (!held.current && draft === null && amount !== null) {
             const text = draftAmount(amount, code, locale);
             setDraft(text);
-            onDraftText?.(text);
+            onDraftText(text);
         }
     };
     const paste = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -253,7 +160,7 @@ export function MoneyField({
         }
         const text = pastedAmount.publish ? draftAmount(pastedAmount.amount ?? 0, code, locale) : pastedAmount.text;
         setDraft(text);
-        onDraftText?.(text);
+        onDraftText(text);
         report(!pastedAmount.publish);
         if (pastedAmount.publish) {
             setWarned(false);
@@ -262,63 +169,42 @@ export function MoneyField({
     };
     const pick = (next: string) => {
         setDraft(null);
-        onDraftText?.(null);
+        onDraftText(null);
         setWarned(false);
         report(false);
         commit({ amount: amount === null ? null : roundMoney(amount, decimalsFor(next)), code: next });
     };
     return (
-        <div className={fieldClass(popover, className)} ref={ref} {...props}>
-            {label === undefined ? null : (
-                <label className={labelClass(popover)} htmlFor={inputId} id={labelId}>
-                    {label}
-                </label>
+        <div
+            className={cn(
+                "rounded-app-2xl bg-app-group has-[input:focus-visible]:border-app-tint has-[input:focus-visible]:ring-app-tint/22 flex w-full flex-col gap-1.5 border border-transparent px-5 pt-3.5 pb-4 has-[input:focus-visible]:ring-3",
+                className
             )}
-            <div className={rowClass(popover)}>
-                {popover ? null : (
-                    <CurrencyControl
-                        code={code}
-                        codes={codes}
-                        disabled={disabled}
-                        labelId={label === undefined ? undefined : labelId}
-                        onPick={pick}
-                        options={options}
-                        popover={false}
-                    />
-                )}
+        >
+            <label className="text-app-body text-app-muted" htmlFor={inputId} id={labelId}>
+                {label}
+            </label>
+            <div className="flex items-center gap-3">
                 <input
-                    aria-describedby={inputDescription}
-                    aria-invalid={warned || invalid || undefined}
-                    aria-label={label === undefined ? amountIn(currencyDisplayFor(code).name) : undefined}
+                    aria-describedby={warned ? warnId : undefined}
+                    aria-invalid={warned || undefined}
                     autoComplete="off"
-                    className={amountClass(popover)}
+                    className="dash-figure rounded-app-sm aria-invalid:text-app-warn text-app-display min-w-0 flex-1 bg-transparent text-start font-medium tracking-tight outline-none"
                     data-slot="money-input"
-                    disabled={disabled}
                     id={inputId}
                     inputMode="decimal"
                     onBlur={blur}
                     onChange={typed}
                     onFocus={focus}
                     onPaste={paste}
-                    placeholder={placeholder ?? "0"}
+                    placeholder="0"
                     ref={input}
                     spellCheck={false}
                     value={shown}
                 />
-                {popover ? (
-                    <CurrencyControl
-                        code={code}
-                        codes={codes}
-                        disabled={disabled}
-                        labelId={label === undefined ? undefined : labelId}
-                        onPick={pick}
-                        options={options}
-                        popover
-                    />
-                ) : null}
+                <CurrencyControl code={code} codes={codes} labelId={labelId} onPick={pick} options={options} />
             </div>
-            {detail && !popover ? <span className="text-app-caption text-app-muted">{detail}</span> : null}
-            {warned && !invalid ? (
+            {warned ? (
                 <span className="text-app-warn text-app-label" id={warnId} role="alert">
                     {form.amountRequired}
                 </span>

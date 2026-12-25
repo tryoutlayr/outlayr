@@ -13,6 +13,7 @@ import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
+import { bankBalanceGap, linkedBankForAccount } from "@outlayr/money/bank-balance";
 import { decimalsFor } from "@outlayr/money/currency";
 import { entryLook } from "@outlayr/money/ledger-log";
 import { isoDay } from "@outlayr/money/ledger-zone";
@@ -50,7 +51,6 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { bankOverviewQuery } from "@/lib/account-state";
 import { checkedAccount } from "@/lib/account-writes";
-import { bankBalanceGap, linkedBankForAccount } from "@/lib/bank-balance";
 import { editableDoc } from "@/lib/bulk-writes";
 import { currencyOptionsFor } from "@/lib/currency-pick";
 import { openAccounts } from "@/lib/dashboard-series-ledger";

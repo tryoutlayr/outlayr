@@ -159,7 +159,11 @@ export function FeeEditor({
     open: boolean;
     saved: number;
 }) {
-    const { fee, pay } = useIntlayer("dashboard-installments-dialogs");
+    const {
+        fee: { remove },
+        pay,
+    } = useIntlayer("dashboard-installments-dialogs");
+    const { fee } = useIntlayer("dashboard-installments");
     const { money } = useDisplayFormat();
     if (!open) {
         return (
@@ -189,7 +193,7 @@ export function FeeEditor({
                 />
             </div>
             <Button
-                aria-label={fee.remove.value}
+                aria-label={remove.value}
                 className="size-app-control"
                 onClick={() => {
                     onAmount(null);
