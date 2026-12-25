@@ -76,6 +76,18 @@ describe("plan steps", () => {
         expect(planOf([moved])).toBeUndefined();
     });
 
+    it("takes the place of the unsaved plan it holds, so nothing is saved twice or lost", () => {
+        const lunch = { ...TAXI, set: [{ field: "amount", value: "8" }] } as const;
+        const uber = { ...DELETE, find: [{ field: "matching", value: "Uber" }] } as const;
+        const planned = planOf([TAXI, TAXI, uber]);
+        const changedBy = (plan: readonly StepOutput[]) =>
+            proposeDraft({ ...NOTHING, plan }, CONTEXT, "", undefined, planned).changed;
+        expect(planned).toHaveLength(3);
+        expect(changedBy([TAXI, uber, TAXI, lunch])).toStrictEqual([]);
+        // One of the two taxis is not there.
+        expect(changedBy([TAXI, uber, lunch])).toBeUndefined();
+    });
+
     it("hands a plan back to the model in the shape it reads, losing nothing", () => {
         const plan = planOf([
             { ...TAXI, set: [...TAXI.set, { field: "recurrence", value: "2 weeks" }] },

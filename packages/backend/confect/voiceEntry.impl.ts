@@ -153,7 +153,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     yield* Fiber.join(writer);
     const result = Option.isNone(answered)
         ? { failed: true as const }
-        : { proposed: proposeDraft(answered.value, context, text, previous?.draft) };
+        : { proposed: proposeDraft(answered.value, context, text, previous?.draft, planned) };
     yield* runMutation(refs.internal.voiceEntry.answerTurn, { attempt, result, turnId });
     return Option.isNone(answered) ? failure("providerError", text) : success;
 });
