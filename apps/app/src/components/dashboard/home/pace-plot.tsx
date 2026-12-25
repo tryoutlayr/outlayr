@@ -1,3 +1,4 @@
+import { useEventListener } from "@outlayr/shared/lifecycle";
 import { useBox } from "@outlayr/shared/use-box";
 import { useState, useSyncExternalStore } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, TouchEvent } from "react";
@@ -486,6 +487,23 @@ function usePaceInteraction(days: readonly string[], points: readonly PacePoint[
     const coordinate = coordinateX === undefined ? undefined : { x: coordinateX, y: coordinateY };
     const activePoint = points[activeIndex ?? -1];
     const active = activePoint !== undefined && coordinate !== undefined;
+    const [dismissedAt, setDismissedAt] = useState<CurvePoint | null>(null);
+    if (dismissedAt !== null && (dismissedAt.x !== coordinateX || dismissedAt.y !== coordinateY)) {
+        setDismissedAt(null);
+    }
+
+    // On the document: the pointer can show the tooltip while focus is elsewhere.
+    useEventListener(
+        (listener: (event: globalThis.KeyboardEvent) => void) => {
+            document.addEventListener("keydown", listener);
+            return () => document.removeEventListener("keydown", listener);
+        },
+        (event) => {
+            if (event.key === "Escape" && active) {
+                setDismissedAt({ x: coordinate.x, y: coordinate.y });
+            }
+        }
+    );
 
     const hoverAt = (clientX: number, clientY: number, target: SVGSVGElement) => {
         const rect = target.getBoundingClientRect();
@@ -563,6 +581,7 @@ function usePaceInteraction(days: readonly string[], points: readonly PacePoint[
         active,
         activePoint,
         coordinate,
+        dismissed: dismissedAt !== null,
         handlers: {
             onBlur: blurChart,
             onFocus: focusChart,
@@ -601,7 +620,7 @@ export function PacePlot({
     const { height, width } = box;
     const geometry = paceGeometry(days, width, height, ceiling);
     const { plot, xOf, yOf } = geometry;
-    const { active, activePoint, coordinate, handlers } = usePaceInteraction(days, points, geometry);
+    const { active, activePoint, coordinate, dismissed, handlers } = usePaceInteraction(days, points, geometry);
     const spentPoints = linePointsOf(points, geometry, "spent");
     const previousPoints = compare ? linePointsOf(points, geometry, "previous") : [];
     const activeY = yOf(activePoint?.spent ?? Number.NaN);
@@ -646,7 +665,7 @@ export function PacePlot({
         top: 0,
         transition: active && !prefersReducedMotion ? TOOLTIP_TRANSITION : undefined,
         transform: placed === undefined ? undefined : `translate(${placed.x}px, ${placed.y}px)`,
-        visibility: active && placed !== undefined ? "visible" : "hidden",
+        visibility: active && !dismissed && placed !== undefined ? "visible" : "hidden",
     };
 
     return (
