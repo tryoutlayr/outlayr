@@ -211,21 +211,7 @@ function useSettledAccountRows(
             });
         }
     }
-    for (const row of outsideRows) {
-        const date = row.date.getTime();
-        rows.push({
-            amount: row.amount,
-            amountUsd: row.amountUsd,
-            currency: account.currency,
-            date,
-            dateKey: utcDateString(date),
-            foreign: false,
-            income: true,
-            localId: row.id,
-            uncleared: false,
-        });
-    }
-    for (const row of moveRows) {
+    for (const row of [...outsideRows, ...moveRows]) {
         const date = row.date.getTime();
         rows.push({
             amount: row.amount,

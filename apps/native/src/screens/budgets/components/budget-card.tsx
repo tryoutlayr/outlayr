@@ -33,7 +33,7 @@ const FIGURE_SIZE = 26;
 const CELL_INSET = 14;
 const SUFFIX_ALLOWANCE = 40;
 
-const cellClass = (right: boolean) =>
+export const cellClass = (right: boolean) =>
     cn("gap-1.5 pt-3 pb-4 active:opacity-70", right ? "border-border border-l pl-3.5" : "pr-3.5");
 
 /** No swipe-to-delete: at half a screen wide the gesture fights the scroll. Long press opens the same actions. */
@@ -126,25 +126,26 @@ export function BudgetCard({
 }
 
 export function NewBudgetCell({
+    label,
     onPress,
     right,
     width,
 }: {
+    label: string;
     onPress: () => void;
     right: boolean;
     width: number | null;
 }) {
-    const t = useTranslation();
     return (
         <Pressable
-            accessibilityLabel={t("budgets.grid.new")}
+            accessibilityLabel={label}
             accessibilityRole="button"
             className={cn(cellClass(right), "justify-center")}
             onPress={onPress}
             style={width === null ? { flex: 1 } : { width }}
         >
             <Text className="text-title text-muted">+</Text>
-            <MonoLabel>{t("budgets.grid.new")}</MonoLabel>
+            <MonoLabel>{label}</MonoLabel>
         </Pressable>
     );
 }

@@ -6,6 +6,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { exchangeRates, installmentPlans, installments, outsidePayments } from "@/db/schema";
+import { BLANK_TRANSFER_LOG_ROW } from "@/domain/transfer-log-rows";
 import type { TransferLogRow } from "@/domain/transfer-log-rows";
 import { marketRateFor } from "@/domain/transfer-rate-options";
 
@@ -118,31 +119,15 @@ export function useOutsidePaymentRows(
     return account === null
         ? []
         : rows.map((row) => ({
+              ...BLANK_TRANSFER_LOG_ROW,
               amount: row.amount,
               amountUsd: row.amountUsd,
-              categoryColor: null,
-              categoryEmoji: null,
-              categoryIcon: null,
-              categoryId: null,
-              categoryName: null,
-              createdBy: null,
               currency: account.currency,
-              customColor: null,
               date: row.date,
               day: startOfDay(row.date),
-              emoji: null,
-              ends: null,
-              exchangeRate: null,
-              exchangeRateType: null,
               excludedFromTotals: false,
-              feeForId: null,
-              icon: null,
               id: row.id,
-              imageColor: null,
-              imageUri: null,
               income: true,
-              installmentId: null,
-              lent: 0,
               moved: {
                   arrived: row.amount,
                   arrivedCurrency: account.currency,
@@ -152,16 +137,8 @@ export function useOutsidePaymentRows(
               },
               note: `${sender} → ${account.name}`,
               planId: row.planId,
-              recurringAnchorDay: null,
-              recurringCoefficient: 1,
-              recurringEndDate: null,
-              recurringType: 0,
-              share: null,
               sign: "+",
               transferId: row.id,
-              unreviewed: false,
-              uncleared: false,
-              unsent: false,
           }));
 }
 

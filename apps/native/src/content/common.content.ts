@@ -46,6 +46,20 @@ const common = {
             fr: "Continuer",
             pt: "Continuar",
         }),
+        "common.copied": t({
+            en: "Copied",
+            de: "Kopiert",
+            es: "Copiado",
+            fr: "Copié",
+            pt: "Copiado",
+        }),
+        "common.copy": t({
+            en: "Copy",
+            de: "Kopieren",
+            es: "Copiar",
+            fr: "Copier",
+            pt: "Copiar",
+        }),
         "common.delete": t({
             en: "Delete",
             de: "Löschen",

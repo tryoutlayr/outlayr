@@ -19,13 +19,13 @@ import type { TranslateFn } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
+import { PAYDAY_RHYTHMS } from "../types";
 import type { PaydayRhythmParam } from "../types";
 import { dayWord, weekdayWord } from "../words";
 import { PaydayAmount } from "./payday-amount";
 import { PaydayDateSlot } from "./payday-date-slot";
 import { PaydaySlot } from "./payday-slot";
 
-const RHYTHM_OPTIONS: readonly PaydayRhythmParam[] = ["monthly", "twice", "weekly", "fortnightly", "varies"];
 const DAY_CHOICES = [...Array.from({ length: 30 }, (_, index) => index + 1), LAST_DAY] as const;
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
@@ -94,7 +94,7 @@ export function PaydaySentenceBlock({
     const currentRhythm: PaydayRhythmParam = mode === "varies" ? "varies" : pattern.kind;
     const onceDateLabel = onceDate === null ? null : formatSentenceDate(onceDate, language, zone);
 
-    const rhythmItems: ActionMenuItem[] = RHYTHM_OPTIONS.map((option) => ({
+    const rhythmItems: ActionMenuItem[] = PAYDAY_RHYTHMS.map((option) => ({
         id: `rhythm-${option}`,
         label: t(`payday.option.${option}`),
         onPress: () => onChooseRhythm(option),

@@ -68,6 +68,21 @@ export const pickBackupFile = Effect.fn("AppImportFile.pick")(function* pickBack
           } satisfies BackupSource);
 });
 
+function readBackupDatabase(
+    bytes: Uint8Array,
+    read: (database: ReturnType<typeof deserializeDatabaseSync>) => BackupReading
+): BackupReading {
+    let database: ReturnType<typeof deserializeDatabaseSync> | null = null;
+    try {
+        database = deserializeDatabaseSync(bytes);
+        return read(database);
+    } catch {
+        return { error: { detail: "unreadable_database", kind: "damaged" }, ok: false };
+    } finally {
+        database?.closeSync();
+    }
+}
+
 export const readBackupFile = Effect.fn("AppImportFile.read")(function* readBackupFile(
     source: BackupSource,
     fallbackCurrency: string
@@ -98,21 +113,14 @@ export const readBackupFile = Effect.fn("AppImportFile.read")(function* readBack
         if (!isSqliteFile(bytes)) {
             return { error: { detail: "not_sqlite", kind: "notExport" }, ok: false } satisfies BackupReading;
         }
-        return yield* Effect.sync((): BackupReading => {
-            let database: ReturnType<typeof deserializeDatabaseSync> | null = null;
-            try {
-                database = deserializeDatabaseSync(bytes);
-                const opened = database;
+        return yield* Effect.sync((): BackupReading =>
+            readBackupDatabase(bytes, (opened) => {
                 const reading = readBluecoinsSnapshot((sql) => opened.getAllSync<object>(sql));
                 return reading.ok
                     ? ({ currencyGuesses: {}, ok: true, snapshot: reading.snapshot } satisfies BackupReading)
                     : reading;
-            } catch {
-                return { error: { detail: "unreadable_database", kind: "damaged" }, ok: false };
-            } finally {
-                database?.closeSync();
-            }
-        });
+            })
+        );
     }
     if (source.app === "moneyPro") {
         const reading = readMoneyProReport(bytes, fallbackCurrency);
@@ -124,20 +132,11 @@ export const readBackupFile = Effect.fn("AppImportFile.read")(function* readBack
     if (!archive.ok) {
         return { error: archive.error, ok: false } satisfies BackupReading;
     }
-    return yield* Effect.sync((): BackupReading => {
-        let database: ReturnType<typeof deserializeDatabaseSync> | null = null;
-        try {
-            database = deserializeDatabaseSync(archive.database);
-            const opened = database;
-            return {
-                currencyGuesses: {},
-                ok: true,
-                snapshot: readMoneyManagerSnapshot((sql) => opened.getAllSync<object>(sql), archive.version),
-            };
-        } catch {
-            return { error: { detail: "unreadable_database", kind: "damaged" }, ok: false };
-        } finally {
-            database?.closeSync();
-        }
-    });
+    return yield* Effect.sync((): BackupReading =>
+        readBackupDatabase(archive.database, (opened) => ({
+            currencyGuesses: {},
+            ok: true,
+            snapshot: readMoneyManagerSnapshot((sql) => opened.getAllSync<object>(sql), archive.version),
+        }))
+    );
 });

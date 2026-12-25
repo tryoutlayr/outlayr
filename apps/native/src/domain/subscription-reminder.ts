@@ -134,9 +134,7 @@ export type LeadLabelKey =
 
 export function leadLabelKey(lead: number | null): LeadLabelKey {
     switch (normalizeLead(lead)) {
-        case null: {
-            return "settings.notifications.leadOff";
-        }
+        case null:
         case REMINDER_LEAD_OFF: {
             return "settings.notifications.leadOff";
         }

@@ -15,14 +15,11 @@ import { useMaterialColors } from "@/theme/use-material-colors";
 
 import { setPins, usePins } from "./preferences";
 import { ToolIcon } from "./tool-icon";
-import { useExploreSections } from "./tools";
+import { TOOL_STYLES } from "./tool-styles";
+import { toolsById, useExploreSections } from "./tools";
 import type { Tool } from "./tools";
 
 const android = Platform.OS === "android";
-
-function toolsById(tools: Tool[], ids: readonly ToolId[]) {
-    return ids.map((id) => tools.find((tool) => tool.id === id)).filter((tool) => tool !== undefined);
-}
 
 export function Pins() {
     const t = useTranslation();
@@ -140,22 +137,8 @@ export function Pins() {
 }
 
 const styles = StyleSheet.create({
-    group: { marginTop: android ? 22 : 19 },
-    heading: {
-        fontSize: 20,
-        letterSpacing: android ? -0.35 : -0.6,
-        lineHeight: 26,
-        flexShrink: 1,
-    },
-    header: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginBottom: 8,
-    },
+    ...TOOL_STYLES,
     hairline: { height: StyleSheet.hairlineWidth, marginBottom: 12 },
-    edit: { flexDirection: "row", maxWidth: "100%", alignItems: "center", gap: 6, minHeight: 30 },
     editor: { borderRadius: 22, padding: 14 },
     editorNote: { marginBottom: 10 },
     choice: {

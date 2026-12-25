@@ -104,17 +104,10 @@ export const attachMerchantLogo = Effect.fn("TransactionForm.attachLogo")(functi
     return true;
 });
 
-export interface ShareWebsiteInput {
+export interface ShareWebsiteInput extends CarryInput {
     currency: string;
-    db: Database;
     domain: string;
-    forCurrency: string | null;
-    forIncome: boolean;
-    globalCurrency: string;
     locale: string | undefined;
-    merchant: string;
-    read: () => { carryCategory: boolean; carryTags: boolean; domain: string | null };
-    savedId: string;
 }
 
 const sharedCategoryName = (db: Database, savedId: string) => {

@@ -306,13 +306,6 @@ const transaction = {
             pt: "Salvar alterações",
             "pt-PT": "Guardar alterações",
         }),
-        "transaction.edit.title": t({
-            en: "Edit",
-            de: "Bearbeiten",
-            es: "Editar",
-            fr: "Modifier",
-            pt: "Editar",
-        }),
         "transaction.exchange.soldDollars": t({
             en: "Sold dollars? Log it as an exchange",
             de: "Dollars verkauft? Als Tausch erfassen",

@@ -275,7 +275,7 @@ function CliSteps({ signedIn, surface }: { signedIn: boolean; surface: Extract<A
                     size="md"
                     variant="primary"
                 >
-                    {t(copied ? "settings.assistants.copied" : "settings.assistants.copyPrompt")}
+                    {t(copied ? "common.copied" : "settings.assistants.copyPrompt")}
                 </Button>
                 <View className="bg-surface-secondary rounded-xl p-3">
                     <Text className="text-foreground text-subtitle font-mono" selectable>
@@ -338,7 +338,7 @@ function CopyField({ value, disabled = false }: { value: string; disabled?: bool
                 {value}
             </Text>
             <Pressable
-                accessibilityLabel={t("settings.assistants.copy")}
+                accessibilityLabel={t("common.copy")}
                 accessibilityRole="button"
                 className="active:opacity-60"
                 disabled={disabled}

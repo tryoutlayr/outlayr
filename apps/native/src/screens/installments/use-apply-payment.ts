@@ -1,18 +1,24 @@
-import { decimalsFor } from "@outlayr/money/currency";
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
-import { useAccountBalanceDetails } from "@/data/accounts";
+import { useAccountBalanceDetails, useAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
 import { cardStatement } from "@/data/card-statement";
-import { planAllocations, unappliedStatement, useFreePayments } from "@/data/installment-allocations";
+import {
+    fromMinor,
+    planAllocations,
+    toMinor,
+    unappliedStatement,
+    useFreePayments,
+} from "@/data/installment-allocations";
 import type { UnappliedCuota } from "@/data/installment-allocations";
 import { useInstallmentPlans } from "@/data/installments";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
+import { formatSentenceDate } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
 import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -30,13 +36,10 @@ export interface ApplyPaymentForm {
     failure: string | null;
     money: (value: number) => string;
     payments: { date: Date; free: number; transferId: string }[];
+    summary: string;
     toggle: (installmentId: string) => void;
     totalFree: number;
 }
-
-const toMinor = (amount: number, currency: string) => Math.round(amount * 10 ** decimalsFor(currency));
-
-const fromMinor = (minor: number, currency: string) => minor / 10 ** decimalsFor(currency);
 
 function totalFreeMinor(payments: readonly { free: number }[], currency: string): number {
     return payments.reduce((sum, payment) => sum + toMinor(payment.free, currency), 0);
@@ -54,6 +57,22 @@ function pickDefaults(cuotas: readonly UnappliedCuota[], freeMinor: number, curr
         spent = next;
     }
     return picked;
+}
+
+export function useApplyEntry(accountId: string): Account | null {
+    const db = useDatabase();
+    const router = useRouter();
+    const accounts = useAccounts(db);
+    const account = accounts.find((row) => row.id === accountId) ?? null;
+    const left = useRef(false);
+    const leave = () => {
+        if (!left.current) {
+            left.current = true;
+            router.back();
+        }
+    };
+    useLeaveWhenGone(account === null, leave);
+    return account;
 }
 
 export function useApplyPayment(account: Account): ApplyPaymentForm | null {
@@ -115,6 +134,11 @@ export function useApplyPayment(account: Account): ApplyPaymentForm | null {
     const checkedMinor = checkedCuotas.reduce((sum, cuota) => sum + toMinor(cuota.remaining, account.currency), 0);
     const amount = fromMinor(Math.min(checkedMinor, freeMinor), account.currency);
     const money = (value: number) => formatAmount(value, account.currency, showCents, language);
+    const [first] = entry.payments;
+    const summary =
+        entry.payments.length === 1 && first
+            ? t("installments.apply.payment", { date: formatSentenceDate(first.date, language, zone) })
+            : t("installments.apply.payments", { count: entry.payments.length });
 
     // Allocations are per plan and a plan pays its earliest due cuotas first, the order `cuotas` is sorted in, so
     // picks stay an earliest-first run per plan.
@@ -166,6 +190,7 @@ export function useApplyPayment(account: Account): ApplyPaymentForm | null {
         failure,
         money,
         payments: entry.payments,
+        summary,
         toggle,
         totalFree: fromMinor(freeMinor, account.currency),
     };

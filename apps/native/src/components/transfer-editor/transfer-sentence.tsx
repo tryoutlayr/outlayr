@@ -83,8 +83,8 @@ export function TransferSentence({
         feeSide: t("transfers.field.feeSide"),
         from: t("transfers.field.from"),
         outside: t("transfers.field.outside"),
-        rate: t("transfers.field.rate"),
-        rateType: t("transfers.field.rateType"),
+        rate: t("transaction.rate.title"),
+        rateType: t("transaction.rate.source"),
         to: t("transfers.field.to"),
         when: t("transfers.field.date"),
     } satisfies Record<TransferSentenceSlot, string>;

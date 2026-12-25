@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useImperativeHandle, useRef, useState } from "react";
 import type { Ref } from "react";
 import { Platform, View } from "react-native";
-import Animated, { FadeInLeft, FadeInRight, ReduceMotion } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 
 import { canAdvance, IMPORT_STEPS } from "@/domain/import-flow";
@@ -16,15 +16,13 @@ import { importDraftStore, useImportDraft } from "@/lib/import-draft-store";
 import { posthog } from "@/lib/posthog";
 
 import { ResumeNotice } from "./resume-notice";
-import { SheetHeader } from "./sheet-header";
+import { SheetHeader, titleEntering } from "./sheet-header";
 import { DoneStep } from "./steps/done-step";
 import { FileStep } from "./steps/file-step";
 import { ResolveStep } from "./steps/resolve-step";
 import { ReviewStep } from "./steps/review-step";
 import { SourceStep } from "./steps/source-step";
 import { useChooseImportFile } from "./use-choose-import-file";
-
-const STEP_TRANSITION_MS = 200;
 
 const STEP_TITLE = {
     done: "import.titleDone",
@@ -150,10 +148,6 @@ export function ImportSheet({ ref }: ImportSheetProps) {
     const back = STEP_BACK[step];
     const onBack = back == null ? undefined : () => importDraftStore.setStep(back);
 
-    const entering = (forward ? FadeInRight : FadeInLeft)
-        .duration(STEP_TRANSITION_MS)
-        .reduceMotion(ReduceMotion.System);
-
     return (
         <BottomSheetModal
             backgroundStyle={{
@@ -177,7 +171,7 @@ export function ImportSheet({ ref }: ImportSheetProps) {
                         <SheetHeader forward={forward} onBack={onBack} onClose={dismiss} title={t(STEP_TITLE[step])} />
 
                         {draft.ui.resumed ? <ResumeNotice onStartOver={() => importDraftStore.clear()} /> : null}
-                        <Animated.View className="flex-1" entering={entering} key={step}>
+                        <Animated.View className="flex-1" entering={titleEntering(forward)} key={step}>
                             <StepBody onDone={dismiss} onOpenFeatureLab={onOpenFeatureLab} step={step} />
                         </Animated.View>
                     </View>

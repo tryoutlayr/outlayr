@@ -6,7 +6,6 @@ import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { HeroNumber } from "@/components/amount-text";
 import { FilledButton } from "@/components/filled-button";
 import { InlineFailure } from "@/components/form/inline-failure";
-import { ChoiceRow } from "@/components/list/list-row";
 import { OutlinedDateField } from "@/components/material/outlined-date-field";
 import { OutlinedSelectField } from "@/components/material/outlined-field";
 import { MonoLabel } from "@/components/mono-label";
@@ -15,11 +14,10 @@ import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
-import { formatSentenceDate } from "@/domain/dates";
-import { useLanguage, useTranslation } from "@/i18n/context";
+import { useTranslation } from "@/i18n/context";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
-import { SourceChoice, SourceTile, usePayEntry, usePayForm } from "./pay-form";
+import { PaidRows, SourceChooser, usePayEntry, usePayForm } from "./pay-form";
 import type { PayFormProps } from "./pay-form";
 
 function fieldValue(value: string) {
@@ -41,7 +39,6 @@ function PayForm(props: PayFormProps) {
     const zone = useLedgerZone(useDatabase());
     const { accounts, account, alreadyPaid, sources } = props;
     const t = useTranslation();
-    const { language } = useLanguage();
     const m3 = useMaterialColors();
     const insets = useSafeAreaInsets();
     const {
@@ -52,15 +49,18 @@ function PayForm(props: PayFormProps) {
         canPay,
         confirm,
         converted,
+        ctaLabel,
         date,
         discard,
         failure,
         forLabel,
         from,
+        fromLabel,
         minorUnits,
         money,
         padRef,
         padText,
+        paidLabel,
         pickFrom,
         pickPaid,
         pickingFrom,
@@ -69,15 +69,7 @@ function PayForm(props: PayFormProps) {
         setPadText,
         setPickingFrom,
     } = usePayForm(props);
-    let fromLabel = `${t("installments.from.none")} · ${t("installments.notFromAccount")}`;
-    if (applyFrom !== null) {
-        fromLabel = t("installments.apply.payment", { date: formatSentenceDate(applyFrom.date, language, zone) });
-    } else if (from) {
-        fromLabel = from.name;
-    }
     const payTitle = account ? t("installments.pay.to", { account: account.name }) : undefined;
-    const paidLabel = (payment: { date: Date }) =>
-        t("installments.apply.payment", { date: formatSentenceDate(payment.date, language, zone) });
 
     return (
         <View className="bg-m3-surface-container-low flex-1">
@@ -100,48 +92,29 @@ function PayForm(props: PayFormProps) {
             >
                 {pickingFrom ? (
                     <View>
-                        <ChoiceRow
-                            detail={t("installments.from.outside", { account: accountName })}
-                            label={t("installments.from.none")}
-                            leading={<SourceTile account={null} />}
-                            onPress={() => pickFrom(null)}
-                            selected={applyFrom === null && from === null}
+                        <SourceChooser
+                            accountName={accountName}
+                            amount={amount}
+                            applyFrom={applyFrom}
+                            date={date}
+                            from={from}
+                            onPickFrom={pickFrom}
+                            sources={sources}
+                            toCurrency={plan.currency}
                         />
-                        {sources.map((option) => (
-                            <SourceChoice
-                                account={option}
-                                amount={amount}
-                                date={date}
-                                key={option.id}
-                                onPress={() => pickFrom(option.id)}
-                                selected={applyFrom === null && option.id === from?.id}
-                                toCurrency={plan.currency}
-                            />
-                        ))}
                         {alreadyPaid.length === 0 ? null : (
                             <>
                                 <MonoLabel accessibilityRole="header" className="pt-4 pb-1.5">
                                     {t("installments.from.alreadyPaid")}
                                 </MonoLabel>
-                                {alreadyPaid.map((payment) => (
-                                    <ChoiceRow
-                                        detail={t("installments.from.free", {
-                                            amount: money(payment.toAmount),
-                                            free: money(payment.free),
-                                        })}
-                                        key={payment.transferId}
-                                        label={paidLabel(payment)}
-                                        leading={
-                                            <SourceTile
-                                                account={
-                                                    accounts.find((row) => row.id === payment.fromAccountId) ?? null
-                                                }
-                                            />
-                                        }
-                                        onPress={() => pickPaid(payment)}
-                                        selected={applyFrom?.transferId === payment.transferId}
-                                    />
-                                ))}
+                                <PaidRows
+                                    accounts={accounts}
+                                    alreadyPaid={alreadyPaid}
+                                    applyFrom={applyFrom}
+                                    money={money}
+                                    onPickPaid={pickPaid}
+                                    paidLabel={paidLabel}
+                                />
                             </>
                         )}
                     </View>
@@ -193,16 +166,7 @@ function PayForm(props: PayFormProps) {
                         ) : null}
                         <View className="pt-2">
                             <InlineFailure message={failure} />
-                            <FilledButton
-                                busy={busy}
-                                disabled={busy || !canPay}
-                                label={
-                                    applyFrom === null
-                                        ? t("installments.pay", { amount: money(amount) })
-                                        : t("installments.apply.cta", { amount: money(amount) })
-                                }
-                                onPress={confirm}
-                            />
+                            <FilledButton busy={busy} disabled={busy || !canPay} label={ctaLabel} onPress={confirm} />
                         </View>
                     </View>
                 )}

@@ -29,8 +29,9 @@ import { appRuntime } from "@/lib/runtime";
 
 import { useMeta } from "./app-meta";
 import { expenseContributionQuery } from "./budget-spent";
-import { budgetsRepo, nextBudgetStart } from "./budgets-core";
+import { budgetsRepo, nextBudgetStart, trimmedBudgetName } from "./budgets-core";
 import { useCategoryMeta } from "./categories";
+import type { CategoryMetaRow } from "./categories";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
 import { categoryScopedRows, partInScope } from "./splits-core";
@@ -181,6 +182,27 @@ export function useExpenseContributions(
     return expenseContributionsFrom(data, parts, categoryMeta, valuation.displayCurrency, valuation.rates);
 }
 
+function categoryBudgetView(
+    row: Budget,
+    figures: ReturnType<typeof categoryBudgetFigures>,
+    meta?: CategoryMetaRow
+): CategoryBudgetView {
+    return {
+        ...figures,
+        anchor: row.startDate ?? figures.window.start,
+        categoryId: row.categoryId,
+        color: meta?.color ?? "#767676",
+        currency: row.currency,
+        customName: trimmedBudgetName(row.name),
+        emoji: meta?.emoji ?? null,
+        icon: meta?.icon ?? null,
+        id: row.id,
+        name: trimmedBudgetName(row.name) ?? meta?.name ?? "Budget",
+        rollover: row.rollover,
+        type: row.type,
+    };
+}
+
 // Null means no budget is set, never "not read yet": the read runs in render. Only the current window is written
 // back: browsing a closed one must not move the anchor the budget runs on.
 export function useMainBudget(
@@ -209,9 +231,9 @@ export function useMainBudget(
         ...figures,
         anchor: row.startDate ?? figures.window.start,
         currency: row.currency,
-        customName: row.name?.trim() ? row.name.trim() : null,
+        customName: trimmedBudgetName(row.name),
         id: row.id,
-        name: row.name?.trim() ? row.name.trim() : translateNow("budgets.scope.everything"),
+        name: trimmedBudgetName(row.name) ?? translateNow("budgets.scope.everything"),
         periodsBack: periodsBackTo(current.start, row.type, earliestDate(contributions), zone),
         rollover: row.rollover,
         type: row.type,
@@ -285,20 +307,7 @@ export function usePerCategoryBudgets(
     return rows.map((row) => {
         const figures = categoryBudgetFigures(row, contributions, { displayCurrency, now, rates, zone });
         const meta = row.categoryId ? categoryMeta.get(row.categoryId) : undefined;
-        return {
-            ...figures,
-            anchor: row.startDate ?? figures.window.start,
-            categoryId: row.categoryId,
-            color: meta?.color ?? "#767676",
-            currency: row.currency,
-            customName: row.name?.trim() ? row.name.trim() : null,
-            emoji: meta?.emoji ?? null,
-            icon: meta?.icon ?? null,
-            id: row.id,
-            name: row.name?.trim() ? row.name.trim() : (meta?.name ?? "Budget"),
-            rollover: row.rollover,
-            type: row.type,
-        };
+        return categoryBudgetView(row, figures, meta);
     });
 }
 
@@ -407,20 +416,7 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
             spent: sumValuedIn(windowTransactions, displayCurrency, rates),
         });
         const meta = row.categoryId ? categoryMeta.get(row.categoryId) : undefined;
-        budget = {
-            ...figures,
-            anchor: row.startDate ?? figures.window.start,
-            categoryId: row.categoryId,
-            color: meta?.color ?? "#767676",
-            currency: row.currency,
-            customName: row.name?.trim() ? row.name.trim() : null,
-            emoji: meta?.emoji ?? null,
-            icon: meta?.icon ?? null,
-            id: row.id,
-            name: row.name?.trim() ? row.name.trim() : (meta?.name ?? "Budget"),
-            rollover: row.rollover,
-            type: row.type,
-        };
+        budget = categoryBudgetView(row, figures, meta);
     }
 
     const periodsBack = current && row ? periodsBackTo(current.start, row.type, earliest, zone) : 0;

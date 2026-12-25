@@ -7,7 +7,6 @@ import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { HeroNumber } from "@/components/amount-text";
 import { EditorCta } from "@/components/editor-cta";
 import { InlineFailure } from "@/components/form/inline-failure";
-import { ChoiceRow } from "@/components/list/list-row";
 import { MonoLabel } from "@/components/mono-label";
 import { ScreenHeader } from "@/components/screen-header";
 import { revealEntering } from "@/components/sentence/sentence-motion";
@@ -17,13 +16,13 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
-import { formatSentenceDate, formatTargetDate, formatTime } from "@/domain/dates";
+import { formatTargetDate, formatTime } from "@/domain/dates";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { CompactDatePicker } from "@/screens/budgets/components/compact-date-picker";
 import { EditorRow } from "@/screens/budgets/components/editor-row";
 import { useColors } from "@/theme/use-colors";
 
-import { SourceChoice, SourceTile, usePayEntry, usePayForm } from "./pay-form";
+import { PaidRows, SourceChooser, usePayEntry, usePayForm } from "./pay-form";
 import type { PayFormProps } from "./pay-form";
 
 /** Installments never post themselves. */
@@ -49,15 +48,18 @@ function PayForm(props: PayFormProps) {
         canPay,
         confirm,
         converted,
+        ctaLabel,
         date,
         discard,
         failure,
         forLabel,
         from,
+        fromLabel,
         minorUnits,
         money,
         padRef,
         padText,
+        paidLabel,
         pickFrom,
         pickPaid,
         pickingDate,
@@ -68,19 +70,6 @@ function PayForm(props: PayFormProps) {
         setPickingDate,
         setPickingFrom,
     } = usePayForm(props);
-
-    const paidLabel = (payment: { date: Date }) =>
-        t("installments.apply.payment", { date: formatSentenceDate(payment.date, language, zone) });
-    let fromValue = `${t("installments.from.none")} · ${t("installments.notFromAccount")}`;
-    if (applyFrom !== null) {
-        fromValue = paidLabel(applyFrom);
-    } else if (from) {
-        fromValue = from.name;
-    }
-    const ctaLabel =
-        applyFrom === null
-            ? t("installments.pay", { amount: money(amount) })
-            : t("installments.apply.cta", { amount: money(amount) });
 
     return (
         <View className="bg-background flex-1" collapsable={false}>
@@ -109,24 +98,16 @@ function PayForm(props: PayFormProps) {
                                 {t("installments.from")}
                             </MonoLabel>
                             <View className="border-border border-t">
-                                <ChoiceRow
-                                    detail={t("installments.from.outside", { account: accountName })}
-                                    label={t("installments.from.none")}
-                                    leading={<SourceTile account={null} />}
-                                    onPress={() => pickFrom(null)}
-                                    selected={applyFrom === null && from === null}
+                                <SourceChooser
+                                    accountName={accountName}
+                                    amount={amount}
+                                    applyFrom={applyFrom}
+                                    date={date}
+                                    from={from}
+                                    onPickFrom={pickFrom}
+                                    sources={sources}
+                                    toCurrency={plan.currency}
                                 />
-                                {sources.map((option) => (
-                                    <SourceChoice
-                                        account={option}
-                                        amount={amount}
-                                        date={date}
-                                        key={option.id}
-                                        onPress={() => pickFrom(option.id)}
-                                        selected={applyFrom === null && option.id === from?.id}
-                                        toCurrency={plan.currency}
-                                    />
-                                ))}
                             </View>
                             {alreadyPaid.length === 0 ? null : (
                                 <>
@@ -134,26 +115,14 @@ function PayForm(props: PayFormProps) {
                                         {t("installments.from.alreadyPaid")}
                                     </MonoLabel>
                                     <View className="border-border border-t">
-                                        {alreadyPaid.map((payment) => (
-                                            <ChoiceRow
-                                                detail={t("installments.from.free", {
-                                                    amount: money(payment.toAmount),
-                                                    free: money(payment.free),
-                                                })}
-                                                key={payment.transferId}
-                                                label={paidLabel(payment)}
-                                                leading={
-                                                    <SourceTile
-                                                        account={
-                                                            accounts.find((row) => row.id === payment.fromAccountId) ??
-                                                            null
-                                                        }
-                                                    />
-                                                }
-                                                onPress={() => pickPaid(payment)}
-                                                selected={applyFrom?.transferId === payment.transferId}
-                                            />
-                                        ))}
+                                        <PaidRows
+                                            accounts={accounts}
+                                            alreadyPaid={alreadyPaid}
+                                            applyFrom={applyFrom}
+                                            money={money}
+                                            onPickPaid={pickPaid}
+                                            paidLabel={paidLabel}
+                                        />
                                     </View>
                                 </>
                             )}
@@ -190,7 +159,7 @@ function PayForm(props: PayFormProps) {
                                 <EditorRow
                                     label={t("installments.from")}
                                     onPress={() => setPickingFrom(true)}
-                                    value={fromValue}
+                                    value={fromLabel}
                                 />
                                 {applyFrom === null ? (
                                     <>

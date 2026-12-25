@@ -18,27 +18,6 @@ const sharing = {
             pt: "Compartilhar",
             "pt-PT": "Partilhar",
         }),
-        "sharing.copied": t({
-            en: "Copied",
-            de: "Kopiert",
-            es: "Copiado",
-            fr: "Copié",
-            pt: "Copiado",
-        }),
-        "sharing.copy": t({
-            en: "Copy",
-            de: "Kopieren",
-            es: "Copiar",
-            fr: "Copier",
-            pt: "Copiar",
-        }),
-        "sharing.error.close": t({
-            en: "Close",
-            de: "Schließen",
-            es: "Cerrar",
-            fr: "Fermer",
-            pt: "Fechar",
-        }),
         "sharing.error.expired.body": t({
             en: "Ask {name} for a new link.",
             de: "Bitte {name} um einen neuen Link.",

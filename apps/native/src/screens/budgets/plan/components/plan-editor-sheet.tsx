@@ -11,7 +11,6 @@ import { useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { HeroNumber } from "@/components/amount-text";
-import { CategoryIconTile } from "@/components/category-icon-tile";
 import { MonoLabel } from "@/components/mono-label";
 import { Sentence } from "@/components/sentence/sentence";
 import { SheetDragRegion } from "@/components/sheet-drag-region";
@@ -33,6 +32,7 @@ import { useHaptics } from "@/lib/use-haptics";
 import { CHART_BAR } from "@/theme/chart";
 import { useColors } from "@/theme/use-colors";
 
+import { StatedScope, STATED } from "../../components/budget-stated";
 import { EditorRow } from "../../components/editor-row";
 import { EditorSwitch } from "../../components/editor-switch";
 import { SheetCommitButton } from "../../components/sheet-commit-button";
@@ -98,7 +98,6 @@ function PlanEditorYear(props: {
     return <PlanEditorBody {...props} key={year} onYear={setYear} year={year} />;
 }
 
-const STATED = "font-sans-medium text-[19px] leading-[28px] tracking-tight text-grammar";
 const PLOT = 120;
 const GUTTER = 20;
 const COLUMN_GAP = 4;
@@ -291,15 +290,12 @@ function PlanEditorBody({
                 <Sentence
                     slots={{
                         scope: (
-                            <View className="flex-row items-center gap-1.5">
-                                <CategoryIconTile
-                                    color={target.meta.color ?? "#767676"}
-                                    emoji={target.meta.emoji}
-                                    icon={target.meta.icon}
-                                    size={22}
-                                />
-                                <Text className={cn(STATED, "text-foreground")}>{target.meta.name ?? ""}</Text>
-                            </View>
+                            <StatedScope
+                                color={target.meta.color ?? null}
+                                emoji={target.meta.emoji}
+                                icon={target.meta.icon}
+                                name={target.meta.name ?? ""}
+                            />
                         ),
                         year: (
                             <Pressable

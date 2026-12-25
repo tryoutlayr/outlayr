@@ -9,11 +9,8 @@ import { useColors } from "@/theme/use-colors";
 
 import { AmountNumpad } from "./amount-numpad";
 import { GlassButton } from "./glass-button";
-import { SheetGestureRoot } from "./sheet-gesture-root";
+import { FIT_CONTENT, SheetGestureRoot } from "./sheet-gesture-root";
 import { Text } from "./text";
-
-/** Sized by its content: the sheet fits to it, so the root must not take `flex: 1`. */
-const FIT_CONTENT = { alignSelf: "stretch" } as const;
 
 interface AmountEntrySheetProps {
     code: string;

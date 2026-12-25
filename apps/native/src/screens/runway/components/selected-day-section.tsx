@@ -13,6 +13,7 @@ import type { Language } from "@/i18n/languages";
 
 import { rowName } from "../labels";
 import { EntryRows } from "./entry-rows";
+import { SectionHeading } from "./section-heading";
 
 interface SelectedDaySectionProps {
     accent: string;
@@ -71,13 +72,9 @@ export function SelectedDaySection({
         <View className="pt-5">
             <View className="flex-row items-start justify-between gap-3">
                 <View className="flex-1 gap-0.5">
-                    <Text
-                        accessibilityRole="header"
-                        className={cn("text-title android:font-sans-medium ios:font-sans-bold", textColor)}
-                        style={styles.heading}
-                    >
+                    <SectionHeading textColor={textColor}>
                         {formatChargeDate(selected.date, new Date(nowMs), language, zone)}
-                    </Text>
+                    </SectionHeading>
                     {before === null ? null : <Text className={cn("text-subtitle", mutedColor)}>{before}</Text>}
                 </View>
                 <Pressable
@@ -124,7 +121,3 @@ export function SelectedDaySection({
         </View>
     );
 }
-
-const styles = {
-    heading: { marginBottom: 6 },
-} as const;

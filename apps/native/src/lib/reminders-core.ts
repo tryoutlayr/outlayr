@@ -1,8 +1,15 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import {
+    cancelScheduledNotificationAsync,
+    getAllScheduledNotificationsAsync,
+    getPermissionsAsync,
+} from "expo-notifications";
 import type { NotificationPermissionsStatus } from "expo-notifications";
+import { Linking } from "react-native";
 
 import type { ReminderPermission } from "@/domain/reminder";
+import { expectHandoff } from "@/lib/app-handoff";
 import { trackUsage } from "@/lib/usage-events";
 
 const RemindersOperation = Schema.Literals(["cancel", "pending", "permission", "request", "schedule"]);
@@ -38,4 +45,42 @@ export interface DatedReminder {
     fireAt: Date;
     id: string;
     title: string;
+}
+
+export const permission = Effect.fn("Reminders.permission")(function* permission() {
+    return yield* attemptReminders("permission", getPermissionsAsync).pipe(
+        Effect.map(toPermission),
+        Effect.catchTags({
+            RemindersError: (error) =>
+                Effect.logWarning("[outlayr] notification permission read failed", error.cause).pipe(
+                    Effect.as<ReminderPermission>("unknown")
+                ),
+        })
+    );
+});
+
+export const pendingIds = Effect.fn("Reminders.pendingIds")(function* pendingIds() {
+    return yield* attemptReminders("pending", getAllScheduledNotificationsAsync).pipe(
+        Effect.map((requests) => requests.map((pending) => pending.identifier)),
+        Effect.catchTags({ RemindersError: () => Effect.succeed<string[]>([]) })
+    );
+});
+
+// cancelScheduledNotificationAsync mutates one shared iOS notification queue, so overlapping cancels race each other.
+export const cancel = Effect.fn("Reminders.cancel")(function* cancel(ids: readonly string[]) {
+    for (const id of ids) {
+        yield* attemptReminders("cancel", () => cancelScheduledNotificationAsync(id));
+    }
+});
+
+export function openNotificationSettings(): void {
+    expectHandoff();
+    Effect.runFork(
+        Effect.tryPromise(() => Linking.openSettings()).pipe(
+            Effect.catchTags({
+                UnknownError: (error) =>
+                    Effect.logWarning("[outlayr] opening notification settings failed", error.cause),
+            })
+        )
+    );
 }

@@ -14,6 +14,9 @@ import { displayOrder } from "@/domain/account-order";
 import { FREE_ACCOUNTS } from "@/domain/pro-limits";
 import { useFreeAccountsUsed } from "@/hooks/use-pro-gate";
 import { useTranslation } from "@/i18n/context";
+import { selectedOrFirst, useWideSplit } from "@/navigation/wide-split";
+
+import { goingOutRows } from "./going-out-rows";
 
 export function useAccountList() {
     const db = useDatabase();
@@ -66,4 +69,26 @@ export function useAccountList() {
         openGoal: (id: string) => router.push(`/balances/goals/${id}`),
         rows,
     };
+}
+
+export function useAccountSelection({
+    assets,
+    debts,
+    selectedId,
+}: {
+    assets: ReturnType<typeof useAccountList>["assets"];
+    debts: ReturnType<typeof useAccountList>["debts"];
+    selectedId: string | null;
+}): string | null {
+    const wide = useWideSplit();
+    // The order the list draws, minus the settled rows under the collapsed section: tapping a settled row can
+    // select it, but it is never the fallback that lands where nothing shows.
+    const selectableIds = [
+        ...assets.map((account) => account.id),
+        ...debts.owedToYou.map((row) => row.account.id),
+        ...goingOutRows(debts).map((row) => row.account.id),
+    ];
+    const settledIds = new Set(debts.settled.map((row) => row.account.id));
+    const settledPick = selectedId !== null && settledIds.has(selectedId) ? selectedId : null;
+    return wide ? (settledPick ?? selectedOrFirst(selectedId, selectableIds)) : null;
 }

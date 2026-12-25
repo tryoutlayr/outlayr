@@ -9,6 +9,8 @@ import { cn } from "@/components/tw";
 import { useTranslation } from "@/i18n/context";
 import type { PaydayRhythmParam } from "@/screens/payday";
 
+import { SectionHeading } from "./section-heading";
+
 interface PaydayInviteProps {
     accent: string;
     android: boolean;
@@ -38,13 +40,7 @@ export function PaydayInvite({
     const accentText = { color: accent };
     return (
         <View>
-            <Text
-                accessibilityRole="header"
-                className={cn("text-title android:font-sans-medium ios:font-sans-bold", textColor)}
-                style={styles.heading}
-            >
-                {t("payday.invite.title")}
-            </Text>
+            <SectionHeading textColor={textColor}>{t("payday.invite.title")}</SectionHeading>
             <Text className={cn("text-callout leading-snug", mutedColor)}>
                 {t("payday.invite.detail", { date: dateLabel })}
             </Text>
@@ -91,7 +87,3 @@ export function PaydayInvite({
         </View>
     );
 }
-
-const styles = StyleSheet.create({
-    heading: { marginBottom: 6 },
-});

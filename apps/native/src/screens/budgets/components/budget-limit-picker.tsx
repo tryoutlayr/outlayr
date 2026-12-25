@@ -271,9 +271,6 @@ export function BudgetLimitPicker({
         setMeasured(event.nativeEvent.layout.width - GUTTER * 2);
     };
 
-    // Clips read the committed value and the line the shared one; they differ only for a frame mid-drag.
-    const limitYCommitted = yForLimit(Math.min(limit, maxLimit), axisTop);
-
     return (
         <View onLayout={onLayout} style={{ paddingHorizontal: GUTTER, width: "100%" }}>
             <View>
@@ -293,7 +290,7 @@ export function BudgetLimitPicker({
 
                                 {geometry.hatch && total > limit ? (
                                     <SkGroup clip={geometry.area}>
-                                        <SkGroup clip={{ height: limitYCommitted, width, x: 0, y: 0 }}>
+                                        <SkGroup clip={{ height: restingY, width, x: 0, y: 0 }}>
                                             <SkPath
                                                 color={withAlpha(colors.overBudget, 0.55)}
                                                 path={geometry.hatch}
@@ -320,10 +317,10 @@ export function BudgetLimitPicker({
                                 {/* One path drawn twice, clipped either side of the limit. */}
                                 <SkGroup
                                     clip={{
-                                        height: CHART_HEIGHT - limitYCommitted,
+                                        height: CHART_HEIGHT - restingY,
                                         width,
                                         x: 0,
-                                        y: limitYCommitted,
+                                        y: restingY,
                                     }}
                                 >
                                     <SkPath
@@ -333,7 +330,7 @@ export function BudgetLimitPicker({
                                         style="stroke"
                                     />
                                 </SkGroup>
-                                <SkGroup clip={{ height: limitYCommitted, width, x: 0, y: 0 }}>
+                                <SkGroup clip={{ height: restingY, width, x: 0, y: 0 }}>
                                     <SkPath
                                         color={colors.overBudget}
                                         path={geometry.curve}

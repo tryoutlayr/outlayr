@@ -10,7 +10,6 @@ import Animated from "react-native-reanimated";
 
 import { AmountNumpad } from "@/components/amount-numpad";
 import { HeroNumber } from "@/components/amount-text";
-import { CategoryIconTile } from "@/components/category-icon-tile";
 import { MonoLabel } from "@/components/mono-label";
 import { Sentence } from "@/components/sentence/sentence";
 import { revealEntering } from "@/components/sentence/sentence-motion";
@@ -21,7 +20,7 @@ import { earliestDate } from "@/data/budgets";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { buildBurndown } from "@/domain/budget-burndown";
 import { suggestedLimit } from "@/domain/budget-limit-step";
-import { budgetPeriodCadence, budgetPeriodName, budgetWindowLabel } from "@/domain/budget-math";
+import { budgetPeriodCadence, budgetWindowLabel } from "@/domain/budget-math";
 import { monthLongTitle } from "@/domain/dates";
 import { formatAmount, minorUnitsFor } from "@/domain/money";
 import { numpadToNumber, wholeUnitsToNumpad } from "@/domain/numpad";
@@ -29,6 +28,8 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 
 import { BudgetLimitPicker } from "./budget-limit-picker";
+import { StatedScope, STATED } from "./budget-stated";
+import { PeriodPills } from "./period-pills";
 import { SheetCommitButton } from "./sheet-commit-button";
 
 /** A null `categoryId` is the whole ledger. */
@@ -62,10 +63,6 @@ interface BudgetLimitBodyProps {
     onCommit: (commit: LimitCommit) => void;
     target: LimitTarget;
 }
-
-const PERIODS = [BUDGET_TYPE.day, BUDGET_TYPE.week, BUDGET_TYPE.month, BUDGET_TYPE.year] as const;
-
-const STATED = "font-sans-medium text-[19px] leading-[28px] tracking-tight text-grammar";
 
 export function BudgetLimitBody({ target, contributions, currency, nowMs, calendar, onCommit }: BudgetLimitBodyProps) {
     const t = useTranslation();
@@ -151,17 +148,13 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
                             </Pressable>
                         ),
                         scope: (
-                            <View className="flex-row items-center gap-1.5">
-                                {target.categoryId ? (
-                                    <CategoryIconTile
-                                        color={target.color ?? "#767676"}
-                                        emoji={target.emoji ?? null}
-                                        icon={target.icon ?? null}
-                                        size={22}
-                                    />
-                                ) : null}
-                                <Text className={cn(STATED, "text-foreground")}>{target.name}</Text>
-                            </View>
+                            <StatedScope
+                                color={target.color ?? null}
+                                emoji={target.emoji ?? null}
+                                icon={target.icon ?? null}
+                                name={target.name}
+                                tile={target.categoryId !== null}
+                            />
                         ),
                     }}
                     template={t("budgets.sheet.stated")}
@@ -170,28 +163,14 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
 
                 {pickingPeriod ? (
                     <Animated.View className="flex-row flex-wrap gap-2 pt-3.5" entering={revealEntering()}>
-                        {PERIODS.map((period) => (
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityState={{ selected: period === type }}
-                                className={cn(
-                                    "h-[38px] items-center justify-center rounded-[19px] border px-3.5",
-                                    period === type ? "border-tint bg-tint/10" : "border-border"
-                                )}
-                                key={period}
-                                onPress={() => {
-                                    haptics("selection");
-                                    setType(period);
-                                    setPickingPeriod(false);
-                                }}
-                            >
-                                <Text
-                                    className={cn("text-subtitle", period === type ? "text-tint" : "text-foreground")}
-                                >
-                                    {t(budgetPeriodName(period))}
-                                </Text>
-                            </Pressable>
-                        ))}
+                        <PeriodPills
+                            onChange={(period) => {
+                                haptics("selection");
+                                setType(period);
+                                setPickingPeriod(false);
+                            }}
+                            type={type}
+                        />
                     </Animated.View>
                 ) : null}
 

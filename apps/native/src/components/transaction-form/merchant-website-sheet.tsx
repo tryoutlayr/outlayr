@@ -15,11 +15,10 @@ import type { MerchantWebsiteLogo } from "@/state/entry-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
 import { useColors } from "@/theme/use-colors";
 
-import { SheetGestureRoot } from "../sheet-gesture-root";
+import { FIT_CONTENT, SheetGestureRoot } from "../sheet-gesture-root";
 import { ROUNDED, Text } from "../text";
 
 const CHECK_DELAY_MS = 800;
-const FIT_CONTENT = { alignSelf: "stretch" } as const;
 const PREVIEW_SIZE = 44;
 
 type Check = { kind: "checking" | "idle" | "missing" } | { kind: "found"; logo: MerchantWebsiteLogo };

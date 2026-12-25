@@ -13,14 +13,10 @@ import { appImportSession, useAppImportSession } from "@/lib/app-import-session"
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
-import { grouped } from "./labels";
+import { dayDate, grouped } from "./labels";
 
 const DAY_MS = 86_400_000;
 const AXIS_MONTHS = 3;
-
-function dayDate(day: string): Date {
-    return new Date(`${day}T12:00:00`);
-}
 
 /** The last three months only: three years of history would squeeze the overlap to a sliver. */
 function Timeline({ appName, lastDay, overlap }: { appName: string; lastDay: string; overlap: ImportOverlap }) {

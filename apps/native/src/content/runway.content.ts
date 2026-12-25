@@ -376,14 +376,6 @@ const runway = {
             fr: "Épargne",
             pt: "Poupança",
         }),
-        "runway.sheet.spending": t({
-            en: "Spending accounts",
-            de: "Ausgabenkonten",
-            es: "Cuentas de gasto",
-            fr: "Comptes de dépenses",
-            pt: "Contas de gasto",
-            "pt-PT": "Contas de despesa",
-        }),
         "runway.short": t({
             en: "Short {amount} on {date}",
             de: "{amount} fehlen am {date}",

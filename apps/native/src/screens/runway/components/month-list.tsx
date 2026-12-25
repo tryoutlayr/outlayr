@@ -4,13 +4,13 @@ import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/text";
-import { cn } from "@/components/tw";
 import type { RunwayMonth, RunwaySource } from "@/data/runway";
 import { monthLongTitle } from "@/domain/dates";
 import { useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 
 import { EntryHeader, EntryRows } from "./entry-rows";
+import { SectionHeading } from "./section-heading";
 
 interface MonthListProps {
     accent: string;
@@ -42,13 +42,7 @@ export function MonthList({
     return (
         <View>
             <View className="flex-row flex-wrap items-center justify-between gap-x-3 pt-5">
-                <Text
-                    accessibilityRole="header"
-                    className={cn("text-title android:font-sans-medium ios:font-sans-bold", textColor)}
-                    style={styles.heading}
-                >
-                    {monthLongTitle(month.start, language, zone)}
-                </Text>
+                <SectionHeading textColor={textColor}>{monthLongTitle(month.start, language, zone)}</SectionHeading>
                 <Pressable
                     accessibilityRole="button"
                     className="flex-row items-center gap-0.5 active:opacity-60"
@@ -73,7 +67,3 @@ export function MonthList({
         </View>
     );
 }
-
-const styles = StyleSheet.create({
-    heading: { marginBottom: 6 },
-});

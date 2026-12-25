@@ -101,7 +101,7 @@ import { LogFirstWeek } from "./components/log-first-week";
 import type { SparklineData } from "./components/log-insights";
 import { LogInsights } from "./components/log-insights";
 import { LogNoResults } from "./components/log-no-results";
-import { LogPanes } from "./components/log-panes";
+import { FAB_CLEARANCE, LogPanes } from "./components/log-panes";
 import { LogPaymentFailed } from "./components/log-payment-failed";
 import { LogShortcut } from "./components/log-research";
 import { LogReview } from "./components/log-review";
@@ -118,8 +118,6 @@ import { logEntriesEqual } from "./entries-equal";
 import { filterScopeLabel } from "./labels";
 import { useEntryAuthors } from "./use-entry-authors";
 
-// Clears the floating add button and tab bar.
-const FAB_CLEARANCE = 100;
 /** An iPad with room for the read-only detail beside the list. */
 const THREE_COLUMN_MIN_WIDTH = 1100;
 const LIST_BOTTOM_PADDING = 24;

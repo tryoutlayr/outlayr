@@ -1,6 +1,4 @@
-import type { ReactNode } from "react";
 import { View } from "react-native";
-import type { ViewInstance } from "react-native";
 
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
@@ -8,8 +6,7 @@ import { cn } from "@/components/tw";
 import { useScreenSize } from "@/navigation/screen-frame";
 
 import { EverythingElse } from "./everything-else";
-import type { EverythingRow } from "./everything-else";
-import type { StayUnderLine } from "./insights-wide";
+import type { InsightsWideProps } from "./insights-wide";
 import { RecapRow } from "./recap-row";
 import { WeekRecapRow } from "./week-recap-row";
 
@@ -25,20 +22,9 @@ const GAP_NARROW = 32;
 /** Taller than the Duo's plot: the left column here carries the whole page above the fold. */
 export const PAD_CHART_HEIGHT = 420;
 
-interface InsightsPadProps {
-    cards: ReactNode;
-    chart: ReactNode;
-    everythingRef: (node: ViewInstance | null) => void;
-    eyebrow: string;
-    headline: string;
-    nowMs: number;
-    recapVisible: boolean;
-    rows: readonly EverythingRow[];
-    stayUnder: StayUnderLine | null;
-    sub: ReactNode;
+interface InsightsPadProps extends InsightsWideProps {
     /** Left out where an app bar already names the tab, as on Android. */
     title?: string;
-    window: ReactNode;
 }
 
 /** The tablet split: the reading column on the left, the answers as a flat list on the right. */

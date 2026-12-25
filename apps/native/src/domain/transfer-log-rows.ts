@@ -105,6 +105,34 @@ export interface TransferLogRow {
     unsent: boolean;
 }
 
+export const BLANK_TRANSFER_LOG_ROW = {
+    categoryColor: null,
+    categoryEmoji: null,
+    categoryIcon: null,
+    categoryId: null,
+    categoryName: null,
+    createdBy: null,
+    customColor: null,
+    emoji: null,
+    ends: null,
+    exchangeRate: null,
+    exchangeRateType: null,
+    feeForId: null,
+    icon: null,
+    imageColor: null,
+    imageUri: null,
+    installmentId: null,
+    lent: 0,
+    recurringAnchorDay: null,
+    recurringCoefficient: 1,
+    recurringEndDate: null,
+    recurringType: 0,
+    share: null,
+    uncleared: false,
+    unreviewed: false,
+    unsent: false,
+} as const;
+
 const UNKNOWN_ACCOUNT = "–";
 
 function transferMove(transfer: TransferLogSource, fees: readonly TransferLogFee[] = []): TransferMove {
@@ -141,42 +169,21 @@ export function toTransferLogRow(
     const from = accounts.get(transfer.fromAccountId);
     const to = accounts.get(transfer.toAccountId);
     return {
+        ...BLANK_TRANSFER_LOG_ROW,
         amount: transfer.fromAmount,
         amountUsd: transfer.fromAmountUsd,
-        categoryColor: null,
-        categoryEmoji: null,
-        categoryIcon: null,
-        categoryId: null,
-        categoryName: null,
         createdBy: transfer.createdBy ?? null,
         currency: transfer.fromCurrency,
-        customColor: null,
         date: transfer.date,
         day: transfer.day,
-        emoji: null,
         ends: from && to ? { from, to } : null,
-        exchangeRate: null,
-        exchangeRateType: null,
         excludedFromTotals: true,
-        feeForId: null,
-        icon: null,
         id: transfer.id,
-        imageColor: null,
-        imageUri: null,
         income: false,
-        installmentId: null,
-        lent: 0,
         moved: fees === undefined ? undefined : transferMove(transfer, fees.get(transfer.id)),
         note:
             transfer.note === "" ? `${from?.name ?? UNKNOWN_ACCOUNT} → ${to?.name ?? UNKNOWN_ACCOUNT}` : transfer.note,
-        recurringAnchorDay: null,
-        recurringCoefficient: 1,
-        recurringEndDate: null,
-        recurringType: 0,
-        share: null,
         transferId: transfer.id,
-        uncleared: false,
-        unreviewed: false,
         unsent: transfer.unsent ?? false,
     };
 }

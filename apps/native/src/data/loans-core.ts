@@ -138,6 +138,19 @@ export function loanTermsOf(loan: Account, calendar: ZonedCalendar): LoanTerms {
     };
 }
 
+export function loanOwed(balanceTotal: number, currency: string): number {
+    return roundMoney(Math.max(0, -balanceTotal), decimalsFor(currency));
+}
+
+export function trackedLoanPayments<T extends { date: Date }>(
+    rows: readonly T[],
+    trackedSince: Date,
+    calendar: ZonedCalendar
+): T[] {
+    const trackedDay = calendar.dayKey(trackedSince.getTime());
+    return rows.filter((row) => calendar.dayKey(row.date.getTime()) >= trackedDay);
+}
+
 export function liveLoanPayments(db: Database, loanId: string) {
     return db
         .select({ amount: transfers.toAmount, date: transfers.date, id: transfers.id })
@@ -183,12 +196,11 @@ const loanState = Effect.fn("Loans.loanState")(function* loanState(db: Database,
         valuation.rates
     );
     const rows = yield* query("read", () => liveLoanPayments(db, loan.id));
-    const trackedDay = calendar.dayKey(loan.initialBalanceDate.getTime());
-    const payments = rows.filter((payment) => calendar.dayKey(payment.date.getTime()) >= trackedDay);
+    const payments = trackedLoanPayments(rows, loan.initialBalanceDate, calendar);
     return {
         account: loan,
         calendar,
-        owed: roundMoney(Math.max(0, -balance.total), decimalsFor(loan.currency)),
+        owed: loanOwed(balance.total, loan.currency),
         payments,
         terms: loanTermsOf(loan, calendar),
         trackedSince: loan.initialBalanceDate,
@@ -406,10 +418,7 @@ export const unlinkLoanPayment = Effect.fn("Loans.unlinkPayment")(function* unli
                 return yield* new LoansError({ operation, reason: "transfer-missing" });
             }
             const loan = yield* read(operation, () => getAccountById(db, transfer.toAccountId));
-            if (loan === null) {
-                return yield* new LoansError({ operation, reason: "not-loan-transfer" });
-            }
-            if (loan.loanTermMonths === null) {
+            if (loan === null || loan.loanTermMonths === null) {
                 return yield* new LoansError({ operation, reason: "not-loan-transfer" });
             }
             const fees = yield* query(operation, () =>

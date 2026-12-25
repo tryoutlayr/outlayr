@@ -158,7 +158,7 @@ export const isLiveLogoCandidate = Effect.fn("LogoBackfillState.isLiveLogoCandid
     return candidates.get(id) === row.updatedAt.getTime() && !dismissed.has(id);
 });
 
-// Matches the backfill's `WINDOW_MS`; an older candidate is never read.
+// The backfill reads this window; an older candidate is never read.
 export const LOGO_CANDIDATE_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function isLogoCandidate(row: {

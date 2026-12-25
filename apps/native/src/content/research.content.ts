@@ -93,15 +93,6 @@ const research = {
             pt: "Responder a uma pergunta",
             "pt-PT": "Responder a uma pergunta",
         }),
-        "research.dismiss": t({
-            en: "Close",
-            de: "Schließen",
-            es: "Cerrar",
-            "es-ES": "Cerrar",
-            fr: "Fermer",
-            pt: "Fechar",
-            "pt-PT": "Fechar",
-        }),
         "research.entry.headline": t({
             en: "How was your first entry?",
             de: "Wie war dein erster Eintrag?",

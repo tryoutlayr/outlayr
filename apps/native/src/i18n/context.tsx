@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 
-import { CATALOGS, EN } from "./catalog";
 import type { TranslatableKey } from "./catalog";
 import { useDeviceLanguageTag } from "./device-language";
 import { resolveLanguage } from "./languages";
 import type { Language } from "./languages";
-import { setRuntimeLanguage } from "./runtime";
-import { translate } from "./translate";
+import { setRuntimeLanguage, translateIn } from "./runtime";
 import type { TranslationParams } from "./translate";
 
 export type TranslateFn = (key: TranslatableKey, params?: TranslationParams) => string;
@@ -22,12 +20,7 @@ const LanguageContext = createContext<LanguageContextValue | undefined>(undefine
 function languageContextValue(language: Language): LanguageContextValue {
     return {
         language,
-        t: (key, params) =>
-            translate(key, {
-                catalog: CATALOGS[language] ?? EN,
-                fallback: EN,
-                params,
-            }),
+        t: (key, params) => translateIn(language, key, params),
     };
 }
 

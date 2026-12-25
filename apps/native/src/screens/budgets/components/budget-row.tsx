@@ -21,6 +21,7 @@ import { buildDaySlots, dayVerdictSentence } from "@/domain/budget-day-slots";
 import { leftPerDay } from "@/domain/budget-math";
 import { burndownVerdict } from "@/domain/budget-verdict";
 import { formatAmount } from "@/domain/money";
+import { FALLBACK_IDENTITY_COLOR } from "@/domain/transaction-identity";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useOverBudgetMoment } from "@/hooks/use-over-budget-moment";
 import type { TranslateFn } from "@/i18n/context";
@@ -62,7 +63,6 @@ interface BudgetRowProps {
 const DELETE_ACTION = "delete";
 
 const SPARK_HEIGHT = 40;
-const FALLBACK_COLOR = "#767676";
 /** Full width of the 340pt list, cancelling the scroll content's 20pt gutter like the category rows do. */
 export const SELECTED_ROW_CLASS = "bg-surface-secondary -mx-5 px-5";
 const SELECTED_BLEED = 20;
@@ -234,7 +234,7 @@ function CompactBudgetRow({
         >
             {tile ?? (
                 <CategoryIconTile
-                    color={budget.color ?? FALLBACK_COLOR}
+                    color={budget.color ?? FALLBACK_IDENTITY_COLOR}
                     emoji={budget.emoji ?? null}
                     icon={budget.icon ?? null}
                     size={34}
@@ -340,7 +340,7 @@ function FullBudgetRow({
                     currency={currency}
                     limit={budget.amount}
                     nowMs={nowMs}
-                    tint={budget.color ?? FALLBACK_COLOR}
+                    tint={budget.color ?? FALLBACK_IDENTITY_COLOR}
                     window={budget.window}
                 />
             ) : null}

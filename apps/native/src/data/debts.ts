@@ -14,6 +14,7 @@ import { displayOrder } from "@/domain/account-order";
 import { debtsOverview } from "@/domain/debts";
 import type { DebtsOverview } from "@/domain/debts";
 import type { PlottedCell } from "@/domain/goal-balance-series";
+import { BLANK_TRANSFER_LOG_ROW } from "@/domain/transfer-log-rows";
 import type { TransferLogRow } from "@/domain/transfer-log-rows";
 
 import { useOpenAccounts, useOverviewOf } from "./accounts";
@@ -225,44 +226,20 @@ export function useOutsideMoveRows(
         const amount = Math.abs(row.amount);
         const route = into ? `${outside} → ${account.name}` : `${account.name} → ${outside}`;
         return {
+            ...BLANK_TRANSFER_LOG_ROW,
             adjustment: row.adjustment,
             amount,
             amountUsd: row.amountUsd === null ? null : Math.abs(row.amountUsd),
-            categoryColor: null,
-            categoryEmoji: null,
-            categoryIcon: null,
-            categoryId: null,
-            categoryName: null,
-            createdBy: null,
             currency: account.currency,
-            customColor: null,
             date: row.date,
             day: startOfDay(row.date),
-            emoji: null,
-            ends: null,
-            exchangeRate: null,
-            exchangeRateType: null,
             excludedFromTotals: row.adjustment,
-            feeForId: null,
-            icon: null,
             id: row.id,
-            imageColor: null,
-            imageUri: null,
             income: into,
-            installmentId: null,
-            lent: 0,
             moved: { arrived: amount, arrivedCurrency: account.currency, fees: [], outside: null, sent: amount },
             note: row.note === "" ? route : row.note,
-            recurringAnchorDay: null,
-            recurringCoefficient: 1,
-            recurringEndDate: null,
-            recurringType: 0,
-            share: null,
             sign: into ? "+" : "-",
             transferId: row.id,
-            unreviewed: false,
-            uncleared: false,
-            unsent: false,
         };
     });
 }

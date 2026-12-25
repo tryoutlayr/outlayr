@@ -22,7 +22,7 @@ import { MaterialFab } from "@/components/material-fab";
 import { MonoLabel } from "@/components/mono-label";
 import { SEARCH_FIELD } from "@/components/search-field-style";
 import { SettingsScreen } from "@/components/settings/settings-screen";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { FIT_CONTENT, SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -59,7 +59,6 @@ import { BankFilesIntoRow, BankGlyph, BankMark, kindLabel, useBankLink } from ".
 
 const NO_ACCOUNTS: readonly LinkedBankAccount[] = [];
 const NO_REQUEST = {};
-const FIT_CONTENT = { alignSelf: "stretch" } as const;
 const ROW_MARK = 20;
 const ENTRY_MARK = 32;
 

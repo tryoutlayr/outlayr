@@ -5,14 +5,13 @@ import MoneyReceive01Icon from "@hugeicons-pro/core-stroke-rounded/MoneyReceive0
 import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
 import { StyleSheet, View } from "react-native";
 
-import { Text } from "@/components/text";
-import { cn } from "@/components/tw";
 import type { RunwayAccount } from "@/data/runway";
 import type { DetectedPayday } from "@/domain/payday-detect";
 import { useTranslation } from "@/i18n/context";
 
 import { ActionRow } from "./action-row";
 import { PaydaySuggestion } from "./payday-suggestion";
+import { SectionHeading } from "./section-heading";
 
 interface SetupSectionProps {
     accounts: readonly RunwayAccount[];
@@ -46,7 +45,6 @@ export function SetupSection({
     textColor,
 }: SetupSectionProps) {
     const t = useTranslation();
-    const heading = cn("text-title android:font-sans-medium ios:font-sans-bold", textColor);
     const showSuggestion = suggestion !== null && !hasPayday;
     return (
         <View className="pt-2">
@@ -61,9 +59,7 @@ export function SetupSection({
                     />
                 </View>
             ) : null}
-            <Text accessibilityRole="header" className={heading} style={styles.heading}>
-                {t("runway.setup.title")}
-            </Text>
+            <SectionHeading textColor={textColor}>{t("runway.setup.title")}</SectionHeading>
             <View style={{ backgroundColor: hairline, height: StyleSheet.hairlineWidth }} />
             {accounts.some((account) => account.group === "spending") ? null : (
                 <ActionRow
@@ -97,9 +93,7 @@ export function SetupSection({
                 trailing="add"
             />
             <View className="pt-6">
-                <Text accessibilityRole="header" className={heading} style={styles.heading}>
-                    {t("runway.setup.bringIn")}
-                </Text>
+                <SectionHeading textColor={textColor}>{t("runway.setup.bringIn")}</SectionHeading>
                 <View style={{ backgroundColor: hairline, height: StyleSheet.hairlineWidth }} />
                 <ActionRow
                     detail={t("runway.setup.alerts.detail")}
@@ -123,7 +117,3 @@ export function SetupSection({
         </View>
     );
 }
-
-const styles = StyleSheet.create({
-    heading: { marginBottom: 6 },
-});

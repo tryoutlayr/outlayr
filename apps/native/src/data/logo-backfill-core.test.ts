@@ -11,7 +11,7 @@ import type { RemoteEnrichmentResult } from "@/domain/enrichment-cache";
 
 import { attachMissingLogos } from "./logo-backfill-core";
 import type { LogoBackfillDeps } from "./logo-backfill-core";
-import { rememberLogoCandidate, rememberLogoDismissal } from "./logo-backfill-state";
+import { LOGO_CANDIDATE_KEEP_MS, rememberLogoCandidate, rememberLogoDismissal } from "./logo-backfill-state";
 
 const NOW = new Date("2026-09-07T21:00:00Z");
 const JUST_AFTER_NOW = new Date(NOW.getTime() + 1);
@@ -34,7 +34,7 @@ async function seedRow(
     note: string,
     overrides: Partial<typeof transactions.$inferInsert> = {}
 ): Promise<void> {
-    await Effect.runPromise(rememberLogoCandidate(db, id, NOW.getTime(), 14 * 24 * 60 * 60 * 1000));
+    await Effect.runPromise(rememberLogoCandidate(db, id, NOW.getTime(), LOGO_CANDIDATE_KEEP_MS));
     await db.insert(transactions).values({
         amount: 10,
         currency: "EUR",

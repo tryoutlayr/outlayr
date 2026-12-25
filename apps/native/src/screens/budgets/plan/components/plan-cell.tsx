@@ -9,6 +9,7 @@ import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { formatAmount } from "@/domain/money";
 import { useLanguage } from "@/i18n/context";
+import { cellClass } from "@/screens/budgets/components/budget-card";
 
 const FIGURE_SIZE = 26;
 const CELL_INSET = 14;
@@ -33,9 +34,6 @@ export interface PlanCellProps {
     /** Null on the first frame: a context menu's host has no flex until the grid is measured. */
     width: number | null;
 }
-
-const cellClass = (right: boolean) =>
-    cn("gap-1.5 pt-3 pb-4 active:opacity-70", right ? "border-border border-l pl-3.5" : "pr-3.5");
 
 export function PlanCell({
     amount,
@@ -106,30 +104,5 @@ export function PlanCell({
         <ActionMenu items={menuItems} style={{ width }}>
             {cell}
         </ActionMenu>
-    );
-}
-
-export function PlanAddCell({
-    label,
-    onPress,
-    right,
-    width,
-}: {
-    label: string;
-    onPress: () => void;
-    right: boolean;
-    width: number | null;
-}) {
-    return (
-        <Pressable
-            accessibilityLabel={label}
-            accessibilityRole="button"
-            className={cn(cellClass(right), "justify-center")}
-            onPress={onPress}
-            style={width === null ? { flex: 1 } : { width }}
-        >
-            <Text className="text-title text-muted">+</Text>
-            <MonoLabel>{label}</MonoLabel>
-        </Pressable>
     );
 }

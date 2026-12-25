@@ -38,7 +38,6 @@ import { ScrollView, View } from "react-native";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { Eyebrow, PARENT_TILE } from "@/components/category-list-chrome";
 import { LABEL, PARENT_NAME } from "@/components/category-list-swift";
-import { Tile } from "@/components/empty-state-parts";
 import { groupedList, groupedRows } from "@/components/native/styles";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useAccountBalance } from "@/data/accounts";
@@ -53,7 +52,7 @@ import { hitArea, outline } from "@/lib/swift-ui-geometry";
 import { ListDetail, useListSelection } from "@/navigation/list-detail";
 import { useBarInset } from "@/navigation/tab-bar";
 import { TabListClearance, useTabListScroll } from "@/navigation/tab-list";
-import { selectedOrFirst, useWideSplit } from "@/navigation/wide-split";
+import { useWideSplit } from "@/navigation/wide-split";
 import { BalancesViewPicker, BalancesViewToggle } from "@/screens/balances/view-toggle";
 import type { BalancesViewToggleProps } from "@/screens/balances/view-toggle";
 import { useColors } from "@/theme/use-colors";
@@ -66,8 +65,7 @@ import { NetHeader } from "./components/net-header";
 import { DebtSections } from "./debt-sections";
 import { AccountDetail } from "./detail";
 import { GoalsSection } from "./goals-section";
-import { goingOutRows } from "./going-out-rows";
-import { useAccountList } from "./use-account-list";
+import { useAccountList, useAccountSelection } from "./use-account-list";
 
 const SUBTITLE = font({
     design: "rounded",
@@ -128,16 +126,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
     } = useAccountList();
     const sortMenu = useSortMenu(rows.length);
     const rowGround = groupedRows(colors);
-    // The order the list draws, minus the settled rows under the collapsed section: tapping a settled row can
-    // select it, but it is never the fallback that lands where nothing shows.
-    const selectableIds = [
-        ...assets.map((account) => account.id),
-        ...debts.owedToYou.map((row) => row.account.id),
-        ...goingOutRows(debts).map((row) => row.account.id),
-    ];
-    const settledIds = new Set(debts.settled.map((row) => row.account.id));
-    const settledPick = selectedId !== null && settledIds.has(selectedId) ? selectedId : null;
-    const selected = wide ? (settledPick ?? selectedOrFirst(selectedId, selectableIds)) : null;
+    const selected = useAccountSelection({ assets, debts, selectedId });
 
     const list = (
         <>
@@ -153,7 +142,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                     contentInsetAdjustmentBehavior="automatic"
                 >
                     <BalancesViewToggle {...toggle} />
-                    <AccountsEmpty mark={<AccountsMark />} />
+                    <AccountsEmpty />
                 </ScrollView>
             ) : (
                 <Host style={{ flex: 1 }} useViewportSizeMeasurement>
@@ -262,19 +251,6 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
             list={list}
             selection={{ select: onSelect, selectedId: selected }}
         />
-    );
-}
-
-const MARK_TILE = 34;
-const MARK_GAP = 11;
-
-function AccountsMark() {
-    return (
-        <View className="flex-row items-center" style={{ gap: MARK_GAP }}>
-            <Tile opacity={1} size={MARK_TILE} />
-            <Tile opacity={0.6} size={MARK_TILE} />
-            <Tile opacity={0.28} size={MARK_TILE} />
-        </View>
     );
 }
 

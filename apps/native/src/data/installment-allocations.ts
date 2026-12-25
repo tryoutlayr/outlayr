@@ -22,9 +22,9 @@ export interface FreePayment {
     transferId: string;
 }
 
-const toMinor = (amount: number, currency: string) => Math.round(amount * 10 ** decimalsFor(currency));
+export const toMinor = (amount: number, currency: string) => Math.round(amount * 10 ** decimalsFor(currency));
 
-const fromMinor = (minor: number, currency: string) => minor / 10 ** decimalsFor(currency);
+export const fromMinor = (minor: number, currency: string) => minor / 10 ** decimalsFor(currency);
 
 const compareIds = (a: string, b: string) => {
     if (a === b) {
