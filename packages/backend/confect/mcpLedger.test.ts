@@ -1065,6 +1065,32 @@ describe("card_statement", () => {
         await expect(ask(t)).resolves.toMatchObject({ remainingDue: 0, statementAmount: 100 });
     });
 
+    it("keeps later installments off the bill when the purchase moved to another account", async () => {
+        const t = await seeded({
+            accounts: [accountRow("checking"), card()],
+            currency: "USD",
+            timeZone: "UTC",
+            transactions: [entry("laptop", { accountId: "checking", amount: 100, date: at("2026-09-10T12:00:00Z") })],
+        });
+        await t.run(async (ctx) => {
+            await ctx.db.insert("installmentPlans", {
+                ...envelope("plan"),
+                accountId: "card",
+                dateCreated: 0,
+                transactionId: "laptop",
+            });
+            await ctx.db.insert("installments", {
+                ...envelope("later"),
+                amount: 100,
+                dueDate: at("2026-11-10T00:00:00Z"),
+                planId: "plan",
+                sequence: 1,
+            });
+        });
+
+        await expect(ask(t)).resolves.toMatchObject({ remainingDue: 100, statementAmount: 100 });
+    });
+
     it("has no amounts for a card opened after the close", async () => {
         const t = await seeded({
             accounts: [card({ initialBalanceDate: at("2026-10-01T12:00:00Z") })],
