@@ -1,5 +1,7 @@
 import { roundMoney } from "./round";
-import { divideHalfEven, toScaledInt } from "./scaled-int";
+import { divideHalfEven } from "./scaled-int";
+import { exactDecimalOf } from "./valuation";
+import type { ExactDecimal } from "./valuation";
 
 export type FeeSide = "source" | "destination";
 export type TransferField = "arrived" | "rate" | "sent" | FeeSide;
@@ -26,66 +28,56 @@ function finitePositive(value: number): boolean {
     return Number.isFinite(value) && value > 0;
 }
 
-function moneyOf(value: Decimal, decimals: number): number | null {
-    return value.units < 0n ? null : roundDecimal(value, decimals);
+function moneyOf(value: ExactDecimal, decimals: number): number | null {
+    return value.amount < 0n ? null : roundDecimal(value, decimals);
 }
 
 export const NO_FEES: TransferFees = { destination: 0, source: 0 };
 
 // Exact decimal arithmetic: the solve and the gap read the rate's decimal string, so a half-unit tie is a tie in
 // integers rather than in whichever double the multiplication landed on.
-interface Decimal {
-    scale: number;
-    units: bigint;
-}
-
 const TEN = 10n;
 
-function decimalOf(value: number): Decimal {
-    const { amount, scale } = toScaledInt(value);
-    return { scale: Number(scale), units: amount };
+function rescale(value: ExactDecimal, scale: number): bigint {
+    return value.amount * TEN ** BigInt(scale - value.scale);
 }
 
-function rescale(value: Decimal, scale: number): bigint {
-    return value.units * TEN ** BigInt(scale - value.scale);
-}
-
-function addDecimals(left: Decimal, right: Decimal): Decimal {
+function addDecimals(left: ExactDecimal, right: ExactDecimal): ExactDecimal {
     const scale = Math.max(left.scale, right.scale);
-    return { scale, units: rescale(left, scale) + rescale(right, scale) };
+    return { amount: rescale(left, scale) + rescale(right, scale), scale };
 }
 
-function subtractDecimals(left: Decimal, right: Decimal): Decimal {
+function subtractDecimals(left: ExactDecimal, right: ExactDecimal): ExactDecimal {
     const scale = Math.max(left.scale, right.scale);
-    return { scale, units: rescale(left, scale) - rescale(right, scale) };
+    return { amount: rescale(left, scale) - rescale(right, scale), scale };
 }
 
-function multiplyDecimals(left: Decimal, right: Decimal): Decimal {
-    return { scale: left.scale + right.scale, units: left.units * right.units };
+function multiplyDecimals(left: ExactDecimal, right: ExactDecimal): ExactDecimal {
+    return { amount: left.amount * right.amount, scale: left.scale + right.scale };
 }
 
 function fromMinor(units: bigint, scale: number): number {
     return Number(`${units}e-${scale}`);
 }
 
-function roundDecimal(value: Decimal, decimals: number): number {
+function roundDecimal(value: ExactDecimal, decimals: number): number {
     const shift = decimals - value.scale;
     return shift >= 0
-        ? fromMinor(value.units * TEN ** BigInt(shift), decimals)
-        : fromMinor(divideHalfEven(value.units, TEN ** BigInt(-shift)), decimals);
+        ? fromMinor(value.amount * TEN ** BigInt(shift), decimals)
+        : fromMinor(divideHalfEven(value.amount, TEN ** BigInt(-shift)), decimals);
 }
 
 // Callers only reach this with a positive divisor, so the sign and zero guards are not repeated here.
-function roundQuotient(numerator: Decimal, denominator: Decimal, decimals: number): number {
+function roundQuotient(numerator: ExactDecimal, denominator: ExactDecimal, decimals: number): number {
     const shift = denominator.scale + decimals - numerator.scale;
-    let { units } = numerator;
-    let divisor = denominator.units;
+    let { amount } = numerator;
+    let divisor = denominator.amount;
     if (shift >= 0) {
-        units *= TEN ** BigInt(shift);
+        amount *= TEN ** BigInt(shift);
     } else {
         divisor *= TEN ** BigInt(-shift);
     }
-    return fromMinor(divideHalfEven(units, divisor), decimals);
+    return fromMinor(divideHalfEven(amount, divisor), decimals);
 }
 
 function allFinite(values: TransferValues): boolean {
@@ -98,12 +90,12 @@ function allFinite(values: TransferValues): boolean {
     );
 }
 
-function convertedPortion(values: TransferValues): Decimal {
-    return subtractDecimals(decimalOf(values.sent), decimalOf(values.fees.source));
+function convertedPortion(values: TransferValues): ExactDecimal {
+    return subtractDecimals(exactDecimalOf(values.sent), exactDecimalOf(values.fees.source));
 }
 
-function preFeeArrival(values: TransferValues): Decimal {
-    return addDecimals(decimalOf(values.arrived), decimalOf(values.fees.destination));
+function preFeeArrival(values: TransferValues): ExactDecimal {
+    return addDecimals(exactDecimalOf(values.arrived), exactDecimalOf(values.fees.destination));
 }
 
 function solveArrived(values: TransferValues, decimals: number): number | null {
@@ -111,43 +103,43 @@ function solveArrived(values: TransferValues, decimals: number): number | null {
         return null;
     }
     const expected = subtractDecimals(
-        multiplyDecimals(convertedPortion(values), decimalOf(values.rate)),
-        decimalOf(values.fees.destination)
+        multiplyDecimals(convertedPortion(values), exactDecimalOf(values.rate)),
+        exactDecimalOf(values.fees.destination)
     );
-    return expected.units < 0n ? null : roundDecimal(expected, decimals);
+    return expected.amount < 0n ? null : roundDecimal(expected, decimals);
 }
 
 function solveSent(values: TransferValues, decimals: number): number | null {
     if (!allFinite(values) || !finitePositive(values.rate)) {
         return null;
     }
-    const rate = decimalOf(values.rate);
-    const need = addDecimals(preFeeArrival(values), multiplyDecimals(decimalOf(values.fees.source), rate));
-    return need.units < 0n ? null : roundQuotient(need, rate, decimals);
+    const rate = exactDecimalOf(values.rate);
+    const need = addDecimals(preFeeArrival(values), multiplyDecimals(exactDecimalOf(values.fees.source), rate));
+    return need.amount < 0n ? null : roundQuotient(need, rate, decimals);
 }
 
 /** `sent - preFee / rate` as an exact fraction, or null when the rate cannot divide it. */
-function sourceNeed(values: TransferValues): readonly [Decimal, Decimal] | null {
+function sourceNeed(values: TransferValues): readonly [ExactDecimal, ExactDecimal] | null {
     if (!allFinite(values) || !finitePositive(values.rate)) {
         return null;
     }
-    const rate = decimalOf(values.rate);
-    return [subtractDecimals(multiplyDecimals(decimalOf(values.sent), rate), preFeeArrival(values)), rate];
+    const rate = exactDecimalOf(values.rate);
+    return [subtractDecimals(multiplyDecimals(exactDecimalOf(values.sent), rate), preFeeArrival(values)), rate];
 }
 
 function solveFee(values: TransferValues, side: FeeSide, decimals: number): number | null {
     if (side === "source") {
         const need = sourceNeed(values);
-        return need === null || need[0].units < 0n ? null : roundQuotient(need[0], need[1], decimals);
+        return need === null || need[0].amount < 0n ? null : roundQuotient(need[0], need[1], decimals);
     }
     if (!allFinite(values) || !finitePositive(values.rate)) {
         return null;
     }
     const needed = subtractDecimals(
-        multiplyDecimals(convertedPortion(values), decimalOf(values.rate)),
-        decimalOf(values.arrived)
+        multiplyDecimals(convertedPortion(values), exactDecimalOf(values.rate)),
+        exactDecimalOf(values.arrived)
     );
-    return needed.units < 0n ? null : roundDecimal(needed, decimals);
+    return needed.amount < 0n ? null : roundDecimal(needed, decimals);
 }
 
 function solveRate(values: TransferValues, decimals: number): number | null {
@@ -156,7 +148,7 @@ function solveRate(values: TransferValues, decimals: number): number | null {
     }
     const converted = convertedPortion(values);
     const preFee = preFeeArrival(values);
-    if (converted.units <= 0n || preFee.units <= 0n) {
+    if (converted.amount <= 0n || preFee.amount <= 0n) {
         return null;
     }
     const rounded = roundQuotient(preFee, converted, decimals);

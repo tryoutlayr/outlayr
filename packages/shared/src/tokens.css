@@ -66,7 +66,6 @@
     --color-app-info: #2f6d99;
     --color-app-input: #f1f0ea;
     --color-app-segment: #f1f0ea;
-    --color-app-ring: #17150f0f;
     --color-app-band: color-mix(in oklab, #f7f6f0, #000 5%);
     --color-app-panel-shadow: #0000000d;
     --color-app-ghost: #cdc8b9;
@@ -117,8 +116,6 @@
     --spacing-app-control: 36px;
     --spacing-app-control-lg: 44px;
     --spacing-app-row: 44px;
-    --spacing-app-header: 52px;
-    --spacing-app-bar: 64px;
     --spacing-app-gutter: 24px;
     --spacing-app-sidebar: 232px;
 
@@ -248,7 +245,6 @@
     --color-app-warning-fill: #fdcc41;
     --color-app-input: color-mix(in oklab, #2e2d24 30%, transparent);
     --color-app-segment: #2e2d24;
-    --color-app-ring: #ffffff1a;
     --color-app-band: color-mix(in oklab, #1c1b13, #000 14%);
     --color-app-panel-shadow: #00000033;
     --color-app-ghost: #4a4839;

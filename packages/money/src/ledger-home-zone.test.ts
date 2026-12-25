@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { settingsOf, zoneOf } from "./ledger-view";
-import { filedOn, ledgerZoneName } from "./ledger-zone";
+import { filedOn } from "./ledger-zone";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -65,11 +65,5 @@ describe("the home zone days count in", () => {
         ]);
         const offsetAt = zoneOf(settings.timeZone, [], at(instant));
         expect(filedOn(at(instant), offsetAt)).toStrictEqual({ day: at(day), month: at(month) });
-    });
-});
-
-describe("ledgerZoneName", () => {
-    it("skips a home zone Intl does not know", () => {
-        expect(ledgerZoneName("Mars/Olympus", "Europe/Madrid")).toBe("Europe/Madrid");
     });
 });

@@ -2,7 +2,7 @@ import type { AccountKind } from "@outlayr/money/account-kind";
 import { CATEGORY_PALETTE, SUGGESTED_CATEGORY_PRESETS } from "@outlayr/money/category-rules";
 import { foldText } from "@outlayr/money/merchant-key";
 
-const FALLBACK_ICON = "MoreHorizontalCircle01";
+export const FALLBACK_ICON = "MoreHorizontalCircle01";
 
 function mapValue<Table extends object>(table: Table, key: string): Table[keyof Table] | undefined {
     if (!Object.hasOwn(table, key)) {
@@ -271,7 +271,7 @@ export function outlayrIconFor(mmIcon: string | null): string {
 
 export function suggestAccountKind(title: string, mmIcon: string | null, storedBalance: number | null): AccountKind {
     const label = normalizeLabel(title);
-    if (label.includes("credito") || label.includes("credit")) {
+    if (label.includes("credit")) {
         return "liability";
     }
     const looksLikeCard =

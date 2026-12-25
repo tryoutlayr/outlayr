@@ -60,7 +60,7 @@ export function addDays(date: Date, n: number): Date {
     return d;
 }
 
-// No month-length clamping: insights only call this on a first-of-month anchor.
+// No month-length clamping: callers pass a first-of-month anchor.
 export function addMonths(date: Date, n: number): Date {
     const d = new Date(date);
     d.setMonth(d.getMonth() + n);

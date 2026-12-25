@@ -6,7 +6,7 @@ import type { OffsetAt } from "@outlayr/money/ledger-zone";
 
 import type { Face } from "./analysis";
 import { accountMovementBalance, balanceGaps, bookedFace, matchedEntryUids } from "./analysis";
-import { nearestPaletteColor, normalizeLabel, outlayrIconFor, suggestAccountKind } from "./matching";
+import { FALLBACK_ICON, nearestPaletteColor, normalizeLabel, outlayrIconFor, suggestAccountKind } from "./matching";
 import type {
     CategoryPreset,
     CategoryTarget,
@@ -42,8 +42,6 @@ function presetFor(name: string, income: boolean): CategoryPreset | null {
     const pool: readonly CategoryPreset[] = CANONICAL_CATEGORY_NAMES[income ? "income" : "expense"];
     return pool.find((preset) => capitalizeCategoryName(preset) === key) ?? null;
 }
-
-const OTHER_ICON = "MoreHorizontalCircle01";
 
 export function entryDate(day: string, createdAt: number, offsetAt: OffsetAt): Date {
     const created = new Date(createdAt);
@@ -214,7 +212,7 @@ function ensurePreset(name: string, income: boolean, planned: PlannedCategories)
         planned.set(key, {
             color: preset?.color ?? CATEGORY_PALETTE[0],
             existingId: null,
-            icon: preset?.icon ?? OTHER_ICON,
+            icon: preset?.icon ?? FALLBACK_ICON,
             income,
             key,
             name: planned.presetLabel(name),
@@ -232,7 +230,7 @@ function ensureExisting(id: string, income: boolean, planned: PlannedCategories,
         planned.set(key, {
             color: row?.color ?? CATEGORY_PALETTE[0],
             existingId: id,
-            icon: row?.icon ?? OTHER_ICON,
+            icon: row?.icon ?? FALLBACK_ICON,
             income: row?.income ?? income,
             key,
             name: row?.name ?? "",
@@ -919,7 +917,7 @@ function otherKey(income: boolean, planned: PlannedCategories, ledger: OutlayrLe
     planned.set(key, {
         color: CATEGORY_PALETTE[income ? 12 : 0],
         existingId: null,
-        icon: OTHER_ICON,
+        icon: FALLBACK_ICON,
         income,
         key,
         name,

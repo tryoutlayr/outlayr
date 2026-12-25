@@ -7,7 +7,6 @@
         "./feature-shipped": "./src/emails/feature-shipped.tsx",
         "./language": "./src/language.ts",
         "./pro": "./src/emails/pro.tsx",
-        "./product-news": "./src/emails/product-news.tsx",
         "./welcome": "./src/emails/welcome.tsx"
     },
     "scripts": {

@@ -8,6 +8,8 @@ import { describe } from "vite-plus/test";
 
 import { readTuCajaExport } from "./tu-caja";
 import type { TuCajaReading } from "./tu-caja";
+import { HEADER, xlsx } from "./tu-caja-workbook";
+import type { Cell } from "./tu-caja-workbook";
 
 type DayKind = "iso" | "dmy" | "serial" | "compact" | "badCal" | "blank";
 
@@ -39,50 +41,10 @@ interface AmountHistory {
     rows: AmountRow[];
 }
 
-type Cell = string | number;
-
-const NAMESPACES =
-    'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-const HEADER = ["Nombre", "Monto", "Fecha", "Categoría", "Tipo", "Cuenta", "Estado"] as const;
 const ACCOUNTS = ["Banesco", "Payoneer", "Ahorros ñandú", "Efectivo"] as const;
 const DAYS_BEFORE_UNIX_EPOCH = Date.UTC(1899, 11, 30);
 const DAY_MS = 86_400_000;
 const COMPACT_DATE_WORD = 20_261_203;
-
-function columnName(index: number): string {
-    return String.fromCodePoint(65 + index);
-}
-
-function escapeXml(text: string): string {
-    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-function cellXml(reference: string, value: Cell): string {
-    if (typeof value === "number") {
-        return `<c r="${reference}"><v>${value}</v></c>`;
-    }
-    return `<c r="${reference}" t="inlineStr"><is><t>${escapeXml(value)}</t></is></c>`;
-}
-
-function xlsx(rows: readonly (readonly Cell[])[]): Uint8Array {
-    const sheetData = rows
-        .map((cells, index) => {
-            const body = cells.map((value, column) => cellXml(`${columnName(column)}${index + 1}`, value)).join("");
-            return `<row r="${index + 1}">${body}</row>`;
-        })
-        .join("");
-    return zipSync({
-        "xl/_rels/workbook.xml.rels": strToU8(
-            `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`
-        ),
-        "xl/workbook.xml": strToU8(
-            `<?xml version="1.0" encoding="UTF-8"?><workbook ${NAMESPACES}><sheets><sheet name="T" sheetId="1" r:id="rId1"/></sheets></workbook>`
-        ),
-        "xl/worksheets/sheet1.xml": strToU8(
-            `<?xml version="1.0" encoding="UTF-8"?><worksheet ${NAMESPACES}><sheetData>${sheetData}</sheetData></worksheet>`
-        ),
-    });
-}
 
 const ANCHOR: RowSpec = {
     account: 0,
@@ -1201,8 +1163,7 @@ describe("tu caja export oracle", () => {
         },
         id: "tu-caja-rows-accounted",
         law: {
-            authority:
-                "packages/importer/src/types.ts unreadRowCount 'Rows of a source export that could not be read'; packages/importer/src/sources/tu-caja.test.ts:136 (4 unread of 5 rows)",
+            authority: "packages/importer/src/types.ts unreadRowCount 'Rows of a source export that could not be read'",
             limits: "Which rows are readable is the model's own reading of the sheet: pending state, unknown type, a zero, blank, nonnumeric or nonfinite amount, an invalid or unreadable day. Blank rows, other sheets and non-Spanish headers are outside.",
             statement:
                 "For every sheet, each data row is either an entry, kept in sheet order, or counted once in unreadRowCount, so entries plus unread rows equal the data rows.",
@@ -1241,7 +1202,7 @@ describe("tu caja export oracle", () => {
         id: "tu-caja-amounts-as-written",
         law: {
             authority:
-                "packages/importer/src/sources/tu-caja.test.ts:158 (a text amount '1.234,56' in a comma file reads as 1234.56); packages/money/src/csv-read.ts detectDecimalSeparator and parseCsvAmount (the file's decimal separator decides how an amount reads); Decision by Daniel (GitHub danestves), 2026-12-04, design answer Q2: a comma-locale text amount '1.500' reads as 1500, while a numeric cell keeps the dot decimal its XML stores",
+                "packages/money/src/csv-read.ts detectDecimalSeparator and parseCsvAmount (the file's decimal separator decides how an amount reads); Decision by Daniel (GitHub danestves), 2026-12-04, design answer Q2: a comma-locale text amount '1.500' reads as 1500, while a numeric cell keeps the dot decimal its XML stores",
             limits: "Amounts are text cells with '.' grouping and ',' decimals, and the first row always carries a decimal comma so the file's separator is detected. Numeric cells (whose XML dot decimal is the true value) and other locales are outside.",
             statement:
                 "For every sheet whose text amounts are written with '.' grouping and ',' decimals, each row that is read carries the written amount, so '1.500' is fifteen hundred.",
@@ -1279,7 +1240,7 @@ describe("tu caja export oracle", () => {
         id: "tu-caja-days-as-written",
         law: {
             authority:
-                "packages/importer/src/types.ts SourceEntry.day 'Local calendar day, YYYY-MM-DD' and unreadRowCount; packages/importer/src/sources/tu-caja.test.ts:158 (an Excel serial date reads as its calendar day)",
+                "packages/importer/src/types.ts SourceEntry.day 'Local calendar day, YYYY-MM-DD' and unreadRowCount",
             limits: "ISO and d/m/yyyy text span 2020 to 2030, with invalid calendar and compact dates. The Excel serial property spans 1900 through 9999 including fractions. Text date-times and month-first text are outside.",
             statement:
                 "For every sheet, a row that is read carries the calendar day its date cell names, and a date cell that names no calendar day leaves the row unread instead of inventing a day.",

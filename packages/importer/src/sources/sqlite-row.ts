@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 const sqliteCell = Schema.Union([Schema.String, Schema.Number, Schema.BigInt, Schema.Null]);
@@ -7,6 +8,21 @@ const isBigint = Schema.is(Schema.BigInt);
 export const isString = Schema.is(Schema.String);
 
 export type SqliteCell = typeof sqliteCell.Type | undefined;
+
+export function decodeRows(rows: readonly object[], notArray: string, notRow: string): Record<string, SqliteCell>[] {
+    if (!Array.isArray(rows)) {
+        throw new TypeError(notArray);
+    }
+    const decoded: Record<string, SqliteCell>[] = [];
+    for (const row of rows) {
+        const parsed = decodeRow(row);
+        if (Option.isNone(parsed)) {
+            throw new Error(notRow);
+        }
+        decoded.push(parsed.value);
+    }
+    return decoded;
+}
 
 export const text = (value: SqliteCell): string => (value == null ? "" : String(value));
 

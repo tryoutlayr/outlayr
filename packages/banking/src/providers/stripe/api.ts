@@ -28,9 +28,6 @@ export const StripeAccount = Schema.Struct({
     authorization: Schema.optional(Schema.NullOr(Schema.String)),
     // Null when the bank gives none or the account is disconnected.
     balance: Schema.optional(Schema.NullOr(AccountBalance)),
-    balance_refresh: Schema.optional(
-        Schema.NullOr(Schema.Struct({ status: Schema.Literals(["pending", "succeeded", "failed"]) }))
-    ),
     category: Schema.Literals(["cash", "credit", "investment", "other"]),
     display_name: Schema.NullOr(Schema.String),
     id: Schema.String,

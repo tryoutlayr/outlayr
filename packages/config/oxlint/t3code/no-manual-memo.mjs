@@ -3,8 +3,6 @@
 const MANUAL_MEMO_CALLS = new Set(["memo", "useCallback", "useMemo"]);
 const MEMO_DIRECTIVES = new Set(["use memo", "use no memo", "use no forget"]);
 
-const readAllowManualMemo = (options) => options[0]?.allowManualMemo === true;
-
 const manualMemoName = (callee) => {
     if (callee.type === "Identifier") {
         return MANUAL_MEMO_CALLS.has(callee.name) ? callee.name : null;
@@ -24,12 +22,8 @@ const manualMemoName = (callee) => {
 
 export default {
     create(context) {
-        const allowManualMemo = readAllowManualMemo(context.options);
         return {
             CallExpression(node) {
-                if (allowManualMemo) {
-                    return;
-                }
                 const name = manualMemoName(node.callee);
                 if (name === null) {
                     return;
@@ -54,24 +48,10 @@ export default {
         };
     },
     meta: {
-        defaultOptions: [{ allowManualMemo: false }],
         docs: {
             description:
                 "Disallow useCallback, useMemo, memo and memo directives in files the React Compiler must compile; it memoizes them.",
         },
-        schema: [
-            {
-                additionalProperties: false,
-                properties: {
-                    allowManualMemo: {
-                        description:
-                            "Still permit useMemo, useCallback and memo while a file ratchets toward full compiler coverage; directives stay banned.",
-                        type: "boolean",
-                    },
-                },
-                type: "object",
-            },
-        ],
         type: "suggestion",
     },
 };

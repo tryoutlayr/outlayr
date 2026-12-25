@@ -193,7 +193,7 @@ oracleProperty<Base, Ymd[]>({
     id: "recurrence/chain-day",
     law: {
         authority:
-            "packages/money/src/recurrence.ts:36 (a carrier clamped from 31 Jan to 28 Feb keeps advancing from 31) and :49 (anchorDay lets the 31st come back in March; omitted, it anchors to from's own day)",
+            "packages/money/src/recurrence.ts anchorDayOf (a carrier clamped from 31 Jan to 28 Feb keeps advancing from 31) and nextDate (anchorDay lets the 31st come back in March; omitted, it anchors to from's own day)",
         limits: CHAIN_LIMITS,
         statement:
             "For every cadence, interval and start, feeding each nextDate result back in lands every charge on the closed-form calendar day: the anchor day, or the previous day when no anchor is given, clamped to the month length. A start within four days of a neighbouring month's due date counts from that month.",
@@ -258,7 +258,7 @@ const timeOfDay = (id: string, histories: GeneratedHistories<Base>) =>
         id,
         law: {
             authority:
-                "packages/money/src/calendar.ts addDays JSDoc (keeps local wall time) and apps/native/src/domain/recurrence.test.ts:44 (keeps the charge's time of day)",
+                "packages/money/src/calendar.ts addDays JSDoc (keeps local wall time) and packages/money/src/recurrence.ts atWallClock (keeps the charge's time of day)",
             limits: "A wall time the zone skips on the charge's own day is not judged, only the charges after it.",
             statement:
                 "For every cadence, interval and start time, each charge reads the start's hour and minute unless that wall time does not exist on its day in the zone.",
@@ -351,7 +351,7 @@ const degenerate = (id: string, histories: GeneratedHistories<Base>) =>
         id,
         law: {
             authority:
-                "apps/native/src/domain/recurrence.test.ts:51 (treats a coefficient that cannot mean anything as one step; 0, -4 and 2.4 pinned) and the Date | null return type",
+                "apps/native/src/domain/recurrence.test.ts 'treats a coefficient that cannot mean anything as one step' (0, -4 and 2.4 pinned) and the Date | null return type",
             limits: "NaN and infinities extend the test's 0 and -4 by reading 'cannot mean anything' literally; intervals above MAX_INTERVAL are modeled as honoured, which nothing states (design question).",
             statement:
                 "For every start, cadence and numeric coefficient, nextDate is null for a non-cadence, else a real day exactly max(1, round(coefficient)) steps on (one step when not finite).",
@@ -419,7 +419,7 @@ oracleProperty<PreviewHistory, readonly { clamped: boolean; day: Ymd }[]>({
     id: "recurrence/schedule-preview",
     law: {
         authority:
-            "packages/money/src/recurrence.ts:77 (walked exactly as the back-fill walks, so what the form promises is what the ledger later writes) and apps/native/src/domain/recurrence.test.ts:136,144 (marks only the charges a short month pulled off the anchor; never a day cadence)",
+            "packages/money/src/recurrence.ts schedulePreview (walked exactly as the back-fill walks, so what the form promises is what the ledger later writes) and apps/native/src/domain/recurrence.test.ts 'marks only the charges a short month pulled off the anchor'",
         limits: "The back-fill itself is not run (it needs the database); the closed form stands in for its walk.",
         statement:
             "For every first payment, cadence, interval and count, schedulePreview lists count charges (none for a non-cadence) on the closed-form days anchored on the first payment's day, flagged clamped exactly when a monthly or yearly charge's day differs from that anchor.",
@@ -481,7 +481,7 @@ const nextLandingLaw = (id: string, histories: GeneratedHistories<LandingHistory
         id,
         law: {
             authority:
-                "packages/money/src/recurrence.ts:105-125 (from is a member of its own schedule, so a charge still ahead of today is the landing; strictly after today; walked so clamping matches the back-fill) and apps/native/src/domain/recurrence.test.ts:63-111 (end date itself allowed, past it none)",
+                "packages/money/src/recurrence.ts nextLandingStep (from is a member of its own schedule, so a charge still ahead of today is the landing; strictly after today; walked so clamping matches the back-fill) and apps/native/src/domain/recurrence.test.ts 'returns a charge ahead of today that lands on the end date itself' and 'has no landing when the charge ahead of today is past the end date'",
             limits: "Day granularity: a charge counts as ahead only on a later calendar day than now, whatever the hour; coefficients are 1 to 30.",
             statement:
                 "For every carrier, cadence, interval, anchor, end date and now, nextLanding is the carrier's own day when that day is after today, else the first closed-form charge after today, and null when that is past the end date's day or the type is no cadence.",
@@ -564,7 +564,7 @@ oracleProperty<RowHistory, { ahead: boolean; day: Ymd }>({
     id: "recurrence/landing-date",
     law: {
         authority:
-            "packages/money/src/recurrence.ts:153 (the landing is computed from the row's local day, not the stored day: zone) and :105 (anchored through anchorDayOf)",
+            "packages/money/src/recurrence.ts landingDate (the landing is computed from the row's local day, not the stored day) and anchorDayOf (anchored through the row's anchor day)",
         limits: "Instant-level comparison of `date` against `now` decides 'ahead'; a null coefficient is read as 1.",
         statement:
             "For every row and now, landingDate is the row's own day when its instant is after now, else the day one step on from the row's local day anchored by its anchor day (or its own day), or the row's own day when it has no cadence.",

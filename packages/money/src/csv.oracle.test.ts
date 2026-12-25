@@ -145,7 +145,7 @@ oracleProperty({
     id: "csv cells round trip",
     law: {
         authority:
-            "csv-read.property.test.ts:34 'returns every cell it wrote, whatever the cell contains'; csv-read.ts:303 JSDoc 'RFC 4180 plus what spreadsheets emit: bare LF, a trailing newline and a leading BOM'",
+            "csv-read.ts parseCsv JSDoc 'RFC 4180 plus what spreadsheets emit: bare LF, a trailing newline and a leading BOM'; transaction-csv.ts formatCsvRow",
         limits: "a first cell starting with U+FEFF loses it, and a row of only empty cells is dropped, as documented; neither is generated",
         statement:
             "For every table of cells with at least one non-empty cell per row, any line ending, a final line break or none and an optional BOM, parseCsv(rows written by formatCsvRow) returns the table.",
@@ -319,7 +319,7 @@ oracleProperty({
     id: "csv ledger round trip",
     law: {
         authority:
-            "csv-read.test.ts:253 'round-trips date, amount, currency and type exactly' and :268 'exports resolved custom and provider metadata exactly'; transaction-csv.ts:23 'the moment survives any zone', 'keeps a €12.50 lunch from coming back as $12.50'; csv-read.test.ts:27 'writes the magnitude, leaving the sign to the type column'",
+            "transaction-csv.ts CSV_HEADER 'the moment survives any zone', 'keeps a €12.50 lunch from coming back as $12.50'; transaction-csv.ts serializeCsvAmount and transactionsToCsv",
         limits: "amounts between 1e-6 and 1e12 in magnitude; notes are compared before the importer's Notion-link cleaning and trimming; USD rows carry no rate",
         statement:
             "For every ledger of transactions, reading the columns of transactionsToCsv the way the importer does (format and decimal separator from the whole column) gives each row's instant, magnitude, currency (the ledger's when absent), type, category, note, rate type and rate (none for USD).",
@@ -630,7 +630,7 @@ oracleProperty({
     id: "csv localised column",
     law: {
         authority:
-            "csv-read.property.test.ts:68 'reads a localised column with the separator it detected'; csv-read.test.ts:71 'reads a European column when both separators appear', :79 'treats a lone three-digit tail as grouping', :83 'reads a lone two-digit comma tail as a decimal'",
+            "csv-read.ts detectDecimalSeparator and parseCsvAmount; csv-read.test.ts 'treats a lone three-digit tail as grouping, not a decimal'",
         limits: "no currency sign, parentheses or minus; every column holds a cell with two fraction digits that settles the separator",
         statement:
             "For every column of plain figures in one locale (point or comma as the decimal, the other grouping thousands) with at least one cell that shows its two-digit fraction, parseCsvAmount with detectDecimalSeparator's answer reads every cell as the figure the digits spell.",
@@ -700,8 +700,7 @@ oracleProperty({
     },
     id: "csv decimal separator with decoration",
     law: {
-        authority:
-            "csv-read.test.ts:79 'treats a lone three-digit tail as grouping, not a decimal' (digits, not characters) and :83 'reads a lone two-digit comma tail as a decimal'; csv-read.test.ts:49 'reads a parenthesised figure as negative', :37 'strips a currency symbol'",
+        authority: "csv-read.ts detectDecimalSeparator and parseCsvAmount",
         limits: "a trailing minus is not generated; figures have zero or two fraction digits; every column holds a cell that shows its decimal separator",
         statement:
             "For every column in one locale with a currency sign, parentheses or a minus around the figures and at least one cell that shows its decimal separator, parseCsvAmount with detectDecimalSeparator's answer reads every cell as the figure the digits spell.",
@@ -769,8 +768,7 @@ oracleProperty({
     },
     id: "csv decimal separator with repeated grouping",
     law: {
-        authority:
-            "csv-read.property.test.ts:68 'reads a localised column with the separator it detected'; csv-read.test.ts:61 'rejects a field with two decimal points' (so a repeated mark read as a decimal drops the row)",
+        authority: "csv-read.ts detectDecimalSeparator and parseCsvAmount",
         limits: "the settling cell is a whole number of a million or more; other cells are plain; a column of only three-digit-tail cells is ambiguous and not generated",
         statement:
             "For every column in one locale where one cell is a whole number grouped at least twice, parseCsvAmount with detectDecimalSeparator's answer reads every cell as the figure the digits spell.",
@@ -1048,7 +1046,7 @@ oracleProperty({
     id: "csv date column",
     law: {
         authority:
-            "csv-read.ts:157 '`dd/MM` versus `MM/dd` is settled by a component above twelve anywhere in the column'; csv-read.ts:140 'Date-only values land on local midnight, matching `startOfDay`'; csv-read.test.ts:97 'prefers day-first when a first component exceeds twelve'",
+            "csv-read.ts deduceDateFormat '`dd/MM` versus `MM/dd` is settled by a component above twelve anywhere in the column'; csv-read.ts parseCsvDate 'Date-only values land on local midnight, matching `startOfDay`'; csv-read.ts prefersDayFirst",
         limits: "times before 04:00 are not generated; years 1900 to 2100; a day-and-month column with no day above twelve is not generated",
         statement:
             "For every column of dates written in one supported format, with a day above twelve somewhere in it, parseCsvDate with deduceDateFormat's answer gives each cell the calendar day (and clock time, when written) the text spells.",
@@ -1249,8 +1247,7 @@ oracleProperty({
     },
     id: "csv type words",
     law: {
-        authority:
-            "csv-read.test.ts:201 'reads the exported words', 'ignores case and padding', 'reads Spanish and Portuguese words', 'leaves a card type alone, since Crédito names how it was paid', 'answers null for anything else'",
+        authority: "csv-read.ts parseCsvType",
         limits: "only the words those tests name; the rest of the income and expense vocabulary in csv-read.ts has no written promise",
         statement:
             "For every documented type word, in any case, padded with whitespace and with or without its accents, parseCsvType answers its type, and null for a card type or any other word.",
@@ -1328,7 +1325,7 @@ oracleProperty({
     id: "csv rejected amounts",
     law: {
         authority:
-            "csv-read.test.ts:57 'rejects a field with no digits', :61 'rejects a field with two decimal points'; csv-read.property.test.ts:48 'answers null or a finite number, never NaN'; review of the oracle fixes, 2026-12-04: a value like 1.234.567 groups even in a dot column",
+            "csv-read.ts parseCsvAmount; review of the oracle fixes, 2026-12-04: a value like 1.234.567 groups even in a dot column",
         limits: "four kinds of unreadable text; a figure that is merely oddly decorated is covered by the column laws",
         statement:
             "For every text that is blank, has no digits, repeats the decimal mark between digit groups that are not thousands groups or spells a number too large for a double, parseCsvAmount answers null; a mark repeated between thousands groups (1.234.567) groups the figure in any column.",
@@ -1445,7 +1442,7 @@ oracleProperty({
     id: "csv rejected dates",
     law: {
         authority:
-            "csv-read.ts:140 '31 February answers null rather than rolling over'; csv-read.test.ts:155 'rejects a value the format does not match', :159 'rejects an impossible day rather than rolling it over', :170 'rejects a time that would roll over rather than shifting it', :192 'answers null for a day the month does not have'",
+            "csv-read.ts parseCsvDate '31 February answers null rather than rolling over'; csv-read.test.ts 'rejects a time that would roll over rather than shifting it'",
         limits: "dates one field away from valid, a late clock and plain words; the 12-hour clock's own range (0 and 13 with AM or PM) is not generated",
         statement:
             "For every text in a supported format that names a day the month lacks (including 29 February of a common year), a month above twelve, an hour above 23 or a minute above 59, or that is blank or words, parseCsvDate answers null.",
@@ -1534,7 +1531,7 @@ oracleProperty({
     id: "csv noisy date column",
     law: {
         authority:
-            "csv-read.test.ts:109 'ignores blank values when deducing', :113 'survives a malformed value instead of failing the whole column', :117 'still answers null when malformed values are the majority story', :105 'answers null when nothing parses'",
+            "csv-read.ts deduceDateFormat and parseCsvDate; csv-read.test.ts 'accepts half readable nonblank rows but rejects a repeated majority of malformed dates'",
         limits: "a column where exactly half the cells read is not generated: no text says whether half is enough",
         statement:
             "For every column of dates with blank cells and junk cells, where the readable dates strictly outnumber the junk, parseCsvDate with deduceDateFormat's answer reads each date and answers null for the rest; where the junk strictly outnumbers them, it answers null for every cell.",

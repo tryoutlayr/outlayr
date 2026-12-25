@@ -17,7 +17,7 @@ import { planStandings } from "./installment-books";
 import type { PlanBooks } from "./installment-books";
 import { homeBalances } from "./ledger-cells";
 import type { HomeHistory, OpeningCell } from "./ledger-cells";
-import { accountLook, buildLog, entryLook, placed } from "./ledger-log";
+import { accountLook, buildLog, entryLook, groupBy, placed } from "./ledger-log";
 import type { AccountSource, CategorySource, EntrySource, TransferSource } from "./ledger-log";
 import {
     DAY_MS,
@@ -133,17 +133,7 @@ export const bySeq = (a: { seq: number }, b: { seq: number }) => a.seq - b.seq;
 type LegEntry = CurrencyEntry & { date: Date; leg: "flow" | "inbound" | "outbound" };
 
 function groupCells(entries: readonly LegEntry[], key: (entry: LegEntry) => string): CurrencyCell[] {
-    const groups = new Map<string, LegEntry[]>();
-    for (const entry of entries) {
-        const name = key(entry);
-        const group = groups.get(name);
-        if (group) {
-            group.push(entry);
-        } else {
-            groups.set(name, [entry]);
-        }
-    }
-    return [...groups.values()].flatMap((group) => toCells(group));
+    return [...groupBy(entries, key).values()].flatMap((group) => toCells(group));
 }
 
 const customName = (name: string | null) => (name?.trim() ? name.trim() : null);

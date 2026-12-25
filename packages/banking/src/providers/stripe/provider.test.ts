@@ -1,14 +1,10 @@
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientRequest from "effect/http/HttpClientRequest";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { BankingClient, BankingError } from "../../provider";
+import type { BankingClient } from "../../provider";
+import { failureReason, NO_HTTP, stubHttp } from "../test.helpers";
 import { stripe } from "./provider";
 
 const WEBHOOK_SECRET = "whsec_banking_test";
@@ -36,20 +32,7 @@ const signedHeader = async (body: string) => {
     return `t=${timestamp},v1=${hex}`;
 };
 
-const failureReason = async (effect: Effect.Effect<unknown, BankingError>) => {
-    const exit = await Effect.runPromiseExit(effect);
-    if (Exit.isSuccess(exit)) {
-        throw new Error("Expected a failure");
-    }
-    return exit.cause.reasons.find((reason) => reason._tag === "Fail")?.error.reason;
-};
-
 const event = (type: string, object: unknown) => JSON.stringify({ data: { object }, type });
-
-const NO_HTTP = Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make(() => Effect.die(new Error("unexpected HTTP request")))
-);
 
 const read = async (body: string) =>
     Effect.runPromise(
@@ -66,25 +49,6 @@ const balanced = (status: string) =>
         balance_refresh: { last_attempted_at: 1_800_000_000, status },
         id: "fca_1",
     });
-
-interface Recorded {
-    readonly body: string;
-    readonly method: string;
-    readonly url: string;
-}
-
-const stubHttp = (respond: (request: Recorded) => Response) => {
-    const requests: Recorded[] = [];
-    const http = HttpClient.make((request) =>
-        Effect.gen(function* recordRequest() {
-            const web = yield* HttpClientRequest.toWeb(request).pipe(Effect.orDie);
-            const recorded = { body: yield* Effect.promise(() => web.text()), method: web.method, url: web.url };
-            requests.push(recorded);
-            return HttpClientResponse.fromWeb(request, respond(recorded));
-        })
-    );
-    return { layer: Layer.succeed(HttpClient.HttpClient, http), requests };
-};
 
 const stripeAccount = (id: string, subscriptions: string[] | null = null) => ({
     category: "cash" as const,

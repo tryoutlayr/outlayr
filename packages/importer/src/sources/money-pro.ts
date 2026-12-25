@@ -604,6 +604,12 @@ export function readMoneyProReport(bytes: Uint8Array, fallbackCurrency: string):
         return null;
     };
 
+    const joinedCells = (lines: readonly TextLine[], target: number): string =>
+        lines
+            .map((line) => cellText(line, columns ?? [], target, accountIndex))
+            .filter((text) => text !== "")
+            .join(" ");
+
     const processEntry = (lines: readonly TextLine[], dateText: string): void => {
         rowOrder += 1;
         if (columns == null || section == null || section === "unknown") {
@@ -628,18 +634,9 @@ export function readMoneyProReport(bytes: Uint8Array, fallbackCurrency: string):
             unreadRowCount += 1;
             return;
         }
-        const agent = lines
-            .map((line) => cellText(line, columns ?? [], 2, accountIndex))
-            .filter((text) => text !== "")
-            .join(" ");
-        const category = lines
-            .map((line) => cellText(line, columns ?? [], 3, accountIndex))
-            .filter((text) => text !== "")
-            .join(" ");
-        const description = lines
-            .map((line) => cellText(line, columns ?? [], 4, accountIndex))
-            .filter((text) => text !== "")
-            .join(" ");
+        const agent = joinedCells(lines, 2);
+        const category = joinedCells(lines, 3);
+        const description = joinedCells(lines, 4);
         entries.push({
             accountTitle: accountParts.join(" ").trim(),
             agent,
@@ -670,14 +667,8 @@ export function readMoneyProReport(bytes: Uint8Array, fallbackCurrency: string):
             unreadRowCount += 1;
             return;
         }
-        const agent = lines
-            .map((line) => cellText(line, columns ?? [], 2, accountIndex))
-            .filter((text) => text !== "")
-            .join(" ");
-        const description = lines
-            .map((line) => cellText(line, columns ?? [], 3, accountIndex))
-            .filter((text) => text !== "")
-            .join(" ");
+        const agent = joinedCells(lines, 2);
+        const description = joinedCells(lines, 3);
         transfers.push({
             agent,
             dateText,

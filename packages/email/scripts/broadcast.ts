@@ -5,7 +5,6 @@ import * as Schema from "effect/Schema";
 
 import { productNewsEmail } from "../src/emails/product-news";
 import { LANGUAGES } from "../src/language";
-import type { Language } from "../src/language";
 
 const Copy = Schema.String.check(Schema.isPattern(/\S/));
 const HttpsUrl = Schema.String.check(Schema.isPattern(/^https:\/\/\S+$/));
@@ -46,17 +45,10 @@ try {
 }
 
 mkdirSync(outDir, { recursive: true });
-const subjects: Record<Language, string> = {
-    en: content.en.subject,
-    de: content.de.subject,
-    es: content.es.subject,
-    fr: content.fr.subject,
-    pt: content.pt.subject,
-};
+const subjects = Object.fromEntries(LANGUAGES.map((language) => [language, content[language].subject]));
 
 for (const language of LANGUAGES) {
-    const { subject, ...props } = content[language];
-    const email = await productNewsEmail({ ...props, language, subject });
+    const email = await productNewsEmail({ ...content[language], language });
     if (Buffer.byteLength(email.html) > MAX_HTML_BYTES) {
         console.error(`${language}.html is over ${MAX_HTML_BYTES} bytes. Shorten it.`);
         process.exit(1);
