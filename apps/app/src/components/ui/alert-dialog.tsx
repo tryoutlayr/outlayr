@@ -70,19 +70,6 @@ function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
     );
 }
 
-function AlertDialogMedia({ className, ...props }: ComponentProps<"div">) {
-    return (
-        <div
-            data-slot="alert-dialog-media"
-            className={cn(
-                "bg-app-fill text-app-muted rounded-app-sm mb-2 inline-flex size-10 items-center justify-center *:[svg:not([class*='size-'])]:size-6",
-                className
-            )}
-            {...props}
-        />
-    );
-}
-
 function AlertDialogTitle({ className, ...props }: AlertDialogPrimitive.Title.Props) {
     return (
         <AlertDialogPrimitive.Title
@@ -134,9 +121,6 @@ export {
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
-    AlertDialogMedia,
-    AlertDialogOverlay,
-    AlertDialogPortal,
     AlertDialogTitle,
     AlertDialogTrigger,
 };

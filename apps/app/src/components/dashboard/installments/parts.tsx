@@ -31,22 +31,6 @@ export function useRowLabel() {
         item.sequence === 0 ? row.upfront.value : row.installment({ count: view.count, index: item.sequence }).value;
 }
 
-export function useCadenceText() {
-    const { cadence } = useIntlayer("dashboard-installments");
-    return (value: Cadence | null) => {
-        if (value === null) {
-            return null;
-        }
-        if (value.kind === "monthly") {
-            return cadence.monthly.value;
-        }
-        if (value.kind === "semimonthly") {
-            return cadence.semimonthly.value;
-        }
-        return isWeekly(value) ? cadence.weekly.value : cadence.days({ count: value.every }).value;
-    };
-}
-
 export function useCadenceShort() {
     const { ui } = useIntlayer("dashboard-installments");
     return (value: Cadence | null) => {

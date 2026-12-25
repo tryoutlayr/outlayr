@@ -13,8 +13,6 @@ export interface LedgerPusher {
     mutation: (mutation: PushRef, args: FunctionArgs<PushRef>) => Promise<FunctionReturnType<PushRef>>;
 }
 
-export { PUSHER } from "./db-keys";
-
 export const settingsRows = (settings: Readonly<Record<string, string>>, updatedAt: number): PushRow[] =>
     Object.entries(settings).map(([localId, value]) => ({
         deletedAt: null,

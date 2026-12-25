@@ -17,7 +17,6 @@ export const monthsOf = (columns: readonly Column[], fallback: string): Span => 
 
 /** The formats a report needs to be read; the dashboard hands in its fuller set. */
 export interface ReadingFormat {
-    axis: (value: number) => string;
     compact: (value: number) => string;
     date: (day: string) => string;
     month: (key: string) => string;

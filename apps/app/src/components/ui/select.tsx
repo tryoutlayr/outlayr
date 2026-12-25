@@ -1,10 +1,8 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useContext } from "react";
-import type { ComponentProps } from "react";
 
 import { SpaciousSelect } from "@/components/ui/select-content";
 import { cn } from "@/lib/utils";
@@ -147,45 +145,4 @@ function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Prop
     );
 }
 
-function SelectScrollUpButton({ className, ...props }: ComponentProps<typeof SelectPrimitive.ScrollUpArrow>) {
-    return (
-        <SelectPrimitive.ScrollUpArrow
-            data-slot="select-scroll-up-button"
-            className={cn(
-                "bg-app-float text-app-muted top-0 z-10 flex w-full cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-4",
-                className
-            )}
-            {...props}
-        >
-            <HugeiconsIcon icon={ArrowUp01Icon} strokeWidth={2} />
-        </SelectPrimitive.ScrollUpArrow>
-    );
-}
-
-function SelectScrollDownButton({ className, ...props }: ComponentProps<typeof SelectPrimitive.ScrollDownArrow>) {
-    return (
-        <SelectPrimitive.ScrollDownArrow
-            data-slot="select-scroll-down-button"
-            className={cn(
-                "bg-app-float text-app-muted bottom-0 z-10 flex w-full cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-4",
-                className
-            )}
-            {...props}
-        >
-            <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} />
-        </SelectPrimitive.ScrollDownArrow>
-    );
-}
-
-export {
-    Select,
-    SelectGroup,
-    SelectIcon,
-    SelectItem,
-    SelectLabel,
-    SelectScrollDownButton,
-    SelectScrollUpButton,
-    SelectSeparator,
-    SelectTrigger,
-    SelectValue,
-};
+export { Select, SelectGroup, SelectIcon, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue };

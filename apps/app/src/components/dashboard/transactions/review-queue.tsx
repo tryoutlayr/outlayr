@@ -3,7 +3,6 @@ import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useBlocker } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
 import { useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useIntlayer } from "react-intlayer";
 
@@ -461,13 +460,4 @@ function QueueHotkeys({ queue }: { queue: ReviewQueue }) {
         { ignoreDefaultPrevented: true }
     );
     return null;
-}
-
-export function queuePrimaryLabel(label: ReactNode): ReactNode {
-    return (
-        <>
-            {label}
-            <span aria-hidden>↵</span>
-        </>
-    );
 }

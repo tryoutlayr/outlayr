@@ -131,10 +131,6 @@ export function useCategoryOptions(
         });
 }
 
-export const focusAmount = (node: HTMLDivElement | null) => {
-    node?.querySelector("input")?.focus();
-};
-
 export function NoteSlot({
     onChange,
     quiet,

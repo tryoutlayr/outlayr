@@ -47,32 +47,6 @@ import { cn } from "@/lib/utils";
 import { SettingsConfirmDialog, SettingsDialogFrame } from "./dialog-footer";
 import { SettingsSection } from "./parts";
 
-const SAMPLE_GROUP = {
-    accounts: [
-        {
-            balance: null,
-            balances: false,
-            filedSeq: null,
-            filesInto: null,
-            id: "sample",
-            institution: "Bank",
-            kind: "cash",
-            last4: "0000",
-            linkedAt: 0,
-            name: "Checking",
-            pendingIds: [],
-            provider: "stripe",
-            pulledAt: null,
-            status: "active",
-            transactionsAsOf: null,
-            transferLegs: [],
-            transferLegsComplete: true,
-        },
-    ],
-    institution: "Bank",
-    linkedAt: 0,
-} as const;
-
 type Shown = Omit<LinkedBankAccount, "id"> & { readonly id: string };
 type Failure = "canceled" | "expired" | "failed" | "retired" | "unavailable";
 interface LinkRequest {
@@ -102,7 +76,6 @@ function usePulledAt() {
     const day = useEntryDay();
     const { clockTime } = useDisplayFormat();
     return {
-        day,
         when: (at: number) => {
             const offset = ledger.offsetAt(at);
             return `${day(at)}, ${clockTime(timeOfDay(at, offset))}`;
@@ -540,7 +513,6 @@ function ResultDialog({
 }) {
     const copy = useIntlayer("dashboard-banks");
     const arriving = accounts.length < expected;
-    const shown = arriving ? SAMPLE_GROUP.accounts : accounts;
     return (
         <SettingsDialogFrame
             description={copy.resultBody}
@@ -557,7 +529,7 @@ function ResultDialog({
                 <Skeleton className="rounded-app-sm h-20 w-full" />
             ) : (
                 <ul className="border-app-rule rounded-app-sm min-w-0 border">
-                    {shown.map((account) => (
+                    {accounts.map((account) => (
                         <li
                             className="border-app-rule flex min-w-0 flex-wrap items-center gap-3 border-b px-3 py-2.5 last:border-b-0"
                             key={account.id}

@@ -37,12 +37,6 @@ const dateFormats = lastBy(({ date }: { date: string }) => {
         timeZone: "UTC",
         weekday: "short",
     });
-    const withLongWeekday = new Intl.DateTimeFormat(dated, {
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-        weekday: "long",
-    });
     const month = new Intl.DateTimeFormat(date, { month: "long", timeZone: "UTC" });
     const monthShort = new Intl.DateTimeFormat(date, { month: "short", timeZone: "UTC" });
     const dayNumber = new Intl.DateTimeFormat(date, { day: "numeric", timeZone: "UTC" });
@@ -56,7 +50,6 @@ const dateFormats = lastBy(({ date }: { date: string }) => {
         monthShort: (key: string) => monthShort.format(wallNoon(`${key}-15`)),
         monthYear: (key: string) => monthYear.format(wallNoon(`${key}-15`)),
         weekday: (day: string) => withWeekday.format(wallNoon(day)).replace(WEEKDAY_LEAD, "$1, "),
-        weekdayLong: (day: string) => withLongWeekday.format(wallNoon(day)).replace(WEEKDAY_LEAD, "$1, "),
         weekdayShort: (day: string) => weekdayShort.format(wallNoon(day)),
     };
 });
@@ -166,8 +159,6 @@ export function useWholeMoney(currency: string) {
     });
     return { compact: (amount: number) => compact.format(amount), whole: (amount: number) => whole.format(amount) };
 }
-
-export const percentChange = (delta: number) => `${delta > 0 ? "+" : ""}${(delta * 100).toFixed(1)}%`;
 
 export const timeOfDay = (instant: number, offset: number) => new Date(instant + offset).toISOString().slice(11, 16);
 

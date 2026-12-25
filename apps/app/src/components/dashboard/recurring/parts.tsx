@@ -1,56 +1,13 @@
-import { entryLook } from "@outlayr/money/ledger-log";
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { LookTile, MerchantTile } from "@/components/ledger/tiles";
 import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
-import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
-import { photoSrc } from "@/lib/photo-src";
-import type { Candidate, lastPriceChange, Seed } from "@/lib/recurring";
 
 import { useCategoryName } from "../home/format";
-
-export const CELL = "h-15 px-3 py-0 align-middle first:ps-4 last:pe-3";
-export const HEAD = "text-app-caption! h-8 px-3 font-medium whitespace-nowrap first:ps-4 last:pe-3";
-export const FIGURE = "dash-figure whitespace-nowrap";
-export const MUTED = "text-muted-foreground whitespace-nowrap";
-
-/** The newest entry a candidate was spotted from, which lends it its look. */
-export const candidateDoc = (ledger: Ledger, candidate: Candidate) => {
-    const id = candidate.entries.at(0)?.id;
-    return ledger.books.transactions.find((row) => row.localId === id);
-};
-
-type TileSeed = Pick<Seed, "categoryId" | "customColor" | "emoji" | "icon" | "imageColor" | "imageKey">;
-
-export function ScheduleTile({ name, seed, size = "lg" }: { name: string; seed: TileSeed; size?: "lg" | "md" | "xl" }) {
-    const { ledger } = useDashboard();
-    const category = ledger.books.categories.find((row) => row.localId === seed.categoryId);
-    const look = entryLook(seed, category);
-    if (look.icon || look.emoji) {
-        return <LookTile look={look} plain size={size} />;
-    }
-    return <MerchantTile imageUrl={photoSrc(look.imageKey)} name={name || "?"} size={size} />;
-}
-
-export function CandidateTile({ candidate, size = "lg" }: { candidate: Candidate; size?: "lg" | "md" | "xl" }) {
-    const { ledger } = useDashboard();
-    const doc = candidateDoc(ledger, candidate);
-    const seed = doc ?? {
-        categoryId: candidate.categoryId,
-        customColor: null,
-        emoji: null,
-        icon: null,
-        imageColor: null,
-        imageKey: null,
-    };
-    return <ScheduleTile name={candidate.name} seed={seed} size={size} />;
-}
 
 export function useAccountName() {
     const { ledger } = useDashboard();
@@ -202,64 +159,4 @@ export function useCategoryLook() {
             name: categoryName({ id: row.localId, name: row.name ?? "" }),
         };
     };
-}
-
-export function CategoryBadge({ id }: { id: string | null }) {
-    const look = useCategoryLook();
-    const { test } = useIntlayer("dashboard-rules");
-    const found = look(id);
-    if (!found) {
-        return (
-            <span className="text-muted-foreground text-app-label block max-w-full min-w-0 wrap-anywhere whitespace-normal">
-                {test.noCategory}
-            </span>
-        );
-    }
-    return (
-        <span className="border-border text-app-caption inline-flex min-h-6 max-w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md border px-2 py-0.5 font-medium whitespace-normal">
-            <i className="size-1.5 flex-none rounded-full" style={{ backgroundColor: found.color }} />
-            <span className="min-w-0 wrap-anywhere">{found.name}</span>
-        </span>
-    );
-}
-
-export function PriceChip({
-    change,
-    income,
-}: {
-    change: NonNullable<ReturnType<typeof lastPriceChange>>;
-    income: boolean;
-}) {
-    const { money } = useDisplayFormat();
-    const worse = income ? change.change < 0 : change.change > 0;
-    return (
-        <span
-            className={`text-app-caption rounded-md px-2 py-0.5 font-medium ${worse ? "bg-destructive/12 text-destructive" : "bg-app-income/12 text-app-income"}`}
-        >
-            {money(change.change, change.currency, "always")}
-        </span>
-    );
-}
-
-export function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
-    return (
-        <div className="text-app-label flex min-h-9.5 items-center gap-3 border-b">
-            <span className="text-muted-foreground">{label}</span>
-            <span className="ms-auto flex min-w-0 items-center gap-2 text-end">{children}</span>
-        </div>
-    );
-}
-
-export function Section({ children, right, title }: { children: ReactNode; right?: ReactNode; title: ReactNode }) {
-    return (
-        <section className="mt-4">
-            <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
-                <h3 className="text-foreground text-app-label font-medium">{title}</h3>
-                {right ? (
-                    <span className="dash-figure text-muted-foreground text-app-caption ms-auto">{right}</span>
-                ) : null}
-            </div>
-            {children}
-        </section>
-    );
 }

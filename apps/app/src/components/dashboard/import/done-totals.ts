@@ -20,10 +20,8 @@ export interface CurrencyTotals {
     categories: readonly CategoryTotal[];
     currency: string;
     in: number;
-    inCount: number;
     net: number;
     out: number;
-    outCount: number;
 }
 
 interface ProjectionRow {
@@ -116,10 +114,8 @@ export function totalsByCurrency(rows: readonly SavedRow[]): readonly CurrencyTo
                 categories,
                 currency,
                 in: income.reduce((sum, row) => sum + row.amount, 0),
-                inCount: income.length,
                 net: income.reduce((sum, row) => sum + row.amount, 0) - out,
                 out,
-                outCount: expense.length,
             };
         });
 }

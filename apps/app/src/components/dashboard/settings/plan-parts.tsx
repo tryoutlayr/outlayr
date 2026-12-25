@@ -75,24 +75,6 @@ export function usePortal(upgrade?: { country: string | null }, options?: { toas
     return { ...mutation, recovery };
 }
 
-export function Fact({ children, label }: { children?: ReactNode; label: ReactNode }) {
-    return (
-        <div className="border-app-rule flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t py-3.5 first:border-t-0">
-            <span className="text-app-muted text-app-label min-w-0 flex-1">{label}</span>
-            {children ? <span className="flex flex-wrap items-center gap-2.5">{children}</span> : null}
-        </div>
-    );
-}
-
-export function Footer({ action, children }: { action?: ReactNode; children: ReactNode }) {
-    return (
-        <div className="flex w-full items-center gap-3 max-sm:flex-wrap">
-            <span className="text-app-muted text-app-label mr-auto">{children}</span>
-            {action}
-        </div>
-    );
-}
-
 export function daysUntil(ms: number) {
     return Math.max(0, Math.ceil((ms - Date.now()) / DAY_MS));
 }

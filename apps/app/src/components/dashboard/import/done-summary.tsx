@@ -282,7 +282,6 @@ export function DoneBreakdown({
                                         currencyGroup={group}
                                         many={byCurrency.length > 1}
                                         money={money}
-                                        showNet={false}
                                         key={group.currency}
                                     />
                                 ))}
@@ -328,15 +327,11 @@ function CurrencyRows({
     currencyGroup,
     many,
     money,
-    showNet,
 }: {
     currencyGroup: CurrencyTotals;
     many: boolean;
     money: (amount: number, currency: string, sign?: "always" | "auto") => string;
-    showNet: boolean;
 }) {
-    const copy = useIntlayer("dashboard-import");
-    const { done } = copy;
     return (
         <>
             {many ? (
@@ -382,16 +377,6 @@ function CurrencyRows({
                     </TableCell>
                 </TableRow>
             ))}
-            {showNet ? (
-                <TableRow className="border-b-0">
-                    <TableCell className={`${CELL} font-medium`}>{done.whereItWent}</TableCell>
-                    <TableCell className={CELL} />
-                    <TableCell className={CELL} />
-                    <TableCell align="end" className={`${CELL} dash-figure`}>
-                        {money(currencyGroup.net, currencyGroup.currency, "always")}
-                    </TableCell>
-                </TableRow>
-            ) : null}
         </>
     );
 }

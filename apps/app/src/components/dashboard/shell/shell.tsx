@@ -118,7 +118,6 @@ const STATIC_CHARTS = `:root :is(${[
     ".app-home-row-in",
     '.app-home-meter [data-slot="progress-indicator"]',
     ".app-chart-in",
-    ".app-spark-in",
     ".app-column-grow",
     ".app-bar-scale-in",
     ".app-bar-grow-in",

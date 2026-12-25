@@ -74,7 +74,3 @@ export function MenuContent({
         </BaseMenu.Portal>
     );
 }
-
-export function MenuSubContent({ className, side = "inline-end", ...props }: ComponentProps<typeof Menu.SubContent>) {
-    return <MenuContent alignOffset={-4} className={className} side={side} sideOffset={4} {...props} />;
-}

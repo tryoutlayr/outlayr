@@ -825,7 +825,3 @@ export function limitPreview(
         typical: typicalAcross(history),
     };
 }
-
-/** A month a first-time reader would recognise: the categories that took most of it. */
-export const topSpenders = (overview: BudgetsOverview, count = 3) =>
-    overview.open.slice(0, count).map((line) => ({ id: line.categoryId, name: line.name }));

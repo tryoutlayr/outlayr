@@ -1,4 +1,3 @@
-import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import MoreVerticalIcon from "@hugeicons/core-free-icons/MoreVerticalIcon";
 import { useNavigate } from "@tanstack/react-router";
 import { useIntlayer } from "react-intlayer";
@@ -306,26 +305,5 @@ export function DetailMenu({ moves: withMoves = true, row }: { moves?: boolean; 
                 )}
             </DropdownMenuContent>
         </DropdownMenu>
-    );
-}
-
-export function OpenFullPage({ row }: { row: DebtRow }) {
-    const { page } = useIntlayer("dashboard-debts");
-    const navigate = useNavigate();
-    return (
-        <Button
-            className="w-full"
-            onClick={() =>
-                navigate({
-                    params: { accountId: row.account.id },
-                    to: "/debts/$accountId",
-                    viewTransition: viewTransition("push-left"),
-                })
-            }
-            variant="outline"
-        >
-            {page.openFull}
-            <Glyph icon={ArrowUpRight01Icon} size={15} />
-        </Button>
     );
 }

@@ -62,20 +62,6 @@ export function usePlanYear() {
     return { canNext: year < last, canPrev: year > first, current, first, go, last, year };
 }
 
-export function PlanCrumbs({ back, children, parent }: { back: ReactNode; children: ReactNode; parent: ReactNode }) {
-    return (
-        <span className="flex min-w-0 flex-wrap items-center gap-2 whitespace-normal">
-            {back}
-            {parent}
-            <Glyph icon={ArrowRight01Icon} className="text-muted-foreground flex-none" size={14} />
-            {children}
-        </span>
-    );
-}
-
-export const BACK = "text-muted-foreground size-7.5";
-export const PARENT = "text-muted-foreground hover:text-foreground text-app-label font-normal";
-
 function projectionMonthOf(plan: YearPlan): MonthProjection | null {
     const { months } = plan.projection;
     return (

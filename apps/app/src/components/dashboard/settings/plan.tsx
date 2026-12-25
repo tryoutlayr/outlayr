@@ -41,8 +41,6 @@ import { UsageTable } from "./plan-usage-table";
 import { bankSyncVisible, cancelVisible, paymentsVisible } from "./plan-visibility";
 import { SETTING_FIELD_IDS } from "./registry";
 
-export const usePlan = () => useQuery(planQuery);
-
 const PAGE = "flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5";
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5];
 

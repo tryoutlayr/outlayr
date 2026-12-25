@@ -247,11 +247,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     pointer-events: none;
 }
 
-/* A period heading carries its own navigation trigger on compact screens. */
-[data-scroll-restoration-id="dashboard-content"]:has(.app-period-title) .dash-mobile-bar {
-    display: none;
-}
-
 .app-shell:has([aria-haspopup="menu"][data-popup-open]) [data-scroll-restoration-id="dashboard-content"] {
     overflow-y: hidden;
 }
@@ -652,25 +647,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     color: color-mix(in oklab, var(--color-app-bg) 66%, transparent);
 }
 
-.dash-pr {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    height: 40px;
-    padding: 0 8px;
-    border-radius: 8px;
-    font-size: 0.875rem;
-    text-align: left;
-    outline: none;
-}
-
-.dash-pr:hover,
-.dash-pr:focus-visible,
-.dash-pr[aria-pressed="true"] {
-    background: color-mix(in oklab, var(--color-app-ink) 5%, transparent);
-}
-
 /* iOS Safari zooms the page on focus under 16px, and PanelUI's Input is smaller. Outside a layer so it beats `text-sm`. */
 @media (pointer: coarse) {
     input,
@@ -796,7 +772,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     }
 }
 
-.app-spark-in,
 .app-bulk-in,
 .app-rise-in,
 .app-rate-in,
@@ -812,11 +787,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 
 .app-dock-in {
     animation: app-dock-open var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
-.app-bar-in::before {
-    transform-origin: 50% 50%;
-    animation: app-bar-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 .app-tint-flash {
@@ -1112,11 +1082,6 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
     }
 }
 
-@utility app-chip-row {
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
-}
-
 @keyframes app-badge-tick {
     from {
         opacity: 0;
@@ -1134,25 +1099,6 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
 
 .app-nav .app-search:not(:hover) kbd {
     opacity: 0.7;
-}
-
-.app-brand {
-    transition:
-        background-color var(--duration-app-press) var(--ease-app-dissolve),
-        scale var(--duration-app-press) var(--ease-app-dissolve);
-}
-
-.app-brand:active {
-    scale: 0.98;
-}
-
-.app-brand-chevron {
-    transition: color var(--duration-app-press) var(--ease-app-dissolve);
-}
-
-.app-brand:hover .app-brand-chevron,
-.app-brand[data-popup-open] .app-brand-chevron {
-    color: var(--color-app-ink);
 }
 
 .app-add {
