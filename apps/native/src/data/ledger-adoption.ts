@@ -98,6 +98,10 @@ export const prepareAccountAdoption = Effect.fn("LedgerAdoption.prepareAccountAd
             [adoptedAccount(db), getSyncAccountSubject(db), hasResidualSyncState(db)],
             { concurrency: "unbounded" }
         );
+        // An older build's yes names nobody. Once this account adopts, it would read as this account's.
+        if (marker !== accountId && (yield* Meta.get(db, "freeSyncOptIn")) === "true") {
+            yield* Meta.remove(db, ["freeSyncOptIn"]);
+        }
         const sameSubject = syncSubject === accountId;
         if ((marker === accountId && sameSubject) || (marker === null && sameSubject && !residual)) {
             return;

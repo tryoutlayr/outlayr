@@ -10,8 +10,8 @@ export interface FreeSyncProbe {
 }
 
 /**
- * Whether `freeSyncOptIn` holds this account's yes. Older builds stored "true" and cleared it on an account switch, so
- * on a ledger that finished adopting it can only be the adopted account's.
+ * Whether `freeSyncOptIn` holds this account's yes. Older builds stored "true", which adopting an account drops, so on
+ * a ledger that already adopted one it can only be that account's.
  */
 export function saidYesToFreeSync(
     optIn: string | null,

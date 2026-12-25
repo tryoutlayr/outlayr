@@ -155,8 +155,7 @@ describe("adoption marker", () => {
         await expect(Effect.runPromise(Meta.get(db, "freeSyncSheetSeen"))).resolves.toBe(false);
     });
 
-    it("account-switch-drops-a-yes-from-a-build-that-did-not-name-the-account", async () => {
-        await Effect.runPromise(markAdopted(db, "account-a"));
+    it("adopting-drops-a-yes-from-a-build-that-did-not-name-the-account", async () => {
         await Effect.runPromise(Meta.set(db, "freeSyncOptIn", "true"));
 
         await Effect.runPromise(prepareAccountAdoption(db, "account-b"));
