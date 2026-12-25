@@ -6,18 +6,14 @@ jq -e '.stop_hook_active' <<<"$input" >/dev/null && exit 0
 cd "$CLAUDE_PROJECT_DIR" || exit 0
 
 changed=()
-whole=
 while IFS= read -r -d '' file; do
     case "$file" in
-        # These change the verdict on files nobody touched.
-        vite.config.ts | package.json | pnpm-lock.yaml | packages/config/*) whole=1 ;;
+        # These change the verdict on files nobody touched: lint config, and the CSS that says which classes exist.
+        vite.config.ts | package.json | pnpm-lock.yaml | packages/config/* | *.css) changed=(.) && break ;;
     esac
-    case "$file" in
-        *.js | *.jsx | *.mjs | *.cjs | *.ts | *.tsx | *.mts | *.cts | *.json | *.jsonc | *.css) [ -f "$file" ] && changed+=("$file") ;;
-    esac
+    [ -f "$file" ] && changed+=("./$file")
 done < <(git diff --name-only --no-renames -z HEAD 2>/dev/null; git ls-files --others --exclude-standard -z)
-[ -n "$whole" ] && changed=()
-[ -n "$whole" ] || [ ${#changed[@]} -gt 0 ] || exit 0
+[ ${#changed[@]} -gt 0 ] || exit 0
 
 out=$(vp check --no-error-on-unmatched-pattern "${changed[@]}" 2>&1) && exit 0
 printf 'vp check fails. Run `vp check --fix` on the files it names, then fix what it still reports:\n%s\n' "$(tail -30 <<<"$out")" >&2
