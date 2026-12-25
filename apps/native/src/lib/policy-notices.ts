@@ -19,7 +19,8 @@ const seenAtom = Atom.make((get) => {
     if (localDataState(get(localDataAtom)).db === null) {
         return null;
     }
-    const settings = get(settingsAtom);
+    // Read once: "Got it" must not swap the subscription, which would empty the list while the new one loads.
+    const settings = get.once(settingsAtom);
     return noticeQuerySeen({ privacy: settings.get("privacyNoticeSeen"), terms: settings.get("termsNoticeSeen") });
 }).pipe(Atom.withEquality(Equal.equals));
 
