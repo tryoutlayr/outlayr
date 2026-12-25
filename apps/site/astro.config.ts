@@ -35,10 +35,11 @@ function siteCompat(): Plugin {
         name: "outlayr:site-compat",
         enforce: "pre",
         resolveId: {
-            filter: { id: /^react(?:\/jsx(?:-dev)?-runtime)?$/u },
+            filter: { id: /^(?:react|p?react\/jsx(?:-dev)?-runtime)$/u },
             handler(id, importer) {
                 if (importer && (SITE_JSX.test(importer) || importer.includes("/@hugeicons/react/"))) {
-                    return this.resolve(id === "react" ? "preact/compat" : id.replace("react/", "preact/"));
+                    // No importer: packages/shared does not install preact, so it resolves from the site.
+                    return this.resolve(id === "react" ? "preact/compat" : id.replace(/^react\//u, "preact/"));
                 }
             },
         },
