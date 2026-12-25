@@ -129,6 +129,18 @@ describe("restoreEntryRows", () => {
         }
     });
 
+    it("brings back a split expense's loans and their fees, but not a loan deleted on its own", () => {
+        const rows = [
+            entry("dinner", {}, { deletedAt: DELETED_AT }),
+            row("transfers", "loan", { splitForId: "dinner" }, { deletedAt: DELETED_AT }),
+            entry("loanFee", { transferId: "loan" }, { deletedAt: DELETED_AT }),
+            row("transfers", "oldLoan", { splitForId: "dinner" }, { deletedAt: DELETED_AT - 99 }),
+            row("transfers", "other", { splitForId: null }, { deletedAt: DELETED_AT }),
+        ];
+        const pushed = restoreEntryRows(rows, "dinner", NONE, NOW);
+        expect(pushed.map((push) => push.localId).toSorted()).toEqual(["dinner", "loan", "loanFee"]);
+    });
+
     it("stamps past a tombstone from a clock ahead of this one, so the restore still wins", () => {
         const ahead = NOW + 60_000;
         const [push] = restoreEntryRows([entry("e1", {}, { deletedAt: ahead })], "e1", NONE, NOW);

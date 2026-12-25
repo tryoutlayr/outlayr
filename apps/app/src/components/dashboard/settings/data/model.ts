@@ -157,13 +157,18 @@ export function restoreEntryRows(
             planIds.has(String(row.fields.planId))
     );
     const installmentIds = new Set(children.filter((row) => row.table === "installments").map((row) => row.localId));
+    const loans = rows.filter((row) => row.table === "transfers" && taken(row) && row.fields.splitForId === id);
+    const loanIds = new Set(loans.map((row) => row.localId));
     const entries = rows.filter(
         (row) =>
             row.table === "transactions" &&
             taken(row) &&
-            (row.localId === id || row.fields.feeForId === id || installmentIds.has(String(row.fields.installmentId)))
+            (row.localId === id ||
+                row.fields.feeForId === id ||
+                loanIds.has(String(row.fields.transferId)) ||
+                installmentIds.has(String(row.fields.installmentId)))
     );
-    return [...plans, ...children, ...entries].map((row) => pushOf(row, {}, null, stamp, now));
+    return [...plans, ...children, ...loans, ...entries].map((row) => pushOf(row, {}, null, stamp, now));
 }
 
 type ArchiveRow = Readonly<Record<string, WireValue>>;
