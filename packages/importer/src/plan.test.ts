@@ -66,6 +66,26 @@ function ledger(
 }
 
 describe(buildImportPlan, () => {
+    it("uses the first transfer leg when a later row repeats its uid with a different amount", () => {
+        const leg = { amount: 5, currency: "USD", day: "2024-03-01", defaultAmount: 5 };
+        const outgoing = entry({ ...leg, income: false, uid: "out" });
+        const backup = snapshot(
+            [account({ uid: "a", currency: "USD" }), account({ uid: "b", currency: "USD" })],
+            [
+                outgoing,
+                entry({ ...leg, accountUid: "b", income: true, uid: "in" }),
+                { ...outgoing, amount: 90, defaultAmount: 90 },
+            ],
+            "USD"
+        );
+        const state = ledger([]);
+        const analysis = analyzeSnapshot(backup, state);
+        const choices = { ...defaultChoices(backup, analysis, state), pairsAsTransfers: true };
+        expect(
+            buildImportPlan(backup, analysis, choices, state).transfers.map((transfer) => transfer.fromAmount)
+        ).toStrictEqual([5]);
+    });
+
     it("opens a new account at its opening balance with no balance gap", () => {
         const backup = snapshot(
             [account({ openingBalance: 100, openingDay: "2023-12-01", storedBalance: 70, uid: "a", currency: "USD" })],
@@ -159,7 +179,9 @@ describe(buildImportPlan, () => {
             accounts: { a: { accountId: "o1", kind: "existing" }, b: { accountId: "o2", kind: "existing" } },
             start: { kind: "skipMatches" },
         };
-        expect(skipMatchCount(backup, analysis, choices, state)).toBe(1);
+        for (const kind of ["all", "cutoff", "skipMatches"] as const) {
+            expect(skipMatchCount(backup, analysis, { ...choices, start: { kind } }, state)).toBe(1);
+        }
         expect(buildImportPlan(backup, analysis, choices, state).entries.map((item) => item.accountKey)).toStrictEqual([
             "b",
         ]);

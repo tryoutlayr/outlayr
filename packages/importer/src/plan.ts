@@ -413,7 +413,8 @@ export function writtenSnapshot(
     choices: ImportChoices,
     ledger: OutlayrLedgerState
 ): ImportSnapshot {
-    const matched = overlapMatches(snapshot, analysis, choices, ledger);
+    const matched =
+        choices.start.kind === "skipMatches" ? overlapMatches(snapshot, analysis, choices, ledger) : new Set<string>();
     return {
         ...snapshot,
         entries: snapshot.entries.filter((entry) => !droppedEntry(entry, choices, analysis, matched)),
@@ -627,12 +628,18 @@ function planPairTransfers(
 ) {
     const consumed = new Set<string>();
     const transfers: PlannedTransfer[] = [];
-    if (!choices.pairsAsTransfers) {
+    if (!choices.pairsAsTransfers || analysis.uncategorized.pairs.length === 0) {
         return { consumed, transfers };
     }
+    const byUid = new Map<string, SourceEntry>();
+    for (const entry of snapshot.entries) {
+        if (!byUid.has(entry.uid)) {
+            byUid.set(entry.uid, entry);
+        }
+    }
     for (const pair of analysis.uncategorized.pairs) {
-        const outgoing = snapshot.entries.find((entry) => entry.uid === pair.outUid);
-        const incoming = snapshot.entries.find((entry) => entry.uid === pair.inUid);
+        const outgoing = byUid.get(pair.outUid);
+        const incoming = byUid.get(pair.inUid);
         if (outgoing == null || incoming == null) {
             continue;
         }
@@ -808,7 +815,8 @@ export function buildImportPlan(
         writtenSnapshot(snapshot, analysis, choices, ledger)
     );
     const planned = planCategories(snapshot, analysis, choices, ledger);
-    const matched = overlapMatches(snapshot, analysis, choices, ledger);
+    const matched =
+        choices.start.kind === "skipMatches" ? overlapMatches(snapshot, analysis, choices, ledger) : new Set<string>();
     const targets = landingTargets(choices);
     const pairs = planPairTransfers(snapshot, analysis, choices, targets, matched, ledger.offsetAt);
     const entries = planPlainEntries(snapshot, analysis, choices, planned, matched, pairs.consumed, ledger.offsetAt);
