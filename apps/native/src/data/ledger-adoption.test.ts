@@ -224,7 +224,7 @@ function recordingEngine(): AdoptionEngine & { calls: string[] } {
         accountLedger: () =>
             Effect.sync(() => {
                 calls.push("accountLedger");
-                return "populated";
+                return "populated" as const;
             }),
         calls,
         discardAccountLedger: () =>

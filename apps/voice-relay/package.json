@@ -4,7 +4,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "check-types": "tsc --noEmit",
+        "check-types": "effect-tsgo tsc --noEmit --checkers 1",
         "deploy": "vp dlx wrangler@4.152.0 deploy",
         "dev": "vp dlx wrangler@4.152.0 dev"
     },

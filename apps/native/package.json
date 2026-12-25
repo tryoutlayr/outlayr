@@ -6,7 +6,7 @@
     "scripts": {
         "android": "expo run:android",
         "bench:bundle": "node --import vite-plus/register scripts/bench/bundle.ts",
-        "check-types": "vp run i18n:build && tsc --noEmit",
+        "check-types": "vp run i18n:build && effect-tsgo tsc --noEmit --checkers 1",
         "db:generate": "drizzle-kit generate",
         "dev": "vp run i18n:build && expo start --dev-client --clear",
         "eas-build-post-install": "intlayer build",

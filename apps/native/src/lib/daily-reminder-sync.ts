@@ -45,7 +45,7 @@ export class DailyReminderSteps extends Context.Service<
     Record<typeof DailyReminderStep.Type, (db: Database) => Effect.Effect<void, Error>>
 >()("outlayr/lib/DailyReminderSync/DailyReminderSteps") {}
 
-// @effect-diagnostics effect/leakingRequirements:off -- the active ledger mount supplies both reminder steps.
+// @effect-diagnostics leakingRequirements:off -- the active ledger mount supplies both reminder steps.
 export class DailyReminderSync extends Context.Service<
     DailyReminderSync,
     {

@@ -63,9 +63,11 @@ Overrides live in `vite.config.ts`; these are the ones whose reason is not visib
 
 ## Effect diagnostics
 
-`@effect/language-service` is a TypeScript plugin. Plain `tsc` ignores plugins, so locally the diagnostics show in the editor and from `vp exec effect-language-service diagnostics --project <tsconfig> --strict`, not in `check-types`. `apps/native` and `packages/backend` start from Expo's and Convex's tsconfig bases, so each repeats the plugin block.
+`check-types` runs `effect-tsgo tsc`, the native TypeScript 7 compiler with the Effect diagnostics built in, so an error or warning fails it locally and in CI. `@effect/tsgo` ships its own compiler build; `typescript` stays on 6 for the tools that load its API. `--checkers 1` halves the CPU: each extra checker repeats shared work, and agents run many checks at once on one machine. `apps/native` and `packages/backend` start from Expo's and Convex's tsconfig bases, so each repeats the plugin block.
 
-CI's `Types` job patches `tsc` (`effect-language-service patch`), so an error or warning fails `check-types`. It copies `typescript.js` and `_tsc.js` first to break pnpm's hardlinks into the cached store. Local `tsc` stays unpatched for the same reason: the write would change `typescript` for every worktree on the machine. If you patch it anyway, delete the package's `node_modules/.cache/tsconfig.tsbuildinfo` first: `apps/native`, `apps/app` and `packages/backend` type-check incrementally, and a warm check can replay what the unpatched `tsc` found.
+Four apps still use TypeScript 6. `apps/clips` and `apps/screenshots` have their own configs and no Effect. `apps/app` must: under 7, `db.collection()` from TanStack DB resolves to its schema overload and every row becomes `never`, so the check passes while testing less. `apps/site` runs `astro check`, which loads the TypeScript API. Plain `tsc` ignores plugins, so for `apps/app` and `apps/site` the Effect diagnostics show only in the editor, from `vp exec effect-language-service diagnostics --project <tsconfig> --strict`, and in CI, whose `Types` job patches `tsc` (`effect-language-service patch`). It copies `typescript.js` and `_tsc.js` first to break pnpm's hardlinks into the cached store. Local `tsc` stays unpatched for the same reason: the write would change `typescript` for every worktree on the machine. If you patch it anyway, delete `apps/app/node_modules/.cache/tsconfig.tsbuildinfo` first: `apps/native`, `apps/app` and `packages/backend` type-check incrementally, and a warm check can replay what the unpatched `tsc` found.
+
+`preferSchemaOverJson` keeps its old name because the TypeScript 6 plugin does not know the new one; `deprecatedRuleName` is off for that.
 
 ## Tailwind
 
