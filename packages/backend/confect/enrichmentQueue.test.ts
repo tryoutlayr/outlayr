@@ -19,9 +19,7 @@ import { api, internal } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
 import { resolveJob } from "./enrichmentQueue";
-import { authenticatedAs, grantPro, logoResponse, seedAuthUser, seedProUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, grantPro, logoResponse, modules, seedAuthUser, seedProUser } from "./test.helpers";
 
 const ENQUEUE_ARGS = {
     aiConsent: AI_CONSENT_VERSION,

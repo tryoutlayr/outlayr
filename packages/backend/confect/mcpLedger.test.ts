@@ -221,29 +221,9 @@ afterEach(() => {
 });
 
 describe("account_balances", () => {
-    function account(localId: string, fields: Partial<Row<"accounts">>) {
-        return {
-            ...envelope(localId),
-            currency: "USD",
-            customColor: null,
-            dateCreated: 0,
-            emoji: null,
-            icon: null,
-            imageColor: null,
-            imageKey: null,
-            initialBalance: 0,
-            initialBalanceDate: at("2026-09-01T12:00:00Z"),
-            initialBalanceUsd: 0,
-            kind: "asset",
-            name: localId,
-            sortOrder: 0,
-            ...fields,
-        } satisfies Row<"accounts">;
-    }
-
     it("values each account the way the Accounts screen and the Log's overview do", async () => {
-        const checking = account("checking", { initialBalance: 1000, initialBalanceUsd: 1000, sortOrder: 0 });
-        const card = account("card", { currency: "EUR", kind: "liability", sortOrder: 1 });
+        const checking = accountRow("checking", { initialBalance: 1000, initialBalanceUsd: 1000, sortOrder: 0 });
+        const card = accountRow("card", { currency: "EUR", kind: "liability", sortOrder: 1 });
         const checkingFlow = [
             entry("coffee", { accountId: "checking", amount: 25.5, date: at("2026-09-15T12:00:00Z") }),
             entry("salary", { accountId: "checking", amount: 2000, date: at("2026-10-01T12:00:00Z"), income: true }),
@@ -283,7 +263,7 @@ describe("account_balances", () => {
             toCurrency: "EUR",
         } satisfies Row<"transfers">;
         const t = await seeded({
-            accounts: [card, checking, { ...account("closed", {}), deletedAt: 1 }],
+            accounts: [card, checking, { ...accountRow("closed", {}), deletedAt: 1 }],
             currency: "EUR",
             transactions: [
                 ...checkingFlow,
@@ -352,9 +332,9 @@ describe("account_balances", () => {
     it("counts what people owe the user as owned and what the user owes them as owed", async () => {
         const t = await seeded({
             accounts: [
-                account("checking", { initialBalance: 1000, initialBalanceUsd: 1000 }),
-                account("ana", { initialBalance: 80, initialBalanceUsd: 80, kind: "person", sortOrder: 1 }),
-                account("pedro", { initialBalance: -50, initialBalanceUsd: -50, kind: "person", sortOrder: 2 }),
+                accountRow("checking", { initialBalance: 1000, initialBalanceUsd: 1000 }),
+                accountRow("ana", { initialBalance: 80, initialBalanceUsd: 80, kind: "person", sortOrder: 1 }),
+                accountRow("pedro", { initialBalance: -50, initialBalanceUsd: -50, kind: "person", sortOrder: 2 }),
             ],
             currency: "USD",
         });
@@ -376,8 +356,8 @@ describe("account_balances", () => {
     it("leaves an archived account out of the balances and net worth", async () => {
         const t = await seeded({
             accounts: [
-                account("checking", { initialBalance: 1000, initialBalanceUsd: 1000 }),
-                account("old", { archivedAt: 1, initialBalance: 400, initialBalanceUsd: 400, sortOrder: 1 }),
+                accountRow("checking", { initialBalance: 1000, initialBalanceUsd: 1000 }),
+                accountRow("old", { archivedAt: 1, initialBalance: 400, initialBalanceUsd: 400, sortOrder: 1 }),
             ],
             currency: "USD",
         });
@@ -390,7 +370,7 @@ describe("account_balances", () => {
 
     it("moves a person's balance by what was settled outside Outlayr, either way", async () => {
         const t = await seeded({
-            accounts: [account("pedro", { initialBalance: -50, initialBalanceUsd: -50, kind: "person" })],
+            accounts: [accountRow("pedro", { initialBalance: -50, initialBalanceUsd: -50, kind: "person" })],
             currency: "USD",
         });
         const move = (localId: string, amount: number, date: number, deletedAt: number | null = null) => ({
@@ -420,7 +400,7 @@ describe("account_balances", () => {
 
     it("values a USDT account at the VES P2P rate, not the official one", async () => {
         const t = await seeded({
-            accounts: [account("wallet", { currency: "USDT", initialBalance: 100, initialBalanceUsd: 100 })],
+            accounts: [accountRow("wallet", { currency: "USDT", initialBalance: 100, initialBalanceUsd: 100 })],
             currency: "VES",
         });
         await t.run(async (ctx) => {
@@ -446,19 +426,6 @@ describe("account_balances", () => {
 });
 
 describe("budget_status", () => {
-    const category = (localId: string, parentId: string | null = null) =>
-        ({
-            ...envelope(localId),
-            color: null,
-            dateCreated: null,
-            emoji: null,
-            icon: null,
-            income: false,
-            name: localId,
-            parentId,
-            sortOrder: 0,
-        }) satisfies Row<"categories">;
-
     function budget(
         localId: string,
         fields: Partial<Row<"budgets">> & { amount: number; startDate: number; type: number }
@@ -511,10 +478,10 @@ describe("budget_status", () => {
         const t = await seeded({
             budgets: [rent, food],
             categories: [
-                category("food"),
-                category("groceries", "food"),
-                category("rent"),
-                { ...category("stale", "food"), deletedAt: 1 },
+                categoryRow("food"),
+                categoryRow("groceries", "food"),
+                categoryRow("rent"),
+                { ...categoryRow("stale", "food"), deletedAt: 1 },
             ],
             mainBudget: [overall],
             transactions: [

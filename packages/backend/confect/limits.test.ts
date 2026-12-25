@@ -13,9 +13,7 @@ import { perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
 import { reader } from "./limits";
 import { rateLimiter } from "./receiptScan";
-import { authenticatedAs, grantPro, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, grantPro, modules, seedAuthUser } from "./test.helpers";
 
 function harness() {
     const t = convexTest(schema, modules);

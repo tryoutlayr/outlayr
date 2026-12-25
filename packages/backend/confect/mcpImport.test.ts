@@ -8,10 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { authenticatedAs, seedProUser } from "./test.helpers";
+import { authenticatedAs, categoryPush, modules, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 afterEach(() => {
     vi.useRealTimers();
@@ -30,23 +28,6 @@ const userOf = (who: SeededIdentity) => ({
     connectionId: "test",
     scopes: ["ledger:read", "ledger:write"],
     userId: who.userId,
-});
-
-const categoryPush = (localId: string, name: string, income = false): PushRows[number] => ({
-    deletedAt: null,
-    fields: {
-        color: null,
-        dateCreated: null,
-        emoji: null,
-        icon: null,
-        income,
-        name,
-        parentId: null,
-        sortOrder: 0,
-    },
-    localId,
-    table: "categories",
-    updatedAt: 1,
 });
 
 const accountPush = (localId: string, name: string, archived = false): PushRows[number] => ({
@@ -161,14 +142,6 @@ const importRows = (t: TestClient, who: SeededIdentity, args: ImportArgs) =>
 const transactionRows = (t: TestClient) => t.run((ctx) => ctx.db.query("transactions").collect());
 
 const currentSeq = (t: TestClient, who: SeededIdentity) => authenticatedAs(t, who).query(api.sync.currentSeq, {});
-
-function rowOf<T extends { readonly row: { readonly rowId: string } }>(items: readonly T[], rowId: string): T["row"] {
-    const found = items.find((item) => item.row.rowId === rowId);
-    if (found === undefined) {
-        throw new Error(`Missing row ${rowId}`);
-    }
-    return found.row;
-}
 
 function itemOf<T extends { readonly row: { readonly rowId: string } }>(items: readonly T[], rowId: string): T {
     const found = items.find((item) => item.row.rowId === rowId);
@@ -317,7 +290,7 @@ describe("preview_import and import_transactions", () => {
             },
         ]);
 
-        expect(rowOf(result.ready, "blank")).toMatchObject({
+        expect(itemOf(result.ready, "blank").row).toMatchObject({
             categoryId: null,
             note: "SQ *BLUE BOTTLE",
         });
@@ -343,7 +316,7 @@ describe("preview_import and import_transactions", () => {
 
         const committed = await importRows(t, owner, {
             idempotencyKey: "blank-category",
-            rows: [rowOf(result.ready, "blank")],
+            rows: [itemOf(result.ready, "blank").row],
         });
         expect(committed.imported).toBe(1);
         const stored = await t.run((ctx) =>
@@ -384,8 +357,8 @@ describe("preview_import and import_transactions", () => {
         ]);
         expect(previewed.duplicates).toHaveLength(1);
         const rows: ImportRow[] = [
-            rowOf(previewed.ready, "a"),
-            { ...rowOf(previewed.duplicates, "b"), allowDuplicate: true },
+            itemOf(previewed.ready, "a").row,
+            { ...itemOf(previewed.duplicates, "b").row, allowDuplicate: true },
         ];
 
         const first = await importRows(t, owner, { idempotencyKey: "identical", rows });
@@ -455,7 +428,7 @@ describe("preview_import and import_transactions", () => {
         ]);
         const first = await importRows(t, owner, {
             idempotencyKey: "reused-key",
-            rows: [rowOf(firstPreview.ready, "same-id")],
+            rows: [itemOf(firstPreview.ready, "same-id").row],
         });
         expect(first.imported).toBe(1);
 
@@ -471,7 +444,7 @@ describe("preview_import and import_transactions", () => {
         ]);
         const second = await importRows(t, owner, {
             idempotencyKey: "reused-key",
-            rows: [rowOf(secondPreview.ready, "same-id")],
+            rows: [itemOf(secondPreview.ready, "same-id").row],
         });
         expect(second.imported).toBe(1);
         expect(second.rows[0]).toMatchObject({ rowId: "same-id", status: "imported" });
@@ -539,7 +512,7 @@ describe("preview_import and import_transactions", () => {
                 note: "New note",
             },
         ]);
-        const row = rowOf(previewed.ready, "r1");
+        const { row } = itemOf(previewed.ready, "r1");
         await t.mutation(internal.mcpEntries.logEntry, {
             amount: 9,
             categoryId: "groceries",

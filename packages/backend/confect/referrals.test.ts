@@ -24,10 +24,8 @@ import {
     stackedEnd,
 } from "./referrals";
 import { isPro } from "./revenuecat";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
+import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 type TestClient = TestConvex<typeof schema>;
 type PushRows = FunctionArgs<typeof api.sync.push>["rows"];

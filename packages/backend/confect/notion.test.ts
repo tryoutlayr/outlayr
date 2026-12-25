@@ -6,9 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { authenticatedAs, grantPro, linkNotionAccount, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, grantPro, linkNotionAccount, modules, seedAuthUser } from "./test.helpers";
 
 const LEDGER = "ledger-source";
 const CATEGORIES = "categories-source";

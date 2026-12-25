@@ -8,9 +8,7 @@ import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { runEdge } from "./lib/runEdge";
 import { cleanRead, readNotification } from "./notificationRead";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
     vi.unstubAllEnvs();

@@ -16,9 +16,7 @@ import { perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
 import { normalizeDraft, normalizeItems, rateLimiter, readReceipt } from "./receiptScan";
 import type { ModelOutput } from "./receiptScan";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
     vi.unstubAllEnvs();

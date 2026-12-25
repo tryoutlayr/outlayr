@@ -16,7 +16,7 @@ import type { AccountsDoc, TransactionsDoc } from "./_generated/docs";
 import { compactRows, expandPage } from "./lib/compactSync";
 import { SYNCED_TABLES } from "./lib/syncTables";
 import { toWire } from "./sync";
-import { authenticatedAs, seedProUser } from "./test.helpers";
+import { authenticatedAs, modules, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
 
 function harness() {
@@ -24,8 +24,6 @@ function harness() {
     revenuecatTest.register(t);
     return t;
 }
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 type TestClient = TestConvex<typeof schema>;
 type PushRow = FunctionArgs<typeof api.sync.push>["rows"][number];
@@ -245,6 +243,14 @@ const push = (t: TestClient, owner: SeededIdentity, rows: PushRow[], deviceId = 
     authenticatedAs(t, owner).mutation(api.sync.push, { deviceId, rows });
 
 const settle = (t: TestClient) => t.finishAllScheduledFunctions(vi.runAllTimers);
+
+function transactionEntry(): TransactionArm {
+    const [entry] = ledgerWriter(12, ["entry-1"])(1);
+    if (entry?.table !== "transactions") {
+        throw new Error("Missing transaction");
+    }
+    return entry;
+}
 
 async function cellsOfRows(t: TestClient, userId: string) {
     const live = <Row extends { deletedAt: number | null; userId: string }>(rows: Row[]) =>
@@ -717,10 +723,7 @@ describe("ledger cells", () => {
         const t = harness();
         const owner = await seedProUser(t);
         const client = authenticatedAs(t, owner);
-        const [entry] = ledgerWriter(12, ["entry-1"])(1);
-        if (entry?.table !== "transactions") {
-            throw new Error("Missing transaction");
-        }
+        const entry = transactionEntry();
         const since = FIRST_DAY;
         const purchases = Array.from({ length: 36 }, (_, i) => ({
             ...entry,
@@ -795,10 +798,7 @@ describe("ledger cells", () => {
         const client = authenticatedAs(t, owner);
         const since = Date.UTC(2026, 2, 1);
         const tables: PullTables = ["accounts", "transactions"];
-        const [entry] = ledgerWriter(12, ["entry-1"])(1);
-        if (entry?.table !== "transactions") {
-            throw new Error("Missing transaction");
-        }
+        const entry = transactionEntry();
         await push(t, owner, [
             holder("cash", "USD"),
             holder("bank", "EUR"),
@@ -862,10 +862,7 @@ describe("ledger cells", () => {
         const t = harness();
         const owner = await seedProUser(t);
         const client = authenticatedAs(t, owner);
-        const [entry] = ledgerWriter(12, ["entry-1"])(1);
-        if (entry?.table !== "transactions") {
-            throw new Error("Missing transaction");
-        }
+        const entry = transactionEntry();
         const since = FIRST_DAY;
         const purchase = (localId: string, date: number): TransactionArm => ({
             ...entry,
@@ -973,10 +970,7 @@ describe("ledger cells", () => {
         const client = authenticatedAs(t, owner);
         const cutoff = ledgerCutoff(now, 13);
         const until = ledgerCutoff(now, 2);
-        const [entry] = ledgerWriter(12, ["entry-1"])(1);
-        if (entry?.table !== "transactions") {
-            throw new Error("Missing transaction");
-        }
+        const entry = transactionEntry();
         const purchase = (localId: string, date: number, income: boolean, amount: number): TransactionArm => ({
             ...entry,
             deletedAt: null,

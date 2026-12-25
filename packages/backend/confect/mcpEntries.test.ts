@@ -13,10 +13,8 @@ import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { transactionFields } from "./lib/syncTables";
 import { MEMORY_WINDOW } from "./mcpEntries";
-import { authenticatedAs, seedAuthUser, seedProUser } from "./test.helpers";
+import { authenticatedAs, categoryPush, modules, seedAuthUser, seedProUser } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 afterEach(() => {
     vi.useRealTimers();
@@ -28,14 +26,6 @@ type LogArgs = Omit<FunctionArgs<typeof internal.mcpEntries.logEntry>, "user">;
 
 const HOUR = 3_600_000;
 const at = (iso: string) => Date.parse(iso);
-
-const category = (localId: string, name: string, income = false): PushRows[number] => ({
-    deletedAt: null,
-    fields: { color: null, dateCreated: null, emoji: null, icon: null, income, name, parentId: null, sortOrder: 0 },
-    localId,
-    table: "categories",
-    updatedAt: 1,
-});
 
 const caracasEntry: PushRows[number] = {
     deletedAt: null,
@@ -74,9 +64,9 @@ async function ledger(t: TestClient): Promise<SeededIdentity> {
     await authenticatedAs(t, owner).mutation(api.sync.push, {
         deviceId: "phone",
         rows: [
-            category("groceries", "Groceries"),
-            category("coffee", "Coffee"),
-            category("salary", "Salary", true),
+            categoryPush("groceries", "Groceries"),
+            categoryPush("coffee", "Coffee"),
+            categoryPush("salary", "Salary", true),
             { deletedAt: null, fields: { value: "EUR" }, localId: "currency", table: "appMeta", updatedAt: 1 },
             caracasEntry,
         ],
@@ -579,7 +569,7 @@ describe("merchantId and details", () => {
         const stranger = await seedProUser(t);
         await authenticatedAs(t, stranger).mutation(api.sync.push, {
             deviceId: "other",
-            rows: [category("coffee", "Coffee"), { ...latte, localId: "theirs" }],
+            rows: [categoryPush("coffee", "Coffee"), { ...latte, localId: "theirs" }],
         });
 
         await expect(

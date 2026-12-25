@@ -6,9 +6,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { accountDeletionJob, authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
     vi.useRealTimers();
@@ -77,18 +75,7 @@ test("signing out the only device cancels a pending plan report", async () => {
 test("deletion suppresses a queued plan and assistant identity before the consent rows are purged", async () => {
     const { drain, reports, set, t, userId } = await setup();
     await set("phone", true);
-    await t.run((ctx) =>
-        ctx.db.insert("accountDeletionJobs", {
-            errorCode: null,
-            expiresAt: Date.now() + 60_000,
-            googleReceiptChallengeHash: null,
-            googleReceiptDigest: null,
-            phase: "providersRevoked",
-            provider: "credentialOnly",
-            secretHash: "hash",
-            userId,
-        })
-    );
+    await t.run((ctx) => ctx.db.insert("accountDeletionJobs", accountDeletionJob(userId)));
     await expect(set("tablet", true)).rejects.toThrow("Unauthenticated");
     await expect(t.query(internal.analyticsChoices.sharedBy, { userId })).resolves.toBeNull();
     await drain();

@@ -8,9 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { authenticatedAs, seedProUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, modules, seedProUser } from "./test.helpers";
 
 type PushRow = FunctionArgs<typeof api.sync.push>["rows"][number];
 type FieldsOf<Table extends PushRow["table"]> = Extract<PushRow, { table: Table }>["fields"];

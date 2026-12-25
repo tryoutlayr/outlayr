@@ -13,14 +13,12 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { EMPTY } from "./enrichment";
-import { authenticatedAs, seedProUser } from "./test.helpers";
+import { authenticatedAs, modules, scheduledGroundedRuns, seedProUser } from "./test.helpers";
 
 vi.mock(import("@outlayr/ai/model"), async (importOriginal) => ({
     ...(await importOriginal()),
     resolveTextModel: vi.fn<typeof resolveTextModel>(),
 }));
-
-const modules = import.meta.glob("../convex/**/*.ts");
 
 const BASE_ARGS = {
     aiConsent: AI_CONSENT_VERSION,
@@ -29,11 +27,6 @@ const BASE_ARGS = {
     income: false,
     name: "FONTANA DI TREVI",
 };
-
-async function scheduledGroundedRuns(t: ReturnType<typeof convexTest>) {
-    const rows = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-    return rows.filter((row) => row.name.includes("groundedLookup"));
-}
 
 beforeEach(() => {
     vi.mocked(resolveTextModel).mockImplementation((route) =>

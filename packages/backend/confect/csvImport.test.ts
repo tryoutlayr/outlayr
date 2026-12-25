@@ -16,9 +16,7 @@ import { classify, GROUNDED_IMPORT_MAX, rateLimiter, scheduleImportGrounded } fr
 import { csvImportArgs } from "./csvImport.spec";
 import { perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
-import { authenticatedAs, grantPro, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { asIdentity, authenticatedAs, grantPro, modules, scheduledGroundedRuns, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
     vi.unstubAllEnvs();
@@ -177,18 +175,6 @@ describe(perUserBurst, () => {
         );
     });
 });
-
-async function scheduledGroundedRuns(t: ReturnType<typeof convexTest>) {
-    const rows = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
-    return rows.filter((row) => row.name.includes("groundedLookup"));
-}
-
-function asIdentity(t: ReturnType<typeof convexTest>, identity: Awaited<ReturnType<typeof seedAuthUser>>) {
-    return t.withIdentity({
-        sessionId: identity.sessionId,
-        subject: identity.subject,
-    });
-}
 
 describe(scheduleImportGrounded, () => {
     it("schedules one grounded run per label, deduped by merchant key", async () => {

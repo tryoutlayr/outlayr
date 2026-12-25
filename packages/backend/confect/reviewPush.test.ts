@@ -12,9 +12,7 @@ import {
     REVIEW_WINDOW_MS,
     reviewPushRequest,
 } from "./lib/reviewPush";
-import { authenticatedAs, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { accountDeletionJob, authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 const NOW = Date.parse("2027-01-05T15:00:00Z");
 const TOKEN = "a".repeat(64);
@@ -89,18 +87,7 @@ describe("review push target", () => {
         const t = convexTest(schema, modules);
         revenuecatTest.register(t);
         const user = await seedAuthUser(t);
-        await t.run((ctx) =>
-            ctx.db.insert("accountDeletionJobs", {
-                errorCode: null,
-                expiresAt: Date.now() + 60_000,
-                googleReceiptChallengeHash: null,
-                googleReceiptDigest: null,
-                phase: "providersRevoked",
-                provider: "credentialOnly",
-                secretHash: "hash",
-                userId: user.userId,
-            })
-        );
+        await t.run((ctx) => ctx.db.insert("accountDeletionJobs", accountDeletionJob(user.userId)));
 
         await expect(
             authenticatedAs(t, user).mutation(api.reviewPush.setTarget, {

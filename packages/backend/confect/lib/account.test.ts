@@ -9,7 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { api } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
-import { authenticatedAs, seedProUser } from "../test.helpers";
+import { authenticatedAs, modules, seedProUser } from "../test.helpers";
 import { purgeUserBatch } from "./account";
 import { photoKeyFor } from "./photoKeys";
 import { runEdge } from "./runEdge";
@@ -20,8 +20,6 @@ function harness() {
     t.registerComponent("storage", storageComponent.schema, storageComponent.modules);
     return t;
 }
-
-const modules = import.meta.glob("../../convex/**/*.ts");
 
 type TestClient = TestConvex<typeof schema>;
 type PushRows = FunctionArgs<typeof api.sync.push>["rows"];

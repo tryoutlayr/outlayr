@@ -16,9 +16,8 @@ import { internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { runEdge } from "./lib/runEdge";
 import { hasBanking, isPro } from "./revenuecat";
-import { seedAuthUser } from "./test.helpers";
+import { modules, seedAuthUser } from "./test.helpers";
 
-const modules = import.meta.glob("../convex/**/*.ts");
 const authority =
     "docs/internals/entitlements.md: Pro is held in trial, renews, ends, grace and lifetime, a refund that revokes access ends Pro at once, and refunding or expiring one grantor keeps what the others grant. docs/internals/guest-purchases.md: signing in moves a guest's purchase to the account. RevenueCat webhook docs: CANCELLATION with CUSTOMER_SUPPORT or a negative price is a refund, and EXPIRATION follows the grace period.";
 const limits =

@@ -22,9 +22,7 @@ import { photoKeyFor } from "./lib/photoKeys";
 import { runEdge } from "./lib/runEdge";
 import { sha256Hex } from "./lib/sha256Hex";
 import { isPro, syncLimiter } from "./revenuecat";
-import { authenticatedAs, grantPro, linkNotionAccount, seedAuthUser } from "./test.helpers";
-
-const modules = import.meta.glob("../convex/**/*.ts");
+import { authenticatedAs, grantPro, linkNotionAccount, modules, seedAuthUser } from "./test.helpers";
 
 /** Relative to the run, or the fixture expires on a calendar date. */
 const UNEXPIRED = Date.now() + 60 * 60 * 1000;
