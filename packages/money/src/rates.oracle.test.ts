@@ -193,7 +193,7 @@ oracleProperty<Quotient, Outcome>({
     id: "computeAmountUSD exact quotient",
     law: {
         authority:
-            "rates.ts:90 'Unrounded, at micro-dollar precision. A finite pair can still overflow the division, which is rejected, not stored.'; scaled-int.ts:36 'one exact rational rounded once'",
+            "rates.ts computeAmountUSD 'Unrounded, at micro-dollar precision. A finite pair can still overflow the division, which is rejected, not stored.'; scaled-int.ts divideHalfEven 'one exact rational rounded once'",
         limits: "Positive finite rates and finite amounts only; bad rates and amounts are the refusal law's. Magnitudes past 2^53 micro-dollars are not micro-exact.",
         statement:
             "For every finite amount and positive finite rate, computeAmountUSD returns the nearest double to the exact quotient of their shortest decimals rounded half to even at six places, or throws MoneyValidationError when that double is not finite.",
@@ -252,7 +252,7 @@ oracleProperty<Quotient, Outcome>({
     id: "computeAmountUSD refusals",
     law: {
         authority:
-            "Decision in commit 0fe7dd8a4 (#631): 'A rate divides, so a negative one flips the sign rather than mispricing'; commit 873bd7337 (#602): 'A zero or negative one ... sends the amount to infinity or flips its sign'; money.test.ts 'rejects a negative entry rate rather than flipping the amount's sign'",
+            "Decision in commit 0fe7dd8a4 (#631): 'A rate divides, so a negative one flips the sign rather than mispricing'; commit 873bd7337 (#602): 'A zero or negative one ... sends the amount to infinity or flips its sign'; rates.ts requirePositiveRate",
         limits: "Judges the error's tag and that no number comes back, not its message.",
         statement:
             "For every amount that is not finite, or rate that is not a positive finite number (zero, negative zero, negative, NaN, infinite), computeAmountUSD throws MoneyValidationError and returns no number.",
@@ -493,7 +493,7 @@ oracleProperty<Resolve, Resolution>({
     id: "resolveEntryRate",
     law: {
         authority:
-            "rates.ts:25 'Must return the newest row on or before `date`, else null'; money.test.ts 'resolves a market rate on the effective date', 'rejects eur_reference for a non-VES currency', 'rejects a customRate supplied with a market type', 'requires a customRate for the custom type', 'rejects a resolved market rate that is zero or negative'",
+            "rates.ts RateLookup 'Must return the newest row on or before `date`, else null'; rates.ts resolveEntryRate",
         limits: "The refusal is judged by kind, from its message; when two refusals apply either is accepted because their order is unstated. A lookup that returns a later row is not generated.",
         statement:
             "For every currency, rate type, custom rate and day, resolveEntryRate returns the custom rate itself when it is positive and finite and the type is custom, otherwise the newest usable row on or before the day for a market type, and a MoneyValidationError of the applicable kind in every other case.",
@@ -716,7 +716,7 @@ oracleProperty<Freeze, FreezeExpectation>({
     id: "canonicalUsd freezes at the day's rate",
     law: {
         authority:
-            "README.md:15 'converted at the rate from the day of each purchase'; canonical-usd.ts:39 'A stored rate is currency PER USD'; canonical-usd.ts:90 'A validation failure is the same as having no rate, never a reason to refuse the write'; apps/native/src/domain/canonical-usd.test.ts 'treats USD as already canonical and never asks for a rate', 'accepts the write with nulls when no rate is cached', 'preserves a provider policy when its occurrence date has no cached rate', 'freezes a selected custom currency-per-USD rate without consulting the provider'",
+            "README.md:15 'converted at the rate from the day of each purchase'; canonical-usd.ts canonicalUsd 'A stored rate is currency PER USD' and 'A validation failure is the same as having no rate, never a reason to refuse the write'; apps/native/src/domain/canonical-usd.test.ts 'treats USD as already canonical and never asks for a rate', 'accepts the write with nulls when no rate is cached', 'accepts the write when the stored rate is unusable', 'freezes a selected custom currency-per-USD rate without consulting the provider'",
         limits: "Dates are valid. Non-finite amounts are not generated. The lookup is the RateLookup contract; its own storage is not judged.",
         statement:
             "For every purchase instant, currency and rate policy, canonicalUsd returns amountUsd as the exact half-even micro-dollar quotient of the amount by the rate of the instant's UTC day, with that rate and rate type, or nulls with the rate type kept when no usable rate exists, asking the lookup once for that day and not at all when none is needed.",
@@ -810,7 +810,7 @@ oracleProperty<SignedFreeze, { amountUsd: number | null; exchangeRate: number | 
     id: "frozenUsd restores the sign",
     law: {
         authority:
-            "canonical-usd.ts:101 'Signed: an account can open overdrawn, so the magnitude is canonicalized and the sign restored.'",
+            "canonical-usd.ts frozenUsd 'Signed: an account can open overdrawn, so the magnitude is canonicalized and the sign restored.'",
         limits: "Negative zero is read as zero: nothing states which zero a sub micro-dollar negative amount freezes as.",
         statement:
             "For every signed amount, currency and instant, frozenUsd returns zero with no rate for a zero amount, and otherwise the canonical magnitude of the amount with the amount's sign, at the rate of the instant's UTC day.",

@@ -206,7 +206,7 @@ oracleProperty<Plan, Figure>({
     id: "currencyTotals converts each cell once",
     law: {
         authority:
-            "currency-totals.ts:43 'Converted per (currency, UTC day, direction) cell, never per row'; scaled-int.ts:36 'one exact rational rounded once'",
+            "currency-totals.ts toCells 'Converted per (currency, UTC day, direction) cell, never per row'; scaled-int.ts divideHalfEven 'one exact rational rounded once'",
         limits: "Display currencies other than USD, every row frozen, and a rate for the display currency only.",
         statement:
             "For every set of rows with frozen USD values, the display-currency total is the signed sum of each (currency, UTC day, direction) cell's exact USD sum times the rate, rounded half to even once at the display exponent, and rows already in the display currency add their own amounts.",
@@ -251,7 +251,7 @@ oracleProperty<Plan, Figure>({
     id: "sumValuedIn matches the cell figures",
     law: {
         authority:
-            "valuation.ts:96 'Rows sharing a currency, UTC day and direction convert as one sum, like the Log's SQL cells, so totals match its header; per-row rounding drifts without bound'",
+            "valuation.ts valueRowsIn 'Rows sharing a currency, UTC day and direction convert as one sum, like the Log's SQL cells, so totals match its header; per-row rounding drifts without bound'",
         limits: "The sum is read at the display currency's smallest unit; a hair below it is not judged. Display currencies other than USD, every row frozen.",
         statement:
             "For every set of rows with frozen USD values, the sum of the rows' valued shares equals, at the display currency's smallest unit, the sum of each (currency, UTC day, direction) cell's exact USD sum times the rate rounded half to even once, with rows already in the display currency counting their own amounts.",
@@ -474,7 +474,7 @@ oracleProperty<Buckets, Bucket[]>({
     id: "cellFigures buckets in dominance order",
     law: {
         authority:
-            "currency-totals.ts:112 'Dominant first. A cell that cannot convert keeps its own currency's bucket, and an empty set yields one zero bucket in the global currency'; currency-totals.ts:11 'Mirrors Swift's CurrencyTotals.dominanceOrder'",
+            "currency-totals.ts cellFigures 'Dominant first. A cell that cannot convert keeps its own currency's bucket, and an empty set yields one zero bucket in the global currency'; currency-totals.ts dominanceOrder 'Mirrors Swift's CurrencyTotals.dominanceOrder'",
         limits: "Display currencies other than USD, whole-unit amounts, a rate dated after the first days or no table at all. Equal counts of two non-display codes fall back to code order, which the comment does not state; it is the Swift mirror's rule.",
         statement:
             "For every set of rows, each currency has one bucket holding the income and expense of the rows that stayed in it or were converted into it, a null currency counts as the display currency when it cannot convert, a cell converts only when one row has a frozen USD value and a rate is dated on or before its day, and buckets sort by count, then the display currency, then code.",
@@ -650,7 +650,7 @@ oracleProperty<Valuation, number>({
     id: "valueIn falls back to face value",
     law: {
         authority:
-            "valuation.ts:59 'The display currency returns untouched, never through USD'; valuation.ts:93 '{@link valueExactIn}, with face-value fallback except for pending custom rates'",
+            "valuation.ts valueExactIn 'The display currency returns untouched, never through USD'; valuation.ts valueIn '{@link valueExactIn}, with face-value fallback except for pending custom rates'",
         limits: "Positive finite rates, whole-cent amounts, an undefined exchange rate is not generated.",
         statement:
             "For every row and display currency, valueIn returns the row's own amount in its display currency, zero while a custom rate is pending, otherwise its frozen USD (the amount itself for a USD row) unrounded for USD and converted at the newest rate on or before its day and rounded half to even at the display exponent, and its own amount when no frozen value or no rate exists.",

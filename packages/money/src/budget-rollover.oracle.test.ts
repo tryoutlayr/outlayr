@@ -36,6 +36,8 @@ import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { Verdict } from "@tanstack/oracles";
 import * as fc from "fast-check";
 
+import { spotArb, spotIn } from "./budget-oracle-model";
+import type { Spot } from "./budget-oracle-model";
 import { MAX_CARRY_PERIODS, rolloverCarry } from "./budget-rollover";
 import { budgetStanding } from "./budget-standing";
 import { BUDGET_TYPE } from "./budget-window";
@@ -51,8 +53,6 @@ const PERIOD_NAMES = new Map<number, string>([
     [BUDGET_TYPE.month, "month"],
     [BUDGET_TYPE.year, "year"],
 ]);
-
-type Spot = "start" | "startPlus" | "mid" | "endMinus" | "end";
 
 interface Draw {
     back: number;
@@ -123,8 +123,6 @@ interface Plan {
     startWall: number;
 }
 
-const spots: readonly Spot[] = ["start", "startPlus", "mid", "endMinus", "end"];
-const spotArb = fc.constantFrom(...spots);
 const offsetMinutes = fc.constantFrom(-300, -240, -210, 0, 60, 120, 330, 540, 780);
 
 const draw = fc.record({
@@ -169,29 +167,6 @@ function opensAt(k: number, type: number, startWall: number): number {
     const timeOfDay = startWall - Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate());
     const months = type === BUDGET_TYPE.month ? k : 12 * k;
     return Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + months, s.getUTCDate()) + timeOfDay;
-}
-
-function spotIn(spot: Spot, from: number, to: number): number {
-    switch (spot) {
-        case "start": {
-            return from;
-        }
-        case "startPlus": {
-            return from + 1;
-        }
-        case "mid": {
-            return from + Math.floor((to - from) / 2);
-        }
-        case "endMinus": {
-            return to - 1;
-        }
-        case "end": {
-            return to;
-        }
-        default: {
-            return from;
-        }
-    }
 }
 
 const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
@@ -478,7 +453,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-standing/open-window",
     law: {
         authority:
-            "packages/money/src/budget-standing.test.ts:46 and :53 (a monthly window ends on the last day of its month; one anchored on the 15th ends on the 14th) and :71 (a yearly window across a clock change), run in four host zones",
+            "packages/money/src/budget-standing.test.ts 'ends a monthly window on the last day of its month, whatever zone the host is in' and 'steps a yearly window across the clock change in a DST zone', run in four host zones",
         limits: LIMITS,
         statement:
             "For every budget type, start date and now, `from` and `to` are the first and last wall-clock day of the one window of the start's grid that contains now, and `period` names the type.",
@@ -507,7 +482,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-standing/spent-so-far",
     law: {
         authority:
-            "packages/money/src/budget-spent.ts:8 (a window's own end counts a boundary-dated row in two windows) and packages/money/src/budget-window.ts windowEndMs (the open window is read up to the earlier of its last millisecond and now)",
+            "packages/money/src/budget-spent.ts lastMsBefore (a window's own end counts a boundary-dated row in two windows) and packages/money/src/budget-window.ts windowEndMs (the open window is read up to the earlier of its last millisecond and now)",
         limits: LIMITS,
         statement:
             "For every history of rows, `spent` is the sum of the rows dated from the open window's first millisecond up to the earlier of now and its last millisecond, so a row at the window's end belongs to the next window and a row after now is not spent yet.",
@@ -536,7 +511,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-standing/carry-over",
     law: {
         authority:
-            "packages/money/src/budget-rollover.ts:11 (signed: negative is an overspend still being paid off, both directions carry) and :6 (the walk has a ceiling of MAX_CARRY_PERIODS); the income-and-expense-tracker guide (what you don't spend moves into the next period, while an overspend comes off it)",
+            "packages/money/src/budget-rollover.ts RolloverCarry (signed: negative is an overspend still being paid off, both directions carry) and MAX_CARRY_PERIODS (the walk needs a ceiling); the income-and-expense-tracker guide (what you don't spend moves into the next period, while an overspend comes off it)",
         limits: `${LIMITS} Beyond MAX_CARRY_PERIODS closed windows the oldest are dropped, which the source states and the app never says.`,
         statement:
             "For every rollover budget, `carryOver` is the sum over the closed windows (newest first, at most MAX_CARRY_PERIODS, each ending after the creation instant) of the limit minus what was spent in that whole window, and it is 0 when the budget does not roll over.",
@@ -570,7 +545,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-standing/what-is-left",
     law: {
         authority:
-            "packages/money/src/budget-rollover.ts:73 (the effective limit is floored at zero; the debt stays in the carry) and the BudgetFigures fields leftover and overBudget in budget-figures.ts",
+            "packages/money/src/budget-rollover.ts effectiveLimit (the effective limit is floored at zero; the debt stays in the carry) and the BudgetFigures fields leftover and overBudget in budget-figures.ts",
         limits: LIMITS,
         statement:
             "For every standing, `effectiveLimit` is the limit plus the carry but never below zero, `remaining` is that minus `spent` and may be negative, and `overBudget` is true exactly when `spent` is more than `effectiveLimit`.",
@@ -602,7 +577,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-rollover/carry-walk",
     law: {
         authority:
-            "apps/native/src/domain/budget-rollover.test.ts:30 (carries nothing when the current window is the first one), :68 (stops at the anchor rather than crediting windows before the budget), :78 (reports a clamp instead of walking an anchor years back: periods is MAX_CARRY_PERIODS and clamped is true) and packages/money/src/budget-rollover.ts:6 (hitting the ceiling sets clamped)",
+            "apps/native/src/domain/budget-rollover.test.ts 'never counts the current window against itself', 'stops at the anchor rather than crediting windows before the budget' and 'reports a clamp instead of walking an anchor years back' (periods is MAX_CARRY_PERIODS and clamped is true), and packages/money/src/budget-rollover.ts MAX_CARRY_PERIODS (hitting the ceiling sets clamped)",
         limits: `${LIMITS} credit is compared to the cent; clamped is read as reaching the ceiling, even when no older window would have counted.`,
         statement:
             "For every current window and anchor, `rolloverCarry` reports the number of closed windows that end after the anchor, capped at MAX_CARRY_PERIODS, whether the walk reached that cap, and the credit as the sum of the limit minus the spent in each, rollover or not.",
@@ -654,7 +629,7 @@ oracleProperty<History, null, Plan>({
     id: "budget-window/unknown-cadence",
     law: {
         authority:
-            "apps/native/src/domain/budget-rollover.test.ts:96 (terminates on a type whose period cannot step backwards: nothing clamped, credited or counted) and packages/money/src/budget-window.ts:86 (the end > start guard stops an unknown or zero-length type from looping forever)",
+            "apps/native/src/domain/budget-rollover.test.ts 'terminates on a type whose period cannot step backwards' (nothing clamped, credited or counted) and packages/money/src/budget-window.ts advanceBudgetWindow (the end > start guard stops an unknown or zero-length type from looping forever)",
         limits: "Only the carry result and the period name are judged for a type outside day, week, month and year; the window the standing reports for one is not stated anywhere.",
         statement:
             "For every budget type other than day, week, month and year, `budgetStanding` returns without throwing, names no period, and `rolloverCarry` carries nothing.",

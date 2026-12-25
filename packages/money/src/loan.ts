@@ -52,7 +52,7 @@ export interface LoanStanding {
 
 export interface LoanStandingInput {
     calendar: ZonedCalendar;
-    decimals?: number;
+    decimals: number;
     owed: number;
     payments: readonly LoanPayment[];
     terms: LoanTerms;
@@ -116,10 +116,9 @@ export function loanStanding({
     owed,
     trackedSince,
     payments,
-    decimals,
+    decimals: units,
     calendar,
 }: LoanStandingInput): LoanStanding {
-    const units = decimals ?? DEFAULT_MONEY_DECIMALS;
     const term = Math.max(0, terms.termMonths);
     const dues = Array.from({ length: term }, (_, index) => loanDueDate(terms, index + 1, calendar));
     const trackedDay = calendar.dayKey(trackedSince.getTime());

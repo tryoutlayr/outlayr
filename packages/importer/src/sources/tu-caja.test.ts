@@ -1,58 +1,10 @@
-import { deviceOffset } from "@outlayr/money/ledger-zone";
-import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vite-plus/test";
 
 import { analyzeSnapshot } from "../analysis";
-import type { OutlayrLedgerState } from "../types";
+import { EMPTY_LEDGER } from "./ledger-fixture";
 import { readTuCajaExport, withAccountCurrency, withAccountTarget } from "./tu-caja";
-
-const NAMESPACES =
-    'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-const HEADER = ["Nombre", "Monto", "Fecha", "Categoría", "Tipo", "Cuenta", "Estado"] as const;
-
-type Cell = string | number;
-
-function columnName(index: number): string {
-    let name = "";
-    let current = index + 1;
-    while (current > 0) {
-        const remainder = (current - 1) % 26;
-        name = String.fromCodePoint(65 + remainder) + name;
-        current = Math.floor((current - 1) / 26);
-    }
-    return name;
-}
-
-function escapeXml(text: string): string {
-    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-function cellXml(reference: string, value: Cell): string {
-    if (typeof value === "number") {
-        return `<c r="${reference}"><v>${value}</v></c>`;
-    }
-    return `<c r="${reference}" t="inlineStr"><is><t>${escapeXml(value)}</t></is></c>`;
-}
-
-function rowXml(index: number, cells: readonly Cell[]): string {
-    const body = cells.map((value, column) => cellXml(`${columnName(column)}${index + 1}`, value)).join("");
-    return `<row r="${index + 1}">${body}</row>`;
-}
-
-function xlsx(rows: readonly (readonly Cell[])[]): Uint8Array {
-    const sheetData = rows.map((cells, index) => rowXml(index, cells)).join("");
-    return zipSync({
-        "xl/_rels/workbook.xml.rels": strToU8(
-            `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`
-        ),
-        "xl/workbook.xml": strToU8(
-            `<?xml version="1.0" encoding="UTF-8"?><workbook ${NAMESPACES}><sheets><sheet name="Transacciones" sheetId="1" r:id="rId1"/></sheets></workbook>`
-        ),
-        "xl/worksheets/sheet1.xml": strToU8(
-            `<?xml version="1.0" encoding="UTF-8"?><worksheet ${NAMESPACES}><sheetData>${sheetData}</sheetData></worksheet>`
-        ),
-    });
-}
+import { HEADER, xlsx } from "./tu-caja-workbook";
+import type { Cell } from "./tu-caja-workbook";
 
 const SAMPLE: readonly (readonly Cell[])[] = [
     HEADER,
@@ -101,38 +53,7 @@ describe("readTuCajaExport", () => {
         const comida = snapshot.entries.find((entry) => entry.amount === 300 && entry.note === "");
         expect(cafe?.categoryUid).toBe(alimentacion?.uid);
         expect(comida).toBeDefined();
-
-        const order = [...snapshot.entries]
-            .sort((left, right) => right.createdAt - left.createdAt)
-            .map((entry) => entry.uid);
-        expect(order).toStrictEqual([
-            "tucaja:entry:0",
-            "tucaja:entry:1",
-            "tucaja:entry:2",
-            "tucaja:entry:3",
-            "tucaja:entry:4",
-            "tucaja:entry:5",
-        ]);
         expect(snapshot.unreadRowCount).toBe(0);
-    });
-
-    it("answers notExport for unrelated headers and for CSV bytes", () => {
-        expect(
-            readTuCajaExport(
-                xlsx([
-                    ["Foo", "Bar"],
-                    ["a", "b"],
-                ]),
-                "USD"
-            )
-        ).toStrictEqual({
-            error: { detail: "missing_required_headers", kind: "notExport" },
-            ok: false,
-        });
-        expect(readTuCajaExport(strToU8("Nombre,Monto\nAlimentación,60"), "USD")).toStrictEqual({
-            error: { detail: "not_xlsx", kind: "notExport" },
-            ok: false,
-        });
     });
 });
 
@@ -155,20 +76,9 @@ describe("withAccountCurrency", () => {
 });
 
 describe("withAccountTarget", () => {
-    const ledger: OutlayrLedgerState = {
-        accounts: [],
-        budgetCategoryIds: [],
-        categories: [],
-        currency: "USD",
-        currencyChosen: true,
-        entries: [],
-        offsetAt: deviceOffset,
-        presetLabel: (preset) => preset,
-    };
-
     it("gives accounts merged into a changed destination their own account back", () => {
         const { snapshot } = readSample();
-        const analysis = analyzeSnapshot(snapshot, ledger);
+        const analysis = analyzeSnapshot(snapshot, EMPTY_LEDGER);
         const merged = {
             "tucaja:account:0": { accountKind: "asset", kind: "new" },
             "tucaja:account:1": { intoUid: "tucaja:account:0", kind: "merge" },

@@ -1,9 +1,8 @@
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { byPosition } from "../../source-order";
 import type { SourceAccount, SourceCategory, SourceEntry, ImportSnapshot, SourceTransfer } from "../../types";
-import { code, decodeRow, isNumber, isString, numberOrNull, text } from "../sqlite-row";
+import { code, decodeRows, isNumber, isString, numberOrNull, text } from "../sqlite-row";
 import type { SqliteCell } from "../sqlite-row";
 
 /** Driver rows. Fields are decoded before they are read, so a caller can pass plain objects. */
@@ -39,19 +38,7 @@ type SqliteRows = ReturnType<typeof readTable>;
 
 function readTable(all: SqlAll, table: string, sql: string) {
     try {
-        const rows = all(sql);
-        if (!Array.isArray(rows)) {
-            throw new TypeError(`${table} did not return rows`);
-        }
-        const decoded = [];
-        for (const row of rows) {
-            const parsed = decodeRow(row);
-            if (Option.isNone(parsed)) {
-                throw new Error(`${table} row was not a Money Manager row`);
-            }
-            decoded.push(parsed.value);
-        }
-        return decoded;
+        return decodeRows(all(sql), `${table} did not return rows`, `${table} row was not a Money Manager row`);
     } catch (cause) {
         throw new MoneyManagerSnapshotError({ cause, operation: "read", table });
     }

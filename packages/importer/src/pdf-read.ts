@@ -812,7 +812,7 @@ class PdfSource {
         if (declared?.kind === "number") {
             length = Math.floor(declared.value);
         } else if (declared?.kind === "ref") {
-            length = numberOf(this.objects.get(declared.num)?.value) ?? null;
+            length = numberOf(this.objects.get(declared.num)?.value);
             if (length != null) {
                 length = Math.floor(length);
             }

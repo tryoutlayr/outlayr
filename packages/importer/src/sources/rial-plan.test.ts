@@ -1,29 +1,11 @@
-import { deviceOffset } from "@outlayr/money/ledger-zone";
 import { describe, expect, it } from "vite-plus/test";
 
 import { analyzeSnapshot } from "../analysis";
 import { defaultChoices } from "../defaults";
 import { buildImportPlan } from "../plan";
-import type {
-    SourceAccount,
-    SourceCategory,
-    ImportChoices,
-    SourceEntry,
-    ImportSnapshot,
-    OutlayrLedgerState,
-} from "../types";
+import type { SourceAccount, SourceCategory, ImportChoices, SourceEntry, ImportSnapshot } from "../types";
+import { EMPTY_LEDGER } from "./ledger-fixture";
 import { readRialExport } from "./rial";
-
-const LEDGER: OutlayrLedgerState = {
-    accounts: [],
-    budgetCategoryIds: [],
-    categories: [],
-    currency: "USD",
-    currencyChosen: true,
-    entries: [],
-    offsetAt: deviceOffset,
-    presetLabel: (preset) => preset,
-};
 
 function category(uid: string, title: string, position: number, parentUid: string | null): SourceCategory {
     return {
@@ -104,8 +86,8 @@ function incomeEntry(uid: string, accountUid: string, amount: number): SourceEnt
 
 describe(buildImportPlan, () => {
     it("gives subcategories with one title under different parents distinct names", () => {
-        const analysis = analyzeSnapshot(SNAPSHOT, LEDGER);
-        const plan = buildImportPlan(SNAPSHOT, analysis, CHOICES, LEDGER);
+        const analysis = analyzeSnapshot(SNAPSHOT, EMPTY_LEDGER);
+        const plan = buildImportPlan(SNAPSHOT, analysis, CHOICES, EMPTY_LEDGER);
         const names = plan.categories.filter((row) => !row.income).map((row) => row.name);
 
         expect(names).toStrictEqual(["Casa", "Otros", "Transporte", "Otros (Transporte)"]);
@@ -127,8 +109,8 @@ describe(buildImportPlan, () => {
             categories: {},
             matchBalances: { target: false },
         };
-        const analysis = analyzeSnapshot(snapshot, LEDGER);
-        const plan = buildImportPlan(snapshot, analysis, choices, LEDGER);
+        const analysis = analyzeSnapshot(snapshot, EMPTY_LEDGER);
+        const plan = buildImportPlan(snapshot, analysis, choices, EMPTY_LEDGER);
         const target = plan.accounts.find((row) => row.key === "target");
 
         expect(target?.initialBalance).toBe(0);
@@ -146,12 +128,12 @@ describe(buildImportPlan, () => {
         if (!reading.ok) {
             throw new Error(reading.error.kind);
         }
-        const analysis = analyzeSnapshot(reading.snapshot, LEDGER);
+        const analysis = analyzeSnapshot(reading.snapshot, EMPTY_LEDGER);
         const plan = buildImportPlan(
             reading.snapshot,
             analysis,
-            defaultChoices(reading.snapshot, analysis, LEDGER),
-            LEDGER
+            defaultChoices(reading.snapshot, analysis, EMPTY_LEDGER),
+            EMPTY_LEDGER
         );
 
         expect(plan.transfers).toMatchObject([

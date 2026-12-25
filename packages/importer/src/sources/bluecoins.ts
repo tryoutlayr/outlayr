@@ -1,8 +1,6 @@
-import * as Option from "effect/Option";
-
 import type { ImportSnapshot, SourceAccount, SourceCategory, SourceEntry, SourceTransfer } from "../types";
 import type { SqlAll } from "./money-manager/snapshot";
-import { code, decodeRow, numberOrNull, text } from "./sqlite-row";
+import { code, decodeRows, numberOrNull, text } from "./sqlite-row";
 import type { SqliteCell } from "./sqlite-row";
 
 export { isSqliteFile } from "./sqlite-file";
@@ -47,19 +45,11 @@ interface AccountInfo {
 }
 
 function readTable(all: SqlAll, sql: string): Row[] {
-    const rows = all(sql);
-    if (!Array.isArray(rows)) {
-        throw new TypeError("Bluecoins query did not return rows");
-    }
-    const decoded: Row[] = [];
-    for (const row of rows) {
-        const parsed = decodeRow(row);
-        if (Option.isNone(parsed)) {
-            throw new Error("Bluecoins query returned a row that is not a row");
-        }
-        decoded.push(parsed.value);
-    }
-    return decoded;
+    return decodeRows(
+        all(sql),
+        "Bluecoins query did not return rows",
+        "Bluecoins query returned a row that is not a row"
+    );
 }
 
 function optionalTable(all: SqlAll, sql: string): Row[] {

@@ -8,7 +8,7 @@ interface GoalPace {
 
 // One day of drift is tolerated: the line moves daily, so a fixed unit calls a fresh goal behind for good.
 function onPaceBand(target: number, startAmount: number, totalDays: number, decimals: number): number {
-    return round(Math.max(1, Math.abs(target - startAmount) / totalDays), decimals);
+    return roundMoney(Math.max(1, Math.abs(target - startAmount) / totalDays), decimals);
 }
 
 interface GoalStanding {
@@ -86,7 +86,7 @@ function progressAlong(
     span: GoalSpan | undefined,
     decimals: number
 ): GoalProgress {
-    const remaining = Math.max(0, round(target - held, decimals));
+    const remaining = Math.max(0, roundMoney(target - held, decimals));
     const reached = remaining === 0;
     // A plan set on a settled balance divides to -Infinity while still owing and clamps to no progress.
     const fraction = reached ? 1 : Math.min(1, Math.max(0, (held - origin) / (target - origin)));
@@ -108,7 +108,7 @@ function paceFor(remaining: number, { now, targetDate }: GoalSpan, decimals: num
     const from = now ?? new Date();
     const days = (targetDate.getTime() - from.getTime()) / MS_PER_DAY;
     const monthsLeft = Math.max(0, Math.floor(days / DAYS_PER_MONTH));
-    return { monthsLeft, perMonth: monthsLeft === 0 ? remaining : round(remaining / monthsLeft, decimals) };
+    return { monthsLeft, perMonth: monthsLeft === 0 ? remaining : roundMoney(remaining / monthsLeft, decimals) };
 }
 
 // A savings goal on an account in the red starts at zero, or the debt would read as an immediate lead.
@@ -132,8 +132,8 @@ function standingFor(
         return null;
     }
     const elapsed = Math.min(1, Math.max(0, daysBetween(opened, from) / totalDays));
-    const expected = round(startAmount + (target - startAmount) * elapsed, decimals);
-    const against = round(held - expected, decimals);
+    const expected = roundMoney(startAmount + (target - startAmount) * elapsed, decimals);
+    const against = roundMoney(held - expected, decimals);
     return {
         against,
         elapsed,
@@ -170,8 +170,4 @@ export function goalRequiredLine(
 // Rounded, not divided: a span crossing a clock shift is not a whole number of 24-hour days.
 function daysBetween(fromMs: number, toMs: number): number {
     return Math.round((toMs - fromMs) / MS_PER_DAY);
-}
-
-function round(value: number, decimals: number): number {
-    return roundMoney(value, decimals);
 }

@@ -251,7 +251,7 @@ describe("termsFromPlan", () => {
         id: "installment-terms.count-and-upfront",
         law: {
             authority:
-                'installment-terms.ts:42 `Only what the rows show for sure`; installment-terms.ts:34 `Cents rounding moves a saved ratio off its share ($33.33 of $100), so a near match takes the share itself`; installment-terms.test.ts "reads count, cadence and upfront share from a fortnightly plan" and "keeps a third upfront a third once cents rounding moved it"',
+                'installment-terms.ts termsFromPlan `Only what the rows show for sure`; installment-terms.ts shareOf `Cents rounding moves a saved ratio off its share ($33.33 of $100), so a near match takes the share itself`; installment-terms.test.ts "reads count, cadence and upfront share from a fortnightly plan"',
             limits: "Prices of one dollar or more in USD cents; below that, rounding moves the ratio past the share's tolerance (a $0.99 price at half upfront reads 0.51). The upfront shares are the known five.",
             statement:
                 "For every plan generateSchedule built from a known upfront share (or none), a count of one to twelve and any cadence, termsFromPlan returns the count of cuotas and that same share, or an upfront amount of 0 when there is no upfront.",
@@ -312,7 +312,7 @@ describe("termsFromPlan", () => {
         id: "installment-terms.cadence-never-wrong",
         law: {
             authority:
-                'installment-terms.ts:42 `Only what the rows show for sure; a cadence the user edited away from every option is left out`; installment-terms.test.ts "keeps a plan bought on the 31st monthly when its first cuota is clamped" and "leaves the cadence out when an edited date fits no option"',
+                'installment-terms.ts termsFromPlan `Only what the rows show for sure; a cadence the user edited away from every option is left out`; installment-terms.test.ts "keeps a plan bought on the 31st monthly when its first cuota is clamped" and "leaves the cadence out when an edited date fits no option"',
             limits: "The cadence a plan was generated with. It allows leaving the cadence out for any plan; the ambiguity law below asks for that when several options fit.",
             statement:
                 "For every plan generateSchedule built from one of the six cadences, termsFromPlan either leaves the cadence out or names the cadence that built the rows.",

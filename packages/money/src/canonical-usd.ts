@@ -79,7 +79,6 @@ export const canonicalUsd = Effect.fn("CanonicalUsd.canonicalUsd")(function* can
             try: () => computeAmountUSD({ baseAmount: input.amount, date, exchangeRate, exchangeRateType }),
         }).pipe(
             Effect.catchTags({
-                MoneyValidationError: (error) => Effect.fail(error),
                 UnexpectedComputeThrow: ({ cause }) => Effect.die(cause),
             })
         );

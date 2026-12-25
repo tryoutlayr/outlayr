@@ -30,6 +30,8 @@ import * as fc from "fast-check";
 
 import { categoryBudgetFigures, overallBudgetFigures } from "./budget-figures";
 import type { StoredBudget } from "./budget-figures";
+import { spotArb, spotIn } from "./budget-oracle-model";
+import type { Spot } from "./budget-oracle-model";
 import { MAX_CARRY_PERIODS } from "./budget-rollover";
 import type { ExpenseContribution } from "./budget-spent";
 import { BUDGET_TYPE } from "./budget-window";
@@ -42,7 +44,6 @@ const CATEGORIES = ["a", "b", "c", null] as const;
 const PARENTS = ["a", "b", null] as const;
 const BUDGET_SCOPES = ["a", "b", null, "overall"] as const;
 
-type Spot = "start" | "startPlus" | "mid" | "endMinus" | "end";
 type Category = (typeof CATEGORIES)[number];
 type Parent = (typeof PARENTS)[number];
 type Scope = (typeof BUDGET_SCOPES)[number];
@@ -103,9 +104,6 @@ interface Plan {
     rows: readonly ExpenseContribution[];
     startDate: number;
 }
-
-const spots: readonly Spot[] = ["start", "startPlus", "mid", "endMinus", "end"];
-const spotArb = fc.constantFrom(...spots);
 
 const draw = fc.record({
     back: fc.integer({ max: 40, min: 0 }),
@@ -171,29 +169,6 @@ const clockOf = (ms: number): Clock => {
     const date = new Date(ms);
     return [date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes()];
 };
-
-function spotIn(spot: Spot, from: number, to: number): number {
-    switch (spot) {
-        case "start": {
-            return from;
-        }
-        case "startPlus": {
-            return from + 1;
-        }
-        case "mid": {
-            return from + Math.floor((to - from) / 2);
-        }
-        case "endMinus": {
-            return to - 1;
-        }
-        case "end": {
-            return to;
-        }
-        default: {
-            return from;
-        }
-    }
-}
 
 function resolve(history: History): Plan {
     return inZone(history.zone, () => {
@@ -457,7 +432,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-figures/viewed-window",
     law: {
         authority:
-            "packages/money/src/budget-figures.test.ts:59 (shows a past window only its own spending and what it inherited, opening on the first of February) and apps/native/src/domain/budget-rollover.test.ts:10 (local time, matching the budget math; UTC would shift every boundary by the host's offset)",
+            "packages/money/src/budget-figures.ts figuresOf and packages/money/src/budget-window.ts shiftWindow; apps/native/src/domain/budget-rollover.test.ts localKey (local time, matching the budget math; UTC would shift every boundary by the host's offset)",
         limits: LIMITS,
         statement:
             "For every budget, now and `periodOffset`, the window is the one that many periods before or after the open window of the start's grid, from one local clock reading to the next.",
@@ -486,7 +461,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-figures/spent-in-the-window",
     law: {
         authority:
-            "packages/money/src/budget-spent.ts:1 (a subcategory counts toward its parent's budget; a null categoryId is the overall budget), packages/money/src/budget-figures.test.ts:45 (counts nothing for a category budget whose category is gone) and :59 (a past window shows only its own spending)",
+            "packages/money/src/budget-spent.ts contributesTo (a subcategory counts toward its parent's budget; a null categoryId is the overall budget), packages/money/src/budget-figures.ts categoryBudgetFigures and figuresOf",
         limits: LIMITS,
         statement:
             "For every history of rows, `spent` is the sum of the rows in the viewed window up to the earlier of now and its last millisecond, counting every row for an overall budget, the rows filed under the category or one of its subcategories for a category budget, and nothing for a category budget whose category is gone.",
@@ -515,7 +490,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-figures/inherited-carry",
     law: {
         authority:
-            "packages/money/src/budget-rollover.ts:46 (each window adds the same rows in the same order as spentForCategory or spentForMain, so the credit is identical to theirs), budget-figures.ts:66 (anchored on the viewed window, so stepping back to March shows what March inherited) and budget-figures.test.ts:30 (a carried overspend makes the window over before its own limit)",
+            "packages/money/src/budget-rollover.ts rolloverCarryFrom (each window adds the same rows in the same order as spentForCategory or spentForMain, so the credit is identical to theirs), packages/money/src/budget-figures.ts figuresOf (anchored on the viewed window, so stepping back to March shows what March inherited) and packages/money/src/budget-figures.test.ts 'a carried overspend makes the window over before its own limit'",
         limits: LIMITS,
         statement:
             "For every rollover budget, `carry` is the sum, over the closed windows before the viewed one that end after the creation instant, of the limit minus what the budget's scope spent in the whole window, and it is 0 when the budget does not roll over or its category is gone.",
@@ -553,7 +528,7 @@ oracleProperty<History, Expected, Plan>({
     id: "budget-figures/what-is-left",
     law: {
         authority:
-            "packages/money/src/budget-rollover.ts:73 (the effective limit is floored at zero; the debt stays in the carry) and packages/money/src/budget-figures.test.ts:30 (leftover is the amount minus what the window spent; over when spent passes the amount)",
+            "packages/money/src/budget-rollover.ts effectiveLimit (the effective limit is floored at zero; the debt stays in the carry) and packages/money/src/budget-figures.test.ts 'an unspent allowance lets the window spend past its own limit' and 'a carried overspend makes the window over before its own limit'",
         limits: LIMITS,
         statement:
             "For every budget, `amount` is the limit plus the carry but never below zero, `leftover` is that minus `spent` and may be negative, and `overBudget` is true exactly when `spent` is more than `amount`.",

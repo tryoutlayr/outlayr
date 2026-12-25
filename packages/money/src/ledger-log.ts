@@ -154,7 +154,7 @@ function transferMove(transfer: TransferSource, fees: readonly EntrySource[]) {
 }
 
 // The backend targets ES2023, which has no `Map.groupBy`.
-function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+export function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
     const groups = new Map<string, T[]>();
     for (const item of items) {
         const key = keyOf(item);

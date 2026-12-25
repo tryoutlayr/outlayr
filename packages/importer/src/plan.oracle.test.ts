@@ -1084,7 +1084,7 @@ describe("import plan oracle", () => {
         id: "import-plan-balance-lands",
         law: {
             authority:
-                "packages/importer/src/plan.test.ts:66 'opens an account on the balance left by the entries a cutoff writes' (opening balance plus written movements is the stated balance); commit 36ed63958 'land Money Manager accounts on their real balance after a cutoff'; packages/importer/src/types.ts PlannedAccount.expectedBalance 'the folded source balance travels with the account'",
+                "packages/importer/src/plan.test.ts 'opens a new account at its opening balance with no balance gap'; apps/native/src/domain/app-import/stated-balance.test.ts 'makes a gap and an opening balance that lands the account on the stated balance'; commit 36ed63958 'land Money Manager accounts on their real balance after a cutoff'; packages/importer/src/types.ts PlannedAccount.expectedBalance 'the folded source balance travels with the account'",
             limits: "Entries in a foreign currency without an account amount, removed accounts, existing Outlayr accounts and switched-off balance matching are outside the domain. A blank-stated member's own opening balance is not generated. Transfers between merged accounts with unequal amounts (a fee) are not generated.",
             statement:
                 "For every backup, every start choice and every pair setting, each new account that has a stated source balance (summed over the accounts merged into it) opens so that its opening balance plus the entries and transfers the plan writes on it ends at that stated balance.",
@@ -1148,7 +1148,7 @@ describe("import plan oracle", () => {
         id: "import-plan-rows-land-once",
         law: {
             authority:
-                "apps/native/src/domain/app-import/plan.test.ts:38 (a foreign entry on a non-USD account is booked at what the account was charged), :105 (rows on or after the overlap day are dropped), :175 (noon when the write time falls on another local day); packages/importer/src/analysis.ts matchedEntryUids JSDoc 'each Outlayr entry vouches for one source entry'; packages/importer/src/plan.test.ts:139; apps/native/src/content/app-import.content.ts skipMatches 'Same account, day, amount and currency count as a match'",
+                "apps/native/src/domain/app-import/plan.test.ts 'books a foreign entry on a non-USD account at what the account was charged', 'drops rows on or after the overlap day and skips a budget the ledger already has' and 'uses noon when the write timestamp falls on another local day'; packages/importer/src/analysis.ts matchedEntryUids JSDoc 'each Outlayr entry vouches for one source entry'; packages/importer/src/plan.test.ts 'only skips a backup entry for one in the account it lands in'; apps/native/src/content/app-import.content.ts 'appImport.start.skipMatchesDetail' 'Same account, day, amount and currency count as a match'",
             limits: "Categories, notes, budgets, one-sided transfers, removed and existing accounts are outside the domain. A pair is judged as its two entries. Transfers do not take part in matching.",
             statement:
                 "For every backup and every start choice, each source entry that the start choice keeps is written exactly once, as a plain entry or as one end of a pair transfer, with its booked amount, currency, direction, local day and landing account, and no entry the start choice drops is written.",

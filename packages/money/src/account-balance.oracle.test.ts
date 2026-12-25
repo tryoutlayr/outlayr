@@ -361,7 +361,7 @@ describe("account balance", () => {
         id: "account-balance.total",
         law: {
             authority:
-                "account-balance.ts:34 accountBalance and cellIsExact; currency-totals.ts:51 `Converted per (currency, UTC day, direction) cell, never per row`; account-balance.test.ts balance, composition and exact cases.",
+                "account-balance.ts accountBalance and cellIsExact; currency-totals.ts toCells `Converted per (currency, UTC day, direction) cell, never per row`",
             limits: "Rows in a USD currency carry their own amount as the USD value. Entries without a date are not modeled.",
             statement:
                 "For every account and ledger of rows over USD, EUR, JPY, KWD or no currency, the total is the opening balance plus each (currency, day, direction) cell's signed value converted once from its USD sum and rounded half-even, in any order of the rows; composition is the signed face-value net per currency; and exact is false exactly when a foreign cell has no rate, or has an unconverted row in a currency other than USD, whose face value is its own USD figure.",
@@ -420,7 +420,7 @@ const driveShares = (history: LedgerHistory, observe: (checkpoint: string, value
 
 const SHARES_LAW = "the row shares add up to what the balance counted and are null exactly for unpriced rows";
 const SHARES_AUTHORITY =
-    "account-balance.ts:68 `Each row's signed share of accountBalance's total, or null when no rate prices it ... their shares add up to what the balance counted`.";
+    "account-balance.ts accountRowValues `Each row's signed share of accountBalance's total, or null when no rate prices it ... their shares add up to what the balance counted`.";
 
 const sharesCalibration = (constructedName: string) => ({
     corrupt: (trace: readonly { checkpoint: string; value: unknown }[]) =>
@@ -578,7 +578,7 @@ describe("cleared balance", () => {
         id: "account-balance.cleared",
         law: {
             authority:
-                "account-balance.ts:91 `total minus each uncleared row's share ... Unpriced rows were never counted`.",
+                "account-balance.ts clearedBalance `total minus each uncleared row's share ... Unpriced rows were never counted`.",
             limits: "Shares and totals are on the cent grid.",
             statement: `For every total, every row list and every list of shares with nulls for unpriced rows, ${law}, counting a null share as zero.`,
         },
