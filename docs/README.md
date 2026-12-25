@@ -59,5 +59,6 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [Review themes](./operations/review-themes.md)
 - [Importer triage](./operations/importer-triage.md)
 - [Agent evals](./operations/agent-evals.md)
+- [Reasoning effort](./operations/reasoning-effort.md)
 - [Wear OS release](./operations/wear-os-release.md)
 - [App Store header and search art](../apps/screenshots/app-store-header/README.md)
