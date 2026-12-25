@@ -29,6 +29,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 
+import { STATED } from "./budget-stated";
 import { CompactDatePicker } from "./compact-date-picker";
 import { SheetCommitButton } from "./sheet-commit-button";
 
@@ -68,8 +69,6 @@ interface GoalTargetSheetProps {
 
 const DEFAULT_HORIZON_MONTHS = 6;
 const PAYOFF_HORIZON_MONTHS = 3;
-
-const STATED = "font-sans-medium text-[19px] leading-[28px] tracking-tight text-grammar";
 
 export function GoalTargetSheet({ target, onCommit, onRemove, ref }: GoalTargetSheetProps) {
     const sheetSurface = useSheetSurface();

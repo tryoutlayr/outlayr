@@ -1,5 +1,3 @@
-import { useRouter } from "expo-router";
-import { useRef } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -10,29 +8,16 @@ import { MonoLabel } from "@/components/mono-label";
 import { ScreenHeader } from "@/components/screen-header";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
-import { useAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { formatSentenceDate } from "@/domain/dates";
 import { orderName } from "@/domain/order-name";
-import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
-import { useApplyPayment } from "./use-apply-payment";
+import { useApplyEntry, useApplyPayment } from "./use-apply-payment";
 
 export function ApplyPayment({ accountId }: { accountId: string }) {
-    const db = useDatabase();
-    const router = useRouter();
-    const accounts = useAccounts(db);
-    const account = accounts.find((row) => row.id === accountId) ?? null;
-    const left = useRef(false);
-    const leave = () => {
-        if (!left.current) {
-            left.current = true;
-            router.back();
-        }
-    };
-    useLeaveWhenGone(account === null, leave);
+    const account = useApplyEntry(accountId);
     return account === null ? null : <ApplyForm account={account} />;
 }
 
@@ -45,12 +30,7 @@ function ApplyForm({ account }: { account: Account }) {
     if (form === null) {
         return null;
     }
-    const { amount, busy, checked, confirm, cuotas, failure, money, payments, toggle, totalFree } = form;
-    const [first] = payments;
-    const summary =
-        payments.length === 1 && first
-            ? t("installments.apply.payment", { date: formatSentenceDate(first.date, language, zone) })
-            : t("installments.apply.payments", { count: payments.length });
+    const { amount, busy, checked, confirm, cuotas, failure, money, summary, toggle, totalFree } = form;
 
     return (
         <View className="bg-background flex-1" collapsable={false}>

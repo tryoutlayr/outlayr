@@ -6,3 +6,7 @@ export const MEASURE_KEY = {
     net: "insights.measure.net",
     spent: "insights.measure.spent",
 } satisfies Record<InsightsMeasure, TranslationKey>;
+
+export function percent(part: number, whole: number): number {
+    return whole > 0 ? Math.round((part / whole) * 100) : 0;
+}

@@ -1,6 +1,6 @@
 import { SectionList } from "@legendapp/list/section-list";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -24,7 +24,6 @@ import { useValuation } from "@/data/use-valuation";
 import { budgetDay } from "@/domain/budget-burndown";
 import type { Burndown } from "@/domain/budget-burndown";
 import { leftPerDay } from "@/domain/budget-math";
-import { monthAbbrev } from "@/domain/dates";
 import { groupByDay } from "@/domain/day-sections";
 import { formatAmount } from "@/domain/money";
 import { coverageNote, coverageOf } from "@/domain/valuation-coverage";
@@ -36,7 +35,7 @@ import { MARK_CEILING } from "@/theme/empty-state-ink";
 import { useColors } from "@/theme/use-colors";
 
 import { BudgetBurndownChart } from "./budget-burndown-chart";
-import { HeroVerdict } from "./budget-burndown-hero";
+import { formatDayMonth, HeroVerdict } from "./budget-burndown-hero";
 import { InlineEditorKeyboard } from "./inline-editor-keyboard";
 
 interface BudgetDetailViewProps {
@@ -202,9 +201,7 @@ function BudgetSummary({
         label = over ? t("budgets.detail.overPeriod", { period }) : t("budgets.detail.leftPeriod", { period });
     }
     const scrubDate = scrubbed ? budgetDay(window, scrubbed.day) : null;
-    const scrubLabel = scrubDate
-        ? `${zonedCalendar(window.zone ?? DEVICE_ZONE).parts(scrubDate.getTime()).date} ${monthAbbrev(scrubDate, language, window.zone)}`
-        : null;
+    const scrubLabel = scrubDate ? formatDayMonth(scrubDate, language, window.zone ?? DEVICE_ZONE) : null;
     const footnote = scrubLabel ? t("budgets.hero.onDate", { date: scrubLabel, label }) : label;
     const perDay =
         leftPerDayAmount != null && scrubDate ? Math.max(0, leftPerDay(balance, window, scrubDate)) : leftPerDayAmount;

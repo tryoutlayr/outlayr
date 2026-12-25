@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { SegmentedControl } from "@/components/settings/segmented-control";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { FIT_CONTENT, SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { ROUNDED, Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { roundToMinorUnits } from "@/domain/money";
@@ -21,7 +21,6 @@ const ASSET = 0;
 const LIABILITY = 1;
 const NAME_MAX = 60;
 const TYPE_WIDTH = 168;
-const FIT_CONTENT = { alignSelf: "stretch" } as const;
 // Digits and one separator: a pasted "1.234,56" or "-100" would otherwise parse to a different amount.
 const BALANCE_TEXT = /^\d*(?:[.,]\d*)?$/;
 

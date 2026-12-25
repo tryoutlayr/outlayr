@@ -928,6 +928,14 @@ export function TransactionForm(props: TransactionFormProps) {
     });
 
     const moduleSteps = { ...cardFee.steps, ...rate.steps, ...schedule.steps, ...peopleSplit.steps };
+    const createAccountFooter =
+        allAccounts.length === 0 && move.selection === null && !installmentsNarrowed
+            ? {
+                  label: t("transaction.account.create"),
+                  onPress: createAccount,
+                  tone: "primary" as const,
+              }
+            : undefined;
 
     const exchangeOffered = mode === "create" && !income && canExchange && onHandOff !== undefined;
     const handOffExchange = (amountNumber: number, merchant: string) => {
@@ -1113,10 +1121,7 @@ export function TransactionForm(props: TransactionFormProps) {
                     forward={stage.forward}
                     label={t("transaction.field.amount")}
                     minorUnits={minorUnits}
-                    onChange={(next) => {
-                        form.setFieldValue("amount", next);
-                        flags.clear("amount");
-                    }}
+                    onChange={handleAmountChange}
                     onCodePress={() => enterStep("currency")}
                     // Inline, the sentence that shows the amount has scrolled away.
                     showDisplay={stageInline}
@@ -1132,15 +1137,8 @@ export function TransactionForm(props: TransactionFormProps) {
                 backLabel={t("common.back")}
                 footer={
                     footer ??
-                    (stageStep === "account" &&
-                    allAccounts.length === 0 &&
-                    move.selection === null &&
-                    !installmentsNarrowed
-                        ? {
-                              label: t("transaction.account.create"),
-                              onPress: createAccount,
-                              tone: "primary",
-                          }
+                    (stageStep === "account" && createAccountFooter !== undefined
+                        ? createAccountFooter
                         : stageFooter(amountNumber, merchant))
                 }
                 forward={stage.forward}
@@ -1322,11 +1320,7 @@ export function TransactionForm(props: TransactionFormProps) {
                             lookupLabel={t("transaction.cta.lookup")}
                             onDelete={onDelete}
                             onLookup={mode === "edit" ? lookUpMerchant : undefined}
-                            sheet={
-                                mode === "edit"
-                                    ? { title: resting ? undefined : t("transaction.edit.title") }
-                                    : undefined
-                            }
+                            sheet={mode === "edit" ? { title: resting ? undefined : t("common.edit") } : undefined}
                             save={{
                                 blockedTint: colors.subtle,
                                 busy,
@@ -1357,17 +1351,7 @@ export function TransactionForm(props: TransactionFormProps) {
                                     ? undefined
                                     : stageStepContent(shownStep, amountNumber, merchant);
                             const stageAction =
-                                stageContent?.footer ??
-                                (shownStep === "account" &&
-                                allAccounts.length === 0 &&
-                                move.selection === null &&
-                                !installmentsNarrowed
-                                    ? {
-                                          label: t("transaction.account.create"),
-                                          onPress: createAccount,
-                                          tone: "primary" as const,
-                                      }
-                                    : undefined);
+                                stageContent?.footer ?? (shownStep === "account" ? createAccountFooter : undefined);
                             const cta = (
                                 <WideSubmit
                                     busy={busy}

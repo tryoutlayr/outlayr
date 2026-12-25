@@ -12,11 +12,8 @@ import { useMaterialColors } from "@/theme/use-material-colors";
 
 import type { AmountEntrySheet as AmountEntrySheetBase } from "./amount-entry-sheet";
 import { AmountNumpad } from "./amount-numpad";
-import { SheetGestureRoot } from "./sheet-gesture-root";
+import { FIT_CONTENT, SheetGestureRoot } from "./sheet-gesture-root";
 import { Text } from "./text";
-
-/** Sized by its content: the sheet fits to it, so the root must not take `flex: 1`. */
-const FIT_CONTENT = { alignSelf: "stretch" } as const;
 
 const PRESSED_ALPHA = 0.1;
 

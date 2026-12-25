@@ -135,7 +135,7 @@ function subSentence(answers: Answers, limit: number | null, money: Money, t: Tr
         const gap = t(over ? "insights.answers.over" : "insights.answers.under", {
             amount: money.rounded(Math.abs(forecast - limit)),
         });
-        const text = t(over ? "insights.answers.paceOver" : "insights.answers.paceUnder", {
+        const text = t("insights.answers.paceLimit", {
             gap,
             limit: money.exact(limit),
             pace,

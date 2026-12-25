@@ -10,7 +10,7 @@ import { View } from "react-native";
 
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { PickerRow } from "@/components/list/list-row";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { FIT_CONTENT, SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -31,7 +31,6 @@ import { linkBankCommand, setFilesIntoCommand } from "@/state/banking-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
-const FIT_CONTENT = { alignSelf: "stretch" } as const;
 const NO_ACCOUNT = "";
 
 export function BankGlyph({ size = 28 }: { size?: number }) {

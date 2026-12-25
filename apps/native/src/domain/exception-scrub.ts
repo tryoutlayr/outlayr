@@ -1,18 +1,13 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { JsonRecord } from "./exception-grouping";
+
 const QUERY_PARAMS = /\nparams: [\s\S]*$/u;
 const URL_QUERY = /(?<url>\b[a-z][\d+.a-z-]*:[^\s?]+)\?\S*/giu;
 
 const decodeExceptionList = Schema.decodeUnknownOption(
-    Schema.Array(
-        Schema.StructWithRest(Schema.Struct({ value: Schema.optional(Schema.String) }), [
-            Schema.Record(
-                Schema.String,
-                Schema.declare((_value: unknown): _value is Schema.MutableJson => true)
-            ),
-        ])
-    )
+    Schema.Array(Schema.StructWithRest(Schema.Struct({ value: Schema.optional(Schema.String) }), [JsonRecord]))
 );
 
 export function scrubQueryParams<Event extends { properties?: Record<string, Schema.MutableJson> }>(

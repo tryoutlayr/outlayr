@@ -4,7 +4,8 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { FloatingAddButton } from "@/components/floating-add-button";
 import { ScreenPane, useScreenSize } from "@/navigation/screen-frame";
 
-const FAB_CLEARANCE = 100;
+// Clears the floating add button and tab bar.
+export const FAB_CLEARANCE = 100;
 /** The summary pane beside the list alone. */
 const WIDE_SUMMARY_WIDTH = 380;
 const THREE_COLUMN_SUMMARY_WIDTH = 320;

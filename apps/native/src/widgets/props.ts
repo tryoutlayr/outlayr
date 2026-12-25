@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 
 import { Meta } from "@/data/app-meta-core";
 import type { SpendDb } from "@/data/budget-spent";
-import { OVERALL_BUDGET_ID } from "@/data/budgets-core";
+import { OVERALL_BUDGET_ID, trimmedBudgetName } from "@/data/budgets-core";
 import { loadContributionLedger } from "@/data/insights-contributions";
 import { writeIdsByTransaction } from "@/data/pending-writes-core";
 import { loadValuation } from "@/data/valuation-source";
@@ -474,7 +474,7 @@ function buildBudget(
     if (figures.main) {
         const { row } = figures.main;
         overall = present(
-            row.name?.trim() ? row.name.trim() : translateNow("budgets.scope.everything"),
+            trimmedBudgetName(row.name) ?? translateNow("budgets.scope.everything"),
             true,
             figures.main,
             row.type,
@@ -488,9 +488,7 @@ function buildBudget(
         // Name precedence mirrors `usePerCategoryBudgets`.
         const rankedCategory = ranked.row.categoryId ? categoriesById.get(ranked.row.categoryId) : undefined;
         worst = present(
-            ranked.row.name?.trim()
-                ? ranked.row.name.trim()
-                : (rankedCategory?.name ?? translateNow("budgets.name.default")),
+            trimmedBudgetName(ranked.row.name) ?? rankedCategory?.name ?? translateNow("budgets.name.default"),
             false,
             ranked,
             ranked.row.type,
@@ -561,7 +559,7 @@ function buildIntentBudgets(
         out.push(
             view(
                 OVERALL_BUDGET_ID,
-                row.name?.trim() ? row.name.trim() : translateNow("budgets.scope.everything"),
+                trimmedBudgetName(row.name) ?? translateNow("budgets.scope.everything"),
                 figures.main,
                 row.type
             )
@@ -574,7 +572,7 @@ function buildIntentBudgets(
         out.push(
             view(
                 row.id,
-                row.name?.trim() ? row.name.trim() : (meta?.name ?? translateNow("budgets.name.default")),
+                trimmedBudgetName(row.name) ?? meta?.name ?? translateNow("budgets.name.default"),
                 budget,
                 row.type
             )

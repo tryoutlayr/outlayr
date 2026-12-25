@@ -80,13 +80,6 @@ const settingsWebhooks = {
             fr: "Dernière utilisation",
             pt: "Último uso",
         }),
-        "settings.webhooks.never": t({
-            en: "Never",
-            de: "Nie",
-            es: "Nunca",
-            fr: "Jamais",
-            pt: "Nunca",
-        }),
         "settings.webhooks.rotate": t({
             en: "Rotate token",
             de: "Token erneuern",
@@ -318,20 +311,6 @@ const settingsWebhooks = {
             fr: "Copiez-le maintenant. Vous ne le reverrez plus.",
             pt: "Copie agora. Você não vai vê-lo de novo.",
             "pt-PT": "Copie agora. Não vai voltar a vê-lo.",
-        }),
-        "settings.webhooks.secret.copy": t({
-            en: "Copy",
-            de: "Kopieren",
-            es: "Copiar",
-            fr: "Copier",
-            pt: "Copiar",
-        }),
-        "settings.webhooks.secret.copied": t({
-            en: "Copied",
-            de: "Kopiert",
-            es: "Copiado",
-            fr: "Copié",
-            pt: "Copiado",
         }),
         "settings.webhooks.free.body": t({
             en: "Webhooks come with Outlayr Pro and need sync on.",

@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { EmptyState } from "@/components/empty-state";
+import { Tile } from "@/components/empty-state-parts";
 import { Text } from "@/components/text";
 import { BANK_LINK_ROUTE, bankLinkRegion } from "@/domain/linked-banks";
 import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
@@ -12,7 +12,7 @@ import { useRegionCode } from "@/hooks/use-region-code";
 import { useTranslation } from "@/i18n/context";
 
 /** Banks link only in the US and Canada, so there an empty wallet offers a bank before a manual account. */
-export function AccountsEmpty({ mark }: { mark: ReactNode }) {
+export function AccountsEmpty() {
     const t = useTranslation();
     const router = useRouter();
     const banks = useBankEntry();
@@ -50,5 +50,21 @@ export function AccountsEmpty({ mark }: { mark: ReactNode }) {
         </View>
     ) : undefined;
 
-    return <EmptyState action={action} body={t("accounts.empty")} mark={mark} tier="takeover" />;
+    return (
+        <EmptyState
+            action={action}
+            body={t("accounts.empty")}
+            mark={
+                <View className="flex-row items-center" style={{ gap: MARK_GAP }}>
+                    <Tile opacity={1} size={MARK_TILE} />
+                    <Tile opacity={0.6} size={MARK_TILE} />
+                    <Tile opacity={0.28} size={MARK_TILE} />
+                </View>
+            }
+            tier="takeover"
+        />
+    );
 }
+
+const MARK_TILE = 34;
+const MARK_GAP = 11;

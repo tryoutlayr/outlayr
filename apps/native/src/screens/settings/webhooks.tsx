@@ -17,7 +17,7 @@ import { InlineFailure } from "@/components/form/inline-failure";
 import { LinkRow, SettingsSection } from "@/components/list/list-row";
 import { RowShell } from "@/components/list/row-shell";
 import { SettingsScreen } from "@/components/settings/settings-screen";
-import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { FIT_CONTENT, SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { ROUNDED, Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -53,7 +53,6 @@ import {
 import { useColors } from "@/theme/use-colors";
 import type { ThemeColors } from "@/theme/use-colors";
 
-const FIT_CONTENT = { alignSelf: "stretch" } as const;
 const DOT_SIZE = 9;
 const TOKEN_HINT = "••••";
 const TICK_MS = 60_000;
@@ -427,7 +426,7 @@ function WebhookSections({ canManage, status }: { canManage: boolean; status: We
                                     title={t("settings.webhooks.lastUsed")}
                                     value={
                                         status.inbound.lastUsedAt === undefined
-                                            ? t("settings.webhooks.never")
+                                            ? t("common.never")
                                             : agoText(t, status.inbound.lastUsedAt, now)
                                     }
                                 />
@@ -704,7 +703,7 @@ function SecretSheet({
                             size="lg"
                             variant="primary"
                         >
-                            {t(copied ? "settings.webhooks.secret.copied" : "settings.webhooks.secret.copy")}
+                            {t(copied ? "common.copied" : "common.copy")}
                         </Button>
                     </View>
                 </SheetGestureRoot>

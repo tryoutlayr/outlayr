@@ -157,6 +157,10 @@ export function useAccountForm(props: AccountEditorProps) {
     const [kindMode, setKindMode] = useState<"card" | "loan">(() =>
         loaded !== null && loaded.loanTermMonths !== null ? "loan" : "card"
     );
+    const loanActive =
+        mode === "edit"
+            ? loaded !== null && loaded.loanTermMonths !== null
+            : props.liability === true && kindMode === "loan";
     const [loanStep, setLoanStep] = useState<1 | 2>(1);
     const [loanAmountTarget, setLoanAmountTarget] = useState<"balance" | "payment" | "principal" | null>(null);
 
@@ -245,14 +249,13 @@ export function useAccountForm(props: AccountEditorProps) {
                 setFailure(t("debts.interest.invalid"));
                 return;
             }
-            const loanKind =
-                mode === "edit"
-                    ? loaded !== null && loaded.loanTermMonths !== null
-                    : props.liability === true && kindMode === "loan";
             const loanPrincipal = roundToMinorUnits(numpadToNumber(value.loanPrincipalText), value.currency);
             const loanPayment = roundToMinorUnits(numpadToNumber(value.loanPaymentText), value.currency);
             const loanTerm = readLoanTerm(value.loanTermText);
-            if (loanKind && (loanPrincipal <= 0 || loanPayment <= 0 || loanTerm == null || value.paymentDay == null)) {
+            if (
+                loanActive &&
+                (loanPrincipal <= 0 || loanPayment <= 0 || loanTerm == null || value.paymentDay == null)
+            ) {
                 setFailure(t(loanTerm === undefined ? "loans.field.termInvalid" : "accounts.error.saveFailed"));
                 return;
             }
@@ -263,7 +266,7 @@ export function useAccountForm(props: AccountEditorProps) {
                 )
                     ? value.loanFromAccountId
                     : null;
-            const input = loanKind
+            const input = loanActive
                 ? {
                       creditLimit: null,
                       currency: value.currency,
@@ -333,7 +336,7 @@ export function useAccountForm(props: AccountEditorProps) {
                                 posthog?.capture("account_saved", { account_kind: input.kind, mode });
                             }
                             haptics("success");
-                            if (mode === "create" && loanKind) {
+                            if (mode === "create" && loanActive) {
                                 router.replace({
                                     params: { accountId: savedId },
                                     pathname: "/accounts/[accountId]",
@@ -382,10 +385,6 @@ export function useAccountForm(props: AccountEditorProps) {
     } = useSelector(form.store, (s) => s.values);
     const isSubmitting = useSelector(form.store, (s) => s.isSubmitting);
     const parsedRate = readInterestRate(interestText);
-    const loanActive =
-        mode === "edit"
-            ? loaded !== null && loaded.loanTermMonths !== null
-            : props.liability === true && kindMode === "loan";
     const loanTerm = readLoanTerm(loanTermText);
     const loanPrincipal = roundToMinorUnits(numpadToNumber(loanPrincipalText), currency);
     const loanPayment = roundToMinorUnits(numpadToNumber(loanPaymentText), currency);
@@ -451,10 +450,14 @@ export function useAccountForm(props: AccountEditorProps) {
         }
     };
 
-    const changeLoanPaymentDay = (day: number) => {
+    const clampedLoanFirstDue = (day: number) => {
         const parts = calendar.parts(form.state.values.loanFirstDue.getTime());
         const lastDay = calendar.parts(calendar.at(parts.year, parts.month + 1, 0).getTime()).date;
-        const first = calendar.at(parts.year, parts.month, Math.min(day, lastDay));
+        return calendar.at(parts.year, parts.month, Math.min(day, lastDay));
+    };
+
+    const changeLoanPaymentDay = (day: number) => {
+        const first = clampedLoanFirstDue(day);
         form.setFieldValue("paymentDay", day);
         form.setFieldValue("loanFirstDue", first);
         recomputeLoan({ firstDue: first, paymentDay: day });
@@ -525,9 +528,7 @@ export function useAccountForm(props: AccountEditorProps) {
         if (next === "loan" && form.state.values.paymentDay == null) {
             const day = calendar.parts(balanceAt).date;
             form.setFieldValue("paymentDay", day);
-            const parts = calendar.parts(form.state.values.loanFirstDue.getTime());
-            const lastDay = calendar.parts(calendar.at(parts.year, parts.month + 1, 0).getTime()).date;
-            form.setFieldValue("loanFirstDue", calendar.at(parts.year, parts.month, Math.min(day, lastDay)));
+            form.setFieldValue("loanFirstDue", clampedLoanFirstDue(day));
         }
         if (next === "loan" && form.state.values.loanTermText === "") {
             form.setFieldValue("loanTermText", "12");

@@ -11,7 +11,13 @@ import type { RemoteEnrichmentResult } from "@/domain/enrichment-cache";
 import { resolveMerchant } from "@/domain/merchant-resolver";
 import type { LogoOutcome, MerchantImageRequest } from "@/lib/logo-fetch";
 
-import { candidateLogoIds, dismissedLogoIds, readRetryDeadlines, writeRetryDeadlines } from "./logo-backfill-state";
+import {
+    candidateLogoIds,
+    dismissedLogoIds,
+    LOGO_CANDIDATE_KEEP_MS,
+    readRetryDeadlines,
+    writeRetryDeadlines,
+} from "./logo-backfill-state";
 
 const LogoBackfillOperation = Schema.Literals(["paint", "pending"]);
 
@@ -27,7 +33,6 @@ export class LogoBackfillError extends Schema.TaggedError<LogoBackfillError>()("
 const attempt = <A>(operation: typeof LogoBackfillOperation.Type, run: () => PromiseLike<A>) =>
     Effect.tryPromise({ catch: (cause) => new LogoBackfillError({ cause, operation }), try: run });
 
-const WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const FETCH_LIMIT = 12;
 // The form's own lookups share this per-user bucket (8, refilling 30/hour); draining it costs the user their next one.
 const REMOTE_BUDGET = 3;
@@ -94,7 +99,9 @@ const pendingGroups = Effect.fn("LogoBackfill.pendingGroups")(function* pendingG
                 updatedAt: transactions.updatedAt,
             })
             .from(transactions)
-            .where(and(bare(), ne(transactions.note, ""), gte(transactions.date, new Date(now - WINDOW_MS))))
+            .where(
+                and(bare(), ne(transactions.note, ""), gte(transactions.date, new Date(now - LOGO_CANDIDATE_KEEP_MS)))
+            )
             .orderBy(desc(transactions.date))
     );
     const candidates = yield* candidateLogoIds(db);
@@ -110,7 +117,7 @@ const pendingGroups = Effect.fn("LogoBackfill.pendingGroups")(function* pendingG
             key.length === 0 ||
             stamp === undefined ||
             stamp !== row.updatedAt.getTime() ||
-            now - stamp > WINDOW_MS ||
+            now - stamp > LOGO_CANDIDATE_KEEP_MS ||
             dismissed.has(row.id)
         ) {
             continue;

@@ -95,7 +95,7 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
     });
     const t = useTranslation();
     const { requestDelete } = useDeferredDelete("row");
-    const { awake, height, rest, sheet } = useRestingSheet(t("transaction.edit.title"));
+    const { awake, height, rest, sheet } = useRestingSheet(t("common.edit"));
 
     // Only the tap that leaves deletes: a second one, or one during a save, would flush the first's undo.
     const deleteTransaction = () => {
@@ -107,7 +107,7 @@ function TransactionSheet({ initial }: { initial: Transaction }) {
     return (
         <>
             <Stack.Screen options={sheet} />
-            <ScreenHeader title={awake ? t("transaction.edit.title") : undefined} />
+            <ScreenHeader title={awake ? t("common.edit") : undefined} />
             <CloseToolbar placement="left" />
             <RestingSheetFrame height={height}>
                 <TransactionForm

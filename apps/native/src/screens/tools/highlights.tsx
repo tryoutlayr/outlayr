@@ -16,6 +16,8 @@ import { useMaterialColors } from "@/theme/use-material-colors";
 
 import { personalize, dismissSuggestion, usePins } from "./preferences";
 import { ToolIcon } from "./tool-icon";
+import { TOOL_STYLES } from "./tool-styles";
+import { toolsById } from "./tools";
 import type { Tool } from "./tools";
 import { useSuggestions } from "./use-suggestions";
 
@@ -24,10 +26,6 @@ const android = Platform.OS === "android";
 interface Props {
     columns: 1 | 2;
     tools: Tool[];
-}
-
-function toolsById(tools: Tool[], ids: readonly ToolId[]) {
-    return ids.map((id) => tools.find((tool) => tool.id === id)).filter((tool) => tool !== undefined);
 }
 
 function details(id: ToolId, signals: Signals | undefined, hidden: boolean, t: TranslateFn) {
@@ -202,22 +200,8 @@ function Cards({ tools, columns, ids, signals }: Props & { ids: readonly ToolId[
 }
 
 const styles = StyleSheet.create({
-    group: { marginTop: android ? 22 : 19 },
-    heading: {
-        fontSize: 20,
-        letterSpacing: android ? -0.35 : -0.6,
-        lineHeight: 26,
-        flexShrink: 1,
-    },
-    header: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginBottom: 8,
-    },
+    ...TOOL_STYLES,
     hairline: { height: StyleSheet.hairlineWidth, marginBottom: 8 },
-    edit: { flexDirection: "row", maxWidth: "100%", alignItems: "center", gap: 6, minHeight: 30 },
     grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 6 },
     cell: { paddingRight: 6 },
     suggestionRow: { flexDirection: "row", alignItems: "flex-start" },

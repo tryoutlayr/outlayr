@@ -143,22 +143,6 @@ const transfers = {
             fr: "D'un autre compte",
             pt: "De outra conta",
         }),
-        "transfers.field.rate": t({
-            en: "Rate",
-            de: "Kurs",
-            es: "Tasa",
-            "es-ES": "Tipo de cambio",
-            fr: "Taux",
-            pt: "Cotação",
-        }),
-        "transfers.field.rateType": t({
-            en: "Rate source",
-            de: "Kursquelle",
-            es: "Fuente de la tasa",
-            "es-ES": "Fuente del tipo de cambio",
-            fr: "Source du taux",
-            pt: "Fonte da cotação",
-        }),
         "transfers.field.sent": t({
             en: "You send",
             de: "Du sendest",

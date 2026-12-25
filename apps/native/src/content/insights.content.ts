@@ -129,15 +129,7 @@ const insights = {
             pt: "Você está a caminho de terminar perto de {pace}",
             "pt-PT": "Está a caminho de terminar perto de {pace}",
         }),
-        "insights.answers.paceOver": t({
-            en: "You're on course to end near {pace}, {gap} your {limit} limit",
-            de: "In diesem Tempo landest du bei etwa {pace}, {gap} deinem Limit von {limit}",
-            es: "Vas camino de terminar cerca de {pace}, {gap} tu límite de {limit}",
-            fr: "Vous êtes parti pour finir autour de {pace}, {gap} votre limite de {limit}",
-            pt: "Você está a caminho de terminar perto de {pace}, {gap} seu limite de {limit}",
-            "pt-PT": "Está a caminho de terminar perto de {pace}, {gap} seu limite de {limit}",
-        }),
-        "insights.answers.paceUnder": t({
+        "insights.answers.paceLimit": t({
             en: "You're on course to end near {pace}, {gap} your {limit} limit",
             de: "In diesem Tempo landest du bei etwa {pace}, {gap} deinem Limit von {limit}",
             es: "Vas camino de terminar cerca de {pace}, {gap} tu límite de {limit}",

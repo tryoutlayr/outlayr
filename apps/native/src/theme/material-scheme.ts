@@ -12,7 +12,8 @@ import {
 } from "./contrast-pairs";
 import { MATERIAL_ROLE_VARIABLES, MATERIAL_ROLES } from "./material-roles";
 import type { MaterialRoleColors } from "./material-roles";
-import { withAlpha } from "./shade";
+import { relativeLuminance, withAlpha } from "./shade";
+import type { Rgb } from "./shade";
 
 export type MaterialTheme = "light" | "dark";
 
@@ -20,7 +21,6 @@ export type MaterialTheme = "light" | "dark";
 export const AA_TEXT_CONTRAST = 4.5;
 
 const RGBA_HEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
-const CHANNEL_WEIGHTS = [0.2126, 0.7152, 0.0722] as const;
 const WHITE = "#ffffff";
 
 /** `getMaterialColors` returns opaque `#RRGGBBAA`, so the alpha byte carries nothing. */
@@ -37,19 +37,14 @@ function channels(hex: string): number[] {
     return [1, 3, 5].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16));
 }
 
-const linear = (channel: number) => {
-    const v = channel / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-};
-
-function relativeLuminance(hex: string): number {
+function rgbOfHex(hex: string): Rgb {
     const [red = 0, green = 0, blue = 0] = channels(hex);
-    return CHANNEL_WEIGHTS[0] * linear(red) + CHANNEL_WEIGHTS[1] * linear(green) + CHANNEL_WEIGHTS[2] * linear(blue);
+    return [red / 255, green / 255, blue / 255];
 }
 
 export function contrastRatio(a: string, b: string): number {
-    const first = relativeLuminance(a);
-    const second = relativeLuminance(b);
+    const first = relativeLuminance(rgbOfHex(a));
+    const second = relativeLuminance(rgbOfHex(b));
     return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
@@ -71,8 +66,9 @@ export function ensureContrast(color: string, grounds: readonly string[], floor 
     if (clears(color)) {
         return color;
     }
-    const groundLuminance = grounds.reduce((sum, ground) => sum + relativeLuminance(ground), 0) / grounds.length;
-    const step = relativeLuminance(color) > groundLuminance ? 1 : -1;
+    const groundLuminance =
+        grounds.reduce((sum, ground) => sum + relativeLuminance(rgbOfHex(ground)), 0) / grounds.length;
+    const step = relativeLuminance(rgbOfHex(color)) > groundLuminance ? 1 : -1;
     const hct = Hct.fromInt(argbFromHex(color));
     for (let tone = Math.round(hct.tone) + step; tone >= 0 && tone <= 100; tone += step) {
         const candidate = hexFromArgb(Hct.from(hct.hue, hct.chroma, tone).toInt());

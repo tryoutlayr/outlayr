@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ActionMenuItem } from "@/components/action-menu";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { Eyebrow, PARENT_TILE } from "@/components/category-list-chrome";
-import { Tile } from "@/components/empty-state-parts";
 import { RowMenu } from "@/components/row-menu";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
 import { Text } from "@/components/text";
@@ -27,7 +26,7 @@ import { formatSignedAmount } from "@/domain/account-display";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { ListDetail, useListSelection } from "@/navigation/list-detail";
-import { selectedOrFirst, useWideSplit } from "@/navigation/wide-split";
+import { useWideSplit } from "@/navigation/wide-split";
 import { BalancesViewToggle } from "@/screens/balances/view-toggle";
 import type { BalancesViewToggleProps } from "@/screens/balances/view-toggle";
 import { SavingsGoalsSection } from "@/screens/budgets/components/savings-goals-section";
@@ -42,8 +41,7 @@ import { listCheckedWording } from "./checked-wording";
 import { NetHeader } from "./components/net-header";
 import { DebtSections } from "./debt-sections";
 import { AccountDetail } from "./detail";
-import { goingOutRows } from "./going-out-rows";
-import { useAccountList } from "./use-account-list";
+import { shownAccountId, useAccountList } from "./use-account-list";
 
 /** Where the row's text starts, which is where its menu drops down from. */
 const TEXT_LEADING = 16 + PARENT_TILE + 16;
@@ -82,16 +80,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
         rows,
     } = useAccountList();
     const sortMenu = useSortMenu(rows.length);
-    // The order the list draws, minus the settled rows under the collapsed section: tapping a settled row can
-    // select it, but it is never the fallback that lands where nothing shows.
-    const selectableIds = [
-        ...assets.map((account) => account.id),
-        ...debts.owedToYou.map((row) => row.account.id),
-        ...goingOutRows(debts).map((row) => row.account.id),
-    ];
-    const settledIds = new Set(debts.settled.map((row) => row.account.id));
-    const settledPick = selectedId !== null && settledIds.has(selectedId) ? selectedId : null;
-    const selected = wide ? (settledPick ?? selectedOrFirst(selectedId, selectableIds)) : null;
+    const selected = shownAccountId({ assets, debts, selectedId, wide });
 
     const openEditor = (id: string) => {
         router.push({
@@ -110,7 +99,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                 <BalancesViewToggle {...toggle} />
             </View>
             {empty ? (
-                <AccountsEmpty mark={<AccountsMark />} />
+                <AccountsEmpty />
             ) : (
                 <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
                     <NetHeader currency={currency} db={db} debts={debts} />
@@ -155,19 +144,6 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
             list={list}
             selection={{ select: onSelect, selectedId: selected }}
         />
-    );
-}
-
-const MARK_TILE = 34;
-const MARK_GAP = 11;
-
-function AccountsMark() {
-    return (
-        <View className="flex-row items-center" style={{ gap: MARK_GAP }}>
-            <Tile opacity={1} size={MARK_TILE} />
-            <Tile opacity={0.6} size={MARK_TILE} />
-            <Tile opacity={0.28} size={MARK_TILE} />
-        </View>
     );
 }
 

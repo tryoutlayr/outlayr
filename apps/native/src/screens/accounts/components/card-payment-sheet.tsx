@@ -1,12 +1,11 @@
 import { BottomSheetModal, BottomSheetView } from "@expo/ui/community/bottom-sheet";
-import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
-import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Button } from "panelui-native/components/button";
 import { useState } from "react";
 import type { Ref } from "react";
 import { View } from "react-native";
 
 import { SheetGestureRoot } from "@/components/sheet-gesture-root";
+import { SheetTitleBar } from "@/components/sheet-title-bar";
 import { Text } from "@/components/text";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
@@ -92,28 +91,7 @@ function CardPaymentBody({ busy, changed, from, onClose, onConfirm, onDismiss, s
 
     return (
         <View>
-            <View className="flex-row items-center px-5 py-2">
-                <View className="absolute inset-0 items-center justify-center px-16" pointerEvents="none">
-                    <Text
-                        accessibilityRole="header"
-                        className="text-foreground text-headline font-medium"
-                        numberOfLines={1}
-                    >
-                        {amount}
-                    </Text>
-                </View>
-                <View className="ml-auto">
-                    <Button
-                        accessibilityLabel={t("common.close")}
-                        className="rounded-full"
-                        onPress={onClose}
-                        size="icon"
-                        variant="secondary"
-                    >
-                        <HugeiconsIcon icon={Cancel01Icon} size={22} />
-                    </Button>
-                </View>
-            </View>
+            <SheetTitleBar onClose={onClose} title={amount} />
             <View className="gap-4 px-5 pt-2">
                 <Text className="text-muted text-body leading-snug">
                     {t("accounts.payment.body", { amount, date, from, to })}

@@ -10,7 +10,6 @@ import Animated, { useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { HeroNumber } from "@/components/amount-text";
-import { CategoryIconTile } from "@/components/category-icon-tile";
 import { MonoLabel } from "@/components/mono-label";
 import { Sentence } from "@/components/sentence/sentence";
 import { revealEntering } from "@/components/sentence/sentence-motion";
@@ -29,6 +28,7 @@ import { useHaptics } from "@/lib/use-haptics";
 import { withAlpha } from "@/theme/shade";
 import { useColors } from "@/theme/use-colors";
 
+import { StatedScope, STATED } from "../../components/budget-stated";
 import { SheetCommitButton } from "../../components/sheet-commit-button";
 import { monthName, monthRange, monthShort } from "../plan-copy";
 import { Hatch, PlannedBar, planStep, SpentBar } from "./plan-bars";
@@ -83,7 +83,6 @@ export function TrimSheet({ db, nowMs, onCommit, ref, target }: TrimSheetProps) 
     );
 }
 
-const STATED = "font-sans-medium text-[19px] leading-[28px] tracking-tight text-grammar";
 const PLOT = 132;
 const GUTTER = 20;
 const COLUMN_GAP = 6;
@@ -227,15 +226,12 @@ function TrimBody({
                             </Pressable>
                         ),
                         scope: (
-                            <View className="flex-row items-center gap-1.5">
-                                <CategoryIconTile
-                                    color={target.meta.color ?? "#767676"}
-                                    emoji={target.meta.emoji}
-                                    icon={target.meta.icon}
-                                    size={22}
-                                />
-                                <Text className={cn(STATED, "text-foreground")}>{target.meta.name ?? ""}</Text>
-                            </View>
+                            <StatedScope
+                                color={target.meta.color ?? null}
+                                emoji={target.meta.emoji}
+                                icon={target.meta.icon}
+                                name={target.meta.name ?? ""}
+                            />
                         ),
                     }}
                     template={t("budgets.plan.trim.stated")}

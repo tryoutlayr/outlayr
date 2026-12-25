@@ -1,10 +1,11 @@
 import { CURRENCY_META, PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { isUsdValued, METAL_CURRENCY_CODES } from "@outlayr/money/currency";
-import { ENTRY_RATE_TYPES } from "@outlayr/money/rates";
 import type { EntryRateType } from "@outlayr/money/rates";
 
 import { currencySymbol, formatFixed } from "@/domain/money";
 import type { Language } from "@/i18n/languages";
+
+import { rateTypeOptions } from "./transfer-rate-options";
 
 export interface TransactionEntryRate {
     exchangeRate: number | null;
@@ -79,7 +80,7 @@ export function transactionRateOptions(currency: string): EntryRateType[] {
         return [];
     }
 
-    return ENTRY_RATE_TYPES.filter((rateType) => rateType !== "eur_reference" || currency === "VES");
+    return rateTypeOptions(currency);
 }
 
 export function entryRateOffered({

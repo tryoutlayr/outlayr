@@ -4,6 +4,8 @@ import type { PayRhythm } from "@/domain/payday";
 
 export type PaydayRhythmParam = PayRhythm | "varies";
 
+export const PAYDAY_RHYTHMS: readonly PaydayRhythmParam[] = ["monthly", "twice", "weekly", "fortnightly", "varies"];
+
 const dayOfMonth = Schema.Int.check(Schema.isBetween({ maximum: 31, minimum: 1 }));
 const weekday = Schema.Int.check(Schema.isBetween({ maximum: 6, minimum: 0 }));
 

@@ -26,14 +26,11 @@ import { useColors } from "@/theme/use-colors";
 
 import { InsightsWindow } from "./components/insights-window";
 import { cashFlow } from "./flow";
+import { percent } from "./measure-label";
 import { periodOf } from "./periods";
 
 const SANKEY_HEIGHT = 280;
 const KEPT_ICON = "PiggyBank";
-
-function percent(part: number, whole: number) {
-    return whole > 0 ? Math.round((part / whole) * 100) : 0;
-}
 
 export function CashFlow() {
     const db = useDatabase();

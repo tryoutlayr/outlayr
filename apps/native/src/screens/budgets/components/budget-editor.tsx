@@ -1,12 +1,11 @@
 import { BUDGET_TYPE, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
 import { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
 import Animated from "react-native-reanimated";
 
 import { MonoLabel } from "@/components/mono-label";
 import { revealEntering } from "@/components/sentence/sentence-motion";
 import { Text } from "@/components/text";
-import { cn } from "@/components/tw";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
@@ -18,6 +17,7 @@ import { useHaptics } from "@/lib/use-haptics";
 import { CompactDatePicker } from "./compact-date-picker";
 import { EditorRow } from "./editor-row";
 import { EditorSwitch } from "./editor-switch";
+import { PeriodPills } from "./period-pills";
 
 export interface BudgetEdit {
     amount?: number;
@@ -45,8 +45,6 @@ interface BudgetEditorProps {
     startDate: Date;
     type: number;
 }
-
-const PERIODS = [BUDGET_TYPE.day, BUDGET_TYPE.week, BUDGET_TYPE.month, BUDGET_TYPE.year] as const;
 
 export function BudgetEditor({
     amount,
@@ -121,27 +119,7 @@ export function BudgetEditor({
                 {pickingPeriod ? (
                     <Animated.View className="border-border gap-3 border-b pb-4" entering={revealEntering()}>
                         <View className="flex-row flex-wrap gap-2">
-                            {PERIODS.map((period) => (
-                                <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityState={{ selected: period === type }}
-                                    className={cn(
-                                        "h-[38px] items-center justify-center rounded-[19px] border px-3.5",
-                                        period === type ? "border-tint bg-tint/10" : "border-border"
-                                    )}
-                                    key={period}
-                                    onPress={() => changePeriod(period)}
-                                >
-                                    <Text
-                                        className={cn(
-                                            "text-subtitle",
-                                            period === type ? "text-tint" : "text-foreground"
-                                        )}
-                                    >
-                                        {t(budgetPeriodName(period))}
-                                    </Text>
-                                </Pressable>
-                            ))}
+                            <PeriodPills onChange={changePeriod} type={type} />
                         </View>
                         <Text className="text-footnote text-muted leading-snug">
                             {t("budgets.editor.reslice", { window: preview(type) })}

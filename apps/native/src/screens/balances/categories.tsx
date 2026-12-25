@@ -33,6 +33,7 @@ import { budgetTimeLeftLabel } from "@/domain/budget-math";
 import { monthLongTitle } from "@/domain/dates";
 import { daysBetween, startOfLocalDay } from "@/domain/local-day";
 import { formatAmount } from "@/domain/money";
+import { FALLBACK_IDENTITY_COLOR } from "@/domain/transaction-identity";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { budgetMenuItems } from "@/lib/budget-actions";
@@ -56,7 +57,6 @@ import type { BalancesViewToggleProps } from "./view-toggle";
 
 const ROW_REORDER = LinearTransition.duration(420).easing(Easing.out(Easing.cubic));
 const ROW_EXIT = FadeOut.duration(200);
-const FALLBACK_COLOR = "#767676";
 const UNCATEGORIZED_KEY = "uncategorized";
 const DEVIATION_WIDTH = 96;
 // Prefixed so a budget id and a category id can never collide in one pick.
@@ -290,17 +290,12 @@ export function BalancesCategories({
                         )}
                         {live && budgets.length ? (
                             <View className="pt-6">
-                                <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 pb-2">
-                                    <MonoLabel>{t("balances.withLimit")}</MonoLabel>
-                                    {sameCadence ? (
-                                        <MonoLabel>
-                                            {t("budgets.spentOfLimit", {
-                                                limit: money(budgets.reduce((sum, budget) => sum + budget.amount, 0)),
-                                                spent: money(budgets.reduce((sum, budget) => sum + budget.spent, 0)),
-                                            })}
-                                        </MonoLabel>
-                                    ) : null}
-                                </View>
+                                <BudgetSectionHeader
+                                    budgets={budgets}
+                                    money={money}
+                                    sameCadence={sameCadence}
+                                    title={t("balances.withLimit")}
+                                />
                                 {asRows ? (
                                     <View className="divide-border divide-y">
                                         {ranked.map((budget) => (
@@ -336,6 +331,7 @@ export function BalancesCategories({
                                                         return (
                                                             <NewBudgetCell
                                                                 key="new"
+                                                                label={t("budgets.grid.new")}
                                                                 onPress={onPickCategory}
                                                                 right={index === 1}
                                                                 width={cardWidth}
@@ -384,7 +380,7 @@ export function BalancesCategories({
                                 const meta = row.categoryId === null ? undefined : categoryMeta.get(row.categoryId);
                                 return (
                                     <SpendRow
-                                        color={meta?.color ?? FALLBACK_COLOR}
+                                        color={meta?.color ?? FALLBACK_IDENTITY_COLOR}
                                         currency={currency}
                                         emoji={meta?.emoji ?? null}
                                         icon={meta?.icon ?? null}
@@ -450,6 +446,33 @@ function CategoriesDetail({ db, monthOffset, pick }: { db: Database; monthOffset
             initialMonthOffset={monthOffset}
             key={`${pick}:${monthOffset}`}
         />
+    );
+}
+
+function BudgetSectionHeader({
+    budgets,
+    money,
+    sameCadence,
+    title,
+}: {
+    budgets: readonly CategoryBudgetView[];
+    money: (amount: number) => string;
+    sameCadence: boolean;
+    title: string;
+}) {
+    const t = useTranslation();
+    return (
+        <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 pb-2">
+            <MonoLabel>{title}</MonoLabel>
+            {sameCadence ? (
+                <MonoLabel>
+                    {t("budgets.spentOfLimit", {
+                        limit: money(budgets.reduce((sum, budget) => sum + budget.amount, 0)),
+                        spent: money(budgets.reduce((sum, budget) => sum + budget.spent, 0)),
+                    })}
+                </MonoLabel>
+            ) : null}
+        </View>
     );
 }
 
@@ -537,17 +560,12 @@ function WideBudgetSections({
 
             {budgets.length ? (
                 <View className="pt-6">
-                    <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 pb-2">
-                        <MonoLabel>{t("budgets.list.budgets")}</MonoLabel>
-                        {sameCadence ? (
-                            <MonoLabel>
-                                {t("budgets.spentOfLimit", {
-                                    limit: money(budgets.reduce((sum, budget) => sum + budget.amount, 0)),
-                                    spent: money(budgets.reduce((sum, budget) => sum + budget.spent, 0)),
-                                })}
-                            </MonoLabel>
-                        ) : null}
-                    </View>
+                    <BudgetSectionHeader
+                        budgets={budgets}
+                        money={money}
+                        sameCadence={sameCadence}
+                        title={t("budgets.list.budgets")}
+                    />
                     <View>
                         {ranked.map((budget) => (
                             <Animated.View exiting={ROW_EXIT} key={budget.id} layout={ROW_REORDER}>

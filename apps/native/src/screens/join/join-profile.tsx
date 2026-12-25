@@ -333,7 +333,7 @@ function JoinErrorScreen({
                 </Text>
                 <Text className="text-muted text-body pt-2 leading-[21px]">{copy.body}</Text>
                 <Button className="mt-6 rounded-full" fullWidth onPress={leave} variant="secondary">
-                    {t("sharing.error.close")}
+                    {t("common.close")}
                 </Button>
             </ScrollView>
         </View>

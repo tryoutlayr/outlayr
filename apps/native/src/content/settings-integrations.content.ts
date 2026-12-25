@@ -176,20 +176,6 @@ const settingsIntegrations = {
             fr: "La lecture est gratuite. Les modifications demandent Pro. Il ne déplace jamais d'argent.",
             pt: "Ler é grátis. Mudanças exigem Pro. Ele nunca move dinheiro.",
         }),
-        "settings.assistants.copy": t({
-            en: "Copy",
-            de: "Kopieren",
-            es: "Copiar",
-            fr: "Copier",
-            pt: "Copiar",
-        }),
-        "settings.assistants.copied": t({
-            en: "Copied",
-            de: "Kopiert",
-            es: "Copiado",
-            fr: "Copié",
-            pt: "Copiado",
-        }),
         "settings.assistants.connectedSection": t({
             en: "Connected",
             de: "Verbunden",

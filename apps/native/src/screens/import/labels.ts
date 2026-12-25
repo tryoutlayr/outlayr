@@ -10,6 +10,10 @@ import type { ImportRowProps } from "./components/import-row";
 
 type Target = NonNullable<ImportRowProps["target"]>;
 
+export function dayDate(day: string): Date {
+    return new Date(`${day}T12:00:00`);
+}
+
 export function grouped(n: number): string {
     return formatFixed(n, 0);
 }

@@ -86,6 +86,26 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
         total: recap.daysInMonth,
     });
     const openShare = () => router.push({ params: { month: recapMonthKey(month, zone) }, pathname: "/recap/share" });
+    const statCells = (
+        <>
+            <View className="flex-1 gap-0.5">
+                <MonoLabel>
+                    {t("insights.recap.versus", {
+                        month: monthLongTitle(previousMonth(month, zone), language, zone),
+                    })}
+                </MonoLabel>
+                <Text className={cn("font-sans-semibold text-title tabular-nums", changeTone(change))}>
+                    {changeLabel}
+                </Text>
+            </View>
+            <View className="flex-1 gap-0.5">
+                <MonoLabel>{t("insights.recap.daysLogged")}</MonoLabel>
+                <Text className="font-sans-semibold text-title text-foreground tabular-nums">
+                    {t("insights.recap.daysOf", { logged: recap.daysLogged, total: recap.daysInMonth })}
+                </Text>
+            </View>
+        </>
+    );
 
     if (wide) {
         // Android's modal keeps an opaque app bar, where a toolbar button would not draw; its row stays in content.
@@ -141,29 +161,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                                     </Text>
                                 )}
                             </View>
-                            <View className="border-border flex-1 flex-row border-t pt-3">
-                                <View className="flex-1 gap-0.5">
-                                    <MonoLabel>
-                                        {t("insights.recap.versus", {
-                                            month: monthLongTitle(previousMonth(month, zone), language, zone),
-                                        })}
-                                    </MonoLabel>
-                                    <Text
-                                        className={cn("font-sans-semibold text-title tabular-nums", changeTone(change))}
-                                    >
-                                        {changeLabel}
-                                    </Text>
-                                </View>
-                                <View className="flex-1 gap-0.5">
-                                    <MonoLabel>{t("insights.recap.daysLogged")}</MonoLabel>
-                                    <Text className="font-sans-semibold text-title text-foreground tabular-nums">
-                                        {t("insights.recap.daysOf", {
-                                            logged: recap.daysLogged,
-                                            total: recap.daysInMonth,
-                                        })}
-                                    </Text>
-                                </View>
-                            </View>
+                            <View className="border-border flex-1 flex-row border-t pt-3">{statCells}</View>
                         </View>
 
                         <View className="flex-row items-start gap-7 pt-6">
@@ -216,24 +214,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                         </Text>
                     )}
 
-                    <View className="border-border mt-5 flex-row border-t pt-3">
-                        <View className="flex-1 gap-0.5">
-                            <MonoLabel>
-                                {t("insights.recap.versus", {
-                                    month: monthLongTitle(previousMonth(month, zone), language, zone),
-                                })}
-                            </MonoLabel>
-                            <Text className={cn("font-sans-semibold text-title tabular-nums", changeTone(change))}>
-                                {changeLabel}
-                            </Text>
-                        </View>
-                        <View className="flex-1 gap-0.5">
-                            <MonoLabel>{t("insights.recap.daysLogged")}</MonoLabel>
-                            <Text className="font-sans-semibold text-title text-foreground tabular-nums">
-                                {t("insights.recap.daysOf", { logged: recap.daysLogged, total: recap.daysInMonth })}
-                            </Text>
-                        </View>
-                    </View>
+                    <View className="border-border mt-5 flex-row border-t pt-3">{statCells}</View>
 
                     <SavingsBlock month={month} nowMs={nowMs} />
 

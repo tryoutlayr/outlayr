@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 const NATIVE_FILENAME = "native";
 
-const JsonRecord = Schema.Record(
+export const JsonRecord = Schema.Record(
     Schema.String,
     Schema.declare((_value: unknown): _value is Schema.MutableJson => true)
 );

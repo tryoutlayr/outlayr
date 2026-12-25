@@ -77,7 +77,7 @@ function ShortcutPrompt({ onAdd, onClose }: Omit<ShortcutProps, "kind">) {
                 </View>
                 <Text className="text-body text-foreground font-sans-medium flex-1">{add}</Text>
             </Pressable>
-            <DismissButton label={t("research.dismiss")} onPress={onClose} />
+            <DismissButton label={t("common.close")} onPress={onClose} />
         </View>
     );
 }
@@ -90,7 +90,7 @@ function SurveyPrompt({ kind, onAnswer, onClose, onOpen, open }: SurveyProps) {
     const headline = t(HEADLINES[kind]);
     const question = t(QUESTIONS[kind]);
     const cta = t("research.cta");
-    const dismiss = t("research.dismiss");
+    const dismiss = t("common.close");
     const skip = t("research.skip");
     const options = RESEARCH_CHOICES[kind];
 

@@ -45,7 +45,7 @@ const SERIF = "InstrumentSerif_400Regular";
 
 const CHART_HEIGHT = 168;
 
-function formatDayMonth(date: Date, language: Language, zone = DEVICE_ZONE): string {
+export function formatDayMonth(date: Date, language: Language, zone = DEVICE_ZONE): string {
     return `${zonedCalendar(zone).parts(date.getTime()).date} ${monthAbbrev(date, language, zone)}`;
 }
 

@@ -22,7 +22,7 @@ import type { NetWorthSeriesPoint } from "@/domain/net-worth-series";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-import { MEASURE_KEY } from "../measure-label";
+import { MEASURE_KEY, percent } from "../measure-label";
 
 const TILES_SHOWN = 3;
 const SPARK_RATIO = 5;
@@ -35,10 +35,6 @@ function useMoney(code: string, showCents: boolean) {
     const signed = (magnitude: number, positive: boolean) =>
         hidden ? maskedAmount(code) : `${positive ? "+" : "-"}${plain(magnitude)}`;
     return { plain, signed };
-}
-
-function percent(part: number, whole: number) {
-    return whole > 0 ? Math.round((part / whole) * 100) : 0;
 }
 
 interface MeasureWidgetProps {

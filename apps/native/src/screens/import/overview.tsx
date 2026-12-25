@@ -26,7 +26,7 @@ import { useAtomAction } from "@/state/use-atom-action";
 
 import { ImportRow } from "./components/import-row";
 import { ImportHero, YearBars } from "./components/parts";
-import { categoryTally, grouped, money } from "./labels";
+import { accountTitle, categoryTally, dayDate, grouped, money } from "./labels";
 import { useImportPaths } from "./paths";
 
 const ATTENTION = "#B56858";
@@ -42,10 +42,6 @@ const CAP_LABEL = {
     currencies: "appImport.overview.currencies",
     installmentApps: "pro.row.installmentApps",
 } as const satisfies Record<ImportCap, TranslationKey>;
-
-function dayDate(day: string): Date {
-    return new Date(`${day}T12:00:00`);
-}
 
 export function AppImportOverview() {
     const { draft } = useAppImportSession();
@@ -144,7 +140,7 @@ function Overview({ draft }: { draft: AppImportDraft }) {
     const [firstGap] = gaps;
     const gapTitle =
         gaps.length === 1 && firstGap
-            ? t("appImport.overview.gapOne", { account: accountName(draft, firstGap.accountUid) })
+            ? t("appImport.overview.gapOne", { account: accountTitle(draft, firstGap.accountUid) })
             : t("appImport.overview.gapMany", { shown: grouped(gaps.length) });
 
     return (
@@ -379,10 +375,6 @@ function LeftBehind({ label, value }: { label: string; value: string }) {
             <Text className="text-muted text-subtitle tabular-nums">{value}</Text>
         </View>
     );
-}
-
-function accountName(draft: AppImportDraft, uid: string): string {
-    return draft.analysis.accounts.find((account) => account.uid === uid)?.title ?? "";
 }
 
 const NAMES_SHOWN = 2;

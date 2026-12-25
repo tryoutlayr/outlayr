@@ -23,6 +23,7 @@ import { useValuation } from "@/data/use-valuation";
 import { budgetWindowLabel } from "@/domain/budget-math";
 import { monthAbbrev, monthLongTitle } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
+import { FALLBACK_IDENTITY_COLOR } from "@/domain/transaction-identity";
 import { useLeaveWhenGone } from "@/hooks/use-leave-when-gone";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { ScreenChrome, useInDetailPane } from "@/navigation/list-detail";
@@ -38,7 +39,6 @@ const BARS = 6;
 const BAR_HEIGHT = 96;
 const BAR_FLOOR = 2;
 const BAR_WASH = 0.18;
-const FALLBACK_COLOR = "#767676";
 
 /** What a category took in a month and the months before it, and the way to limit it while no limit covers it. */
 export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId: string; initialMonthOffset: number }) {
@@ -183,7 +183,7 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
                             onPress={() =>
                                 limits.openLimit({
                                     categoryId,
-                                    color: meta?.color ?? FALLBACK_COLOR,
+                                    color: meta?.color ?? FALLBACK_IDENTITY_COLOR,
                                     emoji: meta?.emoji ?? null,
                                     icon: meta?.icon ?? null,
                                     limit: null,

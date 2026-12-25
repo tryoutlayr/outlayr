@@ -161,7 +161,7 @@ function OwnerView({
                                 timers.after(COPIED_MS, () => setCopied(false));
                             }}
                         >
-                            {copied ? t("sharing.copied") : t("sharing.copy")}
+                            {copied ? t("common.copied") : t("common.copy")}
                         </Text>
                     </View>
                     {inviteFailed ? (

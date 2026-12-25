@@ -49,24 +49,18 @@ export function useWindowTransactions(db: Database, query: WindowTransactionsQue
     const data = useLiveQuery(
         [transactions, transactionSplits, transfers],
         () => {
-            if (!enabled) {
-                return db
+            const base = () =>
+                db
                     .select({
                         ...getTableColumns(transactions),
                         lent: lentInTransfers(transactions.id),
                         unsent: unsentInOutbox("transactions", transactions.id),
                     })
-                    .from(transactions)
-                    .where(eq(transactions.id, ""))
-                    .limit(0);
+                    .from(transactions);
+            if (!enabled) {
+                return base().where(eq(transactions.id, "")).limit(0);
             }
-            return db
-                .select({
-                    ...getTableColumns(transactions),
-                    lent: lentInTransfers(transactions.id),
-                    unsent: unsentInOutbox("transactions", transactions.id),
-                })
-                .from(transactions)
+            return base()
                 .where(
                     and(
                         isNull(transactions.deletedAt),

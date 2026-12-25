@@ -16,8 +16,10 @@ import { useFreePayments } from "@/data/installment-allocations";
 import type { FreePayment } from "@/data/installment-allocations";
 import { usePaymentRate } from "@/data/installment-reads";
 import type { PlanWithStanding } from "@/data/installments-core";
+import { useLedgerZone } from "@/data/ledger-zone";
 import { findNotificationDebt } from "@/data/notification-debts";
 import { useNow } from "@/data/use-now";
+import { formatSentenceDate } from "@/domain/dates";
 import { paymentSource, paymentSources } from "@/domain/installment-payment";
 import type { NotificationDebt } from "@/domain/meta-values";
 import { formatAmount, minorUnitsFor } from "@/domain/money";
@@ -83,6 +85,7 @@ export function usePayForm({ account, alreadyPaid, amount: owed, entry, forNext,
     const t = useTranslation();
     const haptics = useHaptics();
     const { language } = useLanguage();
+    const zone = useLedgerZone(db);
     const { showCents } = useDisplaySettings().state;
     const { plan, purchase, standing } = entry;
     const minorUnits = minorUnitsFor(plan.currency);
@@ -216,6 +219,19 @@ export function usePayForm({ account, alreadyPaid, amount: owed, entry, forNext,
         recordPayment({ db, fromPush: pushed?.id, payment: { amount, date, planId: plan.id, source } });
     };
 
+    const paidLabel = (payment: { date: Date }) =>
+        t("installments.apply.payment", { date: formatSentenceDate(payment.date, language, zone) });
+    let fromLabel = `${t("installments.from.none")} · ${t("installments.notFromAccount")}`;
+    if (applyFrom !== null) {
+        fromLabel = paidLabel(applyFrom);
+    } else if (from) {
+        fromLabel = from.name;
+    }
+    const ctaLabel =
+        applyFrom === null
+            ? t("installments.pay", { amount: money(amount) })
+            : t("installments.apply.cta", { amount: money(amount) });
+
     return {
         accountName: account?.name ?? "",
         amount,
@@ -224,6 +240,7 @@ export function usePayForm({ account, alreadyPaid, amount: owed, entry, forNext,
         canPay,
         confirm,
         converted,
+        ctaLabel,
         date,
         discard: pushed
             ? () => {
@@ -238,10 +255,12 @@ export function usePayForm({ account, alreadyPaid, amount: owed, entry, forNext,
         failure,
         forLabel,
         from,
+        fromLabel,
         minorUnits,
         money,
         padRef,
         padText,
+        paidLabel,
         pickFrom,
         pickPaid,
         pickingDate,
@@ -251,7 +270,87 @@ export function usePayForm({ account, alreadyPaid, amount: owed, entry, forNext,
         setPadText,
         setPickingDate,
         setPickingFrom,
+        zone,
     };
+}
+
+export function SourceChooser({
+    accountName,
+    amount,
+    applyFrom,
+    date,
+    from,
+    onPickFrom,
+    sources,
+    toCurrency,
+}: {
+    accountName: string;
+    amount: number;
+    applyFrom: FreePayment | null;
+    date: Date;
+    from: Account | null;
+    onPickFrom: (id: string | null) => void;
+    sources: readonly Account[];
+    toCurrency: string;
+}) {
+    const t = useTranslation();
+    return (
+        <>
+            <ChoiceRow
+                detail={t("installments.from.outside", { account: accountName })}
+                label={t("installments.from.none")}
+                leading={<SourceTile account={null} />}
+                onPress={() => onPickFrom(null)}
+                selected={applyFrom === null && from === null}
+            />
+            {sources.map((option) => (
+                <SourceChoice
+                    account={option}
+                    amount={amount}
+                    date={date}
+                    key={option.id}
+                    onPress={() => onPickFrom(option.id)}
+                    selected={applyFrom === null && option.id === from?.id}
+                    toCurrency={toCurrency}
+                />
+            ))}
+        </>
+    );
+}
+
+export function PaidRows({
+    accounts,
+    alreadyPaid,
+    applyFrom,
+    money,
+    onPickPaid,
+    paidLabel,
+}: {
+    accounts: readonly Account[];
+    alreadyPaid: readonly FreePayment[];
+    applyFrom: FreePayment | null;
+    money: (value: number) => string;
+    onPickPaid: (payment: FreePayment) => void;
+    paidLabel: (payment: { date: Date }) => string;
+}) {
+    const t = useTranslation();
+    return (
+        <>
+            {alreadyPaid.map((payment) => (
+                <ChoiceRow
+                    detail={t("installments.from.free", {
+                        amount: money(payment.toAmount),
+                        free: money(payment.free),
+                    })}
+                    key={payment.transferId}
+                    label={paidLabel(payment)}
+                    leading={<SourceTile account={accounts.find((row) => row.id === payment.fromAccountId) ?? null} />}
+                    onPress={() => onPickPaid(payment)}
+                    selected={applyFrom?.transferId === payment.transferId}
+                />
+            ))}
+        </>
+    );
 }
 
 /** "Bs 4,370.60 at BCV 218.53" for a payment from another currency, null in the same one. */

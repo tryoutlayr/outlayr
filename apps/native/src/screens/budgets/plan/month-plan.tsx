@@ -31,6 +31,7 @@ import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { useReadableGutter } from "@/navigation/screen-frame";
 import { useBarInset } from "@/navigation/tab-bar";
+import { NewBudgetCell } from "@/screens/budgets/components/budget-card";
 import { SILENT } from "@/state/atom-command";
 import { setPlanMonthsCommand } from "@/state/planning-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -38,7 +39,7 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { BudgetBurndownChart } from "../components/budget-burndown-chart";
 import { BudgetPeriodStepper } from "../components/budget-period-stepper";
 import { useCommitLatch } from "../components/use-commit-latch";
-import { PlanAddCell, PlanCell } from "./components/plan-cell";
+import { PlanCell } from "./components/plan-cell";
 import type { PlanCellProps } from "./components/plan-cell";
 import { PlanEditorSheet } from "./components/plan-editor-sheet";
 import type { PlanEditorTarget } from "./components/plan-editor-sheet";
@@ -298,7 +299,7 @@ function MonthPlanView({
             );
         }
         return (
-            <PlanAddCell
+            <NewBudgetCell
                 key="add"
                 label={incomeSide ? t("budgets.plan.addIncome") : t("budgets.plan.addSpending")}
                 onPress={() => {

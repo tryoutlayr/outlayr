@@ -6,10 +6,10 @@ import { onOffLabel } from "@/data/settings-core";
 import { useWalletState } from "@/data/use-wallet-state";
 import type { Database } from "@/db/client";
 import { formatSentenceDate } from "@/domain/dates";
-import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
-import { useBankEntry } from "@/hooks/use-bank-overview";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { TRIGGERS_IN_SHORTCUTS } from "@/lib/wallet-shortcut";
+
+import { useBanksRow } from "./hub-banks-row";
 
 export interface HubAutologRow {
     readonly key: string;
@@ -22,10 +22,6 @@ export function useHubAutologRows(db: Database): readonly HubAutologRow[] {
     const t = useTranslation();
     const { language } = useLanguage();
     const { applePayOn, lastEntry, lastNotification, lastRunAt } = useWalletState(db);
-    const banks = useBankEntry();
-    // With a bank linked, the row manages banks instead of offering the first one.
-    const offersBank = banks.shown && banks.accounts === 0;
-    const trackBankClick = useBankConnectEntry("settings_integrations", offersBank);
     const lastUsed = (at: number | undefined) =>
         at === undefined
             ? undefined
@@ -58,23 +54,9 @@ export function useHubAutologRows(db: Database): readonly HubAutologRow[] {
             },
         });
     }
-    if (banks.shown) {
-        rows.push({
-            key: "banks",
-            on: banks.accounts > 0,
-            props: {
-                icon: "Landmark",
-                onPress: () => {
-                    if (offersBank) {
-                        trackBankClick(false);
-                    }
-                    router.push("/settings/integrations/banks");
-                },
-                title: t("nav.settings.banks"),
-                value: banks.accounts > 0 ? String(banks.accounts) : undefined,
-                valueTone: banks.accounts > 0 ? "positive" : undefined,
-            },
-        });
+    const banksRow = useBanksRow();
+    if (banksRow !== null) {
+        rows.push(banksRow);
     }
     return rows;
 }

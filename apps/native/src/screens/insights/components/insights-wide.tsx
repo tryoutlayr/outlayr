@@ -22,7 +22,7 @@ export interface StayUnderLine {
     value?: string;
 }
 
-interface InsightsWideProps {
+export interface InsightsWideProps {
     cards: ReactNode;
     chart: ReactNode;
     everythingRef: (node: ViewInstance | null) => void;

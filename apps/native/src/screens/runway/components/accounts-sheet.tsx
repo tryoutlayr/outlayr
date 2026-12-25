@@ -170,7 +170,7 @@ export function AccountsSheet({ accounts, currency, db, ref }: AccountsSheetProp
                     showsVerticalScrollIndicator={false}
                     style={{ flex: 1 }}
                 >
-                    {group(t("runway.sheet.spending"), spending)}
+                    {group(t("runway.spendingAccounts"), spending)}
                     {group(t("runway.sheet.savings"), savings)}
                     <Text className="text-footnote text-muted leading-snug">{t("runway.sheet.footer")}</Text>
                 </BottomSheetScrollView>

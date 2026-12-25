@@ -3,7 +3,6 @@ import { decimalsFor } from "@outlayr/money/currency";
 import { loanStanding } from "@outlayr/money/loan";
 import type { LoanPayment, LoanStanding, LoanTerms } from "@outlayr/money/loan";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import { roundMoney } from "@outlayr/money/round";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone, ZonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, eq, isNull } from "drizzle-orm";
@@ -15,7 +14,7 @@ import { useAccountBalanceDetails, useAccounts } from "./accounts";
 import type { Account } from "./accounts-core";
 import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
-import { liveLoanPayments, loanTermsOf } from "./loans-core";
+import { liveLoanPayments, loanOwed, loanTermsOf, trackedLoanPayments } from "./loans-core";
 import type { Transaction } from "./transactions-core";
 import { usePendingDeletes } from "./use-deferred-delete";
 
@@ -29,10 +28,6 @@ export interface LoanView {
     terms: LoanTerms;
     today: Date;
     zone: LedgerZone;
-}
-
-export function loanOwed(balanceTotal: number, currency: string): number {
-    return roundMoney(Math.max(0, -balanceTotal), decimalsFor(currency));
 }
 
 /** A missing, deleted, archived or other-currency account is no paying account. */
@@ -74,10 +69,11 @@ export function useLoanStanding(db: Database, account: Account, owed: number, no
     }
     const decimals = decimalsFor(account.currency);
     const terms = loanTermsOf(account, calendar);
-    const trackedDay = calendar.dayKey(account.initialBalanceDate.getTime());
-    const payments = rows
-        .filter((row) => row.id !== pending.row && calendar.dayKey(row.date.getTime()) >= trackedDay)
-        .map((row) => ({ amount: row.amount, date: row.date, id: row.id }));
+    const payments = trackedLoanPayments(
+        rows.filter((row) => row.id !== pending.row),
+        account.initialBalanceDate,
+        calendar
+    ).map((row) => ({ amount: row.amount, date: row.date, id: row.id }));
     const standing = loanStanding({
         calendar,
         decimals,

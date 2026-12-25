@@ -28,6 +28,8 @@ import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
+import { SectionHeading } from "./section-heading";
+
 function questionFor(pattern: PayPattern, language: Language, t: TranslateFn): string {
     switch (pattern.kind) {
         case "monthly": {
@@ -257,13 +259,7 @@ export function PaydaySuggestion({ accounts, currency, onEdit, suggestion }: Pay
 
     return (
         <View>
-            <Text
-                accessibilityRole="header"
-                className={cn("text-title android:font-sans-medium ios:font-sans-bold", textColor)}
-                style={styles.heading}
-            >
-                {t("payday.detected.title")}
-            </Text>
+            <SectionHeading textColor={textColor}>{t("payday.detected.title")}</SectionHeading>
             <Text className={cn("text-callout leading-snug", mutedColor)}>{deposits}</Text>
             {largeText ? plain : graphic}
             <Text className={cn("text-body pt-4 leading-snug", textColor)}>{question}</Text>
@@ -311,6 +307,5 @@ const styles = StyleSheet.create({
     dot: { borderRadius: 4, height: 7, marginLeft: -3.5, position: "absolute", top: 2.5, width: 7 },
     dotFirst: { left: "25%" },
     dotSecond: { left: "75%" },
-    heading: { marginBottom: 6 },
     track: { height: 12, justifyContent: "center", marginBottom: 4, marginTop: 6 },
 });

@@ -44,6 +44,10 @@ export interface Tool {
     keywords?: string;
 }
 
+export function toolsById(tools: Tool[], ids: readonly ToolId[]) {
+    return ids.map((id) => tools.find((tool) => tool.id === id)).filter((tool) => tool !== undefined);
+}
+
 export function useExploreSections(query: string) {
     const t = useTranslation();
     const router = useRouter();
