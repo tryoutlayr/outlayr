@@ -11,7 +11,7 @@ import TiktokIcon from "@hugeicons/core-free-icons/TiktokIcon";
 import UserMultipleIcon from "@hugeicons/core-free-icons/UserMultipleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { captureConsented } from "@outlayr/shared/analytics";
-import type { Properties } from "posthog-js";
+import { HEARD_FROM_DETAIL_MAX, heardFromOrder, heardFromProperties } from "@outlayr/shared/heard-from";
 import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -39,35 +39,8 @@ export interface HeardFrom {
     source: Source;
 }
 
-const LISTED = [
-    "search",
-    "ai_assistant",
-    "app_store",
-    "x",
-    "instagram",
-    "meta_ad",
-    "tiktok",
-    "linkedin",
-    "reddit_hn",
-    "friend",
-] as const;
-
-const DETAIL_LIMIT = 80;
-
-function shuffled<T>(items: readonly T[]): T[] {
-    return items
-        .map((item) => ({ item, key: Math.random() }))
-        .toSorted((a, b) => a.key - b.key)
-        .map(({ item }) => item);
-}
-
 export function sendHeardFrom({ detail, source }: HeardFrom) {
-    const where = detail.trim();
-    const properties: Properties = { $set: { heard_from: source }, source };
-    if (source === "other" && where !== "") {
-        properties.detail = where;
-    }
-    captureConsented("heard_from_answered", properties);
+    captureConsented("heard_from_answered", heardFromProperties(source, detail));
 }
 
 const sourceIcon = (source: Source) => <HugeiconsIcon className="size-4" icon={ICONS[source]} />;
@@ -76,7 +49,7 @@ const ROW = "border-app-rule flex min-h-11 items-center justify-between gap-3 bo
 
 export function HeardFromRows({ onChange, value }: { onChange: (next: HeardFrom) => void; value: HeardFrom | null }) {
     const { heardFrom } = useIntlayer("dashboard-onboarding").done;
-    const [order] = useState(() => [...shuffled(LISTED), "other" as const]);
+    const [order] = useState(() => heardFromOrder());
     const labelId = useId();
     const options = order.map((source) => ({
         icon: sourceIcon(source),
@@ -114,7 +87,7 @@ export function HeardFromRows({ onChange, value }: { onChange: (next: HeardFrom)
                             aria-label={heardFrom.where.value}
                             autoFocus
                             label={heardFrom.where}
-                            maxLength={DETAIL_LIMIT}
+                            maxLength={HEARD_FROM_DETAIL_MAX}
                             onChange={(event) => onChange({ ...value, detail: event.target.value })}
                             value={value.detail}
                         />

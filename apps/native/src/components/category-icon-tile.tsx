@@ -3,28 +3,10 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Image, Text, View } from "react-native";
 
-import { glyphShade, TILE_WASH_OPACITY, withAlpha } from "@/theme/shade";
+import { GLYPH_RAMP, glyphShade, TILE_WASH_OPACITY, tileRadius, withAlpha } from "@/theme/shade";
 
 import { CategoryIcon } from "./category-icon";
 import type { CategoryIconType } from "./category-icon";
-
-// Only 28 and 34 fall out of the proportional 0.52 below; the rest are pinned or their glyph comes out too big.
-const GLYPH_RAMP = new Map<number, number>([
-    [28, 15],
-    [34, 18],
-    [36, 20],
-    [90, 42],
-]);
-
-function tileRadius(size: number): number {
-    if (size >= 72) {
-        return 20;
-    }
-    if (size >= 32) {
-        return 10;
-    }
-    return 8;
-}
 
 interface CategoryIconTileProps {
     color: string;

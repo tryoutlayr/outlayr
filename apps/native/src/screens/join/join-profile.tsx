@@ -3,8 +3,8 @@ import DoorOpenIcon from "@hugeicons-pro/core-stroke-rounded/DoorOpenIcon";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import UserMultipleIcon from "@hugeicons-pro/core-stroke-rounded/UserMultipleIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import type { ClaimStatus } from "@outlayr/backend/confect/profileSharing.spec";
 import { normalizeReferralCode } from "@outlayr/money/contract";
+import { claimStatusKind } from "@outlayr/shared/profile-claim";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
@@ -93,30 +93,6 @@ function JoinFlow({ code }: { code: string }) {
     }
 }
 
-function refusalKind(status: Exclude<ClaimStatus, "joined">): JoinErrorKind {
-    switch (status) {
-        case "claimed":
-        case "invalid": {
-            return "invalid";
-        }
-        case "expired": {
-            return "expired";
-        }
-        case "full": {
-            return "full";
-        }
-        case "own": {
-            return "own";
-        }
-        case "ownerLapsed": {
-            return "lapsed";
-        }
-        default: {
-            return "generic";
-        }
-    }
-}
-
 function useLeaveSheet() {
     const router = useRouter();
     return () => (router.canGoBack() ? router.back() : router.replace("/"));
@@ -129,7 +105,7 @@ function useJoin(code: string, onRefusal: (kind: JoinErrorKind) => void) {
             onFailure: () => onRefusal("generic"),
             onSuccess: (status) => {
                 if (status !== "joined") {
-                    onRefusal(refusalKind(status));
+                    onRefusal(claimStatusKind(status));
                 }
             },
         },

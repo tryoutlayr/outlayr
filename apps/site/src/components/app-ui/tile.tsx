@@ -1,25 +1,8 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 
-import { glyphShade, TILE_WASH_OPACITY, withAlpha } from "../../../../native/src/theme/shade";
+import { GLYPH_RAMP, glyphShade, TILE_WASH_OPACITY, tileRadius, withAlpha } from "../../../../native/src/theme/shade";
 import { useReplica } from "./canvas";
 import { solidCategoryIcon } from "./icons";
-
-const GLYPH_RAMP = new Map<number, number>([
-    [28, 15],
-    [34, 18],
-    [36, 20],
-    [90, 42],
-]);
-
-function tileRadius(size: number): number {
-    if (size >= 72) {
-        return 20;
-    }
-    if (size >= 32) {
-        return 10;
-    }
-    return 8;
-}
 
 export interface CategoryIconTileProps {
     color: string;

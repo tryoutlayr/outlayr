@@ -2,6 +2,8 @@ export const AI_CONSENT_VERSION = 2;
 
 export const PRO_ENTITLEMENT_ID = "pro";
 
+export const PROFILE_SEAT_LIMIT = 5;
+
 export const CANONICAL_CATEGORY_NAMES = {
     expense: [
         "Groceries",

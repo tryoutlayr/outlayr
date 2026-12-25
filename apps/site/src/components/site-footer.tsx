@@ -4,6 +4,7 @@ import NewTwitterIcon from "@hugeicons/core-free-icons/NewTwitterIcon";
 import TiktokIcon from "@hugeicons/core-free-icons/TiktokIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { localizedPath } from "@outlayr/shared/i18n";
+import { LogoMark } from "@outlayr/shared/logo-mark";
 import { APP_URL, SUPPORT_EMAIL } from "@outlayr/shared/urls";
 import type { ReactNode } from "react";
 
@@ -11,7 +12,6 @@ import { ConsentSwitch } from "@/components/consent-banner";
 import { LanguageSwitch } from "@/components/language-switch";
 import { LocalizedLink } from "@/components/localized-link";
 import type { LocalizedTo } from "@/components/localized-link";
-import { LogoMark } from "@/components/logo-mark";
 import { NoboriMark } from "@/components/nobori-mark";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { useCopy, useLocale } from "@/lib/copy";

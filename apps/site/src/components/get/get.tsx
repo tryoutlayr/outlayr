@@ -1,4 +1,5 @@
 import type { SiteLocale } from "@outlayr/shared/i18n";
+import { LogoMark } from "@outlayr/shared/logo-mark";
 import type { ReactNode } from "react";
 
 import { formatMoney } from "@/components/app-ui/budgets-data";
@@ -9,7 +10,6 @@ import type { DaySection, DemoRow, Ledger } from "@/components/app-ui/ledger";
 import { DayList } from "@/components/app-ui/list";
 import { logLabel } from "@/components/app-ui/log";
 import { LocalizedLink } from "@/components/localized-link";
-import { LogoMark } from "@/components/logo-mark";
 import { StoreBadges } from "@/components/store-badges";
 import { useCopy, useLocale } from "@/lib/copy";
 import { CONTAINER } from "@/lib/layout";

@@ -1,8 +1,8 @@
+import { LogoMark } from "@outlayr/shared/logo-mark";
 import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icon";
-import { LogoMark } from "@/components/logo-mark";
 import { useCopy } from "@/lib/copy";
 import { proPrices } from "@/lib/pro-prices";
 import type { ScreenImage } from "@/lib/screens";

@@ -1,6 +1,7 @@
 import { startOfDay } from "./calendar";
 import { descriptorKey, isMatchableKey } from "./merchant-key";
 import { nextDate, RECURRING_TYPE } from "./recurrence";
+import { median } from "./stats";
 
 export interface DetectableEntry {
     id: string;
@@ -149,15 +150,6 @@ function anchorOf(entries: readonly DetectableEntry[]): number {
     return anchor;
 }
 
-function median(values: readonly number[]): number {
-    const sorted = [...values].sort((a, b) => a - b);
-    const middle = Math.floor(sorted.length / 2);
-    if (sorted.length % 2 === 1) {
-        return sorted[middle] ?? 0;
-    }
-    return ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
-}
-
 function cadenceFor(gap: number): Cadence | null {
     for (const cadence of CADENCES) {
         if (gap >= cadence.minGap && gap <= cadence.maxGap) {
@@ -203,7 +195,7 @@ function runOf(charges: readonly DetectableEntry[]): CadenceRun | null {
 }
 
 function amountsFit({ cadence, run }: CadenceRun): boolean {
-    const middle = median(run.map((entry) => entry.amount));
+    const middle = median(run.map((entry) => entry.amount)) ?? 0;
     return run.every((entry) => Math.abs(entry.amount - middle) <= middle * cadence.amountTolerance);
 }
 

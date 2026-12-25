@@ -4,6 +4,7 @@ import { fromWall, isoDay, wallDay } from "@outlayr/money/ledger-zone";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE, stepWall } from "@outlayr/money/recurrence";
+import { median } from "@outlayr/money/stats";
 import { monthlyChargeCount } from "@outlayr/money/subscription-cost";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import * as Option from "effect/Option";
@@ -354,12 +355,6 @@ const AMOUNT_DRIFT = 0.15;
 const MIN_SEEN = 3;
 const STALE_AFTER = 1.5;
 
-function median(values: readonly number[]) {
-    const sorted = values.toSorted((a, b) => a - b);
-    const middle = Math.floor(sorted.length / 2);
-    return sorted.length % 2 === 0 ? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2 : (sorted[middle] ?? 0);
-}
-
 /** Same merchant, a steady amount and a steady gap: what a subscription nobody marked looks like. */
 export function cadenceOf(entries: readonly Pick<HistoryEntry, "amount" | "day">[], today: string): Cadence | null {
     const days = entries.map((entry) => entry.day).toSorted();
@@ -367,7 +362,7 @@ export function cadenceOf(entries: readonly Pick<HistoryEntry, "amount" | "day">
     if (gaps.length === 0 || gaps.includes(0)) {
         return null;
     }
-    const gap = median(gaps);
+    const gap = median(gaps) ?? 0;
     const cadence = CADENCES.find((each) => gap >= each.min && gap <= each.max);
     if (!cadence || entries.length < (cadence.min > LONG_GAP ? 2 : MIN_SEEN)) {
         return null;
@@ -376,7 +371,7 @@ export function cadenceOf(entries: readonly Pick<HistoryEntry, "amount" | "day">
         return null;
     }
     const amounts = entries.map((entry) => entry.amount);
-    const typical = median(amounts);
+    const typical = median(amounts) ?? 0;
     if (!amounts.every((amount) => Math.abs(amount - typical) <= typical * AMOUNT_DRIFT)) {
         return null;
     }
@@ -484,7 +479,7 @@ export function recurringModel(
                 gap: Math.round(
                     median(
                         entries.slice(1).map((entry, index) => daysBetween(entry.day, entries[index]?.day ?? entry.day))
-                    )
+                    ) ?? 0
                 ),
                 income: latest.income,
                 key,

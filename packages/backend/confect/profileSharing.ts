@@ -1,9 +1,10 @@
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
+import { PROFILE_SEAT_LIMIT } from "@outlayr/money/contract";
 import { DAY_MS } from "@outlayr/money/ledger-zone";
 
 import { components } from "../convex/_generated/api";
 
-export const PROFILE_MEMBER_LIMIT = 5;
+export { PROFILE_SEAT_LIMIT as PROFILE_MEMBER_LIMIT } from "@outlayr/money/contract";
 
 export const PROFILE_INVITE_TTL_MS = 7 * DAY_MS;
 
@@ -33,5 +34,5 @@ export function inviteState(input: {
     if (invite.expiresAt <= input.now) {
         return "expired";
     }
-    return input.members >= PROFILE_MEMBER_LIMIT ? "full" : "open";
+    return input.members >= PROFILE_SEAT_LIMIT ? "full" : "open";
 }

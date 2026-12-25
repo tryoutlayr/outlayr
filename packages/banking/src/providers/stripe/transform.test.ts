@@ -20,7 +20,7 @@ const TRANSACTION: StripeTransaction = {
     description: "COFFEE SHOP",
     id: "fctxn_1",
     status: "posted",
-    status_transitions: { posted_at: 1_800_000_100, void_at: null },
+    status_transitions: { posted_at: 1_800_000_100 },
     transacted_at: 1_800_000_000,
 };
 
@@ -42,7 +42,7 @@ describe("toBankTransaction", () => {
             toBankTransaction({
                 ...TRANSACTION,
                 status: "pending",
-                status_transitions: { posted_at: null, void_at: null },
+                status_transitions: { posted_at: null },
             }).postedAt
         ).toBeUndefined();
     });

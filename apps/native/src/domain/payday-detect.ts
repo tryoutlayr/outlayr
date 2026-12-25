@@ -1,4 +1,5 @@
 import { descriptorKey, isMatchableKey } from "@outlayr/money/merchant-key";
+import { median } from "@outlayr/money/stats";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone, ZonedCalendar } from "@outlayr/money/zoned-calendar";
 
@@ -85,15 +86,8 @@ const NOT_PAY: ReadonlySet<string> = new Set(["Bonus", "Gifts", "Interest", "Inv
 const SATURDAY = 6;
 const SUNDAY = 0;
 
-function median(values: readonly number[]): number {
-    const sorted = [...values].sort((a, b) => a - b);
-    const middle = Math.floor(sorted.length / 2);
-    const upper = sorted[middle] ?? 0;
-    return sorted.length % 2 === 1 ? upper : ((sorted[middle - 1] ?? 0) + upper) / 2;
-}
-
 function within(amounts: readonly number[], tolerance: number): boolean {
-    const middle = median(amounts);
+    const middle = median(amounts) ?? 0;
     return amounts.every((amount) => Math.abs(amount - middle) <= middle * tolerance);
 }
 

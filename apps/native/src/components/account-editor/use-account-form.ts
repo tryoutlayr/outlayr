@@ -2,8 +2,9 @@ import { RegistryContext } from "@effect/atom-react/RegistryContext";
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { isPerson, toAccountKind } from "@outlayr/money/account-kind";
 import type { AccountKind } from "@outlayr/money/account-kind";
+import { paymentToFinish } from "@outlayr/money/debt-interest";
 import { isInstallmentAppAccount } from "@outlayr/money/institution-map";
-import { loanDueDate, scheduledLoanBalance, suggestedLoanPayment } from "@outlayr/money/loan";
+import { loanDueDate, scheduledLoanBalance } from "@outlayr/money/loan";
 import type { LoanTerms } from "@outlayr/money/loan";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useForm, useSelector } from "@tanstack/react-form";
@@ -432,7 +433,7 @@ export function useAccountForm(props: AccountEditorProps) {
         if (!loanPaymentManual.current) {
             payment =
                 principal > 0 && term != null && term > 0
-                    ? roundToMinorUnits(suggestedLoanPayment(principal, rate, term, units), code)
+                    ? roundToMinorUnits(paymentToFinish(principal, rate, term, units), code)
                     : 0;
             form.setFieldValue("loanPaymentText", payment > 0 ? numberToNumpad(payment, units) : "");
         }

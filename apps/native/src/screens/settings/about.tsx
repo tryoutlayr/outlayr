@@ -1,3 +1,4 @@
+import { SITE_URL } from "@outlayr/shared/urls";
 import { useRouter } from "expo-router";
 import { Share, View } from "react-native";
 
@@ -14,7 +15,6 @@ import { appAtomRegistry } from "@/state/atom-registry";
 import { openStoreReviewCommand } from "@/state/link-commands";
 import { fireAtomCommand } from "@/state/use-atom-action";
 
-const WEBSITE = "https://tryoutlayr.com";
 const WEB_APP = "https://app.tryoutlayr.com";
 const X_PROFILE = "https://x.com/tryoutlayr";
 const OUTLAYR_REPO = "https://github.com/tryoutlayr/outlayr";
@@ -43,8 +43,8 @@ export function About() {
                     onPress={() => {
                         expectHandoff();
                         Share.share({
-                            message: t("settings.share.message", { url: WEBSITE }),
-                            url: WEBSITE,
+                            message: t("settings.share.message", { url: SITE_URL }),
+                            url: SITE_URL,
                         });
                     }}
                     title={t("settings.row.share")}

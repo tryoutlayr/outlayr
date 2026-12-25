@@ -86,25 +86,7 @@ export function accountTitle({ last4, name }: Pick<LinkedBankAccount, "last4" | 
     return last4 === null ? name : `${name} ••${last4}`;
 }
 
-export interface InstitutionGroup {
-    accounts: LinkedBankAccount[];
-    institution: string;
-    linkedAt: number;
-}
-
-export function byInstitution(accounts: readonly LinkedBankAccount[]): InstitutionGroup[] {
-    const groups = new Map<string, LinkedBankAccount[]>();
-    for (const account of accounts) {
-        groups.set(account.institution, [...(groups.get(account.institution) ?? []), account]);
-    }
-    return [...groups]
-        .map(([institution, rows]) => ({
-            accounts: [...rows].sort((a, b) => a.name.localeCompare(b.name)),
-            institution,
-            linkedAt: Math.min(...rows.map((row) => row.linkedAt)),
-        }))
-        .sort((a, b) => a.linkedAt - b.linkedAt);
-}
+export { byInstitution } from "@outlayr/shared/linked-banks";
 
 export function needsSignIn(overview: BankOverviewResult): LinkedBankAccount | null {
     return overview.kind === "ready"
