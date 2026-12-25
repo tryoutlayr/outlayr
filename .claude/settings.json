@@ -1,4 +1,7 @@
 {
+  "attribution": {
+    "commit": ""
+  },
   "enabledPlugins": {
     "expo@claude-plugins-official": true
   },
