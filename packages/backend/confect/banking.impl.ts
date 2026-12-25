@@ -655,11 +655,10 @@ const startLink = FunctionImpl.make(
                 ({ holder } = saved);
             }
             let intent: BankLinkIntent | null = null;
-            if (repaired !== null && repaired.provider === match.name) {
+            if (repaired !== null) {
                 intent = repaired.status === "active" ? "balances" : "access";
             }
-            const repairRef =
-                repaired !== null && repaired.provider === match.name ? yield* accountRef(repaired) : null;
+            const repairRef = repaired === null ? null : yield* accountRef(repaired);
             const session = yield* match.client
                 .startLink({
                     balances: true,

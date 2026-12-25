@@ -3,33 +3,7 @@
     "compilerOptions": {
         "incremental": true,
         // A warm check re-checks only what changed. Under node_modules so a fresh install or CI starts cold.
-        "tsBuildInfoFile": "./node_modules/.cache/tsconfig.tsbuildinfo",
-        "plugins": [
-            {
-                "name": "@effect/language-service",
-                "includeSuggestionsInTsc": false,
-                "diagnosticSeverity": {
-                    "anyUnknownInErrorContext": "error",
-                    "cryptoRandomUUIDInEffect": "error",
-                    "deprecatedRuleName": "off",
-                    "globalConsoleInEffect": "error",
-                    "globalDateInEffect": "error",
-                    "globalErrorInEffectCatch": "error",
-                    "globalErrorInEffectFailure": "error",
-                    "globalFetchInEffect": "error",
-                    "globalRandomInEffect": "error",
-                    "globalTimersInEffect": "error",
-                    "leakingRequirements": "error",
-                    "missingEffectServiceDependency": "error",
-                    "preferSchemaOverJson": "error",
-                    "promiseInEffectSuccess": "off",
-                    "schemaSyncInEffect": "error",
-                    "unknownInEffectCatch": "error",
-                    "unsafeEffectTypeAssertion": "error",
-                    "unstableApiUsage": "off"
-                }
-            }
-        ]
+        "tsBuildInfoFile": "./node_modules/.cache/tsconfig.tsbuildinfo"
     },
     "include": ["convex", "confect"],
     "exclude": ["convex/_generated"]

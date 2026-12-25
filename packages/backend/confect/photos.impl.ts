@@ -104,14 +104,19 @@ const checkPhotoQuota = Effect.fn("Photos.checkPhotoQuota")(function* checkPhoto
     }
 });
 
+const photoSizeOf = Effect.fn("Photos.photoSizeOf")(function* photoSizeOf(key: string) {
+    const reader = yield* DatabaseReader;
+    return yield* reader
+        .table(photoSizesTable)
+        .get("by_key", key)
+        .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+});
+
 // An unconfirmed object has no size for the quota to count, so without this cap an account could mint urls forever.
 const reserveUploadKey = Effect.fn("Photos.reserveUploadKey")(function* reserveUploadKey(userId: string, key: string) {
     const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;
-    const existing = yield* reader
-        .table(photoSizesTable)
-        .get("by_key", key)
-        .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+    const existing = yield* photoSizeOf(key);
     if (existing) {
         return;
     }
@@ -255,12 +260,8 @@ const writePhotoSize = Effect.fn("Photos.writePhotoSize")(function* writePhotoSi
     if ((yield* liveUser(userId)) === null) {
         return yield* releaseObject(yield* MutationCtx, key);
     }
-    const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;
-    const existing = yield* reader
-        .table(photoSizesTable)
-        .get("by_key", key)
-        .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+    const existing = yield* photoSizeOf(key);
     if (existing) {
         yield* writer.table(photoSizesTable).patch(existing._id, { bytes });
         return;
@@ -269,12 +270,8 @@ const writePhotoSize = Effect.fn("Photos.writePhotoSize")(function* writePhotoSi
 });
 
 const forgetPhotoSize = Effect.fn("Photos.forgetPhotoSize")(function* forgetPhotoSize(key: string) {
-    const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;
-    const row = yield* reader
-        .table(photoSizesTable)
-        .get("by_key", key)
-        .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+    const row = yield* photoSizeOf(key);
     if (row) {
         yield* writer.table(photoSizesTable).delete(row._id);
     }
@@ -303,12 +300,8 @@ const discardUnweighedPhotoSize = FunctionImpl.make(
     spec,
     "discardUnweighedPhotoSize",
     Effect.fn("Photos.discardUnweighedPhotoSize")(function* discardUnweighedPhotoSize(args) {
-        const reader = yield* DatabaseReader;
         const writer = yield* DatabaseWriter;
-        const row = yield* reader
-            .table(photoSizesTable)
-            .get("by_key", args.key)
-            .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
+        const row = yield* photoSizeOf(args.key);
         if (row !== null && row.bytes === 0) {
             yield* writer.table(photoSizesTable).delete(row._id);
         }

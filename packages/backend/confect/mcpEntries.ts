@@ -280,11 +280,7 @@ export function entryInstant(
     if (!wanted || wanted === isoDay(now, offsetAt(now))) {
         return Effect.succeed(now);
     }
-    const noon = wallNoon(wanted);
-    if (!ISO_DATE.test(wanted) || Number.isNaN(noon) || isoDay(noon, 0) !== wanted) {
-        return Effect.fail(new InvalidDate({ date: wanted }));
-    }
-    return Effect.succeed(fromWall(noon, offsetAt));
+    return dayInstant(wanted, offsetAt);
 }
 
 export function dayInstant(day: string, offsetAt: OffsetAt): Effect.Effect<number, InvalidDate> {

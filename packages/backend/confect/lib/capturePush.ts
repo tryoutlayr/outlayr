@@ -19,8 +19,6 @@ const FALLBACK = new Map([
     ["pt", "Os detalhes da sua compra estão prontos"],
 ]);
 
-export type { ApnsCredentials } from "./apns";
-
 export interface CaptureAnswer {
     readonly captureId: string;
     readonly locale?: string | undefined;
