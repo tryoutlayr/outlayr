@@ -1,5 +1,7 @@
-/* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type -- Webhook bodies arrive as raw JSON; the guards here narrow them into Entry. */
+/* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters -- Webhook bodies arrive as raw JSON; the guards here narrow them into Entry. */
 import type { PlainOutputField } from "zapier-platform-core";
+
+import { isRecord } from "./mcp.js";
 
 export interface Entry {
     account: string;
@@ -44,9 +46,6 @@ export const ENTRY_SAMPLE = {
     income: false,
     note: "Whole Foods",
 };
-
-const isRecord = (value: unknown): value is { [key: string]: unknown } =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 

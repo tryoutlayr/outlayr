@@ -247,7 +247,7 @@ entry live on the one device that restored it and deleted everywhere else.
 
 **What writes `restoredAt`.** `transactionsRepo.restore`: the entry, the card fees
 lifted with it, its split loans, and its installment plans, installments and outside
-payments (`restorePlansForTransaction`), all with the entry's stamp. Also the two
+payments (`restoreEntry`), all with the entry's stamp. Also the two
 places a retired tag link is revived by re-adding its tag (`tagsRepo.setTags`,
 `merchant-siblings-core`), which had the same bug. Splits and photos are never
 tombstoned with their entry, and a plain transfer still cannot be restored. The local

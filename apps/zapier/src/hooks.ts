@@ -1,16 +1,10 @@
-/* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type -- Subscription responses arrive as raw JSON; the guards here surface the server's message. */
+/* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters -- Subscription responses arrive as raw JSON; the guards here surface the server's message. */
 import { randomBytes } from "node:crypto";
 
 import type { ZObject } from "zapier-platform-core";
 
 import { ORIGIN } from "./constants.js";
-
-interface JsonRecord {
-    [key: string]: unknown;
-}
-
-const isRecord = (value: unknown): value is JsonRecord =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
+import { isRecord } from "./mcp.js";
 
 const messageOf = (data: unknown): string | undefined => {
     if (!isRecord(data)) {

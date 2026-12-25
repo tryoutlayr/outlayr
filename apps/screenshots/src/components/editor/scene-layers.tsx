@@ -141,9 +141,7 @@ function backdropArt(p: BackdropProps, stripW: number, span: boolean): string | 
       const g = Math.round(unit * 0.055);
       const dot = alpha(fg, dark ? 0.2 : 0.14);
       const r = Math.max(1.5, unit * 0.0045);
-      return [
-        `radial-gradient(circle at ${g / 2}px ${g / 2}px, ${dot} 0px, ${dot} ${r}px, transparent ${r + 0.8}px)`,
-      ].join(", ") + ` 0 0 / ${g}px ${g}px`;
+      return `radial-gradient(circle at ${g / 2}px ${g / 2}px, ${dot} 0px, ${dot} ${r}px, transparent ${r + 0.8}px) 0 0 / ${g}px ${g}px`;
     }
     case "lines": {
       const g = Math.round(unit * 0.06);

@@ -13,7 +13,7 @@ Library behavior that breaks code far from where we first hit it.
 - **Opacity modifiers on theme colors.** Uniwind compiles `bg-tint/13` to `color-mix(in srgb, unset 13%, transparent)`, which is rejected at runtime. Mix the alpha in code (`apps/native/src/components/sentence/sentence-wash.tsx`) or declare a literal token (`--rail-over` in `apps/native/global.css`).
 - **`withUniwind` runs once per component.** Every wrapper lives in `apps/native/src/components/styled.ts`; React Native and Reanimated components take `className` already. A wrapped `GlassView` renders no glass at all: import it from `expo-glass-effect` and size it with `style`.
 - **PanelUI's disabled dim never lands.** Its `AnimatedPressable` writes `opacity` every frame, which beats a static class (other classes apply). Dim a wrapper instead (`apps/native/src/components/editor-cta.tsx`).
-- **Long-cached web images never change in place.** Badges and logos keep their URL for a year (`fileCacheControl` in `apps/site/src/server/headers.ts`), so a redrawn file ships under a new name.
+- **Long-cached web images never change in place.** Badges and logos keep their URL for a year (`FILE_CACHE` in `apps/site/src/server/headers.ts`), so a redrawn file ships under a new name.
 
 ## Native UI
 

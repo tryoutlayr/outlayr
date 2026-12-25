@@ -21,24 +21,18 @@ const FILMS = [
 export function RemotionRoot() {
     return (
         <>
-            <Composition
-                component={BankShortcut}
-                defaultProps={{ lang: "en" as const }}
-                durationInFrames={1267}
-                fps={30}
-                height={1920}
-                id="BankShortcut-en"
-                width={1080}
-            />
-            <Composition
-                component={BankShortcut}
-                defaultProps={{ lang: "es" as const }}
-                durationInFrames={1267}
-                fps={30}
-                height={1920}
-                id="BankShortcut-es"
-                width={1080}
-            />
+            {LOCALES.map((lang) => (
+                <Composition
+                    component={BankShortcut}
+                    defaultProps={{ lang }}
+                    durationInFrames={1267}
+                    fps={30}
+                    height={1920}
+                    id={`BankShortcut-${lang}`}
+                    key={lang}
+                    width={1080}
+                />
+            ))}
             {FILMS.flatMap(({ component, name, seconds }) =>
                 MODES.flatMap((mode) =>
                     LOCALES.map((locale) => {

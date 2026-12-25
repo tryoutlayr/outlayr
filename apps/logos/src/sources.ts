@@ -33,11 +33,9 @@ const REL_ATTR = /\srel\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/i;
 const HREF_ATTR = /\shref\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/i;
 const HOME_LOGO = /(<a\b[^>]*\s(?:class|id)=["'][^"']*\blogo\b[^"']*["'][^>]*>)\s*<img\b[^>]*?\ssrc=["']([^"']+)["']/i;
 
-type Attempt = { kind: "found"; logo: FoundLogo } | { kind: "missing" } | { kind: "unknown" };
-
 const NOT_FOUND_STATUSES = new Set([404, 410]);
 
-async function attempt(fetcher: Fetcher, url: string, source: string, agent = BROWSER_AGENT): Promise<Attempt> {
+async function attempt(fetcher: Fetcher, url: string, source: string, agent = BROWSER_AGENT): Promise<LookupResult> {
     try {
         const response = await fetcher(url, {
             headers: { "user-agent": agent },
@@ -96,7 +94,7 @@ async function homePage(fetcher: Fetcher, url: string): Promise<{ base: string; 
     }
 }
 
-async function ownSite(fetcher: Fetcher, domain: string, record: (result: Attempt) => void): Promise<void> {
+async function ownSite(fetcher: Fetcher, domain: string, record: (result: LookupResult) => void): Promise<void> {
     const home = (await homePage(fetcher, `https://www.${domain}/`)) ?? (await homePage(fetcher, `https://${domain}/`));
     if (home === null) {
         return;
@@ -139,7 +137,7 @@ async function ownSite(fetcher: Fetcher, domain: string, record: (result: Attemp
     }
 }
 
-async function wikidata(fetcher: Fetcher, domain: string): Promise<Attempt> {
+async function wikidata(fetcher: Fetcher, domain: string): Promise<LookupResult> {
     const sites = [`https://www.${domain}/`, `https://www.${domain}`, `https://${domain}/`, `https://${domain}`];
     const query = `SELECT ?logo WHERE { VALUES ?site { ${sites.map((site) => `<${site}>`).join(" ")} } ?item wdt:P856 ?site; wdt:P154 ?logo. } LIMIT 1`;
     try {
@@ -194,7 +192,7 @@ export async function findLogo(fetcher: Fetcher, domain: string): Promise<Lookup
     let best: FoundLogo | null = null;
     let unknown = false;
 
-    const record = (result: Attempt) => {
+    const record = (result: LookupResult) => {
         if (result.kind !== "found") {
             unknown ||= result.kind === "unknown";
             return;

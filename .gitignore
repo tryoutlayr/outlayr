@@ -56,3 +56,6 @@ openspec/
 
 .intlayer
 .impeccable/hook.cache.json
+
+# asc writes a report here when an import fails
+.asc/reports/

@@ -5,7 +5,7 @@ import type { Device } from "@/lib/types";
 
 // Overlays the editor draws over the canvas. None of them is ever exported.
 
-// Editor-only overlay (never exported): Apple's art safe area, plus how the
+// Apple's art safe area, plus how the
 // universal asset may be cropped in each placement.
 export function CreativeGuide({ device, cW, cH, left }: { device: Device; cW: number; cH: number; left: number }) {
   if (!isCreative(device)) return null;
