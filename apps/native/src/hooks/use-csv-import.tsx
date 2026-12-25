@@ -10,23 +10,11 @@ import type { CategoryMetaRow } from "@/data/categories";
 import { remoteEnrichmentOn } from "@/data/settings-core";
 import { categoryKey, uniqueCategoryValues } from "@/data/transfer-core";
 import type { ResolutionOutcome, UnavailableReason } from "@/domain/import-flow";
-import type { MappingDraft } from "@/domain/import-mapping";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { CsvImport, idleState } from "@/lib/csv-import";
 import type { CsvImportStage, ResolveRequest } from "@/lib/csv-import";
 import { useImportDraft } from "@/lib/import-draft-store";
 import { appRuntime } from "@/lib/runtime";
-
-const EMPTY_DRAFT: MappingDraft = {
-    amount: null,
-    category: null,
-    currency: null,
-    date: null,
-    exchangeRate: null,
-    exchangeRateType: null,
-    note: null,
-    type: null,
-};
 
 const csvImportStateAtom = appRuntime
     .subscriptionRef(CsvImport.pipe(Effect.map((csvImport) => csvImport.state)))
@@ -103,7 +91,6 @@ export function useCsvImport(): UseCsvImportResult {
         categoryIdByKey: buildCategoryIdByKey(meta),
         categoryTree: buildCategoryTree(meta),
         chars: flow.file == null ? 0 : flow.file.chars,
-        draft: flow.draft ?? EMPTY_DRAFT,
         groundedLookup: settings.get("groundedLookup"),
         labels,
         parsed,

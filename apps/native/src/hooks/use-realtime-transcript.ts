@@ -38,8 +38,10 @@ export interface RealtimeTranscript {
     /** The words heard so far, repainted at most once per animation frame. */
     partial: string;
     level: SharedValue<number>;
-    /** Permission, audio session and recorder, with file output on because the session kind is unknown yet. */
-    /** `onAllowed` runs once the microphone may be used, before it opens. */
+    /**
+     * Permission, audio session and recorder, with file output on because the session kind is unknown yet.
+     * `onAllowed` runs once the microphone may be used, before it opens.
+     */
     open: (onAllowed: () => void) => Promise<RealtimeStart>;
     /** Tells an open recorder which protocol to speak, flushing everything it heard before this point. */
     attach: (session: StreamSession) => void;

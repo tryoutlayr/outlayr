@@ -118,7 +118,7 @@ describe("savings goals", () => {
         }
         const rate = before.targetAmount / (before.targetAmountUsd ?? 1);
 
-        await db.delete(exchangeRates).run?.();
+        await db.delete(exchangeRates).run();
         await withRate("EUR", 0.5);
         await Effect.runPromise(savingsGoalsRepo.update(db, id, { targetAmount: 2000 }));
 
@@ -131,7 +131,7 @@ describe("savings goals", () => {
 
     it("goes with the account it tracks", async () => {
         await goal();
-        db.run?.("DELETE FROM accounts WHERE id = 'savings'");
+        db.run("DELETE FROM accounts WHERE id = 'savings'");
         await expect(savingsGoalsQuery(db)).resolves.toStrictEqual([]);
     });
 
@@ -152,7 +152,7 @@ describe("savings goals", () => {
         const rate = before.targetAmount / (before.targetAmountUsd ?? 1);
 
         // A different rate is all that survives by the time the target is re-typed.
-        await db.delete(exchangeRates).run?.();
+        await db.delete(exchangeRates).run();
         await withRate("EUR", 0.5);
         await Effect.runPromise(savingsGoalsRepo.update(db, id, { targetAmount: 2000 }));
 

@@ -405,7 +405,6 @@ export function useAccountForm(props: AccountEditorProps) {
         loanPrincipal > 0 &&
         loanPayment > 0 &&
         loanTerm != null &&
-        loanTerm > 0 &&
         paymentDay !== null &&
         parsedRate !== undefined;
 
@@ -554,7 +553,7 @@ export function useAccountForm(props: AccountEditorProps) {
         submit();
     };
 
-    const loanTermValid = loanTerm != null && loanTerm > 0;
+    const loanTermValid = loanTerm != null;
     const loanFields: LoanFields | null = loanActive
         ? {
               annualInterestLabel: t("loans.field.annualInterest"),
@@ -579,9 +578,9 @@ export function useAccountForm(props: AccountEditorProps) {
               interestText,
               lastPaymentLabel: t("loans.field.lastPayment"),
               lastPaymentValue:
-                  loanTerm != null && loanTerm > 0
-                      ? formatTargetDate(loanDueDate(loanTermsForDisplay, loanTerm, calendar), language, zone)
-                      : t("accounts.field.notSet"),
+                  loanTerm == null
+                      ? t("accounts.field.notSet")
+                      : formatTargetDate(loanDueDate(loanTermsForDisplay, loanTerm, calendar), language, zone),
               lender: loanLender,
               lenderLabel: t("loans.field.lender"),
               monthlyPaymentLabel: t("loans.field.monthlyPayment"),
@@ -646,9 +645,7 @@ export function useAccountForm(props: AccountEditorProps) {
               termLabel: t("loans.field.termLabel"),
               termText: loanTermText,
               termValue:
-                  loanTerm != null && loanTerm > 0
-                      ? t("loans.field.termMonths", { count: loanTerm })
-                      : t("accounts.field.notSet"),
+                  loanTerm == null ? t("accounts.field.notSet") : t("loans.field.termMonths", { count: loanTerm }),
               termsTitle: t("loans.section.terms"),
           }
         : null;
@@ -921,7 +918,6 @@ export function useAccountForm(props: AccountEditorProps) {
                 photoUri: null,
             });
         },
-        submit,
         tint: draft.photoColor ?? draft.color ?? colors.foreground,
         title,
         yieldRateDialog: yieldRate.dialog,

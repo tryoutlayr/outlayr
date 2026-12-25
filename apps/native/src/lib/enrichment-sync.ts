@@ -37,7 +37,7 @@ export class EnrichmentSyncError extends Schema.TaggedError<EnrichmentSyncError>
 }) {}
 
 // A Wallet capture's answer can arrive before its row is filed, and an answer with no row is acked away.
-const defaultResults = {
+const results = {
     ack: (localIds: string[]) => enrichmentQueueTransport().ack(localIds),
     apply: Effect.fn("EnrichmentResults.apply")(function* apply(db: Database, job: AnsweredJob) {
         const http = yield* HttpClient.HttpClient;
@@ -52,11 +52,6 @@ const defaultResults = {
     watch: watchEnrichmentResults,
 };
 
-export const EnrichmentResults = Context.Reference<typeof defaultResults>(
-    "outlayr/lib/EnrichmentSync/EnrichmentResults",
-    { defaultValue: () => defaultResults }
-);
-
 export class EnrichmentSync extends Context.Service<
     EnrichmentSync,
     { readonly run: (db: Database) => Effect.Effect<void> }
@@ -68,7 +63,6 @@ const failedAt = (step: typeof EnrichmentStep.Type) => (cause: unknown) =>
 const warn = (error: EnrichmentSyncError) => Effect.logWarning(error.message, error.cause);
 
 export const make = Effect.gen(function* make() {
-    const results = yield* EnrichmentResults;
     const watchAppState = yield* WatchAppState;
     const http = yield* HttpClient.HttpClient;
 

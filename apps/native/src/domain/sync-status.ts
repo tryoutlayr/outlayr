@@ -142,10 +142,6 @@ export function syncStatusLabel({ enabled, heldByLimit, pending, signedOut, sync
     return syncedAt === null ? { key: "settings.sync.never" } : { key: "settings.sync.upToDate" };
 }
 
-export function syncRunnable(syncEnabled: boolean): boolean {
-    return syncEnabled;
-}
-
 export function syncPresentation(
     kind: EffectiveCapabilityStatus["kind"],
     probe: { enabled: boolean; limit: SyncLimit | null; signedOut: boolean }

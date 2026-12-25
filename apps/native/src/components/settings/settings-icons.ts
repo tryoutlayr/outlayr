@@ -21,8 +21,6 @@ import Coins01Icon from "@hugeicons-pro/core-stroke-rounded/Coins01Icon";
 import ComputerPhoneSyncIcon from "@hugeicons-pro/core-stroke-rounded/ComputerPhoneSyncIcon";
 import CreditCardIcon from "@hugeicons-pro/core-stroke-rounded/CreditCardIcon";
 import CurrencyIcon from "@hugeicons-pro/core-stroke-rounded/CurrencyIcon";
-import DarkModeIcon from "@hugeicons-pro/core-stroke-rounded/DarkModeIcon";
-import DashboardSpeed01Icon from "@hugeicons-pro/core-stroke-rounded/DashboardSpeed01Icon";
 import DashboardSquare01Icon from "@hugeicons-pro/core-stroke-rounded/DashboardSquare01Icon";
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import FavouriteIcon from "@hugeicons-pro/core-stroke-rounded/FavouriteIcon";
@@ -54,7 +52,6 @@ import Notification03Icon from "@hugeicons-pro/core-stroke-rounded/Notification0
 import PercentIcon from "@hugeicons-pro/core-stroke-rounded/PercentIcon";
 import PlugIcon from "@hugeicons-pro/core-stroke-rounded/PlugIcon";
 import ScanFaceIcon from "@hugeicons-pro/core-stroke-rounded/ScanFaceIcon";
-import SecurityCheckIcon from "@hugeicons-pro/core-stroke-rounded/SecurityCheckIcon";
 import Share08Icon from "@hugeicons-pro/core-stroke-rounded/Share08Icon";
 import SmartphoneIcon from "@hugeicons-pro/core-stroke-rounded/SmartphoneIcon";
 import SourceCodeIcon from "@hugeicons-pro/core-stroke-rounded/SourceCodeIcon";
@@ -90,8 +87,6 @@ const REGISTRY = {
     Cloud: CloudIcon,
     CreditCard: CreditCardIcon,
     Currency: CurrencyIcon,
-    DarkMode: DarkModeIcon,
-    DashboardSpeed01: DashboardSpeed01Icon,
     Delete02: Delete02Icon,
     Favourite: FavouriteIcon,
     FileImport: FileImportIcon,
@@ -106,7 +101,6 @@ const REGISTRY = {
     NewTwitter: NewTwitterIcon,
     Notification03: Notification03Icon,
     Percent: PercentIcon,
-    SecurityCheck: SecurityCheckIcon,
     Share08: Share08Icon,
     SourceCode: SourceCodeIcon,
     Sparkles: SparklesIcon,

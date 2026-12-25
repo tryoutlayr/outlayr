@@ -1095,13 +1095,6 @@ const log = {
             pt: "Você deve",
             "pt-PT": "Deve",
         }),
-        "log.upcoming.more": t({
-            en: "and {count} more",
-            de: "und {count} weitere",
-            es: "y {count} más",
-            fr: "et {count} de plus",
-            pt: "e mais {count}",
-        }),
         "log.upcoming.openHint": t({
             en: "Opens every upcoming entry",
             de: "Öffnet alle anstehenden Einträge",

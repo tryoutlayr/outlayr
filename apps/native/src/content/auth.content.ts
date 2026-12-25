@@ -56,13 +56,6 @@ const auth = {
             pt: "Isso apaga lançamentos",
             "pt-PT": "Isto apaga registos",
         }),
-        "auth.adopt.eyebrow": t({
-            en: "Two ledgers",
-            de: "Zwei Haushaltsbücher",
-            es: "Dos registros",
-            fr: "Deux journaux",
-            pt: "Dois históricos",
-        }),
         "auth.adopt.failed": t({
             en: "That could not be applied. Nothing was changed on either side. Try again.",
             de: "Das konnte nicht angewendet werden. Auf keiner Seite wurde etwas geändert. Versuch es noch mal.",
@@ -390,13 +383,6 @@ const auth = {
             fr: "Garde chaque ligne si vous perdez ou changez de téléphone.",
             pt: "Mantém cada lançamento se você perder ou trocar de celular.",
             "pt-PT": "Mantém cada registo se perder ou trocar de telemóvel.",
-        }),
-        "auth.signIn.eyebrow": t({
-            en: "Account",
-            de: "Konto",
-            es: "Cuenta",
-            fr: "Compte",
-            pt: "Conta",
         }),
         "auth.signIn.kept": t({
             en: "Kept in {currency}.",

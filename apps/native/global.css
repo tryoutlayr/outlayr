@@ -54,11 +54,10 @@
             --border: #dcd8cc;
             --separator: #dcd8cc;
 
-            /* Was a hex mirror of iOS `systemGroupedBackground`. A grouped list on
-			   paper takes the paper itself and lets its cells float lighter on
-			   `--surface`, so this is no longer a separate grey. It stays a
-			   parseable hex because gradient stops and `withAlpha` cannot consume
-			   the opaque object `PlatformColor` returns. */
+            /* A grouped list on paper takes the paper itself and lets its cells
+			   float lighter on `--surface`. It stays a parseable hex because
+			   gradient stops and `withAlpha` cannot consume the opaque object
+			   `PlatformColor` returns. */
             --grouped-background: #f2f0ea;
 
             --accent: #17150f;
@@ -71,8 +70,8 @@
 			   `domain/accent.ts`, which writes this same value at boot. */
             --tint: #c2371b;
 
-            /* Re-fitted for paper. The old #027d51 was chosen against white and
-			   falls to 4.54:1 here, which leaves nothing for the inset plane. */
+            /* Dark enough for the paper's inset plane: a lighter green falls to
+			   4.54:1 here, which leaves nothing for it. */
             --income: #00714a;
             --expense: #17150f;
             --transfer: #4187ba;
@@ -174,13 +173,13 @@
             --color-chart-4: #ac7137;
             --color-chart-5: #b4647a;
 
-            /* No longer first-run only: the whole light theme is now the icon's
-			   light face, so these are the same paper and ink the app paints.
-			   They are kept as their own tokens because the first-run flow is the
-			   one surface that must not follow a future theme change, and because
-			   `--fr-vermilion` speaks only in the eyebrow and never carries a
-			   value — which `--tint` now does. Measured on this ground: ink
-			   16.02:1, muted 5.08:1, vermilion 4.78:1. */
+            /* The whole light theme is the icon's light face, so these are the
+			   same paper and ink the app paints. They are kept as their own
+			   tokens because the first-run flow is the one surface that must not
+			   follow a future theme change, and because `--fr-vermilion` speaks
+			   only in the eyebrow and never carries a value, which `--tint` does.
+			   Measured on this ground: ink 16.02:1, muted 5.08:1, vermilion
+			   4.78:1. */
             --fr-ground: #f2f0ea;
             --fr-ink: #17150f;
             --fr-muted: #6b6557;
@@ -236,11 +235,9 @@
         }
 
         @variant dark {
-            /* The icon's dark face, which is a designed warm near-black rather than
-			   an inverted paper. `--surface` used to be #3a3a3c, an iOS elevated
-			   grey 3.6x the luminance of every other dark plane, and it was the
-			   sole reason four tokens carried AA exemptions. Re-derived warm and
-			   dark, it clears the floor and the exemption list is gone. */
+            /* The icon's dark face: a designed warm near-black rather than an
+			   inverted paper. Re-derived warm and dark, it clears the AA floor
+			   without exceptions. */
             --background: #17150f;
             --foreground: #f2efe8;
             --muted: #a8a093;
@@ -271,9 +268,8 @@
 			   floor. Same hue, lightness raised until it clears at 4.57:1. */
             --tint: #ec603b;
 
-            /* Was #0fffa9, a neon mint inherited from no particular decision. It
-			   reads as a different product from everything around it, and on a warm
-			   ground it fluoresces; this is the same green pulled toward the face. */
+            /* A green pulled toward the warm face: a neon mint reads as a different
+			   product from everything around it, and fluoresces on a warm ground. */
             --income: #3fd99b;
             --expense: #f2efe8;
             --transfer: #65b3ee;
@@ -342,11 +338,10 @@
             --color-chart-4: #de9a59;
             --color-chart-5: #e78ba4;
 
-            /* The icon's dark face. No longer "a warmer ground than the app's
-			   `--background`" — the app's ground is now this same value; the set
-			   stays separate for the reason given on the light face. Measured on
-			   #17150F: ink 15.89:1, muted 7.05:1, vermilion 4.79:1 (mirroring
-			   the light face's 4.78:1 by construction). */
+            /* The icon's dark face: the same ground as the app's `--background`.
+			   The set stays separate for the reason given on the light face.
+			   Measured on #17150F: ink 15.89:1, muted 7.05:1, vermilion 4.79:1
+			   (mirroring the light face's 4.78:1 by construction). */
             --fr-ground: #17150f;
             --fr-ink: #f2efe8;
             --fr-muted: #a8a093;

@@ -889,7 +889,6 @@ export function TransactionForm(props: TransactionFormProps) {
                             namePickRef.current += 1;
                             rate.handleDateChange(next);
                         }}
-                        pickLabel={t("transaction.sentence.when.pick")}
                     />
                 ) : undefined,
             onPress: () => {
@@ -1093,7 +1092,6 @@ export function TransactionForm(props: TransactionFormProps) {
                                 rate.handleDateChange(next);
                                 advance("when", amountNumber, merchant);
                             }}
-                            pickLabel={t("transaction.sentence.when.pick")}
                         />
                     ),
                     title: t("transaction.field.date"),

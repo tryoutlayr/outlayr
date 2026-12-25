@@ -29,8 +29,6 @@ import type { AutologSource, PendingWrite } from "@/lib/queue-file";
 
 import { cardStatus } from "./wallet-state-core";
 
-export { WALLET_DEDUPE_WINDOW_MS } from "@/lib/queue-file";
-
 const SETTLE_REPEAT_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
 const REPEATS_ON_SETTLE = /payoneer/i;
 

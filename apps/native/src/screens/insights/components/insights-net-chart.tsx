@@ -1,6 +1,6 @@
 import { Canvas, Circle as SkCircle, Group as SkGroup, Path as SkPath } from "@shopify/react-native-skia";
 import { useState } from "react";
-import { Text as RNText, View } from "react-native";
+import { StyleSheet, Text as RNText, View } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import { useDerivedValue, useReducedMotion, useSharedValue } from "react-native-reanimated";
@@ -235,7 +235,7 @@ export function InsightsNetChart({
                     </Canvas>
 
                     {/* Invisible siblings give VoiceOver the per-slot readout the Skia path cannot. */}
-                    <View pointerEvents="none" style={{ ...StyleSheetAbsoluteFill, flexDirection: "row" }}>
+                    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: "row" }]}>
                         {live.map((value, index) => {
                             const bucket = buckets[index];
                             if (bucket === undefined) {
@@ -292,11 +292,3 @@ export function InsightsNetChart({
         </View>
     );
 }
-
-const StyleSheetAbsoluteFill = {
-    bottom: 0,
-    left: 0,
-    position: "absolute" as const,
-    right: 0,
-    top: 0,
-};

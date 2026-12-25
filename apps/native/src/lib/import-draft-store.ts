@@ -63,13 +63,9 @@ export function createImportDraftStore(): ImportDraftStore {
         }
     }
 
-    function commitResumeStep(next: ImportStep) {
-        resumeStep = next;
-    }
-
     function clear() {
         commit(INITIAL_SNAPSHOT);
-        commitResumeStep("source");
+        resumeStep = "source";
     }
 
     function commitDismissal() {
@@ -77,7 +73,7 @@ export function createImportDraftStore(): ImportDraftStore {
             clear();
             return;
         }
-        commitResumeStep(snapshot.ui.step);
+        resumeStep = snapshot.ui.step;
         commit({ ...snapshot, ui: { ...snapshot.ui, resumed: true } });
     }
 
@@ -114,6 +110,6 @@ export function createImportDraftStore(): ImportDraftStore {
 
 export const importDraftStore = createImportDraftStore();
 
-export function useImportDraft(store: ImportDraftStore = importDraftStore): ImportDraftSnapshot {
-    return useSyncExternalStore(store.subscribe, store.getSnapshot);
+export function useImportDraft(): ImportDraftSnapshot {
+    return useSyncExternalStore(importDraftStore.subscribe, importDraftStore.getSnapshot);
 }

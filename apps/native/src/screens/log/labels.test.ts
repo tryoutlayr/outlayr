@@ -13,6 +13,5 @@ describe("scopeMeasureLabel", () => {
         const label = scopeMeasureLabel(t, "out", "COP", "USD");
 
         expect(label).toBe(`${t("log.measure.out")} · COP`);
-        expect(label).toMatch(/COP/);
     });
 });

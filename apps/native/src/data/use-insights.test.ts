@@ -21,8 +21,6 @@ vi.mock("./use-valuation", () => ({
 
 const NOW = new Date(Date.UTC(2026, 6, 15, 12));
 
-const makeDb = migratedDatabase;
-
 async function seedPendingCustom(db: Database): Promise<void> {
     await db.insert(categories).values({ id: "food", income: false, name: "Food", updatedAt: NOW });
     await db.insert(transactions).values({
@@ -43,7 +41,7 @@ async function seedPendingCustom(db: Database): Promise<void> {
 
 describe("useInsights pending custom valuation", () => {
     it("excludes pending custom from a foreign-currency screen total", async () => {
-        const db = makeDb();
+        const db = migratedDatabase();
         await seedPendingCustom(db);
         mockUseValuation.mockReturnValue({ displayCurrency: "EUR", rates: buildRateTable([]) });
 

@@ -6,6 +6,7 @@ import { META_NAMES } from "@/data/app-meta-registry";
 import { SYNCED_SPECS } from "@/data/sync-tables";
 import { ensureOutboxTriggers, outboxTriggers } from "@/db/outbox-triggers";
 import { applyMigrations, migratedSqlite, testDatabase } from "@/db/test-database";
+import { itemAt } from "@/lib/test-items";
 
 function declaredTriggers(sqlite: BetterSqlite3.Database): Record<string, string> {
     const rows = sqlite.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").all() as {
@@ -16,14 +17,6 @@ function declaredTriggers(sqlite: BetterSqlite3.Database): Record<string, string
 }
 
 const QUOTED = /'([^']+)'/g;
-
-function itemAt<T>(values: readonly T[], index: number): T {
-    const value = values[index];
-    if (value === undefined) {
-        throw new Error(`expected item ${index}`);
-    }
-    return value;
-}
 
 interface OutboxRow {
     localId: string;

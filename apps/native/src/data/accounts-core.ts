@@ -226,7 +226,6 @@ export const accountsRepo = {
         );
     }),
 
-    /** Skips a tombstone: a peer's delete may have landed first. */
     /** An adjustment is an outside move, so it moves the balance without counting as spending or income. */
     markChecked: Effect.fn("Accounts.markChecked")(function* markChecked(
         db: Database,
@@ -234,6 +233,7 @@ export const accountsRepo = {
         at: Date,
         adjustment?: { amount: number; date?: Date; note: string }
     ) {
+        /** Skips a tombstone: a peer's delete may have landed first. */
         const stamp = query("update", () =>
             db
                 .update(accounts)

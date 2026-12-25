@@ -75,7 +75,6 @@ export function useCategoryTotals(db: Database): Map<string, number> {
 }
 
 export function useCategoriesByNamespace(db: Database, income: boolean): CategoryWithChildren[] {
-    // SAFETY: the table argument pins the row type.
     const rows = useLiveQuery(
         categories,
         () =>
@@ -85,7 +84,7 @@ export function useCategoriesByNamespace(db: Database, income: boolean): Categor
                 .where(and(eq(categories.income, income), isNull(categories.deletedAt)))
                 .orderBy(asc(categories.sortOrder)),
         [income]
-    ) as Category[];
+    );
     // Stable identities: the picker's rows are `memo`'d, so fresh parents re-render every keystroke.
     const parents = rows.filter((row) => row.parentId == null);
     const childrenByParent = new Map<string, Category[]>();

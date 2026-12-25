@@ -7,7 +7,6 @@ import {
     withTiming,
 } from "react-native-reanimated";
 
-// The app's shake, leg for leg: see `screens/budgets/components/budget-form.tsx`.
 const LEG = { duration: 45 } as const;
 
 export function useSentenceShake(shake: boolean | undefined) {

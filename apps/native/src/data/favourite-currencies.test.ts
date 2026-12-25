@@ -6,13 +6,11 @@ import { migratedDatabase } from "@/db/test-database";
 
 import { readFavourites, toggleFavouriteCurrency } from "./favourite-currencies-core";
 
-const makeDb = migratedDatabase;
-
 describe("favourite currencies storage", () => {
     let db: Database;
 
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
     });
 
     it("keeps both stars when two taps land before the first write", async () => {
@@ -27,7 +25,7 @@ describe("favourite currencies storage", () => {
     });
 
     it("keeps taking toggles after one of them fails", async () => {
-        const broken = makeDb();
+        const broken = migratedDatabase();
         Object.defineProperty(broken, "select", {
             value: () => {
                 throw new Error("read failed");

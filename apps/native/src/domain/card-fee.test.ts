@@ -1,6 +1,7 @@
+import { cardFeeAmount, cardFeeBase } from "@outlayr/money/card-fee";
 import { describe, expect, it } from "vite-plus/test";
 
-import { cardFeeAmount, cardFeeBase, cardFeeOf } from "./card-fee";
+import { cardFeeOf } from "./card-fee";
 
 describe("cardFeeAmount", () => {
     it.each([[12.53, 0.035, 0.44]])("charges %d at %d as the bank did, %d", (base, rate, fee) => {

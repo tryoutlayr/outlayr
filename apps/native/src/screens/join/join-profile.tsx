@@ -98,7 +98,7 @@ function useLeaveSheet() {
     return () => (router.canGoBack() ? router.back() : router.replace("/"));
 }
 
-function useJoin(code: string, onRefusal: (kind: JoinErrorKind) => void) {
+function useJoin(onRefusal: (kind: JoinErrorKind) => void) {
     return useAtomAction(
         joinProfileCommand,
         {
@@ -153,7 +153,7 @@ function JoinSheet({ code, look, ownerName }: { code: string; look: InviteLook |
     const [joining, setJoining] = useState(false);
     const [refusal, setRefusal] = useState<JoinErrorKind | null>(null);
     const slow = useLongWait(joining);
-    const join = useJoin(code, (kind) => {
+    const join = useJoin((kind) => {
         setJoining(false);
         setRefusal(kind);
     });
@@ -168,7 +168,7 @@ function JoinSheet({ code, look, ownerName }: { code: string; look: InviteLook |
             <View collapsable={false} />
             <ScrollView contentContainerClassName="px-5 pt-3 pb-4" contentInsetAdjustmentBehavior="automatic">
                 <View className="flex-row items-center gap-3">
-                    <MemberAvatar id={ownerName ?? "inviter"} name={ownerName ?? "?"} size={40} />
+                    <MemberAvatar id={ownerName ?? "inviter"} name={ownerName ?? "?"} />
                     <InvitedLine name={ownerName} />
                 </View>
                 <View className="flex-row items-center gap-4 pt-6">
@@ -239,7 +239,7 @@ function AutoMemberJoin({ code }: { code: string }) {
     const db = useDatabase();
     const { accountId } = useAuthSession();
     const [refusal, setRefusal] = useState<JoinErrorKind | null>(null);
-    const join = useJoin(code, (kind) => setRefusal(kind));
+    const join = useJoin((kind) => setRefusal(kind));
     useWhen(accountId !== null, () => {
         if (accountId !== null) {
             join({ accountId, code, from: db });

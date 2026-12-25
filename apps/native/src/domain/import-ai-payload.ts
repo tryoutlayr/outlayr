@@ -1,7 +1,4 @@
-import type { ParsedImportFile } from "@/data/transfer-core";
 import type { CategoryBranch } from "@/lib/convex";
-
-import type { ColumnMapping } from "./import-header";
 
 export const MAX_LABELS = 200;
 
@@ -31,8 +28,6 @@ function dedupeLabels(raw: readonly string[]): string[] {
 }
 
 export function buildClassificationPayload(args: {
-    parsed: ParsedImportFile;
-    draft: Record<keyof ColumnMapping, number | null>;
     unresolvedLabels: readonly string[];
     categoryTree: readonly CategoryBranch[];
 }): ClassificationPayload | null {

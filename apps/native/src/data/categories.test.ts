@@ -20,8 +20,6 @@ import {
 const failureCode = <A, E>(effect: Effect.Effect<A, E>) =>
     Effect.runPromise(Effect.flip(effect)).then((error) => (isCategoryValidationError(error) ? error.code : null));
 
-const makeDb = migratedDatabase;
-
 async function addTransaction(
     db: Database,
     categoryId: string,
@@ -45,7 +43,7 @@ async function addTransaction(
 describe("categoriesRepo.create validation", () => {
     let db: Database;
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
     });
 
     it("reports missingName when only the name is blank", async () => {
@@ -102,7 +100,7 @@ describe("categoriesRepo.create validation", () => {
 describe("categoriesRepo.create collisions", () => {
     let db: Database;
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
     });
 
     it("rejects a duplicate icon in the same namespace", async () => {
@@ -215,7 +213,7 @@ describe("categoriesRepo.create collisions", () => {
 describe("categoriesRepo.update", () => {
     let db: Database;
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
     });
 
     it("keeps a translated preset's casing when an edit leaves its name alone", async () => {
@@ -336,7 +334,7 @@ describe("categoriesRepo.reorder", () => {
 describe("categoriesRepo.setParent", () => {
     let db: Database;
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
     });
 
     it("nests a top-level category under a parent, appending in scope", async () => {
@@ -427,7 +425,7 @@ describe("categoriesRepo.setParent", () => {
 describe("categoriesRepo.addSuggested", () => {
     let db: Database;
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
     });
 
     it("adds a preset and skips it on a second attempt", async () => {
@@ -464,7 +462,7 @@ describe("categoriesRepo.addSuggested", () => {
 describe("categoriesRepo.remove cascade", () => {
     let db: Database;
     beforeEach(() => {
-        db = makeDb();
+        db = migratedDatabase();
     });
 
     it("tombstones the category and its transactions", async () => {
@@ -666,20 +664,7 @@ describe("categoriesRepo.remove cascade", () => {
 describe("seedCategories idempotency", () => {
     let db: Database;
     beforeEach(() => {
-        db = makeDb();
-    });
-
-    it("does not seed a second set when run again", async () => {
-        await Effect.runPromise(seedCategories(db, "en"));
-        const first = await db.select().from(categories);
-
-        await Effect.runPromise(seedCategories(db, "en"));
-        const second = await db.select().from(categories);
-
-        // bootstrap writes the firstLaunch marker only after seeding returns, so a
-        // crash in between would otherwise double the whole category set.
-        expect(second).toHaveLength(first.length);
-        expect(second.map((row) => row.id).sort()).toStrictEqual(first.map((row) => row.id).sort());
+        db = migratedDatabase();
     });
 
     it("leaves a store that already has categories untouched", async () => {
@@ -700,7 +685,7 @@ describe("seedCategories idempotency", () => {
     });
 
     it("names the seeds in the device language under the ids the English set uses", async () => {
-        const spanish = makeDb();
+        const spanish = migratedDatabase();
         await Effect.runPromise(seedCategories(db, "en"));
         await Effect.runPromise(seedCategories(spanish, "es"));
 

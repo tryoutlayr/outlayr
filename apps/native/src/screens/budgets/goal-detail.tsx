@@ -16,7 +16,6 @@ import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { GoalDetailView } from "@/screens/budgets/components/goal-detail-view";
 import { GoalEditor } from "@/screens/budgets/components/goal-editor";
-import type { GoalEdit } from "@/screens/budgets/components/goal-editor";
 import { GoalTargetSheet } from "@/screens/budgets/components/goal-target-sheet";
 import type { GoalCommit, GoalTarget } from "@/screens/budgets/components/goal-target-sheet";
 import { useCommitLatch } from "@/screens/budgets/components/use-commit-latch";
@@ -90,7 +89,7 @@ export default function GoalScreen() {
                         currency={currency}
                         foreignCurrency={goal.currency === currency ? null : goal.currency}
                         name={goal.name}
-                        onChange={(edit: GoalEdit) => write(edit)}
+                        onChange={(edit) => write(edit)}
                         onChangeTarget={() => {
                             setRetarget({
                                 accountId: goal.accountId,

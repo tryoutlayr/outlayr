@@ -1,9 +1,9 @@
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
+import { isFavourite } from "@outlayr/money/favourite-currencies";
 import * as Cause from "effect/Cause";
 import { use } from "react";
 
 import type { Database } from "@/db/client";
-import { isFavourite } from "@/domain/favourite-currencies";
 import { useTranslation } from "@/i18n/context";
 import { notifyFailure } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";

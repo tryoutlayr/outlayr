@@ -244,8 +244,7 @@ const stageLoanPayment = Effect.fn("Loans.stagePayment")(function* stageLoanPaym
             },
         }),
     };
-    const staged = yield* stageTransfer(db, transfer).pipe(Effect.mapError(asLoansError(operation)));
-    return staged;
+    return yield* stageTransfer(db, transfer).pipe(Effect.mapError(asLoansError(operation)));
 });
 
 export interface RecordLoanPaymentInput {

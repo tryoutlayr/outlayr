@@ -15,13 +15,7 @@ import { useSyncStatus } from "@/data/use-sync-status";
 import { formatDayHeader, formatTime } from "@/domain/dates";
 import { freeSyncWaiting } from "@/domain/free-sync";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
-import {
-    effectiveCapabilityStatus,
-    ownsSyncSwitch,
-    syncLimitTrigger,
-    syncPresentation,
-    syncRunnable,
-} from "@/domain/sync-status";
+import { effectiveCapabilityStatus, ownsSyncSwitch, syncLimitTrigger, syncPresentation } from "@/domain/sync-status";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useRegionCode } from "@/hooks/use-region-code";
@@ -63,13 +57,12 @@ export function Sync() {
     const runAdoption = useAtomAction(runAdoptionCommand, { ...handlers, onSuccess: syncTracked(true) }, SILENT);
     const optIn = useAtomAction(optInFreeSyncCommand, { ...handlers, onSuccess: syncTracked(true) }, SILENT);
 
-    const runnable = syncRunnable(enabled);
     const capability = effectiveCapabilityStatus({
         accountId,
         cloud: cloudRuntime === null ? "unconfigured" : "configured",
         local: false,
         pending,
-        syncEnabled: runnable,
+        syncEnabled: enabled,
         syncedAt,
     });
     const owned = ownsSyncSwitch(capability.kind, status);

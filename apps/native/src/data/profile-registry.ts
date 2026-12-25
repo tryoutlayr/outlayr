@@ -17,8 +17,10 @@ import { deleteProfileLedger, profileLedgerDeletionPending } from "./profile-led
 
 let registry: { db: Database; own: boolean } | null = null;
 
-/** Tombstones arrive from the server, so this reruns after a Personal sync, not only when the registry opens. */
-/** Tombstoned profiles whose ledger, held captures or routes are still on this device. */
+/**
+ * Tombstoned profiles whose ledger, held captures or routes are still on this device. Tombstones arrive from the
+ * server, so this reruns after a Personal sync, not only when the registry opens.
+ */
 export const deletedProfilesOwed = Effect.fn("ProfileRegistry.deletedOwed")(function* deletedProfilesOwed(
     db: Database
 ) {

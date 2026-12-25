@@ -119,7 +119,7 @@ const importScannedOrders = Effect.fn("InstallmentOrder.importScannedOrders")(fu
             { onFeesFailed, onOrdered: () => onSaved(position) }
         ).pipe(
             // The write re-reads the zone, so a scan the screen judged standing can come out empty.
-            // Skip it like before rather than abort the orders after it.
+            // Skipping an empty schedule lets the orders after it still save.
             Effect.catchIf(
                 (error) => error instanceof InstallmentsError && error.reason === "empty-schedule",
                 () => Effect.succeed(null)

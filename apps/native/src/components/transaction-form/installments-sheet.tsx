@@ -193,11 +193,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                     fee={form.feeLine(row)}
                                     key={row.sequence}
                                     money={money}
-                                    onAmount={() =>
-                                        row.sequence === 0
-                                            ? openPad("upfront", upfront)
-                                            : openPad({ sequence: row.sequence }, row.amount)
-                                    }
+                                    onAmount={() => openPad({ sequence: row.sequence }, row.amount)}
                                     onDate={(next) => form.editDate(row.sequence, next)}
                                     onPress={() =>
                                         row.sequence === 0

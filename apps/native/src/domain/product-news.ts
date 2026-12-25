@@ -34,10 +34,6 @@ export function productNewsChoice(value: boolean): "yes" | "no" {
     return value ? "yes" : "no";
 }
 
-export function productNewsOn(view: ProductNewsSnapshot | null): boolean {
-    return view?.choice === "yes";
-}
-
 export function productNewsGuardsClear(guards: ProductNewsGuardState): boolean {
     return (
         guards.onTabs &&

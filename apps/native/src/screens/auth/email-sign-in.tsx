@@ -105,7 +105,7 @@ function useRequest<Tag extends string>() {
         },
         onSettled: () => setBusy(null),
     };
-    return { busy, error, handlers, run, setError };
+    return { busy, error, handlers, run };
 }
 
 function EmailStep({ email: givenEmail, route }: Flow) {

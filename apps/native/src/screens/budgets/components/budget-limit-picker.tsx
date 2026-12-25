@@ -289,11 +289,9 @@ export function BudgetLimitPicker({
                         >
                             {/* Skia's canvas swallows touches, so the wrapper's pan detector needs it to opt out. */}
                             <Canvas pointerEvents="none" style={{ height: CHART_HEIGHT, width }}>
-                                {geometry.area ? (
-                                    <SkPath color={withAlpha(colors.foreground, 0.06)} path={geometry.area} />
-                                ) : null}
+                                <SkPath color={withAlpha(colors.foreground, 0.06)} path={geometry.area} />
 
-                                {geometry.area && geometry.hatch && total > limit ? (
+                                {geometry.hatch && total > limit ? (
                                     <SkGroup clip={geometry.area}>
                                         <SkGroup clip={{ height: limitYCommitted, width, x: 0, y: 0 }}>
                                             <SkPath
@@ -320,33 +318,29 @@ export function BudgetLimitPicker({
                                 />
 
                                 {/* One path drawn twice, clipped either side of the limit. */}
-                                {geometry.curve ? (
-                                    <>
-                                        <SkGroup
-                                            clip={{
-                                                height: CHART_HEIGHT - limitYCommitted,
-                                                width,
-                                                x: 0,
-                                                y: limitYCommitted,
-                                            }}
-                                        >
-                                            <SkPath
-                                                color={colors.foreground}
-                                                path={geometry.curve}
-                                                strokeWidth={2.2}
-                                                style="stroke"
-                                            />
-                                        </SkGroup>
-                                        <SkGroup clip={{ height: limitYCommitted, width, x: 0, y: 0 }}>
-                                            <SkPath
-                                                color={colors.overBudget}
-                                                path={geometry.curve}
-                                                strokeWidth={2.2}
-                                                style="stroke"
-                                            />
-                                        </SkGroup>
-                                    </>
-                                ) : null}
+                                <SkGroup
+                                    clip={{
+                                        height: CHART_HEIGHT - limitYCommitted,
+                                        width,
+                                        x: 0,
+                                        y: limitYCommitted,
+                                    }}
+                                >
+                                    <SkPath
+                                        color={colors.foreground}
+                                        path={geometry.curve}
+                                        strokeWidth={2.2}
+                                        style="stroke"
+                                    />
+                                </SkGroup>
+                                <SkGroup clip={{ height: limitYCommitted, width, x: 0, y: 0 }}>
+                                    <SkPath
+                                        color={colors.overBudget}
+                                        path={geometry.curve}
+                                        strokeWidth={2.2}
+                                        style="stroke"
+                                    />
+                                </SkGroup>
 
                                 {crossing == null ? null : (
                                     <SkPath

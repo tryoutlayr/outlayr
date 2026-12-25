@@ -4,9 +4,8 @@ import { withAlpha } from "@/theme/shade";
 
 const PALETTE = ["#c2371b", "#8a5cc2", "#c27a1b", "#2f6f9f", "#1f7a5a"] as const;
 
-const FONT_SIZE = { 16: 8, 20: 10, 24: 11, 32: 13, 40: 16, 56: 22 } as const;
-
-export type MemberAvatarSize = keyof typeof FONT_SIZE;
+const SIZE = 40;
+const FONT_SIZE = 16;
 
 const HASH_LIMIT = 1_000_003;
 
@@ -25,11 +24,10 @@ function firstLetter(name: string): string {
 interface MemberAvatarProps {
     id: string;
     name: string;
-    size?: MemberAvatarSize;
 }
 
 /** People only: accounts and categories have their own tiles. */
-export function MemberAvatar({ id, name, size = 32 }: MemberAvatarProps) {
+export function MemberAvatar({ id, name }: MemberAvatarProps) {
     const color = colorFor(id);
     return (
         <View
@@ -37,13 +35,13 @@ export function MemberAvatar({ id, name, size = 32 }: MemberAvatarProps) {
             style={{
                 alignItems: "center",
                 backgroundColor: withAlpha(color, 0.22),
-                borderRadius: size / 2,
-                height: size,
+                borderRadius: SIZE / 2,
+                height: SIZE,
                 justifyContent: "center",
-                width: size,
+                width: SIZE,
             }}
         >
-            <Text maxFontSizeMultiplier={1} style={{ color, fontSize: FONT_SIZE[size], fontWeight: "700" }}>
+            <Text maxFontSizeMultiplier={1} style={{ color, fontSize: FONT_SIZE, fontWeight: "700" }}>
                 {firstLetter(name)}
             </Text>
         </View>

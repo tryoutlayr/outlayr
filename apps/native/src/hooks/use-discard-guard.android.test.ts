@@ -82,13 +82,13 @@ describe("useDiscardGuard on Android", () => {
         expect(mockGuardAtPop).toStrictEqual([false]);
     });
 
-    it.each(["POP"])("asks on %s and leaves on Discard once the lowered guard has rendered", async (type) => {
+    it("asks on POP and leaves on Discard once the lowered guard has rendered", async () => {
         // POP is a full-screen dialog's app-bar X: it is not a swipe.
         const alert = vi.spyOn(Alert, "alert").mockReturnValue(undefined);
         const repeat = vi.fn(() => mockGuardAtPop.push(mockLastGuard().prevent));
         await dirtyGuard();
 
-        mockLastGuard().callback({ data: { action: { type } }, repeat });
+        mockLastGuard().callback({ data: { action: { type: "POP" } }, repeat });
         expect(repeat).not.toHaveBeenCalled();
         expect(alert.mock.calls[0]?.[3]).toStrictEqual({ cancelable: true });
         const buttons = alert.mock.calls[0]?.[2] as AlertButton[];

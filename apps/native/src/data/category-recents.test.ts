@@ -4,7 +4,7 @@ import type { Database } from "@/db/client";
 import { categories, transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
 
-import { RECENT_CATEGORY_LIMIT, recentCategoryIdsQuery } from "./category-recents";
+import { recentCategoryIdsQuery } from "./category-recents";
 
 let clock = 0;
 
@@ -48,8 +48,8 @@ function log(
         .run();
 }
 
-function ids(db: Database, income: boolean, limit = RECENT_CATEGORY_LIMIT): string[] {
-    return recentCategoryIdsQuery(db, income, limit)
+function ids(db: Database, income: boolean): string[] {
+    return recentCategoryIdsQuery(db, income)
         .all()
         .map((row) => row.categoryId)
         .filter((id): id is string => id != null);

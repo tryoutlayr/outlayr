@@ -33,7 +33,6 @@ export type Category = typeof categories.$inferSelect;
 const CategoriesOperation = Schema.Literals([
     "seed",
     "validate",
-    "suggest",
     "addSuggested",
     "create",
     "remove",

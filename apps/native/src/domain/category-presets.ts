@@ -10,7 +10,6 @@ export function findCategoryPreset(categoryName: string): SuggestedCategoryPrese
     return ALL_CATEGORY_PRESETS.find((preset) => preset.name === categoryName) ?? null;
 }
 
-// Hashed, not random, so a suggestion no preset covers keeps its colour across devices and re-renders.
 export interface PendingCategory {
     color: string;
     emoji: string | null;
@@ -19,6 +18,7 @@ export interface PendingCategory {
     parentName: string | null;
 }
 
+// Hashed, not random, so a suggestion no preset covers keeps its colour across devices and re-renders.
 export function presetForName(categoryName: string): SuggestedCategoryPreset {
     const exact = findCategoryPreset(categoryName);
     if (exact != null) {

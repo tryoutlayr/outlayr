@@ -154,9 +154,8 @@ function RunwayPlot({
               });
 
     const draw = useChartDraw(animated);
-    const pointCount = dayCount;
-    const drawnLine = useChartPath(geometry.linePath, animated, pointCount);
-    const drawnFill = useChartPath(geometry.areaPath, animated, pointCount);
+    const drawnLine = useChartPath(geometry.linePath, animated, dayCount);
+    const drawnFill = useChartPath(geometry.areaPath, animated, dayCount);
     const activeDay = useSharedValue(-1);
     const labelOpacity = useAnimatedStyle(() => ({ opacity: draw.get() }));
 
@@ -257,10 +256,9 @@ function RunwayPlot({
         outflow: dotColor("outflow"),
         payday: colors.income,
     };
-    const marker = markerDay === undefined ? null : markerDay;
-    const markerX = marker === null ? 0 : geometry.plot.x(markerIndex);
-    const markerY = marker === null ? 0 : geometry.plot.y(marker.close);
-    const hasMarkerDot = marker !== null && marker.dotKind !== null;
+    const markerX = markerDay === undefined ? 0 : geometry.plot.x(markerIndex);
+    const markerY = markerDay === undefined ? 0 : geometry.plot.y(markerDay.close);
+    const hasMarkerDot = markerDay !== undefined && markerDay.dotKind !== null;
 
     return (
         <View
@@ -322,7 +320,7 @@ function RunwayPlot({
                             </SkGroup>
                         ))}
 
-                        {selectedIndex < 0 || marker === null ? null : (
+                        {selectedIndex < 0 || markerDay === undefined ? null : (
                             <>
                                 <SkPath
                                     color={withAlpha(colors.foreground, 0.55)}

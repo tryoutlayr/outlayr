@@ -100,11 +100,6 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
     return "settled";
 });
 
-export const reconcileAdoptionCommand = createRuntimeCommand(appRuntime, {
-    execute: reconcileAdoption,
-    label: "adoption:reconcile",
-});
-
 export const completeAdoptionCommand = createRuntimeCommand(appRuntime, {
     execute: (input: { accountId: string; actions: AdoptionActions; db: Database }) =>
         completeAdoption(input.db, adoptionEngine(input.db), input.actions, input.accountId),

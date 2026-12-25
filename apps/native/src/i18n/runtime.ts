@@ -41,7 +41,7 @@ export function translateNow(key: TranslatableKey, params?: TranslationParams): 
 
 export function translateIn(language: Language, key: TranslatableKey, params?: TranslationParams): string {
     return translate(key, {
-        catalog: CATALOGS[language] ?? EN,
+        catalog: CATALOGS[language],
         fallback: EN,
         params,
     });

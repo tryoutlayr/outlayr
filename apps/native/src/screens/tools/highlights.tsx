@@ -87,7 +87,7 @@ export function Suggestions({ tools, columns }: Props) {
                 <Pressable
                     testID="explore-personalize"
                     accessibilityRole="button"
-                    accessibilityLabel={enabled ? t("explore.turnOff") : label}
+                    accessibilityLabel={label}
                     accessibilityState={{ selected: enabled }}
                     hitSlop={8}
                     style={styles.edit}

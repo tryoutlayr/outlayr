@@ -467,13 +467,6 @@ const calculator = {
             fr: "1 {base} =",
             pt: "1 {base} =",
         }),
-        "calculator.rate.line": t({
-            en: "1 {base} = {value}",
-            de: "1 {base} = {value}",
-            es: "1 {base} = {value}",
-            fr: "1 {base} = {value}",
-            pt: "1 {base} = {value}",
-        }),
         "calculator.rate.set": t({
             en: "Set exchange rate",
             de: "Wechselkurs festlegen",
@@ -665,13 +658,6 @@ const calculator = {
             es: "Agregar datos de cobro",
             fr: "Ajouter des coordonnées de paiement",
             pt: "Adicionar dados de pagamento",
-        }),
-        "calculator.title": t({
-            en: "Calculator",
-            de: "Rechner",
-            es: "Calculadora",
-            fr: "Calculatrice",
-            pt: "Calculadora",
         }),
     },
     key: "calculator" as const,

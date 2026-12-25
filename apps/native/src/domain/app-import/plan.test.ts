@@ -1,44 +1,14 @@
 import { analyzeSnapshot } from "@outlayr/importer/analysis";
 import { defaultChoices, keepModeCategories } from "@outlayr/importer/defaults";
 import { buildImportPlan } from "@outlayr/importer/plan";
-import { readMoneyManagerArchive } from "@outlayr/importer/sources/money-manager/archive";
-import { readMoneyManagerSnapshot } from "@outlayr/importer/sources/money-manager/snapshot";
-import type { SqlAll } from "@outlayr/importer/sources/money-manager/snapshot";
 import type { OutlayrLedgerState } from "@outlayr/importer/types";
-import { deviceOffset } from "@outlayr/money/ledger-zone";
-import BetterSqlite3 from "better-sqlite3";
 import { describe, expect, it } from "vite-plus/test";
 
-import { presetLabel } from "@/data/categories-core";
-
-import { buildMoneyManagerFixture } from "./fixture";
-
-const EMPTY: OutlayrLedgerState = {
-    accounts: [],
-    budgetCategoryIds: [],
-    presetLabel: (preset) => presetLabel(preset),
-    categories: [],
-    currency: "USD",
-    currencyChosen: false,
-    entries: [],
-    offsetAt: deviceOffset,
-};
-
-function opened() {
-    const archive = readMoneyManagerArchive(buildMoneyManagerFixture());
-    if (!archive.ok) {
-        throw new Error(archive.error.kind);
-    }
-    const sqlite = new BetterSqlite3(Buffer.from(archive.database));
-    const all: SqlAll = (sql) => sqlite.prepare(sql).all() as Record<string, unknown>[];
-    const snap = readMoneyManagerSnapshot(all);
-    sqlite.close();
-    return snap;
-}
+import { emptyLedger, openMoneyManagerSnapshot } from "@/lib/test-money-manager";
 
 describe("buildImportPlan", () => {
     it("books a foreign entry on a non-USD account at what the account was charged", () => {
-        const base = opened();
+        const base = openMoneyManagerSnapshot();
         const snap = {
             ...base,
             accounts: base.accounts.map((account) =>
@@ -48,8 +18,8 @@ describe("buildImportPlan", () => {
                 entry.uid === "e-cop" ? { ...entry, accountAmount: 76_481, amount: 20.8, currency: "USD" } : entry
             ),
         };
-        const analysis = analyzeSnapshot(snap, EMPTY);
-        const plan = buildImportPlan(snap, analysis, defaultChoices(snap, analysis, EMPTY), EMPTY);
+        const analysis = analyzeSnapshot(snap, emptyLedger);
+        const plan = buildImportPlan(snap, analysis, defaultChoices(snap, analysis, emptyLedger), emptyLedger);
         expect(plan.entries.find((entry) => entry.note === "Trip")).toMatchObject({
             amount: 76_481,
             currency: "COP",
@@ -58,9 +28,9 @@ describe("buildImportPlan", () => {
     });
 
     it("folds duplicates, turns pairs and a one-sided transfer into the right rows, and freezes a foreign rate", () => {
-        const snap = opened();
-        const analysis = analyzeSnapshot(snap, EMPTY);
-        const plan = buildImportPlan(snap, analysis, defaultChoices(snap, analysis, EMPTY), EMPTY);
+        const snap = openMoneyManagerSnapshot();
+        const analysis = analyzeSnapshot(snap, emptyLedger);
+        const plan = buildImportPlan(snap, analysis, defaultChoices(snap, analysis, emptyLedger), emptyLedger);
 
         expect(plan.accounts.map((account) => account.key)).toStrictEqual(["cash", "visa", "zinli", "spare"]);
         expect(plan.accounts.find((account) => account.key === "visa")?.kind).toBe("liability");
@@ -105,9 +75,9 @@ describe("buildImportPlan", () => {
     });
 
     it("drops rows on or after the overlap day and skips a budget the ledger already has", () => {
-        const snap = opened();
+        const snap = openMoneyManagerSnapshot();
         const overlapLedger: OutlayrLedgerState = {
-            ...EMPTY,
+            ...emptyLedger,
             entries: [
                 {
                     accountId: null,
@@ -127,7 +97,7 @@ describe("buildImportPlan", () => {
         expect(cutoff.entries).toHaveLength(8);
 
         const budgeted: OutlayrLedgerState = {
-            ...EMPTY,
+            ...emptyLedger,
             budgetCategoryIds: ["g1"],
             categories: [
                 {
@@ -145,13 +115,13 @@ describe("buildImportPlan", () => {
         const analysis = analyzeSnapshot(snap, budgeted);
         const plan = buildImportPlan(snap, analysis, defaultChoices(snap, analysis, budgeted), budgeted);
         expect(plan.budgets).toStrictEqual([{ amount: 100, categoryKey: "mm:allowance" }]);
-        expect(keepModeCategories(snap, analysis, EMPTY).mercado).toStrictEqual({ kind: "new" });
+        expect(keepModeCategories(snap, analysis, emptyLedger).mercado).toStrictEqual({ kind: "new" });
     });
 
     it("renames an untouched preset category to the one source category name landing on it", () => {
-        const snap = opened();
+        const snap = openMoneyManagerSnapshot();
         const seeded = (customName: boolean): OutlayrLedgerState => ({
-            ...EMPTY,
+            ...emptyLedger,
             categories: [
                 {
                     color: "#53915A",
@@ -183,14 +153,14 @@ describe("buildImportPlan", () => {
     });
 
     it("uses noon when the write timestamp falls on another local day", () => {
-        const snap = opened();
+        const snap = openMoneyManagerSnapshot();
         const market = snap.entries.find((entry) => entry.uid === "e-mercado");
         if (market == null) {
             throw new Error("missing market entry");
         }
         market.createdAt = new Date(2024, 2, 1, 15, 4).getTime();
-        const analysis = analyzeSnapshot(snap, EMPTY);
-        const plan = buildImportPlan(snap, analysis, defaultChoices(snap, analysis, EMPTY), EMPTY);
+        const analysis = analyzeSnapshot(snap, emptyLedger);
+        const plan = buildImportPlan(snap, analysis, defaultChoices(snap, analysis, emptyLedger), emptyLedger);
         const imported = plan.entries.find((entry) => entry.note === "Market");
         expect(imported?.date.getFullYear()).toBe(2024);
         expect(imported?.date.getMonth()).toBe(2);

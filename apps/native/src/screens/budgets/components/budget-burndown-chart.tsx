@@ -25,7 +25,7 @@ import { useColors } from "@/theme/use-colors";
 
 interface BudgetBurndownChartProps {
     burndown: Burndown;
-    height?: number;
+    height: number;
     limit: number;
     /** The scrubbed day, 1-indexed, or null when the finger lifts. */
     onScrub?: (day: number | null) => void;
@@ -112,9 +112,8 @@ function scrubRule(x: number, plot: Plot) {
 function makeGeometry(burndown: Burndown, limit: number, width: number, height: number, pad: Pad) {
     const plot = makePlot(burndown, limit, width, height, pad);
     const last = burndown.points.at(-1);
-    const actualD = actualPathD(burndown, limit, plot);
+    const actual = actualPathD(burndown, limit, plot);
 
-    const actual = actualD;
     const ideal = `M ${plot.x(1)} ${plot.y(limit)} L ${plot.x(burndown.totalDays)} ${plot.y(0)}`;
 
     const projection =
@@ -122,7 +121,7 @@ function makeGeometry(burndown: Burndown, limit: number, width: number, height: 
             ? `M ${plot.x(last.day)} ${plot.y(last.balance)} L ${plot.x(burndown.totalDays)} ${plot.y(burndown.projectedBalance)}`
             : null;
 
-    const surplus = `${actualD} L ${plot.x(last?.day ?? 1)} ${plot.zeroY} L ${plot.x(1)} ${plot.zeroY} Z`;
+    const surplus = `${actual} L ${plot.x(last?.day ?? 1)} ${plot.zeroY} L ${plot.x(1)} ${plot.zeroY} Z`;
 
     const deficit =
         burndown.runwayDay != null && last ? deficitPathD(burndown, plot, last, plot.x(burndown.runwayDay)) : null;
@@ -248,7 +247,7 @@ export function BudgetBurndownChart({
     burndown,
     limit,
     width,
-    height = 150,
+    height,
     onScrub,
     scrubValue,
     thumbnail = false,
@@ -335,9 +334,7 @@ export function BudgetBurndownChart({
         >
             {/* Skia's canvas swallows touches, so the wrapper's pan detector needs it to opt out. */}
             <Canvas pointerEvents="none" style={{ height, width }}>
-                {geometry.surplus ? (
-                    <SkPath color={withAlpha(colors.foreground, 0.07)} opacity={draw} path={surplus} />
-                ) : null}
+                <SkPath color={withAlpha(colors.foreground, 0.07)} opacity={draw} path={surplus} />
 
                 {geometry.deficit && geometry.hatch ? (
                     <SkGroup clip={deficit} opacity={draw}>
@@ -350,35 +347,17 @@ export function BudgetBurndownChart({
                     </SkGroup>
                 ) : null}
 
-                {geometry.ideal ? (
-                    <SkPath color={colors.muted} path={ideal} strokeWidth={1} style="stroke">
-                        <DashPathEffect intervals={[...CHART_DASH.reference]} />
-                    </SkPath>
-                ) : null}
+                <SkPath color={colors.muted} path={ideal} strokeWidth={1} style="stroke">
+                    <DashPathEffect intervals={[...CHART_DASH.reference]} />
+                </SkPath>
 
                 {/* One path drawn twice, clipped either side of the zero rule. */}
-                {geometry.actual ? (
-                    <>
-                        <SkGroup clip={aboveZero}>
-                            <SkPath
-                                color={colors.foreground}
-                                end={draw}
-                                path={actual}
-                                strokeWidth={2.2}
-                                style="stroke"
-                            />
-                        </SkGroup>
-                        <SkGroup clip={belowZero}>
-                            <SkPath
-                                color={colors.overBudget}
-                                end={draw}
-                                path={actual}
-                                strokeWidth={2.2}
-                                style="stroke"
-                            />
-                        </SkGroup>
-                    </>
-                ) : null}
+                <SkGroup clip={aboveZero}>
+                    <SkPath color={colors.foreground} end={draw} path={actual} strokeWidth={2.2} style="stroke" />
+                </SkGroup>
+                <SkGroup clip={belowZero}>
+                    <SkPath color={colors.overBudget} end={draw} path={actual} strokeWidth={2.2} style="stroke" />
+                </SkGroup>
 
                 {geometry.projection ? (
                     <SkPath
@@ -392,9 +371,7 @@ export function BudgetBurndownChart({
                     </SkPath>
                 ) : null}
 
-                {geometry.axis ? (
-                    <SkPath color={colors.foreground} path={axis} strokeWidth={1.6} style="stroke" />
-                ) : null}
+                <SkPath color={colors.foreground} path={axis} strokeWidth={1.6} style="stroke" />
 
                 {runwayX == null ? null : (
                     <RunwayMark

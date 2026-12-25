@@ -36,15 +36,10 @@ interface StepWhenProps {
     /** Opens the host's date picker; the stage has no calendar of its own. */
     onPick: () => void;
     onSelect: (date: Date) => void;
-    /**
-     * Defaults to the form's "Date" field label; a host with a better key passes it here
-     * rather than this file minting copy.
-     */
-    pickLabel?: string;
     daysOffered?: number;
 }
 
-export function StepWhen({ date, daysOffered = DAYS_OFFERED, now, onPick, onSelect, pickLabel, zone }: StepWhenProps) {
+export function StepWhen({ date, daysOffered = DAYS_OFFERED, now, onPick, onSelect, zone }: StepWhenProps) {
     const t = useTranslation();
     const { language } = useLanguage();
 
@@ -66,7 +61,7 @@ export function StepWhen({ date, daysOffered = DAYS_OFFERED, now, onPick, onSele
     if (!chosenDay) {
         options.push({ id: "chosen", label: formatSentenceDate(date, language, zone) });
     }
-    options.push({ id: "pick", label: pickLabel ?? t("transaction.field.date") });
+    options.push({ id: "pick", label: t("transaction.sentence.when.pick") });
 
     const pick = (id: WhenOptionId) => {
         const picked = days.find((option) => option.id === id);

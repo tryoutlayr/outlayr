@@ -319,6 +319,7 @@ export function Title({ className, leading, title }: { className: string; leadin
     );
 }
 
+// React Navigation calls `headerTitle` as a plain function, so the arc's hooks need this component around them.
 function HeaderArc({ value }: { value: number }) {
     return <SmileProgress value={value} />;
 }

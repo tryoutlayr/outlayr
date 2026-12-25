@@ -98,9 +98,8 @@ export function useExploreSections(query: string) {
     }
     automation.push(tool("webhooks", t("nav.settings.webhooks"), WebhookIcon, "/settings/integrations/webhooks"));
 
-    const sections: { kind: "money" | "grid" | "rows" | "data"; title: string; tools: Tool[] }[] = [
+    const sections: { title: string; tools: Tool[] }[] = [
         {
-            kind: "money",
             title: t("explore.manage"),
             tools: [
                 tool("accounts", t("accounts.title"), Wallet01Icon, BALANCES_ACCOUNTS),
@@ -118,7 +117,6 @@ export function useExploreSections(query: string) {
             ],
         },
         {
-            kind: "grid",
             title: t("explore.plan"),
             tools: [
                 tool(
@@ -145,9 +143,8 @@ export function useExploreSections(query: string) {
                 tool("year", t("explore.year"), NotebookPenIcon, "/insights/plan"),
             ],
         },
-        { kind: "rows", title: t("explore.automate"), tools: automation },
+        { title: t("explore.automate"), tools: automation },
         {
-            kind: "data",
             title: t("explore.data"),
             tools: [
                 tool(
@@ -174,7 +171,6 @@ export function useExploreSections(query: string) {
             ],
         },
         {
-            kind: "rows",
             title: "Outlayr",
             tools: [
                 tool(
@@ -193,11 +189,11 @@ export function useExploreSections(query: string) {
     if (!query.trim()) {
         return sections;
     }
-    return sections.flatMap(({ kind, title, tools }) => {
+    return sections.flatMap(({ title, tools }) => {
         const matches = matchSettings(
             tools.map((item) => ({ id: item.title, title: item.title, context: [title, item.keywords].join(" ") })),
             query
         );
-        return matches.length ? [{ kind, title, tools: tools.filter((item) => matches.includes(item.title)) }] : [];
+        return matches.length ? [{ title, tools: tools.filter((item) => matches.includes(item.title)) }] : [];
     });
 }

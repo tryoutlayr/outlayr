@@ -36,14 +36,6 @@ const loans = {
             pt: "Pagar",
             "pt-PT": "Pagar",
         }),
-        "loans.feeNote": t({
-            en: "Interest · {loan}",
-            de: "Zinsen · {loan}",
-            es: "Intereses · {loan}",
-            fr: "Intérêts · {loan}",
-            pt: "Juros · {loan}",
-            "pt-PT": "Juros · {loan}",
-        }),
         "loans.field.annualInterest": t({
             en: "Annual interest",
             de: "Jahreszins",
@@ -149,14 +141,6 @@ const loans = {
             fr: "Jour de paiement",
             pt: "Dia de pagamento",
             "pt-PT": "Dia de pagamento",
-        }),
-        "loans.field.term": t({
-            en: "Term · {count} months",
-            de: "Laufzeit · {count} Monate",
-            es: "Plazo · {count} meses",
-            fr: "Durée · {count} mois",
-            pt: "Prazo · {count} meses",
-            "pt-PT": "Prazo · {count} meses",
         }),
         "loans.field.termInvalid": t({
             en: "Enter a whole number of months.",

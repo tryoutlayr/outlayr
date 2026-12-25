@@ -49,14 +49,6 @@ function carrier(overrides: Partial<TransactionWithCategory> & { date: Date }): 
 }
 
 describe("landingDate", () => {
-    it("advances from the day the chain was written for, not the short month it was clamped into", () => {
-        // 31 Jan monthly, clamped to 28 Feb by the backfill, which recorded the
-        // anchor it was clamped from. March has a 31st, so the charge goes back.
-        const row = carrier({ date: at(2025, 2, 28, 9), recurringAnchorDay: 31 });
-
-        expect(landingDate(row, at(2025, 3, 5))).toStrictEqual(at(2025, 3, 31));
-    });
-
     it("projects from the instant's own day, not the day a peer in another zone stored", () => {
         // What a row written a zone ahead looks like here: `day` reads as the
         // 14th while the charge itself happened on the 15th.

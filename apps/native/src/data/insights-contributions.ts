@@ -27,7 +27,7 @@ export type LedgerContribution = InsightsContribution & { id: string };
 // FX rounding is shared by all entries in a UTC day, even those before a local window opens.
 const utcDayOf = (date: Date) => new Date(utcDayStart(date.getTime()));
 
-// The reactive hook builds this same query itself and this async form feeds the tests, so keep them in step.
+// The reactive hook builds this same query itself and the widgets call this async form, so keep them in step.
 export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger")(function* loadContributionLedger(
     db: SpendDb,
     now: Date,

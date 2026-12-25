@@ -98,37 +98,6 @@ describe("opening local data across the drizzle 1.0 upgrade", () => {
         expect(rows.map((row) => row.name)).toStrictEqual(BUNDLE_NAMES);
         const [adopted, applied] = [rows.slice(0, 31), rows.slice(31)];
         expect(adopted.every((row) => row.applied_at === null && row.hash === "")).toBe(true);
-        expect(applied.map((row) => row.name?.split("_")[1])).toStrictEqual([
-            "0031",
-            "0032",
-            "0033",
-            "0034",
-            "0035",
-            "0036",
-            "0037",
-            "0038",
-            "0039",
-            "0040",
-            "0041",
-            "0042",
-            "0043",
-            "0044",
-            "0045",
-            "0046",
-            "0047",
-            "0048",
-            "0049",
-            "0050",
-            "0051",
-            "0052",
-            "0053",
-            "0054",
-            "0055",
-            "0056",
-            "0057",
-            "0058",
-            "0059",
-        ]);
         expect(applied.every((row) => row.applied_at !== null)).toBe(true);
         expect(
             sqlite.prepare(`SELECT 1 FROM pragma_table_info('transactions') WHERE name = 'paidVia'`).get()

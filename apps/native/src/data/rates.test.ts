@@ -10,7 +10,15 @@ import { asCloudCall } from "@/lib/fake-cloud";
 
 import { applyRecentRates, isThrottled, pullRatesIfDue, RATE_ROWS_PER_CHUNK, RATES_THROTTLE_MS } from "./rates";
 import type { PullRatesFn, RateWireRow } from "./rates";
-import { ratesRevision, subscribeRatesRevision } from "./rates-revision";
+import { subscribeRatesRevision } from "./rates-revision";
+
+function countBumps() {
+    let calls = 0;
+    const unsubscribe = subscribeRatesRevision(() => {
+        calls += 1;
+    });
+    return { calls: () => calls, unsubscribe };
+}
 
 describe("chunkRows", () => {
     it("splits into contiguous chunks with a possibly short tail", () => {
@@ -226,7 +234,7 @@ describe("pullRatesIfDue", () => {
         await db.insert(exchangeRates).values(wireRow("VES", "2020-01-01"));
         const duplicate = wireRow("EUR", "2026-07-28");
         const { pull } = pagedPuller([[duplicate, duplicate]]);
-        const before = ratesRevision();
+        const bumps = countBumps();
 
         // `toMatchObject`, not `.rejects.toThrow()`: the native `SqliteError` comes from another realm, so `toThrow()`
         // can report "did not throw".
@@ -235,7 +243,8 @@ describe("pullRatesIfDue", () => {
         });
         await expect(storedRates(db)).resolves.toStrictEqual([{ date: "2020-01-01", quote: "VES" }]);
         await expect(lastPullAt(db)).resolves.toBeNull();
-        expect(ratesRevision()).toBe(before);
+        expect(bumps.calls()).toBe(0);
+        bumps.unsubscribe();
     });
 
     it("bumps only once the replaced cache is readable", async () => {
@@ -263,11 +272,12 @@ describe("pullRatesIfDue", () => {
             wireRow(index === RATE_ROWS_PER_CHUNK ? "Q0" : `Q${index}`, "2026-07-28")
         );
         const { pull } = pagedPuller([rows]);
-        const before = ratesRevision();
+        const bumps = countBumps();
 
         await expect(Effect.runPromise(pullRatesIfDue(db, pull, { now: NOW }))).rejects.toThrow();
 
-        expect(ratesRevision()).toBe(before);
+        expect(bumps.calls()).toBe(0);
+        bumps.unsubscribe();
         await expect(storedRates(db)).resolves.toStrictEqual([{ date: "2020-01-01", quote: "VES" }]);
     });
 });
@@ -276,14 +286,15 @@ describe("applyRecentRates", () => {
     it("updates today's rate in place and leaves earlier days alone", async () => {
         const db = makeDb();
         await db.insert(exchangeRates).values([wireRow("EUR", "2026-07-27"), wireRow("EUR", "2026-07-28")]);
-        const before = ratesRevision();
+        const bumps = countBumps();
 
         const landed = await Effect.runPromise(
             applyRecentRates(db, [{ ...wireRow("EUR", "2026-07-28"), rate: 0.88 }, wireRow("GBP", "2026-07-28")])
         );
 
         expect(landed).toBe(true);
-        expect(ratesRevision()).toBe(before + 1);
+        expect(bumps.calls()).toBe(1);
+        bumps.unsubscribe();
         await expect(
             db
                 .select({ date: exchangeRates.date, quote: exchangeRates.quote, rate: exchangeRates.rate })
@@ -299,23 +310,25 @@ describe("applyRecentRates", () => {
     it("bumps once for the same delivery applied twice", async () => {
         const db = makeDb();
         const delivery = [wireRow("EUR", "2026-07-27"), wireRow("EUR", "2026-07-28")];
-        const before = ratesRevision();
+        const bumps = countBumps();
 
         await expect(Effect.runPromise(applyRecentRates(db, delivery))).resolves.toBe(true);
         await expect(Effect.runPromise(applyRecentRates(db, delivery))).resolves.toBe(false);
-        expect(ratesRevision()).toBe(before + 1);
+        expect(bumps.calls()).toBe(1);
+        bumps.unsubscribe();
     });
 
     it("writes the one rate that moved in an otherwise repeated delivery", async () => {
         const db = makeDb();
         const eur = wireRow("EUR", "2026-07-28");
         await Effect.runPromise(applyRecentRates(db, [eur, wireRow("GBP", "2026-07-28")]));
-        const before = ratesRevision();
+        const bumps = countBumps();
 
         await expect(
             Effect.runPromise(applyRecentRates(db, [eur, { ...wireRow("GBP", "2026-07-28"), rate: 0.85 }]))
         ).resolves.toBe(true);
-        expect(ratesRevision()).toBe(before + 1);
+        expect(bumps.calls()).toBe(1);
+        bumps.unsubscribe();
         await expect(
             db
                 .select({ quote: exchangeRates.quote, rate: exchangeRates.rate })

@@ -1,7 +1,8 @@
 import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { PlottedCell } from "./goal-balance-series";
+import { plottedCell } from "@/lib/test-plotted-cell";
+
 import { netWorthSeries } from "./net-worth-series";
 import type { NetWorthSeriesAccount } from "./net-worth-series";
 
@@ -14,21 +15,6 @@ function account(id: string, overrides: Partial<NetWorthSeriesAccount> = {}): Ne
         id,
         initialBalance: 0,
         initialBalanceDate: new Date("2026-06-01T12:00:00Z"),
-        ...overrides,
-    };
-}
-
-function cell(overrides: Partial<PlottedCell>): PlottedCell {
-    return {
-        plotDay: overrides.dateKey ?? "2026-08-01",
-        amount: 0,
-        amountUsd: 0,
-        count: 1,
-        currencyCode: "USD",
-        dateKey: "2026-08-01",
-        income: false,
-        unconvertedAmount: 0,
-        unconvertedCount: 0,
         ...overrides,
     };
 }
@@ -48,8 +34,8 @@ describe("netWorthSeries", () => {
         const series = netWorthSeries(
             [account("a1", { initialBalance: 100 }), account("a2", { initialBalance: 0 })],
             new Map([
-                ["a1", [cell({ amount: 40, amountUsd: 40, dateKey: "2026-08-05", income: false })]],
-                ["a2", [cell({ amount: 40, amountUsd: 40, dateKey: "2026-08-05", income: true })]],
+                ["a1", [plottedCell({ amount: 40, amountUsd: 40, dateKey: "2026-08-05", income: false })]],
+                ["a2", [plottedCell({ amount: 40, amountUsd: 40, dateKey: "2026-08-05", income: true })]],
             ]),
             NO_RATES,
             NOW,
@@ -84,7 +70,7 @@ describe("netWorthSeries", () => {
                 [
                     "a1",
                     [
-                        cell({
+                        plottedCell({
                             amount: 10,
                             amountUsd: 0,
                             currencyCode: "EUR",

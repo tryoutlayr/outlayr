@@ -35,7 +35,7 @@ function reminderDate(date: Date, language: Language, zone: LedgerZone): string 
 export function debtReminderMessage({ amount, currency, dueDate, language, name, zone }: DebtReminderInput): string {
     const params = { amount: reminderAmount(amount, currency, language), name };
     return translate(dueDate === null ? "debts.send.message" : "debts.send.messageDue", {
-        catalog: CATALOGS[language] ?? EN,
+        catalog: CATALOGS[language],
         fallback: EN,
         params: dueDate === null ? params : { ...params, date: reminderDate(dueDate, language, zone) },
     });

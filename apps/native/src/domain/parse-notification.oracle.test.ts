@@ -12,38 +12,34 @@ const errorOf = (error: unknown): { error: string } => ({
     error: error instanceof Error ? error.message : String(error),
 });
 
-function readAmount(text: string): unknown {
+function guarded<T>(read: () => T): T | { error: string } {
     try {
-        const read = parseNotification(text);
-        return read === null ? null : { amount: read.amount, amountText: read.amountText };
+        return read();
     } catch (error) {
         return errorOf(error);
     }
+}
+
+function readAmount(text: string): unknown {
+    return guarded(() => {
+        const read = parseNotification(text);
+        return read === null ? null : { amount: read.amount, amountText: read.amountText };
+    });
 }
 
 function readMerchant(text: string): unknown {
-    try {
+    return guarded(() => {
         const read = parseNotification(text);
         return read === null ? null : { income: read.income, merchant: read.merchant };
-    } catch (error) {
-        return errorOf(error);
-    }
+    });
 }
 
 function readGate(text: string): unknown {
-    try {
-        return { gate: hasChargeAmount(text), read: parseNotification(text) };
-    } catch (error) {
-        return errorOf(error);
-    }
+    return guarded(() => ({ gate: hasChargeAmount(text), read: parseNotification(text) }));
 }
 
 function readNull(text: string): unknown {
-    try {
-        return parseNotification(text);
-    } catch (error) {
-        return errorOf(error);
-    }
+    return guarded(() => parseNotification(text));
 }
 
 // Amount: the figure as printed.
@@ -223,7 +219,7 @@ oracleProperty({
     id: "parseNotification reads the printed amount",
     law: {
         authority:
-            "parse-notification.test.ts:115 'reads a Spanish bank push with European grouping and a code'; :131 'reads a dot that groups thousands with no decimals, as Colombian and Chilean pesos print' (KWD 1.250 is 1.25); :160 'takes the amount when the unit trails the number'; :374 'keeps a purchase that a discount or a balance shares the text with'; parse-notification.ts:225 comment 'One kind of separator that repeats, or that leaves three digits, is grouping ... A three-decimal dinar keeps its decimals'",
+            "parse-notification.test.ts 'reads Venezuelan bank notices in each bank's own number format'; 'reads space grouping in full without swallowing the digits after it'; 'reads a home mark the catalog does not carry as money'; 'keeps a purchase that a discount or a balance shares the text with'; parse-notification.ts amountOf comment 'One kind of separator that repeats, or that leaves three digits, is grouping ... A three-decimal dinar keeps its decimals'",
         limits: "up to two decimals, or three for KWD or none with grouped whole units, with a space, symbol or code unit; space and apostrophe grouping are their own law, no Indian grouping, no negative figure, no figure longer than eight digits; the integer part is at least 1",
         statement:
             "For every positive amount printed with US or European grouping or none, up to two decimals (three for a dinar), a symbol or code before or after, in a purchase sentence that may be followed by a balance, parseNotification returns that amount, and amountText is the figure as printed.",
@@ -372,7 +368,7 @@ oracleProperty({
     id: "parseNotification reads a figure grouped by a space or an apostrophe",
     law: {
         authority:
-            "parse-notification.test.ts:115 'reads a Spanish bank push with European grouping and a code'; :131 'reads a dot that groups thousands with no decimals, as Colombian and Chilean pesos print'; Decision by Daniel (GitHub danestves), 2026-12-04 design answer Q1: a space, NBSP, narrow NBSP, apostrophe or right single quote groups thousands, and the groups are three digits after the first",
+            'parse-notification.test.ts \'reads space grouping in full without swallowing the digits after it\'; parse-notification.ts GROUPING comment \'Groups of exactly three after the first: "1 234 567" is one figure, while "1234 567" and "$15 2026" stay apart\'; Decision by Daniel (GitHub danestves), 2026-12-04 design answer Q1: a space, NBSP, narrow NBSP, apostrophe or right single quote groups thousands, and the groups are three digits after the first',
         limits: "one to eight integer digits, up to two decimals, a symbol or a code before or after; a plain space groups only when the following run is exactly three digits, so a card number and the amount stay apart",
         statement:
             "For every amount grouped by a space, a no-break space, a narrow no-break space, an apostrophe or a right single quote, with groups of three digits after the first, parseNotification returns the whole printed figure and amountText is the figure as printed; two numbers separated by a space that does not form a valid group are read apart.",
@@ -501,7 +497,7 @@ oracleProperty({
     id: "parseNotification drops a charge that did not happen",
     law: {
         authority:
-            "parse-notification.ts:242 comment 'Null without a money token ..., when the charge did not go through, or when the text only reminds the user of one'; :71 'Payoneer announces a payment \"on its way\" and pushes again once it is deposited; only the deposit is money in'; :211 JSDoc 'The gate the AI read is behind, so a promo or a reminder never leaves the device'; parse-notification.test.ts:167 'drops a declined charge', :178 'drops a reminder of a payment due'",
+            "parse-notification.ts parseNotification comment 'Null without a money token ..., when the charge did not go through, or when the text only reminds the user of one'; PENDING comment 'Payoneer announces a payment \"on its way\" and pushes again once it is deposited; only the deposit is money in'; hasChargeAmount JSDoc 'The gate the AI read is behind, so a promo or a reminder never leaves the device'; parse-notification.test.ts 'drops a declined charge', 'drops a reminder of a payment due, on device and before the AI read'",
         limits: "cues are the ones the tests and comments name; a decline word inside a merchant name also drops the purchase and is a design question, not generated",
         statement:
             "For every purchase text beside a decline, a payment reminder or an on-its-way cue, in either order, parseNotification is null and hasChargeAmount is false.",
@@ -509,9 +505,7 @@ oracleProperty({
     model: () => ({ gate: false, read: null }),
     owns: ["src/domain/parse-notification.ts#hasChargeAmount"],
     reached: (plan) => [
-        ...(CUES[plan.cue] !== undefined && (DECLINES as readonly string[]).includes(CUES[plan.cue] ?? "")
-            ? ["decline"]
-            : []),
+        ...((DECLINES as readonly string[]).includes(CUES[plan.cue] ?? "") ? ["decline"] : []),
         ...((REMINDERS as readonly string[]).includes(CUES[plan.cue] ?? "") ? ["reminder"] : []),
         ...((PENDING_CUES as readonly string[]).includes(CUES[plan.cue] ?? "") ? ["pending"] : []),
     ],
@@ -531,7 +525,7 @@ oracleProperty({
     id: "parseNotification needs a digit",
     law: {
         authority:
-            "parse-notification.ts:242 comment 'Null without a money token (how \"your statement is ready\" is skipped)'; parse-notification.test.ts:440 'skips a notification with no amount'",
+            "parse-notification.ts parseNotification comment 'Null without a money token (how \"your statement is ready\" is skipped)'",
         limits: "texts of letters, symbols, whitespace and astral characters up to 60 long",
         statement: "For every text without a digit, parseNotification returns null.",
     },
@@ -624,12 +618,13 @@ oracleProperty({
         return verdict === "ok" ? pass : violation("verdict", String(verdict), "a read is well formed");
     },
     driver: (plan, observe) => {
-        try {
-            const verdict = readViolation(plan.join(" "));
-            observe("verdict", verdict.kind === "pass" ? "ok" : verdict.difference);
-        } catch (error) {
-            observe("verdict", errorOf(error));
-        }
+        observe(
+            "verdict",
+            guarded(() => {
+                const verdict = readViolation(plan.join(" "));
+                return verdict.kind === "pass" ? "ok" : verdict.difference;
+            })
+        );
     },
     histories: {
         arbitrary: fc.array(fc.constantFrom(...FRAGMENTS), { maxLength: 12 }),
@@ -639,7 +634,7 @@ oracleProperty({
     id: "parseNotification returns a well formed read",
     law: {
         authority:
-            "parse-notification.ts:242 JSDoc on the amount (`amount <= 0` is no read); :426 cleanMerchant trims and returns null for an empty name; :220 'The gate the AI read is behind'",
+            "parse-notification.ts parseNotification amount guard (`amount == null || amount <= 0` is no read); cleanMerchant trims and returns null for an empty name; hasChargeAmount JSDoc 'The gate the AI read is behind'",
         limits: "texts of up to twelve fragments of bank vocabulary, amounts and punctuation; amountText is checked against the text as given, not against a model of the figure",
         statement:
             "For every text, parseNotification does not throw, and when it reads a charge the amount is finite and positive, amountText appears in the text, the merchant is null or non-empty, trimmed and without a comma, and hasChargeAmount is true.",
@@ -842,7 +837,7 @@ oracleProperty({
     id: "parseNotification names the merchant and the direction",
     law: {
         authority:
-            "parse-notification.test.ts:25 'reads an English bank push' (STARBUCKS); :115 Spanish push (FARMATODO, AMAZON); :265 'reads money coming in as income, named by who sent it' (Refund of $12.40 from STARBUCKS); parse-notification.ts:104 'A period only ends the name before whitespace or the end ... \"for\" stops only before a function word or a number'",
+            "parse-notification.test.ts 'reads a bank push that names the merchant before the amount'; 'reads money coming in as income, named by who sent it'; 'reads Wallet's own notification: card, then merchant with its place, then the amount'; parse-notification.ts STOP comment 'A period only ends the name before whitespace or the end ... \"for\" stops only before a function word or a number'",
         limits: 'names of one to four words that are not stop words, credit words or decline words; an article, "on" or a cue word inside a name is its own law',
         statement:
             "For every merchant name of words that are not stop words, in the spend sentences the tests name, parseNotification returns that name with income false; in the refund and received sentences it returns income true named by that name.",

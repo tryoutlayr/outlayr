@@ -33,7 +33,7 @@ function useHapticsLevel(): number | null {
     return db === null ? null : level;
 }
 
-/** The only route to the taptic engine: `expo-haptics` is import-banned everywhere else (oxlint.config.ts). */
+/** The only route to the taptic engine: `expo-haptics` is import-banned everywhere else (vite.config.ts). */
 export function useHaptics(): (event: HapticEvent) => void {
     const level = useHapticsLevel();
 

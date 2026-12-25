@@ -24,8 +24,9 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { CompactDatePicker } from "@/screens/budgets/components/compact-date-picker";
 
 import { present } from "./new-debt-form";
+import type { PayBy } from "./owe-target-date";
 import { useOweForm } from "./use-owe-form";
-import type { OweProps, OweSlot, PayBy } from "./use-owe-form";
+import type { OweProps, OweSlot } from "./use-owe-form";
 
 export function Owe(props: OweProps) {
     const t = useTranslation();

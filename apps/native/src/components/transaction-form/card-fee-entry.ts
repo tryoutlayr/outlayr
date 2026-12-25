@@ -1,8 +1,7 @@
-import type { CardFeeInput } from "@outlayr/money/card-fee";
+import { cardFeeAmount } from "@outlayr/money/card-fee";
+import type { CardFee, CardFeeInput } from "@outlayr/money/card-fee";
 
 import type { Transaction } from "@/data/transactions-core";
-import { cardFeeAmount } from "@/domain/card-fee";
-import type { CardFee } from "@/domain/card-fee";
 
 export interface EntryFee {
     currency: string;

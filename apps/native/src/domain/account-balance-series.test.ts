@@ -1,11 +1,12 @@
 import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
+import { plottedCell } from "@/lib/test-plotted-cell";
+
 import { accountBalanceSeries } from "./account-balance-series";
 import type { AccountBalanceSeriesAccount } from "./account-balance-series";
 import { formatDayMonth } from "./dates";
 import { probeIn } from "./dst-probe";
-import type { PlottedCell } from "./goal-balance-series";
 
 const NOW = new Date("2026-08-10T12:00:00Z");
 const NO_RATES = buildRateTable([]);
@@ -20,21 +21,6 @@ function account(overrides: Partial<AccountBalanceSeriesAccount> = {}): AccountB
 }
 
 const inNewYork = (...args: number[]): string => probeIn("America/New_York", ["balance-series", ...args.map(String)]);
-
-function cell(overrides: Partial<PlottedCell>): PlottedCell {
-    return {
-        plotDay: overrides.dateKey ?? "2026-08-01",
-        amount: 0,
-        amountUsd: 0,
-        count: 1,
-        currencyCode: "USD",
-        dateKey: "2026-08-01",
-        income: false,
-        unconvertedAmount: 0,
-        unconvertedCount: 0,
-        ...overrides,
-    };
-}
 
 function pointAt(series: ReturnType<typeof accountBalanceSeries>, date: string) {
     const point = series.find((candidate) => candidate.date === date);
@@ -61,7 +47,7 @@ describe("accountBalanceSeries", () => {
         const evening = new Date("2026-10-19T22:12:00-04:00");
         const series = accountBalanceSeries(
             account({ initialBalance: 100, initialBalanceDate: new Date("2026-10-01T12:00:00-04:00") }),
-            [cell({ amount: 30, amountUsd: 30, dateKey: "2026-10-20", plotDay: "2026-10-19" })],
+            [plottedCell({ amount: 30, amountUsd: 30, dateKey: "2026-10-20", plotDay: "2026-10-19" })],
             NO_RATES,
             evening
         );
@@ -85,8 +71,8 @@ describe("accountBalanceSeries", () => {
         const series = accountBalanceSeries(
             account({ initialBalance: 100, initialBalanceDate: new Date("2026-08-01T12:00:00Z") }),
             [
-                cell({ amount: 50, amountUsd: 50, dateKey: "2026-08-03", income: true }),
-                cell({ amount: 20, amountUsd: 20, dateKey: "2026-08-06", income: false }),
+                plottedCell({ amount: 50, amountUsd: 50, dateKey: "2026-08-03", income: true }),
+                plottedCell({ amount: 20, amountUsd: 20, dateKey: "2026-08-06", income: false }),
             ],
             NO_RATES,
             NOW
@@ -104,7 +90,15 @@ describe("accountBalanceSeries", () => {
                 initialBalance: 100,
                 initialBalanceDate: new Date("2026-08-01T12:00:00Z"),
             }),
-            [cell({ amount: 10, amountUsd: 0, dateKey: "2026-08-05", unconvertedAmount: 10, unconvertedCount: 1 })],
+            [
+                plottedCell({
+                    amount: 10,
+                    amountUsd: 0,
+                    dateKey: "2026-08-05",
+                    unconvertedAmount: 10,
+                    unconvertedCount: 1,
+                }),
+            ],
             rates,
             NOW
         );
@@ -123,7 +117,7 @@ describe("accountBalanceSeries", () => {
                 initialBalance: 100,
                 initialBalanceDate: new Date("2026-08-01T12:00:00Z"),
             }),
-            [cell({ amount: 10, amountUsd: 10, dateKey: "2026-08-02", income: false })],
+            [plottedCell({ amount: 10, amountUsd: 10, dateKey: "2026-08-02", income: false })],
             rates,
             NOW
         );
@@ -139,8 +133,8 @@ describe("accountBalanceSeries", () => {
                 initialBalanceDate: new Date("2026-08-01T12:00:00Z"),
             }),
             [
-                cell({ amount: 7, amountUsd: 10, currencyCode: "EUR", dateKey: "2026-08-02", income: false }),
-                cell({
+                plottedCell({ amount: 7, amountUsd: 10, currencyCode: "EUR", dateKey: "2026-08-02", income: false }),
+                plottedCell({
                     amount: 12,
                     amountUsd: 10,
                     currencyCode: "EUR",
@@ -162,8 +156,8 @@ describe("accountBalanceSeries", () => {
         const series = accountBalanceSeries(
             account({ initialBalance: 100, initialBalanceDate: new Date("2026-01-01T12:00:00Z") }),
             [
-                cell({ amount: 20, amountUsd: 20, dateKey: "2026-01-02", income: true }),
-                cell({ amount: 5, amountUsd: 5, dateKey: "2026-01-03", income: false }),
+                plottedCell({ amount: 20, amountUsd: 20, dateKey: "2026-01-02", income: true }),
+                plottedCell({ amount: 5, amountUsd: 5, dateKey: "2026-01-03", income: false }),
             ],
             NO_RATES,
             NOW
@@ -175,7 +169,7 @@ describe("accountBalanceSeries", () => {
     it("folds in-window cells before a recent opening into its first visible balance", () => {
         const series = accountBalanceSeries(
             account({ initialBalance: 100, initialBalanceDate: new Date("2026-08-06T12:00:00Z") }),
-            [cell({ amount: 20, amountUsd: 20, dateKey: "2026-08-03", income: false })],
+            [plottedCell({ amount: 20, amountUsd: 20, dateKey: "2026-08-03", income: false })],
             NO_RATES,
             NOW
         );
@@ -186,7 +180,7 @@ describe("accountBalanceSeries", () => {
     it("starts an account opened at zero on its first entry, not 182 days back", () => {
         const series = accountBalanceSeries(
             account({ initialBalanceDate: new Date("2026-01-01T12:00:00Z") }),
-            [cell({ amount: 20, amountUsd: 20, dateKey: "2026-08-03", income: false })],
+            [plottedCell({ amount: 20, amountUsd: 20, dateKey: "2026-08-03", income: false })],
             NO_RATES,
             NOW
         );

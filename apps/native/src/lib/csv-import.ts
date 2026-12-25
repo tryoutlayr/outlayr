@@ -12,7 +12,6 @@ import type { ParsedImportFile } from "@/data/transfer-core";
 import { setCachedEnrichment } from "@/domain/enrichment-cache";
 import { buildClassificationPayload, scrubLabel } from "@/domain/import-ai-payload";
 import type { ResolutionOutcome, UnavailableReason } from "@/domain/import-flow";
-import type { MappingDraft } from "@/domain/import-mapping";
 import { cachedLabelEnrichment } from "@/domain/import-review-identity";
 import type { StatementSuggestions } from "@/domain/import-statement";
 import { resolveMerchant } from "@/domain/merchant-resolver";
@@ -44,7 +43,6 @@ export interface ResolveRequest {
     categoryIdByKey: ReadonlyMap<string, string>;
     categoryTree: readonly CategoryBranch[];
     chars: number;
-    draft: MappingDraft;
     groundedLookup: boolean;
     labels: readonly string[];
     parsed: ParsedImportFile;
@@ -278,8 +276,6 @@ const resolveImport = Effect.fn("CsvImport.resolve")(function* resolveImport(
 
     const payload = buildClassificationPayload({
         categoryTree: request.categoryTree,
-        draft: request.draft,
-        parsed: request.parsed,
         unresolvedLabels: [...stillUnresolved, ...domainUnknown],
     });
 

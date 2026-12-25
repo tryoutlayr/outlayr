@@ -28,7 +28,6 @@ interface WidgetProps {
     title: string;
     unit: string;
     unitClass?: string;
-    width?: number | "100%";
 }
 
 export function Widget({
@@ -42,7 +41,6 @@ export function Widget({
     title,
     unit,
     unitClass = "text-subtle",
-    width,
 }: WidgetProps) {
     return (
         <Pressable
@@ -51,7 +49,7 @@ export function Widget({
             accessibilityRole="button"
             className={cn("bg-card justify-between gap-3 rounded-[22px] p-3.5 active:opacity-70", className)}
             onPress={onPress}
-            style={[WIDGET_SHADOW, { minHeight: WIDGET_SIZE, width }]}
+            style={[WIDGET_SHADOW, { minHeight: WIDGET_SIZE }]}
         >
             <View className="gap-1.75">
                 <MonoLabel numberOfLines={1}>{`${title}  ›`}</MonoLabel>

@@ -115,9 +115,9 @@ const FOOTNOTE_STRONG = font({ design: "rounded", textStyle: "footnote", weight:
 const PHOTO_WELL = 132;
 const PHOTO_WELL_RADIUS = 30;
 
-/** The enclosing `<Host>` and the sheet chrome belong to the route. */
 const NO_USED_COLORS: string[] = [];
 
+/** The enclosing `<Host>` and the sheet chrome belong to the route. */
 function IdentityPickerContent({
     value,
     onChange,

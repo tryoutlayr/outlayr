@@ -10,6 +10,7 @@ import { migratedDatabase } from "@/db/test-database";
 import type { SyncLimit } from "@/domain/sync-limit";
 import { WatchAppState } from "@/lib/app-events";
 import { appRuntime } from "@/lib/runtime";
+import { watchable } from "@/lib/test-watch";
 
 import { Meta } from "./app-meta-core";
 import * as SyncEngine from "./sync-engine";
@@ -17,24 +18,6 @@ import { syncEngineAtom } from "./sync-engine-mount";
 import { setSyncCursor } from "./sync-outbox-core";
 import * as SyncStore from "./sync-store";
 import { invalidateAll } from "./table-invalidation";
-
-function watchable<A>() {
-    const listeners = new Set<(value: A) => void>();
-    return {
-        emit: (value: A) => {
-            for (const listener of listeners) {
-                listener(value);
-            }
-        },
-        listeners,
-        watch: (listener: (value: A) => void) => {
-            listeners.add(listener);
-            return () => {
-                listeners.delete(listener);
-            };
-        },
-    };
-}
 
 const failure = (stage: "count" | "pass") =>
     new SyncStore.SyncError({ cause: new Error("database is closed"), message: `Sync ${stage} failed`, stage });

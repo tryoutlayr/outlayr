@@ -1,4 +1,5 @@
 import { RegistryContext } from "@effect/atom-react/RegistryContext";
+import { firstAvailableColor } from "@outlayr/money/category-rules";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useRouter } from "expo-router";
 import { use, useState } from "react";
@@ -17,7 +18,6 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useCategoriesByNamespace } from "@/data/categories";
 import { CATEGORY_PALETTE, getCategoryById, isCategoryValidationError } from "@/data/categories-core";
 import type { Category } from "@/data/categories-core";
-import { firstAvailableColor } from "@/domain/category-color";
 import { CATEGORY_ERROR_KEYS } from "@/domain/category-error";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";

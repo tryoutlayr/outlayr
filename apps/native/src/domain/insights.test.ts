@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { loadContributions } from "@/data/insights-contributions";
 import { categories, transactionSplits, transactions } from "@/db/schema";
+import { itemAt } from "@/lib/test-items";
 
 import {
     aggregateInsightsWindows,
@@ -206,14 +207,6 @@ beforeAll(async () => {
         ])
     );
 });
-
-function itemAt<T>(values: readonly T[], index: number): T {
-    const value = values[index];
-    if (value === undefined) {
-        throw new Error(`expected item ${index}`);
-    }
-    return value;
-}
 
 describe("loadContributions", () => {
     it("excludes a pending custom contribution from a foreign-currency insight total", async () => {

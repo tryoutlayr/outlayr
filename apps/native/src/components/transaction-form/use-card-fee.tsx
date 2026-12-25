@@ -1,3 +1,4 @@
+import { cardFeeAmount, cardFeeBase } from "@outlayr/money/card-fee";
 import type { CardFeeInput } from "@outlayr/money/card-fee";
 import { isUsdValued } from "@outlayr/money/currency";
 import { useSelector } from "@tanstack/react-form";
@@ -11,7 +12,7 @@ import { useRatesRead } from "@/data/live-query";
 import { transactionRateSuggestions } from "@/data/transaction-entry-rates";
 import type { Transaction } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
-import { cardFeeAmount, cardFeeBase, cardFeeOf, formatFeeRate, NO_FEE } from "@/domain/card-fee";
+import { cardFeeOf, formatFeeRate, NO_FEE } from "@/domain/card-fee";
 import type { FeeDraft } from "@/domain/card-fee";
 import { formatAmount, minorUnitsFor, numberLocale } from "@/domain/money";
 import { numpadToNumber } from "@/domain/numpad";

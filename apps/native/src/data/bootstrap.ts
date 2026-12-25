@@ -1,3 +1,4 @@
+import { seedFavourites } from "@outlayr/money/favourite-currencies";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -5,7 +6,6 @@ import { getLocales } from "expo-localization";
 
 import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
-import { seedFavourites } from "@/domain/favourite-currencies";
 import { DEFAULT_CURRENCY } from "@/domain/money";
 import { resolveLanguage } from "@/i18n/languages";
 

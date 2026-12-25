@@ -1,7 +1,4 @@
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { Meta } from "@/data/app-meta-core";
@@ -12,7 +9,6 @@ import { isSyncEnabled } from "@/data/sync-outbox-core";
 import type { Database } from "@/db/client";
 import { outbox, transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
-import { appRuntime } from "@/lib/runtime";
 
 let mockEngine: AdoptionEngine | null = null;
 vi.mock("@/lib/adoption-engine", () => ({ adoptionEngine: () => mockEngine }));
@@ -22,7 +18,7 @@ vi.mock("@/lib/active-profile", async (importOriginal) => ({
     activeProfileId: () => mockProfile,
 }));
 
-import { reconcileAdoptionCommand } from "./lifecycle-commands";
+import { reconcileAdoption } from "./lifecycle-commands";
 
 const ACCOUNT = "account-a";
 
@@ -37,13 +33,10 @@ function engineReading(remote: "empty" | "populated") {
 }
 
 async function reconcile(db: Database) {
-    const registry = AtomRegistry.make({ initialValues: [[appRuntime.layer, Layer.empty]] });
-    const result = await reconcileAdoptionCommand.run(registry, { accountId: ACCOUNT, db });
-    registry.dispose();
-    return AsyncResult.isSuccess(result) ? result.value : null;
+    return Effect.runPromise(reconcileAdoption({ accountId: ACCOUNT, db }));
 }
 
-describe("reconcileAdoptionCommand", () => {
+describe("reconcileAdoption", () => {
     let db: Database;
 
     beforeEach(async () => {

@@ -96,7 +96,8 @@ function alphaOf(rgba: string): number {
 }
 
 /**
- * Transcribed from `global.css` (the test fails on drift). Category colours never move: they are the user's identity.
+ * Transcribed from `global.css`; the test checks the token names stay in step, not the values. Category colours never
+ * move: they are the user's identity.
  */
 export const BRAND_TOKENS = {
     dark: {

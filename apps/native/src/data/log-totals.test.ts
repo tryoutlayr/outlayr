@@ -11,8 +11,6 @@ import { logPeriodStart, useSparklineRows } from "./log-totals";
 
 const NOW = new Date(Date.UTC(2026, 6, 15, 12));
 
-const makeDb = migratedDatabase;
-
 async function seedPendingCustom(db: Database): Promise<void> {
     await db.insert(transactions).values({
         amount: 40,
@@ -40,7 +38,7 @@ async function sparklineAmounts(db: Database, displayCurrency: string): Promise<
 
 describe("useSparklineRows pending custom valuation", () => {
     it("charts zero instead of face value when the sparkline uses a foreign currency", async () => {
-        const db = makeDb();
+        const db = migratedDatabase();
         await seedPendingCustom(db);
 
         await expect(sparklineAmounts(db, "EUR")).resolves.toStrictEqual([0]);

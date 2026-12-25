@@ -5,6 +5,7 @@ import Tick02Icon from "@hugeicons-pro/core-stroke-rounded/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
 import { CURRENCY_META } from "@outlayr/money/catalog";
+import { FAVOURITE_CURRENCY_LIMIT } from "@outlayr/money/favourite-currencies";
 import { useRef } from "react";
 import { Pressable, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -21,7 +22,6 @@ import type { SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import type { CurrencyCode } from "@/domain/currency-picker-rows";
-import { FAVOURITE_CURRENCY_LIMIT } from "@/domain/favourite-currencies";
 import { useTranslation } from "@/i18n/context";
 import { swipeActivation } from "@/lib/swipe-activation";
 import { useHaptics } from "@/lib/use-haptics";

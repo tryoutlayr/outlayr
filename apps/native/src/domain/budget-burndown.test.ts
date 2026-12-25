@@ -95,7 +95,6 @@ describe("buildBurndown", () => {
         });
 
         // A mean rate would spread the one $2,500 charge over 31 days and forecast -$1,573.
-        expect(result.projectedBalance != null && result.projectedBalance > -1100).toBeTruthy();
         expect(result.projectedBalance).toBe(-970.54);
     });
 

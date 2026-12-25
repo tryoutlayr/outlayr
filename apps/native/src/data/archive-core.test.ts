@@ -262,7 +262,6 @@ describe("archiving a ledger", () => {
         if (row === undefined) {
             throw new Error("expected row");
         }
-        expect(row.date instanceof Date).toBeTruthy();
         expect(row.date.getTime()).toBe(when.getTime());
     });
 
