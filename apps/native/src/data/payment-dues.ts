@@ -106,13 +106,15 @@ export interface PaymentDuesOptions {
      * and a cuota inside a card's statement is marked instead of dropped.
      */
     forecast?: boolean;
+    /** How many months of cuotas to list, this one included; past them each plan keeps only its next. */
+    months?: number;
 }
 
 /** Every due a card, a cuota or a payoff plan puts ahead of today, as a list would show it. */
 export function paymentDues(
     { accounts, cells, goals, nowMs, plans, rates }: PaymentDuesInput,
     zone = DEVICE_ZONE,
-    { forecast = false }: PaymentDuesOptions = {}
+    { forecast = false, months }: PaymentDuesOptions = {}
 ): DuePayment[] {
     const open = new Set(accounts.map((account) => account.id));
     const openPlans = plans.filter(({ plan }) => open.has(plan.accountId));
@@ -131,7 +133,8 @@ export function paymentDues(
         ),
         now,
         zone,
-        forecast
+        forecast,
+        months
     );
 }
 

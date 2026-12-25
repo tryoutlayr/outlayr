@@ -142,6 +142,11 @@ describe("listedPayments", () => {
         const listed = listedPayments(duePayments({ cards: [], now: NOW, payoffs: [], plans }), NOW);
 
         expect(listed.map((due) => due.id)).toStrictEqual(["cuota:dec", "cuota:jan", "cuota:spring"]);
+        expect(
+            listedPayments(duePayments({ cards: [], now: NOW, payoffs: [], plans }), NOW, undefined, false, 3).map(
+                (due) => due.id
+            )
+        ).toStrictEqual(["cuota:dec", "cuota:jan", "cuota:feb", "cuota:spring"]);
     });
 });
 

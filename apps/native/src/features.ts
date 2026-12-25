@@ -1054,13 +1054,19 @@ export const features = {
         link: "/settings/upcoming",
         proves: "Detected recurring charges appear under Looks recurring and Track turns one into an upcoming charge.",
         says: ["find my subscriptions", "track repeating charges", "looks recurring"],
-        steps: [{ see: "Looks recurring" }, { press: 'label="Track"' }],
+        steps: [{ scroll: "down" }, { see: "Looks recurring" }, { press: 'label="Track"' }],
     },
     "payment-alerts": {
         link: "/settings/upcoming",
         proves: "Upcoming lists every payment and one switch turns on a reminder before each.",
         says: ["remind me before a payment", "payment alerts", "when are my bills due"],
-        steps: [{ see: "Remind me before I pay" }],
+        steps: [{ scroll: "down" }, { see: "Remind me before I pay" }],
+    },
+    "upcoming-calendar": {
+        link: "/settings/upcoming",
+        proves: "The calendar page turns to the next month, and the total and list follow it.",
+        says: ["subscription calendar", "calendar of upcoming charges", "what do I pay next month"],
+        steps: [{ see: "Next month" }, { press: 'label="Next month"' }],
     },
     "free-sync-sheet": {
         link: "/dev/sheets?sheet=free-sync",
