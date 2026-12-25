@@ -11,7 +11,6 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import type { BudgetAlertTargetsDoc } from "./_generated/docs";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     DatabaseReader,
@@ -47,8 +46,11 @@ import { DEVICE_TOKEN, isDeadToken, rejectionReason } from "./lib/capturePush";
 import { apnsConfig } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
+import { refsTo } from "./lib/refsTo";
 import { refuseWhileDeleting } from "./lib/syncGuards";
 import { ratesIn, setting, zoneOffset } from "./mcpLedger.impl";
+
+const refs = refsTo({ budgetAlerts: spec });
 
 // One stalled APNs call must not use up the action before the remaining phones are tried.
 const APNS_TIMEOUT = Duration.seconds(10);

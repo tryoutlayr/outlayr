@@ -10,7 +10,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     ActionCtx,
@@ -23,6 +22,7 @@ import {
     Scheduler,
 } from "./_generated/services";
 import analyticsChoicesTable from "./_generated/tables/analyticsChoices";
+import accountDeletionSpec from "./accountDeletion.spec";
 import { setPlanCheck, sharesAnalytics } from "./lib/analyticsSharing";
 import { optionalBillingId } from "./lib/auth";
 import { revenueCatSecretKey } from "./lib/config";
@@ -31,14 +31,24 @@ import { afterUpstreamWrite, unsettled } from "./lib/lateWrites";
 import { stateOf } from "./lib/mailState";
 import { capturePostHogEvent } from "./lib/posthog";
 import { refreshContact } from "./lib/productNews";
+import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import { liveUser, refuseWhileDeleting } from "./lib/syncGuards";
+import mailSpec from "./mail.spec";
 import { eventUuid, followsTrial, planEventBody, planProperties, subscriptionCapture, trialOf } from "./proAnalytics";
 import type { SubscriptionWebhook } from "./proAnalytics";
 import { forgetRevokedGrant } from "./referrals";
+import referralsSpec from "./referrals.spec";
 import { grantedPro, isPro, listsEntitlement, revenuecat, storeSubscriber, syncLimiter } from "./revenuecat";
 import spec from "./revenuecat.spec";
 import { catalogPrice } from "./stripe";
+
+const refs = refsTo({
+    accountDeletion: accountDeletionSpec,
+    mail: mailSpec,
+    referrals: referralsSpec,
+    revenuecat: spec,
+});
 
 const decodeSubscriber = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const encodeSubscriber = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));

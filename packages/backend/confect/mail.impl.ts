@@ -9,7 +9,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     DatabaseReader,
@@ -28,9 +27,13 @@ import type { MailState } from "./lib/mailState";
 import { captureBackendAlert } from "./lib/posthog";
 import { liftOptOut, newsAvailable, optOutAt, optOutPage, writeNewsProperties } from "./lib/posthogMessaging";
 import { queueNews, refreshContact } from "./lib/productNews";
+import { refsTo } from "./lib/refsTo";
 import { liveUser } from "./lib/syncGuards";
 import spec from "./mail.spec";
+import mailDeliverySpec from "./mailDelivery.spec";
 import { isPro } from "./revenuecat";
+
+const refs = refsTo({ mail: spec, mailDelivery: mailDeliverySpec });
 
 const ANONYMOUS_PREFIX = "$RCAnonymousID:";
 const LEASE_MS = Duration.toMillis(Duration.minutes(2));

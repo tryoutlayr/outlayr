@@ -36,7 +36,6 @@ import { components } from "../convex/_generated/api";
 import type { QueryCtx as ConvexQueryCtx } from "../convex/_generated/server";
 import type { AccountsDoc, BankAccountsDoc, BankEntriesDoc, TransactionsDoc } from "./_generated/docs";
 import type { Id } from "./_generated/id";
-import refs from "./_generated/refs";
 import type databaseSchema from "./_generated/schema";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
@@ -67,6 +66,7 @@ import transactionsTable from "./_generated/tables/transactions";
 import transactionSplitsTable from "./_generated/tables/transactionSplits";
 import transactionTagsTable from "./_generated/tables/transactionTags";
 import transfersTable from "./_generated/tables/transfers";
+import bankGrantsSpec from "./bankGrants.spec";
 import { BANK_DEVICE_ID, configuredClients, isAlreadyDisconnected, toBankEntry } from "./banking";
 import type { BankEntry } from "./banking";
 import spec from "./banking.spec";
@@ -79,6 +79,7 @@ import { dieAsConvexError, providerFailure } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { stateOf } from "./lib/mailState";
+import { refsTo } from "./lib/refsTo";
 import { needsReview, needsReviewAlert } from "./lib/reviewPush";
 import { sameMerchant } from "./lib/sameMerchant";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
@@ -87,6 +88,15 @@ import type { FiledEntry } from "./lib/webhookEvents";
 import { fold, keyedLocalId, MEMORY_WINDOW } from "./mcpEntries";
 import { setting, zoneOffset } from "./mcpLedger.impl";
 import { hasBanking, storeSubscriber } from "./revenuecat";
+import revenuecatSpec from "./revenuecat.spec";
+import reviewPushSpec from "./reviewPush.spec";
+
+const refs = refsTo({
+    bankGrants: bankGrantsSpec,
+    banking: spec,
+    revenuecat: revenuecatSpec,
+    reviewPush: reviewPushSpec,
+});
 
 type Entitled = Parameters<typeof hasBanking>[0];
 

@@ -2,15 +2,18 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
 import enrichmentJobsTable from "./_generated/tables/enrichmentJobs";
+import captureLookupSpec from "./captureLookup.spec";
 import { MAX_ACK_IDS, MAX_RESULTS, settled, work } from "./enrichmentQueue";
 import spec from "./enrichmentQueue.spec";
 import { optionalBillingId, requireBillingId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
 import { insertJob, queueWork } from "./lib/queueJob";
+import { refsTo } from "./lib/refsTo";
+
+const refs = refsTo({ captureLookup: captureLookupSpec });
 
 const enqueue = FunctionImpl.make(
     spec,

@@ -7,18 +7,21 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import refs from "../_generated/refs";
 import { DatabaseReader, DatabaseWriter, Scheduler } from "../_generated/services";
 import budgetAlertChecksTable from "../_generated/tables/budgetAlertChecks";
 import budgetAlertMarksTable from "../_generated/tables/budgetAlertMarks";
 import budgetAlertTargetsTable from "../_generated/tables/budgetAlertTargets";
 import profilesTable from "../_generated/tables/profiles";
+import budgetAlertsSpec from "../budgetAlerts.spec";
 import { syncOwner } from "../sync";
 import type { BudgetAlertLevel } from "../tables/budgetAlertMarks";
 import type { ApnsEnvironment } from "../tables/captureKeys";
 import { APNS_HOSTS, APNS_TOPIC, providerToken } from "./apns";
 import type { ApnsCredentials } from "./apns";
 import { activeMembers, joinedProfiles } from "./profileLedger";
+import { refsTo } from "./refsTo";
+
+const refs = refsTo({ budgetAlerts: budgetAlertsSpec });
 
 const CHECK_DELAY_MS = 60_000;
 export const TARGETS_PER_ACCOUNT = 20;

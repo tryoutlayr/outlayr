@@ -7,7 +7,6 @@ import * as Option from "effect/Option";
 
 import { components } from "../convex/_generated/api";
 import type { Id } from "./_generated/id";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     DatabaseReader,
@@ -26,6 +25,7 @@ import webhookEventsTable from "./_generated/tables/webhookEvents";
 import webhookTokensTable from "./_generated/tables/webhookTokens";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError, recoveryError } from "./lib/convexError";
+import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import { refuseWhileDeleting } from "./lib/syncGuards";
 import { isoAt, queueEvent, wakePump } from "./lib/webhookEvents";
@@ -39,6 +39,8 @@ import spec, {
     MIN_SECRET_LENGTH,
     TEST_COOLDOWN_MS,
 } from "./webhooks.spec";
+
+const refs = refsTo({ webhooks: spec });
 
 const HINT_LENGTH = 4;
 const DELIVERY_TIMEOUT_MS = 10_000;

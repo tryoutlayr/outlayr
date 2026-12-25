@@ -8,13 +8,16 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationRunner } from "./_generated/services";
 import { bestMerchantBid, requestSellAds } from "./binance";
 import type { BinanceError } from "./binance";
 import spec from "./binance.spec";
+import exchangeRatesSpec from "./exchangeRates.spec";
 import { outboundHttp } from "./lib/http";
+import { refsTo } from "./lib/refsTo";
+
+const refs = refsTo({ exchangeRates: exchangeRatesSpec });
 
 const logFetchFailure = (error: BinanceError) =>
     error.reason === "transport" ? Console.error(error.message, error.cause) : Console.error(error.message);

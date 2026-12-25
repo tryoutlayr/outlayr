@@ -16,7 +16,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import type { Docs } from "../_generated/docs";
-import refs from "../_generated/refs";
 import { DatabaseReader, DatabaseWriter, Scheduler } from "../_generated/services";
 import accountsTable from "../_generated/tables/accounts";
 import installmentPlansTable from "../_generated/tables/installmentPlans";
@@ -26,7 +25,11 @@ import outsidePaymentsTable from "../_generated/tables/outsidePayments";
 import syncStateTable from "../_generated/tables/syncState";
 import transactionsTable from "../_generated/tables/transactions";
 import transfersTable from "../_generated/tables/transfers";
+import ledgerCellsSpec from "../ledgerCells.spec";
+import { refsTo } from "./refsTo";
 import type { SyncedTable } from "./syncTables";
+
+const refs = refsTo({ ledgerCells: ledgerCellsSpec });
 
 export const MONEY_TABLES = ["transactions", "transfers", "outsidePayments", "outsideMoves"] as const;
 

@@ -4,10 +4,13 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { MutationCtx, Scheduler } from "./_generated/services";
 import type accountDeletionJobs from "./_generated/tables/accountDeletionJobs";
+import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
+import voiceEntrySpec from "./voiceEntry.spec";
+
+const refs = refsTo({ voiceEntry: voiceEntrySpec });
 
 export const DELETE_JOB_TTL_MS = 24 * 60 * 60 * 1000;
 /** The server only finishes a job this long after its TTL, so it never races a phone still stepping through it. */

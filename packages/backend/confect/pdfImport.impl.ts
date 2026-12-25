@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { ActionCtx, MutationCtx, QueryCtx, QueryRunner, Scheduler } from "./_generated/services";
 import { classify, MAX_LABELS, scheduleImportGrounded } from "./csvImport";
@@ -19,9 +18,13 @@ import { openAiGate, proOnly, refuse, withinLimit } from "./lib/aiGate";
 import { liveIdentity } from "./lib/auth";
 import type { CategoryBranch } from "./lib/ledgerPrompt";
 import { fixedBurst, perUserBurst } from "./lib/limits";
+import { refsTo } from "./lib/refsTo";
+import merchantKnowledgeSpec from "./merchantKnowledge.spec";
 import { failure, isIsoDay, ownsStatementKey, rateLimiter, readStatement, statementKeyFor } from "./pdfImport";
 import spec, { MAX_PDF_BYTES, PDF_CONTENT_TYPE } from "./pdfImport.spec";
 import { isPro } from "./revenuecat";
+
+const refs = refsTo({ merchantKnowledge: merchantKnowledgeSpec, pdfImport: spec });
 
 // Convex upload urls live an hour. Extraction deletes a statement at once; this catches the client that never called.
 const UPLOAD_URL_LIFETIME = Duration.hours(1);

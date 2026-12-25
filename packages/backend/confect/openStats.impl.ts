@@ -6,7 +6,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import type { OpenStatsDoc } from "./_generated/docs";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter, MutationRunner, QueryRunner } from "./_generated/services";
 import openStatsTable from "./_generated/tables/openStats";
@@ -14,6 +13,7 @@ import syncStateTable from "./_generated/tables/syncState";
 import { gitHubToken, postHogConfig, revenueCatMetricsConfig } from "./lib/config";
 import { outboundHttp } from "./lib/http";
 import { BACKEND_DISTINCT_ID, capturePostHogEvent } from "./lib/posthog";
+import { refsTo } from "./lib/refsTo";
 import {
     accountStats,
     fetchGitHubStats,
@@ -25,6 +25,8 @@ import {
     orNull,
 } from "./openStats";
 import spec from "./openStats.spec";
+
+const refs = refsTo({ openStats: spec });
 
 const REACH_CAPTURE_TIMEOUT = Duration.seconds(10);
 

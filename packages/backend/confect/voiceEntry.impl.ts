@@ -13,7 +13,6 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     ActionCtx,
@@ -33,6 +32,7 @@ import { outboundHttp } from "./lib/http";
 import { encodePromptData } from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { fixedBurst, perUserBurst } from "./lib/limits";
+import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import type { ProposedDraft } from "./lib/voiceDraft";
 import { isPro } from "./revenuecat";
@@ -60,6 +60,8 @@ import {
     VOICE_INSTRUCTIONS,
 } from "./voiceEntry";
 import spec, { PreviewTextInput, SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
+
+const refs = refsTo({ voiceEntry: spec });
 
 const isPreviewTextInput = Schema.is(PreviewTextInput);
 const isVoiceEntryInput = Schema.is(VoiceEntryInput);

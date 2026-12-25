@@ -4,14 +4,16 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
 import sharedReportsTable from "./_generated/tables/sharedReports";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
+import { refsTo } from "./lib/refsTo";
 import { COPY_BATCH, fits, LIFETIMES, MAX_LINKS, newSlug, SLUG } from "./sharedReports";
 import spec from "./sharedReports.spec";
+
+const refs = refsTo({ sharedReports: spec });
 
 const live = (row: { expiresAt: number | null }, now: number) => row.expiresAt === null || row.expiresAt > now;
 

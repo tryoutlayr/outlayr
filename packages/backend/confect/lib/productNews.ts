@@ -2,11 +2,14 @@ import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
-import refs from "../_generated/refs";
 import { DatabaseWriter, Scheduler } from "../_generated/services";
 import mailState from "../_generated/tables/mailState";
+import mailSpec from "../mail.spec";
 import { stateOf } from "./mailState";
+import { refsTo } from "./refsTo";
 import { liveUser } from "./syncGuards";
+
+const refs = refsTo({ mail: mailSpec });
 
 /** Marks the account as due and starts a sync. One already running starts the next when it finishes. */
 export const queueNews = Effect.fn("Mail.queueNews")(function* queueNews(userId: string) {

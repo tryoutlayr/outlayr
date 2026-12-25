@@ -12,7 +12,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     ActionCtx,
@@ -31,6 +30,7 @@ import { isGuest, optionalUserId, requireUserId } from "./lib/auth";
 import { authUserById } from "./lib/authUser";
 import { dieAsConvexError, recoveryError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
+import { refsTo } from "./lib/refsTo";
 import { liveUser } from "./lib/syncGuards";
 import {
     creditMonths,
@@ -55,6 +55,9 @@ import {
 import spec from "./referrals.spec";
 import { grantPromotional, labelPromotional, listsEntitlement, revenuecat, storeSubscriber } from "./revenuecat";
 import type { RevenueCatError } from "./revenuecat";
+import revenuecatSpec from "./revenuecat.spec";
+
+const refs = refsTo({ referrals: spec, revenuecat: revenuecatSpec });
 
 const FRIENDS_LIMIT = 100;
 const GRANT_SAFETY_NET = Duration.minutes(1);

@@ -8,7 +8,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { ActionCtx, MutationRunner } from "./_generated/services";
 import { withinCaptureAllowance } from "./lib/captures";
 import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
@@ -23,8 +22,12 @@ import {
     trimTo,
 } from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
+import { refsTo } from "./lib/refsTo";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import type { ReceiptDraft, ReceiptItem, ScanResult, ScanStatus } from "./receiptScan.spec";
+import receiptScanSpec from "./receiptScan.spec";
+
+const refs = refsTo({ receiptScan: receiptScanSpec });
 
 const MAX_MERCHANT_LENGTH = 80;
 const MAX_ITEM_NAME_LENGTH = 80;

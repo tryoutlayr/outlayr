@@ -7,15 +7,20 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { QueryRunner } from "./_generated/services";
+import emailOutboxSpec from "./emailOutbox.spec";
+import featureRequestsSpec from "./featureRequests.spec";
 import { providerFailure } from "./lib/convexError";
 import { deliverEmail } from "./lib/deliverEmail";
 import { EmailError, SUPPORT_EMAIL } from "./lib/email";
 import { emailSetup } from "./lib/emailSetup";
+import { refsTo } from "./lib/refsTo";
 import { sendEmail } from "./lib/sendEmail";
+import mailSpec from "./mail.spec";
 import spec from "./mailDelivery.spec";
+
+const refs = refsTo({ emailOutbox: emailOutboxSpec, featureRequests: featureRequestsSpec, mail: mailSpec });
 
 const unsent = (error: EmailError) => Console.error("[mail] not sent", error.message).pipe(Effect.as(null));
 

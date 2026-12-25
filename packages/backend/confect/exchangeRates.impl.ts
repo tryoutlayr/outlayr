@@ -6,7 +6,6 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 
 import type { ExchangeRatesDoc } from "./_generated/docs";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter, MutationRunner, Scheduler } from "./_generated/services";
 import exchangeRatesTable from "./_generated/tables/exchangeRates";
@@ -27,6 +26,9 @@ import {
 } from "./exchangeRates";
 import spec from "./exchangeRates.spec";
 import { compactRates } from "./lib/compactRates";
+import { refsTo } from "./lib/refsTo";
+
+const refs = refsTo({ exchangeRates: spec });
 
 const toRateWire = ({ date, fetchedAt, quote, rate, rateType, source }: ExchangeRatesDoc) => ({
     date,

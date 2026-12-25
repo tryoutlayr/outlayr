@@ -252,6 +252,25 @@ export default defineConfig({
                 },
             },
             {
+                files: ["packages/backend/confect/**"],
+                excludeFiles: ["packages/backend/confect/crons.ts"],
+                rules: {
+                    "no-restricted-imports": [
+                        "error",
+                        {
+                            paths: [EFFECT_ROOT_IMPORT],
+                            patterns: [
+                                {
+                                    group: ["**/_generated/refs"],
+                                    message:
+                                        "It loads every group's spec on each call. Name the groups you call with refsTo from lib/refsTo.",
+                                },
+                            ],
+                        },
+                    ],
+                },
+            },
+            {
                 files: ["packages/backend/confect/**/*.spec.ts"],
                 plugins: ["vitest"],
                 rules: {

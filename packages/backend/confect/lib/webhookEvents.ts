@@ -4,14 +4,17 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Docs } from "../_generated/docs";
-import refs from "../_generated/refs";
 import { DatabaseReader, DatabaseWriter, Scheduler } from "../_generated/services";
 import accountsTable from "../_generated/tables/accounts";
 import categoriesTable from "../_generated/tables/categories";
 import webhookDeliveriesTable from "../_generated/tables/webhookDeliveries";
 import webhookEndpointsTable from "../_generated/tables/webhookEndpoints";
 import webhookEventsTable from "../_generated/tables/webhookEvents";
+import webhooksSpec from "../webhooks.spec";
+import { refsTo } from "./refsTo";
 import { readUnion } from "./tableUnion";
+
+const refs = refsTo({ webhooks: webhooksSpec });
 
 type Endpoint = Docs["webhookEndpoints"];
 

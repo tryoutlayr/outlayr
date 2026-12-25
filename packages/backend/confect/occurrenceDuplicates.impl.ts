@@ -5,15 +5,17 @@ import * as Layer from "effect/Layer";
 import * as Struct from "effect/Struct";
 
 import type { MutationCtx as ConvexMutationCtx } from "../convex/_generated/server";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationCtx, MutationRunner, QueryCtx, QueryRunner } from "./_generated/services";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { compared, edited, planOccurrenceDuplicates, rowFields, stampKeys } from "./lib/occurrenceDuplicates";
 import type { DuplicateGroup, OccurrenceRow } from "./lib/occurrenceDuplicates";
+import { refsTo } from "./lib/refsTo";
 import { seqCounter } from "./lib/syncGuards";
 import spec from "./occurrenceDuplicates.spec";
 import type { Outcome, RowsPage, UserReport, UsersPage } from "./occurrenceDuplicates.spec";
+
+const refs = refsTo({ occurrenceDuplicates: spec });
 
 const users = FunctionImpl.make(
     spec,
