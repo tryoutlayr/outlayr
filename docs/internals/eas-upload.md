@@ -49,10 +49,6 @@ Load-bearing, and each verified against the current file:
 `apps/native/uniwind-types.d.ts` is excluded deliberately: Metro regenerates it from
 `withUniwindConfig({ dtsFile })`, and a stale copy is worse than none.
 
-`apps/native/assets/fonts/*.otf` used to be excluded here, restating a `.gitignore` rule from when
-the OTFs were not committed. They are committed now, and the stale exclusion meant every EAS build
-shipped in the system face rather than SF Pro Rounded.
-
 `apps/native/credentials/` and `credentials.json` are excluded pre-emptively. Neither exists today
 and nothing sets `credentialsSource: "local"`; the rules are there so that turning local credentials
 on later does not quietly put a p12 password in a build tarball.
@@ -71,7 +67,3 @@ then assert every load-bearing path is tracked and every bulky one is not. Appro
 semantics by hand risks missing a directory-vs-contents distinction the matcher would have caught.
 
 A wrong exclusion here fails on EAS, minutes into a queue, not locally.
-
-Real EAS builds have now run against this file. The font exclusion above is what a real build caught
-that the working-tree check could not: the patterns were self-consistent, but one of them was
-describing a rule the repo no longer had.

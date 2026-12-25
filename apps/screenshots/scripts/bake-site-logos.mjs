@@ -139,8 +139,6 @@ async function bakeTile(domain) {
     return stored;
 }
 
-const bake = async (domain) => [domain, await glowColor(await bakeTile(domain))];
-
 mkdirSync(TILES_DIR, { recursive: true });
 if (process.argv.includes("--tiles")) {
     const { tileDomains } = await import(COUNTRY_LOGOS.href);
@@ -171,7 +169,7 @@ if (process.argv.includes("--tiles")) {
         } else if (existsSync(tile)) {
             colors[domain] = await glowColor(readFileSync(tile));
         } else {
-            [, colors[domain]] = await bake(domain);
+            colors[domain] = await glowColor(await bakeTile(domain));
             fresh += 1;
         }
     }

@@ -1,15 +1,8 @@
-/* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type -- The OAuth token endpoint answers with raw JSON; the guards here turn it into tokens or a Zapier error. */
+/* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters -- The OAuth token endpoint answers with raw JSON; the guards here turn it into tokens or a Zapier error. */
 import type { Authentication, Bundle, ZObject } from "zapier-platform-core";
 
 import { ORIGIN, SCOPES } from "./constants.js";
-import { callTool } from "./mcp.js";
-
-interface JsonRecord {
-    [key: string]: unknown;
-}
-
-const isRecord = (value: unknown): value is JsonRecord =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
+import { callTool, isRecord } from "./mcp.js";
 
 const inputText = (bundle: Bundle, key: string): string => {
     const value = bundle.inputData[key];

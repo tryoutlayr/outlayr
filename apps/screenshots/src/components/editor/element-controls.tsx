@@ -213,7 +213,6 @@ export function ElementTransformControls({
   }
 
   function addImageElement() {
-    const { cW, cH } = canvasSize(device, orientation);
     const id = nid();
     const zIndex = topZ(slide, device, orientation);
     const element: ImageElement = {

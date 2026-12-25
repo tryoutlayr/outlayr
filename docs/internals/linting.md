@@ -28,7 +28,7 @@ Before re-enabling any, run `vp run -r --no-cache test` and `check-types`. `--no
 - `require-await`: every site is a callback satisfying a Promise-returning contract. Dropping `async` turns a rejection into a sync throw.
 - `unicorn/prefer-number-coercion`: the CSV importer and numpad rely on `parseFloat` parsing a trailing-garbage cell to its leading number, not `NaN`.
 - `react/hook-use-state`: `const [seed] = useState(() => ...)` is a render-stable snapshot, and `setXState` names a raw setter apart from an exported `setX` that does more.
-- `promise/avoid-new`: the sites are the promise primitives themselves (`yieldToUi`, a hold that never settles so a committed CTA cannot re-enable).
+- `promise/avoid-new`: the sites are the promise primitives themselves (such as a hold that never settles so a committed CTA cannot re-enable).
 
 ## Rules we scoped
 
@@ -71,7 +71,7 @@ Four apps still use TypeScript 6. `apps/clips` and `apps/screenshots` have their
 
 ## Tailwind
 
-`oxlint-tailwindcss` lints class strings against the real Uniwind theme in `apps/native/global.css`. `apps/screenshots` is ignored: it is scaffolded Tailwind v3 against that v4 entry. `apps/site/src/stageshow` is the vendored Stageshow frame, kept near upstream. `ph-no-capture` is allowed though the theme lacks it: PostHog's opt-out for web calculators, a no-op in `apps/native`. The allowlist sits on the root rule because oxlint drops a JS plugin rule's options in an override.
+`oxlint-tailwindcss` lints class strings against the real Uniwind theme in `apps/native/global.css`. `apps/screenshots` is ignored: it has its own Tailwind theme, not the Uniwind one. `apps/site/src/stageshow` is the vendored Stageshow frame, kept near upstream. `ph-no-capture` is allowed though the theme lacks it: PostHog's opt-out for web calculators, a no-op in `apps/native`. The allowlist sits on the root rule because oxlint drops a JS plugin rule's options in an override.
 
 ## Suppressing at a call site
 

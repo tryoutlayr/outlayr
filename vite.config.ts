@@ -287,6 +287,8 @@ export default defineConfig({
                 files: ["apps/app/src/**"],
                 rules: {
                     "outlayr/app-text-scale": "error",
+                    // The compiler memoizes these files, so a manual memo would only add a second cache.
+                    "outlayr/no-manual-memo": "error",
                     "outlayr/no-suspense-in-popup": "error",
                 },
             },
@@ -364,13 +366,6 @@ export default defineConfig({
                 },
             },
             {
-                // The compiler memoizes these files, so a manual memo would only add a second cache.
-                files: ["apps/app/src/**"],
-                rules: {
-                    "outlayr/no-manual-memo": "error",
-                },
-            },
-            {
                 files: ["apps/native/src/lib/app-icon.android.ts", "apps/native/src/navigation/stack-chrome.ts"],
                 rules: {
                     "outlayr/no-hookless-use-function": "off",
@@ -432,7 +427,6 @@ export default defineConfig({
                     "apps/native/src/lib/deletion-resume.test.ts",
                     "apps/native/src/lib/device-data-reset.test.ts",
                     "apps/native/src/lib/provider-revocation.test.ts",
-                    "apps/native/src/lib/provider-sign-in.test.ts",
                 ],
                 rules: {
                     "no-restricted-imports": [
@@ -474,16 +468,11 @@ export default defineConfig({
                 },
             },
             {
-                files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
-                rules: {
-                    "outlayr/no-test-timeout-or-retry": "error",
-                },
-            },
-            {
                 files: TEST_FILES,
                 rules: {
                     "outlayr/no-polling-loop-in-tests": "error",
                     "outlayr/no-test-in-loop": "error",
+                    "outlayr/no-test-timeout-or-retry": "error",
                 },
             },
             {
@@ -514,6 +503,8 @@ export default defineConfig({
                 rules: {
                     "outlayr/no-react-effects": "off",
                     "outlayr/no-raw-timers": "off",
+                    // The named hooks pass the watched values on as the dependency list, a fixed tuple per call site.
+                    "react/exhaustive-deps": "off",
                 },
             },
             {
@@ -532,13 +523,6 @@ export default defineConfig({
                 files: ["packages/backend/confect/lib/providerLifecycle.ts"],
                 rules: {
                     "anti-slop/no-unknown-returns": "off",
-                },
-            },
-            {
-                // The named hooks pass the watched values on as the dependency list, a fixed tuple per call site.
-                files: ["apps/native/src/lib/lifecycle.ts", "packages/shared/src/lifecycle.ts"],
-                rules: {
-                    "react/exhaustive-deps": "off",
                 },
             },
         ],
