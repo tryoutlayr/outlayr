@@ -1,8 +1,7 @@
+import { useAtomValue } from "@effect/atom-react/Hooks";
 import * as Cause from "effect/Cause";
 import { useFocusEffect } from "expo-router";
 
-import { useAppLockOpen } from "@/components/app-lock-gate";
-import { useAuthCovered } from "@/components/auth-cover";
 import { useMeta } from "@/data/app-meta";
 import type { Database } from "@/db/client";
 import { useAppActive } from "@/lib/app-state";
@@ -10,6 +9,8 @@ import { SILENT } from "@/state/atom-command";
 import { appAtomRegistry } from "@/state/atom-registry";
 import { askForReviewIfPendingCommand } from "@/state/review-commands";
 import { fireAtomCommand } from "@/state/use-atom-action";
+import { activeTourAtom } from "@/tour/tour-state";
+import { useTourBlocked } from "@/tour/use-tour-blocked";
 
 const ENTRY_SETTLE_MS = 2000;
 
@@ -28,11 +29,11 @@ const askSoon = (db: Database) => {
 
 export function useReviewAsk(db: Database): void {
     const pending = useMeta(db, "reviewPending");
-    const lockOpen = useAppLockOpen();
-    const covered = useAuthCovered();
+    const blocked = useTourBlocked();
     // An ask that lands while the app is inactive stays pending, and coming back does not refocus the Log.
     const active = useAppActive();
-    const ready = pending && lockOpen && !covered && active;
+    const touring = useAtomValue(activeTourAtom);
+    const ready = pending && active && !blocked && !touring;
 
     useFocusEffect(() => (ready ? askSoon(db) : undefined));
 }

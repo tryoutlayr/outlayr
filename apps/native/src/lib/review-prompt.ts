@@ -1,3 +1,4 @@
+import { countBucket } from "@outlayr/money/count-bucket";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { count, isNull } from "drizzle-orm";
 import * as Clock from "effect/Clock";
@@ -14,7 +15,10 @@ import { transactions } from "@/db/schema";
 import { posthog } from "@/lib/posthog";
 
 const ASKED_AT_KEY = "outlayr.review-asked-at";
+const FIRST_SAVE_KEY = "outlayr.review-first-save-at";
 const MIN_ENTRIES = 3;
+const BUSY_ENTRIES = 10;
+const RETURN_MS = 12 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const YEAR_MS = 365 * DAY_MS;
 const LIMIT_QUIET_MS = DAY_MS;
@@ -23,7 +27,7 @@ let requestedThisSession = false;
 
 export const reviewRequestedThisSession = () => requestedThisSession;
 
-const ReviewPromptOperation = Schema.Literals(["asked-at", "ledger", "store"]);
+const ReviewPromptOperation = Schema.Literals(["asked-at", "first-save", "ledger", "store"]);
 
 export class ReviewPromptError extends Schema.TaggedError<ReviewPromptError>()("ReviewPromptError", {
     cause: Schema.Defect(),
@@ -38,7 +42,7 @@ const attempt = <A>(operation: typeof ReviewPromptOperation.Type, run: () => Pro
     Effect.tryPromise({ catch: (cause) => new ReviewPromptError({ cause, operation }), try: run });
 
 const parseAskList = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.Finite)));
-const parseSingleAsk = Schema.decodeUnknownOption(Schema.FiniteFromString);
+const parseTime = Schema.decodeUnknownOption(Schema.FiniteFromString);
 
 // Apple shows the review sheet at most three times in 365 days.
 const mayAsk = (asks: readonly number[], now: number): boolean => {
@@ -61,15 +65,26 @@ const history = (stored: string | null): readonly number[] | null => {
     if (Option.isSome(list)) {
         return list.value;
     }
-    const single = parseSingleAsk(stored);
+    const single = parseTime(stored);
     return Option.isSome(single) ? [single.value] : null;
 };
 
-const engaged = Effect.fn("ReviewPrompt.engaged")(function* engaged(db: Database) {
+const liveEntries = Effect.fn("ReviewPrompt.liveEntries")(function* liveEntries(db: Database) {
     const [ledger] = yield* attempt("ledger", () =>
         db.select({ entries: count() }).from(transactions).where(isNull(transactions.deletedAt))
     );
-    return (ledger?.entries ?? 0) >= MIN_ENTRIES;
+    return ledger?.entries ?? 0;
+});
+
+// Entry dates can't show a return visit: a backfill or an import spreads one sitting over many days.
+const cameBack = Effect.fn("ReviewPrompt.cameBack")(function* cameBack(now: number) {
+    const stored = yield* attempt("first-save", () => AsyncStorage.getItem(FIRST_SAVE_KEY));
+    const firstSave = stored === null ? Option.none() : parseTime(stored);
+    if (Option.isNone(firstSave)) {
+        yield* attempt("first-save", () => AsyncStorage.setItem(FIRST_SAVE_KEY, String(now)));
+        return false;
+    }
+    return now - firstSave.value >= RETURN_MS;
 });
 
 const ask = Effect.fn("ReviewPrompt.ask")(function* ask(db: Database) {
@@ -85,7 +100,9 @@ const ask = Effect.fn("ReviewPrompt.ask")(function* ask(db: Database) {
     if (!mayAsk(asks, now)) {
         return;
     }
-    if (!((yield* attempt("store", isAvailableAsync)) && (yield* engaged(db)))) {
+    const returned = asks.length > 0 || (yield* cameBack(now));
+    const entries = yield* liveEntries(db);
+    if (entries < (returned ? MIN_ENTRIES : BUSY_ENTRIES) || !(yield* attempt("store", isAvailableAsync))) {
         return;
     }
     // Read last: a paywall can open while the checks above wait.
@@ -94,8 +111,8 @@ const ask = Effect.fn("ReviewPrompt.ask")(function* ask(db: Database) {
     }
     yield* attempt("store", requestReview);
     requestedThisSession = true;
-    posthog?.capture("review_prompt_requested");
     const recent = asks.filter((at) => now - at < YEAR_MS);
+    posthog?.capture("review_prompt_requested", { ask: recent.length + 1, entries: countBucket(entries) });
     yield* attempt("asked-at", () => AsyncStorage.setItem(ASKED_AT_KEY, JSON.stringify([...recent, now])));
 });
 
