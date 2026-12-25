@@ -142,7 +142,7 @@ export type MoneyProblem =
       }
     | { kind: "unknownAccount" | "unknownCategory" | "unknownPerson"; name: string };
 
-export type MoneyRow = { choice: string | null; key: string; name: string } & (
+export type MoneyRow = { choice: string | null; key: string; name: string; payday?: true } & (
     | { problem: MoneyProblem; write: null }
     | { problem: null; write: MoneyWrite }
 );
@@ -508,7 +508,7 @@ export function moneyRows(step: MoneyStep, index: number, input: MoneyInput): Mo
             return paymentRows(step, index, input);
         }
         default: {
-            return [paydayRow(step, input)];
+            return [{ ...paydayRow(step, input), payday: true }];
         }
     }
 }

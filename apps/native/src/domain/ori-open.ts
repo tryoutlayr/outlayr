@@ -37,12 +37,27 @@ const HREF = {
 
 /** Null for a screen a newer server knows and this build does not. */
 export function openHref(
-    { accountName, screen }: OpenScreen,
-    accounts: readonly { id: string; name: string }[]
+    { accountName, given, screen }: OpenScreen,
+    accounts: readonly { currency: string; id: string; name: string }[]
 ): Href | null {
     const account = uniqueMatch(accounts, accountName, ({ name }) => name, { loose: true });
     if (screen === "account" && account !== null) {
         return { params: { accountId: account.id }, pathname: "/accounts/[accountId]" };
+    }
+    if (screen === "exchange" && given !== undefined) {
+        const { params, pathname } = HREF.exchange;
+        const { amount, currency } = given;
+        // The form takes bolívares as what arrives unless it is told which account they left.
+        const from = accounts.find((candidate) => candidate.currency === currency);
+        return {
+            params: {
+                ...params,
+                amount: String(amount),
+                currency,
+                ...(from !== undefined && { fromAccountId: from.id }),
+            },
+            pathname,
+        };
     }
     return screen in HREF ? HREF[screen] : null;
 }

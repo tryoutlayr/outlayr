@@ -263,7 +263,12 @@ export const ORI_SCREENS = [
 ] as const;
 
 /** A part of the app to show. Older apps say what the `unsupported` miss that comes along says. */
-export const OpenScreen = Schema.Struct({ accountName: NullableText, screen: Schema.Literals(ORI_SCREENS) });
+export const OpenScreen = Schema.Struct({
+    accountName: NullableText,
+    /** What they gave in an exchange, when said. */
+    given: Schema.optional(Schema.Struct({ amount: Schema.Finite, currency: Schema.String })),
+    screen: Schema.Literals(ORI_SCREENS),
+});
 
 export type OpenScreen = typeof OpenScreen.Type;
 
