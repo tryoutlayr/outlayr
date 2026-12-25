@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { bankBalanceGap } from "../../../lib/bank-balance";
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { accountRow, ledgerBooks, rateRow, transactionRow, transferRow } from "../../../lib/test-ledger";
 import {
+    balanceRows,
     cardCreditUse,
     checkBalances,
     checkedAge,
@@ -61,6 +63,55 @@ it("uses the preceding close for each monthly change, including a move out of de
 });
 
 describe("account money math", () => {
+    it("finds no bank gap while a split charge and its loan are both pending", () => {
+        const day = at("2026-10-02T10:00:00Z");
+        const books = ledgerBooks({
+            accounts: ["bank", "friend"].map((localId, sortOrder) =>
+                accountRow({
+                    currency: "USD",
+                    initialBalance: localId === "bank" ? 1000 : 0,
+                    initialBalanceDate: at("2026-10-01T00:00:00Z"),
+                    localId,
+                    name: localId,
+                    sortOrder,
+                })
+            ),
+            appMeta: meta("USD"),
+            transactions: [
+                transactionRow({ accountId: "bank", amount: 20, currency: "USD", date: day, day, localId: "dinner" }),
+            ],
+            transfers: [
+                transferRow({
+                    date: day,
+                    day,
+                    fromAccountId: "bank",
+                    fromAmount: 40,
+                    localId: "loan",
+                    splitForId: "dinner",
+                    toAccountId: "friend",
+                    toAmount: 40,
+                }),
+            ],
+        });
+        const ledger = prepareLedger(books, at("2026-10-03T00:00:00Z"));
+        const asOf = at("2026-10-02T12:00:00Z");
+        expect(
+            bankBalanceGap({
+                bank: { asOf, currency: "USD", currentMinor: 100_000 },
+                currency: "USD",
+                filedSeq: null,
+                linkedCount: 1,
+                pendingIds: ["dinner"],
+                rows: balanceRows(ledger, "bank"),
+                syncedThrough: 0,
+                total: heldBalance(ledger, "bank"),
+                transactionsAsOf: asOf,
+                transferLegs: [],
+                transferLegsComplete: true,
+            })
+        ).toBeNull();
+    });
+
     it("reads the balance at check from grouped foreign flows", () => {
         const books = ledgerBooks({
             accounts: [

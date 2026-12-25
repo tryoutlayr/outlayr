@@ -92,11 +92,13 @@ export interface BalanceRow {
     foreign: boolean;
     localId: string;
     signed: number | null;
+    splitForId?: string | null;
 }
 
 interface DatedBalanceRow extends BalanceRowInput {
     date: number;
     localId: string;
+    splitForId?: string | null;
 }
 
 /** The rows `accountBalances` counts for one account, valued the way it values them. */
@@ -114,12 +116,13 @@ export function balanceRows(ledger: Ledger, accountId: string): BalanceRow[] {
         amount: number,
         amountUsd: number | null,
         currency: string | null,
-        income: boolean
+        income: boolean,
+        splitForId?: string | null
     ) => {
         if (date > ledger.now || date < since) {
             return;
         }
-        rows.push({ amount, amountUsd, currency, date, dateKey: utcDateString(date), income, localId });
+        rows.push({ amount, amountUsd, currency, date, dateKey: utcDateString(date), income, localId, splitForId });
     };
     for (const row of books.transactions) {
         if (row.deletedAt !== null || row.accountId !== accountId) {
@@ -132,10 +135,10 @@ export function balanceRows(ledger: Ledger, accountId: string): BalanceRow[] {
             continue;
         }
         if (row.fromAccountId === accountId) {
-            add(row.localId, row.date, row.fromAmount, row.fromAmountUsd, row.fromCurrency, false);
+            add(row.localId, row.date, row.fromAmount, row.fromAmountUsd, row.fromCurrency, false, row.splitForId);
         }
         if (row.toAccountId === accountId) {
-            add(row.localId, row.date, row.toAmount, row.toAmountUsd, row.toCurrency, true);
+            add(row.localId, row.date, row.toAmount, row.toAmountUsd, row.toCurrency, true, row.splitForId);
         }
     }
     const plans = new Map(
@@ -159,6 +162,7 @@ export function balanceRows(ledger: Ledger, accountId: string): BalanceRow[] {
         foreign: row.currency !== account.currency,
         localId: row.localId,
         signed: values[index] ?? null,
+        splitForId: row.splitForId,
     }));
 }
 
