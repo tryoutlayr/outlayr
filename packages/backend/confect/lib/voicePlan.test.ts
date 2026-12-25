@@ -172,6 +172,13 @@ describe("plan steps", () => {
         }
     });
 
+    it("carries over what was exchanged, and no amount in a currency it cannot tell", () => {
+        const given = (currency: string) =>
+            proposalOf([money("screen", { amount: "100", currency, screen: "exchange" })]).open?.given;
+        expect(given("USD")).toStrictEqual({ amount: 100, currency: "USD" });
+        expect(given("zorkmids")).toBeUndefined();
+    });
+
     it("hands a plan back to the model in the shape it reads, losing nothing", () => {
         const plan = planOf([
             { ...TAXI, set: [...TAXI.set, { field: "recurrence", value: "2 weeks" }] },

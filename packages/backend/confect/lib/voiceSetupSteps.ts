@@ -13,7 +13,7 @@ export const SETUP_RULES = [
     'kind "account" is one of their own accounts, or "creditAccount" for a credit card or anything they owe on. do is "add" for a new one: merchant is its name, amount what it holds or owes now and currency, both only when said. do is "edit" to rename one, with matching in find its name now and merchant the new name; "archive" to put one away; "delete" to delete one. To only move or spend money is never this.',
     'kind "category" is for spending and "incomeCategory" for income: do is "add" for a new one, with merchant its name and categoryName the one it goes inside, when said; "edit" to rename one, with matching in find its name now and merchant the new name; "delete" to delete one.',
     'kind "setting" has do "edit" and in set the setting and its value: "reminders" (the daily one to log), "budgetAlerts" and "hideAmounts" (amounts hidden from view) take "on" or "off", "currency" a code, and "theme" is "light", "dark" or "system". Any other setting, like the app icon, the language or the clock, is kind "screen" with screen "settings".',
-    `kind "screen" has do "add" and is for when they ask to open or go to a part of the app, or to do something only its own screen does. It is the only step of its plan. screen is one of ${ORI_SCREENS.join(", ")}. "account" is one of theirs, with accountName; "banks" links a bank; "plan" is Pro: buying, changing or cancelling it; "profile" is their Outlayr account: signing in or out, email, password, deleting it; "erase" deletes all their data; "exchange" records money they changed from one currency to another; "newInstallments" records a new purchase they are paying in installments, even with no amount said; "deleted" has what was deleted; "restore" brings back a backup; "sync" is for several devices. Asking how much there is of something is a question, not a screen.`,
+    `kind "screen" has do "add" and is for when they ask to open or go to a part of the app, or to do something only its own screen does. It is the only step of its plan. screen is one of ${ORI_SCREENS.join(", ")}. "account" is one of theirs, with accountName; "banks" links a bank; "plan" is Pro: buying, changing or cancelling it; "profile" is their Outlayr account: signing in or out, email, password, deleting it; "erase" deletes all their data; "exchange" records money they changed from one currency to another, with amount and currency what they gave, when said; "newInstallments" records a new purchase they are paying in installments, even with no amount said; "deleted" has what was deleted; "restore" brings back a backup; "sync" is for several devices. Asking how much there is of something is a question, not a screen.`,
 ];
 
 const settingStep = Schema.decodeUnknownOption(SettingStep);
@@ -21,6 +21,13 @@ const openScreen = Schema.decodeUnknownOption(OpenScreen);
 
 const SWITCHES: ReadonlySet<string> = new Set(["on", "off"]);
 const THEMES: ReadonlySet<string> = new Set(["dark", "light", "system"]);
+
+/** What was exchanged. In a currency that cannot be told, the amount says nothing. */
+function givenIn({ amount, currency: spoken, screen }: ReturnType<typeof saidIn>, context: LedgerContext) {
+    const { currency, unresolved } = draftCurrency(spoken ?? null, context.currency);
+    const read = screen === "exchange" && !unresolved ? amountOf(amount) : null;
+    return read === null ? undefined : { amount: read, currency: currency ?? context.currency };
+}
 
 /** The part of the app a request is for. Deleting an account or a category asks there what to do with its entries. */
 export function normalizeOpen(steps: readonly StepOutput[], context: LedgerContext): OpenScreen | null {
@@ -36,7 +43,13 @@ export function normalizeOpen(steps: readonly StepOutput[], context: LedgerConte
     const said = { ...saidIn(step.find), ...saidIn(step.set) };
     const accountName = (value: string | undefined) => known(value, context.accounts, true);
     if (step.kind === "screen") {
-        return Option.getOrNull(openScreen({ accountName: accountName(said.accountName), screen: said.screen }));
+        return Option.getOrNull(
+            openScreen({
+                accountName: accountName(said.accountName),
+                given: givenIn(said, context),
+                screen: said.screen,
+            })
+        );
     }
     if (step.do !== "delete" || step.kind === "setting") {
         return null;

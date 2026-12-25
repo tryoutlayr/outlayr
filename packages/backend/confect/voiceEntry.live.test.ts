@@ -331,6 +331,7 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
                 "me llegó el sueldo, 1500 en Banesco",
                 "gasté 30 en comida con Pedro",
                 "pasé 50 de Banesco a Efectivo",
+                "pon el viaje en 2500",
                 "sube el presupuesto de comida en 50",
                 "le presté plata a Ana",
             ].map((sentence) => converse(sentence))
@@ -351,6 +352,7 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
             "entry",
             "entry",
             "transfer",
+            [{ amount: 2500, do: "goal", how: "edit", matching: expect.stringMatching(/viaje/iu) }],
             "unsupported",
             "amount",
         ]);

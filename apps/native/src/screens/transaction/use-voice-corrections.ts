@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { filedRows, filingKey, standingChoices, toggled } from "@/domain/ori-plan";
+import { canStillSave, filedRows, filingKey, standingChoices, toggled } from "@/domain/ori-plan";
 import type { Filing, PlanChoices, PlanFilings, PlanRow } from "@/domain/ori-plan";
 import type { ResolvedVoiceDraft, ResolvedVoiceEntry } from "@/domain/voice-entry";
 import {
@@ -122,6 +122,8 @@ function arrivedWork<Context>(
     };
 }
 
+const canWait = <Context>(work: Unsaved<Context>) => work.kind === "card" || canStillSave(work.rows);
+
 /** A sentence that describes something new starts clean and leaves what was there waiting, never discarded. */
 function withArrival<Context>(work: Work<Context>, arrival: Arrival<Context>): Work<Context> {
     const { held, shelf } = work;
@@ -131,7 +133,7 @@ function withArrival<Context>(work: Work<Context>, arrival: Arrival<Context>): W
     if (next === null) {
         return work;
     }
-    return { held: next, shelf: held === null || corrects ? shelf : [held, ...shelf] };
+    return { held: next, shelf: held === null || corrects || !canWait(held) ? shelf : [held, ...shelf] };
 }
 
 /** A field the person set by hand is no longer a guess. */
@@ -179,7 +181,7 @@ export function useVoiceCorrections<Context>({
     const shown = held !== null && held.reviewed.phase === phase ? held : null;
     // The card stays up while the next sentence corrects it, so there is something to look at while speaking.
     const waiting = CORRECTING.has(phase.kind) && held?.reviewed.threadId === threadId ? held : null;
-    const behind = held !== null && LEAVES_WORK.has(phase.kind) ? [held, ...shelf] : shelf;
+    const behind = held !== null && LEAVES_WORK.has(phase.kind) && canWait(held) ? [held, ...shelf] : shelf;
     const unsaved = shown !== null || LEAVES_WORK.has(phase.kind) ? behind : [];
 
     const editCard = (change: (corrections: VoiceCorrections) => VoiceCorrections) => {
@@ -212,7 +214,7 @@ export function useVoiceCorrections<Context>({
         if (next === undefined) {
             return;
         }
-        setWork({ held: next, shelf: shown === null ? rest : [...rest, shown] });
+        setWork({ held: next, shelf: shown === null || !canWait(shown) ? rest : [...rest, shown] });
         reopen(next.reviewed);
     };
 

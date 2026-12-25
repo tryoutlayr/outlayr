@@ -61,7 +61,7 @@ export function problemText(problem: PlanProblem, t: TranslateFn): string {
 }
 
 /** What the row is called when nothing in it has a name of its own. */
-export function rowName({ name, setting, write }: PlanRow, t: TranslateFn): string {
+export function rowName({ name, payday, setting, write }: PlanRow, t: TranslateFn): string {
     if (name !== "") {
         return name;
     }
@@ -71,7 +71,7 @@ export function rowName({ name, setting, write }: PlanRow, t: TranslateFn): stri
     if (write?.do === "budget" || write?.do === "removeBudget") {
         return t("balances.add.overallLimit");
     }
-    return t(write?.do === "payday" ? "payday.title" : "voice.answer.uncategorized");
+    return t(payday ? "payday.title" : "voice.answer.uncategorized");
 }
 
 interface Amount {

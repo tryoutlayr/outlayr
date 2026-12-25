@@ -85,6 +85,8 @@ export type PlanRow = {
     choice: string | null;
     key: string;
     name: string;
+    /** Pay that has no name is still told apart from an entry when it cannot be saved. */
+    payday?: true;
     /** A setting is named by the screen, in the words the settings use. */
     setting?: OriSetting;
 } & ({ problem: null; write: PlanWrite } | { problem: PlanProblem; write: null });
@@ -460,9 +462,8 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
         problems.set(key, { kind: "needsPro" });
     }
     return rows.map((row) => {
-        const { choice, key, name } = row;
-        const problem = problems.get(key);
-        return problem === undefined ? row : { choice, key, name, problem, write: null };
+        const problem = problems.get(row.key);
+        return problem === undefined ? row : { ...row, problem, write: null };
     });
 }
 
@@ -483,6 +484,14 @@ export const filedRows = (rows: readonly PlanRow[], filings: PlanFilings): PlanR
         const draft = { ...problem.draft, ...filing, categoryUnresolved: false };
         return { choice, key, name, problem: null, write: { do: "add", draft } };
     });
+
+/** What the person can still say or pick to make the row whole. */
+const LACKS: ReadonlySet<PlanProblem["kind"]> = new Set(["incomplete", "needsAccount", "needsCategory", "needsDate"]);
+
+export const lacksAnswer = ({ problem }: PlanRow) => problem !== null && LACKS.has(problem.kind);
+
+/** False for a plan that only says why nothing can be done, which is over once it is read. */
+export const canStillSave = (rows: readonly PlanRow[]) => rows.some((row) => row.write !== null || lacksAnswer(row));
 
 /** The person's own taps, over what each row starts as. */
 export type PlanChoices = ReadonlyMap<string, boolean>;
