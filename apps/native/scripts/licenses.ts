@@ -60,7 +60,8 @@ function addPackages(map: string): void {
         throw new Error("The bundle's source map lists no sources.");
     }
     const roots = new Set(sources.map((source) => PACKAGE_ROOT.exec(source)?.[1]).filter((root) => root != null));
-    for (const root of roots) {
+    // Sorted so a package bundled in two versions lists them the same way whatever order the map has.
+    for (const root of [...roots].toSorted()) {
         const dir = join(repoRoot, root);
         const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8")) as {
             license?: string | { type: string };
