@@ -270,6 +270,7 @@ export function usePayForm({ account, alreadyPaid, amount: owed, entry, forNext,
         setPadText,
         setPickingDate,
         setPickingFrom,
+        zone,
     };
 }
 

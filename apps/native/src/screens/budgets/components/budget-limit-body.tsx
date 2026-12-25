@@ -153,7 +153,7 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
                                 emoji={target.emoji ?? null}
                                 icon={target.icon ?? null}
                                 name={target.name}
-                                tile={target.categoryId !== null}
+                                tile={Boolean(target.categoryId)}
                             />
                         ),
                     }}

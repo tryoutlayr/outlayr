@@ -65,7 +65,7 @@ import { NetHeader } from "./components/net-header";
 import { DebtSections } from "./debt-sections";
 import { AccountDetail } from "./detail";
 import { GoalsSection } from "./goals-section";
-import { useAccountList, useAccountSelection } from "./use-account-list";
+import { shownAccountId, useAccountList } from "./use-account-list";
 
 const SUBTITLE = font({
     design: "rounded",
@@ -126,7 +126,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
     } = useAccountList();
     const sortMenu = useSortMenu(rows.length);
     const rowGround = groupedRows(colors);
-    const selected = useAccountSelection({ assets, debts, selectedId });
+    const selected = shownAccountId({ assets, debts, selectedId, wide });
 
     const list = (
         <>

@@ -13,8 +13,6 @@ import { revealEntering } from "@/components/sentence/sentence-motion";
 import { Text } from "@/components/text";
 import { toolbarIcon } from "@/components/toolbar-icons";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
-import { useDatabase } from "@/contexts/local-data-context";
-import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { formatTargetDate, formatTime } from "@/domain/dates";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -33,7 +31,6 @@ export function PayInstallment({ all, fromPush, planId }: { all: boolean; fromPu
 
 function PayForm(props: PayFormProps) {
     const nowMs = useNow();
-    const zone = useLedgerZone(useDatabase());
     const { accounts, account, alreadyPaid, sources } = props;
     const t = useTranslation();
     const colors = useColors();
@@ -69,6 +66,7 @@ function PayForm(props: PayFormProps) {
         setPadText,
         setPickingDate,
         setPickingFrom,
+        zone,
     } = usePayForm(props);
 
     return (

@@ -41,7 +41,7 @@ import { listCheckedWording } from "./checked-wording";
 import { NetHeader } from "./components/net-header";
 import { DebtSections } from "./debt-sections";
 import { AccountDetail } from "./detail";
-import { useAccountList, useAccountSelection } from "./use-account-list";
+import { shownAccountId, useAccountList } from "./use-account-list";
 
 /** Where the row's text starts, which is where its menu drops down from. */
 const TEXT_LEADING = 16 + PARENT_TILE + 16;
@@ -80,7 +80,7 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
         rows,
     } = useAccountList();
     const sortMenu = useSortMenu(rows.length);
-    const selected = useAccountSelection({ assets, debts, selectedId });
+    const selected = shownAccountId({ assets, debts, selectedId, wide });
 
     const openEditor = (id: string) => {
         router.push({

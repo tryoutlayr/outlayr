@@ -14,7 +14,7 @@ import { displayOrder } from "@/domain/account-order";
 import { FREE_ACCOUNTS } from "@/domain/pro-limits";
 import { useFreeAccountsUsed } from "@/hooks/use-pro-gate";
 import { useTranslation } from "@/i18n/context";
-import { selectedOrFirst, useWideSplit } from "@/navigation/wide-split";
+import { selectedOrFirst } from "@/navigation/wide-split";
 
 import { goingOutRows } from "./going-out-rows";
 
@@ -71,16 +71,17 @@ export function useAccountList() {
     };
 }
 
-export function useAccountSelection({
+export function shownAccountId({
     assets,
     debts,
     selectedId,
+    wide,
 }: {
     assets: ReturnType<typeof useAccountList>["assets"];
     debts: ReturnType<typeof useAccountList>["debts"];
     selectedId: string | null;
+    wide: boolean;
 }): string | null {
-    const wide = useWideSplit();
     // The order the list draws, minus the settled rows under the collapsed section: tapping a settled row can
     // select it, but it is never the fallback that lands where nothing shows.
     const selectableIds = [

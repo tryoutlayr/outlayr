@@ -11,8 +11,6 @@ import { OutlinedSelectField } from "@/components/material/outlined-field";
 import { MonoLabel } from "@/components/mono-label";
 import { SheetHeader, SheetHeaderIconButton } from "@/components/sheet-header";
 import { Text } from "@/components/text";
-import { useDatabase } from "@/contexts/local-data-context";
-import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { useTranslation } from "@/i18n/context";
 import { useMaterialColors } from "@/theme/use-material-colors";
@@ -36,7 +34,6 @@ export function PayInstallment({ all, fromPush, planId }: { all: boolean; fromPu
 
 function PayForm(props: PayFormProps) {
     const nowMs = useNow();
-    const zone = useLedgerZone(useDatabase());
     const { accounts, account, alreadyPaid, sources } = props;
     const t = useTranslation();
     const m3 = useMaterialColors();
@@ -68,6 +65,7 @@ function PayForm(props: PayFormProps) {
         setDate,
         setPadText,
         setPickingFrom,
+        zone,
     } = usePayForm(props);
     const payTitle = account ? t("installments.pay.to", { account: account.name }) : undefined;
 
