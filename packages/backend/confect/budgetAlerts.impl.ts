@@ -35,7 +35,6 @@ import { MAX_ID_LENGTH } from "./captureLookup.spec";
 import { requireBillingId } from "./lib/auth";
 import {
     alertLevelFor,
-    budgetAlertReadFrom,
     budgetAlertRecipients,
     budgetAlertRequest,
     ledgerProfileId,
@@ -43,6 +42,7 @@ import {
     seedBudgetAlerts,
     TARGETS_PER_ACCOUNT,
 } from "./lib/budgetAlerts";
+import { budgetReadFrom } from "./lib/budgetReadFrom";
 import { DEVICE_TOKEN, isDeadToken, rejectionReason } from "./lib/capturePush";
 import { apnsConfig } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
@@ -228,7 +228,7 @@ const check = FunctionImpl.make(
             { concurrency: "unbounded" }
         );
         const main = mainBudget.find((row) => row.deletedAt === null) ?? null;
-        const from = budgetAlertReadFrom(budgets, main, offsetAt, now);
+        const from = budgetReadFrom(budgets, main, offsetAt, now);
         const [rates, transactions, transactionSplits] = yield* Effect.all(
             [
                 ratesIn(currency),

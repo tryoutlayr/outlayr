@@ -611,6 +611,36 @@ describe("budget_status", () => {
         ]);
     });
 
+    it("keeps the whole first rollover period without reading older history past the query limit", async () => {
+        const t = convexTest({ modules, schema, transactionLimits: { bytesRead: 16 * 1024 } });
+        const startDate = at("2026-08-14T22:00:00Z");
+        const { categoryId: _, ...overall } = budget("overall", {
+            amount: 100,
+            dateCreated: at("2026-08-25T12:00:00Z"),
+            rollover: true,
+            startDate,
+            type: BUDGET_TYPE.month,
+        });
+        await t.run(async ({ db }) => {
+            await db.insert("appMeta", {
+                deviceId: "device",
+                key: "timeZone",
+                seq: 0,
+                updatedAt: 0,
+                userId: USER,
+                value: "Europe/Madrid",
+            });
+            await db.insert("mainBudget", overall);
+            await db.insert("transactions", entry("old", { amount: 10, date: 0, note: "x".repeat(20 * 1024) }));
+            await db.insert("transactions", entry("first", { amount: 30, date: startDate }));
+            await db.insert("transactions", entry("current", { amount: 20, date: NOW }));
+        });
+
+        const result = await t.query(internal.mcpLedger.budgetStatus, { user });
+
+        expect(result.overall).toMatchObject({ carryOver: 70, from: "2026-09-15", spent: 20 });
+    });
+
     it("files each entry on its own side of a DST change in the stored zone", async () => {
         vi.setSystemTime(at("2026-11-05T15:00:00Z"));
         const newYork = (localId: string, amount: number, iso: string, offsetMs: number) =>

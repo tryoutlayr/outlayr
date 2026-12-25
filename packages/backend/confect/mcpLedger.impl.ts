@@ -50,6 +50,7 @@ import transactionsTable from "./_generated/tables/transactions";
 import transactionSplitsTable from "./_generated/tables/transactionSplits";
 import transactionTagsTable from "./_generated/tables/transactionTags";
 import transfersTable from "./_generated/tables/transfers";
+import { budgetReadFrom } from "./lib/budgetReadFrom";
 import { dieAsConvexError } from "./lib/convexError";
 import { tagKey } from "./mcpEntries";
 import { EXPORT_ROW_LIMIT, InvalidExportRange, NoCardStatement, SCAN_WINDOW } from "./mcpLedger";
@@ -680,7 +681,7 @@ export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budg
     const reader = yield* DatabaseReader;
     const currency = (yield* setting(userId, "currency")) ?? "USD";
     const clock = yield* ledgerClock(userId);
-    const [mainBudget, budgets, transactions, transactionSplits, categories, rates] = yield* Effect.all(
+    const [allMain, allBudgets, categories, rates] = yield* Effect.all(
         [
             reader
                 .table(mainBudgetTable)
@@ -691,16 +692,6 @@ export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budg
                 .index("by_user_and_seq", (q) => q.eq("userId", userId))
                 .collect(),
             reader
-                .table(transactionsTable)
-                .index("by_user_and_deletedAt_and_date", (q) =>
-                    q.eq("userId", userId).eq("deletedAt", null).lte("date", clock.now)
-                )
-                .collect(),
-            reader
-                .table(transactionSplitsTable)
-                .index("by_user_and_seq", (q) => q.eq("userId", userId))
-                .collect(),
-            reader
                 .table(categoriesTable)
                 .index("by_user_and_seq", (q) => q.eq("userId", userId))
                 .collect(),
@@ -708,14 +699,34 @@ export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budg
         ],
         { concurrency: "unbounded" }
     );
+    const budgets = budgetId === undefined ? allBudgets : allBudgets.filter((row) => row.localId === budgetId);
+    const mainBudget = budgetId === undefined ? allMain : allMain.filter((row) => row.localId === budgetId);
+    const main = mainBudget.find((row) => row.deletedAt === null) ?? null;
+    const from = budgetReadFrom(budgets, main, clock.offsetAt, clock.now);
+    const [transactions, transactionSplits] = yield* Effect.all(
+        [
+            from === null
+                ? Effect.succeed([])
+                : reader
+                      .table(transactionsTable)
+                      .index("by_user_and_deletedAt_and_date", (q) => {
+                          const live = q.eq("userId", userId).eq("deletedAt", null);
+                          // A repeated wall time can put the first matching expense on the previous UTC day.
+                          const range = Number.isFinite(from) ? live.gte("date", from - DAY_MS) : live;
+                          return range.lte("date", clock.now);
+                      })
+                      .collect(),
+            from === null
+                ? Effect.succeed([])
+                : reader
+                      .table(transactionSplitsTable)
+                      .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                      .collect(),
+        ],
+        { concurrency: "unbounded" }
+    );
     return budgetStatusFrom(
-        {
-            budgets: budgetId === undefined ? budgets : budgets.filter((row) => row.localId === budgetId),
-            categories,
-            mainBudget: budgetId === undefined ? mainBudget : mainBudget.filter((row) => row.localId === budgetId),
-            transactionSplits,
-            transactions,
-        },
+        { budgets, categories, mainBudget, transactionSplits, transactions },
         currency,
         rates,
         clock

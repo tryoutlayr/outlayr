@@ -2,8 +2,9 @@ import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { fixedOffset } from "@outlayr/money/ledger-zone";
 import { describe, expect, it } from "vite-plus/test";
 
-import { alertLevelFor, budgetAlertReadFrom, budgetAlertText, nextMark } from "./budgetAlerts";
+import { alertLevelFor, budgetAlertText, nextMark } from "./budgetAlerts";
 import type { BudgetAlertPush } from "./budgetAlerts";
+import { budgetReadFrom } from "./budgetReadFrom";
 
 const alert = (overrides: Partial<BudgetAlertPush> = {}): BudgetAlertPush => ({
     budgetId: "budget",
@@ -83,7 +84,7 @@ describe("budget alert read floor", () => {
         };
 
         // Old code floored at the mid-March creation, missing the month before the April window.
-        expect(budgetAlertReadFrom([row], null, fixedOffset(0), Date.UTC(2026, 3, 10))).toBe(Date.UTC(2026, 2, 1));
+        expect(budgetReadFrom([row], null, fixedOffset(0), Date.UTC(2026, 3, 10))).toBe(Date.UTC(2026, 2, 1));
     });
 });
 

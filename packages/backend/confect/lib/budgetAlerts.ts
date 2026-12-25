@@ -1,10 +1,7 @@
 import { AMOUNT_SEPARATORS, formatAmountText } from "@outlayr/money/amount-text";
 import type { AmountSeparators } from "@outlayr/money/amount-text";
-import { carryWindows } from "@outlayr/money/budget-rollover";
-import { advanceBudgetWindow } from "@outlayr/money/budget-window";
 import { decimalsFor } from "@outlayr/money/currency";
-import { DAY_MS, fromWall, utcDayStart, wall } from "@outlayr/money/ledger-zone";
-import type { OffsetAt } from "@outlayr/money/ledger-zone";
+import { DAY_MS } from "@outlayr/money/ledger-zone";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -234,50 +231,6 @@ export const budgetAlertRecipients = Effect.fn("BudgetAlerts.recipients")(functi
     const members = yield* activeMembers(profileId);
     return [...new Set([accountId, ...members.filter((row) => row.ownerId === accountId).map((row) => row.memberId)])];
 });
-
-interface BudgetWindowRow {
-    readonly dateCreated: number | null;
-    readonly deletedAt: number | null;
-    readonly rollover: boolean;
-    readonly startDate: number | null;
-    readonly type: number;
-}
-
-export function budgetAlertReadFrom(
-    budgets: readonly (BudgetWindowRow & { readonly categoryId: string | null })[],
-    main: BudgetWindowRow | null,
-    offsetAt: OffsetAt,
-    now: number
-) {
-    const wallNow = wall(now, offsetAt(now));
-    let earliest: number | null = null;
-    const rows = [
-        ...budgets.filter((row) => row.deletedAt === null && row.categoryId !== null),
-        ...(main === null ? [] : [main]),
-    ];
-    for (const row of rows) {
-        const window = advanceBudgetWindow(
-            row.startDate === null ? wallNow : wall(row.startDate, offsetAt(row.startDate)),
-            row.type,
-            wallNow,
-            true
-        );
-        const start = fromWall(window.start.getTime(), offsetAt);
-        // The carry sums the whole oldest window that overlaps the anchor, so the read starts there.
-        const oldest = row.rollover
-            ? carryWindows({
-                  anchor: row.dateCreated === null ? window.start : wall(row.dateCreated, offsetAt(row.dateCreated)),
-                  current: window,
-                  type: row.type,
-                  wall: true,
-              }).windows.at(-1)
-            : undefined;
-        const floor = oldest === undefined ? start : fromWall(oldest.start.getTime(), offsetAt);
-        earliest = earliest === null ? floor : Math.min(earliest, floor);
-    }
-    // Valuation converts a UTC day as one sum, so the read starts at that day's midnight.
-    return earliest === null ? null : utcDayStart(earliest);
-}
 
 export const scheduleBudgetAlertCheck = Effect.fn("BudgetAlerts.scheduleCheck")(function* scheduleBudgetAlertCheck(
     ledgerKey: string
