@@ -39,7 +39,7 @@ code=$(LC_ALL=C awk '
             # A heredoc starts outside quotes, or in a "$(...)". Not in <<<, and not where prose mentions one.
             if (c == "<" && substr(text, i, 2) == "<<" && (quote == "" || (quote == "\"" && expands(held)))) {
                 if (substr(text, i, 3) == "<<<") { i += 2; continue }
-                if (doc == "") doc = substr(text, i)
+                if (doc == "") { doc = substr(text, i); reader = part held }
             }
             if (quote == "") {
                 if (c == "\\") { if (i == length(text)) return 1; put("_"); i++ }
@@ -62,7 +62,7 @@ code=$(LC_ALL=C awk '
             end = substr(doc, 1, RLENGTH)
             literal = end ~ /<<-?[ \t]*["\047\\]/
             sub(/^.*<<-?[ \t]*["\047\\]?/, "", end)
-            fed = line[n] ~ (shell "([^A-Za-z0-9_.-]|$)") || line[n] ~ ssh
+            fed = reader ~ (shell "([^A-Za-z0-9_.-]|$)") || reader ~ ssh || doc ~ /[|][ \t]*([A-Za-z0-9_.\/-]*\/)?(bash|sh|zsh|dash)([^A-Za-z0-9_.-]|$)/
             for (last = n + 1; last <= NR; last++) {
                 text = line[last]
                 gsub(/^[ \t]+|[ \t]+$/, "", text)

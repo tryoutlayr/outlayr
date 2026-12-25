@@ -265,7 +265,6 @@ export const runClaude = async (
     prompt: string,
     options: { effort: string; log: string; minutes: number; model: string }
 ): Promise<Run> => {
-    lendLogin(dir, options.minutes);
     const run: Run = {
         answer: "",
         calls: [],
@@ -298,11 +297,14 @@ export const runClaude = async (
         "--include-hook-events",
         "--no-session-persistence",
     ];
+    lendLogin(dir, options.minutes);
     const child = spawn("bwrap", boxed(dir, dir, claude), { env: boxedEnv(), stdio: ["ignore", "pipe", "inherit"] });
     const exited = new Promise<number | null>((resolve, reject) => {
         child.once("error", reject);
         child.once("close", resolve);
     });
+    // Handled below; without this, a missing bwrap ends the process before the login is removed.
+    exited.catch(() => undefined);
     let broken = "ended without a result";
     const timer = setTimeout(() => {
         broken = "timed out";

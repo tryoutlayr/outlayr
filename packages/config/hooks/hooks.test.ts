@@ -24,6 +24,7 @@ describe("guard-bash", () => {
         `git commit -m "$(cat <<'EOF'\nfix(app): x\n\npnpm is gone\nEOF\n)"`,
         "grep -rn 'x; pnpm install' docs",
         "ssh dev uptime && rg 'pnpm install' docs",
+        "ssh dev uptime && cat > notes.md <<'EOF'\nUse\n`pnpm install`\nEOF",
         "cat > notes.py <<'PY'\nrun bash -c or eval \npnpm install\nPY",
     ])("lets %s through", (command) => {
         expect(run(command)).toBe(0);
@@ -56,6 +57,7 @@ describe("guard-bash", () => {
         "bash <<'EOF'\npnpm install\nEOF",
         "cat <<'EOF' | sh\npnpm install\nEOF",
         "cat <<'EOF'|bash\npnpm install\nEOF",
+        "ssh mac 'zsh -l' <<'EOF'\npnpm install\nEOF",
         "cat <<EOF\n$(pnpm --version)\nEOF",
         'git commit -m "$(date)" --no-verify',
         "git commit -m x '--no-verify'",
