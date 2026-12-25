@@ -72,8 +72,9 @@ jobs:
                       org.opencontainers.image.revision=${{ github.sha }}
                       org.opencontainers.image.licenses=AGPL-3.0-only
                   outputs: type=image,name=${{ steps.name.outputs.image }},push-by-digest=true,name-canonical=true,push=true
-                  cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
-                  cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+                  # app and backend copy the repo before installing, so a cached install never matches and only fills the cache.
+                  cache-from: ${{ matrix.image == 'egress' && format('type=gha,scope=egress-{0}', matrix.arch) || '' }}
+                  cache-to: ${{ matrix.image == 'egress' && format('type=gha,mode=max,scope=egress-{0}', matrix.arch) || '' }}
 
             - name: Record the digest
               env:
