@@ -126,7 +126,7 @@ describe("csvImport", () => {
         expect(store.getSnapshot().flow.resolution?.links).toStrictEqual(new Map([[categoryKey("Zq Cafe"), FOOD_ID]]));
     });
 
-    it("asks about the labels a degraded statement read left unclassified", async () => {
+    it("asks only about the labels a degraded statement read left unclassified, never a date or amount", async () => {
         const parsed: ParsedImportFile = {
             header: ["date", "amount", "category"],
             rows: [
@@ -156,7 +156,9 @@ describe("csvImport", () => {
             })
         );
 
-        expect(transport.mock.calls[0]?.[0].labels).toStrictEqual(["Zq Deli"]);
+        const request = transport.mock.calls[0]?.[0];
+        expect(request?.labels).toStrictEqual(["Zq Deli"]);
+        expect(JSON.stringify(request)).not.toMatch(/2026-08-0|[34]\.50/);
         expect(store.getSnapshot().flow.resolution?.links.size).toBe(2);
     });
 
