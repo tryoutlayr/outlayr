@@ -22,6 +22,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { checkIdentityLinkLogo } from "@/lib/logo-link";
+import { logoUrl } from "@/lib/photo-src";
 import { UnreadablePhotoError, useUploadPhoto } from "@/lib/photo-upload";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
@@ -37,8 +38,6 @@ export interface Identity {
     /** A url to show `imageKey` with before the ledger has minted one. */
     preview: string | null;
 }
-
-export const logoUrl = (domain: string) => `https://logos.tryoutlayr.com/merchants/${encodeURIComponent(domain)}`;
 
 export const logoIdentity = (domain: string): Identity => ({
     color: null,

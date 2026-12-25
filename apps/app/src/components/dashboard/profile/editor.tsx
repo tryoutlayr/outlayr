@@ -1,4 +1,3 @@
-import { HugeiconsIcon } from "@hugeicons/react";
 import { useTimers } from "@outlayr/shared/lifecycle";
 import { useDbClient } from "@tanstack/react-db";
 import { Dialog } from "panelui-web/dialog";
@@ -9,7 +8,7 @@ import { useIntlayer } from "react-intlayer";
 import { usePresetLabel } from "@/components/dashboard/settings/categories/preset-label";
 import { useDirtyGuard } from "@/components/dashboard/settings/draft-guard";
 import { Choice, Swatches } from "@/components/dashboard/settings/parts";
-import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
+import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogContent } from "@/components/ui/dialog-content";
@@ -39,25 +38,22 @@ function IconGrid({ onPick, selected }: { onPick: (key: string) => void; selecte
     const copy = useIntlayer("profiles");
     return (
         <div className="grid grid-cols-[repeat(auto-fill,2rem)] gap-1">
-            {PROFILE_ICON_KEYS.map((key) => {
-                const glyph = CATEGORY_ICONS.get(key) ?? CATEGORY_ICONS.get(DEFAULT_PROFILE_ICON);
-                return (
-                    <button
-                        aria-label={copy.iconNames[key].value}
-                        aria-pressed={selected === key}
-                        className={cn(
-                            CELL,
-                            "text-app-muted hover:bg-app-fill hover:text-app-ink",
-                            selected === key && "bg-app-fill text-app-ink border-app-strong"
-                        )}
-                        key={key}
-                        onClick={() => onPick(key)}
-                        type="button"
-                    >
-                        {glyph ? <HugeiconsIcon icon={glyph} size={16} strokeWidth={1.8} /> : null}
-                    </button>
-                );
-            })}
+            {PROFILE_ICON_KEYS.map((key) => (
+                <button
+                    aria-label={copy.iconNames[key].value}
+                    aria-pressed={selected === key}
+                    className={cn(
+                        CELL,
+                        "text-app-muted hover:bg-app-fill hover:text-app-ink",
+                        selected === key && "bg-app-fill text-app-ink border-app-strong"
+                    )}
+                    key={key}
+                    onClick={() => onPick(key)}
+                    type="button"
+                >
+                    <CategoryGlyph name={key} size={16} strokeWidth={1.8} />
+                </button>
+            ))}
         </div>
     );
 }

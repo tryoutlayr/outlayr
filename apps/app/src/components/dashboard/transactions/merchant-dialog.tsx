@@ -11,7 +11,7 @@ import type { ChangeEvent } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
-import { logoUrl, useUploadSquare } from "@/components/dashboard/accounts/identity-picker";
+import { useUploadSquare } from "@/components/dashboard/accounts/identity-picker";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import { ledgerCollections } from "@/lib/ledger-db";
 import { writeSettings } from "@/lib/ledger-settings";
 import { merchantEdited, merchantEntries, websiteDomain } from "@/lib/merchant-writes";
 import type { MerchantChange } from "@/lib/merchant-writes";
-import { photoSrc } from "@/lib/photo-src";
+import { logoUrl, photoSrc } from "@/lib/photo-src";
 import { photoTrouble } from "@/lib/photo-upload";
 import type { PhotoTrouble } from "@/lib/photo-upload";
 

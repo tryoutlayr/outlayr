@@ -2,11 +2,11 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { logoUrl } from "@/components/dashboard/accounts/identity-picker";
 import { titled, useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { usePresetLabel } from "@/components/dashboard/settings/categories/preset-label";
 import { MerchantTile } from "@/components/ledger/tiles";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { logoUrl } from "@/lib/photo-src";
 
 const CURRENCY = "USD";
 const SPENT = 1684.2;
