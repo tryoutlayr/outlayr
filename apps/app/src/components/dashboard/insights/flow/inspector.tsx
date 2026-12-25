@@ -55,9 +55,6 @@ export function EntryList({ categoryColor, entries, searchOf }: EntryListProps) 
     const { ledger } = useDashboard();
     const fmt = useInsightsFormat(ledger);
     const categoryLabel = useCategoryLabel();
-    if (entries.length === 0) {
-        return null;
-    }
     return (
         <ul className="m-0 list-none p-0">
             {entries.map((entry) => {
@@ -249,78 +246,64 @@ function CategoryEvidence({
             <div className="text-muted-foreground text-app-label mt-1">
                 {spanLabelOf(span, fmt)} · {entriesLabelOf(copy)(entries.length)}
             </div>
-            {drill.merchants.length === 0 ? null : (
-                <section className="mt-5">
-                    <div className="flex min-h-8 items-center justify-between gap-3">
-                        <h3 className="text-app-title font-semibold">{copy.evidence.merchants}</h3>
-                        <Button
-                            className="text-app-label h-7 px-2 font-normal"
-                            data-flow-opener={categoryId}
-                            onClick={() => onOpenDrill(categoryId)}
-                            size="sm"
-                            type="button"
-                            variant="ghost"
-                        >
-                            {copy.viewMerchants}
-                        </Button>
-                    </div>
-                    <ul className="m-0 list-none p-0">
-                        {drill.merchants.map((merchant) => (
-                            <li className="border-app-rule border-b last:border-b-0" key={merchant.key}>
-                                <button
-                                    className="focus-visible:outline-app-tint hover:bg-app-hover flex min-h-11 w-full items-center gap-3 px-1 py-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
-                                    onClick={() => onOpenDrill(categoryId, merchant.name)}
-                                    type="button"
-                                >
+            <section className="mt-5">
+                <div className="flex min-h-8 items-center justify-between gap-3">
+                    <h3 className="text-app-title font-semibold">{copy.evidence.merchants}</h3>
+                    <Button
+                        className="text-app-label h-7 px-2 font-normal"
+                        data-flow-opener={categoryId}
+                        onClick={() => onOpenDrill(categoryId)}
+                        size="sm"
+                        type="button"
+                        variant="ghost"
+                    >
+                        {copy.viewMerchants}
+                    </Button>
+                </div>
+                <ul className="m-0 list-none p-0">
+                    {drill.merchants.map((merchant) => (
+                        <li className="border-app-rule border-b last:border-b-0" key={merchant.key}>
+                            <button
+                                className="focus-visible:outline-app-tint hover:bg-app-hover flex min-h-11 w-full items-center gap-3 px-1 py-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+                                onClick={() => onOpenDrill(categoryId, merchant.name)}
+                                type="button"
+                            >
+                                <span
+                                    aria-hidden
+                                    className="inline-block size-[9px] shrink-0 rounded-full"
+                                    style={{ background: color }}
+                                />
+                                <span className="min-w-0 flex-1">
+                                    <span className="text-app-label block truncate font-medium">{merchant.name}</span>
+                                    <span className="text-muted-foreground text-app-caption block">
+                                        {entriesLabelOf(copy)(merchant.count)}
+                                    </span>
+                                </span>
+                                <span className="bg-app-fill h-[7px] w-16 shrink-0 overflow-hidden rounded-[2px]">
                                     <span
-                                        aria-hidden
-                                        className="inline-block size-[9px] shrink-0 rounded-full"
-                                        style={{ background: color }}
+                                        className="block h-full rounded-[2px]"
+                                        style={{
+                                            background: color,
+                                            width: `${Math.min(Math.max(merchant.share, 0), 1) * 100}%`,
+                                        }}
                                     />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="text-app-label block truncate font-medium">
-                                            {merchant.name}
-                                        </span>
-                                        <span className="text-muted-foreground text-app-caption block">
-                                            {entriesLabelOf(copy)(merchant.count)}
-                                        </span>
-                                    </span>
-                                    <span className="bg-app-fill h-[7px] w-16 shrink-0 overflow-hidden rounded-[2px]">
-                                        <span
-                                            className="block h-full rounded-[2px]"
-                                            style={{
-                                                background: color,
-                                                width: `${Math.min(Math.max(merchant.share, 0), 1) * 100}%`,
-                                            }}
-                                        />
-                                    </span>
-                                    <span className={`${FIGURE} text-app-label shrink-0 font-medium whitespace-nowrap`}>
-                                        {fmt.amount(merchant.amount)}
-                                    </span>
-                                    <Glyph
-                                        className="text-muted-foreground shrink-0"
-                                        icon={ArrowRight01Icon}
-                                        size={14}
-                                    />
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            )}
+                                </span>
+                                <span className={`${FIGURE} text-app-label shrink-0 font-medium whitespace-nowrap`}>
+                                    {fmt.amount(merchant.amount)}
+                                </span>
+                                <Glyph className="text-muted-foreground shrink-0" icon={ArrowRight01Icon} size={14} />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            </section>
             <section className="mt-5">
                 <h3 className="text-app-title font-semibold">{copy.evidence.entries}</h3>
-                {entries.length === 0 ? (
-                    <p className="text-muted-foreground text-app-label mt-1">
-                        {copy.drill.empty({ category: name, span: fmt.spanName(span) }).value}
-                    </p>
-                ) : (
-                    <EntryList
-                        categoryColor={categoryColor}
-                        entries={entries}
-                        searchOf={(entry) => ({ ...transactions, entry: entry.id })}
-                    />
-                )}
+                <EntryList
+                    categoryColor={categoryColor}
+                    entries={entries}
+                    searchOf={(entry) => ({ ...transactions, entry: entry.id })}
+                />
             </section>
             <div className="border-app-rule mt-4 flex flex-wrap items-center gap-2 border-t pt-4 pb-2">
                 <OpenTransactionsButton search={transactions} />

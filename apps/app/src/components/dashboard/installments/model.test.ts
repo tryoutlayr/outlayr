@@ -5,6 +5,7 @@ import { pendingDeletion } from "@/lib/installment-writes";
 import {
     accountRow,
     docOf,
+    envelope,
     installmentPlanRow,
     installmentRow,
     ledgerBooks,
@@ -28,7 +29,6 @@ import type { ComingRow, InstallmentView, PlanView } from "./model";
 const NOW = Date.parse("2026-11-10T15:00:00Z");
 const DUE = ["2026-10-01", "2026-11-01", "2026-12-01"] as const;
 
-const envelope = (localId: string) => ({ deletedAt: null, deviceId: "d", localId, seq: 1, updatedAt: 0, userId: "u" });
 const account = (localId: string, kind: "asset" | "liability") =>
     accountRow({
         ...envelope(localId),

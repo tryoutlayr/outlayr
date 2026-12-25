@@ -47,6 +47,7 @@ import { useViewport } from "@/lib/viewport";
 import { csvOf } from "../transactions/model";
 import { useHandler } from "../transactions/use-handler";
 import { useRowsEnter } from "../use-rows-enter";
+import { UpcomingTimeline, upcomingView } from "./agenda";
 import { AllTable, allSchedules, nextDayOf } from "./all";
 import { ScheduleAsk } from "./ask";
 import type { AskKind } from "./ask";
@@ -64,7 +65,6 @@ import { LeavingRows, useDisplayedRows } from "./row-motion";
 import { ScheduleForm } from "./schedule-form";
 import { NEW_SCHEDULE, RECURRING_TABS, dayOf, monthOf, sortOf, tabOf } from "./search";
 import type { RecurringSearch, RecurringTab, SetRecurringSearch } from "./search";
-import { UpcomingTimeline, upcomingView } from "./upcoming";
 
 type Dialogs =
     | { candidate: Candidate; kind: "confirm" }

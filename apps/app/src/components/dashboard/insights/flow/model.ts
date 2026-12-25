@@ -182,27 +182,22 @@ function payWindowsOf(
         });
     }
     if (first === undefined) {
-        if (windows.length === 0) {
-            const spent = round(ledger, windowTotal(days, spendByDay));
-            windows.push({
-                deposit: null,
-                from,
-                income: 0,
-                index: 0,
-                net: round(ledger, -spent),
-                sources: [],
-                spent,
-                to: last,
-            });
-        }
+        const spent = round(ledger, windowTotal(days, spendByDay));
+        windows.push({
+            deposit: null,
+            from,
+            income: 0,
+            index: 0,
+            net: round(ledger, -spent),
+            sources: [],
+            spent,
+            to: last,
+        });
         return windows;
     }
     for (const [position, deposit] of deposits.entries()) {
         const next = deposits[position + 1];
         const to = next === undefined ? last : addDays(next.day, -1);
-        if (deposit.day > last) {
-            break;
-        }
         const windowTo = to < last ? to : last;
         const spent = round(
             ledger,
@@ -240,7 +235,6 @@ function weeksOf(
     let cursor = from;
     let running = 0;
     let dayIndex = 0;
-    let chunk = 0;
     while (cursor <= last) {
         const end = addDays(weekKeyOf(cursor, ledger.firstWeekday), 6);
         const to = end < last ? end : last;
@@ -257,10 +251,6 @@ function weeksOf(
         running += spent;
         weeks.push({ from: cursor, spent, to, toDate: round(ledger, running) });
         cursor = addDays(to, 1);
-        chunk += 1;
-        if (chunk > 400) {
-            break;
-        }
     }
     return weeks;
 }

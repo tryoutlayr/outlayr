@@ -6,7 +6,6 @@ import {
     parseClock,
     parseDay,
     parseDayTime,
-    parseRange,
     readClockDraft,
     readDayDraft,
 } from "./typed-day";
@@ -182,75 +181,7 @@ describe("readDayDraft", () => {
     });
 });
 
-describe("parseRange and parseDayTime", () => {
-    it("reads a rolling range", () => {
-        expect(parseRange("last 3 months", { ...en, lean: "past" })).toEqual({
-            kind: "range",
-            from: "2026-09-03",
-            single: false,
-            to: "2026-12-03",
-        });
-    });
-
-    it("covers the whole calendar period, including days after today", () => {
-        expect(parseRange("this month", { ...en, lean: "past", max: today })).toEqual({
-            kind: "range",
-            from: "2026-12-01",
-            single: false,
-            to: "2026-12-31",
-        });
-        expect(parseRange("this year", { ...en, lean: "past", max: today })).toEqual({
-            kind: "range",
-            from: "2026-01-01",
-            single: false,
-            to: "2026-12-31",
-        });
-        expect(parseRange("all time", { ...en, lean: "past", min: "2020-01-15", max: today })).toEqual({
-            kind: "range",
-            from: "",
-            single: false,
-            to: "",
-        });
-        expect(parseRange("this month", { ...es, lean: "past", max: today })).toEqual({
-            kind: "range",
-            from: "2026-12-01",
-            single: false,
-            to: "2026-12-31",
-        });
-    });
-
-    it("tells an explicit one-day range from a single day", () => {
-        expect(parseRange("today to today", { ...en, lean: "past" })).toEqual({
-            kind: "range",
-            from: today,
-            single: false,
-            to: today,
-        });
-        expect(parseRange("today", { ...en, lean: "past" })).toEqual({
-            kind: "range",
-            from: today,
-            single: true,
-            to: today,
-        });
-    });
-
-    it("keeps a reversed range in the order it was typed", () => {
-        expect(parseRange("2026-12-03 to 2026-12-01", { ...en, lean: "past" })).toEqual({
-            kind: "range",
-            from: "2026-12-03",
-            reversed: true,
-            single: false,
-            to: "2026-12-01",
-        });
-        expect(parseRange("today to yesterday", { ...en, lean: "past" })).toEqual({
-            kind: "range",
-            from: today,
-            reversed: true,
-            single: false,
-            to: "2026-12-02",
-        });
-    });
-
+describe("parseDayTime", () => {
     it("reads a day and its time", () => {
         expect(parseDayTime("yesterday 7:40p", { ...en, lean: "past" })).toEqual({
             kind: "dayTime",

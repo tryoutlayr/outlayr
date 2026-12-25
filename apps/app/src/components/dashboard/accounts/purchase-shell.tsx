@@ -37,7 +37,6 @@ function useOpener() {
 
 export function PurchaseShell({
     children,
-    finalFocus,
     footer,
     footerLead,
     headerAction,
@@ -48,7 +47,6 @@ export function PurchaseShell({
     title,
 }: {
     children: ReactNode;
-    finalFocus?: () => HTMLElement | null | boolean;
     footer: ReactNode;
     footerLead?: ReactNode;
     headerAction?: ReactNode;
@@ -74,7 +72,7 @@ export function PurchaseShell({
         },
         open,
     };
-    const focus = { finalFocus: finalFocus ?? restore, inert: !open, onFocusCapture: capture };
+    const focus = { finalFocus: restore, inert: !open, onFocusCapture: capture };
     const Title = phone ? DrawerTitle : DialogTitle;
     const body = (
         <>

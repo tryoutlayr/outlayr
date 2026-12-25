@@ -26,8 +26,6 @@ import { requestSettingTarget } from "./search-target";
 
 const chevronIcon = ArrowDown01Icon;
 
-const SECTION_SET = new Set<string>(SECTION_IDS);
-
 export function SectionSelect() {
     const copy = useIntlayer("dashboard-settings");
     const { sections } = copy;
@@ -51,9 +49,6 @@ export function SectionSelect() {
         });
     });
     const commit = (next: string) => {
-        if (!SECTION_SET.has(next)) {
-            return;
-        }
         const id = SECTION_IDS.find((each) => each === next);
         if (id === undefined) {
             return;

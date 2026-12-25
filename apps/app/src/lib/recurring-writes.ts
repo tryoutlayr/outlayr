@@ -94,7 +94,6 @@ function chargeRows(ledger: Ledger, seed: Seed, charge: Charge, carries: boolean
     const row = occurrenceRow(
         {
             ...seed,
-            accountId: seed.accountId,
             date: new Date(seed.date),
             id: seed.localId,
             imageUri: null,

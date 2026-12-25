@@ -104,17 +104,7 @@ export function PaceChart({
     limit,
     today,
     total,
-}: {
-    currency: string;
-    daily: readonly number[];
-    forecast?: number | null;
-    from: string;
-    height?: number;
-    label: string;
-    limit: number | null;
-    today?: string;
-    total: number;
-}) {
+}: PaceChartProps) {
     const copy = useIntlayer("dashboard-budgets");
     const date = useDateFormat();
     const { whole } = useWholeMoney(currency);

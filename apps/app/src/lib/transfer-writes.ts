@@ -208,7 +208,7 @@ export function withTypedRate(
     };
 }
 
-/** A typed received amount pins it, as HEAD's editor did; the rate shown is then the one the two legs imply. */
+/** A typed received amount pins it; the rate shown is then the one the two legs imply. */
 export function withTypedArrived(
     ledger: Ledger,
     base: TransferBase,

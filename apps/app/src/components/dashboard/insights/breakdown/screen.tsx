@@ -342,9 +342,7 @@ export function BreakdownScreen() {
         return series.name;
     };
     const amountOf = (value: number) => (controls.view.metric === "net" ? fmt.signedWhole(value) : fmt.whole(value));
-    const deltaOf = (value: number) => fmt.signed(value);
     const formatMonth = (period: Period) => fmt.spanTick(period);
-    const formatAxis = (value: number) => fmt.compact(value);
 
     const selectedSeries =
         controls.view.selected === null
@@ -495,7 +493,6 @@ export function BreakdownScreen() {
         const base = categoryColor(row.categoryId || row.id);
         return `color-mix(in oklab, ${base} ${index === 0 ? 83 : 58}%, var(--color-app-ink))`;
     };
-    const panelColorOf = (row: RankSeries) => colorOf(row);
     const ariaLabel = copy.chart.aria({
         kind: copy.by[dimension].value,
         metric: copy.metric[controls.view.metric].value,
@@ -535,7 +532,7 @@ export function BreakdownScreen() {
                             dimensionLabel={copy.by[dimension].value}
                             defaultId={defaultId}
                             formatAmount={amountOf}
-                            formatAxis={formatAxis}
+                            formatAxis={fmt.compact}
                             formatMonth={formatMonth}
                             labelOf={labelOf}
                             mode={mode}
@@ -546,7 +543,7 @@ export function BreakdownScreen() {
                             <SubcategoryTable
                                 colorOf={subColor}
                                 columns={chart.columns}
-                                formatDelta={deltaOf}
+                                formatDelta={fmt.signed}
                                 formatMonth={formatMonth}
                                 formatValue={amountOf}
                                 transactions={transactions}
@@ -565,7 +562,7 @@ export function BreakdownScreen() {
                         />
                     </div>
                     <BreakdownInspector
-                        colorOf={panelColorOf}
+                        colorOf={colorOf}
                         dimension={dimension}
                         label={selectedSeries === null ? null : labelOf(selectedSeries)}
                         metric={controls.view.metric}

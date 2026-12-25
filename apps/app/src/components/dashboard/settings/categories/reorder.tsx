@@ -30,7 +30,6 @@ function ReorderRow({
     depth,
     dragging,
     onDragStart,
-    onKeyMove,
     onMove,
     row,
     scope,
@@ -40,7 +39,6 @@ function ReorderRow({
     depth: 0 | 1;
     dragging: boolean;
     onDragStart: (event: PointerEvent<HTMLButtonElement>) => void;
-    onKeyMove: (delta: number) => void;
     onMove: (delta: number) => void;
     row: Category;
     scope: string;
@@ -50,7 +48,7 @@ function ReorderRow({
     const onKeyDown = (event: KeyboardEvent) => {
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
-            onKeyMove(event.key === "ArrowUp" ? -1 : 1);
+            onMove(event.key === "ArrowUp" ? -1 : 1);
         }
     };
     return (
@@ -247,7 +245,6 @@ export function ReorderList({ tree }: { tree: readonly CategoryNode[] }) {
                             depth={0}
                             dragging={drag?.id === row.localId}
                             onDragStart={(event) => start(event, row.localId, "top", row.name ?? "")}
-                            onKeyMove={(delta) => keyMove(row.localId, "top", delta, row.name ?? "")}
                             onMove={(delta) => keyMove(row.localId, "top", delta, row.name ?? "")}
                             row={row}
                             scope="top"
@@ -260,7 +257,6 @@ export function ReorderList({ tree }: { tree: readonly CategoryNode[] }) {
                                 dragging={drag?.id === child.localId}
                                 key={child.localId}
                                 onDragStart={(event) => start(event, child.localId, row.localId, child.name ?? "")}
-                                onKeyMove={(delta) => keyMove(child.localId, row.localId, delta, child.name ?? "")}
                                 onMove={(delta) => keyMove(child.localId, row.localId, delta, child.name ?? "")}
                                 row={child}
                                 scope={row.localId}

@@ -5,18 +5,12 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../lib/dashboard-series-period";
-import { categoryRow, transactionRow } from "../../../lib/test-ledger";
+import { categoryRow, envelope, ledgerBooks, transactionRow } from "../../../lib/test-ledger";
 import { usualSpend } from "./answers";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-10-20T15:00:00Z");
 const ALL = { accounts: [] } as const;
-
-let sequence = 0;
-const envelope = (localId: string) => {
-    sequence += 1;
-    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
-};
 
 const category = (localId: string, name: string, color: string | null, parentId: string | null = null) =>
     categoryRow({
@@ -38,25 +32,13 @@ const entry = (localId: string, iso: string, amount: number, categoryId: string)
         recurringType: RECURRING_TYPE.none,
     });
 
-const booksWith = (transactions: LedgerBooks["transactions"], fields: Partial<LedgerBooks> = {}): LedgerBooks => ({
-    accounts: [],
-    appMeta: [{ key: "timeZone", value: "UTC" }],
-    budgetPlans: [],
-    budgets: [],
-    categories: [category("rent", "Rent", "#e2643f"), category("food", "Groceries", "#4f9d69")],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    transactions,
-    transfers: [],
-    ...fields,
-});
+const booksWith = (transactions: LedgerBooks["transactions"], fields: Partial<LedgerBooks> = {}): LedgerBooks =>
+    ledgerBooks({
+        appMeta: [{ key: "timeZone", value: "UTC" }],
+        categories: [category("rent", "Rent", "#e2643f"), category("food", "Groceries", "#4f9d69")],
+        transactions,
+        ...fields,
+    });
 
 const history = [
     entry("jun", "2026-06-20T12:00:00Z", 5, "rent"),

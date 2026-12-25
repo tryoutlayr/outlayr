@@ -35,7 +35,6 @@ import type { DebtsSearch, SetDebtsSearch } from "./search";
 
 const NOOP: SetDebtsSearch = () => undefined;
 const EMPTY_SEARCH: DebtsSearch = {};
-const EMPTY_COUNTS: Record<Tab, number> = { open: 0, owesYou: 0, settled: 0, youOwe: 0 };
 
 const openRowsOf = (model: DebtsModel) => [...model.owesYou, ...model.youOwe, ...model.cards];
 
@@ -71,7 +70,7 @@ function DebtsBody({ search, setSearch }: { search: DebtsSearch; setSearch: SetD
     const { model, rows: accounts } = useDebts();
     const { open } = useDebtFlows();
     const navigate = useNavigate();
-    const due = dueRows(ledger, openRowsOf(model), ledger.today);
+    const due = dueRows(openRowsOf(model), ledger.today);
     const settled = settledDue(model.settled);
     const [sort, setSort] = useState<Sort>("due");
     const [step, setStep] = useState<1 | -1 | undefined>(undefined);
@@ -106,14 +105,12 @@ function DebtsBody({ search, setSearch }: { search: DebtsSearch; setSearch: SetD
         resolvedTab !== null && !rowsInTab(preferredTab).some((item) => item.account.account.id === search.debt)
             ? resolvedTab
             : preferredTab;
-    const counts: Record<Tab, number> = empty
-        ? { ...EMPTY_COUNTS }
-        : {
-              open: rowsInTab("open").length,
-              owesYou: rowsInTab("owesYou").length,
-              settled: rowsInTab("settled").length,
-              youOwe: rowsInTab("youOwe").length,
-          };
+    const counts: Record<Tab, number> = {
+        open: rowsInTab("open").length,
+        owesYou: rowsInTab("owesYou").length,
+        settled: rowsInTab("settled").length,
+        youOwe: rowsInTab("youOwe").length,
+    };
     const dockRows = rowsInTab(tab);
     const openRow =
         search.debt === undefined ? null : (dockRows.find((item) => item.account.account.id === search.debt) ?? null);
@@ -228,7 +225,7 @@ function DebtsBody({ search, setSearch }: { search: DebtsSearch; setSearch: SetD
                         {showRail ? <NextThirtyDays rows={due} /> : null}
                     </div>
                 </div>
-                {!empty && due.length > 0 ? <PhoneWindowFooter rows={due} /> : null}
+                {due.length > 0 ? <PhoneWindowFooter rows={due} /> : null}
             </main>
             <DebtInspector
                 accounts={accounts}

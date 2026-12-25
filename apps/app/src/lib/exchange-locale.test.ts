@@ -27,18 +27,6 @@ it("keeps English on points whatever the browser region", () => {
     expect(typed("1,000", "en", hints(null), 0)).toBe(1000);
 });
 
-it("refuses a mark that cannot be grouping instead of folding it into the figure", () => {
-    expect(typed("12.3.", "en", hints(null))).toBeNull();
-    expect(typed("1,23,4", "en", hints(null))).toBeNull();
-    expect(typed("1,23.4", "en", hints(null))).toBeNull();
-    expect(typed("1.234,567.89", "en", hints(null))).toBeNull();
-});
-
-it("holds back an amount until its last thousands group is complete", () => {
-    expect(typed("1,234,56", "en", hints(null))).toBeNull();
-    expect(typed("1,234,567", "en", hints(null))).toBe(1_234_567);
-});
-
 it("lets the IP country outrank the Android Spanish default", () => {
     const at = hints("VE", ["es-US", "es-419"]);
     expect(numberLocale("es", at)).toBe("es-VE");

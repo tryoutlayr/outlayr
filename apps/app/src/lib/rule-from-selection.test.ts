@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { matchedBy, ruleFromPicks, selectionSeedOf, textSeedOf } from "./rule-from-selection";
+import { ruleFromPicks, selectionSeedOf, textSeedOf } from "./rule-from-selection";
 import type { SelectionSeed } from "./rule-from-selection";
+import { matches } from "./rules";
 import type { RuleEntry } from "./rules";
 
 const KINDS = new Map([
@@ -99,7 +100,7 @@ describe("selectionSeedOf", () => {
         ];
         for (const entries of [expenses, income]) {
             const seed = selectionSeedOf(entries, picked(entries), KINDS);
-            expect(matchedBy(preChecked(seed), entries, KINDS)).toBe(entries.length);
+            expect(entries.filter((row) => matches(preChecked(seed), row, KINDS))).toHaveLength(entries.length);
         }
     });
 });

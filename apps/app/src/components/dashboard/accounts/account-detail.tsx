@@ -779,12 +779,11 @@ function MonthSection({ className, row }: { className?: string; row: AccountRow 
     );
 }
 
-function ProgressBar({ className, tone, value }: { className?: string; tone: string; value: number }) {
+function ProgressBar({ className, value }: { className?: string; value: number }) {
     return (
         <Progress
             className={cn(
                 "[&>[data-slot=progress-track]]:bg-app-fill block w-full gap-0 [&_[data-slot=progress-indicator]]:rounded-full [&>[data-slot=progress-track]]:h-1",
-                tone,
                 className
             )}
             value={Math.max(0, Math.min(100, value))}
@@ -812,11 +811,7 @@ function CreditLineSection({ className, row }: { className?: string; row: Accoun
                         })}
                     </span>
                 </div>
-                <ProgressBar
-                    className="[&_[data-slot=progress-indicator]]:bg-app-spend mt-2.5"
-                    tone=""
-                    value={percent}
-                />
+                <ProgressBar className="[&_[data-slot=progress-indicator]]:bg-app-spend mt-2.5" value={percent} />
             </div>
             <Line
                 label={detail.available}
@@ -908,7 +903,6 @@ function InstallmentsSection({ className, row }: { className?: string; row: Acco
                             </div>
                             <ProgressBar
                                 className="[&_[data-slot=progress-indicator]]:bg-app-ink mt-2"
-                                tone=""
                                 value={Math.min(1, plan.fraction) * 100}
                             />
                             <div className="text-muted-foreground text-app-caption mt-2 flex font-mono tabular-nums">

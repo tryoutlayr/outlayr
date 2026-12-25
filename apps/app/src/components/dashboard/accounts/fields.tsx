@@ -1,24 +1,16 @@
-import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
-import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { Dialog } from "panelui-web/dialog";
-import { Label } from "panelui-web/label";
 import { useId, useRef, useState } from "react";
 import type { ChangeEvent, ClipboardEvent, FocusEvent, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useSubmitGuard } from "@/components/ui/amount-draft";
-import { DateField } from "@/components/ui/date-field";
 import { Pick } from "@/components/ui/pick";
 import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
 import { currencyOptionsFor } from "@/lib/currency-pick";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { figureText } from "@/lib/exchange-quote";
 import { carriesLabel } from "@/lib/labelled-amount";
-import { money } from "@/lib/ledger";
-
-export const amountText = (amount: number, currency: string, numberLocale?: string) =>
-    money(amount, currency, "auto", true, numberLocale);
 
 /** One line of a drawer: the label on the left and a control with no box on the right. */
 export const QUIET_ROW = "grid! min-h-11 grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 border-b py-1";
@@ -28,51 +20,6 @@ export const focusNode = (node: HTMLInputElement | null) => {
     node?.focus();
     node?.select();
 };
-
-/** Every currency fits in a searchable Pick: the list runs past what a plain Select can show. */
-export function CurrencyField({
-    inUse,
-    label,
-    onPick,
-    quiet = false,
-    value,
-}: {
-    inUse: readonly string[];
-    label: ReactNode;
-    onPick: (code: string) => void;
-    quiet?: boolean;
-    value: string;
-}) {
-    const { flows } = useIntlayer("dashboard-accounts");
-    const { locale } = useLocale();
-    const id = useId();
-    const yours = currencyOptionsFor(inUse, locale);
-    const all = currencyOptionsFor(
-        PICKABLE_CURRENCY_CODES.filter((code) => !inUse.includes(code)),
-        locale
-    );
-    const groups = [
-        { label: flows.currencyYours.value, options: yours },
-        { label: flows.currencyAll.value, options: all },
-    ].filter((group) => group.options.length > 0);
-    return (
-        <div className={quiet ? QUIET_ROW : "flex flex-col gap-2"}>
-            <Label className={quiet ? "text-muted-foreground font-normal" : undefined} id={`${id}-label`}>
-                {label}
-            </Label>
-            <Pick
-                align="start"
-                countUnit="currency"
-                groups={groups}
-                labelledBy={`${id}-label`}
-                onPick={onPick}
-                quiet={quiet}
-                searchLabel={flows.currencySearch.value}
-                value={value}
-            />
-        </div>
-    );
-}
 
 /** The account balance and limit: the amount on the right, the currency it is counted in on the left. */
 export function CurrencyAmountField({
@@ -265,45 +212,5 @@ export function Fact({ children, label }: { children: ReactNode; label: ReactNod
             <span className="text-muted-foreground flex min-w-0 items-center gap-2 [&>svg]:flex-none">{label}</span>
             <span className="dash-figure ms-auto shrink-0 whitespace-nowrap">{children}</span>
         </div>
-    );
-}
-
-export const plainAmount = (amount: number, currency: string) => {
-    const decimals = decimalsFor(currency);
-    return new Intl.NumberFormat("en-US", { maximumFractionDigits: decimals, minimumFractionDigits: decimals }).format(
-        amount
-    );
-};
-
-export function DayField({
-    invalid = false,
-    label,
-    max,
-    min,
-    onDay,
-    onInvalid,
-    day,
-    trailing = false,
-}: {
-    day: string;
-    invalid?: boolean;
-    label: string;
-    max?: string;
-    min?: string;
-    onDay: (day: string) => void;
-    onInvalid?: (invalid: boolean) => void;
-    trailing?: boolean;
-}) {
-    return (
-        <DateField
-            ariaLabel={label}
-            invalid={invalid}
-            max={max}
-            min={min}
-            onInvalid={onInvalid}
-            onValue={onDay}
-            trailing={trailing}
-            value={day}
-        />
     );
 }

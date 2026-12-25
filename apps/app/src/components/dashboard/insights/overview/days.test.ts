@@ -8,23 +8,17 @@ import { periodOf } from "../../../../lib/dashboard-series-period";
 import { categoryRow, ledgerBooks, transactionRow, transferRow } from "../../../../lib/test-ledger";
 import { calendarOf } from "./days";
 
-let sequence = 0;
-const envelope = (localId: string) => {
-    sequence += 1;
-    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
-};
-
 const category = (localId: string, name: string) =>
     categoryRow({
-        ...envelope(localId),
         color: "#4f9d69",
+        localId,
         name,
     });
 
 const entry = (localId: string, iso: string, amount: number, categoryId: string, fields: { income?: boolean } = {}) =>
     transactionRow({
-        ...envelope(localId),
         accountId: "checking",
+        localId,
         amount,
         amountUsd: amount,
         categoryId,
@@ -80,8 +74,8 @@ describe("the Daybook calendar model", () => {
                     categories: [category("food", "Groceries"), category("salary", "Salary")],
                     transfers: [
                         transferRow({
-                            ...envelope("transfer"),
                             date: Date.parse("2026-11-01T13:00:00Z"),
+                            localId: "transfer",
                             day: Date.parse("2026-11-01T13:00:00Z"),
                             fromAccountId: "checking",
                             fromAmount: 999,

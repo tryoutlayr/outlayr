@@ -2,22 +2,13 @@ import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
-import { accountRow, categoryRow, ledgerBooks, transactionRow, transferRow } from "../../../lib/test-ledger";
+import { accountRow, categoryRow, envelope, ledgerBooks, transactionRow, transferRow } from "../../../lib/test-ledger";
 import type { FoldedRow } from "../home/rows";
 import { merchantGroupsOf, sortMerchantGroups, SPENDING_FIRST } from "./merchant-groups-model";
 import type { MerchantGroup } from "./merchant-groups-model";
 import { queryRows } from "./model";
 
 const NOW = Date.parse("2026-11-20T15:00:00Z");
-
-const envelope = (localId: string, seq: number) => ({
-    deletedAt: null,
-    deviceId: "device",
-    localId,
-    seq,
-    updatedAt: 0,
-    userId: "owner",
-});
 
 const category = (localId: string) =>
     categoryRow({

@@ -4,23 +4,13 @@ import type { YearPlanInput } from "@outlayr/money/year-plan";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
-import type { LedgerBooks } from "@/lib/ledger-books";
 import type { Schedule, Seed } from "@/lib/recurring";
-import { categoryRow, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
+import { categoryRow, envelope, ledgerBooks, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
 
 import { monthOverPlan, trimPlan, yearGroupCell, yearPlanOf, yearSpendingCell } from "./plan-model";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-11-10T15:00:00Z");
-
-const envelope = (localId: string, seq: number) => ({
-    deletedAt: null,
-    deviceId: "device",
-    localId,
-    seq,
-    updatedAt: 0,
-    userId: "owner",
-});
 
 const category = (localId: string, seq: number) =>
     categoryRow({
@@ -50,20 +40,9 @@ const part = (transactionId: string, categoryId: string, amount: number, sortOrd
         transactionId,
     });
 
-const books: LedgerBooks = {
-    accounts: [],
+const books = ledgerBooks({
     appMeta: [{ key: "timeZone", value: "UTC" }],
-    budgetPlans: [],
-    budgets: [],
     categories: [category("food", 1), category("home", 2)],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    savingsGoals: [],
     transactionSplits: [
         part("run", "food", 70, 0),
         part("run", "home", 30, 1),
@@ -71,8 +50,7 @@ const books: LedgerBooks = {
         part("sub", "home", 30, 1),
     ],
     transactions: [entry("run", "2026-10-04T12:00:00Z", 100, "food")],
-    transfers: [],
-};
+});
 
 const schedule: Schedule = {
     carrier: null,

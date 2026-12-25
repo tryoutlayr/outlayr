@@ -546,7 +546,7 @@ export function DebtsPersonPage({ accountId }: { accountId: string }) {
     if (row === null) {
         return <NotFound />;
     }
-    const [live] = dueRows(ledger, [row], ledger.today);
+    const [live] = dueRows([row], ledger.today);
     const item: DueRow = live ?? {
         account: row,
         behind: 0,

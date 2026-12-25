@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
-import { categoryRow, transactionRow } from "../../../../lib/test-ledger";
+import { categoryRow, ledgerBooks, transactionRow } from "../../../../lib/test-ledger";
 import { categoryColorsOf } from "./colors";
 
 const NOW = Date.parse("2026-10-20T15:00:00Z");
@@ -19,24 +19,12 @@ const entry = (id: string, categoryId: string) =>
         localId: id,
     });
 
-const books = (transactions: LedgerBooks["transactions"], categories: LedgerBooks["categories"]): LedgerBooks => ({
-    accounts: [],
-    appMeta: [{ key: "timeZone", value: "UTC" }],
-    budgetPlans: [],
-    budgets: [],
-    categories,
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    transactions,
-    transfers: [],
-});
+const books = (transactions: LedgerBooks["transactions"], categories: LedgerBooks["categories"]): LedgerBooks =>
+    ledgerBooks({
+        appMeta: [{ key: "timeZone", value: "UTC" }],
+        categories,
+        transactions,
+    });
 
 const ledger = prepareLedger(
     books(

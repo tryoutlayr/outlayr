@@ -14,6 +14,7 @@ import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committe
 import { AccountTile } from "@/components/ledger/tiles";
 import { useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { DialogFrame } from "@/components/ui/dialog";
 import { ExchangeField } from "@/components/ui/exchange-field";
 import { FeeInput } from "@/components/ui/fee-input";
@@ -45,7 +46,7 @@ import {
 } from "@/lib/transfer-create";
 import type { NewTransferProblem, NewTransferValues } from "@/lib/transfer-create";
 
-import { DateRow, KindTabs, Slot } from "./entry-form-parts";
+import { KindTabs, Slot } from "./entry-form-parts";
 import { TransferImpact } from "./transfer-impact";
 
 type CardCopy = ReturnType<typeof useIntlayer<"dashboard-transactions">>["detail"]["card"];
@@ -417,16 +418,16 @@ export function TransferDialog({
                 {cardPay}
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[3fr_2fr]">
                     <Slot error={dateError} label={form.date} quiet={false}>
-                        <DateRow
-                            onChange={(dateText) => change(repriced(ledger, { ...values, dateText }, locale))}
+                        <DateTimeField
                             onDayInvalid={(invalid) => {
                                 dateInvalid.current = invalid;
                             }}
                             onInvalid={(invalid) => {
                                 timeInvalid.current = invalid;
                             }}
+                            onValue={(dateText) => change(repriced(ledger, { ...values, dateText }, locale))}
                             quiet={false}
-                            text={values.dateText}
+                            value={values.dateText}
                         />
                     </Slot>
                     <Slot error={errors.fee} label={detail.fee} quiet={false}>

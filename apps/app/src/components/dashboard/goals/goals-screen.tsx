@@ -709,13 +709,8 @@ export function GoalsListSkeleton() {
     );
 }
 
-export function GoalsLoadError({ onRetry }: { onRetry?: () => void } = {}) {
+export function GoalsLoadError() {
     const copy = useIntlayer("dashboard-goals");
-    const retry =
-        onRetry ??
-        (() => {
-            window.location.reload();
-        });
     return (
         <main className="@container min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
             <div className="flex min-h-dvh min-w-0 flex-col">
@@ -730,7 +725,7 @@ export function GoalsLoadError({ onRetry }: { onRetry?: () => void } = {}) {
                             </EmptyTitle>
                         </EmptyHeader>
                         <EmptyContent>
-                            <Button onClick={retry} variant="outline">
+                            <Button onClick={() => window.location.reload()} variant="outline">
                                 {copy.errors.retry}
                             </Button>
                         </EmptyContent>

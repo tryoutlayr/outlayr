@@ -4,19 +4,13 @@ import { describe, expect, it } from "vite-plus/test";
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
-import { categoryRow, transactionRow, transactionSplitRow } from "../../../../lib/test-ledger";
+import { categoryRow, envelope, ledgerBooks, transactionRow, transactionSplitRow } from "../../../../lib/test-ledger";
 import { buildReport, columnsOf } from "./model";
 import type { Definition, TagBooks } from "./model";
 import { entriesOf, selectionOf } from "./selection";
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at("2026-10-20T15:00:00Z");
-
-let sequence = 0;
-const envelope = (localId: string) => {
-    sequence += 1;
-    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
-};
 
 const category = (localId: string, name: string, color: string) =>
     categoryRow({
@@ -52,25 +46,13 @@ const part = (transactionId: string, categoryId: string, amount: number, sortOrd
         transactionId,
     });
 
-const books = (transactions: LedgerBooks["transactions"], fields: Partial<LedgerBooks> = {}): LedgerBooks => ({
-    accounts: [],
-    appMeta: [{ key: "timeZone", value: "UTC" }],
-    budgetPlans: [],
-    budgets: [],
-    categories: [category("rent", "Rent", "#b26c43"), category("food", "Groceries", "#53915a")],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    transactions,
-    transfers: [],
-    ...fields,
-});
+const books = (transactions: LedgerBooks["transactions"], fields: Partial<LedgerBooks> = {}): LedgerBooks =>
+    ledgerBooks({
+        appMeta: [{ key: "timeZone", value: "UTC" }],
+        categories: [category("rent", "Rent", "#b26c43"), category("food", "Groceries", "#53915a")],
+        transactions,
+        ...fields,
+    });
 
 const NO_TAGS: TagBooks = { links: [], tags: [] };
 const base: Definition = {

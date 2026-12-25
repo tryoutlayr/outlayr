@@ -7,5 +7,3 @@ export function Foot({ children }: { children: ReactNode }) {
         </div>
     );
 }
-
-export { upcomingView, UpcomingTimeline } from "./agenda";

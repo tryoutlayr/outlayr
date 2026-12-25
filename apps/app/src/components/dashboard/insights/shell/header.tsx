@@ -140,14 +140,6 @@ function AccountSelect() {
     );
 }
 
-function AccountControl() {
-    const { ledger } = useDashboard();
-    if (openAccounts(ledger.books).length < 2) {
-        return null;
-    }
-    return <AccountSelect />;
-}
-
 function SectionTabs({ active }: { active: SectionId }) {
     const { sections, tabs } = useIntlayer("dashboard-insights-bar");
     return (
@@ -236,7 +228,7 @@ export function InsightsHeader() {
                 </div>
                 <div className="flex min-w-0 items-center justify-between gap-3">
                     <SectionSelect active={section} />
-                    <AccountControl />
+                    <AccountSelect />
                 </div>
                 {period === null ? null : <div className="mt-2 flex min-w-0 items-center [&>*]:w-full">{period}</div>}
             </header>
@@ -247,7 +239,7 @@ export function InsightsHeader() {
             <div className="flex min-h-16 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-3">
                 <span className="text-app-heading me-auto min-w-0 truncate font-semibold">{nav.insights}</span>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                    <AccountControl />
+                    <AccountSelect />
                     {period}
                     <AddEntryButton />
                 </div>

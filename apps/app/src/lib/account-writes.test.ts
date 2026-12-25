@@ -11,7 +11,7 @@ import {
 } from "./account-writes";
 import { prepareLedger } from "./dashboard-series-ledger";
 import type { LedgerBooks } from "./ledger-books";
-import { accountRow, transactionRow, transferRow } from "./test-ledger";
+import { accountRow, ledgerBooks, transactionRow, transferRow } from "./test-ledger";
 
 const AT = Date.UTC(2026, 10, 8);
 const EARLIER = AT - 1000;
@@ -55,25 +55,7 @@ const transfer = (localId: string, from: string, to: string, extra: Partial<Ledg
         ...extra,
     });
 
-const books = (extra: Partial<LedgerBooks>): LedgerBooks => ({
-    accounts: [],
-    appMeta: [],
-    budgetPlans: [],
-    budgets: [],
-    categories: [],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    transactions: [],
-    transfers: [],
-    ...extra,
-});
+const books = ledgerBooks;
 
 const child = <Row>(localId: string, extra: Partial<NoInfer<Row>>) => ({ ...stamp, localId, ...extra }) as Row;
 

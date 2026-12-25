@@ -9,6 +9,7 @@ import {
     accountRow,
     budgetRow,
     categoryRow,
+    envelope,
     ledgerBooks,
     transactionRow,
     transactionSplitRow,
@@ -19,15 +20,6 @@ import { paceCallouts, spendingPace } from "./pace";
 const NOW = Date.parse("2026-10-10T15:00:00Z");
 const period = { days: 31, from: "2026-10-01", key: "2026-10", to: "2026-10-31" };
 const SCOPE = { accounts: [] };
-
-const envelope = (localId: string, seq: number) => ({
-    deletedAt: null,
-    deviceId: "device",
-    localId,
-    seq,
-    updatedAt: 0,
-    userId: "owner",
-});
 
 const category = (localId: string, income = false) =>
     categoryRow({

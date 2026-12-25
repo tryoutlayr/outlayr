@@ -21,6 +21,20 @@ const SYNC_DEFAULTS = {
     userId: "owner",
 } as const;
 
+let envelopeSequence = 0;
+
+export const envelope = (localId: string, seq?: number) => {
+    envelopeSequence += 1;
+    return {
+        deletedAt: null,
+        deviceId: "device",
+        localId,
+        seq: seq ?? envelopeSequence,
+        updatedAt: 0,
+        userId: "owner",
+    };
+};
+
 const transactionDefaults = {
     ...SYNC_DEFAULTS,
     accountId: null,

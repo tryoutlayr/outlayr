@@ -30,7 +30,6 @@ interface TimeFieldProps {
     id?: string;
     invalid?: boolean;
     label?: string;
-    labelledBy?: string;
     now?: () => number | undefined;
     onInvalid?: (invalid: boolean) => void;
     onValue: (minute: number | null) => void;
@@ -76,7 +75,6 @@ function ClockBox({
     input,
     label,
     labelId,
-    labelledBy,
     onHalf,
     onInputClick,
     onKeyDown,
@@ -91,7 +89,6 @@ function ClockBox({
     input: RefObject<HTMLInputElement | null>;
     label: string | undefined;
     labelId: string;
-    labelledBy: string | undefined;
     onHalf: (half: "am" | "pm") => void;
     onInputClick: (event: MouseEvent<HTMLInputElement>) => void;
     onKeyDown: (event: BaseUIEvent<KeyboardEvent<HTMLInputElement>>) => void;
@@ -117,8 +114,8 @@ function ClockBox({
                 </span>
                 <Combobox.Input
                     aria-invalid={bad || undefined}
-                    aria-label={showLabel === true || labelledBy !== undefined ? undefined : label}
-                    aria-labelledby={labelledBy ?? (showLabel === true && label !== undefined ? labelId : undefined)}
+                    aria-label={showLabel === true ? undefined : label}
+                    aria-labelledby={showLabel === true && label !== undefined ? labelId : undefined}
                     autoComplete="off"
                     className="absolute inset-0 w-full min-w-0 bg-transparent opacity-0 outline-none"
                     id={id}
@@ -161,7 +158,6 @@ export function TimeField({
     id,
     invalid = false,
     label,
-    labelledBy,
     now,
     onInvalid,
     onValue,
@@ -411,7 +407,6 @@ export function TimeField({
                         input={input}
                         label={label}
                         labelId={labelId}
-                        labelledBy={labelledBy}
                         onHalf={setHalf}
                         onInputClick={inputClick}
                         onKeyDown={onKeyDown}
@@ -427,7 +422,6 @@ export function TimeField({
                         <Combobox.Input
                             aria-invalid={bad || undefined}
                             aria-label={label}
-                            aria-labelledby={labelledBy}
                             autoComplete="off"
                             className="text-app-body text-app-ink w-19 shrink-0 bg-transparent font-mono tabular-nums outline-none"
                             id={id}

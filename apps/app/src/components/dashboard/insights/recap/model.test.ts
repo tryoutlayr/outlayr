@@ -6,7 +6,7 @@ import type { LedgerBooks } from "@/lib/ledger-books";
 
 import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
-import { budgetRow, categoryRow, transactionRow } from "../../../../lib/test-ledger";
+import { budgetRow, categoryRow, ledgerBooks, transactionRow } from "../../../../lib/test-ledger";
 import { recapOf } from "./model";
 
 const NOW = Date.parse("2026-10-20T15:00:00Z");
@@ -40,24 +40,13 @@ const budget = (categoryId: string, amount: number) =>
         type: BUDGET_TYPE.month,
     });
 
-const books = (transactions: Doc<"transactions">[]): LedgerBooks => ({
-    accounts: [],
-    appMeta: [{ key: "timeZone", value: "UTC" }],
-    budgetPlans: [],
-    budgets: [budget("rent", 1000), budget("shopping", 100)],
-    categories: [category("rent"), category("shopping")],
-    exchangeRates: [],
-    installmentAllocations: [],
-    installmentPlans: [],
-    installments: [],
-    mainBudget: [],
-    outsideMoves: [],
-    outsidePayments: [],
-    savingsGoals: [],
-    transactionSplits: [],
-    transactions,
-    transfers: [],
-});
+const books = (transactions: Doc<"transactions">[]): LedgerBooks =>
+    ledgerBooks({
+        appMeta: [{ key: "timeZone", value: "UTC" }],
+        budgets: [budget("rent", 1000), budget("shopping", 100)],
+        categories: [category("rent"), category("shopping")],
+        transactions,
+    });
 
 const months = ["05", "06", "07"].flatMap((month) => [
     entry(`rent-${month}`, `2026-${month}-02T12:00:00Z`, 1000, "rent"),

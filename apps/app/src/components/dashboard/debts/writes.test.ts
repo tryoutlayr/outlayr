@@ -3,7 +3,7 @@ import { ledgerGlance } from "@outlayr/money/ledger-view";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
-import { accountRow, categoryRow, docOf, ledgerBooks } from "../../../lib/test-ledger";
+import { accountRow, categoryRow, docOf, envelope, ledgerBooks } from "../../../lib/test-ledger";
 import { accountRows } from "../accounts/model";
 import type { Move, MoveState } from "./dialog-support";
 import { debtsModel } from "./model";
@@ -11,15 +11,6 @@ import { newDebtWriteRows } from "./new-debt-write";
 import type { NewDebtEntry } from "./new-debt-write";
 
 const NOW = Date.parse("2026-12-19T15:00:00Z");
-const envelope = (localId: string) => ({
-    deletedAt: null,
-    deviceId: "device",
-    localId,
-    seq: 1,
-    updatedAt: 0,
-    userId: "owner",
-});
-
 const livePlan = (targetDay: number) =>
     docOf<"savingsGoals">({
         ...envelope("plan-live"),

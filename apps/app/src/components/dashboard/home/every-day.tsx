@@ -17,7 +17,6 @@ import { dayEntries, everyDay, everyMonth, monthsOf, everyDayKind } from "./mode
 const WEEK = 7;
 const PERCENT = 100;
 const CARD_ENTRIES = 3;
-// 2023-12-31 was a Sunday, the day firstWeekday 1 means.
 // The parts size and tint their dots by level with no per-level hook, so these key off the level's own class.
 const DOTS = [
     "[&_[class*='pu-size:0.2']]:[--pu-size:0.16] [&_[class*='pu-size:0.2']]:bg-app-strong",

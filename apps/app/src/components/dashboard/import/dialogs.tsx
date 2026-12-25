@@ -79,13 +79,12 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
     const phone = usePhoneDialog();
     const copy = useIntlayer("dashboard-import");
     const { capture, restore } = useOpener();
-    const close = () => onClose();
     if (phone) {
         return (
             <Drawer
                 onOpenChange={(next) => {
                     if (!next) {
-                        close();
+                        onClose();
                     }
                 }}
                 onOpenChangeComplete={(next) => {
@@ -135,7 +134,7 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
         <Dialog
             onOpenChange={(next) => {
                 if (!next) {
-                    close();
+                    onClose();
                 }
             }}
             onOpenChangeComplete={(next) => {
@@ -157,7 +156,7 @@ export function ImportDialog({ children, footer, footerLead, onClose, onExited, 
                     </DialogTitle>
                     <CloseButton
                         className="text-muted-foreground hover:text-app-ink -me-1 shrink-0 max-sm:size-11"
-                        onClose={close}
+                        onClose={onClose}
                     />
                 </div>
                 <div className="@container flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 pt-1 pb-2">

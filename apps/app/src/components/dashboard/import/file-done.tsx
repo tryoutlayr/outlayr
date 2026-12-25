@@ -32,7 +32,7 @@ import type { Draft } from "./draft";
 import { useFileMeta } from "./file-meta";
 import { fileLabel, importable, useAccountCurrency } from "./file-review";
 import { FileShell, fileSteps, railSteps, stepPosition, useFileStepLabels } from "./file-shell";
-import { useRecordDay, useSeeEntries } from "./history";
+import { useRecordDay, useSeeEntries } from "./history-detail";
 import type { FileModel, ModelRow } from "./model";
 import { useNotionAllowed } from "./notion";
 import { SOURCE_ICON } from "./parts";

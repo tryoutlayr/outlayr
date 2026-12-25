@@ -11,18 +11,12 @@ const NOW = Date.parse("2026-11-30T23:00:00Z");
 const NOVEMBER = periodOf("2026-11", 1);
 const ALL = { accounts: [] } as const;
 
-let sequence = 0;
-const envelope = (localId: string) => {
-    sequence += 1;
-    return { deletedAt: null, deviceId: "device", localId, seq: sequence, updatedAt: 0, userId: "owner" };
-};
-
-const category = (localId: string, name: string) => categoryRow({ ...envelope(localId), color: "#888888", name });
+const category = (localId: string, name: string) => categoryRow({ color: "#888888", localId, name });
 
 const entry = (localId: string, iso: string, amount: number, categoryId: string, fields: { income?: boolean } = {}) =>
     transactionRow({
-        ...envelope(localId),
         accountId: "checking",
+        localId,
         amount,
         amountUsd: amount,
         categoryId,
@@ -32,10 +26,7 @@ const entry = (localId: string, iso: string, amount: number, categoryId: string,
         note: localId,
     });
 
-const ledgerOf = (
-    transactions: ReturnType<typeof transactionRow>[],
-    transfers = [transferRow({ ...envelope("move") })]
-) =>
+const ledgerOf = (transactions: ReturnType<typeof transactionRow>[], transfers = [transferRow({ localId: "move" })]) =>
     prepareLedger(
         ledgerBooks({
             accounts: [],
@@ -93,8 +84,8 @@ describe("running net", () => {
 
     it("excludes transfers from income, spending and the series", () => {
         const transfer = transferRow({
-            ...envelope("move"),
             date: Date.parse("2026-11-03T12:00:00Z"),
+            localId: "move",
             day: Date.parse("2026-11-03T12:00:00Z"),
             fromAccountId: "checking",
             fromAmount: 999,
@@ -133,7 +124,7 @@ describe("running net", () => {
                 transactions: [entry("buy", "2026-11-05T12:00:00Z", 100, "food")],
                 transactionSplits: ["food", "travel"].map((categoryId, sortOrder) =>
                     transactionSplitRow({
-                        ...envelope(categoryId),
+                        localId: categoryId,
                         transactionId: "buy",
                         amount: sortOrder === 0 ? 60 : 40,
                         categoryId,

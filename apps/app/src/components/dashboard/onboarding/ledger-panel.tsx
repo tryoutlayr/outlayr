@@ -60,7 +60,7 @@ function usePanelData(draft: LedgerDraft | null) {
         meter: budgetMeter(ledger, period),
         period,
         rows,
-        spent: round(ledger, spent + (drafting ? (draft?.amount ?? 0) : 0)),
+        spent: round(ledger, spent + (drafting ? draft.amount : 0)),
     };
 }
 

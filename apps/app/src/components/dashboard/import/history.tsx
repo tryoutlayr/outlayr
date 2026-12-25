@@ -38,8 +38,6 @@ import { SourceTile } from "./parts";
 import { IMPORT_ROW, importRowStyle } from "./row-motion";
 import type { ImportRecord, ImportSource, ImportStore } from "./store";
 
-export { netTone, useRecordDay, useSeeEntries } from "./history-detail";
-
 const GRID =
     "grid-cols-[minmax(0,1.75fr)_minmax(0,.72fr)_minmax(0,.9fr)_minmax(0,.55fr)_minmax(0,.9fr)_minmax(0,.8fr)_28px]";
 

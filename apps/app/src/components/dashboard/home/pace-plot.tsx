@@ -11,7 +11,7 @@ import {
     useXAxisScale,
     useYAxisScale,
 } from "recharts";
-import type { TooltipPayloadEntry, XAxisTickContentProps } from "recharts";
+import type { XAxisTickContentProps } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import type { ChartConfig } from "@/components/ui/chart";
@@ -177,11 +177,6 @@ function truncate(text: string, max: number) {
         return text;
     }
     return `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
-}
-
-function pointOf(item: TooltipPayloadEntry): PacePoint | undefined {
-    // SAFETY: Recharts puts each Line's data row object in payload.
-    return item.payload as PacePoint | undefined;
 }
 
 function CalloutAnnotation({
@@ -367,7 +362,8 @@ export function PacePlot({
                             className="min-w-36"
                             hideLabel
                             itemCaption={(item) => {
-                                const point = pointOf(item);
+                                // SAFETY: Recharts puts each Line's data row object in payload.
+                                const point = item.payload as PacePoint | undefined;
                                 if (!point) {
                                     return undefined;
                                 }

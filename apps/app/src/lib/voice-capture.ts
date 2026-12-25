@@ -376,10 +376,6 @@ function micFailureNamed(name: string): MicFailure {
     return MISSING.has(name) ? "noMicrophone" : "failed";
 }
 
-/**
- * Asks for the microphone before anything is spent: a refusal must not cost a capture. getUserMedia exists only on
- * HTTPS and localhost, so a plain-HTTP address answers `insecure` instead of a permission prompt.
- */
 /** False when the browser will ask, or cannot say. */
 export async function microphoneAllowed(): Promise<boolean> {
     try {
@@ -390,6 +386,10 @@ export async function microphoneAllowed(): Promise<boolean> {
     }
 }
 
+/**
+ * Asks for the microphone before anything is spent: a refusal must not cost a capture. getUserMedia exists only on
+ * HTTPS and localhost, so a plain-HTTP address answers `insecure` instead of a permission prompt.
+ */
 export async function openMicrophone(): Promise<{ mic: Microphone; ok: true } | { ok: false; reason: MicFailure }> {
     if (!globalThis.isSecureContext || globalThis.navigator?.mediaDevices?.getUserMedia === undefined) {
         return { ok: false, reason: "insecure" };

@@ -3,7 +3,7 @@ import { ledgerGlance } from "@outlayr/money/ledger-view";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "../../../lib/dashboard-series-ledger";
-import { accountRow, docOf, ledgerBooks, outsideMoveRow, transactionRow } from "../../../lib/test-ledger";
+import { accountRow, docOf, envelope, ledgerBooks, outsideMoveRow, transactionRow } from "../../../lib/test-ledger";
 import { accountRows } from "../accounts/model";
 import type { AccountRow } from "../accounts/model";
 import {
@@ -24,15 +24,6 @@ import { outsideMove } from "./writes";
 import type { DebtVerb } from "./writes";
 
 const NOW = Date.parse("2026-11-08T15:00:00Z");
-
-const envelope = (localId: string) => ({
-    deletedAt: null,
-    deviceId: "device",
-    localId,
-    seq: 1,
-    updatedAt: 0,
-    userId: "owner",
-});
 
 const move = (localId: string, verb: DebtVerb, amount: number, date: string) => {
     const result = outsideMove(
@@ -204,7 +195,6 @@ describe("due dates", () => {
 
     it("reads the next ask as the plan plus what is behind", () => {
         const [late] = dueRows(
-            ledger,
             [row("Elena", 500, "youOwe", { behind: 20, perMonth: 100, start: "2026-06-30", target: "2027-02-28" })],
             today
         );
@@ -213,13 +203,11 @@ describe("due dates", () => {
 
     it("never asks for more than is left", () => {
         const [small] = dueRows(
-            ledger,
             [row("Sam", 50, "youOwe", { perMonth: 100, start: "2026-09-01", target: "2027-06-30" })],
             today
         );
         expect(small?.next).toBe(50);
         const [soon] = dueRows(
-            ledger,
             [row("Ana", 500, "youOwe", { behind: 20, perMonth: 100, start: "2026-09-01", target: "2026-12-20" })],
             today
         );
@@ -228,7 +216,6 @@ describe("due dates", () => {
 
     it("keeps this window's scheduled asks in You pay, and only owed-to-you rows in You get", () => {
         const rows = dueRows(
-            ledger,
             [
                 row("Elena", 500, "youOwe", { behind: 20, perMonth: 100, start: "2026-11-01", target: "2027-03-31" }),
                 row("Ana", 120, "owesYou", { perMonth: 120, start: "2026-11-01", target: "2026-12-30" }),
@@ -251,7 +238,6 @@ describe("due dates", () => {
     it("reads the window from the schedule, not from the payoff target", () => {
         const day = "2026-01-05";
         const rows = dueRows(
-            ledger,
             [row("Elena", 1500, "youOwe", { perMonth: 300, start: "2025-12-01", target: "2026-06-10" })],
             day
         );
@@ -260,7 +246,6 @@ describe("due dates", () => {
 
     it("marks the window unknown when one of its amounts has no rate", () => {
         const rows = dueRows(
-            ledger,
             [row("Elena", 500, "youOwe", { perMonth: 100, start: "2026-11-01", target: "2027-03-31" }, "EUR")],
             today
         );
@@ -269,7 +254,6 @@ describe("due dates", () => {
 
     it("counts a catch-up once, even when its target is still ahead", () => {
         const rows = dueRows(
-            ledger,
             [row("Elena", 500, "youOwe", { behind: 30, perMonth: 100, start: "2026-11-01", target: "2026-12-20" })],
             today
         );
@@ -278,7 +262,6 @@ describe("due dates", () => {
 
     it("counts a behind debt whose target sits past the window as late money, in the total and the count", () => {
         const rows = dueRows(
-            ledger,
             [row("Elena", 500, "youOwe", { behind: 30, perMonth: 100, start: "2026-11-01", target: "2027-02-01" })],
             today
         );
@@ -288,7 +271,6 @@ describe("due dates", () => {
     it("puts each day in one group, so a week row never repeats under its month", () => {
         const groups = dueGroups(
             dueRows(
-                ledger,
                 [
                     row("Ana", 100, "owesYou", { perMonth: 100, start: "2026-12-01", target: "2027-01-02" }),
                     row("Luis", 100, "owesYou", { perMonth: 100, start: "2026-12-01", target: "2027-01-15" }),
@@ -311,7 +293,6 @@ describe("due dates", () => {
 
     it("exposes the window asks with a stable account id, late first and chronological, and totals read off them", () => {
         const rows = dueRows(
-            ledger,
             [
                 row("Later", 200, "youOwe", { perMonth: 50, start: "2026-12-01", target: "2027-06-30" }),
                 row("Late", 120, "owesYou", { perMonth: 120, start: "2026-11-01", target: "2026-12-02" }),
@@ -335,7 +316,6 @@ describe("due dates", () => {
 
     it("orders the dock by who owes exactly as the table groups it", () => {
         const rows = dueRows(
-            ledger,
             [
                 row("Ana", 100, "owesYou", { perMonth: 100, start: "2026-12-01", target: "2026-12-20" }),
                 row("Luis", 100, "youOwe", { perMonth: 100, start: "2026-12-01", target: "2026-12-10" }),
@@ -413,7 +393,7 @@ describe("debt schedule", () => {
         value: amount,
     });
     const scheduleOf = (amount: number, line: Parameters<typeof row>[1], day = today) => {
-        const [due] = dueRows(ledger, [row(amount, line)], day);
+        const [due] = dueRows([row(amount, line)], day);
         if (!due) {
             throw new Error("no due row");
         }
@@ -445,11 +425,7 @@ describe("debt schedule", () => {
 
     it("asks an expired plan's whole remainder as one late payment", () => {
         const day = "2026-12-04";
-        const [due] = dueRows(
-            ledger,
-            [row(600, { behind: 0, perMonth: 100, start: "2026-10-15", target: "2026-11-15" })],
-            day
-        );
+        const [due] = dueRows([row(600, { behind: 0, perMonth: 100, start: "2026-10-15", target: "2026-11-15" })], day);
         if (!due) {
             throw new Error("no due row");
         }
@@ -539,7 +515,6 @@ describe("debt schedule", () => {
 
     it("shows the schedule's first amount as the list's next ask", () => {
         const [item] = dueRows(
-            ledger,
             [row(10.22, { behind: 0, perMonth: 10.21, start: "2026-12-03", target: "2027-06-03" })],
             today
         );
@@ -623,7 +598,7 @@ describe("plan pace", () => {
             });
             const ledger = prepareLedger(current, at);
             const model = debtsModel(ledger, accountRows(ledger, ledgerGlance(current, at)));
-            const [due] = dueRows(ledger, model.youOwe, ledger.today);
+            const [due] = dueRows(model.youOwe, ledger.today);
             if (!due) {
                 throw new Error("missing debt");
             }
@@ -720,7 +695,7 @@ describe("a plan with no starting amount", () => {
         }
         expect(row.line?.behind).toBeNull();
         expect(row.line?.pace).toStrictEqual({ monthsLeft: 2, perMonth: 300 });
-        const [due] = dueRows(ledger, [row], ledger.today);
+        const [due] = dueRows([row], ledger.today);
         if (!due) {
             throw new Error("no due row");
         }

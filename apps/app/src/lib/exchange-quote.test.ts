@@ -5,7 +5,6 @@ import {
     pairOfDraft,
     quoteDirection,
     quoteRate,
-    RATE_DECIMALS,
     rateDraft,
     rateFigure,
     storedPair,
@@ -49,7 +48,6 @@ describe("quoting a pair", () => {
     });
 
     it("keeps six decimals of a hand rate", () => {
-        expect(RATE_DECIMALS).toBe(6);
         expect(rateFigure(50.123456, "en-US")).toBe("50.123456");
         expect(rateFigure(1 / 500, "en-US")).toBe("0.002");
     });

@@ -14,9 +14,6 @@ import { periodKeyOf, periodOf, shiftPeriodKey } from "./dashboard-series-period
 import type { Period } from "./dashboard-series-period";
 import type { LightPath } from "./ledger-window";
 
-export { lightPathOf, lightSince } from "./ledger-window";
-export type { LightPath } from "./ledger-window";
-
 export function viewCovered(ledger: Ledger, period: Period, pathname: string, search: PageSearch) {
     if (ledger.opening === null) {
         return true;

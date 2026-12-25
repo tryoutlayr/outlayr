@@ -8,21 +8,15 @@ export function useFieldWords(): FieldWords {
     return {
         addTime: copy.addTime.value,
         ago: copy.ago.value,
-        allTime: copy.allTime.value,
         am: [copy.am.value, "am", "a"],
         at: copy.at.value,
         clear: copy.clear.value,
         clockError: copy.clockError.value,
-        custom: copy.custom.value,
         dateLabel: copy.dateLabel.value,
-        endBeforeStart: copy.endBeforeStart.value,
         endOf: copy.endOf.value,
-        from: copy.from.value,
         hint: copy.hint.value,
         inWord: copy.inWord.value,
         last: copy.last.value,
-        lastMonth: copy.lastMonth.value,
-        lastYear: copy.lastYear.value,
         missingTime: copy.missingTime.value,
         next: copy.next.value,
         noDate: copy.noDate.value,
@@ -44,11 +38,8 @@ export function useFieldWords(): FieldWords {
         },
         required: copy.required.value,
         startOf: copy.startOf.value,
-        thisMonth: copy.thisMonth.value,
-        thisYear: copy.thisYear.value,
         timeHint: copy.timeHint.value,
         timeLabel: copy.timeLabel.value,
-        to: copy.to.value,
         unreadable: copy.unreadable.value,
         units: {
             day: [copy.units.day.one.value, copy.units.day.many.value],
@@ -56,7 +47,6 @@ export function useFieldWords(): FieldWords {
             week: [copy.units.week.one.value, copy.units.week.many.value],
             year: [copy.units.year.one.value, copy.units.year.many.value],
         },
-        until: copy.until.value,
     };
 }
 
