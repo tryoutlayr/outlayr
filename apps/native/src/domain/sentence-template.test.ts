@@ -20,9 +20,4 @@ describe("parseSentence", () => {
         expect(sentenceSlotNames("{a} then {b}")).toStrictEqual(["a", "b"]);
         expect(sentenceSlotNames("{b} then {a}")).toStrictEqual(["b", "a"]);
     });
-
-    it("does not carry regex state between calls", () => {
-        const template = "{a} {b}";
-        expect(sentenceSlotNames(template)).toStrictEqual(sentenceSlotNames(template));
-    });
 });

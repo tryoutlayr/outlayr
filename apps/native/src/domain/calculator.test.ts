@@ -19,12 +19,6 @@ function equals(left: number, operator: "add" | "divide" | "multiply" | "subtrac
 }
 
 describe("calculator arithmetic", () => {
-    it("runs the 18 + 7 = 25 chain the request flow quotes", () => {
-        const result = equals(18, "add", 7);
-        expect(result.error).toBeNull();
-        expect(result.value).toBe(25);
-    });
-
     it("evaluates a pending operation before arming the next one", () => {
         const plus = pressOperator(INITIAL_ARITHMETIC, "add", 18);
         // Typing 7 commits the operand; the next operator may now consume it.

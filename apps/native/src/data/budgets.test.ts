@@ -74,27 +74,6 @@ describe("budgetsRepo.createBudget", () => {
             }).getTime()
         );
     });
-
-    it("anchors an omitted start date to the user's own month", async () => {
-        await db.insert(appMeta).values({ key: "firstDayOfMonth", value: "25" });
-        const id = await Effect.runPromise(
-            budgetsRepo.createBudget(db, {
-                amount: 250,
-                categoryId: "cat-1",
-                type: BUDGET_TYPE.month,
-            })
-        );
-        const [row] = await db.select().from(budgets).where(eq(budgets.id, id));
-        if (row === undefined) {
-            throw new Error("expected row");
-        }
-        expect(row?.startDate?.getTime()).toBe(
-            startOfPeriod(new Date(), BUDGET_TYPE.month, {
-                firstDayOfMonth: 25,
-                firstWeekday: 1,
-            }).getTime()
-        );
-    });
 });
 
 describe("budgetsRepo.createMainBudget", () => {

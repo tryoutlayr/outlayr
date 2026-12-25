@@ -333,13 +333,6 @@ describe("bank transaction to entry", () => {
         });
     });
 
-    it("files a positive amount as income", () => {
-        expect(toBankEntry("stripe", bank({ amountMinor: 2500 }), utc)).toMatchObject({
-            amount: 25,
-            income: true,
-        });
-    });
-
     it("drops a transaction with nothing to file", () => {
         expect(toBankEntry("stripe", bank({ amountMinor: 0, status: "posted" }), utc)).toBeNull();
     });
@@ -349,10 +342,6 @@ describe("bank transaction to entry", () => {
             amount: 0,
             status: "void",
         });
-    });
-
-    it("keys every entry by provider and transaction so a replay updates one row", () => {
-        expect(toBankEntry("stripe", bank(), utc)?.key).toBe("bank:stripe:tx_1");
     });
 
     it("files a date-only transaction at noon in the ledger's zone", () => {

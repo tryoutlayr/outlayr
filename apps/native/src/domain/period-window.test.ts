@@ -1,19 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { expect, test } from "vite-plus/test";
 
+import { probeIn } from "./dst-probe";
 import { previousPeriodWindow } from "./period-window";
 
-const inNewYork = (kind: string, ...args: number[]): string =>
-    execFileSync(
-        process.execPath,
-        ["--import", "tsx", join(import.meta.dirname, "dst-probe.ts"), kind, ...args.map(String)],
-        {
-            encoding: "utf-8",
-            env: { ...process.env, TZ: "America/New_York" },
-        }
-    );
+const inNewYork = (kind: string, ...args: number[]): string => probeIn("America/New_York", [kind, ...args.map(String)]);
 
 test("keeps last period's clock time across the March DST change", () => {
     // Wednesday 13 March 2024 15:30, in the week that started Sunday 10 March before the clocks moved.

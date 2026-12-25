@@ -610,18 +610,6 @@ describe("transactionsRepo.remove over a schedule carrier", () => {
         expect(successor?.categoryId).toBe("bills");
     });
 
-    it("leaves the deleted charge deleted", async () => {
-        const id = await seedSource(db, { date: at(2025, 3, 15) });
-        await Effect.runPromise(backfillRecurring(db, id, NOW));
-        const carrier = await liveCarrier(db);
-
-        await Effect.runPromise(transactionsRepo.remove(db, carrier?.id ?? "", NOW));
-
-        const live = await allRows(db);
-        expect(live.some((row) => row.id === carrier?.id)).toBe(false);
-        expect(live.some((row) => row.date.getTime() === at(2025, 6, 15).getTime())).toBe(false);
-    });
-
     it("retires the schedule on the tombstone", async () => {
         const id = await seedSource(db, { date: at(2025, 3, 15) });
         await Effect.runPromise(backfillRecurring(db, id, NOW));

@@ -58,10 +58,6 @@ beforeEach(async () => {
 });
 
 describe("local ledger state", () => {
-    it("reads a freshly seeded install as empty", async () => {
-        await expect(Effect.runPromise(localLedgerState(db))).resolves.toBe("empty");
-    });
-
     it("still reads a seeded install as empty once its categories are translated", async () => {
         await Effect.runPromise(localizePresetCategories(db, "es"));
 

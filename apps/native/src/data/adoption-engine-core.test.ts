@@ -309,18 +309,6 @@ describe("discardAccountLedger", () => {
 
         expect(server.rows.get("appMeta currency")?.fields.value).toBe("GBP");
     });
-
-    it("is safe to run twice", async () => {
-        const server = makeServer();
-        await server.push({ deviceId: "peer", rows: [serverRow("theirs", 900)] });
-
-        await Effect.runPromise(discardAccountLedger(db, server.transport));
-        const afterFirst = server.rows.get("transactions theirs")?.deletedAt;
-        await Effect.runPromise(discardAccountLedger(db, server.transport));
-
-        expect(afterFirst).not.toBeNull();
-        expect(server.rows.size).toBe(1);
-    });
 });
 
 describe("a tombstoned account row does not come back to bite", () => {

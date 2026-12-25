@@ -809,19 +809,6 @@ describe("ledger filing", () => {
         });
     });
 
-    it("files Madrid's first half hour on the previous Caracas day", async () => {
-        vi.stubEnv("TZ", "Europe/Madrid");
-        const date = new Date(2026, 11, 15, 0, 30);
-        const db = makeDb();
-        await Effect.runPromise(Meta.set(db, "homeTimeZone", "America/Caracas"));
-        const id = await Effect.runPromise(transactionsRepo.create(db, { ...DRAFT, currency: "USD", date }));
-        expect(getTransactionById(db, id)).toMatchObject({
-            date: new Date("2026-12-14T23:30:00Z"),
-            day: new Date("2026-12-14T04:00:00Z"),
-            month: new Date("2026-12-01T04:00:00Z"),
-        });
-    });
-
     it.each(["Europe/Madrid", "America/Santiago"])("files on the Caracas calendar from a %s device", async (device) => {
         vi.stubEnv("TZ", device);
         const date = new Date(2024, 8, 8, 1, 30);

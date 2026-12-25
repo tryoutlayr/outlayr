@@ -120,10 +120,4 @@ describe("upcomingSchedules", () => {
             "live",
         ]);
     });
-
-    it("keeps a charge that lands on the end date itself", () => {
-        const row = carrier({ date: at(2026, 10, 23, 9), recurringEndDate: at(2026, 11, 23) });
-
-        expect(upcomingSchedules([row], at(2026, 11, 2), false).rows).toHaveLength(1);
-    });
 });

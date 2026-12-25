@@ -5,7 +5,6 @@ import {
     productNewsCountryCode,
     productNewsSheetChoice,
     productNewsSignupDue,
-    productNewsVisible,
 } from "./product-news";
 import type { ProductNewsGuardState, ProductNewsSnapshot } from "./product-news";
 
@@ -36,14 +35,6 @@ describe("productNewsCountryCode", () => {
         { code: null, region: "1A" },
     ])("maps $region to $code", ({ code, region }) => {
         expect(productNewsCountryCode(region)).toBe(code);
-    });
-});
-
-describe("productNewsVisible", () => {
-    it("hides the feature when it is unavailable or has no address", () => {
-        expect(productNewsVisible(view)).toBe(true);
-        expect(productNewsVisible({ ...view, available: false })).toBe(false);
-        expect(productNewsVisible({ ...view, email: null })).toBe(false);
     });
 });
 

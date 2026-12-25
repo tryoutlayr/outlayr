@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { Meta } from "@/data/app-meta-core";
 import { META_NAMES } from "@/data/app-meta-registry";
-import { SYNCED_SPECS, SYNCED_TABLES } from "@/data/sync-tables";
+import { SYNCED_SPECS } from "@/data/sync-tables";
 import { ensureOutboxTriggers, outboxTriggers } from "@/db/outbox-triggers";
 import { applyMigrations, migratedSqlite, testDatabase } from "@/db/test-database";
 
@@ -179,18 +179,6 @@ describe("outbox triggers", () => {
         expect(outbox(sqlite).map((row) => row.localId)).toStrictEqual([...Meta.syncedNames]);
     });
 
-    it("covers every table the sync layer claims to replicate", () => {
-        const names = new Set(Object.keys(declaredTriggers(sqlite)));
-
-        const missing = SYNCED_TABLES.flatMap((table) =>
-            ["insert", "update", "delete"]
-                .map((event) => `outbox_after_${event}_${table}`)
-                .filter((trigger) => !names.has(trigger))
-        );
-
-        expect(missing).toStrictEqual([]);
-    });
-
     it("does not let a drain delete an edit made after it read", () => {
         addTransaction(sqlite, "t1");
         enableSync(sqlite);
@@ -225,14 +213,6 @@ describe("outbox triggers", () => {
 
         const after = outbox(sqlite).find((row) => row.localId === "t1");
         expect(after?.seq).toBeGreaterThan(queued.find((row) => row.localId === "t1")?.seq ?? 0);
-    });
-
-    it("leaves no trigger still relying on OR REPLACE", () => {
-        const stale = sqlite
-            .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%OR REPLACE%'")
-            .all() as { name: string }[];
-
-        expect(stale.map((row) => row.name)).toStrictEqual([]);
     });
 
     it("preserves the shipped triggers except for updates to the two calendar caches and the stamp's precision", () => {

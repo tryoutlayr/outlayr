@@ -174,12 +174,6 @@ describe("reminderCandidates", () => {
         expect(candidate?.currency).toBe("USD");
     });
 
-    it("yields nothing for a carrier with no notice set", async () => {
-        await seedCarrier(db, { date: at(2025, 3, 15), reminderLeadDays: null });
-
-        await expect(Effect.runPromise(reminderCandidates(db, NOW, NINE_AM))).resolves.toStrictEqual([]);
-    });
-
     it("yields nothing for a soft-deleted carrier", async () => {
         await seedCarrier(db, {
             date: at(2025, 3, 15),

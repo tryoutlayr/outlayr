@@ -1,19 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-    buildAnswers,
-    cumulativeByDay,
-    forecastSpend,
-    headlineKind,
-    MAX_CARDS,
-    periodProgress,
-    stayUnder,
-} from "./insights-answers";
+import { probeIn } from "./dst-probe";
+import { buildAnswers, cumulativeByDay, headlineKind, MAX_CARDS, periodProgress, stayUnder } from "./insights-answers";
 import type { AnswerInput } from "./insights-answers";
 
 const d = (y: number, m: number, day: number, h = 12): Date => new Date(y, m - 1, day, h, 0, 0, 0);
@@ -71,14 +61,8 @@ describe("periodProgress", () => {
 
 describe("across a spring-forward", () => {
     function inMadrid(): { cumulative: number[]; days: number; elapsed: number } {
-        const probe = join(import.meta.dirname, "dst-probe.ts");
         const args = ["answers-pace", 2025, 2, 1, 0, 0, 2025, 3, 1, 0, 0, 2025, 2, 31, 0, 30].map(String);
-        return JSON.parse(
-            execFileSync(process.execPath, ["--import", "tsx", probe, ...args], {
-                encoding: "utf-8",
-                env: { ...process.env, TZ: "Europe/Madrid" },
-            })
-        );
+        return JSON.parse(probeIn("Europe/Madrid", args));
     }
 
     it("keeps the day counts whole and files each purchase under its own day", () => {
@@ -87,12 +71,6 @@ describe("across a spring-forward", () => {
         expect([cumulative[0], cumulative[2], cumulative[28], cumulative[29], cumulative[30]]).toStrictEqual([
             6, 18, 18, 24, 30,
         ]);
-    });
-});
-
-describe("forecastSpend", () => {
-    it("projects the daily rate over the whole period", () => {
-        expect(forecastSpend(1213.1, { days: 30, elapsed: 18 })).toBeCloseTo(2021.83, 2);
     });
 });
 

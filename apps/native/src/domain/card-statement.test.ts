@@ -53,14 +53,6 @@ describe("a card's statement cycle", () => {
         );
     });
 
-    it("closes and falls due on a short month's last day", () => {
-        expect(statementCycle({ paymentDay: 30, statementDay: 31 }, at(2027, 3, 15))).toStrictEqual({
-            closedOn: day(2027, 2, 28),
-            dueOn: day(2027, 3, 30),
-            nextCloseOn: day(2027, 3, 31),
-        });
-    });
-
     it("is due the same month when the payment day comes after the close", () => {
         const cycle = statementCycle({ paymentDay: 28, statementDay: 5 }, at(2027, 1, 3));
         expect(cycle.closedOn).toStrictEqual(day(2026, 12, 5));

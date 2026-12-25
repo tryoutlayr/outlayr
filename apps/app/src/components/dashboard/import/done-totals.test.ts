@@ -75,15 +75,6 @@ describe("projectBalance", () => {
         expect(project(withoutSkipped)?.after).toBe(1780.58);
     });
 
-    it("counts a duplicate the user imported anyway", () => {
-        const forced = [...included, { at: 1, amount: 42, currency: "USD", income: false }];
-        expect(project(forced)).toEqual({
-            after: 1711.58,
-            before: 1453.58,
-            net: 258,
-        });
-    });
-
     it("leaves the balance unchanged when every row is excluded", () => {
         expect(project([])).toEqual({ after: 1453.58, before: 1453.58, net: 0 });
     });

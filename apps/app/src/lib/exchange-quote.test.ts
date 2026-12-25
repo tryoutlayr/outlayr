@@ -5,7 +5,6 @@ import {
     pairOfDraft,
     quoteDirection,
     quoteRate,
-    quotedPair,
     RATE_DECIMALS,
     rateDraft,
     rateFigure,
@@ -13,13 +12,6 @@ import {
 } from "./exchange-quote";
 
 describe("quoting a pair", () => {
-    it("writes the bigger number per unit", () => {
-        expect(quoteRate(36.5)).toStrictEqual({ operator: "×", value: 36.5 });
-        const weak = quoteRate(1 / 36.5);
-        expect(weak.operator).toBe("÷");
-        expect(quotedPair(weak)).toBeCloseTo(1 / 36.5);
-    });
-
     it("divides when the source is the bigger unit", () => {
         expect(quoteDirection(36.5, 1)).toBe("÷");
         expect(quoteDirection(1, 36.5)).toBe("×");

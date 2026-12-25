@@ -1,20 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vite-plus/test";
 
 import { balanceDifference, checkedAge } from "./balance-check";
+import { probeIn } from "./dst-probe";
 
 const at = (month: number, day: number, hour = 12, minute = 0) => new Date(2026, month, day, hour, minute);
 
 const ageInNewYork = (...args: number[]) =>
-    JSON.parse(
-        execFileSync(
-            process.execPath,
-            ["--import", "tsx", join(import.meta.dirname, "dst-probe.ts"), "checked-age", ...args.map(String)],
-            { encoding: "utf-8", env: { ...process.env, TZ: "America/New_York" } }
-        )
-    );
+    JSON.parse(probeIn("America/New_York", ["checked-age", ...args.map(String)]));
 
 describe("how long ago an account was checked", () => {
     it("turns to yesterday at midnight, not 24 hours after the check", () => {

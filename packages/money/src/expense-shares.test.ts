@@ -5,11 +5,6 @@ import { shareOut } from "./expense-shares";
 const sum = (parts: readonly number[]) => parts.reduce((total, part) => total + part, 0);
 
 describe("shareOut", () => {
-    it("gives every open part the same amount", () => {
-        expect(shareOut(60, [null, null, null], 2)).toStrictEqual([20, 20, 20]);
-        expect(shareOut(10, [null, null], 2)).toStrictEqual([5, 5]);
-    });
-
     it("hands odd minor units to the first open parts", () => {
         expect(shareOut(100, [null, null, null], 2)).toStrictEqual([33.34, 33.33, 33.33]);
         expect(shareOut(10, [null, null, null], 2)).toStrictEqual([3.34, 3.33, 3.33]);

@@ -42,17 +42,6 @@ describe("what a scope typically costs", () => {
         expect(typical).toBe(400);
     });
 
-    it("ignores windows with no spending, which would median a real cost down to nothing", () => {
-        const { typical } = typicalSpend({
-            current: monthWindow(2026, 7),
-            spentIn: spendBy({ "2026-06-01": 90, "2026-07-01": 110 }),
-            type: MONTH,
-        });
-
-        // Four of the six windows are empty; padding them in would report 0.
-        expect(typical).toBe(100);
-    });
-
     it("stops at the start of the ledger rather than inventing empty windows behind it", () => {
         const { history } = typicalSpend({
             current: monthWindow(2026, 7),

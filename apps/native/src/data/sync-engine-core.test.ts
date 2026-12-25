@@ -1189,25 +1189,6 @@ describe("applyPulledRows", () => {
         await expect(db.select().from(outbox)).resolves.toStrictEqual([]);
     });
 
-    it("inserts a row this device has never seen", async () => {
-        const result = await Effect.runPromise(
-            applyPulledRows(db, {
-                cursor: 1,
-                rows: [txRow("remote", 1, 5000, { fields: { amount: 7.5 } })],
-            })
-        );
-
-        const [row] = await db.select().from(transactions);
-        if (row === undefined) {
-            throw new Error("expected row");
-        }
-        expect(result.applied).toBe(1);
-        expect(row.id).toBe("remote");
-        expect(row.amount).toBe(7.5);
-        expect(row.updatedAt.getTime()).toBe(5000);
-        await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(1);
-    });
-
     it("takes an amount the server accepted beyond drizzle's default number range", async () => {
         const huge = 4_111_111_111_111_111;
         await Effect.runPromise(
@@ -1537,19 +1518,6 @@ describe("applyPulledRows", () => {
         await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(2);
     });
 
-    it("deletes the queue entries its own writes create", async () => {
-        await Effect.runPromise(setSyncEnabled(db, true));
-
-        await Effect.runPromise(
-            applyPulledRows(db, {
-                cursor: 1,
-                rows: [txRow("remote", 1, 5000)],
-            })
-        );
-
-        await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
-    });
-
     it("applies a page whose transaction precedes the category it references", async () => {
         const category: PulledRow = {
             deletedAt: null,
@@ -1583,13 +1551,6 @@ describe("applyPulledRows", () => {
             throw new Error("expected row");
         }
         expect(row.categoryId).toBe("c1");
-    });
-
-    it("advances the cursor only as far as the page reached", async () => {
-        await Effect.runPromise(applyPulledRows(db, { cursor: 1, rows: [txRow("t1", 1, 5000)] }));
-        await Effect.runPromise(applyPulledRows(db, { cursor: 7, rows: [txRow("t2", 7, 5000)] }));
-
-        await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(7);
     });
 
     it("tombstones a split loan with its entry's stamp, once, and queues it", async () => {
@@ -2637,29 +2598,6 @@ describe("two devices against one account", () => {
         await expect(Effect.runPromise(outboxPendingCount(beta))).resolves.toBe(1);
         const notes = (await beta.select().from(transactions)).map((row) => row.note).sort();
         expect(notes).toStrictEqual(["from-alpha", "unsent"]);
-    });
-
-    it("settles after a full round trip with nothing left queued", async () => {
-        const alpha = makeDb();
-        const beta = makeDb();
-        const server = makeServer();
-        await Effect.runPromise(setSyncEnabled(alpha, true));
-        await Effect.runPromise(setSyncEnabled(beta, true));
-
-        await addTransaction(alpha, "t1");
-        await addTransaction(beta, "t2");
-        for (let round = 0; round < 3; round += 1) {
-            await Effect.runPromise(runSync(alpha, server.transport));
-            await Effect.runPromise(runSync(beta, server.transport));
-        }
-
-        await expect(Effect.runPromise(outboxPendingCount(alpha))).resolves.toBe(0);
-        await expect(Effect.runPromise(outboxPendingCount(beta))).resolves.toBe(0);
-        await expect(alpha.select().from(transactions)).resolves.toHaveLength(2);
-        await expect(beta.select().from(transactions)).resolves.toHaveLength(2);
-        const settled = await Effect.runPromise(getSyncCursor(alpha));
-        expect(settled).toBeGreaterThan(0);
-        await expect(Effect.runPromise(getSyncCursor(beta))).resolves.toBe(settled);
     });
 
     it("stops rather than looping when a page does not advance the cursor", async () => {

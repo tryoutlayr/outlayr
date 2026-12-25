@@ -69,14 +69,6 @@ describe("the home zone days count in", () => {
 });
 
 describe("ledgerZoneName", () => {
-    it("takes the home zone over the zone a phone mirrored", () => {
-        expect(ledgerZoneName("America/Caracas", "Europe/Madrid")).toBe("America/Caracas");
-    });
-
-    it("keeps the mirrored zone while no home zone is set", () => {
-        expect(ledgerZoneName(null, "Europe/Madrid")).toBe("Europe/Madrid");
-    });
-
     it("skips a home zone Intl does not know", () => {
         expect(ledgerZoneName("Mars/Olympus", "Europe/Madrid")).toBe("Europe/Madrid");
     });

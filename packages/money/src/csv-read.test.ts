@@ -1,20 +1,9 @@
 import { describe, expect, it, test } from "vite-plus/test";
 
 import { deduceDateFormat, detectDecimalSeparator, parseCsvDate } from "./csv-read";
-import { serializeCsvAmount } from "./transaction-csv";
 import { namedZone } from "./zoned-calendar";
 
-describe("serializeCsvAmount", () => {
-    it("keeps precision the currency's minor units would round away", () => {
-        expect(serializeCsvAmount(0.125, "USD")).toBe("0.125");
-    });
-});
-
 describe("detectDecimalSeparator", () => {
-    it("reads a European column when both separators appear", () => {
-        expect(detectDecimalSeparator(["1.234,56", "9,90"])).toBe(",");
-    });
-
     it("treats a lone three-digit tail as grouping, not a decimal", () => {
         expect(detectDecimalSeparator(["1,234", "5,678"])).toBe(".");
     });

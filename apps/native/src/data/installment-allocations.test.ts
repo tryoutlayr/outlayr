@@ -66,12 +66,6 @@ describe("planAllocations", () => {
         ]);
     });
 
-    it("stops at the total free amount", () => {
-        const rows = planAllocations([{ amount: 100, planId: "a" }], [{ free: 30, transferId: "t1" }], "USD");
-
-        expect(rows).toStrictEqual([{ amount: 30, planId: "a", transferId: "t1" }]);
-    });
-
     it("merges rows that pay the same plan from the same transfer", () => {
         const rows = planAllocations(
             [

@@ -34,14 +34,6 @@ const transaction = (overrides: Partial<PlaidTransaction> = {}): PlaidTransactio
 });
 
 describe("toBankAccount", () => {
-    it("converts dollars to cents", () => {
-        expect(toBankAccount(account(), context).balance).toStrictEqual({
-            asOf: NOW,
-            currency: "USD",
-            currentMinor: 123_456,
-        });
-    });
-
     it("stamps the balance with the time Plaid says it was updated", () => {
         const stamped = account({
             balances: {

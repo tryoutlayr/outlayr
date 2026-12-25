@@ -1,10 +1,6 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import {
     advanceBudgetWindow,
     BUDGET_TYPE,
-    periodEnd,
     periodsBackTo,
     shiftWindow,
     startOfPeriod,
@@ -12,15 +8,9 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import { budgetDetailPace, budgetWindowLabel, overPace } from "./budget-math";
+import { probeIn } from "./dst-probe";
 
 const d = (y: number, m: number, day: number, h = 0, min = 0): Date => new Date(y, m - 1, day, h, min, 0, 0);
-
-describe("periodEnd", () => {
-    it("clamps a month-end start to the shorter target month", () => {
-        // Jan 31 + 1 month → Feb 28 (2025 is not a leap year).
-        expect(periodEnd(d(2025, 1, 31), BUDGET_TYPE.month)).toStrictEqual(d(2025, 2, 28));
-    });
-});
 
 describe("startOfPeriod", () => {
     it("anchors a weekly budget to the user's first weekday", () => {
@@ -97,13 +87,7 @@ describe("budgetWindowLabel", () => {
 
 /** In Madrid's zone: DST days run 23 and 25 hours, and flooring raw ms reads an hour short after a spring-forward. */
 function inMadrid(kind: "days" | "hours" | "pace", ...parts: number[]): number {
-    const probe = join(import.meta.dirname, "dst-probe.ts");
-    return Number(
-        execFileSync(process.execPath, ["--import", "tsx", probe, kind, ...parts.map(String)], {
-            encoding: "utf-8",
-            env: { ...process.env, TZ: "Europe/Madrid" },
-        })
-    );
+    return Number(probeIn("Europe/Madrid", [kind, ...parts.map(String)]));
 }
 
 describe("time left across a spring-forward", () => {

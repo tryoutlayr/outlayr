@@ -1,9 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vite-plus/test";
 
 import { formatDueDay } from "./dates";
+import { probeIn } from "./dst-probe";
 
 describe("formatDueDay", () => {
     const FIRE = new Date(2026, 9, 8, 8, 0);
@@ -16,11 +14,7 @@ describe("formatDueDay", () => {
 });
 
 function headerInMadrid(...parts: number[]): string {
-    const probe = join(import.meta.dirname, "dst-probe.ts");
-    return execFileSync(process.execPath, ["--import", "tsx", probe, "header", ...parts.map(String)], {
-        encoding: "utf-8",
-        env: { ...process.env, TZ: "Europe/Madrid" },
-    });
+    return probeIn("Europe/Madrid", ["header", ...parts.map(String)]);
 }
 
 describe("naming yesterday across a clock shift", () => {

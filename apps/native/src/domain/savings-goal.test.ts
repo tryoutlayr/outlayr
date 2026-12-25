@@ -1,18 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import { goalProgress, goalRequiredLine } from "@outlayr/money/savings-goal";
 import { describe, expect, it } from "vite-plus/test";
 
-const inNewYork = (...args: (number | string)[]): string =>
-    execFileSync(
-        process.execPath,
-        ["--import", "tsx", join(import.meta.dirname, "dst-probe.ts"), ...args.map(String)],
-        {
-            encoding: "utf-8",
-            env: { ...process.env, TZ: "America/New_York" },
-        }
-    );
+import { probeIn } from "./dst-probe";
+
+const inNewYork = (...args: (number | string)[]): string => probeIn("America/New_York", args.map(String));
 
 const NOW = new Date("2026-08-13T12:00:00Z");
 

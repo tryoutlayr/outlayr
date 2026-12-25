@@ -1,11 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
-
 import type { PartsByEntry } from "@outlayr/money/split";
 import { partsByEntry } from "@outlayr/money/split";
 import { buildRateTable } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
+import { probeIn } from "./dst-probe";
 import type { CategoryMeta } from "./insights";
 import { monthRecap } from "./month-recap";
 import type { RecapRow } from "./month-recap";
@@ -121,19 +119,7 @@ describe("monthRecap days", () => {
 
 describe("loggedDays across clock changes", () => {
     const inNewYork = (month: [number, number], moments: number[][]): { daysInMonth: number; logged: number[] } =>
-        JSON.parse(
-            execFileSync(
-                process.execPath,
-                [
-                    "--import",
-                    "tsx",
-                    join(import.meta.dirname, "dst-probe.ts"),
-                    "logged-days",
-                    JSON.stringify({ at: moments, month }),
-                ],
-                { encoding: "utf-8", env: { ...process.env, TZ: "America/New_York" } }
-            )
-        );
+        JSON.parse(probeIn("America/New_York", ["logged-days", JSON.stringify({ at: moments, month })]));
 
     it("keeps the 23-hour spring day and its neighbours apart", () => {
         const result = inNewYork(
