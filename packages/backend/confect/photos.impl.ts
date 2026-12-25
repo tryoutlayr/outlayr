@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     ActionCtx,
@@ -28,6 +27,7 @@ import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
 import { isPhotoName, merchantLogoUrl, ownsPhotoKey, photoKeyFor, photoOwnerFromKey } from "./lib/photoKeys";
 import { currentLook, dieNotProfileMember, isReferenced, resolveLedger, sharedLedgers } from "./lib/profileLedger";
+import { refsTo } from "./lib/refsTo";
 import { componentProvider, storageSetup } from "./lib/storageSetup";
 import { liveUser } from "./lib/syncGuards";
 import {
@@ -50,6 +50,8 @@ import {
 import spec from "./photos.spec";
 import { isPro, requirePro } from "./revenuecat";
 import { syncOwner } from "./sync";
+
+const refs = refsTo({ photos: spec });
 
 const storageIdFor = Effect.fn("Photos.storageIdFor")(function* storageIdFor(key: string) {
     const reader = yield* DatabaseReader;

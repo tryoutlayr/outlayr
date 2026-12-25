@@ -1,12 +1,15 @@
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
-import refs from "../_generated/refs";
 import { DatabaseReader, DatabaseWriter, MutationCtx, Scheduler } from "../_generated/services";
 import accountDeletionJobsTable from "../_generated/tables/accountDeletionJobs";
 import syncStateTable from "../_generated/tables/syncState";
+import ledgerCellsSpec from "../ledgerCells.spec";
 import { AccountDeleting } from "../sync";
 import { deletionStarted, liveAuthUser } from "./authUser";
+import { refsTo } from "./refsTo";
+
+const refs = refsTo({ ledgerCells: ledgerCellsSpec });
 
 export const refuseWhileDeleting = Effect.fn("Sync.refuseWhileDeleting")(function* refuseWhileDeleting(userId: string) {
     const reader = yield* DatabaseReader;

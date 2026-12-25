@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationCtx, MutationRunner, Scheduler } from "./_generated/services";
 import { forgetUsage } from "./accountDeletion";
@@ -16,7 +15,10 @@ import { convexSiteUrl } from "./lib/config";
 import { GUEST_BUCKET_REFILL_MS, guestLimiter } from "./lib/guestLimits";
 import { outboundHttp } from "./lib/http";
 import { captureBackendAlert, erasePostHogPerson } from "./lib/posthog";
+import { refsTo } from "./lib/refsTo";
 import { eraseUpstreamCustomer, revenuecat } from "./revenuecat";
+
+const refs = refsTo({ guests: spec });
 
 const BACKOFF_ATTEMPTS = 20;
 const RETIRE_MAX_DELAY_MINUTES = 360;

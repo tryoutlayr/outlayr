@@ -6,7 +6,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { ActionCtx, MutationRunner, QueryRunner } from "./_generated/services";
 import spec from "./billing.spec";
@@ -15,10 +14,12 @@ import { revenueCatSecretKey, siteUrl } from "./lib/config";
 import { providerFailure, recoveryError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { afterUpstreamWrite } from "./lib/lateWrites";
+import { refsTo } from "./lib/refsTo";
 import { zoneOffset } from "./mcpLedger.impl";
 import type { ProTerm } from "./proTerm";
 import { decodeProSubscriber, proTermOf } from "./proTerm";
 import { isPro, labelCampaign, storeSubscriber, syncLimiter } from "./revenuecat";
+import revenuecatSpec from "./revenuecat.spec";
 import {
     catalogPrice,
     createCheckoutSession,
@@ -31,6 +32,8 @@ import {
     priceIdForKey,
     recentPayments,
 } from "./stripe";
+
+const refs = refsTo({ billing: spec, revenuecat: revenuecatSpec });
 
 const HELD = new Set(["renews", "trial", "ends", "lifetime"]);
 

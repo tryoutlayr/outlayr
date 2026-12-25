@@ -5,14 +5,17 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationRunner } from "./_generated/services";
+import exchangeRatesSpec from "./exchangeRates.spec";
 import { openExchangeRatesAppId } from "./lib/config";
 import { outboundHttp } from "./lib/http";
+import { refsTo } from "./lib/refsTo";
 import { MS_PER_SECOND, officialRates, requestLatest } from "./openexchangerates";
 import type { OpenExchangeRatesError } from "./openexchangerates";
 import spec from "./openexchangerates.spec";
+
+const refs = refsTo({ exchangeRates: exchangeRatesSpec });
 
 const logFetchFailure = (error: OpenExchangeRatesError) =>
     error.reason === "transport" ? Console.error(error.message, error.cause) : Console.error(error.message);

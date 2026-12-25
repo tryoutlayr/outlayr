@@ -5,14 +5,17 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationRunner } from "./_generated/services";
 import { extractRates, requestRates } from "./cotizave";
 import type { CotizaveError } from "./cotizave";
 import spec from "./cotizave.spec";
+import exchangeRatesSpec from "./exchangeRates.spec";
 import { cotizaveApiKey } from "./lib/config";
 import { outboundHttp } from "./lib/http";
+import { refsTo } from "./lib/refsTo";
+
+const refs = refsTo({ exchangeRates: exchangeRatesSpec });
 
 const logFetchFailure = (error: CotizaveError) =>
     error.reason === "transport" ? Console.error(error.message, error.cause) : Console.error(error.message);

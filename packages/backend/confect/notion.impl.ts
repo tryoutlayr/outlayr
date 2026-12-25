@@ -6,13 +6,13 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { ActionCtx, MutationCtx, MutationRunner, QueryCtx } from "./_generated/services";
 import { optionalUserId, Unauthenticated } from "./lib/auth";
 import { decryptStoredToken, linkedAccessToken } from "./lib/betterAuth";
 import { notionConfig } from "./lib/config";
 import { outboundHttp } from "./lib/http";
+import { refsTo } from "./lib/refsTo";
 import {
     columnNames,
     getDataSource,
@@ -32,6 +32,8 @@ import {
 import type { NotionError } from "./notion";
 import spec from "./notion.spec";
 import { requirePro } from "./revenuecat";
+
+const refs = refsTo({ notion: spec });
 
 const NOTION_ACCOUNT_PAGE = 10;
 

@@ -8,7 +8,6 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { ActionCtx, DatabaseReader, MutationRunner, QueryCtx, QueryRunner } from "./_generated/services";
 import appMetaTable from "./_generated/tables/appMeta";
@@ -34,8 +33,12 @@ import { openAiGateFor, withinLimit } from "./lib/aiGate";
 import { liveIdentity, optionalBillingId, optionalUserId } from "./lib/auth";
 import { logoExists } from "./lib/merchantLogo";
 import { CANONICAL_CATEGORIES, isKnowledgeKey } from "./lib/merchantTrust";
+import { refsTo } from "./lib/refsTo";
 import { tagLanguage, tagsMissing } from "./merchantKnowledge";
+import merchantKnowledgeSpec from "./merchantKnowledge.spec";
 import { isPro } from "./revenuecat";
+
+const refs = refsTo({ enrichment: spec, merchantKnowledge: merchantKnowledgeSpec });
 
 const USER_SUBMITTED_MODEL_ID = "user";
 

@@ -12,7 +12,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     ActionCtx,
@@ -46,6 +45,7 @@ import {
 import type { DeletionJob } from "./accountDeletion";
 import spec from "./accountDeletion.spec";
 import { forgetBankUser } from "./banking";
+import bankingSpec from "./banking.spec";
 import { deleteCaptureKeys, purgeUserBatch } from "./lib/account";
 import { Unauthenticated } from "./lib/auth";
 import { authUserById, deletionStarted, isDeleting, liveAuthUser, sessionUserIgnoringDeletion } from "./lib/authUser";
@@ -57,10 +57,14 @@ import { outboundHttp } from "./lib/http";
 import { captureBackendAlert, erasePostHogPerson, postHogEraseTargets } from "./lib/posthog";
 import { revokeAppleToken, revokeGoogleToken } from "./lib/providerLifecycle";
 import type { AppleLifecycleError, GoogleLifecycleError } from "./lib/providerLifecycle";
+import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import { NOTION_PROVIDER_ID } from "./notion";
+import notionSpec from "./notion.spec";
 import { eraseUpstreamCustomer, revenuecat } from "./revenuecat";
 import { eraseStripeCustomer } from "./stripe";
+
+const refs = refsTo({ accountDeletion: spec, banking: bankingSpec, notion: notionSpec });
 
 const GOOGLE_PROVIDER_ID = "google";
 const APPLE_PROVIDER_ID = "apple";

@@ -5,7 +5,6 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { ActionCtx, QueryRunner } from "./_generated/services";
 import { classify, failure, MAX_LABELS, rateLimiter, REQUEST_TIMEOUT_MS, scheduleImportGrounded } from "./csvImport";
@@ -14,6 +13,10 @@ import type { LabelSuggestion } from "./csvImport.spec";
 import { sanitizeRegionCode } from "./enrichment";
 import { openAiGate, proOnly, refuse, withinLimit } from "./lib/aiGate";
 import { perUserBurst } from "./lib/limits";
+import { refsTo } from "./lib/refsTo";
+import merchantKnowledgeSpec from "./merchantKnowledge.spec";
+
+const refs = refsTo({ merchantKnowledge: merchantKnowledgeSpec });
 
 const csvImport = FunctionImpl.make(
     spec,

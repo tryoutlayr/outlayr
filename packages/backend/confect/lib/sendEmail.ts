@@ -1,11 +1,14 @@
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 
-import refs from "../_generated/refs";
 import { MutationRunner } from "../_generated/services";
+import emailOutboxSpec from "../emailOutbox.spec";
 import { EmailError } from "./email";
 import type { Email } from "./email";
 import { emailSetup } from "./emailSetup";
+import { refsTo } from "./refsTo";
+
+const refs = refsTo({ emailOutbox: emailOutboxSpec });
 
 export const sendEmail = Effect.fn("Email.send")(function* sendEmail(to: string, email: Email) {
     const setup = yield* emailSetup;

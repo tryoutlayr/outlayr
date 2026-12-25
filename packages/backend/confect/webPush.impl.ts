@@ -6,7 +6,6 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import {
     DatabaseReader,
@@ -21,6 +20,7 @@ import webPushSubscriptionsTable from "./_generated/tables/webPushSubscriptions"
 import { requireUserId } from "./lib/auth";
 import { vapidConfig } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
+import { refsTo } from "./lib/refsTo";
 import {
     encryptPush,
     isValidTimeZone,
@@ -31,6 +31,8 @@ import {
     vapidAuthorization,
 } from "./lib/webPush";
 import spec from "./webPush.spec";
+
+const refs = refsTo({ webPush: spec });
 
 const MINUTES_A_DAY = 1440;
 const PUSH_TTL_SECONDS = 3600;

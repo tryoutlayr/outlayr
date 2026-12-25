@@ -15,12 +15,15 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
 import { components } from "../convex/_generated/api";
-import refs from "./_generated/refs";
 import { DatabaseReader, DatabaseWriter, MutationCtx, Scheduler } from "./_generated/services";
 import referralRewardsTable from "./_generated/tables/referralRewards";
 import type referrals from "./_generated/tables/referrals";
 import referralsTable from "./_generated/tables/referrals";
+import { refsTo } from "./lib/refsTo";
+import referralsSpec from "./referrals.spec";
 import { revenuecat } from "./revenuecat";
+
+const refs = refsTo({ referrals: referralsSpec });
 
 export const NEW_ACCOUNT_MS = 7 * DAY_MS;
 

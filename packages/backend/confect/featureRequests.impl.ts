@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Schema from "effect/Schema";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { ActionCtx, DatabaseReader, DatabaseWriter, MutationRunner, Scheduler } from "./_generated/services";
 import featureRequestsTable from "./_generated/tables/featureRequests";
@@ -15,8 +14,12 @@ import type { submitArgs } from "./featureRequests.spec";
 import { sessionUser } from "./lib/authUser";
 import { SUPPORT_EMAIL } from "./lib/email";
 import { recipientOf } from "./lib/mailRecipient";
+import { refsTo } from "./lib/refsTo";
 import { sendEmail } from "./lib/sendEmail";
 import { liveUser } from "./lib/syncGuards";
+import mailDeliverySpec from "./mailDelivery.spec";
+
+const refs = refsTo({ featureRequests: spec, mailDelivery: mailDeliverySpec });
 
 type SubmitArgs = Schema.Struct<typeof submitArgs>["Type"];
 

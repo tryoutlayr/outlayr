@@ -5,7 +5,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
-import refs from "./_generated/refs";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter, MutationCtx, MutationRunner, QueryRunner } from "./_generated/services";
 import captureKeysTable from "./_generated/tables/captureKeys";
@@ -16,7 +15,10 @@ import { capturePushRequest, DEVICE_TOKEN, isDeadToken, PUSH_SECRET, rejectionRe
 import { apnsConfig } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
 import { insertJob, queueWork } from "./lib/queueJob";
+import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
+
+const refs = refsTo({ captureLookup: spec });
 
 // Convex actions have no HttpClient layer, so the runtime's own fetch is the transport.
 const sendPush = (url: string, init: Parameters<typeof fetch>[1]) => fetch(url, init);
