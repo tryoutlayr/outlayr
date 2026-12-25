@@ -174,7 +174,6 @@ function Answer({ answers, money }: { answers: WeekAnswers; money: Money }) {
 
 function SubscriptionsCard({ detail, money }: { detail: Subscriptions; money: Money }) {
     const { locale, t } = useReplica();
-    const unnamed = t("insights.answers.subs.unnamed");
     const rows = detail.items.slice(0, SUBSCRIPTION_ROWS);
     return (
         <div className="bg-card rounded-[22px] p-4" style={{ boxShadow: CARD_SHADOW }}>
@@ -185,7 +184,7 @@ function SubscriptionsCard({ detail, money }: { detail: Subscriptions; money: Mo
             <span className="text-caption text-muted pt-1">
                 {t("insights.answers.subs.evidence", {
                     date: dayMonth(detail.next.next, locale, t),
-                    name: detail.next.name || unnamed,
+                    name: detail.next.name,
                     yearly: money.rounded(detail.perMonth * 12),
                 })}
             </span>
@@ -195,7 +194,7 @@ function SubscriptionsCard({ detail, money }: { detail: Subscriptions; money: Mo
                         className={`border-border flex-row items-baseline justify-between gap-3 py-2 ${index === rows.length - 1 ? "" : "border-b"}`}
                         key={row.id}
                     >
-                        <span className="text-subtitle text-foreground flex-1 truncate">{row.name || unnamed}</span>
+                        <span className="text-subtitle text-foreground flex-1 truncate">{row.name}</span>
                         <span className="text-subtitle text-foreground whitespace-nowrap tabular-nums">
                             {money.exact(row.perMonth)}
                         </span>

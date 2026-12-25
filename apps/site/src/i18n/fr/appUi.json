@@ -1,33 +1,4 @@
 {
-  "days": [
-    "D",
-    "L",
-    "M",
-    "M",
-    "J",
-    "V",
-    "S"
-  ],
-  "entry": {
-    "account": "compte",
-    "amount": "montant",
-    "category": "catégorie",
-    "date": "date",
-    "merchant": "commerçant"
-  },
-  "insights": {
-    "income": "Revenus",
-    "label": "Statistiques du 6 au 12 sept. : 597,95 $ dépensés, 74 % de moins que la semaine précédente. Revenus 1 450 $, net 852,05 $.",
-    "movers": "Variations",
-    "net": "Net",
-    "note": "1 685,51 $ de moins que du 30 août au 5 sept., dont 1 850,00 $ rien que sur Loyer.",
-    "range": "Dépenses · 6 au 12 sept.",
-    "utilities": "Charges",
-    "versus": "vs 30 août au 5 sept.",
-    "groceries": "Courses",
-    "rent": "Loyer",
-    "fresh": "nouveau"
-  },
   "labels": {
     "accountRow": "Compte {name} dans Outlayr, en {code}, avec {amount}.",
     "accountsList": "Comptes dans Outlayr : {accounts}.",
@@ -79,11 +50,6 @@
   },
   "log": {
     "label": "L'écran Journal d'Outlayr. Cette semaine : {net} net, {in} d'entrées, {out} de sorties. En dessous, les dépenses de chaque jour avec leur total."
-  },
-  "months": {
-    "nov": "nov.",
-    "oct": "oct.",
-    "sep": "sept."
   },
   "native": {
     "accounts.census_one": "{count} compte",
@@ -257,7 +223,6 @@
     "insights.answers.subs.kicker": "Abonnements",
     "insights.answers.subs.title_one": "{count} abonnement vous coûte {amount} par mois",
     "insights.answers.subs.title_other": "{count} abonnements vous coûtent {amount} par mois",
-    "insights.answers.subs.unnamed": "Abonnement",
     "insights.answers.thisWeek": "Cette semaine",
     "insights.answers.total": "Vous avez dépensé {amount} jusqu'ici",
     "insights.title": "Statistiques",
@@ -301,11 +266,5 @@
     "nav.tab.insights": "Statistiques",
     "nav.tab.log": "Journal",
     "nav.tab.settings": "Réglages"
-  },
-  "upcoming": {
-    "label": "À venir : 2 036,54 $ par mois pour Amazon Prime, ChatGPT, iCloud, Verizon, Spotify, le loyer, Netflix et Planet Fitness.",
-    "perMonth": "Par mois",
-    "rent": "Loyer",
-    "title": "À venir"
   }
 }

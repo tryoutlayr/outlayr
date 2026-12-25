@@ -36,7 +36,6 @@ export interface LedgerEntryProps {
     amount: string;
     color: string;
     day: string;
-    emoji: string;
     id: string;
     income: boolean;
     note: string;
@@ -309,7 +308,6 @@ export function ledgerWidgetProps(
             amount: money(row.amount),
             color: color === "unset" ? "" : (ledger.imageColor(row.logo) ?? categoryStyle(row.category).color),
             day: formatDayTitle(row.date, now, locale, t),
-            emoji: "",
             id: row.id,
             income: row.income,
             note: row.note,

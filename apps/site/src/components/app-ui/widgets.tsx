@@ -7,29 +7,23 @@ import { LogWidget } from "./widget-log";
 const SMALL = {
     budget: (canvas: CanvasProps) => <BudgetWidget {...canvas} family="small" />,
     insights: (canvas: CanvasProps) => <InsightsWidget {...canvas} family="small" />,
-    log: (canvas: CanvasProps, withSaved?: boolean) => <LogWidget {...canvas} withSaved={withSaved} />,
+    log: (canvas: CanvasProps) => <LogWidget {...canvas} />,
 };
 
 const MEDIUM = {
     budget: (canvas: CanvasProps) => <BudgetWidget {...canvas} family="medium" />,
     insights: (canvas: CanvasProps) => <InsightsWidget {...canvas} family="medium" />,
-    ledger: (canvas: CanvasProps, withSaved?: boolean) => (
-        <LedgerWidget {...canvas} family="medium" withSaved={withSaved} />
-    ),
+    ledger: (canvas: CanvasProps) => <LedgerWidget {...canvas} family="medium" />,
 };
 
 export type SmallWidgetKind = keyof typeof SMALL;
 
 export type MediumWidgetKind = keyof typeof MEDIUM;
 
-interface WidgetArgs extends CanvasProps {
-    withSaved?: boolean;
+export function SmallWidget({ kind, ...canvas }: CanvasProps & { kind: SmallWidgetKind }) {
+    return SMALL[kind](canvas);
 }
 
-export function SmallWidget({ kind, withSaved, ...canvas }: WidgetArgs & { kind: SmallWidgetKind }) {
-    return SMALL[kind](canvas, withSaved);
-}
-
-export function MediumWidget({ kind, withSaved, ...canvas }: WidgetArgs & { kind: MediumWidgetKind }) {
-    return MEDIUM[kind](canvas, withSaved);
+export function MediumWidget({ kind, ...canvas }: CanvasProps & { kind: MediumWidgetKind }) {
+    return MEDIUM[kind](canvas);
 }

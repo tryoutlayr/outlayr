@@ -1,10 +1,10 @@
-import type { Burndown } from "@/components/app-ui/budgets-burndown";
 import { AppScreen } from "@/components/app-ui/canvas";
 import { BurndownChart } from "@/components/app-ui/chart-burndown";
 import { GlassCircle, TabBar } from "@/components/app-ui/chrome";
 import { CategoryIconTile } from "@/components/app-ui/tile";
 import { useCopy } from "@/lib/copy";
 
+import type { Burndown } from "../../../../../native/src/domain/budget-burndown";
 import { BUDGET_LEFT_USD, BUDGET_LIMIT_USD } from "./budget-figures";
 import { FlEyebrow, FlTitle, ScreenStage, useScreenMoney } from "./kit";
 import type { ScreenProps } from "./kit";

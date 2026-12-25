@@ -110,7 +110,7 @@ function Wash({ cue }: { cue?: FrameStyle }) {
     );
 }
 
-function Rule({ background = "var(--tint)", height = 2 }: { background?: string; height?: number }) {
+export function Rule({ background = "var(--tint)", height = 2 }: { background?: string; height?: number }) {
     return <div className="absolute inset-x-0 rounded-full" style={{ background, bottom: RULE_BOTTOM, height }} />;
 }
 

@@ -88,19 +88,7 @@ export function ldJson(data: Graph | WithContext<Thing>) {
 
 const TRAILING_PERIOD = /\.$/u;
 
-export function answerTrail(
-    locale: SiteLocale,
-    hub: "blog" | "compare" | "guides" | "help" | "tools",
-    slug: string,
-    title: string
-): WithContext<BreadcrumbList> {
-    const hubPath = `/${hub}`;
-    const hubUrl = pageUrl(hubPath, locale);
-    const crumbs = [
-        { name: "Outlayr", url: pageUrl("/", locale) },
-        { name: copyFor("site", locale).footer[hub], url: hubUrl },
-        { name: title.replace(TRAILING_PERIOD, ""), url: pageUrl(`/${hub}/${slug}`, locale) },
-    ];
+export function breadcrumbList(crumbs: readonly { name: string; url: string }[]): WithContext<BreadcrumbList> {
     return {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
@@ -111,6 +99,19 @@ export function answerTrail(
             position: index + 1,
         })),
     };
+}
+
+export function answerTrail(
+    locale: SiteLocale,
+    hub: "blog" | "compare" | "guides" | "help" | "tools",
+    slug: string,
+    title: string
+): WithContext<BreadcrumbList> {
+    return breadcrumbList([
+        { name: "Outlayr", url: pageUrl("/", locale) },
+        { name: copyFor("site", locale).footer[hub], url: pageUrl(`/${hub}`, locale) },
+        { name: title.replace(TRAILING_PERIOD, ""), url: pageUrl(`/${hub}/${slug}`, locale) },
+    ]);
 }
 
 export function itemList(items: readonly { name: string; url: string }[]): WithContext<ItemList> {
@@ -237,20 +238,10 @@ export function hubTrail(
     locale: SiteLocale,
     hub: "blog" | "compare" | "guides" | "help" | "tools"
 ): WithContext<BreadcrumbList> {
-    const crumbs = [
+    return breadcrumbList([
         { name: "Outlayr", url: pageUrl("/", locale) },
         { name: copyFor("site", locale).footer[hub], url: pageUrl(`/${hub}`, locale) },
-    ];
-    return {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        itemListElement: crumbs.map((crumb, index): ListItem => ({
-            "@type": "ListItem",
-            item: crumb.url,
-            name: crumb.name,
-            position: index + 1,
-        })),
-    };
+    ]);
 }
 
 export function article(

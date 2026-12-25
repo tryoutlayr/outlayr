@@ -107,14 +107,12 @@ function BentoGrid() {
                 <Bank />
             </Tile>
             <Tile className="ld-bento-watch" copy={chores.appleWatch} index={3}>
-                <div className="ld-bento-watch-art">
-                    <WatchMini>
-                        <div className="h-full" data-cycle={2400}>
-                            <WatchFace screen="amount" />
-                            <WatchFace hidden screen="category" />
-                        </div>
-                    </WatchMini>
-                </div>
+                <WatchMini>
+                    <div className="h-full" data-cycle={2400}>
+                        <WatchFace screen="amount" />
+                        <WatchFace hidden screen="category" />
+                    </div>
+                </WatchMini>
             </Tile>
             <Tile className="ld-bento-widgets" copy={chores.widgets} index={4}>
                 <div className="ld-bento-home">

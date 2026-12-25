@@ -9,11 +9,11 @@ import { roundMoney } from "@outlayr/money/round";
 import type { RateTable } from "@outlayr/money/valuation";
 import type { SiteLocale } from "@outlayr/shared/i18n";
 
+import { buildBurndown } from "../../../../native/src/domain/budget-burndown";
+import type { Burndown } from "../../../../native/src/domain/budget-burndown";
 import { dominantCategory } from "../../../../native/src/domain/budget-dominant";
 import { compareBudgetSeverity } from "../../../../native/src/domain/budget-severity";
 import { daysBetween } from "../../../../native/src/domain/local-day";
-import { buildBurndown } from "./budgets-burndown";
-import type { Burndown } from "./budgets-burndown";
 import { dayMonth } from "./dates";
 import type { BudgetCategory, DemoRow, Ledger } from "./ledger";
 import { amountParts, formatAmount, symbolPrefix } from "./money";

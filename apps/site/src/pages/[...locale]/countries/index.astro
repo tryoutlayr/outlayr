@@ -6,7 +6,7 @@ import Base from "@/layouts/base.astro";
 import { answerPages, country } from "@/lib/answers";
 import { cmsHub } from "@/lib/cms";
 import { useCopy, useLocale } from "@/lib/copy";
-import { itemList, ldJson, pageMeta } from "@/lib/seo";
+import { breadcrumbList, itemList, ldJson, pageMeta } from "@/lib/seo";
 
 export const prerender = false;
 
@@ -24,14 +24,12 @@ const rows = pages.map(country);
     meta={pageMeta(hub.meta.title, hub.meta.description, { kind: "country", locale })}
     scripts={[
         ldJson(itemList(rows.map(({ country, slug }) => ({ name: country, url: pageUrl(`/countries/${slug}`, locale) })))),
-        ldJson({
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: [
-                { "@type": "ListItem", item: pageUrl("/", locale), name: "Outlayr", position: 1 },
-                { "@type": "ListItem", item: pageUrl("/countries", locale), name: hub.name, position: 2 },
-            ],
-        }),
+        ldJson(
+            breadcrumbList([
+                { name: "Outlayr", url: pageUrl("/", locale) },
+                { name: hub.name, url: pageUrl("/countries", locale) },
+            ])
+        ),
     ]}
 >
     <CountriesHub rows={rows} />

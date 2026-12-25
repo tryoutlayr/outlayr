@@ -70,10 +70,10 @@ export function useScreenMoney() {
     };
 }
 
-const HEADER = { baseline: 90.3, left: 16, right: 342, size: 44, top: 62 } as const;
+const HEADER = { baseline: 90.3, left: 16, size: 44, top: 62 } as const;
 const TITLE_SIZE = 17;
 
-export function Header({ action, back = false, title }: { action?: ReactNode; back?: boolean; title: string }) {
+export function Header({ back = false, title }: { back?: boolean; title: string }) {
     return (
         <>
             {back ? (
@@ -91,11 +91,6 @@ export function Header({ action, back = false, title }: { action?: ReactNode; ba
                     {title}
                 </SystemText>
             </div>
-            {action ? (
-                <GlassCircle left={HEADER.right} size={HEADER.size} top={HEADER.top}>
-                    {action}
-                </GlassCircle>
-            ) : null}
         </>
     );
 }
@@ -133,16 +128,16 @@ export function AppSheet({
     );
 }
 
-export function Avatar({ color, label, size = 40 }: { color: string; label: string; size?: number }) {
+export function Avatar({ color, label }: { color: string; label: string }) {
     return (
         <div
             className="ld-fy-avatar"
             style={{
                 background: color,
-                borderRadius: size / 2,
-                fontSize: Math.round(size * 0.36),
-                height: size,
-                width: size,
+                borderRadius: 20,
+                fontSize: 14,
+                height: 40,
+                width: 40,
             }}
         >
             {label}
@@ -150,12 +145,8 @@ export function Avatar({ color, label, size = 40 }: { color: string; label: stri
     );
 }
 
-export function Mono({ children, style }: { children: ReactNode; style?: CSSProperties }) {
-    return (
-        <span className="ld-fy-mono" style={style}>
-            {children}
-        </span>
-    );
+export function Mono({ children }: { children: ReactNode }) {
+    return <span className="ld-fy-mono">{children}</span>;
 }
 
 export function SettingRow({ children, icon, title }: { children?: ReactNode; icon?: ReactNode; title: string }) {
@@ -176,9 +167,9 @@ export function Toggle({ on }: { on: boolean }) {
     );
 }
 
-export function FlBack({ top = 62 }: { top?: number }) {
+export function FlBack() {
     return (
-        <GlassCircle left={16} size={44} top={top}>
+        <GlassCircle left={16} size={44} top={62}>
             <svg fill="none" height="18" viewBox="0 0 12 20" width="11">
                 <path
                     d="M10 2 2 10l8 8"
@@ -192,9 +183,9 @@ export function FlBack({ top = 62 }: { top?: number }) {
     );
 }
 
-export function FlTitle({ children, top = 78 }: { children: string; top?: number }) {
+export function FlTitle({ children }: { children: string }) {
     return (
-        <div className="ld-fl-title" style={{ top }}>
+        <div className="ld-fl-title" style={{ top: 78 }}>
             <SystemText size={17} weight={590}>
                 {children}
             </SystemText>
@@ -274,7 +265,8 @@ export function FlCheck({ size = 26 }: { size?: number }) {
     );
 }
 
-export function FlGoalRing({ percent, size = 176 }: { percent: number; size?: number }) {
+export function FlGoalRing({ percent }: { percent: number }) {
+    const size = 176;
     const stroke = 14;
     const radius = (size - stroke) / 2;
     const circumference = 2 * Math.PI * radius;

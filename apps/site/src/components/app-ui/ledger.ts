@@ -438,7 +438,6 @@ function buildLedger(cast: DemoCast) {
         weekAhead(now: Date): number {
             return cents(chargesInWeekAhead(recurring, now).reduce((sum, row) => sum + signed(row), 0));
         },
-        categoryTotals,
         mainBudget,
         categoryBudgets,
         budgetPace(now: Date): BudgetPace {

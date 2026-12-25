@@ -28,7 +28,7 @@ import type { CategoryBudget, MainBudget } from "./budgets-data";
 import { AppScreen, SCREEN, useLedger, useReplica } from "./canvas";
 import type { AppTheme, CanvasProps } from "./canvas";
 import { BurndownChart } from "./chart-burndown";
-import { GlassCircle, SymbolMask, SystemText, TabBar, TOOLBAR_SYMBOLS } from "./chrome";
+import { TITLE, GlassCircle, SymbolMask, SystemText, TabBar, TOOLBAR_SYMBOLS } from "./chrome";
 import { dayMonth, monthLongTitle } from "./dates";
 import { DEMO_NOW } from "./ledger";
 import type { Ledger } from "./ledger";
@@ -47,7 +47,6 @@ const CHART_HEIGHT = 168;
 const SPARK_HEIGHT = 40;
 const HERO = { gutter: 40, size: 40 } as const;
 const BAR_BUTTON = { iconSize: 22, left: 342, size: 44, top: 62 } as const;
-const TITLE = { baseline: 90.3, size: 17, weight: 590 } as const;
 const SEGMENTED = { gap: 4, height: 32, inset: 2, label: 13, layout: 31 } as const;
 const SEGMENT_COLORS = {
     dark: { thumb: "#666567", track: "#2d2c2a" },

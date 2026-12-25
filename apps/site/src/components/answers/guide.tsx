@@ -223,7 +223,7 @@ export function Guide({
                 columns={table.columns.map((column) => ({ id: column, name: column }))}
                 corner={table.corner}
                 rows={table.rows.map((row) => ({
-                    cells: row.cells.map((cell) => cell),
+                    cells: row.cells,
                     id: row.label,
                     label: row.label,
                 }))}

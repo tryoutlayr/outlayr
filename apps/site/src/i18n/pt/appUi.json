@@ -1,33 +1,4 @@
 {
-  "days": [
-    "D",
-    "S",
-    "T",
-    "Q",
-    "Q",
-    "S",
-    "S"
-  ],
-  "entry": {
-    "account": "conta",
-    "amount": "valor",
-    "category": "categoria",
-    "date": "data",
-    "merchant": "estabelecimento"
-  },
-  "insights": {
-    "income": "Receita",
-    "label": "Estatísticas de 6 a 12 de set: $ 597,95 gastos, 74% a menos que na semana anterior. Receita $ 1.450, líquido $ 852,05.",
-    "movers": "Variações",
-    "net": "Líquido",
-    "note": "$ 1.685,51 a menos que 30 ago a 5 set. Só Aluguel caiu $ 1.850,00.",
-    "range": "Gasto · 6 a 12 set",
-    "utilities": "Contas da casa",
-    "versus": "vs. 30 ago a 5 set",
-    "groceries": "Mercado",
-    "rent": "Aluguel",
-    "fresh": "novo"
-  },
   "labels": {
     "accountRow": "Conta {name} no Outlayr, em {code}, com {amount}.",
     "accountsList": "Contas no Outlayr: {accounts}.",
@@ -79,11 +50,6 @@
   },
   "log": {
     "label": "A tela Lançamentos do Outlayr. Esta semana: {net} líquido, {in} de entrada, {out} de saída. Abaixo, os gastos de cada dia com o total."
-  },
-  "months": {
-    "nov": "nov",
-    "oct": "out",
-    "sep": "set"
   },
   "native": {
     "accounts.census_one": "{count} conta",
@@ -257,7 +223,6 @@
     "insights.answers.subs.kicker": "Assinaturas",
     "insights.answers.subs.title_one": "{count} assinatura custa {amount} por mês",
     "insights.answers.subs.title_other": "{count} assinaturas custam {amount} por mês",
-    "insights.answers.subs.unnamed": "Assinatura",
     "insights.answers.thisWeek": "Esta semana",
     "insights.answers.total": "Você gastou {amount} até agora",
     "insights.title": "Estatísticas",
@@ -301,11 +266,5 @@
     "nav.tab.insights": "Estatísticas",
     "nav.tab.log": "Lançamentos",
     "nav.tab.settings": "Ajustes"
-  },
-  "upcoming": {
-    "label": "Próximos: $ 2.036,54 por mês entre Amazon Prime, ChatGPT, iCloud, Verizon, Spotify, aluguel, Netflix e Planet Fitness.",
-    "perMonth": "Por mês",
-    "rent": "Aluguel",
-    "title": "Próximos"
   }
 }

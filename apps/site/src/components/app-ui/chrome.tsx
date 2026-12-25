@@ -86,7 +86,7 @@ export function GlassCircle({
 
 const BAR_BUTTON = { iconSize: 22, size: 44, top: 62 } as const;
 const BAR_BUTTON_LEFT = { end: 342, start: 16 } as const;
-const TITLE = { baseline: 90.3, size: 17, weight: 590 } as const;
+export const TITLE = { baseline: 90.3, size: 17, weight: 590 } as const;
 
 export function NavHeader({ end, start, title }: { end: string; start: string; title: AppKey }) {
     const { t } = useReplica();

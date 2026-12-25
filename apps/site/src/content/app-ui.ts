@@ -5,27 +5,6 @@ import { glanceCopy, glanceLabels } from "./app-ui/glance";
 import { insightsCopy, insightsLabels } from "./app-ui/insights";
 
 export default {
-    days: ["S", "M", "T", "W", "T", "F", "S"],
-    entry: {
-        account: "account",
-        amount: "amount",
-        category: "category",
-        date: "date",
-        merchant: "merchant",
-    },
-    insights: {
-        income: "Income",
-        label: "Insights for 6 to 12 Sep: $597.95 spent, 74% less than the week before. Income $1,450, net $852.05.",
-        movers: "Movers",
-        net: "Net",
-        note: "$1,685.51 less than 30 Aug – 5 Sep. Rent alone gave back $1,850.00.",
-        range: "Spent · 6 – 12 Sep",
-        utilities: "Utilities",
-        versus: "vs 30 Aug – 5 Sep",
-        groceries: "Groceries",
-        rent: "Rent",
-        fresh: "new",
-    },
     labels: {
         ...accountsLabels,
         ...captureLabels,
@@ -35,11 +14,6 @@ export default {
     },
     log: {
         label: "Outlayr's Log screen. This week: {net} net, {in} in, {out} out. Below, each day's expenses with the day's total.",
-    },
-    months: {
-        nov: "Nov",
-        oct: "Oct",
-        sep: "Sep",
     },
     native: {
         ...accountsCopy,
@@ -87,11 +61,5 @@ export default {
         "nav.tab.insights": "Insights",
         "nav.tab.log": "Log",
         "nav.tab.settings": "Settings",
-    },
-    upcoming: {
-        label: "Upcoming: $2,036.54 a month across Amazon Prime, ChatGPT, iCloud, Verizon, Spotify, rent, Netflix, and Planet Fitness.",
-        perMonth: "Per month",
-        rent: "Rent",
-        title: "Upcoming",
     },
 } as const;

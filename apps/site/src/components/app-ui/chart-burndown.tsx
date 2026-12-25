@@ -1,6 +1,6 @@
+import type { Burndown, BurndownPoint } from "../../../../native/src/domain/budget-burndown";
 import { hatchPathD } from "../../../../native/src/lib/chart-paths";
 import { CHART_DASH, CHART_SCRUB, dashArray } from "../../../../native/src/theme/chart";
-import type { Burndown, BurndownPoint } from "./budgets-burndown";
 import { useReplica } from "./canvas";
 
 const PAD = { bottom: 10, left: 4, right: 4, top: 10 } as const;
