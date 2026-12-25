@@ -2,35 +2,15 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { FunctionImpl, GroupImpl } from "./_generated/server";
-import { MutationCtx, QueryCtx } from "./_generated/services";
+import { MutationCtx } from "./_generated/services";
 import spec from "./ledgerCells.spec";
 import { requireUserId } from "./lib/auth";
 import { dieAsConvexError } from "./lib/convexError";
-import {
-    projectAccounts,
-    rebuildCells,
-    refreshDays,
-    scheduleWindow,
-    startCells,
-    transferCoverage,
-} from "./lib/ledgerCells";
+import { projectAccounts, rebuildCells, refreshDays, scheduleWindow, startCells } from "./lib/ledgerCells";
 import { projectTransactions } from "./lib/ledgerWindow";
 import { dieNotProfileMember, resolveLedger } from "./lib/profileLedger";
 import { refuseWhileDeleting } from "./lib/syncGuards";
 import { requirePro } from "./revenuecat";
-
-const coverage = FunctionImpl.make(
-    spec,
-    "transferCoverage",
-    Effect.fn("LedgerCells.transferCoverageQuery")(
-        function* coverage({ minimum, since }) {
-            const userId = yield* requireUserId(yield* QueryCtx);
-            return yield* transferCoverage(userId, since, minimum);
-        },
-        Effect.catchTags({ Unauthenticated: dieAsConvexError }),
-        Effect.orDie
-    )
-);
 
 const build = FunctionImpl.make(
     spec,
@@ -103,7 +83,6 @@ const rebuild = FunctionImpl.make(
 );
 
 export default GroupImpl.make(spec).pipe(
-    Layer.provide(coverage),
     Layer.provide(build),
     Layer.provide(refresh),
     Layer.provide(project),

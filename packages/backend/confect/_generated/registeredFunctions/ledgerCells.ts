@@ -15,7 +15,6 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  * @internal
  */
 export default {
-["transferCoverage"]: RegisteredConvexFunction.register({ ...definitions["transferCoverage"], handler: forward(definitions["transferCoverage"].handler) }),
 ["build"]: RegisteredConvexFunction.register({ ...definitions["build"], handler: forward(definitions["build"].handler) }),
 ["refresh"]: RegisteredConvexFunction.register({ ...definitions["refresh"], handler: forward(definitions["refresh"].handler) }),
 ["project"]: RegisteredConvexFunction.register({ ...definitions["project"], handler: forward(definitions["project"].handler) }),

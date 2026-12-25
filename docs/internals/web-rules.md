@@ -21,7 +21,6 @@ The whole book (rules in order, dismissed suggestions, settled conflicts) is one
 
 ## Tags
 
-- `ledger.tags` and `ledger.transactionTags` read the personal ledger on every plan, like the rest of
-  the ledger sync; profiles stay Pro. The web preloads both, so they must be deployed before a web
-  build that asks for them.
+- Tags and their links arrive through the ledger sync, so the personal ledger has them on every plan and
+  profiles stay Pro.
 - One link row per entry and tag. Native holds a unique index on live pairs (`transactionTags_pair_idx`), so tagging a pair that was untagged before must revive its row with a later `restoredAt`, as `tags-core.ts` does. One row per pair is what keeps a pull from ever colliding with the index.

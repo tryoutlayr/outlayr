@@ -485,9 +485,6 @@ describe("ledger cells", () => {
         const since = FIRST_DAY + 30 * DAY_MS;
         const asked = { since: since + DAY_MS / 3, tables: ["accounts", "installmentPlans"] as const };
 
-        const covered = (minimum: number) =>
-            asOwner.query(api.ledgerCells.transferCoverage, { minimum, since: asked.since });
-        await expect(covered(1)).resolves.toBeNull();
         await expect(asOwner.query(api.sync.pullRecent, { ...asked, tables: [...asked.tables] })).resolves.toBeNull();
         await asOwner.mutation(api.ledgerCells.build, {});
         await settle(t);
@@ -523,8 +520,6 @@ describe("ledger cells", () => {
         expect(all.state.map((state) => state.cells?.run)).toStrictEqual([1]);
         expect(page?.since).toBe(since);
         expect(early).toStrictEqual(["rent"]);
-        const count = recent.transfers.length;
-        expect([await covered(count), await covered(count + 1)]).toStrictEqual([true, false]);
         expect(recent.transactions.length).toBeLessThan(all.transactions.length);
         expect(
             accountBalances(recent, "USD", rates, clock, { cells: page?.opening ?? [], cutoff: since })
