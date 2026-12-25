@@ -156,6 +156,7 @@ const BOOKKEEPING = defineMeta({
     notificationDebts: { elements: NotificationDebt, scope: "device" },
     enrichmentOutbox: { elements: Schema.String, scope: "device" },
     favouriteCurrencies: { default: [], schema: FavouriteCurrenciesText, scope: "device" },
+    firstExpenseDeferred: { default: false, schema: BoolText, scope: "device" },
     firstLaunch: { default: false, schema: BoolText, scope: "device" },
     firstWeekDismissed: { default: false, schema: BoolText, scope: "device" },
     // The account that said yes to syncing a free ledger; one in the EEA or UK reconciles only once it is named here.

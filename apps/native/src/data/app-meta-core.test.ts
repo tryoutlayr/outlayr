@@ -88,6 +88,7 @@ const STORED_TODAY = {
     exploreSelection: ['{"at":1762650000000,"ids":["year","goals"]}'],
     exploreVisits: ['{"year":1762650000000}'],
     firstDayOfMonth: ["15"],
+    firstExpenseDeferred: BOOL,
     firstLaunch: ["true"],
     firstWeekDismissed: BOOL,
     firstWeekday: ["7"],

@@ -21,6 +21,8 @@ export interface FirstEntryDraftSeed {
 interface FirstEntryDraftOptions {
     categories: readonly CategoryWithChildren[];
     currency: string;
+    /** The picked day; omitted, saving records now as onboarding always did. */
+    date?: Date;
     db: Database;
     /** Onboarding leaves for its next step; the Log just lets the new row replace the empty state. */
     onSaved?: () => void;
@@ -28,7 +30,7 @@ interface FirstEntryDraftOptions {
     source: "onboarding" | "form" | "voice";
 }
 
-export function useFirstEntryDraft({ categories, currency, db, onSaved, seed, source }: FirstEntryDraftOptions) {
+export function useFirstEntryDraft({ categories, currency, date, db, onSaved, seed, source }: FirstEntryDraftOptions) {
     const haptics = useHaptics();
     const nowMs = useNow();
     const [amount, setAmount] = useState(() =>
@@ -83,6 +85,7 @@ export function useFirstEntryDraft({ categories, currency, db, onSaved, seed, so
         setSaving(true);
         setFailed(false);
         saveFirstEntry({
+            date,
             db,
             draft: {
                 accountId: null,

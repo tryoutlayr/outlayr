@@ -97,6 +97,7 @@ import { LogAutologPaused } from "./components/log-autolog-paused";
 import { LogBankRelink } from "./components/log-bank-relink";
 import { LogEmptyState } from "./components/log-empty-state";
 import { LogFilterChip } from "./components/log-filter-chip";
+import { LogFirstExpense, useFirstExpenseDue } from "./components/log-first-expense";
 import { LogFirstWeek } from "./components/log-first-week";
 import type { SparklineData } from "./components/log-insights";
 import { LogInsights } from "./components/log-insights";
@@ -544,6 +545,13 @@ export function Log() {
         zone
     );
     const noRows = listFilter === "all" && !hasRows;
+    const firstExpense = useFirstExpenseDue(db, {
+        banks: accountsOverview,
+        empty: noRows,
+        hasDebts: debts !== null,
+        waiting,
+        wide,
+    });
     // Counted directly, since a day filter with no rows is not the empty state but still has nothing to point at.
     useTourAutoStart("log", hasRows);
     useTourAutoStart(
@@ -844,6 +852,14 @@ export function Log() {
     );
 
     if (noRows) {
+        if (firstExpense.due) {
+            return (
+                <>
+                    <LogFirstExpense onLater={firstExpense.defer} />
+                    <ProfileTitle inPane={paneChip} />
+                </>
+            );
+        }
         return (
             <LogEmptyScreen
                 amountsHidden={amountsHidden}

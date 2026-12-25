@@ -27,6 +27,20 @@ export function daysBetween(fromMs: number, toMs: number): number {
     return Math.round((toMs - fromMs) / 86_400_000);
 }
 
+/** Naming a day keeps the clock time the entry already carries, in the ledger zone. */
+export function sameTimeOnDay(day: Date, source: Date, zone: LedgerZone): Date {
+    const calendar = zonedCalendar(zone);
+    if (zone.timeZone !== null) {
+        const { year, month, date } = calendar.parts(day.getTime());
+        const { hours, minutes } = calendar.parts(source.getTime());
+        const next = calendar.at(year, month, date, hours, minutes);
+        return new Date(next.getTime() + source.getUTCSeconds() * 1000 + source.getUTCMilliseconds());
+    }
+    const next = calendar.startOfDay(day);
+    next.setHours(source.getHours(), source.getMinutes(), source.getSeconds(), source.getMilliseconds());
+    return next;
+}
+
 export interface PayDays {
     friday: Date;
     monthEnd: Date;
