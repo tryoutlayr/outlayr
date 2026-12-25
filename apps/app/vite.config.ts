@@ -99,6 +99,8 @@ export default defineConfig({
             },
         }),
         nitro({
+            // Left to itself the proxy sends gzip only, even to a browser that takes brotli.
+            compressPublicAssets: { brotli: true, gzip: true },
             routeRules: {
                 "/**": { headers: SECURITY_HEADERS },
                 "/connect": UNFRAMEABLE,
