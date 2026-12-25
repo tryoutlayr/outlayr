@@ -3,7 +3,6 @@ import { grokSpeech } from "./providers/grok";
 import { groqSpeech } from "./providers/groq";
 import { openaiSpeech } from "./providers/openai";
 import { openaiCompatibleSpeech } from "./providers/openai-compatible";
-import type { SpeechProvider, SpeechProviderName } from "./speech-provider";
 
 export const speechProviders = {
     elevenlabs: elevenlabsSpeech,
@@ -11,4 +10,4 @@ export const speechProviders = {
     groq: groqSpeech,
     openai: openaiSpeech,
     "openai-compatible": openaiCompatibleSpeech,
-} satisfies Record<SpeechProviderName, SpeechProvider>;
+} satisfies (typeof import("#speech-registry"))["speechProviders"];

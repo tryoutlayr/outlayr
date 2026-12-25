@@ -6,11 +6,11 @@
     "type": "module",
     "imports": {
         "#registry": {
-            "types": "./src/registry.types.ts",
+            "types": "./types/registry.ts",
             "default": "./src/registry.ts"
         },
         "#speech-registry": {
-            "types": "./src/registry.types.ts",
+            "types": "./types/speech-registry.ts",
             "default": "./src/speech-registry.ts"
         }
     },

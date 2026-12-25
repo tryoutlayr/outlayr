@@ -1,4 +1,3 @@
-import type { TextProvider, TextProviderName } from "./provider";
 import { anthropic } from "./providers/anthropic";
 import { gemini } from "./providers/gemini";
 import { grok } from "./providers/grok";
@@ -13,4 +12,4 @@ export const textProviders = {
     openai,
     "openai-compatible": openaiCompatible,
     openrouter,
-} satisfies Record<TextProviderName, TextProvider>;
+} satisfies (typeof import("#registry"))["textProviders"];
