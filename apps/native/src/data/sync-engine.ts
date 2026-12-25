@@ -89,10 +89,11 @@ export const make = Effect.gen(function* make() {
         const behindWatermark = gate.pipe(
             // Open only while the gate is on: a signed-out install must not hold a live subscription to the backend.
             Stream.switchMap((enabled) => (enabled ? listen(watchWatermark) : Stream.empty)),
-            // Read at wake-up: this device's own push moves the watermark too, so a stale cursor would double round
-            // trips.
+            // Wait for the running pull to advance the cursor. Filter before the sliding buffer so an echo
+            // cannot evict a queued local write.
             Stream.filterEffect((watermark) =>
                 store.cursor(db).pipe(
+                    inFlight.withPermits(1),
                     Effect.map((cursor) => isBehindWatermark(watermark, cursor)),
                     Effect.catchTags({ SyncError: (error) => warn(error).pipe(Effect.as(false)) })
                 )

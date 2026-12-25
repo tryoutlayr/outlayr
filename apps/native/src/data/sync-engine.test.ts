@@ -85,10 +85,10 @@ describe("sync engine", () => {
         return flush();
     };
 
-    const holdNextPass = () => {
-        const { promise, resolve } = Promise.withResolvers<{ heldByLimit: SyncLimit | null }>();
-        passes.mockReturnValueOnce(Effect.promise(() => promise));
-        return () => resolve({ heldByLimit: null });
+    const holdNextPass = (result: ReturnType<typeof passes> = Effect.succeed({ heldByLimit: null })) => {
+        const { promise, resolve } = Promise.withResolvers<undefined>();
+        passes.mockReturnValueOnce(Effect.promise(() => promise).pipe(Effect.andThen(result)));
+        return () => resolve(undefined);
     };
 
     const queueWrite = async () => {
@@ -216,6 +216,53 @@ describe("sync engine", () => {
 
         await setGate(false);
         expect(watermark.listeners.size).toBe(0);
+    });
+
+    it.each([
+        ["skips the echo of its own push when the running pull reaches the watermark", 6, 1],
+        ["pulls again when a peer advances past the running pull", 7, 2],
+    ])("%s", async (_name, nextSeq, expectedPasses) => {
+        await setGate(true);
+        const acknowledge = holdNextPass();
+        await start();
+
+        watermark.emit(nextSeq);
+        await flush();
+        await Effect.runPromise(setSyncCursor(db, 5));
+        acknowledge();
+        await flush();
+
+        expect(passes).toHaveBeenCalledTimes(expectedPasses);
+    });
+
+    it("retries a watermark received during a failed pass", async () => {
+        await setGate(true);
+        const fail = holdNextPass(Effect.fail(failure("pass")));
+        await start();
+
+        watermark.emit(6);
+        await flush();
+        fail();
+        await flush();
+
+        expect(passes).toHaveBeenCalledTimes(2);
+        await expect(Effect.runPromise(Meta.get(db, "syncedAt"))).resolves.not.toBeNull();
+    });
+
+    it("keeps a local write queued before the running pass's own watermark", async () => {
+        await setGate(true);
+        const acknowledge = holdNextPass();
+        await start();
+
+        await queueWrite();
+        await vi.advanceTimersByTimeAsync(2000);
+        watermark.emit(6);
+        await flush();
+        await Effect.runPromise(setSyncCursor(db, 5));
+        acknowledge();
+        await flush();
+
+        expect(passes).toHaveBeenCalledTimes(2);
     });
 
     it("sends what queued while sync was off as soon as it is turned on", async () => {
