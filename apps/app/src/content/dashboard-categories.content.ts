@@ -1064,7 +1064,7 @@ const dashboardCategories = {
             fr: insert("{{amount}} de plus"),
             pt: insert("{{amount}} a mais"),
             it: insert("{{amount}} oltre"),
-            nl: insert("{{amount}} over"),
+            nl: insert("{{amount}} te veel"),
             ja: insert("{{amount}}超過"),
             ko: insert("{{amount}} 초과"),
         }),
