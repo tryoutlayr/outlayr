@@ -162,7 +162,7 @@ export const completeAdoption = Effect.fn("LedgerAdoption.completeAdoption")(fun
 
 /**
  * A yes to syncing. Reading the marker first keeps the resume from racing the gate, which only runs for an account
- * that is not settled; there the flag alone lets reconciliation proceed, while a settled account (a lapsed Pro who
+ * that is not settled; there the yes alone lets reconciliation proceed, while a settled account (a lapsed Pro who
  * turned sync off, a region that changed after adopting) would otherwise wait forever.
  */
 export const optInFreeSync = Effect.fn("LedgerAdoption.optInFreeSync")(function* optInFreeSync(
@@ -170,9 +170,12 @@ export const optInFreeSync = Effect.fn("LedgerAdoption.optInFreeSync")(function*
     engine: AdoptionEngine | null,
     accountId: string | null
 ) {
-    const settled = accountId !== null && (yield* adoptedAccount(db)) === accountId;
-    yield* Meta.set(db, "freeSyncOptIn", true);
-    if (!settled || accountId === null) {
+    if (accountId === null) {
+        return;
+    }
+    const settled = (yield* adoptedAccount(db)) === accountId;
+    yield* Meta.set(db, "freeSyncOptIn", accountId);
+    if (!settled) {
         return;
     }
     yield* runAdoption(db, engine, RESUME_ADOPTION, accountId);

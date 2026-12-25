@@ -140,7 +140,7 @@ describe("adoption marker", () => {
         await Effect.runPromise(runAdoption(db, null, { pushLocal: false, wipeAccount: false, wipeLocal: false }));
         await Effect.runPromise(setSyncCursor(db, 23));
         await Effect.runPromise(setSyncedAt(db, new Date(1_700_000_000_000)));
-        await Effect.runPromise(Meta.set(db, "freeSyncOptIn", true));
+        await Effect.runPromise(Meta.set(db, "freeSyncOptIn", "account-b"));
         await Effect.runPromise(Meta.set(db, "freeSyncSheetSeen", true));
         await addTransaction(db, "queued-for-account-a");
 
@@ -151,7 +151,7 @@ describe("adoption marker", () => {
         await expect(Effect.runPromise(Meta.get(db, "syncedAt"))).resolves.toBeNull();
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
         await expect(Effect.runPromise(adoptedAccount(db))).resolves.toBe("account-a");
-        await expect(Effect.runPromise(Meta.get(db, "freeSyncOptIn"))).resolves.toBe(false);
+        await expect(Effect.runPromise(Meta.get(db, "freeSyncOptIn"))).resolves.toBe("account-b");
         await expect(Effect.runPromise(Meta.get(db, "freeSyncSheetSeen"))).resolves.toBe(false);
     });
 
@@ -420,7 +420,7 @@ describe("opting into free sync", () => {
 
         await Effect.runPromise(optInFreeSync(db, null, "account-a"));
 
-        await expect(Effect.runPromise(Meta.get(db, "freeSyncOptIn"))).resolves.toBe(true);
+        await expect(Effect.runPromise(Meta.get(db, "freeSyncOptIn"))).resolves.toBe("account-a");
         await expect(Effect.runPromise(isSyncEnabled(db))).resolves.toBe(true);
         await expect(queuedIds(db, "transactions")).resolves.toStrictEqual(["t1"]);
     });
@@ -430,7 +430,7 @@ describe("opting into free sync", () => {
 
         await Effect.runPromise(optInFreeSync(db, null, "account-a"));
 
-        await expect(Effect.runPromise(Meta.get(db, "freeSyncOptIn"))).resolves.toBe(true);
+        await expect(Effect.runPromise(Meta.get(db, "freeSyncOptIn"))).resolves.toBe("account-a");
         await expect(Effect.runPromise(isSyncEnabled(db))).resolves.toBe(false);
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
     });

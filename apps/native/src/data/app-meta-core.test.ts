@@ -91,7 +91,7 @@ const STORED_TODAY = {
     firstLaunch: ["true"],
     firstWeekDismissed: BOOL,
     firstWeekday: ["7"],
-    freeSyncOptIn: BOOL,
+    freeSyncOptIn: ["user|abc", "true"],
     freeSyncSheetSeen: BOOL,
     groundedLookup: BOOL,
     haptics: ["0"],
