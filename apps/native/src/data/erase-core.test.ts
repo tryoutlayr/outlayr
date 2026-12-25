@@ -15,6 +15,7 @@ import {
     outsideMoves,
     outsidePayments,
     transactionAttachments,
+    transactionSplits,
     transactions,
 } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
@@ -119,6 +120,32 @@ describe("eraseLedger", () => {
         }
         expect(firstReplicable.id).toBe("tx-1");
         expect(firstReplicable.deletedAt).not.toBeNull();
+    });
+
+    it("erases how an entry was split, unless the entry can still be restored", async () => {
+        await db.insert(transactions).values({
+            amount: 7,
+            date: AUTHORED,
+            day: AUTHORED,
+            deletedAt: AUTHORED,
+            id: "deleted",
+            income: false,
+            month: AUTHORED,
+            note: "already gone",
+            updatedAt: AUTHORED,
+        });
+        const split = { amount: 30, categoryId: "cat-1", updatedAt: AUTHORED };
+        await db.insert(transactionSplits).values([
+            { ...split, id: "split-1", transactionId: "tx-1" },
+            { ...split, id: "split-2", transactionId: "deleted" },
+        ]);
+
+        await Effect.runPromise(eraseLedger(db, "transactions"));
+
+        await expect(db.select().from(transactionSplits).orderBy(transactionSplits.id)).resolves.toMatchObject([
+            { amount: 0, categoryId: null, deletedAt: expect.any(Date) },
+            { amount: 30, categoryId: "cat-1", deletedAt: null },
+        ]);
     });
 
     it("drops auto-logged charges held over the free cap so going Pro can't bring them back", async () => {

@@ -107,6 +107,10 @@ const INSTALLMENTS_DDL = `
 		id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, imageKey text, imageUri text, name text,
 		sortOrder integer DEFAULT 0 NOT NULL, updatedAt integer NOT NULL, deletedAt integer
 	);
+	CREATE TABLE transactionSplits (
+		id text PRIMARY KEY NOT NULL, transactionId text NOT NULL, categoryId text, amount real NOT NULL,
+		sortOrder integer DEFAULT 0 NOT NULL, updatedAt integer NOT NULL, deletedAt integer
+	);
 	CREATE TABLE appMeta (key text PRIMARY KEY NOT NULL, value text);
 	CREATE TABLE accounts (id text PRIMARY KEY NOT NULL, checkedAt integer, updatedAt integer NOT NULL);
 `;

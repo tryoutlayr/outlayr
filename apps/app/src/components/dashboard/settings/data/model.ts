@@ -39,6 +39,7 @@ const ERASE_CHANGES: Partial<Record<SyncedTable, Change>> = {
     outsideMoves: { amount: 0, amountUsd: null, date: ERASED_DAY, note: "" },
     outsidePayments: { amount: 0, amountUsd: null, date: ERASED_DAY },
     transactionAttachments: { imageKey: null, name: null },
+    transactionSplits: { amount: 0, categoryId: null },
     transactions: wire(ERASED_TRANSACTION),
     transfers: wire(ERASED_TRANSFER),
 };
@@ -79,9 +80,20 @@ function pushOf(row: PulledRow, change: Change, deletedAt: number | null, restor
     });
 }
 
+const isErased = (row: PulledRow) => row.fields.date === ERASED_DAY;
+
 export function eraseRows(rows: readonly PulledRow[], scope: EraseScope, now: number): PushRow[] {
     const changes = scope === "everything" ? { ...ERASE_CHANGES, ...EVERYTHING_CHANGES } : ERASE_CHANGES;
+    // An entry in Recently Deleted can still come back, so it keeps how it was split.
+    const restorable = new Set(
+        rows
+            .filter((row) => row.table === "transactions" && row.deletedAt !== null && !isErased(row))
+            .map((row) => row.localId)
+    );
     return rows.flatMap((row) => {
+        if (row.table === "transactionSplits" && restorable.has(String(row.fields.transactionId))) {
+            return [];
+        }
         if (row.table === "accounts") {
             return row.fields.checkedAt === null || row.fields.checkedAt === undefined
                 ? []
@@ -91,8 +103,6 @@ export function eraseRows(rows: readonly PulledRow[], scope: EraseScope, now: nu
         return change === undefined || row.deletedAt !== null ? [] : [pushOf(row, change, now, row.restoredAt, now)];
     });
 }
-
-const isErased = (row: PulledRow) => row.fields.date === ERASED_DAY;
 
 const LEDGER_TABLES = SYNCED_TABLES.filter((table) => table !== "profiles");
 
