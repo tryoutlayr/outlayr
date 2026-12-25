@@ -11,9 +11,11 @@
         "plugins": [
             {
                 "name": "@effect/language-service",
+                "includeSuggestionsInTsc": false,
                 "diagnosticSeverity": {
                     "anyUnknownInErrorContext": "error",
                     "cryptoRandomUUIDInEffect": "error",
+                    "deprecatedRuleName": "off",
                     "globalConsoleInEffect": "error",
                     "globalDateInEffect": "error",
                     "globalErrorInEffectCatch": "error",
@@ -24,9 +26,11 @@
                     "leakingRequirements": "error",
                     "missingEffectServiceDependency": "error",
                     "preferSchemaOverJson": "error",
+                    "promiseInEffectSuccess": "off",
                     "schemaSyncInEffect": "error",
                     "unknownInEffectCatch": "error",
-                    "unsafeEffectTypeAssertion": "error"
+                    "unsafeEffectTypeAssertion": "error",
+                    "unstableApiUsage": "off"
                 }
             }
         ],

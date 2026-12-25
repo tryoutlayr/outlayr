@@ -5,7 +5,7 @@
     "license": "AGPL-3.0-only",
     "author": "",
     "scripts": {
-        "check-types": "tsc --noEmit",
+        "check-types": "effect-tsgo tsc --noEmit --checkers 1",
         "dev": "convex dev --start \"confect dev\"",
         "dev:setup": "convex dev --configure --until-success",
         "test": "vp test run"

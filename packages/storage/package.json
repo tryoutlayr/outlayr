@@ -10,7 +10,7 @@
         "./test": "./src/test.ts"
     },
     "scripts": {
-        "check-types": "tsc --noEmit"
+        "check-types": "effect-tsgo tsc --noEmit --checkers 1"
     },
     "dependencies": {
         "convex": "catalog:",

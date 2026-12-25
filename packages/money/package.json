@@ -90,7 +90,7 @@
         "./zoned-calendar": "./src/zoned-calendar.ts"
     },
     "scripts": {
-        "check-types": "tsc --noEmit",
+        "check-types": "effect-tsgo tsc --noEmit --checkers 1",
         "generate:catalog": "node scripts/generate-catalog.mjs",
         "test": "vp test run",
         "test:watch": "vp test"

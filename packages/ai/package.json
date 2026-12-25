@@ -18,7 +18,7 @@
         "./*": "./src/*.ts"
     },
     "scripts": {
-        "check-types": "tsc --noEmit",
+        "check-types": "effect-tsgo tsc --noEmit --checkers 1",
         "test": "vp test run"
     },
     "dependencies": {

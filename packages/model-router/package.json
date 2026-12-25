@@ -7,7 +7,7 @@
         "./route": "./src/route.ts"
     },
     "scripts": {
-        "check-types": "tsc --noEmit",
+        "check-types": "effect-tsgo tsc --noEmit --checkers 1",
         "score-eval": "node scripts/score-eval.ts",
         "test": "vp test run"
     },
