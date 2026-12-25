@@ -125,7 +125,7 @@ jobs:
               run: npx uniwind generate-artifacts --css ./global.css --dts ./uniwind-types.d.ts
 
             # Patched tsc reports the Effect plugin's diagnostics; the standalone CLI took 9x as long on native.
-            # The patch writes in place and pnpm hardlinks these files from the cached store, so copy them first.
+            # The patch writes in place and pnpm hardlinks these files from its store, so copy them first.
             - name: Patch tsc with Effect diagnostics
               run: |
                   lib="$(dirname "$(node -p "require.resolve('typescript/package.json')")")/lib"
@@ -135,12 +135,29 @@ jobs:
                   done
                   vp exec effect-language-service patch
 
+            # Web pull requests recheck what changed since a main build; the rest use the faster TypeScript 7. Main never restores, so it always checks everything.
+            # The key lists what tsc's record misses: lint rules in tsconfig, and package exports that move an import.
+            - name: Restore the last typecheck
+              if: matrix.name == 'app' && github.event_name == 'pull_request'
+              uses: actions/cache/restore@v6
+              with:
+                  path: apps/app/node_modules/.cache/tsconfig.tsbuildinfo
+                  key: tsc-app-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'apps/app/tsconfig.json', 'packages/config/tsconfig.base.json', 'apps/*/package.json', 'packages/*/package.json') }}-${{ github.sha }}
+                  restore-keys: tsc-app-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'apps/app/tsconfig.json', 'packages/config/tsconfig.base.json', 'apps/*/package.json', 'packages/*/package.json') }}-
+
             # apps/app needs about 3.8 GB, so close to Node's 4 GB default that it ran out at random.
             - name: Typecheck
               env:
                   NODE_OPTIONS: --max-old-space-size=6144
                   FILTERS: ${{ matrix.filters }}
               run: vp run $FILTERS check-types
+
+            - name: Save the typecheck
+              if: matrix.name == 'app' && github.event_name == 'push'
+              uses: actions/cache/save@v6
+              with:
+                  path: apps/app/node_modules/.cache/tsconfig.tsbuildinfo
+                  key: tsc-app-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'apps/app/tsconfig.json', 'packages/config/tsconfig.base.json', 'apps/*/package.json', 'packages/*/package.json') }}-${{ github.sha }}
 
             - name: Confect codegen is committed
               if: contains(matrix.filters, '@outlayr/backend')
