@@ -8,7 +8,8 @@ import type { Valuation } from "@/data/valuation-source";
 import type { Database } from "@/db/client";
 import { formatSignedAmount } from "@/domain/account-display";
 import { budgetTimeLeftLabel } from "@/domain/budget-math";
-import { formatTime, formatUpcomingDate } from "@/domain/dates";
+import { formatTime, formatUpcomingDate, weekdayInitial } from "@/domain/dates";
+import { aggregateInsightsWindows } from "@/domain/insights";
 import type { InsightsPeriod } from "@/domain/insights";
 import { AMOUNT_MASK, formatAmount } from "@/domain/money";
 import type { TranslatableKey } from "@/i18n/catalog";
@@ -18,7 +19,7 @@ import { translateIn } from "@/i18n/runtime";
 import type { TranslationParams } from "@/i18n/translate";
 import { DEEP_LINKS } from "@/lib/deep-links";
 
-import { buildInsights, buildLedgerHeaders, loadWidgetFigures, PERIOD_EYEBROW } from "../props";
+import { ledgerTotals, loadWidgetFigures, PERIOD_EYEBROW } from "../props";
 import { envelope } from "./envelope";
 import type { AndroidWidgetProps, EntriesCopy, EntriesMeasure, EntriesPeriod, TrendsCopy } from "./envelope";
 
@@ -54,6 +55,19 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
     const { addDays, startOfDay } = zonedCalendar(zone);
     const today = startOfDay(now).getTime();
     const yesterday = startOfDay(addDays(now, -1)).getTime();
+    const totals = ledgerTotals(figures.wholeContributions, now, figures.calendar);
+    const aggregate = (period: InsightsPeriod) =>
+        aggregateInsightsWindows(
+            figures.contributions,
+            figures.categoriesById,
+            period,
+            "spent",
+            now,
+            0,
+            figures.calendar
+        );
+    const trendsByPeriod = { month: aggregate("month"), week: aggregate("week"), year: aggregate("year") };
+
     const copy = (language: Language) => {
         const t = (key: TranslatableKey, params?: TranslationParams) => translateIn(language, key, params);
         const money = (value: number) => formatAmount(value, figures.currency, figures.showCents, language);
@@ -70,44 +84,38 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
             return day === yesterday ? t("common.yesterday") : formatUpcomingDate(date, language, zone);
         };
 
-        const ledgerHeaders = buildLedgerHeaders(figures.wholeContributions, now, figures.calendar, whole);
         const header = (period: EntriesPeriod): EntriesCopy["headers"][EntriesPeriod] => {
             const caption = (measure: EntriesMeasure) =>
                 `${periodCaption(period)} · ${t(`insights.measure.${measure}`).toLocaleLowerCase()}`;
-            const { income, net, spent } = ledgerHeaders[period];
+            const { income, spent } = totals[period];
+            const net = income - spent;
             return {
-                income: { amount: income.amount, caption: caption("income"), tone: "income" },
+                income: { amount: whole(income), caption: caption("income"), tone: "income" },
                 net: {
-                    amount: `${net.positive ? "+" : "-"}${net.amount}`,
+                    amount: `${net >= 0 ? "+" : "-"}${whole(Math.abs(net))}`,
                     caption: caption("net"),
-                    tone: net.positive ? "income" : "ink",
+                    tone: net >= 0 ? "income" : "ink",
                 },
-                spent: { amount: spent.amount, caption: caption("spent"), tone: "ink" },
+                spent: { amount: whole(spent), caption: caption("spent"), tone: "ink" },
             };
         };
         const trendWindow = (period: InsightsPeriod): TrendsCopy["windows"][InsightsPeriod] => {
-            const view = buildInsights(
-                figures.contributions,
-                figures.categoriesById,
-                period,
-                now,
-                figures.calendar,
-                whole,
-                language
-            );
+            const view = trendsByPeriod[period];
+            const net = view.income - view.spent;
             return {
-                bars: view.bars.map((bar) => bar.y),
+                bars: view.buckets.map((bar) => bar.value),
                 caption: periodCaption(period),
-                dayInitials: period === "week" ? view.bars.map((bar) => bar.x) : [],
-                income: view.income,
-                net: `${view.netPositive ? "+" : "-"}${view.net}`,
-                netPositive: view.netPositive,
-                slices: view.slices.slice(0, SLICES_SHOWN).map((slice) => ({
+                dayInitials:
+                    period === "week" ? view.buckets.map((bar) => weekdayInitial(bar.start, language, zone)) : [],
+                income: whole(view.income),
+                net: `${net >= 0 ? "+" : "-"}${whole(Math.abs(net))}`,
+                netPositive: net >= 0,
+                slices: view.categories.slice(0, SLICES_SHOWN).map((slice) => ({
                     color: slice.color,
                     name: slice.name,
                     percent: `${Math.round(slice.fraction * 100)}%`,
                 })),
-                spent: view.spent,
+                spent: whole(view.spent),
             };
         };
 

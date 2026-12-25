@@ -1,6 +1,7 @@
+import { utcDayStart } from "@outlayr/money/ledger-zone";
 import { allocationsFor } from "@outlayr/money/split";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
-import { and, isNull, lte } from "drizzle-orm";
+import { and, gte, isNull, lte } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -23,12 +24,17 @@ export class InsightsError extends Schema.TaggedError<InsightsError>()("Insights
 
 export type LedgerContribution = InsightsContribution & { id: string };
 
+// FX rounding is shared by all entries in a UTC day, even those before a local window opens.
+const utcDayOf = (date: Date) => new Date(utcDayStart(date.getTime()));
+
 // The reactive hook builds this same query itself and this async form feeds the tests, so keep them in step.
 export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger")(function* loadContributionLedger(
     db: SpendDb,
     now: Date,
-    valuation: Valuation = NO_VALUATION
+    valuation: Valuation = NO_VALUATION,
+    since?: Date
 ) {
+    const from = since && utcDayOf(since);
     const [rows, categoryRows, partRows] = yield* Effect.all(
         [
             Effect.tryPromise({
@@ -47,7 +53,13 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
                             income: transactions.income,
                         })
                         .from(transactions)
-                        .where(and(isNull(transactions.deletedAt), lte(transactions.date, now))),
+                        .where(
+                            and(
+                                isNull(transactions.deletedAt),
+                                lte(transactions.date, now),
+                                from && gte(transactions.date, from)
+                            )
+                        ),
             }),
             Effect.tryPromise({
                 catch: (cause) => new InsightsError({ cause, currency: valuation.displayCurrency }),

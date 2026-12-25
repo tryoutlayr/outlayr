@@ -1,5 +1,6 @@
 import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budget-figures";
 import type { BudgetFigures } from "@outlayr/money/budget-figures";
+import { advanceBudgetWindow } from "@outlayr/money/budget-window";
 import { utcDateString } from "@outlayr/money/dates";
 import { isExact } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -24,7 +25,7 @@ import {
 import { budgetPeriodPhrase } from "@/domain/budget-math";
 import { compareBudgetSeverity } from "@/domain/budget-severity";
 import { dayOfMonth, formatDateHeader, formatDayHeader, formatUpcomingDate, weekdayInitial } from "@/domain/dates";
-import { aggregateInsightsWindows, windowLabel } from "@/domain/insights";
+import { aggregateInsightsWindows, windowLabel, windowStart } from "@/domain/insights";
 import type { InsightsCalendar, InsightsContribution, InsightsPeriod, WindowTotals } from "@/domain/insights";
 import { formatAmount } from "@/domain/money";
 import type { TranslationKey } from "@/i18n/catalog";
@@ -297,16 +298,9 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
     const whole = (value: number) => formatAmount(value, currency, false);
     const entryMoney = (value: number, code: string | null) => formatAmount(value, code ?? currency, showCents);
 
-    const valuation = yield* loadValuation(db);
-    const {
-        entries: wholeContributions,
-        rows: contributions,
-        wholeById,
-    } = yield* loadContributionLedger(db, now, valuation);
-    const categoryRows = yield* loadCategories(db);
-    const categoriesById = new Map(categoryRows.map((row) => [row.id, row]));
-    const budgets = yield* budgetFigures(db, now, contributions, wholeContributions, valuation, zone);
-    const watchEntries = yield* buildWatchEntries(db, now, categoriesById, entryMoney, wholeById, valuation, zone);
+    const { budgets, categoriesById, categoryRows, contributions, entries, wholeContributions } =
+        yield* loadWidgetLedger(db, now, calendar);
+    const watchEntries = yield* buildWatchEntries(db, now, entries, entryMoney, zone);
 
     return {
         Budget: buildBudget(budgets, now, categoriesById, money, whole, zone),
@@ -362,33 +356,64 @@ type Money = (value: number) => string;
 
 type EntryMoney = (value: number, code: string | null) => string;
 
-/** Read once for both budget builders. */
-const budgetFigures = Effect.fn("Widgets.budgetFigures")(function* budgetFigures(
+/** The oldest date the widgets, the watch or a budget shows. Undefined reads everything, which rollover needs. */
+function historyStart(
+    now: Date,
+    calendar: InsightsCalendar,
+    oldestEntry: Date,
+    budgets: readonly (Pick<typeof budgetsTable.$inferSelect, "rollover" | "startDate" | "type"> | undefined)[]
+) {
+    if (budgets.some((budget) => budget?.rollover)) {
+        return undefined;
+    }
+    const zone = calendar.zone ?? DEVICE_ZONE;
+    const { addDays, startOfDay } = zonedCalendar(zone);
+    const starts = ledgerStarts(now, calendar);
+    const watchStart = startOfDay(addDays(startOfDay(now), 1 - WEEK_DAYS));
+    const budgetStarts = budgets.flatMap((budget) =>
+        budget?.startDate ? [advanceBudgetWindow(budget.startDate, budget.type, now, zone).start.getTime()] : []
+    );
+    return new Date(
+        Math.min(starts.week, starts.month, starts.year, watchStart.getTime(), oldestEntry.getTime(), ...budgetStarts)
+    );
+}
+
+const loadWidgetLedger = Effect.fn("Widgets.loadLedger")(function* loadWidgetLedger(
     db: SpendDb,
     now: Date,
-    contributions: readonly Contribution[],
-    wholeContributions: readonly Contribution[],
-    valuation: Valuation,
-    zone: LedgerZone
+    calendar: InsightsCalendar
 ) {
-    const at = { displayCurrency: valuation.displayCurrency, now, rates: valuation.rates, zone };
-    const expenses = contributions.filter((row) => !row.income);
-    const wholeExpenses = wholeContributions.filter((row) => !row.income);
-
+    const zone = calendar.zone ?? DEVICE_ZONE;
+    const valuation = yield* loadValuation(db);
     const [main] = yield* attempt("budgets", () =>
         db.select().from(mainBudgetTable).where(isNull(mainBudgetTable.deletedAt)).limit(1)
     );
-    const categoryRows = yield* attempt("budgets", () =>
+    const categoryBudgets = yield* attempt("budgets", () =>
         db.select().from(budgetsTable).where(isNull(budgetsTable.deletedAt)).orderBy(asc(budgetsTable.dateCreated))
     );
+    const recent = yield* loadRecentRows(db, now);
 
-    return {
-        categories: categoryRows.map((row) => ({ row, ...categoryBudgetFigures(row, expenses, at) })),
+    const since = historyStart(now, calendar, recent.at(-1)?.date ?? now, [main, ...categoryBudgets]);
+    const {
+        entries: wholeContributions,
+        rows: contributions,
+        wholeById,
+    } = yield* loadContributionLedger(db, now, valuation, since);
+    const categoryRows = yield* loadCategories(db);
+    const categoriesById = new Map(categoryRows.map((row) => [row.id, row]));
+    const entries = ledgerEntries(recent, categoriesById, wholeById, valuation);
+    const at = { displayCurrency: valuation.displayCurrency, now, rates: valuation.rates, zone };
+    const expenses = categoryBudgets.length ? contributions.filter((row) => !row.income) : [];
+    const wholeExpenses = main ? wholeContributions.filter((row) => !row.income) : [];
+    const budgets = {
+        categories: categoryBudgets.map((row) => ({ row, ...categoryBudgetFigures(row, expenses, at) })),
         main: main ? { row: main, ...overallBudgetFigures(main, wholeExpenses, at) } : null,
     };
+    return { budgets, categoriesById, categoryRows, contributions, entries, valuation, wholeContributions };
 });
 
-type WidgetBudgets = Effect.Success<ReturnType<typeof budgetFigures>>;
+type WidgetLedger = Effect.Success<ReturnType<typeof loadWidgetLedger>>;
+type WidgetBudgets = WidgetLedger["budgets"];
 
 /** The Budgets screen's own comparator: over-budget first, and the zero limit guarded (`spent / 0` is `Infinity`). */
 function worstBudget(categories: WidgetBudgets["categories"]) {
@@ -403,17 +428,12 @@ export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* load
 ) {
     const settings = yield* loadSettings(db, zone);
     const today = zonedCalendar(zone).startOfDay(now);
-    const valuation = yield* loadValuation(db);
-    const {
-        entries: wholeContributions,
-        rows: contributions,
-        wholeById,
-    } = yield* loadContributionLedger(db, now, valuation);
-    const categoryRows = yield* loadCategories(db);
-    const categoriesById = new Map(categoryRows.map((row) => [row.id, row]));
-    const budgets = yield* budgetFigures(db, now, contributions, wholeContributions, valuation, zone);
+    const { budgets, categoriesById, contributions, entries, valuation, wholeContributions } = yield* loadWidgetLedger(
+        db,
+        now,
+        settings.calendar
+    );
     const budget = budgets.main ?? worstBudget(budgets.categories);
-    const entries = yield* loadLedgerRows(db, now, categoriesById, wholeById, valuation);
     return {
         ...settings,
         budget: budget
@@ -564,19 +584,6 @@ function buildIntentBudgets(
     return out;
 }
 
-function sumIncome(rows: readonly Contribution[], start: Date, now: Date): number {
-    const startMs = start.getTime();
-    const nowMs = now.getTime();
-    let total = 0;
-    for (const row of rows) {
-        const t = row.date.getTime();
-        if (row.income && t >= startMs && t <= nowMs) {
-            total += row.amount;
-        }
-    }
-    return total;
-}
-
 function sumExpenses(rows: readonly Contribution[], start: Date, now: Date): number {
     const startMs = start.getTime();
     const nowMs = now.getTime();
@@ -627,14 +634,8 @@ function buildWeek(contributions: readonly Contribution[], today: Date, whole: M
     };
 }
 
-const loadLedgerRows = Effect.fn("Widgets.loadLedgerRows")(function* loadLedgerRows(
-    db: SpendDb,
-    now: Date,
-    categoriesById: ReadonlyMap<string, CategoryRow>,
-    wholeById: ReadonlyMap<string, number>,
-    valuation: Valuation
-) {
-    const rows = yield* attempt("entries", () =>
+const loadRecentRows = (db: SpendDb, now: Date) =>
+    attempt("entries", () =>
         db
             .select({
                 amount: transactionsTable.amount,
@@ -654,6 +655,13 @@ const loadLedgerRows = Effect.fn("Widgets.loadLedgerRows")(function* loadLedgerR
             .orderBy(desc(transactionsTable.date))
             .limit(LEDGER_LIMIT)
     );
+
+function ledgerEntries(
+    rows: Effect.Success<ReturnType<typeof loadRecentRows>>,
+    categoriesById: ReadonlyMap<string, CategoryRow>,
+    wholeById: ReadonlyMap<string, number>,
+    valuation: Valuation
+) {
     const { displayCurrency, rates } = valuation;
 
     return rows.map((row) => {
@@ -679,18 +687,15 @@ const loadLedgerRows = Effect.fn("Widgets.loadLedgerRows")(function* loadLedgerR
             rootCategoryId: category?.parentId ?? row.categoryId,
         };
     });
-});
+}
 
 const buildWatchEntries = Effect.fn("Widgets.buildWatchEntries")(function* buildWatchEntries(
     db: SpendDb,
     now: Date,
-    categoriesById: ReadonlyMap<string, CategoryRow>,
+    rows: WidgetLedger["entries"],
     entryMoney: EntryMoney,
-    wholeById: ReadonlyMap<string, number>,
-    valuation: Valuation,
     zone: LedgerZone
 ) {
-    const rows = yield* loadLedgerRows(db, now, categoriesById, wholeById, valuation);
     const writeIds = yield* writeIdsByTransaction(db);
     return rows.map(({ amount, currency, date, ...row }): WatchEntryProps => ({
         ...row,
@@ -702,7 +707,44 @@ const buildWatchEntries = Effect.fn("Widgets.buildWatchEntries")(function* build
     }));
 });
 
-/** `today` from raw contributions: `aggregateInsightsWindows` has no day window. */
+function ledgerStarts(now: Date, calendar: InsightsCalendar) {
+    const start = (period: InsightsPeriod) => windowStart(period, now, 0, calendar).getTime();
+    return { month: start("month"), week: start("week"), year: start("year") };
+}
+
+export function ledgerTotals(contributions: readonly Contribution[], now: Date, calendar: InsightsCalendar) {
+    const starts = ledgerStarts(now, calendar);
+    const todayStart = zonedCalendar(calendar.zone ?? DEVICE_ZONE)
+        .startOfDay(now)
+        .getTime();
+    const totals = {
+        month: { income: 0, spent: 0 },
+        today: { income: 0, spent: 0 },
+        week: { income: 0, spent: 0 },
+        year: { income: 0, spent: 0 },
+    };
+    for (const row of contributions) {
+        const time = row.date.getTime();
+        if (time > now.getTime()) {
+            continue;
+        }
+        const measure = row.income ? "income" : "spent";
+        if (time >= starts.month) {
+            totals.month[measure] += row.amount;
+        }
+        if (time >= starts.week) {
+            totals.week[measure] += row.amount;
+        }
+        if (time >= starts.year) {
+            totals.year[measure] += row.amount;
+        }
+        if (time >= todayStart) {
+            totals.today[measure] += row.amount;
+        }
+    }
+    return totals;
+}
+
 export function buildLedgerHeaders(
     contributions: readonly Contribution[],
     now: Date,
@@ -718,17 +760,12 @@ export function buildLedgerHeaders(
         } satisfies Record<LedgerHeaderMeasure, LedgerHeaderProps>;
     };
 
-    const totalsOf = (period: InsightsPeriod) =>
-        aggregateInsightsWindows(contributions, new Map(), period, "spent", now, 0, calendar);
-    const startToday = zonedCalendar(calendar.zone ?? DEVICE_ZONE).startOfDay(now);
+    const totals = ledgerTotals(contributions, now, calendar);
     return {
-        month: measures(translateNow("insights.period.month").toUpperCase(), totalsOf("month")),
-        today: measures(translateNow("common.today").toUpperCase(), {
-            income: sumIncome(contributions, startToday, now),
-            spent: sumExpenses(contributions, startToday, now),
-        }),
-        week: measures(translateNow("insights.period.week").toUpperCase(), totalsOf("week")),
-        year: measures(translateNow("insights.period.year").toUpperCase(), totalsOf("year")),
+        month: measures(translateNow("insights.period.month").toUpperCase(), totals.month),
+        today: measures(translateNow("common.today").toUpperCase(), totals.today),
+        week: measures(translateNow("insights.period.week").toUpperCase(), totals.week),
+        year: measures(translateNow("insights.period.year").toUpperCase(), totals.year),
     } satisfies Record<LedgerHeaderPeriod, Record<LedgerHeaderMeasure, LedgerHeaderProps>>;
 }
 

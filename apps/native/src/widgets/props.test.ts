@@ -4,8 +4,8 @@ import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { SpendDb } from "@/data/budget-spent";
-import { budgets, categories, mainBudget, transactionSplits, transactions } from "@/db/schema";
-import { testSpendDb } from "@/db/test-database";
+import { appMeta, budgets, categories, exchangeRates, mainBudget, transactionSplits, transactions } from "@/db/schema";
+import { migratedDatabase, testSpendDb } from "@/db/test-database";
 
 import { PLACEHOLDERS } from "./placeholders";
 import { buildWidgetProps as buildProps } from "./props";
@@ -161,6 +161,37 @@ describe("the Ledger widget's entries", () => {
         expect(props.Ledger.headers.today.spent.amount).toBe("$5.00");
         expect(props.Insights.windows.month.spent).toBe("$5.00");
         expect(props.week.days.at(-2)?.value).toBe(30);
+    });
+
+    it("keeps the oldest visible entry's share of its UTC day's conversion on a dormant ledger", async () => {
+        const db = migratedDatabase();
+        await db.insert(appMeta).values({ key: "currency", value: "EUR" });
+        await db.insert(exchangeRates).values({
+            date: "2023-01-01",
+            fetchedAt: NOW.getTime(),
+            quote: "EUR",
+            rate: 0.6,
+            rateType: "official",
+            source: "frankfurter",
+        });
+        for (let hour = 0; hour < 9; hour += 1) {
+            const date = new Date(Date.UTC(2023, 0, 1, hour));
+            await db.insert(transactions).values({
+                amount: 1.01,
+                currency: "USD",
+                date,
+                day: date,
+                id: String(hour),
+                income: false,
+                month: date,
+                updatedAt: NOW,
+            });
+        }
+
+        const props = await buildWidgetProps(db, NOW);
+
+        // The hidden first entry takes €0.61 of the pair's €1.21.
+        expect(props.watchEntries.at(-1)).toMatchObject({ amount: "€0.60", id: "1" });
     });
 
     it("quotes an entry it cannot value in the currency it was kept in", async () => {
