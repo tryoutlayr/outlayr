@@ -12,3 +12,5 @@ Keep the same application ID and Play app signing key so the Data Layer can pair
 When the sync code changes, check it on a real paired phone and watch, since emulators can't pair without a Google account. Log an expense on the watch with the phone in airplane mode. Force-stop Outlayr on the phone, turn airplane mode off, and confirm the entry shows up on the phone and drops out of the watch's pending list.
 
 Play requires unique version codes across artifacts. Prebuild adds 100,000,000 to the phone version code for Wear. Use a new build number for each upload, including Wear-only releases.
+
+Every Play description must name the watch complication, in each language and in the custom listings, or Google rejects the Wear release. The custom listings are edited only in Play Console. After a rejection `play.ts` fails at the commit, since the API won't send changes for review by itself. Run a scratch copy whose commit URL ends in `?changesNotSentForReview=true`, then submit from Publishing overview.
