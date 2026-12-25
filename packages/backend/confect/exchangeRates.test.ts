@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { nextPruneStep, RATES_WINDOW_DAYS } from "./exchangeRates";
+import { nextPruneStep } from "./exchangeRates";
 import type { RateSource } from "./lib/currencies";
 
 const modules = import.meta.glob("../convex/**/*.ts");
@@ -120,14 +120,26 @@ function daysAgoDate(days: number): string {
     return new Date(Date.now() - days * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
-function seedOfficialRate(t: TestClient, quote: string, date: string): Promise<unknown> {
-    return seed(t, {
+function officialRate(quote: string, date: string): SeedRate {
+    return {
         date,
         fetchedAt: 1000,
         quote,
         rate: 40,
         rateType: "official",
         source: "frankfurter",
+    };
+}
+
+function seedOfficialRate(t: TestClient, quote: string, date: string): Promise<unknown> {
+    return seed(t, officialRate(quote, date));
+}
+
+async function seedRates(t: TestClient, rows: SeedRate[]): Promise<void> {
+    await t.run(async (ctx) => {
+        for (const row of rows) {
+            await ctx.db.insert("exchangeRates", row);
+        }
     });
 }
 
@@ -249,15 +261,62 @@ describe("pruneStale", () => {
         expect(pending).toHaveLength(1);
         expect(pending[0]?.scheduledTime).toBeGreaterThan(Date.now());
     });
+});
 
-    it("pullRates floors a caller's instant so the window read stays bounded", async () => {
+describe("pullRates", () => {
+    const now = Date.parse("2026-07-03T12:00:00Z");
+
+    it("returns each pair's inclusive window ascending, then its newest 240 older rows descending", async () => {
         vi.useFakeTimers();
-        vi.setSystemTime(new Date("2026-07-03T12:00:00Z"));
+        vi.setSystemTime(now);
         const t = convexTest(schema, modules);
+        const daily = ["2026-04-04", "2026-06-23", "2026-07-03"].map((date) => officialRate("VES", date));
+        const monthly = Array.from({ length: 241 }, (_, i) =>
+            officialRate("VES", new Date(Date.UTC(2026, 3 - i, 0)).toISOString().slice(0, 10))
+        );
+        const older = [officialRate("VES", "2026-04-03"), officialRate("VES", "2026-04-02"), ...monthly];
+        const otherPair = officialRate("AED", "2026-03-31");
+        await seedRates(t, [otherPair, ...older, ...daily]);
 
-        const epoch = await t.query(api.exchangeRates.pullRates, { at: 0 });
+        const page = await t.query(api.exchangeRates.pullRates, { at: now });
 
-        expect(epoch.windowStart).toBe(daysAgoDate(3 * RATES_WINDOW_DAYS));
+        expect(page).toStrictEqual({
+            nextCursor: 12,
+            rows: [...daily, ...older.slice(0, 240), otherPair],
+            windowStart: "2026-04-04",
+        });
+    });
+
+    it.each([
+        { label: "200 days ago", at: now - 200 * MS_PER_DAY },
+        { label: "the epoch", at: 0 },
+        { label: "an out-of-range negative instant", at: -Number.MAX_VALUE },
+    ])("keeps the newest 511 rows for a dense pair when at is $label", async ({ at }) => {
+        vi.useFakeTimers();
+        vi.setSystemTime(now);
+        const t = convexTest(schema, modules);
+        const dates = Array.from({ length: 520 }, (_, i) => daysAgoDate(i));
+        await seedRates(
+            t,
+            dates.map((date) => officialRate("VES", date))
+        );
+
+        const page = await t.query(api.exchangeRates.pullRates, { at });
+
+        expect(page.rows.map((row) => row.date).sort()).toStrictEqual(dates.slice(0, 511).reverse());
+    });
+
+    it("returns the same page when only the server clock advances past the skew allowance", async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(now);
+        const t = convexTest(schema, modules);
+        await seedOfficialRate(t, "VES", daysAgoDate(90));
+        await seedOfficialRate(t, "VES", daysAgoDate(30));
+        const page = await t.query(api.exchangeRates.pullRates, { at: now });
+
+        vi.setSystemTime(now + 200 * MS_PER_DAY);
+
+        await expect(t.query(api.exchangeRates.pullRates, { at: now })).resolves.toStrictEqual(page);
     });
 
     it("pullRates slices on the caller's instant, not the server's clock", async () => {

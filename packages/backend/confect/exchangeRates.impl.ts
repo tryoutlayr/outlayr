@@ -17,10 +17,10 @@ import {
     MONTHLY_ANCHOR_LIMIT,
     MS_PER_DAY,
     nextPruneStep,
-    OLDEST_CALLER_INSTANT_MS,
     PAIRS_PER_PAGE,
     PRUNE_BATCH_SIZE,
     PRUNE_MAX_RETRIES,
+    RATE_ROWS_PER_PAIR,
     ratesWindowStart,
     RECENT_ROWS_LIMIT,
 } from "./exchangeRates";
@@ -163,34 +163,35 @@ const pullRates = FunctionImpl.make(
     "pullRates",
     Effect.fn("ExchangeRates.pullRates")(function* pullRates(args) {
         const reader = yield* DatabaseReader;
-        const now = yield* Clock.currentTimeMillis;
-        // An argument, not the wall clock: a query is not rerun as time passes, so it would serve yesterday's window.
-        const windowStart = ratesWindowStart(Math.max(args.at ?? now, now - OLDEST_CALLER_INSTANT_MS));
+        // Reading the clock evicts the query from Convex's cache even when the caller supplies the UTC day.
+        const at = args.at ?? (yield* Clock.currentTimeMillis);
+        const windowStart = ratesWindowStart(Math.max(0, at));
         const start = args.cursor ?? 0;
         const pagePairs = ANCHOR_PAIR_CATALOG.slice(start, start + PAIRS_PER_PAGE);
 
         const pairPages = yield* Effect.all(
-            pagePairs.flatMap(({ quote, rateType }) => [
-                reader
-                    .table(exchangeRatesTable)
-                    .index("by_quote_and_rateType_and_date", (q) =>
-                        q.eq("quote", quote).eq("rateType", rateType).gte("date", windowStart)
-                    )
-                    .collect(),
-                // Pruning leaves one row per month, so an entry older than the window values at a rate from its time.
+            pagePairs.map(({ quote, rateType }) =>
                 reader
                     .table(exchangeRatesTable)
                     .index(
                         "by_quote_and_rateType_and_date",
-                        (q) => q.eq("quote", quote).eq("rateType", rateType).lt("date", windowStart),
+                        (q) => q.eq("quote", quote).eq("rateType", rateType),
                         "desc"
                     )
-                    .take(MONTHLY_ANCHOR_LIMIT),
-            ]),
+                    .take(RATE_ROWS_PER_PAIR)
+            ),
             { concurrency: "unbounded" }
         );
 
-        const rows = pairPages.flat().map(toRateWire);
+        const rows = pairPages
+            .flatMap((pair) => {
+                const firstAnchor = pair.findIndex((row) => row.date < windowStart);
+                const windowSize = firstAnchor === -1 ? pair.length : firstAnchor;
+                const daily = pair.slice(0, windowSize).reverse();
+                const anchors = pair.slice(windowSize, windowSize + MONTHLY_ANCHOR_LIMIT);
+                return [...daily, ...anchors];
+            })
+            .map(toRateWire);
         const nextIndex = start + PAIRS_PER_PAGE;
         const nextCursor = nextIndex < ANCHOR_PAIR_CATALOG.length ? nextIndex : null;
         return { nextCursor, rows, windowStart };

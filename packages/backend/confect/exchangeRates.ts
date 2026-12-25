@@ -42,7 +42,7 @@ export function nextPruneStep(
 
 export const RATES_WINDOW_DAYS = 90;
 export const MS_PER_DAY = 86_400_000;
-export const OLDEST_CALLER_INSTANT_MS = 2 * RATES_WINDOW_DAYS * MS_PER_DAY;
+const CALLER_SKEW_DAYS = 2 * RATES_WINDOW_DAYS;
 
 // `pullRates` serves and `pruneStale` keeps the same set only while both derive the boundary here. Never inline it.
 export function ratesWindowStart(at: number): string {
@@ -71,8 +71,9 @@ export const ANCHOR_PAIR_CATALOG: readonly RatePair[] = [
 ];
 
 export const MONTHLY_ANCHOR_LIMIT = 240;
+export const RATE_ROWS_PER_PAIR = RATES_WINDOW_DAYS + 1 + CALLER_SKEW_DAYS + MONTHLY_ANCHOR_LIMIT;
 
-// 12 x (90 window days + same-day row + 240 monthly anchors) = 3,972 docs per page, under Convex's 16,384 ceiling.
+// 12 pairs x 511 rows = at most 6,132 docs per page, under Convex's 16,384 ceiling.
 export const PAIRS_PER_PAGE = 12;
 
 export const RECENT_ROWS_LIMIT = 1000;
