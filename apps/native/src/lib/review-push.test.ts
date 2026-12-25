@@ -27,7 +27,7 @@ vi.mock("./shared-store", () => ({
     },
 }));
 
-vi.mock("./capture-lookup", () => ({ apnsDeviceId: () => "install-1" }));
+vi.mock("./capture-lookup", () => ({ captureDeviceLabel: () => "install-1" }));
 
 vi.mock("./convex", () => ({
     cloudMutation: (ref: FunctionReference<"mutation">, args: Record<string, unknown>) => {

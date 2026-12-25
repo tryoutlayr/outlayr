@@ -1,15 +1,19 @@
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
+import { Platform } from "react-native";
 
 import { apnsTarget } from "./apns-target";
 import type { ApnsEnvironment } from "./apns-target";
-import { apnsDeviceId } from "./capture-lookup";
+import { captureDeviceLabel } from "./capture-lookup";
 import type { CloudError } from "./cloud-error";
 import { isCloudAccount } from "./convex";
 import { pushRegistrationHeld } from "./push-gate";
 import { sharedStore } from "./shared-store";
 
 type Store = NonNullable<typeof sharedStore>;
+
+/** Per install, not the ledger's sync id: a profile switch must not leave a second target behind. */
+const apnsDeviceId = (): string | undefined => (Platform.OS === "ios" ? captureDeviceLabel() : undefined);
 
 export interface PushTarget {
     deviceId: string;

@@ -36,9 +36,6 @@ const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16)
 /** Also scopes the results watch, so only this phone collects the answers its captures asked for. */
 export const captureDeviceLabel = () => (sharedStore ? labelIn(sharedStore) : undefined);
 
-/** Per install, not the ledger's sync id: a profile switch must not leave a second target behind. */
-export const apnsDeviceId = (): string | undefined => (Platform.OS === "ios" ? captureDeviceLabel() : undefined);
-
 type Store = NonNullable<typeof sharedStore>;
 
 function labelIn(store: Store): string {
