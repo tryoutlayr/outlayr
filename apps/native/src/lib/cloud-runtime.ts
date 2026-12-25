@@ -88,6 +88,8 @@ function createCloudRuntime() {
         // The launch gate decides during render, before the async getCookie() could resolve.
         storedCookie: () => getCookie(storageAdapter(keychainStorage).getItem(`${scheme}_cookie`)),
         convex: new ConvexReactClient(convexUrl, {
+            // Native starts with a freshly issued JWT. Without server clock skew, Convex assumes its full lifetime.
+            initialAuthTokenReuse: true,
             unsavedChangesWarning: false,
         }),
     };
