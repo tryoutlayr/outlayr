@@ -319,7 +319,12 @@ export function Title({ className, leading, title }: { className: string; leadin
     );
 }
 
-const headerArcFor = (value: number) => SmileProgress.bind(null, { value });
+// React Navigation calls `headerTitle` as a plain function, so the arc's hooks need this component around them.
+function HeaderArc({ value }: { value: number }) {
+    return <SmileProgress value={value} />;
+}
+
+const headerArcFor = (value: number) => HeaderArc.bind(null, { value });
 
 /** The arc replaces the header's title, so the step's own progress sits beside the OS back button. */
 export function ProgressHeader({ value }: { value: number }) {
