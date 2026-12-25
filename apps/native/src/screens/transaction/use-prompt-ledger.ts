@@ -1,8 +1,9 @@
+import { boundedPromptNames } from "@outlayr/money/prompt-budget";
+
 import { useBankAccounts } from "@/data/accounts";
 import { useCategoriesByNamespace } from "@/data/categories";
 import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
-import { boundedPromptNames } from "@/domain/prompt-budget";
 import type { CategoryCandidate } from "@/domain/voice-entry";
 
 export function usePromptLedger(db: Database, currency: string) {

@@ -4,6 +4,8 @@ import PlusIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MAX_ENDPOINTS, MAX_FAILURES, TEST_COOLDOWN_MS } from "@outlayr/backend/confect/webhooks.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { endpointState } from "@outlayr/shared/webhooks";
+import type { EndpointState } from "@outlayr/shared/webhooks";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
@@ -30,8 +32,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { limitsQuery, webhooksQuery } from "@/lib/account-state";
 import { convexClient, convexUrls } from "@/lib/convex";
 import { settleJob } from "@/lib/settle";
-import { endpointAddress, endpointState, inboundEndpoint, newInboundToken, newSigningSecret } from "@/lib/webhooks";
-import type { EndpointState, WebhookEndpoint, WebhookStatusView } from "@/lib/webhooks";
+import { endpointAddress, inboundEndpoint, newInboundToken, newSigningSecret } from "@/lib/webhooks";
+import type { WebhookEndpoint, WebhookStatusView } from "@/lib/webhooks";
 
 import { SettingsConfirmDialog, SettingsDialogFrame } from "./dialog-footer";
 import { useDirtyGuard } from "./draft-guard";

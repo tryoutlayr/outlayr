@@ -1,6 +1,6 @@
 import { typicalOf } from "./budget-typical";
 import type { BudgetWindow } from "./budget-window";
-import { budgetWindow } from "./budget-window";
+import { BUDGET_TYPE, budgetWindow } from "./budget-window";
 import { median } from "./stats";
 import { DEVICE_ZONE, zonedCalendar } from "./zoned-calendar";
 import type { LedgerZone } from "./zoned-calendar";
@@ -15,7 +15,29 @@ export type PlanSource = "plan" | "budget" | "scheduled" | "typical";
 
 export type MonthStatus = "closed" | "current" | "ahead";
 
-const TYPICAL_LOOKBACK = 6;
+const MONTHS_PER_YEAR = 12;
+export const LOOKBACK_MONTHS = 6;
+
+/** Entries with no category still count toward the month; they get a row but no plan of their own. */
+export const UNCATEGORIZED_IN = "uncategorized:in";
+export const UNCATEGORIZED_OUT = "uncategorized:out";
+
+export function monthlyLimit(amount: number, type: number): number {
+    switch (type) {
+        case BUDGET_TYPE.day: {
+            return (amount * 365) / MONTHS_PER_YEAR;
+        }
+        case BUDGET_TYPE.week: {
+            return (amount * 52) / MONTHS_PER_YEAR;
+        }
+        case BUDGET_TYPE.year: {
+            return amount / MONTHS_PER_YEAR;
+        }
+        default: {
+            return amount;
+        }
+    }
+}
 
 export function monthKey(year: number, monthIndex: number): MonthKey {
     const normalized = new Date(year, monthIndex, 1);
@@ -32,7 +54,7 @@ export function shiftMonthKey(key: MonthKey, count: number): MonthKey {
 }
 
 export function yearMonthKeys(year: number): MonthKey[] {
-    return Array.from({ length: 12 }, (_, index) => monthKey(year, index));
+    return Array.from({ length: MONTHS_PER_YEAR }, (_, index) => monthKey(year, index));
 }
 
 // Mirrors `monthPeriodStart`: an anchor past the 28th would skip February.
@@ -142,7 +164,7 @@ function totalsByCategory(flows: readonly PlanFlow[], window: BudgetWindow): Map
 function typicalByCategory(input: YearPlanInput, currentKey: MonthKey): Map<string, number> {
     const earliest = input.flows.reduce((min, flow) => Math.min(min, flow.date.getTime()), Number.POSITIVE_INFINITY);
     const windows: BudgetWindow[] = [];
-    for (let back = 1; back <= TYPICAL_LOOKBACK; back += 1) {
+    for (let back = 1; back <= LOOKBACK_MONTHS; back += 1) {
         const window = monthKeyWindow(shiftMonthKey(currentKey, -back), input.firstDayOfMonth, input.zone);
         if (window.end.getTime() <= earliest) {
             break;

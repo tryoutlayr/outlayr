@@ -2,6 +2,8 @@ import { BottomSheetModal, BottomSheetTextInput, BottomSheetView } from "@expo/u
 import Copy01Icon from "@hugeicons-pro/core-stroke-rounded/Copy01Icon";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
+import { endpointState } from "@outlayr/shared/webhooks";
+import type { EndpointState } from "@outlayr/shared/webhooks";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
@@ -33,13 +35,12 @@ import { useOnChange, useOnMount, useTimers } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import {
     endpointAddress,
-    endpointState,
     inboundEndpoint,
     newInboundToken,
     newSigningSecret,
     webhookAgo,
 } from "@/lib/webhook-settings";
-import type { EndpointState, WebhookAgo, WebhookEndpoint, WebhookStatusView } from "@/lib/webhook-settings";
+import type { WebhookAgo, WebhookEndpoint, WebhookStatusView } from "@/lib/webhook-settings";
 import { useAtomAction } from "@/state/use-atom-action";
 import {
     addEndpointCommand,

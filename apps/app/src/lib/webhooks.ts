@@ -1,14 +1,11 @@
 import type { WebhookStatus } from "@outlayr/backend/confect/webhooks.spec";
+import { INBOUND_PATH, INBOUND_TOKEN_PREFIX, SIGNING_SECRET_PREFIX } from "@outlayr/shared/webhooks";
 
 export type WebhookStatusView = typeof WebhookStatus.Type;
 export type WebhookEndpoint = WebhookStatusView["endpoints"][number];
 
-export const INBOUND_TOKEN_PREFIX = "olh_";
-export const SIGNING_SECRET_PREFIX = "whsec_";
-
 const BASE64_PADDING = /[=]+$/;
 const SECRET_BYTES = 32;
-const INBOUND_PATH = "/hooks/in";
 
 function encodeBase64Url(bytes: Uint8Array): string {
     return btoa(String.fromCodePoint(...bytes))
@@ -48,16 +45,4 @@ export function endpointAddress(url: string): string {
     } catch {
         return url;
     }
-}
-
-export type EndpointState = "active" | "failing" | "off";
-
-const isOkStatus = (status: number) => status >= 200 && status < 300;
-
-export function endpointState(endpoint: WebhookEndpoint): EndpointState {
-    if (endpoint.disabledAt !== undefined) {
-        return "off";
-    }
-    const failed = endpoint.lastDelivery !== undefined && !isOkStatus(endpoint.lastDelivery.status);
-    return failed || endpoint.failures > 0 ? "failing" : "active";
 }

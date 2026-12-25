@@ -1,6 +1,7 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import ChevronDownIcon from "@hugeicons/core-free-icons/ChevronDownIcon";
+import { UNCATEGORIZED_IN, UNCATEGORIZED_OUT } from "@outlayr/money/year-plan";
 import type { MonthKey } from "@outlayr/money/year-plan";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -14,7 +15,7 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { cn } from "@/lib/utils";
 
 import { useMonthNames } from "./bud";
-import { periodKeyOfMonth, UNCATEGORIZED_IN, UNCATEGORIZED_OUT } from "./plan-model";
+import { periodKeyOfMonth } from "./plan-model";
 import type { PlanCategoryMeta } from "./plan-model";
 
 export const INCOME_COLOR = "var(--color-app-income)";

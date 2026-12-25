@@ -1,9 +1,10 @@
+import { resample, toPcm16 } from "@outlayr/shared/pcm";
+import { chunkMessage, decodeServerMessage, SCRIBE_SAMPLE_RATE, ServerErrorType } from "@outlayr/shared/scribe";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { meterToLevel } from "./voice-entry";
 
-export const SCRIBE_SAMPLE_RATE = 16_000;
 // apps/voice-relay forwards the socket so ElevenLabs never sees the browser, as the privacy policy says of the phone.
 const SCRIBE_RELAY = "wss://voice.tryoutlayr.com";
 const SCRIBE_LANGUAGES = ["en", "de", "es", "fr", "it", "ja", "ko", "nl", "pt"];
@@ -25,7 +26,6 @@ const CURRENCY_KEYTERMS = [
     "원",
 ];
 const CHUNKS_PER_SECOND = 10;
-const PCM16_MAX = 32_767;
 const COMMIT_TIMEOUT_MS = 3000;
 const OPEN_TIMEOUT_MS = 5000;
 const MAX_CLIP_BYTES = 900_000;
@@ -41,36 +41,6 @@ export class ScribeError extends Schema.TaggedError<ScribeError>()("ScribeError"
     reason: ScribeFailure,
 }) {}
 
-const ServerErrorType = Schema.Literals([
-    "error",
-    "auth_error",
-    "quota_exceeded",
-    "commit_throttled",
-    "unaccepted_terms",
-    "rate_limited",
-    "queue_overflow",
-    "resource_exhausted",
-    "session_time_limit_exceeded",
-    "input_error",
-    "invalid_request",
-    "chunk_size_exceeded",
-    "insufficient_audio_activity",
-    "transcriber_error",
-]);
-
-const ServerMessage = Schema.Union([
-    Schema.Struct({ message_type: Schema.Literal("session_started") }),
-    Schema.Struct({
-        message_type: Schema.Literal("partial_transcript"),
-        text: Schema.String,
-        turn_probability: Schema.optional(Schema.Number),
-    }),
-    Schema.Struct({ message_type: Schema.Literal("committed_transcript"), text: Schema.String }),
-    Schema.Struct({ message_type: Schema.Literal("committed_transcript_with_timestamps"), text: Schema.String }),
-    Schema.Struct({ error: Schema.optional(Schema.String), message_type: ServerErrorType }),
-]);
-
-const decodeServerMessage = Schema.decodeUnknownOption(Schema.fromJsonString(ServerMessage));
 const isErrorType = Schema.is(ServerErrorType);
 
 // Scribe's quota and rate limits are the provider's account, not the user's captures, so they read as a provider fault.
@@ -110,23 +80,6 @@ export function scribeUrl(token: string, language: string): string {
     }
     return `${SCRIBE_RELAY}/v1/speech-to-text/realtime?${query.toString()}`;
 }
-
-function pcmToBase64(pcm: Uint8Array): string {
-    let binary = "";
-    const STEP = 32_768;
-    for (let at = 0; at < pcm.length; at += STEP) {
-        binary += String.fromCodePoint(...pcm.subarray(at, at + STEP));
-    }
-    return btoa(binary);
-}
-
-const chunkMessage = (pcm: Uint8Array, commit: boolean) =>
-    JSON.stringify({
-        audio_base_64: pcmToBase64(pcm),
-        commit,
-        message_type: "input_audio_chunk",
-        sample_rate: SCRIBE_SAMPLE_RATE,
-    });
 
 export interface ScribeStream {
     /** Little-endian PCM16 mono at 16 kHz. Chunks sent before the socket opens are held, then flushed in order. */
@@ -334,32 +287,6 @@ const TAP_WORKLET = `registerProcessor("outlayr-tap", class extends AudioWorklet
   process(inputs) { const channel = inputs[0] && inputs[0][0]; if (channel) this.port.postMessage(channel.slice(0)); return true; }
 });`;
 
-function resample(samples: Float32Array, from: number): Float32Array {
-    if (from === SCRIBE_SAMPLE_RATE) {
-        return samples;
-    }
-    const ratio = from / SCRIBE_SAMPLE_RATE;
-    const out = new Float32Array(Math.floor(samples.length / ratio));
-    for (let at = 0; at < out.length; at += 1) {
-        const position = at * ratio;
-        const low = Math.floor(position);
-        const high = Math.min(low + 1, samples.length - 1);
-        out[at] = (samples[low] ?? 0) + ((samples[high] ?? 0) - (samples[low] ?? 0)) * (position - low);
-    }
-    return out;
-}
-
-function toPcm16(samples: Float32Array) {
-    const pcm = new Int16Array(samples.length);
-    let energy = 0;
-    for (const [at, sample] of samples.entries()) {
-        const clamped = Math.max(-1, Math.min(1, sample));
-        energy += clamped * clamped;
-        pcm[at] = Math.round(clamped * PCM16_MAX);
-    }
-    return { pcm: new Uint8Array(pcm.buffer), rms: Math.sqrt(energy / Math.max(1, samples.length)) };
-}
-
 export interface Microphone {
     /** Starts handing out 100 ms PCM16 chunks at 16 kHz with their 0..1 level. */
     listen: (onChunk: (pcm: Uint8Array, level: number) => void) => void;
@@ -446,7 +373,7 @@ export async function openMicrophone(): Promise<{ mic: Microphone; ok: true } | 
                     }
                     pending = [];
                     pendingLength = 0;
-                    const { pcm, rms } = toPcm16(resample(joined, context.sampleRate));
+                    const { pcm, rms } = toPcm16(resample(joined, context.sampleRate, SCRIBE_SAMPLE_RATE));
                     onChunk(pcm, meterToLevel(rms));
                 });
                 tap.port.start();

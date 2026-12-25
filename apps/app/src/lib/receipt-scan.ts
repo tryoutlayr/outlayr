@@ -1,8 +1,8 @@
-import { namesWithinBudget } from "@outlayr/backend/confect/lib/ledgerPrompt";
 import type { ReceiptDraft, ScanStatus } from "@outlayr/backend/confect/receiptScan.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import { decimalsFor } from "@outlayr/money/currency";
+import { namesWithinBudget, uniqueMatch } from "@outlayr/money/prompt-budget";
 import type { StoredReceipt } from "@outlayr/money/receipt";
 import { roundMoney } from "@outlayr/money/round";
 
@@ -55,16 +55,6 @@ export async function receiptImage(
     return image ? { image, ok: true } : { ok: false, reason: "unreadable" };
 }
 
-const fold = (name: string) => name.trim().toLowerCase();
-
-function uniqueByName<Row extends { name: string | null }>(rows: readonly Row[], name: string | null) {
-    if (name === null) {
-        return null;
-    }
-    const found = rows.filter((row) => row.name !== null && fold(row.name) === fold(name));
-    return found.length === 1 ? (found[0] ?? null) : null;
-}
-
 /** Only the names the backend's budget lets through, or none: an oversized ledger would fail every scan as invalid. */
 export function promptNames(books: Ledger["books"]) {
     const accounts = openAccounts(books).map((row) => row.name);
@@ -115,7 +105,7 @@ export function scannedEntry(
     start: { accountId: string | null; at: number; fileName: string }
 ): ScannedEntry {
     const blank = blankValues(ledger, start.accountId, start.at);
-    const account = uniqueByName(openAccounts(ledger.books), draft.accountName);
+    const account = uniqueMatch(openAccounts(ledger.books), draft.accountName);
     const accountId = account?.localId ?? blank.accountId;
     const accountCurrency = account?.currency ?? blank.currency;
     const currency = (draft.currencyUnresolved ? null : draft.currency) ?? accountCurrency;
@@ -142,7 +132,7 @@ export function scannedEntry(
             ...blank,
             accountId,
             amountText: money(roundMoney(draft.total, decimals), currency),
-            categoryId: uniqueByName(sameKind, draft.categoryName)?.localId ?? null,
+            categoryId: uniqueMatch(sameKind, draft.categoryName)?.localId ?? null,
             currency,
             currencyByHand: currency !== accountCurrency,
             dateText: draft.date === ledger.today ? wallText(start.at, ledger) : `${draft.date}T12:00`,

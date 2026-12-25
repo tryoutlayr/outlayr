@@ -1,7 +1,7 @@
-import type { CategoryBranch } from "@outlayr/backend/confect/lib/ledgerPrompt";
 import type { ProposedDraft, VoiceDraft } from "@outlayr/backend/confect/lib/voiceDraft";
 import type { VoiceTurn } from "@outlayr/backend/confect/voiceEntry.spec";
 import { decimalsFor } from "@outlayr/money/currency";
+import { boundedPromptNames, foldName, uniqueMatch } from "@outlayr/money/prompt-budget";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 
@@ -14,23 +14,7 @@ import { money } from "./ledger";
 import { transferAccounts } from "./transfer-create";
 import type { NewTransferValues } from "./transfer-create";
 
-// Mirrors `namesWithinBudget` in packages/backend/confect/lib/ledgerPrompt.ts, or an oversized ledger fails every take.
-const MAX_CATEGORY_NAMES = 200;
-const MAX_ACCOUNT_NAMES = 50;
-const MAX_CHILDREN_PER_BRANCH = 50;
-const MAX_NAME_LENGTH = 80;
-const MAX_TOTAL_NAMES = 400;
-
-export interface PromptLedger {
-    accounts: string[];
-    accountsOmitted: boolean;
-    categoriesOmitted: boolean;
-    categoryTree: CategoryBranch[];
-}
-
-const fits = (name: string) => name.length <= MAX_NAME_LENGTH;
-const count = (branches: readonly CategoryBranch[]) =>
-    branches.reduce((sum, branch) => sum + 1 + branch.children.length, 0);
+export type PromptLedger = ReturnType<typeof boundedPromptNames>;
 
 /** The names the model may answer with: the accounts the entry form offers and every live category. */
 export function promptLedger(books: Ledger["books"]): PromptLedger {
@@ -48,38 +32,7 @@ export function promptLedger(books: Ledger["books"]): PromptLedger {
               ]
             : []
     );
-    const keptAccounts = accounts.filter(fits).slice(0, MAX_ACCOUNT_NAMES);
-    let total = keptAccounts.length;
-    const categoryTree: CategoryBranch[] = [];
-    for (const branch of tree.slice(0, MAX_CATEGORY_NAMES)) {
-        const room = MAX_TOTAL_NAMES - total - 1;
-        if (room < 0) {
-            break;
-        }
-        if (fits(branch.name)) {
-            const children = branch.children.filter(fits).slice(0, Math.min(MAX_CHILDREN_PER_BRANCH, room));
-            categoryTree.push({ children, name: branch.name });
-            total += 1 + children.length;
-        }
-    }
-    return {
-        accounts: keptAccounts,
-        accountsOmitted: keptAccounts.length < accounts.length,
-        categoriesOmitted: count(categoryTree) < count(tree),
-        categoryTree,
-    };
-}
-
-const foldName = (value: string) => value.trim().toLowerCase();
-
-// Duplicate names are no match: the ledger allows them, and a draft that could land on either is not saved unasked.
-function uniqueMatch<T extends { name: string | null }>(candidates: readonly T[], name: string | null): T | null {
-    if (name === null) {
-        return null;
-    }
-    const wanted = foldName(name);
-    const matches = candidates.filter((candidate) => candidate.name !== null && foldName(candidate.name) === wanted);
-    return matches.length === 1 ? (matches[0] ?? null) : null;
+    return boundedPromptNames({ accounts, categoryTree: tree });
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/u;

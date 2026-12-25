@@ -1,7 +1,8 @@
+import { pcmToBase64 } from "@outlayr/shared/pcm";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { pcmToBase64, TranscriptStreamError } from "./transcript-stream";
+import { TranscriptStreamError } from "./transcript-stream";
 import type { TranscriptEvent, TranscriptFailureReason, TranscriptProtocol } from "./transcript-stream";
 
 const OPENAI_SAMPLE_RATE = 24_000;
