@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
-import { authLimiter } from "./lib/authLimits";
 import { runEdge } from "./lib/runEdge";
 import { isPro } from "./revenuecat";
 import { grantPro, modules, seedAuthUser } from "./test.helpers";
@@ -26,51 +25,6 @@ async function guestWithPro() {
     await grantPro(t, guest);
     return { guest, t };
 }
-
-describe("forgetting unkeyed address buckets", () => {
-    it("resets only existing hex keys for the requested address limit, once", async () => {
-        const t = convexTest(schema, modules);
-        rateLimiterTest.register(t);
-        const names = ["passwordPerAddress", "emailAuth"] as const;
-        const hex = ["a".repeat(64), "09".repeat(32)];
-        const signatures = [btoa("x".repeat(32)), btoa("y".repeat(32))];
-        const keys = [...hex, ...signatures];
-        await t.run(async (ctx) => {
-            for (const name of names) {
-                for (const key of keys) {
-                    await authLimiter.limit(ctx, name, { key });
-                }
-            }
-            await authLimiter.limit(ctx, "passwordPerCaller", { key: hex[0] });
-        });
-
-        for (const name of names) {
-            const reset = () => t.mutation(internal.guests.forgetUnkeyedAddressBuckets, { keys, name });
-            await expect(reset()).resolves.toBe(hex.length);
-            await expect(reset()).resolves.toBe(0);
-            await t.run(async (ctx) => {
-                for (const key of hex) {
-                    expect((await authLimiter.getValue(ctx, name, { key })).ts).toBe(0);
-                }
-                for (const key of signatures) {
-                    expect((await authLimiter.getValue(ctx, name, { key })).ts).not.toBe(0);
-                }
-                expect((await authLimiter.getValue(ctx, "passwordPerCaller", { key: hex[0] })).ts).not.toBe(0);
-            });
-        }
-    });
-
-    it("rejects more than 100 keys in a batch", async () => {
-        const t = convexTest(schema, modules);
-        rateLimiterTest.register(t);
-        await expect(
-            t.mutation(internal.guests.forgetUnkeyedAddressBuckets, {
-                keys: Array.from({ length: 101 }, (_, index) => index.toString(16).padStart(64, "0")),
-                name: "emailAuth",
-            })
-        ).rejects.toThrow(/100/);
-    });
-});
 
 describe("retiring a guest", () => {
     it("erases the guest's RevenueCat customer so the receipt can follow the account", async () => {

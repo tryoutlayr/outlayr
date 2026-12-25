@@ -12,7 +12,7 @@ import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import schema from "../../convex/schema";
-import { AddressLimit, authLimiter, EmailLimit } from "./authLimits";
+import { authLimiter, EmailLimit } from "./authLimits";
 import { createAuth } from "./betterAuth";
 import { EMAIL_CODE_TTL_SECONDS } from "./email";
 import { guestLimiter } from "./guestLimits";
@@ -21,7 +21,7 @@ import { sha256Hex } from "./sha256Hex";
 
 const modules = import.meta.glob("../../convex/**/*.ts");
 
-const isAddressLimit = Schema.is(AddressLimit);
+const isAddressLimit = Schema.is(Schema.Literals(["emailAuth", "passwordPerAddress"]));
 const isEmailBucket = Schema.is(Schema.Struct({ key: Schema.String, name: EmailLimit }));
 
 /** A throwaway P-256 key, only so `generateAppleClientSecret` has something to sign with. */
