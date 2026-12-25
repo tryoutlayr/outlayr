@@ -14,7 +14,7 @@ const mockDatabase = mockUnusedDatabase();
 let mockMeta: Record<string, unknown> = {};
 let mockPro = { locked: false, pending: false };
 let mockRegion: string | undefined = "US";
-const META_DEFAULTS: Record<string, unknown> = { freeSyncOptIn: false, freeSyncSheetSeen: false, ledgerAdoption: null };
+const META_DEFAULTS: Record<string, unknown> = { freeSyncOptIn: null, freeSyncSheetSeen: false, ledgerAdoption: null };
 
 vi.mock("@/contexts/local-data-context", () => ({ useDatabase: () => mockDatabase }));
 vi.mock("@/lib/auth-session", () => ({ useAuthSession: () => ({ accountId: "acct-1" }) }));
@@ -88,7 +88,7 @@ describe("ledgerAdoptionProvider", () => {
         expect(getByText("settled")).toBeTruthy();
     });
 
-    it("leaves a free account in an opt-in region alone until freeSyncOptIn is set, then reconciles", async () => {
+    it("leaves a free account in an opt-in region alone until it says yes itself, then reconciles", async () => {
         mockPro = { locked: true, pending: false };
         mockRegion = "DE";
         const { getByText, rerender } = await render(adoption());
@@ -97,7 +97,12 @@ describe("ledgerAdoptionProvider", () => {
         expect(mockReconcile).not.toHaveBeenCalled();
         expect(getByText("settled")).toBeTruthy();
 
-        mockMeta = { freeSyncOptIn: true };
+        mockMeta = { freeSyncOptIn: "acct-before" };
+        await rerender(adoption());
+        await act(async () => undefined);
+        expect(mockReconcile).not.toHaveBeenCalled();
+
+        mockMeta = { freeSyncOptIn: "acct-1" };
         await rerender(adoption());
         await act(async () => undefined);
 

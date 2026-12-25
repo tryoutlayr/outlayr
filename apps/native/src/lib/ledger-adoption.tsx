@@ -72,7 +72,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     const freeSyncOptIn = useMeta(db, "freeSyncOptIn");
     // A free account reconciles like a Pro one, except on an EEA/UK device until the person opts in with the sheet
     // or the Settings switch.
-    const optInGate = inOptInRegion(regionCode) && !freeSyncOptIn;
+    const optInGate = inOptInRegion(regionCode) && freeSyncOptIn !== accountId;
     // Held while the entitlement resolves on a device that asks first: settling hands the local ledger to
     // `RootStack`, and a Pro customer editing it before reconciliation would turn an automatic adoption into a merge.
     const holding = accountId != null && !settled && optInGate && entitlementPending;

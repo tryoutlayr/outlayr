@@ -10,15 +10,12 @@ import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
-import { useMeta } from "@/data/app-meta";
 import { useSyncStatus } from "@/data/use-sync-status";
 import { formatDayHeader, formatTime } from "@/domain/dates";
-import { freeSyncWaiting } from "@/domain/free-sync";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
 import { effectiveCapabilityStatus, ownsSyncSwitch, syncLimitTrigger, syncPresentation } from "@/domain/sync-status";
+import { useFreeSyncWaiting } from "@/hooks/use-free-sync-sheet-due";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
-import { useProLocked } from "@/hooks/use-pro-locked";
-import { useRegionCode } from "@/hooks/use-region-code";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { cloudRuntime } from "@/lib/cloud-runtime";
@@ -41,9 +38,6 @@ export function Sync() {
     const { accountId } = useAuthSession();
     const { status } = useLedgerAdoption();
     const { enabled, heldByLimit, pending, signedOut, syncedAt } = useSyncStatus(db);
-    const confirmedFree = useProLocked();
-    const regionCode = useRegionCode();
-    const freeSyncOptIn = useMeta(db, "freeSyncOptIn");
     const { use24Hour } = useDisplaySettings().state;
     const [busy, setBusy] = useState(false);
     const handlers = {
@@ -68,13 +62,7 @@ export function Sync() {
     const owned = ownsSyncSwitch(capability.kind, status);
     const presentation = syncPresentation(capability.kind, { enabled, limit: heldByLimit, signedOut });
     // Opting in sets the flag and resumes, which is the one path that turns a settled device's sync back on.
-    const waitingForOptIn = freeSyncWaiting({
-        accountId,
-        confirmedFree,
-        optedIn: freeSyncOptIn,
-        regionCode,
-        syncEnabled: enabled,
-    });
+    const waitingForOptIn = useFreeSyncWaiting();
 
     const toggle = (next: boolean) => {
         setBusy(true);

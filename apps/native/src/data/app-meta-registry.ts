@@ -158,9 +158,9 @@ const BOOKKEEPING = defineMeta({
     favouriteCurrencies: { default: [], schema: FavouriteCurrenciesText, scope: "device" },
     firstLaunch: { default: false, schema: BoolText, scope: "device" },
     firstWeekDismissed: { default: false, schema: BoolText, scope: "device" },
-    // The device's yes to syncing a free ledger; a free account in the EEA or UK reconciles only once it is set.
-    // Cleared with the per-account sync keys: the next account has not been asked.
-    freeSyncOptIn: { default: false, schema: BoolText, scope: "device" },
+    // The account that said yes to syncing a free ledger; one in the EEA or UK reconciles only once it is named here.
+    // A subject, not a flag, so the next account is asked. Older builds stored "true": see `saidYesToFreeSync`.
+    freeSyncOptIn: { default: null, schema: Schema.String, scope: "device" },
     // One ask per account, or the sheet returns for whoever signs in next after a swipe.
     freeSyncSheetSeen: { default: false, schema: BoolText, scope: "device" },
     heardFromDue: { default: false, schema: BoolText, scope: "device" },
