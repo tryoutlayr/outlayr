@@ -18,7 +18,10 @@ import { useResolvedPhase } from "./use-resolved-phase";
 
 type Planned = Extract<VoicePhase<ReturnType<typeof usePromptLedger>["context"]>, { kind: "planned" }>;
 
-export function useVoiceRecorder(db: Database, onboarding: boolean) {
+export function useVoiceRecorder(
+    db: Database,
+    { onboarding = false, waits = false }: { onboarding?: boolean; waits?: boolean } = {}
+) {
     const { language } = useLanguage();
     const currency = useGlobalCurrency(db);
     const { accounts, bounded, context, live } = usePromptLedger(db, currency);
@@ -38,6 +41,7 @@ export function useVoiceRecorder(db: Database, onboarding: boolean) {
         pool: onboarding ? { ...pool, openPaywall: () => undefined } : pool,
         regionCode,
         request,
+        waits,
         zone: context.zone,
     });
     const { phase } = recording;

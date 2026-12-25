@@ -1,5 +1,5 @@
 import { Button, Host, Image, Menu, RNHostView, Section, Text } from "@expo/ui/swift-ui";
-import { accessibilityLabel } from "@expo/ui/swift-ui/modifiers";
+import { accessibilityHint, accessibilityLabel } from "@expo/ui/swift-ui/modifiers";
 import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Fab } from "panelui-native/components/fab";
@@ -19,6 +19,7 @@ import { ScopedVariables } from "uniwind";
 
 import type { AddRow } from "@/components/use-log-add-menu";
 import { useLogAddMenu } from "@/components/use-log-add-menu";
+import { useOpenOri } from "@/hooks/use-open-ori";
 import { useTranslation } from "@/i18n/context";
 import { useAddMenu, useOpenAddMenu } from "@/navigation/add-menu";
 import type { AddSection } from "@/navigation/add-menu";
@@ -89,13 +90,29 @@ function SectionRows({ sections }: { sections: readonly AddSection[] }) {
     );
 }
 
-function AddTrigger({ children, label, size }: { children: ReactNode; label: string; size: number }) {
+function AddTrigger({
+    children,
+    label,
+    onTap = null,
+    size,
+}: {
+    children: ReactNode;
+    label: string;
+    /** Takes the tap, which leaves the menu for a hold. */
+    onTap?: (() => void) | null;
+    size: number;
+}) {
+    const t = useTranslation();
     const { tint, accentForeground } = useColors();
     const glassDrawn = useGlassMaterial();
     return (
         <Host ignoreSafeArea="keyboard" style={{ height: size, width: size }}>
             <Menu
-                modifiers={[accessibilityLabel(label)]}
+                modifiers={[
+                    accessibilityLabel(label),
+                    ...(onTap === null ? [] : [accessibilityHint(t("log.add.holdHint"))]),
+                ]}
+                onPrimaryAction={onTap ?? undefined}
                 label={
                     <RNHostView matchContents>
                         {/* The menu owns the tap: a pressable in front of it would take the touch. */}
@@ -125,18 +142,37 @@ function AddTrigger({ children, label, size }: { children: ReactNode; label: str
     );
 }
 
+/** UIKit's bar, which the Log's insets include and a screen over the tabs does not see. */
+const SYSTEM_BAR = 49;
+
+/** The middle of the button the Log shows, from the right and the bottom edge of the window. */
+export function useAddButtonSpot() {
+    const docked = useGlassTabBar();
+    const insets = useSafeAreaInsets();
+    return docked
+        ? {
+              right: EDGE_INSET + BAR_COMPACT / 2,
+              up: () => DOCKED_BOTTOM + BAR_COMPACT / 2 - barCollapse.get() * DOCKED_LIFT,
+          }
+        : {
+              right: EDGE_INSET + TRIGGER_SIZE / 2,
+              up: () => insets.bottom + SYSTEM_BAR + BOTTOM_INSET + TRIGGER_SIZE / 2,
+          };
+}
+
 /** The Log's own button. Beside our tab bar it is `DockedAddButton`, which outlives a tab switch. */
 export function FloatingAddButton() {
     const docked = useGlassTabBar();
     const insets = useSafeAreaInsets();
     const t = useTranslation();
+    const openOri = useOpenOri();
     useAddMenu(docked ? "log" : null);
     if (docked) {
         return null;
     }
     return (
         <View pointerEvents="box-none" style={[styles.floating, { bottom: insets.bottom + BOTTOM_INSET }]}>
-            <AddTrigger label={t("log.add.menu")} size={TRIGGER_SIZE}>
+            <AddTrigger label={t("log.add.menu")} onTap={openOri} size={TRIGGER_SIZE}>
                 <LogRows />
             </AddTrigger>
             <TourTarget id="log.add" radius={TRIGGER_SIZE / 2} style={StyleSheet.absoluteFill} />
@@ -148,6 +184,7 @@ export function FloatingAddButton() {
 export function DockedAddButton() {
     const t = useTranslation();
     const menu = useOpenAddMenu();
+    const openOri = useOpenOri();
     const [pressed, setPressed] = useState(false);
     const reducedMotion = useReducedMotion();
     const shown = menu !== null;
@@ -185,7 +222,11 @@ export function DockedAddButton() {
                     transitionProperty: "transform",
                 }}
             >
-                <AddTrigger label={own?.label ?? t("log.add.menu")} size={BAR_COMPACT}>
+                <AddTrigger
+                    label={own?.label ?? t("log.add.menu")}
+                    onTap={own === null ? openOri : null}
+                    size={BAR_COMPACT}
+                >
                     {own === null ? <LogRows /> : <SectionRows sections={own.sections} />}
                 </AddTrigger>
             </Animated.View>

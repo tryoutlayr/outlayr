@@ -35,6 +35,13 @@ const HREF = {
     upcoming: "/settings/upcoming",
 } as const satisfies Record<OpenScreen["screen"], Href>;
 
+/** Ori waits for a request here: listening spends a capture, and this button is tapped by mistake too. */
+export const ORI_FROM_ADD = { params: { from: "add" }, pathname: "/transactions/voice" } as const satisfies Href;
+
+/** Ori leaves the button that opened her, which a screen sliding up would hide. */
+export const isOriFromAdd = (params: Readonly<{ from?: string }> | undefined) =>
+    params?.from === ORI_FROM_ADD.params.from;
+
 /** Null for a screen a newer server knows and this build does not. */
 export function openHref(
     { accountName, given, screen }: OpenScreen,

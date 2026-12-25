@@ -23,10 +23,12 @@ import Animated, {
     useSharedValue,
     withSpring,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MaterialHost } from "@/components/material-host";
 import type { AddMenuRow } from "@/components/use-log-add-menu";
 import { useLogAddMenu } from "@/components/use-log-add-menu";
+import { useOpenOri } from "@/hooks/use-open-ori";
 import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { SPRING } from "@/theme/motion";
@@ -103,11 +105,21 @@ function MenuItem({
     );
 }
 
+/** Material's navigation bar, without the system inset under it. */
+const NAVIGATION_BAR = 80;
+
+/** The middle of the button, from the right and the bottom edge of the window. */
+export function useAddButtonSpot() {
+    const insets = useSafeAreaInsets();
+    return { right: EDGE + FAB_SIZE / 2, up: () => insets.bottom + NAVIGATION_BAR + EDGE + FAB_SIZE / 2 };
+}
+
 export function FloatingAddButton() {
     const m3 = useMaterialColors();
     const t = useTranslation();
     const haptics = useHaptics();
     const { more, rows } = useLogAddMenu();
+    const openOri = useOpenOri();
     const [open, setOpen] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
     const progress = useSharedValue(0);
@@ -115,6 +127,11 @@ export function FloatingAddButton() {
     const close = () => {
         setMoreOpen(false);
         setOpen(false);
+    };
+
+    const toggle = () => {
+        haptics("selection");
+        setOpen(!open);
     };
 
     useFocusEffect(() => close);
@@ -154,15 +171,15 @@ export function FloatingAddButton() {
                 <Box>
                     <RNHostView matchContents>
                         <AnimatedPressable
+                            accessibilityHint={openOri === null ? undefined : t("log.add.holdHint")}
                             accessibilityLabel={t("log.add.menu")}
                             accessibilityRole="button"
                             accessibilityState={{ expanded: open }}
                             android_ripple={{ color: withAlpha(m3.onPrimaryContainer, PRESSED_ALPHA) }}
                             className="items-center justify-center overflow-hidden"
-                            onPress={() => {
-                                haptics("selection");
-                                setOpen(!open);
-                            }}
+                            onLongPress={toggle}
+                            // Open, the button shows a cross.
+                            onPress={open || openOri === null ? toggle : openOri}
                             style={[{ elevation: FAB_ELEVATION, height: FAB_SIZE, width: FAB_SIZE }, fabStyle]}
                         >
                             <Animated.View className="absolute" style={plusStyle}>

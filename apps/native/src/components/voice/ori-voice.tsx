@@ -1,4 +1,4 @@
-import { Canvas, Group, Image, rect, useImage } from "@shopify/react-native-skia";
+import { Canvas, Group, Image, rect } from "@shopify/react-native-skia";
 import { View } from "react-native";
 import {
     useDerivedValue,
@@ -9,11 +9,10 @@ import {
 } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 
-import oriDark from "@/assets/images/ori/voice-dark.webp";
-import oriLight from "@/assets/images/ori/voice-light.webp";
 import { useMirror, useTimers } from "@/lib/lifecycle";
 import { SPRING } from "@/theme/motion";
-import { useIsDark } from "@/theme/use-is-dark";
+
+import { useOriAtlas } from "./ori-atlas";
 
 export type OriState = "idle" | "listening" | "thinking" | "settled" | "failed";
 
@@ -78,7 +77,7 @@ interface OriVoiceProps {
 // Pre-rendered frames in one atlas, picked on the UI thread so a 60Hz meter never re-renders React. Ori listens
 // rather than lip-syncs: the level picks how far she leans in, and the canvas only repaints when the cell changes.
 export function OriVoice({ level, size, state }: OriVoiceProps) {
-    const atlas = useImage(useIsDark() ? oriDark : oriLight);
+    const atlas = useOriAtlas();
     const reducedMotion = useReducedMotion();
     const timers = useTimers();
     const stateValue = useDerivedValue(() => state);

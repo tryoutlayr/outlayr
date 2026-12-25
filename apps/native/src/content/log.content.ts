@@ -27,6 +27,14 @@ const log = {
             pt: "De dólares para bolívares ou vice-versa",
             "pt-PT": "De dólares para bolívares ou vice-versa",
         }),
+        "log.add.holdHint": t({
+            en: "Hold to open the menu",
+            de: "Halten, um das Menü zu öffnen",
+            es: "Mantén presionado para abrir el menú",
+            fr: "Maintenez pour ouvrir le menu",
+            pt: "Segure para abrir o menu",
+            "pt-PT": "Mantém premido para abrir o menu",
+        }),
         "log.add.installmentsAny": t({
             en: "From any app that sells in installments",
             de: "Aus jeder App, die auf Raten verkauft",

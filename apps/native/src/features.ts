@@ -289,6 +289,12 @@ export const features = {
         says: ["add by voice", "dictate an expense", "voice entry", "ask Ori", "Ori"],
         steps: [{ see: "I'm listening" }, { see: "Write to Ori" }, { see: "Done speaking" }],
     },
+    "ori-from-add": {
+        link: "/transactions/voice?from=add",
+        proves: "Opened from the + button, Ori waits without listening and still offers to log it by hand.",
+        says: ["tap +", "the + opens Ori", "add an expense by hand from Ori"],
+        steps: [{ see: "Tell me" }, { see: "Log it by hand" }, { see: "Speak" }],
+    },
     "voice-account": {
         link: "/dev/sheets?sheet=voice-account&state=Zelle",
         proves: "A spoken account the app lacks offers creating it, and Create opens a prefilled new account sheet.",
@@ -770,9 +776,9 @@ export const features = {
     },
     "add-on-runway": {
         link: "/runway",
-        proves: "On an iPhone with Liquid Glass, the + beside the tab bar opens the entry menu on Runway.",
+        proves: "On an iPhone with Liquid Glass and Ori not allowed yet, the + beside the tab bar opens the entry menu on Runway.",
         says: ["the floating add button", "add an expense from Runway"],
-        steps: [{ see: "All tools" }, { press: 'label="Add"' }, { see: "Speak an entry" }],
+        steps: [{ see: "All tools" }, { press: 'label="Add"' }, { see: "Tell Ori" }],
     },
     "runway-pins": {
         link: "/runway",
