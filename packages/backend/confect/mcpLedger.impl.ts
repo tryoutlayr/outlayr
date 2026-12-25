@@ -609,7 +609,7 @@ export const cardStatementOf = Effect.fn("McpLedger.cardStatement")(function* ca
     }
     const clock = yield* ledgerClock(userId);
     const [
-        transactions,
+        cardTransactions,
         transfers,
         installmentPlans,
         installments,
@@ -621,8 +621,8 @@ export const cardStatementOf = Effect.fn("McpLedger.cardStatement")(function* ca
         [
             reader
                 .table(transactionsTable)
-                .index("by_user_and_deletedAt_and_date", (q) =>
-                    q.eq("userId", userId).eq("deletedAt", null).lte("date", clock.now)
+                .index("by_user_and_accountId_and_deletedAt_and_date", (q) =>
+                    q.eq("userId", userId).eq("accountId", accountId).eq("deletedAt", null).lte("date", clock.now)
                 )
                 .collect(),
             reader
@@ -655,6 +655,33 @@ export const cardStatementOf = Effect.fn("McpLedger.cardStatement")(function* ca
         ],
         { concurrency: "unbounded" }
     );
+    // A plan still uses its purchase date if the purchase moved to another account.
+    const missingPurchases = new Set(
+        installmentPlans
+            .filter((plan) => plan.accountId === accountId && plan.deletedAt === null)
+            .map((plan) => plan.transactionId)
+    );
+    for (const row of cardTransactions) {
+        if (missingPurchases.size === 0) {
+            break;
+        }
+        missingPurchases.delete(row.localId);
+    }
+    let transactions = cardTransactions;
+    if (missingPurchases.size > 0) {
+        const purchases = yield* lookup(
+            (id) =>
+                reader
+                    .table(transactionsTable)
+                    .get("by_user_and_localId", userId, id)
+                    .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) })),
+            [...missingPurchases]
+        );
+        transactions = [
+            ...cardTransactions,
+            ...purchases.filter((row) => row.deletedAt === null && row.date <= clock.now),
+        ];
+    }
     return {
         accountId,
         basis: "ledger-derived, not bank-confirmed" as const,

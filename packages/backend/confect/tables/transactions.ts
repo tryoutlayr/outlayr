@@ -11,5 +11,6 @@ export default Table.make(() => Schema.Struct({ ...replicated, ...transactionCol
     .index("by_user_and_localId", ["userId", "localId"])
     .index("by_user_and_imageKey", ["userId", "imageKey"])
     .index("by_user_and_feeForId", ["userId", "feeForId"])
+    .index("by_user_and_accountId_and_deletedAt_and_date", ["userId", "accountId", "deletedAt", "date"])
     .index("by_user_and_deletedAt_and_date", ["userId", "deletedAt", "date"])
     .index("by_user_and_deletedAt_and_recurringType", ["userId", "deletedAt", "recurringType"]);
