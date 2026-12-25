@@ -291,25 +291,15 @@ function GoalFacts({
             );
         }
     }
-    if (reached && targetDay !== null) {
+    if (targetDay !== null && (reached || !comparable || pastDue)) {
         rows.push(
             <FactRow key="due" label={copy.columns.due}>
                 {date.full(targetDay)}
             </FactRow>
         );
     }
-    if (!comparable && targetDay !== null) {
+    if (pastDue) {
         rows.push(
-            <FactRow key="due" label={copy.columns.due}>
-                {date.full(targetDay)}
-            </FactRow>
-        );
-    }
-    if (pastDue && targetDay !== null) {
-        rows.push(
-            <FactRow key="due" label={copy.columns.due}>
-                {date.full(targetDay)}
-            </FactRow>,
             <FactRow key="overdue" label={copy.detail.daysOverdue}>
                 {overdue === 1 ? copy.detail.dayOne.value : copy.detail.days({ count: String(overdue) }).value}
             </FactRow>

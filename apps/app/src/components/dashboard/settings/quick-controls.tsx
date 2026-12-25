@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
 
-import { useInstantSetting } from "./instant-save";
+import { instantStatusText, useInstantSetting } from "./instant-save";
 import { subscribeMinute } from "./minute";
 import { SettingRow, Swatches } from "./parts";
 
@@ -19,16 +19,6 @@ const serverClock = () => null;
 const nowClock = () => {
     const now = new Date();
     return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-};
-
-const statusOf = (status: "idle" | "saving" | "saved" | "restored", saving: string, saved: string) => {
-    if (status === "saving") {
-        return saving;
-    }
-    if (status === "saved") {
-        return saved;
-    }
-    return null;
 };
 
 export function ThemeRow() {
@@ -70,7 +60,7 @@ export function AccentRow() {
             hint={copy.accents[picked.key]}
             label={copy.accent}
             restoring={instant.restoring}
-            status={statusOf(instant.status, full.frame.saving.value, full.frame.saved.value)}
+            status={instantStatusText(instant.status, full.frame.saving.value, full.frame.saved.value)}
         >
             <div data-setting-control="">
                 <Swatches
@@ -103,7 +93,7 @@ export function ShowCentsRow() {
             field="preferences.showCents"
             label={full.money.showCents}
             restoring={instant.restoring}
-            status={statusOf(instant.status, full.frame.saving.value, full.frame.saved.value)}
+            status={instantStatusText(instant.status, full.frame.saving.value, full.frame.saved.value)}
         >
             <Switch
                 aria-label={full.money.showCents.value}
@@ -124,7 +114,7 @@ export function IncomeTrackingRow() {
             field="preferences.incomeTracking"
             label={full.money.incomeTracking}
             restoring={instant.restoring}
-            status={statusOf(instant.status, full.frame.saving.value, full.frame.saved.value)}
+            status={instantStatusText(instant.status, full.frame.saving.value, full.frame.saved.value)}
         >
             <Switch
                 aria-label={full.money.incomeTracking.value}
@@ -145,7 +135,7 @@ export function AnimatedChartsRow() {
             field="preferences.animatedCharts"
             label={full.appearance.animatedCharts}
             restoring={instant.restoring}
-            status={statusOf(instant.status, full.frame.saving.value, full.frame.saved.value)}
+            status={instantStatusText(instant.status, full.frame.saving.value, full.frame.saved.value)}
         >
             <Switch
                 aria-label={full.appearance.animatedCharts.value}
@@ -177,7 +167,7 @@ export function ClockRow() {
             hint={hint}
             label={time.clock}
             restoring={instant.restoring}
-            status={statusOf(instant.status, full.frame.saving.value, full.frame.saved.value)}
+            status={instantStatusText(instant.status, full.frame.saving.value, full.frame.saved.value)}
         >
             <ToggleGroup
                 variant="segmented"

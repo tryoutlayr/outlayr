@@ -341,12 +341,8 @@ export function AccountForm({
     const caps = fullAccountCaps(live, locked);
     const currencyBlocked = (next: { currency: string; kind: string; name: string }) =>
         blocksSavedCurrency(next, before, others, locked);
-    const saveLimitOf = (draft: { currency: string; kind: string; name: string }) => {
-        if (fillsFullCap(caps, draft, before)) {
-            return isInstallmentAppAccount(draft) ? ("installment_apps" as const) : ("accounts" as const);
-        }
-        return currencyBlocked(draft) ? ("currencies" as const) : null;
-    };
+    const saveLimitOf = (draft: { currency: string; kind: string; name: string }) =>
+        formCapOf(caps, draft, before) ?? (currencyBlocked(draft) ? ("currencies" as const) : null);
     const balanceDraft = useAmountDraft();
     const limitDraft = useAmountDraft();
     const [amountTried, setAmountTried] = useState(false);

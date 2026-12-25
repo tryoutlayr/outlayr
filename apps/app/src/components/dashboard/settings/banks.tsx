@@ -897,7 +897,7 @@ export function Banks() {
         bankBody = (
             <div className="py-3">
                 <span className="text-app-body block font-medium">{copy.noAccessTitle}</span>
-                <span className="text-app-muted text-app-label mt-0.5 block leading-[1.45]">{copy.noAccessBody}</span>
+                <span className="text-app-muted text-app-label mt-0.5 block leading-[1.45]">{copy.works}</span>
             </div>
         );
     } else if (loading) {

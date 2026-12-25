@@ -189,48 +189,9 @@ function CompactTable({
     const { ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-year");
     const fmt = useInsightsFormat(ledger);
-    const { columns, totals } = table;
+    const { columns } = table;
+    const metrics = useMetricRows(incomeTracking, table);
     const selectable = table.kind === "month";
-    const metrics = incomeTracking
-        ? [
-              {
-                  id: "income",
-                  label: copy.table.income.value,
-                  narrowHidden: true,
-                  total: totals.income,
-                  valueOf: (column: YearTableColumn) => column.income,
-              },
-              {
-                  id: "spent",
-                  label: copy.table.spent.value,
-                  narrowHidden: false,
-                  total: totals.spent,
-                  valueOf: (column: YearTableColumn) => column.spent,
-              },
-              {
-                  id: "kept",
-                  label: copy.table.kept.value,
-                  narrowHidden: false,
-                  total: totals.kept,
-                  valueOf: (column: YearTableColumn) => column.kept,
-              },
-          ]
-        : [
-              {
-                  id: "spent",
-                  label: copy.table.spent.value,
-                  narrowHidden: false,
-                  total: totals.spent,
-                  valueOf: (column: YearTableColumn) => column.spent,
-              },
-              {
-                  id: "average",
-                  label: copy.table.average.value,
-                  narrowHidden: false,
-                  total: totals.average,
-                  valueOf: (column: YearTableColumn) => column.average,
-              },
-          ];
     return (
         <div className="border-app-rule border-b">
             <Table aria-label={copy.table.aria({ year }).value}>
@@ -240,7 +201,11 @@ function CompactTable({
                         <TableHead className={cn(HEAD, "text-left")}>{copy.table.period}</TableHead>
                         {metrics.map((metric) => (
                             <TableHead
-                                className={cn(HEAD, "text-right", metric.narrowHidden && "hidden @[440px]:table-cell")}
+                                className={cn(
+                                    HEAD,
+                                    "text-right",
+                                    metric.id === "income" && "hidden @[440px]:table-cell"
+                                )}
                                 key={metric.id}
                             >
                                 {metric.label}
@@ -249,7 +214,7 @@ function CompactTable({
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {columns.map((column) => {
+                    {columns.map((column, columnIndex) => {
                         const label = columnLabel(column);
                         return (
                             <TableRow className={ROW} key={column.key}>
@@ -270,11 +235,11 @@ function CompactTable({
                                         className={cn(
                                             CELL,
                                             "text-right",
-                                            metric.narrowHidden && "hidden @[440px]:table-cell"
+                                            metric.id === "income" && "hidden @[440px]:table-cell"
                                         )}
                                         key={metric.id}
                                     >
-                                        <span className={FIGURE}>{fmt.whole(metric.valueOf(column))}</span>
+                                        <span className={FIGURE}>{fmt.whole(metric.values[columnIndex] ?? 0)}</span>
                                     </TableCell>
                                 ))}
                             </TableRow>
@@ -284,7 +249,11 @@ function CompactTable({
                         <TableCell className={cn(CELL, "text-left", "font-semibold")}>{copy.table.total}</TableCell>
                         {metrics.map((metric) => (
                             <TableCell
-                                className={cn(CELL, "text-right", metric.narrowHidden && "hidden @[440px]:table-cell")}
+                                className={cn(
+                                    CELL,
+                                    "text-right",
+                                    metric.id === "income" && "hidden @[440px]:table-cell"
+                                )}
                                 key={metric.id}
                             >
                                 <span className={FIGURE}>{fmt.whole(metric.total)}</span>

@@ -1,4 +1,5 @@
 import { decimalsFor, isUsdValued } from "@outlayr/money/currency";
+import { utcDateString } from "@outlayr/money/dates";
 import { zoneCalendar } from "@outlayr/money/ledger-zone";
 import type { MarketRateType } from "@outlayr/money/rates";
 import { roundMoney } from "@outlayr/money/round";
@@ -126,7 +127,7 @@ function marketPairRate(books: Books, from: string, to: string, rateType: Market
     if (Number.isNaN(at)) {
         return null;
     }
-    const day = new Date(at).toISOString().slice(0, 10);
+    const day = utcDateString(at);
     const [fromPerUsd, toPerUsd] = [perUsd(books, from, rateType, day), perUsd(books, to, rateType, day)];
     return fromPerUsd === null || toPerUsd === null ? null : toPerUsd / fromPerUsd;
 }

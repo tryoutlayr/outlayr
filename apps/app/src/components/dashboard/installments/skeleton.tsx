@@ -157,7 +157,7 @@ export function InstallmentDetailSkeleton() {
 }
 
 export function InstallmentsLoadError({ onRetry }: { onRetry?: () => void } = {}) {
-    const { title, importScreenshot, newPurchase, ui } = useIntlayer("dashboard-installments");
+    const { title, ui } = useIntlayer("dashboard-installments");
     const retry =
         onRetry ??
         (() => {
@@ -167,12 +167,7 @@ export function InstallmentsLoadError({ onRetry }: { onRetry?: () => void } = {}
         <main className="@container min-h-dvh min-w-0 px-4 pb-5 sm:px-6 sm:pb-6">
             <div className="border-b">
                 <PageBar title={title}>
-                    <span className="bg-app-input border-app-rule text-app-label rounded-app-sm hidden h-8 items-center border px-3 font-medium @min-[40rem]:inline-flex">
-                        {importScreenshot}
-                    </span>
-                    <span className="bg-primary text-primary-foreground text-app-label rounded-app-sm inline-flex h-8 items-center px-3 font-medium">
-                        {newPurchase}
-                    </span>
+                    <SkeletonActions />
                 </PageBar>
             </div>
             <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-b py-5">

@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { Param } from "@/components/dashboard/search-params";
+import { Param, searchPatcher } from "@/components/dashboard/search-params";
 
 const Search = Schema.Struct({
     offer: Schema.optional(Param),
@@ -39,14 +39,6 @@ export const selectionParam = (selection: RecapSelection | null): string | null 
     return selection.kind === "day" ? `${DAY_PREFIX}${selection.day}` : `${CATEGORY_PREFIX}${selection.categoryId}`;
 };
 
-export interface RecapPatch {
-    selected?: string | null;
-}
+export type RecapPatch = { [Key in keyof RecapSearch]?: string | null };
 
-export const patched = (prev: RecapSearch, patch: RecapPatch): RecapSearch => {
-    const next: Record<string, string | undefined> = Object.fromEntries(Object.entries(prev));
-    if (patch.selected !== undefined) {
-        next.selected = patch.selected ?? undefined;
-    }
-    return next;
-};
+export const patched = searchPatcher<RecapSearch, RecapPatch>();

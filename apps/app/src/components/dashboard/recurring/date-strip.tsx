@@ -1,6 +1,6 @@
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { addDays } from "@/lib/recurring";
+import { addDays } from "@/lib/ledger";
 import type { RecurringModel } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
 

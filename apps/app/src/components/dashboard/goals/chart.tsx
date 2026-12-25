@@ -8,7 +8,6 @@ import {
     LineChart,
     ReferenceDot,
     ReferenceLine,
-    Text,
     XAxis,
     YAxis,
     useActiveTooltipLabel,
@@ -22,6 +21,8 @@ import { ChartContainer } from "@/components/ui/chart";
 import { useChartMotion } from "@/lib/chart-motion";
 import { cn } from "@/lib/utils";
 
+import { EdgeTick } from "../chart-tick";
+import { tickIndexes } from "../chart-ticks";
 import { chartAxis } from "./detail-model";
 import { monthOf, standingAt, standingOf } from "./model";
 import type { GoalChart, GoalView, Standing } from "./model";
@@ -32,47 +33,8 @@ const INK = "var(--color-app-ink)";
 const MUTED = "var(--color-app-muted)";
 const X_TICKS = 6;
 
-function tickIndexes(length: number, max: number) {
-    if (length <= 0) {
-        return [];
-    }
-    if (length === 1) {
-        return [0];
-    }
-    const count = Math.min(max, length);
-    return [...new Set(Array.from({ length: count }, (_, index) => Math.round((index * (length - 1)) / (count - 1))))];
-}
-
-function GoalTick({
-    index,
-    payload,
-    textAnchor,
-    tickFormatter,
-    verticalAnchor,
-    visibleTicksCount,
-    x,
-    y,
-}: XAxisTickContentProps) {
-    const value = String(payload.value);
-    const label = tickFormatter?.(value, index) ?? value;
-    let anchor = textAnchor;
-    if (index === 0) {
-        anchor = "start";
-    } else if (index === visibleTicksCount - 1) {
-        anchor = "end";
-    }
-    return (
-        <Text
-            fill={MUTED}
-            style={{ fontFamily: "var(--font-mono)", fontSize: 11, fontVariantNumeric: "tabular-nums" }}
-            textAnchor={anchor}
-            verticalAnchor={verticalAnchor}
-            x={x}
-            y={y}
-        >
-            {label}
-        </Text>
-    );
+function GoalTick(props: XAxisTickContentProps) {
+    return <EdgeTick {...props} style={{ fontSize: 11 }} />;
 }
 
 function ChartCursor({ onChange }: { onChange: (timestamp: number | null) => void }) {

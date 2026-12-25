@@ -65,8 +65,8 @@ import { cn } from "@/lib/utils";
 
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
-import type { AccountEntry, AccountRow, WorthRange, PlanRow } from "./model";
 import {
+    rateNumber,
     accountEntries,
     accountRows,
     accountSeries,
@@ -74,6 +74,7 @@ import {
     cardCreditUse,
     cardPayAmounts,
     checkBalances,
+    checkTextOf,
     checkedAge,
     flowsOf,
     inMain,
@@ -89,8 +90,9 @@ import {
     spentByCategoryAfter,
     statementOf,
 } from "./model";
+import type { AccountEntry, AccountRow, WorthRange, PlanRow } from "./model";
 import { moveTargets } from "./move-entries";
-import { Segments } from "./parts";
+import { Section, Segments } from "./parts";
 import { WorthChart } from "./worth-chart";
 
 const DETAIL_CHART = 778 / 172;
@@ -115,41 +117,6 @@ const toneOf = (value: number) => {
 function useCurrencyName() {
     const { locale } = useLocale();
     return (code: string) => currencyOptionsFor([code], locale)[0]?.label ?? code;
-}
-
-function rateNumber(value: number, locale: string) {
-    return new Intl.NumberFormat(locale, {
-        maximumFractionDigits: 4,
-        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    }).format(value);
-}
-
-function SectionHead({ right, title }: { right?: ReactNode; title: ReactNode }) {
-    return (
-        <div className="flex min-h-9 items-center justify-between gap-3 border-b">
-            <h2 className="text-app-label min-w-0 font-semibold wrap-anywhere">{title}</h2>
-            {right}
-        </div>
-    );
-}
-
-function Section({
-    children,
-    className,
-    right,
-    title,
-}: {
-    children: ReactNode;
-    className?: string;
-    right?: ReactNode;
-    title: ReactNode;
-}) {
-    return (
-        <section className={cn("min-w-0", className)}>
-            <SectionHead right={right} title={title} />
-            {children}
-        </section>
-    );
 }
 
 function Line({
@@ -963,21 +930,7 @@ function CheckLine({ row, withAction = false }: { row: AccountRow; withAction?: 
     const { books, detail } = useIntlayer("dashboard-accounts");
     const { open } = useAccountFlows();
     const date = useDateFormat();
-    const age = checkedAge(row.checkedAt, ledger);
-    const never = age.state === "never";
-    const stale = age.state === "stale";
-    const needsCheck = stale || never;
-    let text: string;
-    if (never) {
-        text = books.neverChecked.value;
-    } else if (age.state === "today") {
-        text = books.today.value;
-    } else if (age.state === "yesterday") {
-        text = books.yesterday.value;
-    } else {
-        const at = row.checkedAt ?? ledger.now;
-        text = date.day(isoDay(at, ledger.offsetAt(at)));
-    }
+    const { check: needsCheck, never, text } = checkTextOf(row.checkedAt, ledger, date, books);
     return (
         <span
             className="inline-flex min-w-0 items-center gap-1.5"

@@ -4,7 +4,6 @@ import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import DragDropVerticalIcon from "@hugeicons/core-free-icons/DragDropVerticalIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { decimalsFor } from "@outlayr/money/currency";
-import { isoDay } from "@outlayr/money/ledger-zone";
 import { roundMoney } from "@outlayr/money/round";
 import { useLayoutMirror, useOnUnmount, useTimers } from "@outlayr/shared/lifecycle";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -28,9 +27,10 @@ import { cn } from "@/lib/utils";
 
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
-import { accountRows, checkedAge, groupRows, sortRows } from "./model";
+import { accountRows, checkTextOf, groupRows, sortRows } from "./model";
 import type { AccountRow, AccountSort } from "./model";
 import { AccountMoney } from "./money";
+import { SectionHead } from "./parts";
 
 const SORTS = ["balance", "order"] as const satisfies readonly AccountSort[];
 const SETTLE_MS = 200;
@@ -53,20 +53,6 @@ function translateYOf(node: HTMLElement) {
     } catch {
         return 0;
     }
-}
-
-function SectionHead({ count, right, title }: { count?: number; right?: ReactNode; title: ReactNode }) {
-    return (
-        <div className="flex min-h-9 items-center justify-between gap-3 border-b">
-            <h2 className="text-app-label min-w-0 font-semibold wrap-anywhere">{title}</h2>
-            {right ??
-                (count === undefined ? null : (
-                    <span className="text-muted-foreground text-app-caption font-mono font-normal tabular-nums">
-                        {count}
-                    </span>
-                ))}
-        </div>
-    );
 }
 
 function SortTabs({ onPick, value }: { onPick: (sort: AccountSort) => void; value: AccountSort }) {
@@ -346,21 +332,7 @@ function CheckDate({ row }: { row: AccountRow }) {
     const copy = useIntlayer("dashboard-accounts").books;
     const { open } = useAccountFlows();
     const date = useDateFormat();
-    const age = checkedAge(row.checkedAt, ledger);
-    const never = age.state === "never";
-    const stale = age.state === "stale";
-    const check = stale || never;
-    let text: string;
-    if (never) {
-        text = copy.neverChecked.value;
-    } else if (age.state === "today") {
-        text = copy.today.value;
-    } else if (age.state === "yesterday") {
-        text = copy.yesterday.value;
-    } else {
-        const at = row.checkedAt ?? ledger.now;
-        text = date.day(isoDay(at, ledger.offsetAt(at)));
-    }
+    const { check, never, text } = checkTextOf(row.checkedAt, ledger, date, copy);
     return (
         <span
             className="inline-flex min-w-0 items-center gap-1.5"

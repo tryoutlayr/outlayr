@@ -171,7 +171,7 @@ function MemberView({ member, onRemove, you }: { member: ProfileMember; onRemove
         hint = copy.members.joined({ date: formatDay(locale, member.joinedAt) }).value;
     }
     return (
-        <SettingRow hint={hint} label={you ? copy.members.you.value : name}>
+        <SettingRow hint={hint} label={you ? copy.you.value : name}>
             {onRemove ? (
                 <Button data-setting-control="" onClick={onRemove} size="sm" variant="outline">
                     {copy.members.remove}
@@ -228,7 +228,7 @@ function MonthSplit({ members, viewerId }: { members: ProfileMembersView; viewer
                     <SettingRow
                         hint={copy.month.entries({ count: split.count })}
                         key={split.id}
-                        label={split.id === viewerId ? copy.members.you : name}
+                        label={split.id === viewerId ? copy.you : name}
                     >
                         <span
                             className={cn(
@@ -281,8 +281,8 @@ function DetailsCard({
                 <SettingRow label={sharing.details.currency}>
                     <span className="text-app-body">{ledger.currency}</span>
                 </SettingRow>
-                <SettingRow label={sharing.details.owner}>
-                    <span className="text-app-body">{sharing.details.you}</span>
+                <SettingRow label={sharing.members.owner}>
+                    <span className="text-app-body">{sharing.you}</span>
                 </SettingRow>
             </SettingsSection>
         );
@@ -299,9 +299,9 @@ function DetailsCard({
             <SettingRow label={sharing.details.currency}>
                 <span className="text-app-body">{ledger.currency}</span>
             </SettingRow>
-            <SettingRow label={sharing.details.owner}>
+            <SettingRow label={sharing.members.owner}>
                 <span className="text-app-body">
-                    {active === null ? (owner ?? sharing.memberUnknown) : sharing.details.you}
+                    {active === null ? (owner ?? sharing.memberUnknown) : sharing.you}
                 </span>
             </SettingRow>
             {active === null ? (

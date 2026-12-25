@@ -1,8 +1,7 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import { useRef, useState } from "react";
-import type { DragEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import bluecoinsLogo from "@/assets/import-sources/bluecoins-72.webp?no-inline";
@@ -429,84 +428,4 @@ export function DraftRail({
             summary={{ meta: fill(overview.entries.value, { n: sourceCount }), name: IMPORT_APP_NAMES[draft.app] }}
         />
     );
-}
-
-const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
-
-/** Counts enter and leave, since dragging across a child fires a leave on the parent. */
-export function useFileDrop(onFile: (file: File, target: EventTarget) => void) {
-    const depth = useRef(0);
-    const [over, setOver] = useState(false);
-    return {
-        over,
-        props: {
-            onDragEnter: (event: DragEvent) => {
-                if (hasFiles(event)) {
-                    event.preventDefault();
-                    depth.current += 1;
-                    setOver(true);
-                }
-            },
-            onDragLeave: () => {
-                depth.current = Math.max(0, depth.current - 1);
-                if (depth.current === 0) {
-                    setOver(false);
-                }
-            },
-            onDragOver: (event: DragEvent) => {
-                if (hasFiles(event)) {
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "copy";
-                }
-            },
-            onDrop: (event: DragEvent) => {
-                event.preventDefault();
-                depth.current = 0;
-                setOver(false);
-                const [file] = event.dataTransfer.files;
-                if (file) {
-                    onFile(file, event.target);
-                }
-            },
-        },
-    };
-}
-
-export function FilePicker({
-    accept,
-    children,
-    onFile,
-}: {
-    accept: string;
-    children: (open: () => void) => ReactNode;
-    onFile: (file: File) => void;
-}) {
-    const [input, setInput] = useState<HTMLInputElement | null>(null);
-    return (
-        <>
-            {children(() => input?.click())}
-            <input
-                accept={accept}
-                className="sr-only"
-                onChange={(event) => {
-                    const [file] = event.target.files ?? [];
-                    event.target.value = "";
-                    if (file) {
-                        onFile(file);
-                    }
-                }}
-                ref={setInput}
-                tabIndex={-1}
-                type="file"
-            />
-        </>
-    );
-}
-
-const KILO = 1024;
-
-export function fileSize(bytes: number) {
-    return bytes < KILO * KILO
-        ? `${bytes === 0 ? 0 : Math.max(1, Math.round(bytes / KILO))} KB`
-        : `${(bytes / KILO / KILO).toFixed(1)} MB`;
 }

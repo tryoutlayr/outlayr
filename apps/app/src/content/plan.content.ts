@@ -682,17 +682,6 @@ const plan = {
                 ja: "銀行の通知、音声、レシート / 月",
                 ko: "은행 알림, 음성, 영수증 / 월",
             }),
-            budgets: t({
-                en: "Category budgets",
-                de: "Kategorie-Budgets",
-                es: "Presupuestos por categoría",
-                fr: "Budgets par catégorie",
-                pt: "Orçamentos por categoria",
-                it: "Budget per categoria",
-                nl: "Budgetten per categorie",
-                ja: "カテゴリ別の予算",
-                ko: "카테고리별 예산",
-            }),
             now: t({
                 en: "Now",
                 de: "Jetzt",

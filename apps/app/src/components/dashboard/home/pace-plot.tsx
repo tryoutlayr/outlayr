@@ -3,7 +3,6 @@ import {
     LineChart,
     ReferenceDot,
     ReferenceLine,
-    Text,
     XAxis,
     YAxis,
     useChartWidth,
@@ -16,6 +15,7 @@ import type { XAxisTickContentProps } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import type { ChartConfig } from "@/components/ui/chart";
 
+import { EdgeTick } from "../chart-tick";
 import type { PacePoint } from "./pace";
 
 const MARGIN = { bottom: 28, left: 2, right: 104, top: 30 };
@@ -63,37 +63,8 @@ interface PacePlotProps {
     ticks: string[];
 }
 
-function PaceTick({
-    index,
-    payload,
-    textAnchor,
-    tickFormatter,
-    verticalAnchor,
-    visibleTicksCount,
-    x,
-    y,
-}: XAxisTickContentProps) {
-    const value = String(payload.value);
-    const label = tickFormatter?.(value, index) ?? value;
-    let anchor = textAnchor;
-    if (index === 0) {
-        anchor = "start";
-    } else if (index === visibleTicksCount - 1) {
-        anchor = "end";
-    }
-    return (
-        <Text
-            className="text-app-caption"
-            fill="var(--color-app-muted)"
-            style={{ fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums" }}
-            textAnchor={anchor}
-            verticalAnchor={verticalAnchor}
-            x={x}
-            y={y}
-        >
-            {label}
-        </Text>
-    );
+function PaceTick(props: XAxisTickContentProps) {
+    return <EdgeTick {...props} className="text-app-caption" />;
 }
 
 const labelWidth = (label: string) => label.length * MONO_CHAR_WIDTH;

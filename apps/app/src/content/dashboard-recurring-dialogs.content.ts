@@ -1040,34 +1040,6 @@ const dashboardRecurringDialogs = {
                     ko: "납부일은 오늘 {{date}}이에요. 일치하는 기록이 아직 없어요.",
                 })
             ),
-            skip: t({
-                en: "Skip this one",
-                de: "Diese überspringen",
-                es: "Omitir este",
-                "es-ES": "Omitir este",
-                fr: "Passer celui-ci",
-                pt: "Pular este",
-                "pt-PT": "Saltar este",
-                it: "Salta questo",
-                nl: "Deze overslaan",
-                ja: "今回はスキップ",
-                ko: "이번은 건너뛰기",
-            }),
-            skipAll: insert(
-                t({
-                    en: "Skip {{count}} due",
-                    de: "{{count}} Fällige überspringen",
-                    es: "Omitir los {{count}} pendientes",
-                    "es-ES": "Omitir los {{count}} pendientes",
-                    fr: "Passer les {{count}} échéances",
-                    pt: "Pular os {{count}} pendentes",
-                    "pt-PT": "Saltar as {{count}} pendentes",
-                    it: "Salta {{count}} in scadenza",
-                    nl: "{{count}} te betalen overslaan",
-                    ja: "期日の{{count}}件をスキップ",
-                    ko: "납부 예정 {{count}}건 건너뛰기",
-                })
-            ),
         },
         remove: {
             title: insert(

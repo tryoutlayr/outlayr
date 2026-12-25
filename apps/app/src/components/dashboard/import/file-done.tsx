@@ -30,9 +30,10 @@ import { balanceCheckOf, statementVerdict, totalsByCurrency } from "./done-total
 import type { BalanceProjection, SavedRow } from "./done-totals";
 import type { Draft } from "./draft";
 import { useFileMeta } from "./file-meta";
-import { fileLabel, importable, useAccountCurrency } from "./file-review";
+import { draftName } from "./file-parts";
+import { importable, useAccountCurrency } from "./file-review";
 import { FileShell, fileSteps, railSteps, stepPosition, useFileStepLabels } from "./file-shell";
-import { useRecordDay, useSeeEntries } from "./history-detail";
+import { netToneKind, useRecordDay, useSeeEntries } from "./history-detail";
 import type { FileModel, ModelRow } from "./model";
 import { useNotionAllowed } from "./notion";
 import { SOURCE_ICON } from "./parts";
@@ -177,7 +178,7 @@ export function useRunImport() {
             duplicates,
             entryIds: plan.entries.map((entry) => entry.id),
             id: draft.id,
-            name: fileLabel(draft),
+            name: draftName(draft),
             repairPending: false,
             source: draft.source,
             statement: model.statement,
@@ -214,13 +215,6 @@ export function useRunImport() {
         };
         void land();
     };
-}
-
-function netToneKind(net: number): "danger" | "default" | "income" {
-    if (net === 0) {
-        return "default";
-    }
-    return net > 0 ? "income" : "danger";
 }
 
 function LockedBalance({
@@ -320,12 +314,12 @@ export function ImportingStep({
             file={{
                 mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
                 meta: fileMeta.meta,
-                name: fileLabel(draft),
+                name: draftName(draft),
             }}
             phoneTitle={copy.steps.review}
             step="review"
             steps={stepsRail}
-            summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
+            summary={{ meta: fileMeta.summaryMeta, name: draftName(draft) }}
         >
             <section className="min-w-0 flex-1">
                 <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
@@ -1009,7 +1003,7 @@ function DoneLoaded({
             file={{
                 mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
                 meta: fileMeta.meta,
-                name: fileLabel(draft),
+                name: draftName(draft),
             }}
             footer={undoFooter}
             onBack={() => {
@@ -1018,7 +1012,7 @@ function DoneLoaded({
             phoneTitle={heading}
             step={undone ? "undone" : "done"}
             steps={stepsRail}
-            summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
+            summary={{ meta: fileMeta.summaryMeta, name: draftName(draft) }}
         >
             <section className="min-w-0 flex-1">
                 <div className={undone ? "app-rise-in" : undefined} key={undone ? "undone" : "done"}>

@@ -7,23 +7,20 @@ import { Button } from "@/components/ui/button";
 import type { AppImportReadError } from "@/lib/app-import/read-backup";
 import { cn } from "@/lib/utils";
 
+import { FilePicker, fileSize, useFileDrop } from "../parts";
 import { Rail } from "../rail";
-import type { RailProps } from "../rail";
 import { fill, IMPORT_APP_NAMES } from "./model";
 import type { WebImportApp } from "./model";
 import {
     AppScreen,
     AppSourceMark,
     BarButton,
-    FilePicker,
-    fileSize,
     GetFileSteps,
     LineRow,
     Notice,
     RailChecklist,
     ScreenTitle,
     StepNote,
-    useFileDrop,
 } from "./parts";
 
 const MONEY_MANAGER_ACCEPT = ".mmbackup";
@@ -60,6 +57,28 @@ function useStepLabels() {
     return { done: steps.done.value, overview: steps.overview.value, upload: steps.upload.value };
 }
 
+function UploadRail({ app, copy }: { app: WebImportApp; copy: ReturnType<typeof useIntroCopy> }) {
+    const { reading } = useIntlayer("dashboard-import-app");
+    const steps = useStepLabels();
+    const appName = IMPORT_APP_NAMES[app];
+    return (
+        <Rail
+            details={<RailChecklist items={copy.items} />}
+            file={{
+                mark: <AppSourceMark app={app} size={26} />,
+                meta: reading.local.value,
+                name: appName,
+            }}
+            steps={[
+                { label: steps.upload, state: "current" },
+                { label: steps.overview, state: "upcoming" },
+                { label: steps.done, state: "upcoming" },
+            ]}
+            summary={{ meta: reading.local.value, name: appName }}
+        />
+    );
+}
+
 interface ShownCopy {
     body: ReactNode;
     title: ReactNode;
@@ -74,25 +93,10 @@ export function Intro({
     onCancel: () => void;
     onFile: (file: File) => void;
 }) {
-    const { bar, intro, reading } = useIntlayer("dashboard-import-app");
+    const { bar, intro } = useIntlayer("dashboard-import-app");
     const copy = useIntroCopy(app);
-    const steps = useStepLabels();
     const drop = useFileDrop(onFile);
     const appName = IMPORT_APP_NAMES[app];
-    const rail: RailProps = {
-        details: <RailChecklist items={copy.items} />,
-        file: {
-            mark: <AppSourceMark app={app} size={26} />,
-            meta: reading.local.value,
-            name: appName,
-        },
-        steps: [
-            { label: steps.upload, state: "current" },
-            { label: steps.overview, state: "upcoming" },
-            { label: steps.done, state: "upcoming" },
-        ],
-        summary: { meta: reading.local.value, name: appName },
-    };
     return (
         <AppScreen
             bar={{
@@ -100,7 +104,7 @@ export function Intro({
                 onBack: onCancel,
                 title: appName,
             }}
-            rail={<Rail {...rail} />}
+            rail={<UploadRail app={app} copy={copy} />}
         >
             <ScreenTitle>{copy.title}</ScreenTitle>
             <div className="min-w-0" {...drop.props}>
@@ -157,22 +161,7 @@ export function Reading({
 }) {
     const { bar, intro, reading } = useIntlayer("dashboard-import-app");
     const copy = useIntroCopy(app);
-    const steps = useStepLabels();
     const appName = IMPORT_APP_NAMES[app];
-    const rail: RailProps = {
-        details: <RailChecklist items={copy.items} />,
-        file: {
-            mark: <AppSourceMark app={app} size={26} />,
-            meta: reading.local.value,
-            name: appName,
-        },
-        steps: [
-            { label: steps.upload, state: "current" },
-            { label: steps.overview, state: "upcoming" },
-            { label: steps.done, state: "upcoming" },
-        ],
-        summary: { meta: reading.local.value, name: appName },
-    };
     return (
         <AppScreen
             bar={{
@@ -180,7 +169,7 @@ export function Reading({
                 onBack: onCancel,
                 title: appName,
             }}
-            rail={<Rail {...rail} />}
+            rail={<UploadRail app={app} copy={copy} />}
         >
             <ScreenTitle>{fill(reading.title.value, { app: appName })}</ScreenTitle>
             <LineRow
@@ -210,9 +199,8 @@ export function WrongFile({
     onFile: (file: File) => void;
     size: number;
 }) {
-    const { bar, intro, wrong, reading } = useIntlayer("dashboard-import-app");
+    const { bar, intro, wrong } = useIntlayer("dashboard-import-app");
     const copy = useIntroCopy(app);
-    const steps = useStepLabels();
     const appName = IMPORT_APP_NAMES[app];
     const accept = ACCEPT[app];
     let shown: ShownCopy = { body: wrong.damagedBody, title: wrong.damagedTitle };
@@ -237,20 +225,6 @@ export function WrongFile({
     } else if (app === "tuCaja") {
         shown = { body: wrong.damagedBody, title: wrong.tuCajaDamagedTitle };
     }
-    const rail: RailProps = {
-        details: <RailChecklist items={copy.items} />,
-        file: {
-            mark: <AppSourceMark app={app} size={26} />,
-            meta: reading.local.value,
-            name: appName,
-        },
-        steps: [
-            { label: steps.upload, state: "current" },
-            { label: steps.overview, state: "upcoming" },
-            { label: steps.done, state: "upcoming" },
-        ],
-        summary: { meta: reading.local.value, name: appName },
-    };
     return (
         <AppScreen
             bar={{
@@ -258,7 +232,7 @@ export function WrongFile({
                 onBack: onCancel,
                 title: appName,
             }}
-            rail={<Rail {...rail} />}
+            rail={<UploadRail app={app} copy={copy} />}
         >
             <ScreenTitle>{wrong.title}</ScreenTitle>
             <LineRow

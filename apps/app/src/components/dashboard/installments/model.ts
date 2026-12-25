@@ -8,7 +8,7 @@ import { roundMoney } from "@outlayr/money/round";
 
 import { inMain } from "@/components/dashboard/accounts/model";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { addDays, daysBetween } from "@/lib/ledger";
+import { addDays, daysBetween, daysInMonth } from "@/lib/ledger";
 
 type Books = Ledger["books"];
 
@@ -84,12 +84,8 @@ interface Payment {
 
 const toMinor = (amount: number, currency: string) => Math.round(amount * 10 ** decimalsFor(currency));
 
-function monthIndex(day: string) {
+export function monthIndex(day: string) {
     return Number(day.slice(0, 4)) * MONTHS_IN_YEAR + Number(day.slice(5, 7)) - 1;
-}
-
-function lastDayOf(day: string) {
-    return new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).getUTCDate();
 }
 
 const dayOfMonth = (day: string) => Number(day.slice(8, 10));
@@ -101,7 +97,7 @@ export function cadenceOf(days: readonly string[]): Cadence | null {
     const anchor = Math.max(...days.map(dayOfMonth));
     const monthly = days.every(
         (day, index) =>
-            dayOfMonth(day) === Math.min(anchor, lastDayOf(day)) &&
+            dayOfMonth(day) === Math.min(anchor, daysInMonth(day)) &&
             (index === 0 || monthIndex(day) - monthIndex(days[index - 1] ?? day) === 1)
     );
     if (monthly) {
@@ -472,7 +468,7 @@ export function installmentsSummary(ledger: Ledger, views: readonly PlanView[]):
     const late = active.filter((view) => view.overdue !== null);
     const [since] = late.map((view) => view.overdue?.since ?? "").toSorted((a, b) => a.localeCompare(b, "en"));
     const currentKey = ledger.today.slice(0, 7);
-    const endOfMonth = `${currentKey}-${String(lastDayOf(`${currentKey}-01`)).padStart(2, "0")}`;
+    const endOfMonth = `${currentKey}-${String(daysInMonth(`${currentKey}-01`)).padStart(2, "0")}`;
     const currentRows = active
         .flatMap((view) => openRows(view).map((row) => ({ plan: view, row })))
         .filter(({ row }) => row.day <= endOfMonth);

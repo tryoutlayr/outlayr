@@ -2,7 +2,7 @@ import Note01Icon from "@hugeicons/core-free-icons/Note01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useOnUnmount, useWhen } from "@outlayr/shared/lifecycle";
 import { useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -35,32 +35,37 @@ const TOKEN_TRIGGER =
     "group rounded-app-sm hover:bg-app-hover focus-visible:ring-ring/30 data-popup-open:text-app-tint data-popup-open:underline data-popup-open:decoration-app-tint data-popup-open:decoration-1 data-popup-open:underline-offset-4 inline-flex max-w-full min-w-0 items-center gap-1 outline-none focus-visible:ring-3";
 const POPOVER = "w-[23rem] max-w-[calc(100vw-2rem)] p-3.5";
 
-interface AmountEditorProps {
+interface EditorProps {
     children: ReactNode;
     commit: EntryCommit;
     doc: Doc;
 }
 
-export function AmountEditor({ children, commit, doc }: AmountEditorProps) {
+type PopoverOpenChange = NonNullable<ComponentProps<typeof Popover>["onOpenChange"]>;
+
+function useEditorPopover() {
     const [open, setOpen] = useState(false);
     const cancelledRef = useRef(false);
     const forms = useFormsModule(open);
+    const onOpenChange: PopoverOpenChange = (next, details) => {
+        if (next) {
+            cancelledRef.current = false;
+            setOpen(true);
+            return;
+        }
+        if (details.reason === "escape-key") {
+            cancelledRef.current = true;
+        }
+        setOpen(false);
+    };
+    return { cancelledRef, forms, onOpenChange, open, setOpen };
+}
+
+export function AmountEditor({ children, commit, doc }: EditorProps) {
+    const { cancelledRef, forms, onOpenChange, open, setOpen } = useEditorPopover();
     const { form } = useIntlayer("dashboard-transactions");
     return (
-        <Popover
-            onOpenChange={(next, details) => {
-                if (next) {
-                    cancelledRef.current = false;
-                    setOpen(true);
-                    return;
-                }
-                if (details.reason === "escape-key") {
-                    cancelledRef.current = true;
-                }
-                setOpen(false);
-            }}
-            open={open}
-        >
+        <Popover onOpenChange={onOpenChange} open={open}>
             <PopoverTrigger className={`${TOKEN_TRIGGER} justify-end text-end`} title={form.amount.value}>
                 {children}
                 <span className="sr-only">{form.amount.value}</span>
@@ -79,32 +84,11 @@ export function AmountEditor({ children, commit, doc }: AmountEditorProps) {
     );
 }
 
-interface DateEditorProps {
-    children: ReactNode;
-    commit: EntryCommit;
-    doc: Doc;
-}
-
-export function DateEditor({ children, commit, doc }: DateEditorProps) {
-    const [open, setOpen] = useState(false);
-    const cancelledRef = useRef(false);
-    const forms = useFormsModule(open);
+export function DateEditor({ children, commit, doc }: EditorProps) {
+    const { cancelledRef, forms, onOpenChange, open, setOpen } = useEditorPopover();
     const { detail } = useIntlayer("dashboard-transactions");
     return (
-        <Popover
-            onOpenChange={(next, details) => {
-                if (next) {
-                    cancelledRef.current = false;
-                    setOpen(true);
-                    return;
-                }
-                if (details.reason === "escape-key") {
-                    cancelledRef.current = true;
-                }
-                setOpen(false);
-            }}
-            open={open}
-        >
+        <Popover onOpenChange={onOpenChange} open={open}>
             <PopoverTrigger className={`${TOKEN_TRIGGER} -mx-1 -my-0.5 px-1 py-0.5`} title={detail.date.value}>
                 {children}
             </PopoverTrigger>

@@ -5,9 +5,10 @@ import type { KeyboardEvent, PointerEvent } from "react";
 
 import { useViewport } from "@/lib/viewport";
 
+import { niceScale } from "../parts";
+import { stepKey } from "./model";
 import type { FlowDay, RunningNet } from "./model";
 
-const STEPS = [1, 2, 2.5, 5, 10];
 const DESKTOP_HEIGHT = 320;
 const COMPACT_HEIGHT = 240;
 const PLOT_TOP = 42;
@@ -30,25 +31,6 @@ interface NetGeometry {
     yZero: number;
 }
 
-function scaleOf(minValue: number, maxValue: number) {
-    const min = Math.min(0, minValue);
-    const max = Math.max(0, maxValue);
-    if (max === min) {
-        return { high: 1, low: 0, ticks: [0, 1] };
-    }
-    const rough = (max - min) / 4;
-    const magnitude = 10 ** Math.floor(Math.log10(rough));
-    const step = (STEPS.find((each) => each * magnitude >= rough) ?? 10) * magnitude;
-    const low = Math.floor(min / step) * step;
-    let high = Math.ceil(max / step) * step;
-    if (high === low) {
-        high = low + step;
-    }
-    const count = Math.round((high - low) / step) + 1;
-    const ticks = Array.from({ length: count }, (_, index) => Number((low + index * step).toFixed(10)));
-    return { high, low, ticks };
-}
-
 const valueOf = (day: FlowDay, incomeTracking: boolean) => (incomeTracking ? day.net : day.cumulativeSpent);
 
 function geometryOf(flow: RunningNet, incomeTracking: boolean, width: number): NetGeometry {
@@ -59,7 +41,7 @@ function geometryOf(flow: RunningNet, incomeTracking: boolean, width: number): N
     const plotTop = compact ? PLOT_TOP_COMPACT : PLOT_TOP;
     const plotBottom = height - PLOT_BOTTOM_GAP;
     const values = flow.days.map((day) => valueOf(day, incomeTracking));
-    const scale = scaleOf(Math.min(...values, 0), Math.max(...values, 0));
+    const scale = niceScale(Math.min(...values, 0), Math.max(...values, 0));
     const count = flow.days.length;
     const xOf = (index: number) => (count <= 1 ? plotLeft : plotLeft + (index / (count - 1)) * (plotRight - plotLeft));
     const yOf = (value: number) =>
@@ -168,17 +150,6 @@ function nearestDayIndex(flow: RunningNet, clientX: number, rect: DOMRect, geome
     return Math.min(Math.max(Math.round(ratio * (count - 1)), 0), count - 1);
 }
 
-function stepFrom(list: readonly FlowDay[], activeDay: string | null, by: 1 | -1) {
-    if (list.length === 0) {
-        return null;
-    }
-    const current = activeDay === null ? -1 : list.findIndex((day) => day.day === activeDay);
-    if (current === -1) {
-        return list[by === 1 ? 0 : list.length - 1]?.day ?? null;
-    }
-    return list[Math.min(Math.max(current + by, 0), list.length - 1)]?.day ?? null;
-}
-
 function jumpDeposit(list: readonly FlowDay[], activeDay: string | null, by: 1 | -1) {
     if (list.length === 0) {
         return null;
@@ -266,15 +237,16 @@ export function RunningNetChart({
             }
         }
     };
+    const spendDayKeys = spendDays.map((day) => day.day);
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         let next: string | null = null;
         switch (event.key) {
             case "ArrowLeft": {
-                next = stepFrom(spendDays, activeDay, -1);
+                next = stepKey(spendDayKeys, activeDay, -1);
                 break;
             }
             case "ArrowRight": {
-                next = stepFrom(spendDays, activeDay, 1);
+                next = stepKey(spendDayKeys, activeDay, 1);
                 break;
             }
             case "ArrowUp": {

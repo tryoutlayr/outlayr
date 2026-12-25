@@ -483,7 +483,7 @@ function DayCalendar({
                     aria-disabled="true"
                     className={cn(
                         "border-app-rule text-muted-foreground relative border-t border-r p-0 opacity-40",
-                        phone ? "h-[54px]" : "h-[86px] @max-[57rem]:h-[76px]"
+                        blankClass
                     )}
                     data-daybook="cell"
                     key={cell.day}
@@ -521,7 +521,7 @@ function DayCalendar({
                 aria-pressed={on}
                 className={cn(
                     "border-app-rule relative min-w-0 border-t border-r p-0 text-left transition-colors outline-none",
-                    phone ? "h-[54px]" : "h-[86px] @max-[57rem]:h-[76px]",
+                    blankClass,
                     "focus-visible:outline-app-tint focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
                     on ? "bg-app-group shadow-[inset_0_0_0_1px_var(--color-app-ink)]" : "hover:bg-app-hover"
                 )}

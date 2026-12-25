@@ -20,7 +20,7 @@ import { viewTransition } from "@/lib/motion";
 import { useViewport } from "@/lib/viewport";
 
 import { useBankFiling, useBankLink, BankLinkDialogs } from "./banks";
-import { useSettingsLive } from "./directory";
+import { useNeedsSignIn, useSettingsLive } from "./directory";
 import { FindSettingButton, SettingsHubList } from "./nav";
 import { PageHeader, SettingRow, SettingsSection, StatStrip } from "./parts";
 import { AccentRow, AnimatedChartsRow, ClockRow, IncomeTrackingRow, ShowCentsRow, ThemeRow } from "./quick-controls";
@@ -70,11 +70,9 @@ function useSyncStat() {
 }
 
 function useConnectionsStat() {
-    const copy = useIntlayer("dashboard-settings");
     const { banks, relink } = useSettingsLive();
     const agents = useQuery(connectionsQuery).data;
-    const needsSignIn = (count: number) =>
-        count === 1 ? copy.frame.needsSignInOne : copy.frame.needsSignInMany({ count });
+    const needsSignIn = useNeedsSignIn();
     if (banks === undefined || banks === null || agents === undefined) {
         return {
             caption: relink > 0 ? needsSignIn(relink) : undefined,

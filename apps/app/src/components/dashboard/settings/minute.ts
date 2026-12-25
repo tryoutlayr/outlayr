@@ -6,3 +6,5 @@ export const subscribeMinute = (notify: () => void) => {
 };
 
 export const currentMinute = () => Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS;
+
+export const serverMinute = () => 0;

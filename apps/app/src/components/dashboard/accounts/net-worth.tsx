@@ -17,9 +17,10 @@ import { cn } from "@/lib/utils";
 
 import { EmptyAccounts } from "./accounts-screen";
 import { Glyph } from "./glyph";
-import { accountRows, monthlyChanges, rangeDays, ratesFor, worthSeries } from "./model";
+import { accountRows, groupRows, monthlyChanges, rangeDays, rateNumber, ratesFor, worthSeries } from "./model";
 import type { AccountRow, Rate, WorthRange } from "./model";
 import { AccountMoney, fitFigure, useAccountsMoney } from "./money";
+import { Section } from "./parts";
 import type { WorthChart as WorthPlot } from "./worth-chart";
 
 const RANGES = ["month", "quarter", "sixMonths", "year", "all"] as const satisfies readonly WorthRange[];
@@ -35,13 +36,6 @@ interface WorthBook {
     rate: Rate | null;
     total: number;
     value: number;
-}
-
-function rateNumber(value: number, locale: string) {
-    return new Intl.NumberFormat(locale, {
-        maximumFractionDigits: 4,
-        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    }).format(value);
 }
 
 function buildBooks(ledger: ReturnType<typeof useDashboard>["ledger"], rows: readonly AccountRow[]) {
@@ -98,10 +92,11 @@ function useNetWorthModel(range: WorthRange) {
         .map((point) => ({ change: changeByDay.get(point.day) ?? null, point }))
         .filter(({ point }) => point.day.slice(0, 7) >= opened)
         .toReversed();
+    const { assets, cards } = groupRows(rows);
     return {
-        assets: rows.filter((row) => row.kind === "asset"),
+        assets,
         books: buildBooks(ledger, rows),
-        cards: rows.filter((row) => row.kind === "liability"),
+        cards,
         monthly,
         now: points.at(-1),
         points,
@@ -110,34 +105,6 @@ function useNetWorthModel(range: WorthRange) {
 }
 
 type NetWorthModel = ReturnType<typeof useNetWorthModel>;
-
-function SectionHead({ right, title }: { right?: ReactNode; title: ReactNode }) {
-    return (
-        <div className="flex min-h-9 items-center justify-between gap-3 border-b">
-            <h2 className="text-app-label min-w-0 font-semibold wrap-anywhere">{title}</h2>
-            {right}
-        </div>
-    );
-}
-
-function Section({
-    children,
-    className,
-    right,
-    title,
-}: {
-    children: ReactNode;
-    className?: string;
-    right?: ReactNode;
-    title: ReactNode;
-}) {
-    return (
-        <section className={cn("min-w-0", className)}>
-            <SectionHead right={right} title={title} />
-            {children}
-        </section>
-    );
-}
 
 function Count({ count, text }: { count: number; text: string }) {
     const locale = useNumberLocale();

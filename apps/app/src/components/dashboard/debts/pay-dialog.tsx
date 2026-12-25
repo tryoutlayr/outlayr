@@ -16,11 +16,12 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 
 import { useDateFormat } from "../home/format";
 import { DebtShell } from "./dialog-shell";
-import { movedRows, moveProblems, useMoneyAccounts, useMove, useSettledToast, useWrite } from "./dialog-support";
+import { moveProblems, useMoneyAccounts, useMove, useSettledToast, useWrite } from "./dialog-support";
 import type { Move, Problem } from "./dialog-support";
 import type { DebtFlow } from "./flow-context";
 import type { DebtRow } from "./model";
 import { AfterThis, AmountField, DebtForm, MoveFields, NoteField, ProblemLine } from "./money-fields";
+import { movedRows } from "./new-debt-write";
 import { liveLine } from "./parts";
 import type { DebtVerb } from "./writes";
 

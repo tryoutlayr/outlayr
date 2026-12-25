@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { Param } from "@/components/dashboard/search-params";
+import { Param, searchPatcher } from "@/components/dashboard/search-params";
 
 const Search = Schema.Struct({
     selected: Schema.optional(Param),
@@ -67,12 +67,4 @@ export const selectionParam = (selection: FlowSelection | null): string | null =
 /** The page's own params, plus the category that lives with the other dashboard filters. */
 export type FlowPatch = { [Key in keyof CashFlowSearch]?: string | null } & { category?: string | null };
 
-export const patched = (prev: CashFlowSearch, patch: FlowPatch): CashFlowSearch => {
-    const next: Record<string, string | undefined> = Object.fromEntries(Object.entries(prev));
-    for (const [key, value] of Object.entries(patch)) {
-        if (key === "selected" || key === "category" || key === "view") {
-            next[key] = value ?? undefined;
-        }
-    }
-    return next;
-};
+export const patched = searchPatcher<CashFlowSearch, FlowPatch>();

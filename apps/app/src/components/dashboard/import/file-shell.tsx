@@ -1,5 +1,4 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -9,7 +8,7 @@ import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { ImportOriginContext } from "./parts";
+import { BackToData, ImportOriginContext } from "./parts";
 import { Rail } from "./rail";
 import type { RailProps, RailStep, RailStepState } from "./rail";
 
@@ -118,17 +117,7 @@ export function FileShell({
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
             <div>
-                {fromData && !busy ? (
-                    <div className="border-app-rule flex min-h-12 min-w-0 items-center gap-2 border-b">
-                        <Link
-                            className="text-app-body text-app-muted hover:text-app-ink focus-visible:ring-app-tint/25 rounded-app-sm flex min-h-11 items-center gap-1.5 outline-none focus-visible:ring-2"
-                            to="/settings/data"
-                        >
-                            <Glyph icon={ArrowLeft01Icon} size={16} />
-                            {copy.backToData}
-                        </Link>
-                    </div>
-                ) : null}
+                {fromData && !busy ? <BackToData /> : null}
                 <div className="border-app-rule flex min-h-16 items-center gap-2 border-b py-2">
                     {onBack ? (
                         <Button

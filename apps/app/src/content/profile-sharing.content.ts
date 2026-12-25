@@ -68,28 +68,6 @@ const profileSharing = {
                     })
                 ),
             }),
-            owner: t({
-                en: "Owner",
-                de: "Inhaber",
-                es: "Dueño",
-                fr: "Propriétaire",
-                pt: "Dono",
-                it: "Proprietario",
-                nl: "Eigenaar",
-                ja: "オーナー",
-                ko: "소유자",
-            }),
-            you: t({
-                en: "You",
-                de: "Du",
-                es: "Tú",
-                fr: "Vous",
-                pt: "Você",
-                it: "Tu",
-                nl: "Jij",
-                ja: "自分",
-                ko: "나",
-            }),
         },
         error: {
             close: t({
@@ -726,17 +704,6 @@ const profileSharing = {
                 nl: "Leden",
                 ja: "メンバー",
                 ko: "멤버",
-            }),
-            you: t({
-                en: "You",
-                de: "Du",
-                es: "Tú",
-                fr: "Vous",
-                pt: "Você",
-                it: "Tu",
-                nl: "Jij",
-                ja: "自分",
-                ko: "나",
             }),
         },
         month: {

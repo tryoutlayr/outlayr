@@ -17,9 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNumberLocale } from "@/lib/exchange-locale";
-import { money } from "@/lib/ledger";
+import { money, addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
-import { addDays, walk } from "@/lib/recurring";
+import { walk } from "@/lib/recurring";
 import type { Schedule } from "@/lib/recurring";
 import { draftProblems } from "@/lib/recurring-writes";
 import type { DraftProblem, ScheduleDraft } from "@/lib/recurring-writes";
@@ -182,15 +182,24 @@ function PreviewList({ amount, rows }: { amount: string; rows: readonly Preview[
     );
 }
 
-function EndingSelect({
-    onChange,
-    onInvalid,
-    values,
-}: {
+interface EndingProps {
     onChange: (endDay: string | null) => void;
     onInvalid: (invalid: boolean) => void;
-    values: Values;
-}) {
+    values: Pick<Values, "endDay" | "startDay">;
+}
+
+function endingOnChange({ onChange, onInvalid, values }: EndingProps) {
+    return (next: string | null) => {
+        if (next === "never") {
+            onInvalid(false);
+            onChange(null);
+        } else if (next === "date" && values.endDay === null) {
+            onChange(addDays(values.startDay, 365));
+        }
+    };
+}
+
+function EndingSelect({ onChange, onInvalid, values }: EndingProps) {
     const copy = useIntlayer("dashboard-recurring-dialogs");
     const choice = values.endDay === null ? "never" : "date";
     const items = [
@@ -198,18 +207,7 @@ function EndingSelect({
         { label: copy.form.onDate.value, value: "date" },
     ];
     return (
-        <Select
-            items={items}
-            onValueChange={(next) => {
-                if (next === "never") {
-                    onInvalid(false);
-                    onChange(null);
-                } else if (next === "date" && values.endDay === null) {
-                    onChange(addDays(values.startDay, 365));
-                }
-            }}
-            value={choice}
-        >
+        <Select items={items} onValueChange={endingOnChange({ onChange, onInvalid, values })} value={choice}>
             <SelectTrigger aria-label={copy.fields.ending.value}>
                 <SelectValue />
             </SelectTrigger>
@@ -224,30 +222,11 @@ function EndingSelect({
     );
 }
 
-function EndingTabs({
-    onChange,
-    onInvalid,
-    values,
-}: {
-    onChange: (endDay: string | null) => void;
-    onInvalid: (invalid: boolean) => void;
-    values: Pick<Values, "endDay" | "startDay">;
-}) {
+function EndingTabs({ onChange, onInvalid, values }: EndingProps) {
     const copy = useIntlayer("dashboard-recurring-dialogs");
     const choice = values.endDay === null ? "never" : "date";
     return (
-        <Tabs
-            className="gap-0"
-            onValueChange={(next) => {
-                if (next === "never") {
-                    onInvalid(false);
-                    onChange(null);
-                } else if (next === "date" && values.endDay === null) {
-                    onChange(addDays(values.startDay, 365));
-                }
-            }}
-            value={choice}
-        >
+        <Tabs className="gap-0" onValueChange={endingOnChange({ onChange, onInvalid, values })} value={choice}>
             <TabsList aria-label={copy.fields.ending.value} className="bg-app-fill w-full p-1" size="input">
                 <TabsTrigger className="flex-1" value="never">
                     {copy.form.never}

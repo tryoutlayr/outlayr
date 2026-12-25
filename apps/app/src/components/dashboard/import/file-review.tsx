@@ -20,8 +20,9 @@ import type { BalanceProjection } from "./done-totals";
 import { changeIntoAccount } from "./draft";
 import type { Draft, DraftStore } from "./draft";
 import { useFileMeta } from "./file-meta";
-import { AccountPick } from "./file-parts";
+import { AccountPick, draftName, NONE } from "./file-parts";
 import { FileShell, fileSteps, railSteps, stepPosition, useFileStepLabels } from "./file-shell";
+import { netTone, netToneKind } from "./history-detail";
 import type { FileModel, ModelRow } from "./model";
 import { ImportOriginContext, SOURCE_ICON } from "./parts";
 import type { RailBalance, RailFact } from "./rail";
@@ -30,16 +31,7 @@ import { ReviewTable, SelectAllBox } from "./review-table";
 
 const PAGE = 16;
 const MATCHED = 0.005;
-const NONE_ACCOUNT = "none";
-
 type Filter = "all" | "duplicates" | "new" | "pick";
-
-const EXTENSION = { csv: ".csv", notion: "", pdf: ".pdf" } as const;
-const HAS_EXTENSION = /\.[^./\\]+$/;
-export const fileLabel = (draft: Pick<Draft, "name" | "source">) => {
-    const extension = EXTENSION[draft.source];
-    return extension !== "" && !HAS_EXTENSION.test(draft.name) ? `${draft.name}${extension}` : draft.name;
-};
 
 /** Rows bound for an account the user chose to leave out never get written. */
 export function importable(model: FileModel) {
@@ -188,13 +180,6 @@ function NoticeRow({ action, children }: { action?: ReactNode; children: ReactNo
 const TABS_TRIGGER =
     "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-9 flex-1 gap-1.5 rounded-md max-sm:min-h-11";
 
-function netToneKind(net: number): "danger" | "default" | "income" {
-    if (net === 0) {
-        return "default";
-    }
-    return net > 0 ? "income" : "danger";
-}
-
 function tabsOf(
     counts: { all: number; duplicates: number; new: number; pick: number },
     review: ReturnType<typeof useIntlayer<"dashboard-import">>["review"],
@@ -283,7 +268,7 @@ function ReviewToolbar({
                 {pickedCount > 0 ? (
                     <span className="dash-figure flex flex-col">
                         {[...selectedNet].map(([code, total]) => (
-                            <span className={netToneLabel(total)} key={code}>
+                            <span className={netTone(total)} key={code}>
                                 {money(total, code, "always")}
                             </span>
                         ))}
@@ -322,10 +307,10 @@ function IntoPicker({ disabled, draft, store }: { disabled: boolean; draft: Draf
     return (
         <AccountPick
             disabled={disabled}
-            extra={[{ label: copy.match.none.value, value: NONE_ACCOUNT }]}
-            onPick={(value) => changeIntoAccount(store, draft, value === NONE_ACCOUNT ? null : value)}
+            extra={[{ label: copy.match.none.value, value: NONE }]}
+            onPick={(value) => changeIntoAccount(store, draft, value === NONE ? null : value)}
             placeholder={copy.resolve.pickAccount.value}
-            value={draft.intoAccountId ?? NONE_ACCOUNT}
+            value={draft.intoAccountId ?? NONE}
         />
     );
 }
@@ -890,14 +875,14 @@ export function ReviewStep({
             file={{
                 mark: <Glyph className="text-muted-foreground flex-none" icon={SOURCE_ICON[draft.source]} size={26} />,
                 meta: fileMeta.meta,
-                name: fileLabel(draft),
+                name: draftName(draft),
             }}
             onBack={onBack}
             onCancel={cancel}
             phoneTitle={steps.review}
             step="review"
             steps={stepsRail}
-            summary={{ meta: fileMeta.summaryMeta, name: fileLabel(draft) }}
+            summary={{ meta: fileMeta.summaryMeta, name: draftName(draft) }}
         >
             <section className="min-w-0 flex-1">
                 <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
@@ -1019,11 +1004,4 @@ export function ReviewStep({
             </section>
         </FileShell>
     );
-}
-
-function netToneLabel(net: number) {
-    if (net === 0) {
-        return "";
-    }
-    return net > 0 ? "text-app-income" : "text-app-danger-text";
 }

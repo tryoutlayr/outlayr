@@ -3,7 +3,7 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange } from "@outlayr/shared/lifecycle";
-import { useSyncExternalStore, useState } from "react";
+import { useState } from "react";
 import type { AnimationEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -17,6 +17,7 @@ import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useOnline } from "@/hooks/use-online";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { wholePercentFormat } from "@/lib/percent-format";
 import { cn } from "@/lib/utils";
@@ -40,12 +41,11 @@ import {
     standingOf,
 } from "./model";
 import type { GoalView, GoalsSummary, SharedAccount } from "./model";
-import { GoalBar, GoalMenu, ReachedBadge, StandingBadge, useGoalMoney } from "./parts";
+import { GoalBar, GoalMenu, PERCENT, ReachedBadge, StandingBadge, useGoalMoney } from "./parts";
 import { goalFor } from "./search";
 import type { GoalsSearch, SetGoalsSearch } from "./search";
 import { missingRateMessage } from "./shared";
 
-const PERCENT = 100;
 const GRID =
     "grid grid-cols-[1.62fr_1.48fr_1fr_1fr_1.3fr_1.12fr_36px] items-center gap-x-4 @max-[56rem]:grid-cols-[1.45fr_1.36fr_1fr_1.2fr_36px] @max-[56rem]:[&>*:nth-child(4)]:hidden @max-[56rem]:[&>*:nth-child(6)]:hidden";
 const ROW =
@@ -59,22 +59,6 @@ function openerOf(id: string | null) {
         id === null ? null : document.querySelector<HTMLElement>(`[data-recurring-opener="${CSS.escape(id)}"]`);
     return target ?? document.querySelector<HTMLElement>("[data-goals-list]");
 }
-
-const subscribeOnline = (listener: () => void) => {
-    window.addEventListener("online", listener);
-    window.addEventListener("offline", listener);
-    return () => {
-        window.removeEventListener("online", listener);
-        window.removeEventListener("offline", listener);
-    };
-};
-
-const useOnline = () =>
-    useSyncExternalStore(
-        subscribeOnline,
-        () => navigator.onLine,
-        () => true
-    );
 
 function useGoalsModel() {
     const { ledger, overview } = useDashboard();

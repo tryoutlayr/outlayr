@@ -1610,6 +1610,16 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         setStepDir(undefined);
         setSearch({ entry: null });
     };
+    const batchHeader = (
+        <BatchHeader
+            accountName={list.names.account}
+            batchId={query.batch}
+            batchOf={list.batchOf}
+            fallbackName={words.page.import.value}
+            offsetAt={ledger.offsetAt}
+            onClear={() => setSearch({ ...CLEARED, type: null })}
+        />
+    );
 
     return (
         <main
@@ -1658,14 +1668,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             {queueDoneView ??
                 (fullWidth ? (
                     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                        <BatchHeader
-                            accountName={list.names.account}
-                            batchId={query.batch}
-                            batchOf={list.batchOf}
-                            fallbackName={words.page.import.value}
-                            offsetAt={ledger.offsetAt}
-                            onClear={() => setSearch({ ...CLEARED, type: null })}
-                        />
+                        {batchHeader}
                         {toolbar()}
                         <div className="flex min-w-0 shrink-0 flex-col gap-2 py-2 empty:hidden">{notices()}</div>
                         <RowsSurface
@@ -1677,14 +1680,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                     </div>
                 ) : (
                     <>
-                        <BatchHeader
-                            accountName={list.names.account}
-                            batchId={query.batch}
-                            batchOf={list.batchOf}
-                            fallbackName={words.page.import.value}
-                            offsetAt={ledger.offsetAt}
-                            onClear={() => setSearch({ ...CLEARED, type: null })}
-                        />
+                        {batchHeader}
                         <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 xl:grid-cols-[400px_minmax(0,1fr)]">
                             <section className="xl:border-border flex min-h-0 min-w-0 flex-col xl:border-e xl:pe-4">
                                 {toolbar()}

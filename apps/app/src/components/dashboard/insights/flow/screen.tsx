@@ -23,7 +23,7 @@ import { useCategoryColors } from "../shell/colors";
 import { CONTROL } from "../shell/control";
 import { Drill } from "./drill";
 import { useFlowDates } from "./format";
-import { FlowInspector } from "./inspector";
+import { entriesLabelOf, FlowInspector } from "./inspector";
 import { FlowLead } from "./lead";
 import { categoryHistoryOf, drillOf, headlineOf, runningNetOf, waterfallOf } from "./model";
 import { RunningNetChart } from "./net-chart";
@@ -150,7 +150,7 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
     const { incomeTracking } = useContext(LedgerSettingsContext);
     const copy = useIntlayer("dashboard-insights-flow");
     const fmt = useInsightsFormat(ledger);
-    const dates = useFlowDates();
+    const dates = useFlowDates(fmt.date);
     const categoryColor = useCategoryColors();
     const categoryLabel = useCategoryLabel();
     const { accounts, span } = filters;
@@ -182,8 +182,7 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
             historyNote = copy.history.same.value;
         }
     }
-    const entriesLabel = (count: number) =>
-        count === 1 ? copy.entries.one.value : copy.entries.many({ count: String(count) }).value;
+    const entriesLabel = entriesLabelOf(copy);
 
     const close = () => {
         if (selectedRaw !== null) {

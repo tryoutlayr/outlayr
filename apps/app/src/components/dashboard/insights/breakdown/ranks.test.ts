@@ -7,7 +7,7 @@ import { prepareLedger } from "../../../../lib/dashboard-series-ledger";
 import { periodOf } from "../../../../lib/dashboard-series-period";
 import { categoryRow, ledgerBooks, transactionRow } from "../../../../lib/test-ledger";
 import { spanLinkOf } from "../flow/links";
-import { niceScale } from "./chart";
+import { niceScale } from "../parts";
 import { selectionFlows } from "./model";
 import { headlineOf, rankChartOf } from "./ranks";
 import { patched, selectionSpan, viewOf } from "./search";

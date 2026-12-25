@@ -27,7 +27,8 @@ import { useRecurringData } from "@/components/dashboard/recurring/data";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { NEUTRAL_COLOR, startOfDay } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { addDays, chargesIn, isActive } from "@/lib/recurring";
+import { addDays } from "@/lib/ledger";
+import { chargesIn, isActive } from "@/lib/recurring";
 import type { Schedule } from "@/lib/recurring";
 
 /** Entries with no category still count toward the month; they get a row but no plan of their own. */

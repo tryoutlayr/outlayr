@@ -2,7 +2,6 @@ import LinkSquare02Icon from "@hugeicons/core-free-icons/LinkSquare02Icon";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -18,20 +17,12 @@ import type { Ledger } from "@/lib/dashboard-series-ledger";
 import type { LedgerBooks } from "@/lib/ledger-books";
 import { recordBooks } from "@/lib/ledger-db";
 
+import { Row } from "./fields";
 import { useLedgerDb } from "./flows";
 import { Glyph } from "./glyph";
 import { movePlan, moveTargets } from "./move-entries";
 
 type Account = LedgerBooks["accounts"][number];
-
-function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
-    return (
-        <div className="text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-b-0">
-            <span className="text-muted-foreground min-w-0">{label}</span>
-            <span className="dash-figure shrink-0 font-mono whitespace-nowrap tabular-nums">{children}</span>
-        </div>
-    );
-}
 
 export function MoveDialog({
     account,

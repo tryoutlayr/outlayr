@@ -3,7 +3,7 @@ import FilterHorizontalIcon from "@hugeicons/core-free-icons/FilterHorizontalIco
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange, useOnMount } from "@outlayr/shared/lifecycle";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -23,14 +23,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useOnline } from "@/hooks/use-online";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
 import { ComingUpHead, ComingUpRows, MonthHeader } from "./coming-up";
-import { comingRows, debtFree, installmentsSummary, monthTotals, planById, planViews, visibleRows } from "./model";
+import {
+    comingRows,
+    debtFree,
+    installmentsSummary,
+    monthIndex,
+    monthTotals,
+    planById,
+    planViews,
+    visibleRows,
+} from "./model";
 import type { ComingRow, InstallmentsSummary, MonthTotal, PlanView } from "./model";
 import { PlanRows } from "./plan-list";
+import { KpiBand } from "./plan-parts";
 import type { InstallmentsSearch, SetInstallmentsSearch } from "./search";
 import { PlanPanel } from "./sheet";
 
@@ -41,25 +52,8 @@ const MONTHS_SHOWN = 8;
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 const NOOP: SetInstallmentsSearch = () => undefined;
 const EMPTY_SEARCH: InstallmentsSearch = {};
-const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 const TAB_TRIGGER =
     "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-full flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none";
-
-const subscribeOnline = (listener: () => void) => {
-    window.addEventListener("online", listener);
-    window.addEventListener("offline", listener);
-    return () => {
-        window.removeEventListener("online", listener);
-        window.removeEventListener("offline", listener);
-    };
-};
-
-const useOnline = () =>
-    useSyncExternalStore(
-        subscribeOnline,
-        () => navigator.onLine,
-        () => true
-    );
 
 function useModel() {
     const { ledger } = useDashboard();
@@ -114,24 +108,7 @@ function ScreenKpis({ summary }: { summary: InstallmentsSummary }) {
             tone: "",
         },
     ];
-    return (
-        <dl className="border-app-rule grid min-w-0 grid-cols-2 gap-x-6 gap-y-4 border-b py-5 @min-[40rem]:flex @min-[40rem]:items-stretch @min-[40rem]:gap-0 @min-[40rem]:[&>*+*]:border-s @min-[40rem]:[&>*+*]:ps-6">
-            {cells.map((cell) => (
-                <div className="flex min-w-0 flex-1 flex-col" key={cell.key}>
-                    <dt className="text-app-label text-muted-foreground font-medium">{cell.label}</dt>
-                    <dd
-                        className={cn(
-                            "dash-figure text-app-figure mt-1 max-w-full overflow-x-auto overflow-y-hidden font-medium tracking-[-0.02em] whitespace-nowrap",
-                            cell.tone
-                        )}
-                    >
-                        {cell.value}
-                    </dd>
-                    <dd className="text-muted-foreground text-app-label mt-0.5 min-h-4 truncate">{cell.note}</dd>
-                </div>
-            ))}
-        </dl>
-    );
+    return <KpiBand cells={cells} />;
 }
 
 function AccountFilter({

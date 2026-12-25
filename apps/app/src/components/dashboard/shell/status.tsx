@@ -10,28 +10,13 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
+import { useOnline } from "@/hooks/use-online";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 import { cn } from "@/lib/utils";
 
 import { StatusBarsNode } from "./status-bars";
-
-const subscribeOnline = (listener: () => void) => {
-    window.addEventListener("online", listener);
-    window.addEventListener("offline", listener);
-    return () => {
-        window.removeEventListener("online", listener);
-        window.removeEventListener("offline", listener);
-    };
-};
-
-const useOnline = () =>
-    useSyncExternalStore(
-        subscribeOnline,
-        () => navigator.onLine,
-        () => true
-    );
 
 const useSync = () => useSyncExternalStore(subscribeSync, readSync, () => INITIAL_SYNC);
 

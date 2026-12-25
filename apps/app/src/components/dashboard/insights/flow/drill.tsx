@@ -1,7 +1,7 @@
 import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { useHotkeys } from "@tanstack/react-hotkeys";
-import { Fragment, useContext } from "react";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -16,32 +16,13 @@ import { useInsightsFormat } from "../format";
 import { useCategoryLabel } from "../overview/format";
 import { FIGURE } from "../parts";
 import { useCategoryColors } from "../shell/colors";
-import { Headline, HeadlineFigure } from "../shell/headline";
+import { figure, Headline, marked, token } from "../shell/headline";
 import { InspectorPane, SectionHeader } from "../shell/parts";
 import { HistoryLine } from "./history";
 import { entriesLabelOf, EntryList, OpenTransactionsButton, spanLabelOf } from "./inspector";
 import { spanLinkOf, transactionsSearchOf } from "./links";
 import { categoryHistoryOf, drillOf } from "./model";
 import type { Drill as DrillModel, DrillMerchant } from "./model";
-
-const MARK = "\uE000";
-const token = (slot: string) => `${MARK}${slot}${MARK}`;
-const figure = (value: string) => <HeadlineFigure>{value}</HeadlineFigure>;
-
-function marked(template: string, nodes: Record<string, ReactNode>): ReactNode {
-    const keys = Object.keys(nodes);
-    if (keys.length === 0) {
-        return template;
-    }
-    const pattern = new RegExp(`(${keys.join("|")})`, "u");
-    return template
-        .split(pattern)
-        .filter((part) => part !== "")
-        .map((part, index) => {
-            const node = nodes[part];
-            return node === undefined ? part : <Fragment key={index}>{node}</Fragment>;
-        });
-}
 
 function useDrill(categoryId: string) {
     const { filters, ledger } = useDashboard();

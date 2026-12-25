@@ -304,17 +304,6 @@ const dashboardOnboarding = {
                 ja: "ファイルの拡張子は.mmbackupです",
                 ko: "파일 확장자는 .mmbackup이에요",
             }),
-            back: t({
-                en: "Back",
-                de: "Zurück",
-                es: "Atrás",
-                fr: "Retour",
-                pt: "Voltar",
-                it: "Indietro",
-                nl: "Terug",
-                ja: "戻る",
-                ko: "뒤로",
-            }),
             choose: t({
                 en: "Choose the backup",
                 de: "Backup auswählen",

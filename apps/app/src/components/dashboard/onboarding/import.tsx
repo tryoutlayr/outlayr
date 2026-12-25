@@ -118,7 +118,7 @@ export function ImportSources({ onMoneyManager, onSkip }: { onMoneyManager: () =
 }
 
 export function MoneyManagerSteps({ onBack }: { onBack: () => void }) {
-    const { moneyManager } = useIntlayer("dashboard-onboarding");
+    const { back, moneyManager } = useIntlayer("dashboard-onboarding");
     const { currency } = useLedgerSettings();
     const steps = [moneyManager.one, moneyManager.two, moneyManager.three];
     return (
@@ -129,7 +129,7 @@ export function MoneyManagerSteps({ onBack }: { onBack: () => void }) {
                     <span className={`mr-auto ${QUIET}`}>{moneyManager.fileHint}</span>
                     <Button onClick={onBack} size="lg" variant="ghost">
                         <HugeiconsIcon icon={ArrowLeft02Icon} />
-                        {moneyManager.back}
+                        {back}
                     </Button>
                     <PhoneButton>
                         <HugeiconsIcon icon={Upload04Icon} />

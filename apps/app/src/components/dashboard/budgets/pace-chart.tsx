@@ -1,10 +1,12 @@
 import { useIntlayer } from "react-intlayer";
-import { Line, LineChart, ReferenceDot, ReferenceLine, Text, XAxis, YAxis } from "recharts";
+import { Line, LineChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { addDays, daysBetween } from "@/lib/ledger";
+
+import { EdgeTick } from "../chart-tick";
 
 const PACE_PLOT = { height: 174, width: 610 };
 const CHART_LEFT = 52;
@@ -26,37 +28,8 @@ interface PaceDatum {
     forecast: number | null;
 }
 
-function PaceTick({
-    index,
-    payload,
-    textAnchor,
-    tickFormatter,
-    verticalAnchor,
-    visibleTicksCount,
-    x,
-    y,
-}: XAxisTickContentProps) {
-    const value = String(payload.value);
-    const label = tickFormatter?.(value, index) ?? value;
-    let anchor = textAnchor;
-    if (index === 0) {
-        anchor = "start";
-    } else if (index === visibleTicksCount - 1) {
-        anchor = "end";
-    }
-    return (
-        <Text
-            className="text-app-caption"
-            fill="var(--color-app-muted)"
-            style={{ fontFamily: "var(--font-app-mono)", fontVariantNumeric: "tabular-nums" }}
-            textAnchor={anchor}
-            verticalAnchor={verticalAnchor}
-            x={x}
-            y={y}
-        >
-            {label}
-        </Text>
-    );
+function PaceTick(props: XAxisTickContentProps) {
+    return <EdgeTick {...props} className="text-app-caption" style={{ fontFamily: "var(--font-app-mono)" }} />;
 }
 
 function paceTickIndexes(phase: "ahead" | "closed" | "current", total: number, todayIndex: number | null) {

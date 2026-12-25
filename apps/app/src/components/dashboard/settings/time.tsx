@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 import { SettingsDialogContent } from "./dialog-content";
 import { SettingsDialogFooter } from "./dialog-footer";
 import { instantStatusText, useInstantSetting } from "./instant-save";
-import { currentMinute, subscribeMinute } from "./minute";
+import { currentMinute, serverMinute, subscribeMinute } from "./minute";
 import { SectionHead, SettingRow, SettingsSection } from "./parts";
 import { ClockRow } from "./quick-controls";
 import { SETTING_FIELD_IDS } from "./registry";
@@ -381,8 +381,6 @@ function HomeZone({
         </>
     );
 }
-
-const serverMinute = () => 0;
 
 function zoneLabel(timeZone: string) {
     try {

@@ -388,11 +388,7 @@ export function UploadStep({
                             <Glyph className="text-app-ink flex-none" icon={SOURCE_ICON[kind]} size={24} />
                             <div className="min-w-0 flex-1">
                                 <b className="text-app-body block leading-5 font-medium wrap-anywhere">{file.name}</b>
-                                <small className="text-muted-foreground text-app-label block leading-5">
-                                    {reading
-                                        ? `${fileSize(file.size)} · ${upload.inProgress}`
-                                        : `${fileSize(file.size)} · ${problem === "overLimit" ? problemCopy.overLimit : upload.notReadMeta}`}
-                                </small>
+                                <small className="text-muted-foreground text-app-label block leading-5">{meta}</small>
                             </div>
                             <RowAction kind={kind} onFile={onFile} onRemove={onRemove} problem={problem} />
                         </div>

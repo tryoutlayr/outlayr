@@ -55,17 +55,21 @@ const writeSeen = (seenAt: number) => {
     }
 };
 
-async function copyValue(value: string) {
-    try {
-        await navigator.clipboard.writeText(value);
-        return true;
-    } catch {
-        return false;
-    }
+function useCopy() {
+    const copy = useIntlayer("dashboard-invite");
+    return async (value: string) => {
+        try {
+            await navigator.clipboard.writeText(value);
+            toast(copy.copied.value);
+        } catch {
+            toast.error(copy.copyFailed.value);
+        }
+    };
 }
 
 function useShareInvite(code: string | null) {
     const copy = useIntlayer("dashboard-invite");
+    const copyValue = useCopy();
     const { locale } = useLocale();
     return async () => {
         if (code === null) {
@@ -77,25 +81,15 @@ function useShareInvite(code: string | null) {
             await navigator.share({ text }).catch(() => undefined);
             return;
         }
-        const ok = await copyValue(text);
-        if (ok) {
-            toast(copy.copied.value);
-        } else {
-            toast.error(copy.copyFailed.value);
-        }
+        await copyValue(text);
     };
 }
 
 function CopyButton({ label, value }: { label?: ReactNode; value: string }) {
     const copy = useIntlayer("dashboard-invite");
+    const copyValue = useCopy();
     const write = () => {
-        void copyValue(value).then((ok) => {
-            if (ok) {
-                toast(copy.copied.value);
-            } else {
-                toast.error(copy.copyFailed.value);
-            }
-        });
+        void copyValue(value);
     };
     return (
         <Button className="ms-1 shrink-0" data-setting-control="" onClick={write} size="sm" variant="outline">

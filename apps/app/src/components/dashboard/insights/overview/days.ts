@@ -76,7 +76,7 @@ export interface DaybookYear extends DaybookBase {
 
 export type Daybook = DaybookCalendar | DaybookYear;
 
-const byId = (a: string, b: string) => {
+export const byId = (a: string, b: string) => {
     if (a < b) {
         return -1;
     }

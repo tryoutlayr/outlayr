@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -7,31 +6,9 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { cn } from "@/lib/utils";
 
 import { useInsightsFormat } from "../format";
-import { Headline, HeadlineFigure } from "../shell/headline";
+import { figure, Headline, marked, token } from "../shell/headline";
 import type { HeadlineFact } from "./model";
 import type { Measure } from "./options";
-
-const MARK = "\uE000";
-const token = (slot: string) => `${MARK}${slot}${MARK}`;
-
-function figureOf(value: string) {
-    return <HeadlineFigure>{value}</HeadlineFigure>;
-}
-
-function marked(template: string, figures: Record<string, string>): ReactNode {
-    const keys = Object.keys(figures);
-    if (keys.length === 0) {
-        return template;
-    }
-    const pattern = new RegExp(`(${keys.join("|")})`, "u");
-    return template
-        .split(pattern)
-        .filter((part) => part !== "")
-        .map((part, index) => {
-            const value = figures[part];
-            return value === undefined ? part : <Fragment key={index}>{figureOf(value)}</Fragment>;
-        });
-}
 
 const partialTitle = (
     words: ReturnType<typeof useIntlayer<"dashboard-insights-year">>["headline"],
@@ -81,7 +58,7 @@ export function YearLead({
     } else if (fact.kind === "partial") {
         const amount = token("amount");
         title = marked(partialTitle(words, fact.measure, fact.months, amount), {
-            [amount]: fmt.whole(fact.total),
+            [amount]: figure(fmt.whole(fact.total)),
         });
         const last = monthName(fact.lastMonth);
         let second: ReactNode;
@@ -89,23 +66,23 @@ export function YearLead({
             if (fact.rate === null) {
                 const average = token("average");
                 second = marked(words.keptAverage({ average, month: last }).value, {
-                    [average]: fmt.whole(fact.average),
+                    [average]: figure(fmt.whole(fact.average)),
                 });
             } else {
                 const percent = token("percent");
                 second = marked(words.keptRate({ month: last, percent }).value, {
-                    [percent]: fmt.share(fact.rate),
+                    [percent]: figure(fmt.share(fact.rate)),
                 });
             }
         } else if (fact.measure === "spent") {
             const average = token("average");
             second = marked(words.spentAverage({ average, month: last }).value, {
-                [average]: fmt.whole(fact.average),
+                [average]: figure(fmt.whole(fact.average)),
             });
         } else {
             const average = token("average");
             second = marked(words.incomeAverage({ average, month: last }).value, {
-                [average]: fmt.whole(fact.average),
+                [average]: figure(fmt.whole(fact.average)),
             });
         }
         const first = fact.firstEntry === null ? null : words.firstEntries({ month: monthName(fact.firstEntry) }).value;
@@ -158,8 +135,8 @@ export function YearLead({
                 }).value;
             })();
             support = marked(template, {
-                [bestValue]: fmt.whole(fact.value),
-                [selectedValue]: fmt.whole(fact.selected.value),
+                [bestValue]: figure(fmt.whole(fact.value)),
+                [selectedValue]: figure(fmt.whole(fact.selected.value)),
             });
         } else if (phone) {
             const average = token("average");
@@ -174,15 +151,15 @@ export function YearLead({
                 return words.incomeBestPhone({ average, income: amount, month: best }).value;
             })();
             support = marked(template, {
-                [amount]: fmt.whole(fact.value),
-                [average]: fmt.whole(fact.average),
+                [amount]: figure(fmt.whole(fact.value)),
+                [average]: figure(fmt.whole(fact.average)),
             });
         } else if (fact.measure === "kept") {
             const spent = token("spent");
             const kept = token("kept");
             support = marked(words.keptBestSupport({ kept, month: best, spent }).value, {
-                [kept]: fmt.whole(fact.kept),
-                [spent]: fmt.whole(fact.spent),
+                [kept]: figure(fmt.whole(fact.kept)),
+                [spent]: figure(fmt.whole(fact.spent)),
             });
         } else {
             const total = token("total");
@@ -193,8 +170,8 @@ export function YearLead({
                     ? words.spentBestSupport({ lastMonth: last, month: best, spent: amount, total }).value
                     : words.incomeBestSupport({ income: amount, lastMonth: last, month: best, total }).value;
             support = marked(template, {
-                [amount]: fmt.whole(fact.value),
-                [total]: fmt.whole(fact.total),
+                [amount]: figure(fmt.whole(fact.value)),
+                [total]: figure(fmt.whole(fact.total)),
             });
         }
     }

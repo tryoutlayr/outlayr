@@ -15,8 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { parseAmount } from "@/lib/account-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
-import { money } from "@/lib/ledger";
-import { addDays, nextCharges } from "@/lib/recurring";
+import { money, addDays } from "@/lib/ledger";
+import { nextCharges } from "@/lib/recurring";
 import type { Candidate, Charge, Schedule } from "@/lib/recurring";
 import { resumeCharge } from "@/lib/recurring-writes";
 import type { PauseMode, ScheduleDraft } from "@/lib/recurring-writes";
@@ -217,6 +217,7 @@ export function LogDialog({
     schedule: Schedule;
 }) {
     const copy = useIntlayer("dashboard-recurring-dialogs");
+    const recurring = useIntlayer("dashboard-recurring");
     const { ledger } = useDashboard();
     const days = useDay();
     const numberLocale = useNumberLocale();
@@ -240,7 +241,7 @@ export function LogDialog({
             ? copy.log.dueToday({ date: days.day(charge.day, ledger.today) })
             : copy.log.dueOn({ date: days.day(charge.day, ledger.today) });
     const skipLabel =
-        schedule.due.length > 1 ? copy.log.skipAll({ count: String(schedule.due.length) }) : copy.log.skip;
+        schedule.due.length > 1 ? recurring.log.skipAll({ count: String(schedule.due.length) }) : recurring.log.skip;
     const skipButton = (
         <Button onClick={() => setAsking(true)} type="button" variant="outline">
             {skipLabel}

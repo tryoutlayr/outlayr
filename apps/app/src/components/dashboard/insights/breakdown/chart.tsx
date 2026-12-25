@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { Period } from "@/lib/dashboard-series-period";
 import { cn } from "@/lib/utils";
 
+import { niceScale } from "../parts";
 import { useInsightsLayout } from "../use-wide";
 import type { RankChart, RankSeries } from "./ranks";
 
@@ -63,25 +64,6 @@ interface Geometry {
     yOf: (rank: number | null, value: number) => number;
     yOfAmount: (value: number) => number;
     yOfRank: (rank: number) => number;
-}
-
-const STEPS = [1, 2, 2.5, 5, 10];
-
-export function niceScale(minValue: number, maxValue: number) {
-    const min = Math.min(0, minValue);
-    const max = Math.max(0, maxValue);
-    if (max === min) {
-        return { high: 1, low: 0, ticks: [0, 1] };
-    }
-    const rough = (max - min) / 4;
-    const magnitude = 10 ** Math.floor(Math.log10(rough));
-    const step = (STEPS.find((each) => each * magnitude >= rough) ?? 10) * magnitude;
-    const low = Math.floor(min / step) * step;
-    const high = Math.ceil(max / step) * step;
-    const ticks = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, index) =>
-        Number((low + index * step).toFixed(10))
-    );
-    return { high, low, ticks };
 }
 
 function geometryOf(chart: RankChart, mode: ChartMode, width: number): Geometry {

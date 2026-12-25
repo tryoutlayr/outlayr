@@ -23,6 +23,13 @@ import type { AccountFlow, NetWorthPoint } from "../../../lib/dashboard-series-n
 import { addDays, daysBetween } from "../../../lib/ledger";
 import type { Overview } from "../../ledger/overview";
 
+export function rateNumber(value: number, locale: string) {
+    return new Intl.NumberFormat(locale, {
+        maximumFractionDigits: 4,
+        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    }).format(value);
+}
+
 export interface AccountRow {
     /** In the account's currency, signed as stored: a charged card is negative. */
     balance: number;
@@ -382,6 +389,29 @@ export function checkedAge(checkedAt: number | null, ledger: Pick<Ledger, "offse
         return { state: "yesterday" };
     }
     return { days, state: days > STALE_AFTER_DAYS ? "stale" : "daysAgo" };
+}
+
+export function checkTextOf(
+    checkedAt: number | null,
+    ledger: Pick<Ledger, "now" | "offsetAt" | "today">,
+    date: { day: (day: string) => string },
+    copy: { neverChecked: { value: string }; today: { value: string }; yesterday: { value: string } }
+) {
+    const age = checkedAge(checkedAt, ledger);
+    const never = age.state === "never";
+    const check = age.state === "stale" || never;
+    let text: string;
+    if (never) {
+        text = copy.neverChecked.value;
+    } else if (age.state === "today") {
+        text = copy.today.value;
+    } else if (age.state === "yesterday") {
+        text = copy.yesterday.value;
+    } else {
+        const at = checkedAt ?? ledger.now;
+        text = date.day(isoDay(at, ledger.offsetAt(at)));
+    }
+    return { check, never, text };
 }
 
 export interface OpenCycle {

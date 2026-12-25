@@ -14,12 +14,12 @@ import type { Candidate } from "@/lib/recurring";
 import { cn } from "@/lib/utils";
 
 import { useDateFormat } from "../home/format";
+import { lateDays } from "./detail";
 import { DockedKeys } from "./dock";
 import type { ScheduleActions } from "./menu";
 import { useAccountName, useCategoryLook, useChargeMoney, useDay, useRepeatText } from "./parts";
 
 const APPROX_CENT = 0.005;
-const DAY_MS = 86_400_000;
 const NEXT_CHARGES = 3;
 
 export interface ReviewPosition {
@@ -27,22 +27,11 @@ export interface ReviewPosition {
     total: string;
 }
 
-export function amountLine(candidate: Candidate, cash: ReturnType<typeof useChargeMoney>) {
+export function amountLine(candidate: Candidate, cash: ReturnType<typeof useChargeMoney>, amount = candidate.worth) {
     const [first] = candidate.entries;
     const differs =
         first !== undefined && candidate.entries.some((entry) => Math.abs(entry.worth - first.worth) > APPROX_CENT);
-    return `${differs ? "~" : ""}${cash.plain(candidate.worth)}`;
-}
-
-function perMonthLine(candidate: Candidate, cash: ReturnType<typeof useChargeMoney>) {
-    const [first] = candidate.entries;
-    const differs =
-        first !== undefined && candidate.entries.some((entry) => Math.abs(entry.worth - first.worth) > APPROX_CENT);
-    return `${differs ? "~" : ""}${cash.plain(candidate.perMonth)}`;
-}
-
-function gapDays(from: string, to: string) {
-    return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+    return `${differs ? "~" : ""}${cash.plain(amount)}`;
 }
 
 function FactRow({ children, label }: { children: ReactNode; label: ReactNode }) {
@@ -134,7 +123,7 @@ function useReviewData(candidate: Candidate, monthlySpend: number) {
         .toSorted((a, b) => a.at - b.at)
         .map((entry, index, all) => {
             const previous = all[index - 1];
-            return { entry, gap: previous ? gapDays(previous.day, entry.day) : null };
+            return { entry, gap: previous ? lateDays(previous.day, entry.day) : null };
         });
     const category = categoryLook(candidate.categoryId)?.name ?? test.noCategory.value;
     const account = accountName(candidate.accountId);
@@ -338,7 +327,7 @@ function RailReview({
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                     <h2 className="text-app-heading min-w-0 font-semibold wrap-anywhere">{candidate.name}</h2>
                     <span className="dash-figure text-muted-foreground text-app-label whitespace-nowrap">
-                        {words.review.perMonth({ amount: perMonthLine(candidate, cash) })}
+                        {words.review.perMonth({ amount: amountLine(candidate, cash, candidate.perMonth) })}
                     </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -470,7 +459,7 @@ function DrawerReview({
             >
                 <div className="flex items-center justify-between gap-3">
                     <span className="dash-figure text-app-body whitespace-nowrap">
-                        {words.review.perMonth({ amount: perMonthLine(candidate, cash) })}
+                        {words.review.perMonth({ amount: amountLine(candidate, cash, candidate.perMonth) })}
                     </span>
                     <StepButtons onStep={onStep} position={null} />
                 </div>

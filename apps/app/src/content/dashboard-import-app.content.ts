@@ -1,33 +1,87 @@
-import { t } from "intlayer";
 import type { Dictionary } from "intlayer";
 
-interface LocaleOverrides {
-    it: string;
-    nl: string;
-    ja: string;
-    ko: string;
-    "es-ES"?: string;
-    "pt-PT"?: string;
-}
-interface TextContent extends LocaleOverrides {
-    en: string;
-    de: string;
-    es: string;
-    fr: string;
-    pt: string;
-}
+import { text } from "./import-text";
 
-const text = (en: string, de: string, es: string, fr: string, pt: string, overrides: LocaleOverrides) => {
-    const { it, nl, ja, ko } = overrides;
-    const content: TextContent = { en, de, es, fr, pt, it, nl, ja, ko };
-    if (overrides["es-ES"] !== undefined) {
-        content["es-ES"] = overrides["es-ES"];
+const CHOOSE_FILE = text("Choose file", "Datei auswählen", "Elegir archivo", "Choisir un fichier", "Escolher arquivo", {
+    it: "Scegli file",
+    nl: "Bestand kiezen",
+    ja: "ファイルを選ぶ",
+    ko: "파일 선택",
+});
+
+const DROP_BACKUP = text(
+    "Drop the backup here",
+    "Lege die Sicherung hier ab",
+    "Suelta la copia aquí",
+    "Déposez la sauvegarde ici",
+    "Solte a cópia aqui",
+    {
+        it: "Trascina qui il backup",
+        nl: "Zet de back-up hier neer",
+        ja: "バックアップをここにドロップ",
+        ko: "백업을 여기에 놓으세요",
     }
-    if (overrides["pt-PT"] !== undefined) {
-        content["pt-PT"] = overrides["pt-PT"];
+);
+
+const RELEASE_BACKUP = text(
+    "Release to read the backup",
+    "Loslassen, um die Sicherung zu lesen",
+    "Suelta para leer la copia",
+    "Relâchez pour lire la sauvegarde",
+    "Solte para ler a cópia",
+    {
+        it: "Rilascia per leggere il backup",
+        nl: "Laat los om de back-up te lezen",
+        ja: "離してバックアップを読み取る",
+        ko: "놓으면 백업을 읽어요",
     }
-    return t(content);
-};
+);
+
+const ENTRIES_AND_TRANSFERS = text(
+    "Entries and transfers",
+    "Einträge und Umbuchungen",
+    "Movimientos y transferencias",
+    "Opérations et virements",
+    "Lançamentos e transferências",
+    {
+        it: "Movimenti e trasferimenti",
+        nl: "Transacties en overboekingen",
+        ja: "記録と振替",
+        ko: "기록과 이체",
+        "pt-PT": "Registos e transferências",
+    }
+);
+
+const ACCOUNTS_AND_BALANCES = text(
+    "Accounts and balances",
+    "Konten und Kontostände",
+    "Cuentas y saldos",
+    "Comptes et soldes",
+    "Contas e saldos",
+    { it: "Conti e saldi", nl: "Rekeningen en saldo's", ja: "口座と残高", ko: "계좌와 잔액" }
+);
+
+const CATEGORIES = text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
+    it: "Categorie",
+    nl: "Categorieën",
+    ja: "カテゴリ",
+    ko: "카테고리",
+});
+
+const CURRENCIES_AND_RATES = text(
+    "Currencies and rates",
+    "Währungen und Kurse",
+    "Monedas y tasas",
+    "Devises et taux",
+    "Moedas e taxas",
+    {
+        "es-ES": "Monedas y Tipos de cambio",
+        it: "Valute e tassi",
+        nl: "Valuta en koersen",
+        ja: "通貨とレート",
+        ko: "통화와 환율",
+    }
+);
 
 const dashboardImportApp = {
     content: {
@@ -227,40 +281,9 @@ const dashboardImportApp = {
                         ko: "Money Manager 백업하기",
                     }
                 ),
-                choose: text(
-                    "Choose file",
-                    "Datei auswählen",
-                    "Elegir archivo",
-                    "Choisir un fichier",
-                    "Escolher arquivo",
-                    { it: "Scegli file", nl: "Bestand kiezen", ja: "ファイルを選ぶ", ko: "파일 선택" }
-                ),
-                drop: text(
-                    "Drop the backup here",
-                    "Lege die Sicherung hier ab",
-                    "Suelta la copia aquí",
-                    "Déposez la sauvegarde ici",
-                    "Solte a cópia aqui",
-                    {
-                        it: "Trascina qui il backup",
-                        nl: "Zet de back-up hier neer",
-                        ja: "バックアップをここにドロップ",
-                        ko: "백업을 여기에 놓으세요",
-                    }
-                ),
-                release: text(
-                    "Release to read the backup",
-                    "Loslassen, um die Sicherung zu lesen",
-                    "Suelta para leer la copia",
-                    "Relâchez pour lire la sauvegarde",
-                    "Solte para ler a cópia",
-                    {
-                        it: "Rilascia per leggere il backup",
-                        nl: "Laat los om de back-up te lezen",
-                        ja: "離してバックアップを読み取る",
-                        ko: "놓으면 백업을 읽어요",
-                    }
-                ),
+                choose: CHOOSE_FILE,
+                drop: DROP_BACKUP,
+                release: RELEASE_BACKUP,
                 steps: [
                     text(
                         "Open Settings in Money Manager by Orange Dog.",
@@ -303,34 +326,9 @@ const dashboardImportApp = {
                     ),
                 ],
                 items: [
-                    text(
-                        "Entries and transfers",
-                        "Einträge und Umbuchungen",
-                        "Movimientos y transferencias",
-                        "Opérations et virements",
-                        "Lançamentos e transferências",
-                        {
-                            it: "Movimenti e trasferimenti",
-                            nl: "Transacties en overboekingen",
-                            ja: "記録と振替",
-                            ko: "기록과 이체",
-                            "pt-PT": "Registos e transferências",
-                        }
-                    ),
-                    text(
-                        "Accounts and balances",
-                        "Konten und Kontostände",
-                        "Cuentas y saldos",
-                        "Comptes et soldes",
-                        "Contas e saldos",
-                        { it: "Conti e saldi", nl: "Rekeningen en saldo's", ja: "口座と残高", ko: "계좌와 잔액" }
-                    ),
-                    text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                        it: "Categorie",
-                        nl: "Categorieën",
-                        ja: "カテゴリ",
-                        ko: "카테고리",
-                    }),
+                    ENTRIES_AND_TRANSFERS,
+                    ACCOUNTS_AND_BALANCES,
+                    CATEGORIES,
                     text(
                         "Monthly budgets",
                         "Monatliche Budgets",
@@ -339,20 +337,7 @@ const dashboardImportApp = {
                         "Orçamentos mensais",
                         { it: "Budget mensili", nl: "Maandbudgetten", ja: "月ごとの予算", ko: "월별 예산" }
                     ),
-                    text(
-                        "Currencies and rates",
-                        "Währungen und Kurse",
-                        "Monedas y tasas",
-                        "Devises et taux",
-                        "Moedas e taxas",
-                        {
-                            "es-ES": "Monedas y Tipos de cambio",
-                            it: "Valute e tassi",
-                            nl: "Valuta en koersen",
-                            ja: "通貨とレート",
-                            ko: "통화와 환율",
-                        }
-                    ),
+                    CURRENCIES_AND_RATES,
                 ],
             },
             bluecoins: {
@@ -370,40 +355,9 @@ const dashboardImportApp = {
                         ko: "Bluecoins 백업하기",
                     }
                 ),
-                choose: text(
-                    "Choose file",
-                    "Datei auswählen",
-                    "Elegir archivo",
-                    "Choisir un fichier",
-                    "Escolher arquivo",
-                    { it: "Scegli file", nl: "Bestand kiezen", ja: "ファイルを選ぶ", ko: "파일 선택" }
-                ),
-                drop: text(
-                    "Drop the backup here",
-                    "Lege die Sicherung hier ab",
-                    "Suelta la copia aquí",
-                    "Déposez la sauvegarde ici",
-                    "Solte a cópia aqui",
-                    {
-                        it: "Trascina qui il backup",
-                        nl: "Zet de back-up hier neer",
-                        ja: "バックアップをここにドロップ",
-                        ko: "백업을 여기에 놓으세요",
-                    }
-                ),
-                release: text(
-                    "Release to read the backup",
-                    "Loslassen, um die Sicherung zu lesen",
-                    "Suelta para leer la copia",
-                    "Relâchez pour lire la sauvegarde",
-                    "Solte para ler a cópia",
-                    {
-                        it: "Rilascia per leggere il backup",
-                        nl: "Laat los om de back-up te lezen",
-                        ja: "離してバックアップを読み取る",
-                        ko: "놓으면 백업을 읽어요",
-                    }
-                ),
+                choose: CHOOSE_FILE,
+                drop: DROP_BACKUP,
+                release: RELEASE_BACKUP,
                 steps: [
                     text(
                         "Open Settings › Data Management › Phone Storage.",
@@ -447,50 +401,7 @@ const dashboardImportApp = {
                         }
                     ),
                 ],
-                items: [
-                    text(
-                        "Entries and transfers",
-                        "Einträge und Umbuchungen",
-                        "Movimientos y transferencias",
-                        "Opérations et virements",
-                        "Lançamentos e transferências",
-                        {
-                            it: "Movimenti e trasferimenti",
-                            nl: "Transacties en overboekingen",
-                            ja: "記録と振替",
-                            ko: "기록과 이체",
-                            "pt-PT": "Registos e transferências",
-                        }
-                    ),
-                    text(
-                        "Accounts and balances",
-                        "Konten und Kontostände",
-                        "Cuentas y saldos",
-                        "Comptes et soldes",
-                        "Contas e saldos",
-                        { it: "Conti e saldi", nl: "Rekeningen en saldo's", ja: "口座と残高", ko: "계좌와 잔액" }
-                    ),
-                    text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                        it: "Categorie",
-                        nl: "Categorieën",
-                        ja: "カテゴリ",
-                        ko: "카테고리",
-                    }),
-                    text(
-                        "Currencies and rates",
-                        "Währungen und Kurse",
-                        "Monedas y tasas",
-                        "Devises et taux",
-                        "Moedas e taxas",
-                        {
-                            "es-ES": "Monedas y Tipos de cambio",
-                            it: "Valute e tassi",
-                            nl: "Valuta en koersen",
-                            ja: "通貨とレート",
-                            ko: "통화와 환율",
-                        }
-                    ),
-                ],
+                items: [ENTRIES_AND_TRANSFERS, ACCOUNTS_AND_BALANCES, CATEGORIES, CURRENCIES_AND_RATES],
             },
             tuCaja: {
                 title: text(
@@ -506,14 +417,7 @@ const dashboardImportApp = {
                         ko: "Tu Caja에서 내보내기",
                     }
                 ),
-                choose: text(
-                    "Choose file",
-                    "Datei auswählen",
-                    "Elegir archivo",
-                    "Choisir un fichier",
-                    "Escolher arquivo",
-                    { it: "Scegli file", nl: "Bestand kiezen", ja: "ファイルを選ぶ", ko: "파일 선택" }
-                ),
+                choose: CHOOSE_FILE,
                 drop: text(
                     "Drop the export here",
                     "Lege den Export hier ab",
@@ -582,32 +486,14 @@ const dashboardImportApp = {
                     ),
                 ],
                 items: [
-                    text(
-                        "Entries and transfers",
-                        "Einträge und Umbuchungen",
-                        "Movimientos y transferencias",
-                        "Opérations et virements",
-                        "Lançamentos e transferências",
-                        {
-                            it: "Movimenti e trasferimenti",
-                            nl: "Transacties en overboekingen",
-                            ja: "記録と振替",
-                            ko: "기록과 이체",
-                            "pt-PT": "Registos e transferências",
-                        }
-                    ),
+                    ENTRIES_AND_TRANSFERS,
                     text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
                         it: "Conti",
                         nl: "Rekeningen",
                         ja: "口座",
                         ko: "계좌",
                     }),
-                    text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                        it: "Categorie",
-                        nl: "Categorieën",
-                        ja: "カテゴリ",
-                        ko: "카테고리",
-                    }),
+                    CATEGORIES,
                     text("Currencies", "Währungen", "Monedas", "Devises", "Moedas", {
                         it: "Valute",
                         nl: "Valuta",
@@ -630,14 +516,7 @@ const dashboardImportApp = {
                         ko: "Money Pro에서 내보내기",
                     }
                 ),
-                choose: text(
-                    "Choose file",
-                    "Datei auswählen",
-                    "Elegir archivo",
-                    "Choisir un fichier",
-                    "Escolher arquivo",
-                    { it: "Scegli file", nl: "Bestand kiezen", ja: "ファイルを選ぶ", ko: "파일 선택" }
-                ),
+                choose: CHOOSE_FILE,
                 drop: text(
                     "Drop the report here",
                     "Lege den Bericht hier ab",
@@ -706,32 +585,14 @@ const dashboardImportApp = {
                     ),
                 ],
                 items: [
-                    text(
-                        "Entries and transfers",
-                        "Einträge und Umbuchungen",
-                        "Movimientos y transferencias",
-                        "Opérations et virements",
-                        "Lançamentos e transferências",
-                        {
-                            it: "Movimenti e trasferimenti",
-                            nl: "Transacties en overboekingen",
-                            ja: "記録と振替",
-                            ko: "기록과 이체",
-                            "pt-PT": "Registos e transferências",
-                        }
-                    ),
+                    ENTRIES_AND_TRANSFERS,
                     text("Accounts", "Konten", "Cuentas", "Comptes", "Contas", {
                         it: "Conti",
                         nl: "Rekeningen",
                         ja: "口座",
                         ko: "계좌",
                     }),
-                    text("Categories", "Kategorien", "Categorías", "Catégories", "Categorias", {
-                        it: "Categorie",
-                        nl: "Categorieën",
-                        ja: "カテゴリ",
-                        ko: "카테고리",
-                    }),
+                    CATEGORIES,
                     text("Currencies", "Währungen", "Monedas", "Devises", "Moedas", {
                         it: "Valute",
                         nl: "Valuta",

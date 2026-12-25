@@ -15,6 +15,15 @@ import { carriesLabel } from "@/lib/labelled-amount";
 /** One line of a drawer: the label on the left and a control with no box on the right. */
 export const QUIET_ROW = "grid! min-h-11 grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 border-b py-1";
 
+export function Row({ children, label }: { children: ReactNode; label: ReactNode }) {
+    return (
+        <div className="text-app-label flex min-h-9 items-center justify-between gap-3 border-b py-1.5 last:border-b-0">
+            <span className="text-muted-foreground min-w-0">{label}</span>
+            <span className="dash-figure shrink-0 font-mono whitespace-nowrap tabular-nums">{children}</span>
+        </div>
+    );
+}
+
 // Base UI's trap only places focus when the dialog opens, and the check dialog swaps this field in later.
 export const focusNode = (node: HTMLInputElement | null) => {
     node?.focus();

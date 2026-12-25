@@ -33,7 +33,7 @@ export function useGoalMoney() {
         money(amount, currency, sign, showCents, numberLocale);
 }
 
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
+export const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 const TRACK = "relative block h-1.5 w-full rounded-app-xs bg-[color-mix(in_srgb,var(--color-app-ink)_18%,transparent)]";
 const FILL = "app-chart-in bg-app-ink block h-full rounded-full";
