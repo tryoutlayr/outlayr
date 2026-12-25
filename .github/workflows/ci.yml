@@ -141,8 +141,8 @@ jobs:
               uses: actions/cache/restore@v6
               with:
                   path: apps/${{ matrix.name }}/node_modules/.cache/tsconfig.tsbuildinfo
-                  key: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**') }}-${{ github.sha }}
-                  restore-keys: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**') }}-
+                  key: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'apps/*/tsconfig.json', 'packages/config/tsconfig.base.json') }}-${{ github.sha }}
+                  restore-keys: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'apps/*/tsconfig.json', 'packages/config/tsconfig.base.json') }}-
 
             # apps/app needs about 3.8 GB, so close to Node's 4 GB default that it ran out at random.
             - name: Typecheck
@@ -156,7 +156,7 @@ jobs:
               uses: actions/cache/save@v6
               with:
                   path: apps/${{ matrix.name }}/node_modules/.cache/tsconfig.tsbuildinfo
-                  key: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**') }}-${{ github.sha }}
+                  key: tsc-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'apps/*/tsconfig.json', 'packages/config/tsconfig.base.json') }}-${{ github.sha }}
 
             - name: Confect codegen is committed
               if: contains(matrix.filters, '@outlayr/backend')
