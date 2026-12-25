@@ -628,6 +628,7 @@ interface PullSinceArgs {
     readonly profileId?: string;
     readonly seeded?: SeedHold;
     readonly tables?: readonly SyncedTable[];
+    readonly useStateHead?: boolean;
 }
 
 const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
@@ -649,10 +650,16 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
     // keeps truncation safe. Pages are in seq order, not foreign-key order, so the applier runs with foreign keys off.
     // A `tables` walk's cursor cannot vouch for the tables it omits.
     const transactions = tables.indexOf("transactions");
-    const snapshot =
+    const transactionsState =
         args.profileId === undefined && transactions !== -1
             ? yield* Effect.promise(() => completeTransactions(ctx, userId, args.cursor))
             : null;
+    // The counter read keeps a caught-up subscription live even when it reads no rows.
+    const stateHead = args.useStateHead ? transactionsState?.head : undefined;
+    if (stateHead !== undefined && stateHead <= args.cursor) {
+        return { cursor: args.cursor, hasMore: false, rows: [] };
+    }
+    const snapshot = transactionsState?.snapshot;
     // One sequence stamps every table. When the whole log fits, keep transactions packed through to the client.
     const direct =
         snapshot &&
@@ -667,7 +674,7 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
     let after = args.cursor;
     let span = limit;
     // The verified head bounds every table, even when returning ordinary rows.
-    const head = knownHead ?? snapshot?.through;
+    const head = knownHead ?? stateHead ?? snapshot?.through;
     let bounded = tables.length > 1 && (head === undefined || head - args.cursor > limit);
     for (let step = 0; ; step += 1) {
         const need = limit - rows.length;
@@ -731,7 +738,7 @@ const pullSinceV2 = FunctionImpl.make(
             if (accountId === null) {
                 return null;
             }
-            const page = yield* pullSinceFor(ctx, accountId, args);
+            const page = yield* pullSinceFor(ctx, accountId, { ...args, useStateHead: true });
             return { cursor: page.cursor, hasMore: page.hasMore, ...compactRows(page.rows, args.compact, page.blocks) };
         },
         Effect.catchTags({

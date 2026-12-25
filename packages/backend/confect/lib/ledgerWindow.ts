@@ -49,13 +49,14 @@ export async function completeTransactions(ctx: QueryCtx, userId: string, cursor
         .query("syncState")
         .withIndex("by_user", (q) => q.eq("userId", userId))
         .unique();
-    if (!state || (cursor > 0 && state.nextSeq - 1 - cursor <= MAX_DELTA)) {
+    if (!state) {
         return null;
     }
-    const saved = await currentWindow(ctx, userId);
-    return saved?.complete && saved.packed && saved.through === state.nextSeq - 1
-        ? { packed: saved.packed, through: saved.through }
-        : null;
+    const head = state.nextSeq - 1;
+    const saved = cursor > 0 && head - cursor <= MAX_DELTA ? null : await currentWindow(ctx, userId);
+    const snapshot =
+        saved?.complete && saved.packed && saved.through === head ? { packed: saved.packed, through: head } : null;
+    return { head, snapshot };
 }
 
 // Filter the stored columns before building documents. A skipped transaction still advances a page's cursor.

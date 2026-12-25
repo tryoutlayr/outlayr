@@ -1060,6 +1060,79 @@ describe("pullSince", () => {
         await expect(t.query(api.sync.pullSince, { cursor: 0 })).rejects.toThrow(ConvexError);
     });
 
+    it("keeps the cursor at or beyond the V2 head and sees a later peer write at the same cursor", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        await pushAs(t, owner, DEVICE_A, [transactionRow("first", 100)]);
+        const client = authenticatedAs(t, owner);
+        const pull = (cursor: number) =>
+            client.query(async (ctx) => {
+                const page = await ctx.runQuery(api.sync.pullSinceV2, { compact: true, cursor });
+                return { page, queries: (await ctx.meta.getTransactionMetrics()).databaseQueries.used };
+            });
+
+        for (const cursor of [1, 9]) {
+            const { page, queries } = await pull(cursor);
+            expect(page).toStrictEqual({ cursor, hasMore: false, rows: [] });
+            expect(queries).toBeLessThan(SYNCED_TABLES.length);
+        }
+        await pushAs(t, owner, DEVICE_B, [categoryRow("peer", 200)]);
+        const { page, queries } = await pull(1);
+        expect(queries).toBeLessThan(2 * SYNCED_TABLES.length);
+        expect(page).toMatchObject({
+            cursor: 2,
+            hasMore: false,
+            rows: [{ localId: "peer", seq: 2, table: "categories" }],
+        });
+    });
+
+    it("merges a sparse V2 delta across tables after repeated edits move rows ahead", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        await pushAs(t, owner, DEVICE_A, [transactionRow("first", 100)]);
+        await pushAs(t, owner, DEVICE_B, [
+            categoryRow("food", 100),
+            transactionRow("coffee", 100),
+            accountRow("cash"),
+            categoryRow("food", 200),
+            transactionRow("tea", 100),
+            transactionRow("coffee", 200),
+            categoryRow("food", 300),
+            accountRow("card"),
+        ]);
+
+        const page = await authenticatedAs(t, owner).query(api.sync.pullSinceV2, { cursor: 1, limit: 8 });
+        expect(page).toMatchObject({
+            cursor: 9,
+            hasMore: false,
+            rows: [
+                { localId: "cash", seq: 4 },
+                { localId: "tea", seq: 6 },
+                { localId: "coffee", seq: 7 },
+                { localId: "food", seq: 8 },
+                { localId: "card", seq: 9 },
+            ],
+        });
+    });
+
+    it("still reads V2 rows when the ledger has no counter", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        await pushAs(t, owner, DEVICE_A, [transactionRow("first", 100), categoryRow("later", 200)]);
+        await t.run(async (ctx) => {
+            const state = await ctx.db.query("syncState").unique();
+            if (state) {
+                await ctx.db.delete(state._id);
+            }
+        });
+
+        await expect(authenticatedAs(t, owner).query(api.sync.pullSinceV2, { cursor: 1 })).resolves.toMatchObject({
+            cursor: 2,
+            hasMore: false,
+            rows: [{ localId: "later" }],
+        });
+    });
+
     it("pages a log longer than the limit without dropping a row", async () => {
         const t = harness();
         const owner = await seedProUser(t);
