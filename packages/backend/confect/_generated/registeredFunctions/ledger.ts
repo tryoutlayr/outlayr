@@ -15,21 +15,5 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  * @internal
  */
 export default {
-["installments"]: RegisteredConvexFunction.register({ ...definitions["installments"], handler: forward(definitions["installments"].handler) }),
-["installmentAllocations"]: RegisteredConvexFunction.register({ ...definitions["installmentAllocations"], handler: forward(definitions["installmentAllocations"].handler) }),
-["savingsGoals"]: RegisteredConvexFunction.register({ ...definitions["savingsGoals"], handler: forward(definitions["savingsGoals"].handler) }),
-["transactions"]: RegisteredConvexFunction.register({ ...definitions["transactions"], handler: forward(definitions["transactions"].handler) }),
-["transfers"]: RegisteredConvexFunction.register({ ...definitions["transfers"], handler: forward(definitions["transfers"].handler) }),
-["transactionTags"]: RegisteredConvexFunction.register({ ...definitions["transactionTags"], handler: forward(definitions["transactionTags"].handler) }),
-["tags"]: RegisteredConvexFunction.register({ ...definitions["tags"], handler: forward(definitions["tags"].handler) }),
-["accounts"]: RegisteredConvexFunction.register({ ...definitions["accounts"], handler: forward(definitions["accounts"].handler) }),
-["appMeta"]: RegisteredConvexFunction.register({ ...definitions["appMeta"], handler: forward(definitions["appMeta"].handler) }),
-["budgetPlans"]: RegisteredConvexFunction.register({ ...definitions["budgetPlans"], handler: forward(definitions["budgetPlans"].handler) }),
-["budgets"]: RegisteredConvexFunction.register({ ...definitions["budgets"], handler: forward(definitions["budgets"].handler) }),
-["categories"]: RegisteredConvexFunction.register({ ...definitions["categories"], handler: forward(definitions["categories"].handler) }),
 ["exchangeRates"]: RegisteredConvexFunction.register({ ...definitions["exchangeRates"], handler: forward(definitions["exchangeRates"].handler) }),
-["installmentPlans"]: RegisteredConvexFunction.register({ ...definitions["installmentPlans"], handler: forward(definitions["installmentPlans"].handler) }),
-["mainBudget"]: RegisteredConvexFunction.register({ ...definitions["mainBudget"], handler: forward(definitions["mainBudget"].handler) }),
-["outsideMoves"]: RegisteredConvexFunction.register({ ...definitions["outsideMoves"], handler: forward(definitions["outsideMoves"].handler) }),
-["outsidePayments"]: RegisteredConvexFunction.register({ ...definitions["outsidePayments"], handler: forward(definitions["outsidePayments"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../ledger.spec")["default"]>;

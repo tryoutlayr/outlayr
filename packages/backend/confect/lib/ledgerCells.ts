@@ -321,28 +321,6 @@ export const startCells = Effect.fn("LedgerCells.startCells")(function* startCel
     }
 });
 
-const cellsReady = Effect.fn("LedgerCells.cellsReady")(function* cellsReady(userId: string) {
-    const state = yield* syncStateOf(userId);
-    return state?.cells?.version === LEDGER_CELLS_VERSION && !state.cells.building && !state.cells.pending;
-});
-
-export const transferCoverage = Effect.fn("LedgerCells.transferCoverage")(function* transferCoverage(
-    userId: string,
-    since: number,
-    minimum: number
-) {
-    // A missing opening must still trigger the normal first-load build.
-    if (!(yield* cellsReady(userId))) {
-        return null;
-    }
-    if (!Number.isSafeInteger(minimum) || minimum < 1 || minimum > 50) {
-        return null;
-    }
-    const recent = yield* liveRows(userId, utcDayStart(since), Number.POSITIVE_INFINITY);
-    const rows = yield* recent.transfers.take(minimum);
-    return rows.length === minimum;
-});
-
 const foldBefore = Effect.fn("LedgerCells.foldBefore")(function* foldBefore(userId: string, cutoff: number) {
     const reader = yield* DatabaseReader;
     const [months, accounts, plans] = yield* Effect.all(

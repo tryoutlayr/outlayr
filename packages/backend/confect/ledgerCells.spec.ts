@@ -5,13 +5,6 @@ import { ProfileId } from "./sync";
 
 export default GroupSpec.make({ experimental_reuseContext: true })
     .addFunction(
-        FunctionSpec.publicQuery({
-            name: "transferCoverage",
-            args: () => ({ minimum: Schema.Number, since: Schema.Number }),
-            returns: () => Schema.NullOr(Schema.Boolean),
-        })
-    )
-    .addFunction(
         FunctionSpec.publicMutation({
             name: "build",
             args: () => ({ profileId: Schema.optional(ProfileId) }),
