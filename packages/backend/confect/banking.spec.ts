@@ -554,5 +554,9 @@ export default GroupSpec.make()
         FunctionSpec.internalAction({ args: () => ({}), name: "syncInstitutions", returns: () => Schema.Null })
     )
     .addFunction(
-        FunctionSpec.internalMutation({ args: () => ({}), name: "queueInstitutionSync", returns: () => Schema.Null })
+        FunctionSpec.internalMutation({
+            args: () => ({ onlyMissing: Schema.optional(Schema.Boolean) }),
+            name: "queueInstitutionSync",
+            returns: () => Schema.Null,
+        })
     );

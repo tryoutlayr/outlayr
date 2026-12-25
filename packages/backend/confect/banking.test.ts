@@ -3674,6 +3674,49 @@ describe("bank institutions", () => {
         ]);
     });
 
+    it("seeds the bank list on deploy only while a configured provider has never synced", async () => {
+        configureStripe();
+        vi.useFakeTimers();
+        const t = setup();
+        workpoolTest.register(t, "bankSyncPool");
+        const original = bankingProviders.stripe;
+        let runs = 0;
+        bankingProviders.stripe = {
+            connect: original.connect.pipe(
+                Config.map((client) =>
+                    client.pipe(
+                        Option.map((value) => ({
+                            ...value,
+                            institutions: () => {
+                                runs += 1;
+                                return Effect.succeed([
+                                    { catchAll: false, country: "US", id: "ins_1", logo: null, name: "First" },
+                                ]);
+                            },
+                        }))
+                    )
+                )
+            ),
+        };
+        try {
+            await t.mutation(internal.banking.queueInstitutionSync, { onlyMissing: true });
+            await t.finishAllScheduledFunctions(vi.runAllTimers);
+            expect(runs).toBe(1);
+            await expect(t.run((ctx) => ctx.db.query("bankInstitutionSyncs").collect())).resolves.toHaveLength(1);
+
+            await t.mutation(internal.banking.queueInstitutionSync, { onlyMissing: true });
+            await t.finishAllScheduledFunctions(vi.runAllTimers);
+            expect(runs).toBe(1);
+
+            await t.mutation(internal.banking.queueInstitutionSync, {});
+            await t.finishAllScheduledFunctions(vi.runAllTimers);
+            expect(runs).toBe(2);
+        } finally {
+            bankingProviders.stripe = original;
+            vi.useRealTimers();
+        }
+    });
+
     it("retires nothing when the provider's institution list fails", async () => {
         configureStripe();
         const t = setup();

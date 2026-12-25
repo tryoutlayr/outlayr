@@ -3546,7 +3546,21 @@ const bankSyncPool = new Workpool(components.bankSyncPool, {
 const queueInstitutionSync = FunctionImpl.make(
     spec,
     "queueInstitutionSync",
-    Effect.fn("Banking.queueInstitutionSync")(function* queueInstitutionSync() {
+    Effect.fn("Banking.queueInstitutionSync")(function* queueInstitutionSync({ onlyMissing }) {
+        if (onlyMissing) {
+            const reader = yield* DatabaseReader;
+            let missing = false;
+            // Fresh deployments need their bank list seeded; later deploys rely on the nightly sync.
+            for (const { name } of yield* configuredClients()) {
+                if ((yield* getByIndex(reader.table(bankInstitutionSyncsTable).get("by_provider", name))) === null) {
+                    missing = true;
+                    break;
+                }
+            }
+            if (!missing) {
+                return null;
+            }
+        }
         const ctx = yield* MutationCtx;
         yield* Effect.promise(() =>
             bankSyncPool.enqueueAction(ctx, Ref.getFunctionReference(refs.internal.banking.syncInstitutions), {})
