@@ -223,16 +223,24 @@ function isCandidate(entry: DetectableEntry): boolean {
     if (entry.income || entry.transferId != null || entry.installmentId != null || entry.feeForId != null) {
         return false;
     }
-    return entry.amount > 0 && isMatchableKey(descriptorKey(entry.note ?? ""));
+    return entry.amount > 0;
 }
 
 function groupCandidates(entries: readonly DetectableEntry[]): MerchantGroup[] {
     const groups = new Map<string, MerchantGroup>();
+    // Folding a note is most of the cost of detection, and a ledger repeats the same few.
+    const merchants = new Map<string, string>();
     for (const entry of entries) {
         if (!isCandidate(entry)) {
             continue;
         }
-        const key = `${descriptorKey(entry.note ?? "")}|${entry.currency ?? ""}`;
+        const note = entry.note ?? "";
+        const merchant = merchants.get(note) ?? descriptorKey(note);
+        merchants.set(note, merchant);
+        if (!isMatchableKey(merchant)) {
+            continue;
+        }
+        const key = `${merchant}|${entry.currency ?? ""}`;
         const group = groups.get(key);
         if (group) {
             group.entries.push(entry);
