@@ -4318,6 +4318,44 @@ describe("bank link", () => {
         }
     });
 
+    it("reports a repair the link reactivated", async () => {
+        configureStripe();
+        const t = setup();
+        const owner = await seedProUser(t);
+        await seedLedger(t, owner.userId);
+        await t.run((ctx) =>
+            ctx.db.insert("bankHolders", { holder: "cus_1", provider: "stripe", userId: owner.userId })
+        );
+        const repair = await insertBank(t, owner.userId, { status: "relink" });
+        const institution = await t.run((ctx) => ctx.db.insert("bankInstitutions", institutionRow()));
+        const restore = stubLink([
+            {
+                balance: null,
+                balances: false,
+                id: "acct_1",
+                connection: "acct_1",
+                institution: "Chase",
+                kind: "credit",
+                last4: "9999",
+                name: "Sapphire",
+                status: "active",
+            },
+        ]);
+        try {
+            await authenticatedAs(t, owner).action(api.banking.startLink, { institution, repair });
+            const linked = await authenticatedAs(t, owner).action(api.banking.finishLink, {
+                completion: null,
+                provider: "stripe",
+                repair,
+                sessionId: "fcs_1",
+            });
+            expect(linked).toMatchObject({ kind: "linked", repaired: true });
+            await expect(t.run((ctx) => ctx.db.get(repair))).resolves.toMatchObject({ status: "active" });
+        } finally {
+            restore();
+        }
+    });
+
     it("judges a reconnect by its start when a webhook reactivates the account first", async () => {
         configureStripe();
         const t = setup();

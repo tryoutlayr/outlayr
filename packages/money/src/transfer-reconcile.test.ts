@@ -24,6 +24,18 @@ describe("solveTransfer refuses the unanswerable", () => {
     });
 });
 
+describe("transferLegs stores movement and leaves the fee outside", () => {
+    it("refuses a transfer whose source fee is the whole amount", () => {
+        expect(
+            transferLegs(
+                sourceFeeCase({ fees: { destination: 0, source: 100 }, sent: 100 }),
+                USD_DECIMALS,
+                VES_DECIMALS
+            )
+        ).toBeNull();
+    });
+});
+
 describe("savedRate", () => {
     it("reads a rate saved as the ten-decimal ratio of its legs at full precision", () => {
         expect(savedRate(228_196_944, 8954.32, 0.0000392394)).toBe(8954.32 / 228_196_944);

@@ -500,6 +500,12 @@ describe("Accounts on the rows since twelve months back", () => {
         expect(light).toStrictEqual(accounts(all));
     });
 
+    it("waits for the whole ledger when a plan was bought before the cutoff", () => {
+        const { opening, recent } = opened(books(), lightSince("/accounts", NOW));
+
+        expect(accountsCovered(prepareLedger(recent, NOW, opening))).toBe(false);
+    });
+
     it("trusts an opening that had no earlier transfers once it says so", () => {
         const cutoff = lightSince("/accounts", NOW);
         const { opening, recent } = opened({ ...carded(), transfers: [] }, cutoff);

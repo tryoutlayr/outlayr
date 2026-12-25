@@ -75,6 +75,10 @@ describe("projectBalance", () => {
         expect(project(withoutSkipped)?.after).toBe(1780.58);
     });
 
+    it("leaves the balance unchanged when every row is excluded", () => {
+        expect(project([])).toEqual({ after: 1453.58, before: 1453.58, net: 0 });
+    });
+
     it("refuses to add a row in another currency to the account's balance", () => {
         expect(project([...included, { at: 1, amount: 100, currency: "VES", income: false }])).toBeNull();
         expect(project([{ at: 1, amount: 100, currency: null, income: false }])?.after).toBe(1353.58);

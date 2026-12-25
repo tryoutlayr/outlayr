@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 import rateLimiterTest from "@convex-dev/rate-limiter/test";
-import { fakeModel } from "@outlayr/ai/testing";
+import { fails, fakeModel } from "@outlayr/ai/testing";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import revenuecatTest from "convex-revenuecat/test";
@@ -511,6 +511,23 @@ describe(classify, () => {
             )
         ).resolves.toStrictEqual({
             status: "invalidResponse",
+            suggestions: null,
+        });
+    });
+
+    it("returns providerError, never throws, when the model rejects", async () => {
+        const { model } = fakeModel([fails("network down")]);
+
+        await expect(
+            Effect.runPromise(
+                classify(model, {
+                    categoryTree: BASE_ARGS.categoryTree,
+                    labels: BASE_ARGS.labels,
+                    timeout: Duration.seconds(12),
+                })
+            )
+        ).resolves.toStrictEqual({
+            status: "providerError",
             suggestions: null,
         });
     });

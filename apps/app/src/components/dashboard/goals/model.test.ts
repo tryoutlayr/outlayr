@@ -514,6 +514,15 @@ describe("pace plan", () => {
         ]);
     });
 
+    it("skips a step that lands on the month the row above already finishes", () => {
+        const [view] = booked.views;
+        const plan = view && pacePlan(booked.ledger, view);
+        const days = (plan?.scenarios ?? []).map((scenario) => scenario.finishDay);
+        expect(days.every((day) => day !== null)).toBe(true);
+        expect(new Set(days).size).toBe(days.length);
+        expect(plan?.scenarios.filter((scenario) => scenario.kind === "step")).toHaveLength(3);
+    });
+
     it("rounds the needed amount up to the minor unit so the months left still clear the rest", () => {
         const pennies = views([
             goal("short", {
