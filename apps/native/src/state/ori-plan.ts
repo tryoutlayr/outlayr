@@ -80,7 +80,12 @@ function editedInput(db: Database, row: Transaction, patch: OriPatch): Transacti
     return input;
 }
 
-const editEntry = Effect.fn("OriPlan.editEntry")(function* editEntry(db: Database, id: string, patch: OriPatch) {
+export const editEntry = Effect.fn("OriPlan.editEntry")(function* editEntry(
+    db: Database,
+    id: string,
+    patch: OriPatch,
+    anchorDay?: number
+) {
     const row = getTransactionById(db, id);
     if (row === null || row.deletedAt !== null) {
         return yield* new OriPlanStale();
@@ -89,7 +94,7 @@ const editEntry = Effect.fn("OriPlan.editEntry")(function* editEntry(db: Databas
     yield* transactionsRepo.update(
         db,
         id,
-        editedInput(db, row, patch),
+        { ...editedInput(db, row, patch), ...(anchorDay !== undefined && { recurringAnchorDay: anchorDay }) },
         // The loans carry the entry's own date, account and name.
         shares.length === 0 ? {} : { inSameTransaction: () => writeShares(db, id, shares) }
     );

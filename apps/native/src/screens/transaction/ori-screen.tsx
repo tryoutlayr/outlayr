@@ -6,6 +6,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import type { Href } from "expo-router";
+import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { Alert, Keyboard, View } from "react-native";
 
@@ -35,6 +36,7 @@ import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { photoFileName } from "@/data/photo-store-core";
 import { useNow } from "@/data/use-now";
+import { useOriToday } from "@/data/use-ori-today";
 import { pendingCategoryFor } from "@/domain/category-presets";
 import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
@@ -43,6 +45,7 @@ import { isOriFromAdd, openHref } from "@/domain/ori-open";
 import { addsAccount, chosenWrites, isSettingWrite, onlyQuestion, wornDomain } from "@/domain/ori-plan";
 import type { PlanWrite } from "@/domain/ori-plan";
 import { needsNotifications } from "@/domain/ori-setup";
+import type { OriToday } from "@/domain/ori-today";
 import { paywallHref } from "@/domain/paywall-trigger";
 import {
     localIsoDate,
@@ -60,7 +63,7 @@ import { isLimitRefusal, useLimitNotice } from "@/hooks/use-usage-limits";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
-import { useMirror, useOnChange } from "@/lib/lifecycle";
+import { useMirror, useOnChange, useLayoutMirror, useTimers } from "@/lib/lifecycle";
 import { showDeniedAlert } from "@/lib/notification-denied";
 import { notifyUndoable } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
@@ -71,6 +74,7 @@ import { entryHref } from "@/state/entry-params";
 import { logged } from "@/state/entry-save";
 import { OriGoalUnvalued } from "@/state/ori-money";
 import { fetchPlanLogos, saveOriPlan, undoOriPlan } from "@/state/ori-plan";
+import { saveToday, dismissToday, undoToday, TodayStale } from "@/state/ori-today";
 import { undoSavedEntry } from "@/state/saved-entry-undo";
 import { allowNotificationsCommand } from "@/state/settings-flow-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
@@ -150,6 +154,16 @@ function requestTextOf(phase: VoicePhase, heard: string | null, lastSaid: string
     return phase.kind === "failed" ? phase.transcript : phase.text;
 }
 
+// The queries read synchronously on mount. Publish their first complete snapshot without remounting the stage.
+function TodayReader({ publish }: { publish: (result: OriToday) => void }) {
+    const result = useOriToday(useDatabase(), useNow());
+    useLayoutMirror([result], ([read]) => {
+        publish(read);
+        return undefined;
+    });
+    return null;
+}
+
 // oxlint-disable-next-line complexity -- one screen composes the review, its pickers and the one save path; the sub-hooks own their state.
 export function OriVoiceScreen() {
     const router = useRouter();
@@ -191,6 +205,40 @@ export function OriVoiceScreen() {
     const [slip, setSlip] = useState<{ key: number; notice: SavedNotice } | null>(null);
     const [inputText, setInputText] = useState("");
     const inputRef = useRef<OriInputHandle | null>(null);
+    const timers = useTimers();
+    const [reader, setReader] = useState<ReactNode>(null);
+    const [today, setToday] = useState<OriToday | null>(null);
+    const [revision, refresh] = useState(0);
+    const opening = fromAdd && phase.kind === "idle" && inputText === "" && sight === null;
+    useMirror([opening, revision], ([active, key]) => {
+        if (!active) {
+            setReader(null);
+            setToday(null);
+            return undefined;
+        }
+        return timers.frame(() => setReader(<TodayReader key={key} publish={setToday} />));
+    });
+    const changeToday = (write: Effect.Effect<unknown, Error>) => {
+        if (!latch.hold()) {
+            return;
+        }
+        void runFlow(
+            write.pipe(
+                Effect.tap(() => Effect.sync(() => haptics("success"))),
+                Effect.catchCause((cause) =>
+                    Effect.sync(() => {
+                        if (Cause.squash(cause) instanceof TodayStale) {
+                            refresh((value) => value + 1);
+                            return;
+                        }
+                        haptics("error");
+                        Alert.alert(t("voice.plan.failed.title"), t("voice.plan.failed.body"));
+                    })
+                ),
+                Effect.ensuring(Effect.sync(latch.release))
+            )
+        );
+    };
     /** The last request that opened a part of the app. */
     const openedRef = useRef<string | null>(null);
     const entryAccountRef = useRef<BottomSheetModal>(null);
@@ -768,7 +816,30 @@ export function OriVoiceScreen() {
 
     return (
         <View className="bg-background flex-1">
+            {reader}
             <OriScreenView
+                today={{
+                    result: today,
+                    noticeShown: slip !== null,
+                    onDismiss: (dismiss) => changeToday(dismissToday(db, dismiss)),
+                    onChange: (change, title) =>
+                        changeToday(
+                            saveToday(db, change).pipe(
+                                Effect.tap((changes) =>
+                                    Effect.sync(() => {
+                                        setSlip((last) => ({
+                                            key: (last?.key ?? 0) + 1,
+                                            notice: {
+                                                title,
+                                                onClosed: () => undefined,
+                                                onUndo: () => changeToday(undoToday(db, changes)),
+                                            },
+                                        }));
+                                    })
+                                )
+                            )
+                        ),
+                }}
                 accountName={accountName}
                 answer={
                     phase.kind === "answered" ? (

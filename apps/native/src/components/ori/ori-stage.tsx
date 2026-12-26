@@ -25,7 +25,7 @@ import { quoteOrigin } from "@/domain/ori-words";
 import type { TextLine } from "@/domain/ori-words";
 import { LARGEST_STANDARD_FONT_SCALE, useCappedLineHeight } from "@/hooks/use-accessibility-text-size";
 import type { VoiceQuote } from "@/lib/cloud-ai";
-import { useLayoutMirror } from "@/lib/lifecycle";
+import { useLayoutMirror, useTimers } from "@/lib/lifecycle";
 import { DISSOLVE_MS, EASE_DISSOLVE, SPRING } from "@/theme/motion";
 
 type Node = ComponentRef<typeof View>;
@@ -40,6 +40,8 @@ const ARRIVE_MS = 240;
 const ADD_BUTTON_SCALE = 0.45;
 /** She is seen on the button before she leaves it, while the screen fades in around her. */
 const LEAVE_MS = 220;
+/** From leaving the button until she is close enough to her place that words under her no longer cross her. */
+const LAND_MS = 340;
 
 interface Spot {
     height: number;
@@ -59,10 +61,14 @@ type Entrance = ReturnType<typeof useAddButtonSpot>;
 /** Where Ori stands, and the measured ends of each word's trip. Plain object: none of it renders. */
 function createStage({
     entrance,
+    onLeave,
     scale,
     x,
     y,
-}: Record<"scale" | "x" | "y", SharedValue<number>> & { entrance: Entrance | null }) {
+}: Record<"scale" | "x" | "y", SharedValue<number>> & {
+    entrance: Entrance | null;
+    onLeave: () => void;
+}) {
     const fields = new Map<OriField, Node>();
     let root: Node | null = null;
     let slot: { node: Node; size: number } | null = null;
@@ -96,6 +102,7 @@ function createStage({
                     x.set(width - entrance.right - ORI_SIZE / 2);
                     y.set(height - entrance.up() - ORI_SIZE / 2);
                     scale.set(ADD_BUTTON_SCALE);
+                    onLeave();
                     x.set(withDelay(LEAVE_MS, withSpring(next.x, SPRING.gentle)));
                     y.set(withDelay(LEAVE_MS, withSpring(next.y, SPRING.gentle)));
                     scale.set(withDelay(LEAVE_MS, withSpring(next.scale, SPRING.gentle)));
@@ -179,6 +186,7 @@ function createStage({
 type Stage = ReturnType<typeof createStage>;
 
 const StageContext = createContext<Stage | null>(null);
+const LandedContext = createContext(true);
 
 interface Flying {
     /** 0 while spoken words are on their way to their fields, 1 once the fields own them. */
@@ -198,6 +206,9 @@ function useStage(): Stage {
     }
     return stage;
 }
+
+/** False while she is still on her way from the button. */
+export const useOriLanded = () => useContext(LandedContext);
 
 interface Flight {
     field: OriField;
@@ -256,7 +267,11 @@ export function OriStage({
     const y = useSharedValue(0);
     // No size until she is placed. As an opacity set once, a render at that moment can lose it on Android and hide her.
     const scale = useSharedValue(0);
-    const [stage] = useState(() => createStage({ entrance, scale, x, y }));
+    const timers = useTimers();
+    const [landed, setLanded] = useState(entrance === null);
+    const [stage] = useState(() =>
+        createStage({ entrance, onLeave: () => timers.after(LEAVE_MS + LAND_MS, () => setLanded(true)), scale, x, y })
+    );
     const [holdRoot] = useState(() => stage.holdRoot);
     const [flying, setFlying] = useState<Flying>({ arrival, list: [], order: null, quotes: null });
 
@@ -296,7 +311,9 @@ export function OriStage({
             <FlyingContext value={flying}>
                 <View className="flex-1" collapsable={false} onLayout={stage.measure} ref={holdRoot}>
                     {/* The screen brings its first content in. A render during both can leave Android's half faded. */}
-                    <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
+                    <LayoutAnimationConfig skipEntering>
+                        <LandedContext value={landed || !canDraw}>{children}</LandedContext>
+                    </LayoutAnimationConfig>
                     <Animated.View pointerEvents="none" style={[{ left: 0, position: "absolute", top: 0 }, oriStyle]}>
                         <OriVoice level={level} size={ORI_SIZE} state={state} />
                     </Animated.View>
@@ -370,6 +387,8 @@ export function OriTarget({ children, field }: { children: ReactNode; field: Ori
  */
 export const QUICK_IN = FadeIn.duration(DISSOLVE_MS).reduceMotion(ReduceMotion.Never);
 export const QUICK_OUT = FadeOut.duration(140).reduceMotion(ReduceMotion.Never);
+/** Enters once what stood in its place has slid away. */
+export const AFTER_SLIDE = FadeIn.delay(180).duration(DISSOLVE_MS).reduceMotion(ReduceMotion.Never);
 /** Enters once the spoken words have landed. */
 export const AFTER_ARRIVAL = FadeIn.delay(ARRIVE_MS + DISSOLVE_MS)
     .duration(DISSOLVE_MS)

@@ -37,7 +37,12 @@ export type { GoalReserve, Runway, RunwayAccount, RunwayMonth, RunwayRow, Runway
 
 function scheduledTransactionsQuery(db: Database, now: Date, pending: PendingDeletes) {
     return db
-        .select({ ...LOG_COLUMNS, accountId: transactions.accountId })
+        .select({
+            ...LOG_COLUMNS,
+            accountId: transactions.accountId,
+            updatedAt: transactions.updatedAt,
+            onceRecurring: transactions.onceRecurring,
+        })
         .from(transactions)
         .where(
             and(
@@ -90,7 +95,7 @@ function loanPaymentsQuery(db: Database, loanIds: readonly string[], now: Date) 
         .orderBy(asc(transfers.date));
 }
 
-export function useRunway(db: Database, nowMs: number): ReturnType<typeof projectRunway> {
+export function useRunwayLedger(db: Database, nowMs: number) {
     const zone = useLedgerZone(db);
     const displayCurrency = useGlobalCurrency(db);
     const overrides = useMeta(db, "runwayAccounts");
@@ -252,7 +257,11 @@ export function useRunway(db: Database, nowMs: number): ReturnType<typeof projec
         transfers: transferInputs,
         zone,
     };
-    return projectRunway(input);
+    return { runway: projectRunway(input), accounts, scheduled: decorated, dues, zone };
+}
+
+export function useRunway(db: Database, nowMs: number): ReturnType<typeof projectRunway> {
+    return useRunwayLedger(db, nowMs).runway;
 }
 
 export const setRunwayAccount = createCommand({

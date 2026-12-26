@@ -326,7 +326,7 @@ export function overBudgetReadStart(rows: readonly Budget[], now: Date, zone = D
 }
 
 /** The current window's start, or the oldest window a rollover carries from. */
-function budgetReadStart(
+export function budgetReadStart(
     row: Pick<Budget, "dateCreated" | "rollover" | "startDate" | "type">,
     now: Date,
     zone: LedgerZone
