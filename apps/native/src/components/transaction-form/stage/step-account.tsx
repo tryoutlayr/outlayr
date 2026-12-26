@@ -9,12 +9,12 @@ import type { Account } from "@/data/accounts-core";
 import { useGlobalCurrency, useMeta } from "@/data/app-meta";
 import { pickerOrder } from "@/domain/account-order";
 import type { MoveBlock } from "@/domain/entry-move";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 
 import { StageOptionRow } from "./stage-options";
 import type { StageOptionItem } from "./stage-options";
+import { useStageInline } from "./use-stage-inline";
 
 // See `step-category.tsx` for why the step scrolls rather than grows.
 const MAX_LIST_HEIGHT = 176;
@@ -80,7 +80,7 @@ export function StepAccount({
     selectedId,
 }: StepAccountProps) {
     const t = useTranslation();
-    const largeText = useAccessibilityTextSize();
+    const stageInline = useStageInline();
     const db = useDatabase();
     const ledgerCurrency = useGlobalCurrency(db);
     const byHand = useMeta(db, "accountsByHand");
@@ -116,9 +116,9 @@ export function StepAccount({
             keyboardShouldPersistTaps="handled"
             // Android's edit form is a native sheet that claims every vertical drag unless the list opts in.
             nestedScrollEnabled
-            scrollEnabled={!largeText}
+            scrollEnabled={!stageInline}
             showsVerticalScrollIndicator={false}
-            style={largeText ? undefined : { maxHeight: MAX_LIST_HEIGHT }}
+            style={stageInline ? undefined : { maxHeight: MAX_LIST_HEIGHT }}
             testID="stage-accounts"
         >
             {options.length > 0 ? (

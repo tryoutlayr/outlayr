@@ -26,6 +26,7 @@ import { dateOutgrowsStage, StepDate } from "@/components/transaction-form/stage
 import { StepFee } from "@/components/transaction-form/stage/step-fee";
 import { StepRate, StepRateField } from "@/components/transaction-form/stage/step-rate";
 import { StepWhen } from "@/components/transaction-form/stage/step-when";
+import { useStageInline } from "@/components/transaction-form/stage/use-stage-inline";
 import { cn } from "@/components/tw";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -49,7 +50,6 @@ import {
 } from "@/domain/transaction-entry-rate";
 import { quotedByBcv, rateNameKey, rateSourceWordKey, transactionWhenLabel } from "@/domain/transaction-form-labels";
 import { binanceCoinOf } from "@/domain/transfer-rate-options";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useCreateAccount } from "@/hooks/use-pro-gate";
 import type { SheetRest } from "@/hooks/use-resting-sheet";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
@@ -200,10 +200,10 @@ function useInlineStageScroll(scrollRef: RefObject<ScrollViewInstance | null>) {
 
 /** A calendar the window can't fit under the sentence takes the sentence's room too. */
 function useStageRoom(step: Step, resting: boolean) {
-    const largeText = useAccessibilityTextSize();
+    const stageInline = useStageInline();
     const { height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    return !largeText && !resting && step === "date" && dateOutgrowsStage(height, insets)
+    return !stageInline && !resting && step === "date" && dateOutgrowsStage(height, insets)
         ? ({ form: "hidden", part: "fill" } as const)
         : ({ form: "flex-1", part: "pinned" } as const);
 }
@@ -296,7 +296,7 @@ export default function TransferEditor({
     const [fresh, setFresh] = useState(true);
     const freshRef = useRef(true);
     const saves = draft.canSave && draft.arrivalSeen;
-    const largeText = useAccessibilityTextSize();
+    const stageInline = useStageInline();
     const scrollRef = useRef<ScrollViewInstance>(null);
     const stageScroll = useInlineStageScroll(scrollRef);
 
@@ -310,7 +310,7 @@ export default function TransferEditor({
         freshRef.current = true;
         setFresh(true);
         setStep(next);
-        if (largeText) {
+        if (stageInline) {
             stageScroll.enter();
         }
     };
@@ -926,7 +926,7 @@ export default function TransferEditor({
                         </Pressable>
                     )}
 
-                    {largeText && !resting ? (
+                    {stageInline && !resting ? (
                         <View onLayout={stageScroll.onLayout}>
                             <StagePartContext value="inline">{renderStage()}</StagePartContext>
                         </View>

@@ -20,6 +20,7 @@ import type {
 } from "./stage";
 import { useKeyboardShown } from "./use-keyboard-shown";
 import { useStageBack } from "./use-stage-back";
+import { useStageInline } from "./use-stage-inline";
 
 const SWAP_MS = 240;
 
@@ -118,10 +119,11 @@ export const TransactionStage: typeof TransactionStageBase = ({
     const part = use(StagePartContext);
     const largeText = useAccessibilityTextSize();
     const fontScaleCap = largeText ? LARGE_TEXT_STAGE_FONT_SCALE_CAP : STAGE_FONT_SCALE_CAP;
-    const buttonOnly = part === "pinned" && largeText && !bare;
+    const stageInline = useStageInline();
+    const buttonOnly = part === "pinned" && stageInline && !bare;
     const inline = part === "inline";
     const ready = (footer?.tone ?? "primary") === "primary";
-    // The part that draws the back button owns the press: at large text the pinned part is only the footer.
+    // The part that draws the back button owns the press: with the body inline the pinned part is only the footer.
     useStageBack(buttonOnly ? undefined : onBack);
     const bottomPad = { paddingBottom: keyboardShown ? KEYBOARD_BOTTOM_PAD : BOTTOM_PAD + insets.bottom };
 

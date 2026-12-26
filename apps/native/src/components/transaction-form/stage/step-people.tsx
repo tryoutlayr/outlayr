@@ -4,12 +4,12 @@ import { ScrollView } from "react-native";
 
 import { AccountTile } from "@/components/account-tile";
 import type { Account } from "@/data/accounts-core";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
 import { StageOptionRow } from "./stage-options";
 import type { StageOptionItem } from "./stage-options";
+import { useStageInline } from "./use-stage-inline";
 
 const MAX_LIST_HEIGHT = 220;
 
@@ -35,7 +35,7 @@ function optionFor(account: Account): StageOptionItem<string> {
 export function StepPeople({ onNew, onToggle, people, selectedIds }: StepPeopleProps) {
     const t = useTranslation();
     const colors = useColors();
-    const largeText = useAccessibilityTextSize();
+    const stageInline = useStageInline();
     const chosen = new Set(selectedIds);
     const ordered = [
         ...people.filter((person) => chosen.has(person.id)),
@@ -52,9 +52,9 @@ export function StepPeople({ onNew, onToggle, people, selectedIds }: StepPeopleP
             keyboardShouldPersistTaps="handled"
             // Android's edit form is a native sheet that claims every vertical drag unless the list opts in.
             nestedScrollEnabled
-            scrollEnabled={!largeText}
+            scrollEnabled={!stageInline}
             showsVerticalScrollIndicator={false}
-            style={largeText ? undefined : { maxHeight: MAX_LIST_HEIGHT }}
+            style={stageInline ? undefined : { maxHeight: MAX_LIST_HEIGHT }}
             testID="stage-people"
         >
             <StageOptionRow

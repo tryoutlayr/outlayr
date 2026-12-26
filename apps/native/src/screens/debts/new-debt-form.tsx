@@ -37,7 +37,7 @@ import { useCreateAccount, useOpenPaywall, usePayoffPlanGate, usePeopleCapped } 
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
-import { useLatest, useOnChange } from "@/lib/lifecycle";
+import { useOnChange } from "@/lib/lifecycle";
 import { notifyFailure, notifySuccess } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
@@ -409,11 +409,6 @@ export function useNewDebtForm({ onDirtyChange, onDone, personId, pushed, verb: 
         };
         saveDebt({ db, debt, fromPush: pushed?.id, payBackBy });
     };
-    const latestSave = useLatest(save);
-    // Reads only the ref, so Save does not re-register per keystroke.
-    const onSave = () => {
-        latestSave.current();
-    };
 
     return {
         ...draft,
@@ -450,7 +445,7 @@ export function useNewDebtForm({ onDirtyChange, onDone, personId, pushed, verb: 
         name,
         note,
         nowMs,
-        onSave,
+        onSave: save,
         openPayBackBy: () => payoffGate(person?.id ?? null, () => setPayBackBy(addLocalMonths(nowMs, 1, zone))),
         payBackBy,
         zone,

@@ -8,7 +8,6 @@ import { Pressable, ScrollView } from "react-native";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { Text } from "@/components/text";
 import type { Category, CategoryWithChildren } from "@/data/categories-core";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import { useScreenSize } from "@/navigation/screen-frame";
 import { withAlpha } from "@/theme/shade";
@@ -16,6 +15,7 @@ import { useColors } from "@/theme/use-colors";
 
 import { StageOptionRow } from "./stage-options";
 import type { StageOptionItem } from "./stage-options";
+import { useStageInline } from "./use-stage-inline";
 
 // Four rows of 38pt pills with 8pt gaps. Past that the options scroll inside the step, or the docked stage would
 // push the sentence off the screen.
@@ -78,7 +78,7 @@ export function StepCategory({
 }: StepCategoryProps) {
     const t = useTranslation();
     const { income: incomeColor, muted, subtle, tint } = useColors();
-    const largeText = useAccessibilityTextSize();
+    const stageInline = useStageInline();
     const { width: paneWidth } = useScreenSize();
     const flat = flattenCategories(categories);
 
@@ -206,9 +206,9 @@ export function StepCategory({
             keyboardShouldPersistTaps="handled"
             // Android's edit form is a native sheet that claims every vertical drag unless the list opts in.
             nestedScrollEnabled
-            scrollEnabled={!largeText}
+            scrollEnabled={!stageInline}
             showsVerticalScrollIndicator={false}
-            style={largeText ? undefined : { maxHeight: MAX_LIST_HEIGHT }}
+            style={stageInline ? undefined : { maxHeight: MAX_LIST_HEIGHT }}
             testID="stage-categories"
         >
             <StageOptionRow onSelect={pick} options={options} selectedId={selectedId} />

@@ -102,6 +102,7 @@ import { StepCurrency } from "./stage/step-currency";
 import { dateOutgrowsStage, StepDate } from "./stage/step-date";
 import { MAX_NAME_LENGTH, MerchantChips } from "./stage/step-merchant";
 import { StepWhen } from "./stage/step-when";
+import { useStageInline } from "./stage/use-stage-inline";
 import { useAttachmentDraft } from "./use-attachment-draft";
 import { useCardFee } from "./use-card-fee";
 import { useDuplicateHint } from "./use-duplicate-hint";
@@ -215,11 +216,12 @@ export function TransactionForm(props: TransactionFormProps) {
     const insets = useSafeAreaInsets();
     const { height: screenHeight, width: screenWidth } = useScreenSize();
     const largeText = useAccessibilityTextSize();
-    // Large text keeps the phone form: the wide panes drop the outer scroll its account list relies on.
+    const inlineRoom = useStageInline();
+    // An inline stage keeps the phone form: the wide panes drop the outer scroll it relies on.
     const wideScreen = useWideScreen();
     const tablet = useTablet();
     const roomy = wideScreen && (!tablet || windowHeight >= PAD_MIN_WINDOW);
-    const wide = roomy && !largeText && mode === "create";
+    const wide = roomy && !inlineRoom && mode === "create";
     const padColumns = tablet && wide;
     // Swift's `.padding(.horizontal, 20)` content box, narrowed to the pad layout's left column.
     const contentWidth = padColumns ? padLeftWidth(screenWidth) : screenWidth - 40;
@@ -482,8 +484,8 @@ export function TransactionForm(props: TransactionFormProps) {
         step: mode === "create" && seed?.installments === true && !income && account == null ? "account" : "amount",
     }));
     const stageStep = stage.step;
-    // The name's chips are one short row, so even at large text they stay pinned over the keyboard.
-    const stageInline = largeText && stageStep !== "merchant" && stageStep !== "personName";
+    // The name's chips are one short row, so even then they stay pinned over the keyboard.
+    const stageInline = inlineRoom && stageStep !== "merchant" && stageStep !== "personName";
     const stageFills =
         !stageInline && (stageStep === "date" || stageStep === "endDate") && dateOutgrowsStage(windowHeight, insets);
     const stagePart = stageFills ? "fill" : null;
