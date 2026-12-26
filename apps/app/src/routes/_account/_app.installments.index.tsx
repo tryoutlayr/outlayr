@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { InstallmentsScreen } from "@/components/dashboard/installments/installments-screen";
+import { InstallmentsLoadError } from "@/components/dashboard/installments/load-error";
 import { installmentsSearch, patched } from "@/components/dashboard/installments/search";
 import type { InstallmentsPatch } from "@/components/dashboard/installments/search";
-import { InstallmentsLoadError, InstallmentsListSkeleton } from "@/components/dashboard/installments/skeleton";
+import { InstallmentsListSkeleton } from "@/components/dashboard/installments/skeleton";
 import { pageHead } from "@/lib/route-title";
 
 export const Route = createFileRoute("/_account/_app/installments/")({

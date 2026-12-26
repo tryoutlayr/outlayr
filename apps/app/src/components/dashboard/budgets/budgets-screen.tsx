@@ -1012,7 +1012,8 @@ function EmptyTab({ action, label }: { action: ReactNode; label: ReactNode }) {
     );
 }
 
-function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: SetBudgetsSearch }) {
+/** The screen without its dialogs, which load on the first pointer move and have no place in a skeleton. */
+export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setSearch: SetBudgetsSearch }) {
     const copy = useIntlayer("dashboard-budgets");
     const { ledger } = useDashboard();
     const { period } = useBudgetMonth();

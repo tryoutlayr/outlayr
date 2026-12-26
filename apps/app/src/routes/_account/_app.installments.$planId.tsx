@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { InstallmentDetailSkeleton } from "@/components/dashboard/installments/detail-skeleton";
 import { InstallmentDetail } from "@/components/dashboard/installments/installment-detail";
-import { InstallmentDetailSkeleton, InstallmentsLoadError } from "@/components/dashboard/installments/skeleton";
+import { InstallmentsLoadError } from "@/components/dashboard/installments/load-error";
 import { pageHead } from "@/lib/route-title";
 
 export const Route = createFileRoute("/_account/_app/installments/$planId")({

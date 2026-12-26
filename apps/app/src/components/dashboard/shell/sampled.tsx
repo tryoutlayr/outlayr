@@ -5,6 +5,7 @@ import { Skeleton } from "skullet/react";
 import { DashboardContext } from "./dashboard";
 import type { Dashboard } from "./dashboard";
 import { sampleDashboard } from "./sample";
+import { StatusBarsNode } from "./status-bars";
 
 export function useSample() {
     const [sample] = useState(() => sampleDashboard(Date.now()));
@@ -20,7 +21,9 @@ interface SampledProps {
 export function Sampled({ children, label, sample }: SampledProps) {
     return (
         <Skeleton label={label} loading>
-            <DashboardContext value={sample}>{children}</DashboardContext>
+            <StatusBarsNode value={null}>
+                <DashboardContext value={sample}>{children}</DashboardContext>
+            </StatusBarsNode>
         </Skeleton>
     );
 }

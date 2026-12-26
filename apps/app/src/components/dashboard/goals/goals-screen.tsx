@@ -12,11 +12,11 @@ import { accountRows } from "@/components/dashboard/accounts/model";
 import { useDateFormat, useMonthYear } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { Sampled, useSample } from "@/components/dashboard/shell/sampled";
 import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useOnline } from "@/hooks/use-online";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { wholePercentFormat } from "@/lib/percent-format";
@@ -608,84 +608,16 @@ function EmptyGoals({ kept, month }: { kept: number; month: string }) {
     );
 }
 
+const NO_SEARCH = {};
+const STAY = () => undefined;
+
 export function GoalsListSkeleton() {
     const { loadingLabel } = useIntlayer("dashboard");
-    const copy = useIntlayer("dashboard-goals");
-    const phone = useViewport({ below: 40 });
+    const sample = useSample();
     return (
-        <main aria-busy aria-label={loadingLabel.value} className="@container min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
-            <div className="flex min-h-dvh min-w-0 flex-col">
-                <div className="border-b">
-                    <PageBar title={copy.title} />
-                </div>
-                {phone ? (
-                    <>
-                        <div className="border-app-rule border-b py-2">
-                            {[0, 1, 2].map((row) => (
-                                <div
-                                    className="border-app-rule flex min-h-9.5 items-center justify-between border-b py-2 last:border-b-0"
-                                    key={row}
-                                >
-                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-24" />
-                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-20" />
-                                </div>
-                            ))}
-                        </div>
-                        <div className="flex min-h-[58px] items-center">
-                            <h2 className="text-app-heading font-[550] tracking-tight">{copy.sections.active}</h2>
-                        </div>
-                        {[0, 1, 2, 3].map((row) => (
-                            <div aria-hidden className="border-app-rule space-y-2 border-t py-3" key={row}>
-                                <div className="flex items-center justify-between gap-3">
-                                    <Skeleton className="bg-app-fill rounded-app-xs h-4 w-32" />
-                                    <Skeleton className="bg-app-fill rounded-app-sm size-6" />
-                                </div>
-                                <div className="flex items-center justify-between gap-3">
-                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-40" />
-                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-8" />
-                                </div>
-                                <Skeleton className="bg-app-fill h-1.5 w-full rounded-full" />
-                                <div className="flex items-center justify-between gap-3">
-                                    <Skeleton className="bg-app-fill rounded-app-xs h-3 w-24" />
-                                    <Skeleton className="bg-app-fill rounded-app-xs h-3 w-16" />
-                                </div>
-                            </div>
-                        ))}
-                    </>
-                ) : (
-                    <>
-                        <div className="border-app-rule grid grid-cols-3 gap-11 border-b py-8">
-                            {[0, 1, 2].map((cell) => (
-                                <div className="min-w-0" key={cell}>
-                                    <Skeleton className="bg-app-fill rounded-app-xs h-3.5 w-[90px]" />
-                                    <Skeleton className="bg-app-fill rounded-app-xs mt-2.5 h-[29px] w-[156px] max-w-full" />
-                                </div>
-                            ))}
-                        </div>
-                        <div className="flex min-h-[58px] items-center">
-                            <h2 className="text-app-heading font-[550] tracking-tight">{copy.sections.active}</h2>
-                        </div>
-                        <table className="block w-full" aria-hidden>
-                            <LedgerHeader />
-                        </table>
-                        {[0, 1, 2, 3, 4].map((row) => (
-                            <div aria-hidden className={cn(GRID, "border-app-rule min-h-18 border-t px-2.5")} key={row}>
-                                {Array.from({ length: 7 }, (_, cell) => (
-                                    <div className={cn("min-w-0", cell === 6 && "flex justify-end")} key={cell}>
-                                        <Skeleton
-                                            className={cn(
-                                                "bg-app-fill rounded-app-xs h-3.5",
-                                                cell === 6 ? "w-5" : "w-[76%]"
-                                            )}
-                                        />
-                                    </div>
-                                ))}
-                            </div>
-                        ))}
-                    </>
-                )}
-            </div>
-        </main>
+        <Sampled label={loadingLabel.value} sample={sample}>
+            <GoalsScreen search={NO_SEARCH} setSearch={STAY} />
+        </Sampled>
     );
 }
 

@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { MONTHS_AHEAD } from "./model";
 import type { LineStatus } from "./model";
 import type { PaceChartProps } from "./pace-chart";
+import { PACE_CHART_HEIGHT } from "./pace-chart-size";
 
 const PERCENT = 100;
 
@@ -409,8 +410,9 @@ const LazyPaceChart = lazy(async () => {
 
 /** Recharts loads with the chart, never with the pages that import these parts. */
 export function PaceChart(props: PaceChartProps) {
+    const height = props.height ?? PACE_CHART_HEIGHT;
     return (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div aria-hidden className="w-full" style={{ height }} />}>
             <LazyPaceChart {...props} />
         </Suspense>
     );

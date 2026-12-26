@@ -1,6 +1,7 @@
 import { useLocation } from "@tanstack/react-router";
 
-import { InstallmentDetailSkeleton, InstallmentsListSkeleton } from "./skeleton";
+import { InstallmentDetailSkeleton } from "./detail-skeleton";
+import { InstallmentsListSkeleton } from "./skeleton";
 
 const DETAIL = /^\/installments\/[^/]+/u;
 
