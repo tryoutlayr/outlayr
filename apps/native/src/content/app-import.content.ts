@@ -424,11 +424,11 @@ const appImport = {
             pt: "Saldo inicial ajustado",
         }),
         "appImport.done.eyebrow": t({
-            en: "Moved in · {date}",
-            de: "Eingezogen · {date}",
-            es: "Mudanza lista · {date}",
-            fr: "Emménagé · {date}",
-            pt: "Mudança feita · {date}",
+            en: "Imported · {date}",
+            de: "Importiert · {date}",
+            es: "Importado · {date}",
+            fr: "Importé · {date}",
+            pt: "Importado · {date}",
         }),
         "appImport.done.matches": t({
             en: "Matches {app}",

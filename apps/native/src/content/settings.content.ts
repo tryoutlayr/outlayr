@@ -1638,13 +1638,12 @@ const settings = {
             pt: "Nada a pagar em {month}.",
         }),
         "settings.upcoming.footer": t({
-            en: "The next few sit at the top of the Log, above today. Hiding them there never hides them here.",
-            de: "Die nächsten stehen oben im Verlauf, über heute. Wenn du sie dort ausblendest, bleiben sie hier trotzdem sichtbar.",
-            es: "Los próximos aparecen al inicio del registro, encima de hoy. Ocultarlos ahí nunca los oculta aquí.",
-            fr: "Les prochaines s'affichent en haut du Journal, au-dessus d'aujourd'hui. Les y masquer ne les masque jamais ici.",
-            pt: "Os próximos ficam no topo da aba Lançamentos, acima de hoje. Ocultá-los lá nunca os oculta aqui.",
-            "pt-PT":
-                "Os próximos ficam no topo do separador Registos, acima de hoje. Ocultá-los lá nunca os oculta aqui.",
+            en: "The next few also show at the top of the Log. If you hide them there, they stay here.",
+            de: "Die nächsten stehen auch oben im Verlauf. Wenn du sie dort ausblendest, bleiben sie hier.",
+            es: "Los próximos también aparecen al inicio del registro. Si los ocultas ahí, siguen aquí.",
+            fr: "Les prochaines s'affichent aussi en haut du Journal. Si vous les y masquez, elles restent ici.",
+            pt: "Os próximos também ficam no topo da aba Lançamentos. Se você ocultá-los lá, eles continuam aqui.",
+            "pt-PT": "Os próximos também ficam no topo do separador Registos. Se os ocultar lá, continuam aqui.",
         }),
         "settings.upcoming.later": t({
             en: "Later",

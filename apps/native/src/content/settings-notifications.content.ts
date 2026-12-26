@@ -73,13 +73,6 @@ const settingsNotifications = {
             pt: "Toda noite",
             "pt-PT": "Todas as noites",
         }),
-        "settings.notifications.eveningDetail": t({
-            en: "A nudge at {time}, once the day is mostly done.",
-            de: "Eine Erinnerung um {time}, wenn der Tag fast vorbei ist.",
-            es: "Un aviso a las {time}, cuando el día ya casi termina.",
-            fr: "Un petit rappel à {time}, quand la journée est presque finie.",
-            pt: "Um lembrete às {time}, quando o dia já está quase no fim.",
-        }),
         "settings.notifications.footer": t({
             en: "Only on days with nothing logged. From this device, never a server.",
             de: "Nur an Tagen ohne Einträge. Kommt von diesem Gerät, nie von einem Server.",
@@ -121,20 +114,12 @@ const settingsNotifications = {
             pt: "Toda manhã",
             "pt-PT": "Todas as manhãs",
         }),
-        "settings.notifications.morningDetail": t({
-            en: "A nudge at {time}, before the day has spent anything.",
-            de: "Eine Erinnerung um {time}, bevor am Tag etwas ausgegeben wurde.",
-            es: "Un aviso a las {time}, antes de que hayas gastado algo.",
-            fr: "Un petit rappel à {time}, avant toute dépense de la journée.",
-            pt: "Um lembrete às {time}, antes de você gastar qualquer coisa no dia.",
-            "pt-PT": "Um lembrete às {time}, antes de gastar alguma coisa no dia.",
-        }),
-        "settings.notifications.nextAt": t({
-            en: "Next reminder at {time}.",
-            de: "Nächste Erinnerung um {time}.",
-            es: "Próximo recordatorio a las {time}.",
-            fr: "Prochain rappel à {time}.",
-            pt: "Próximo lembrete às {time}.",
+        "settings.notifications.atTime": t({
+            en: "At {time}",
+            de: "Um {time}",
+            es: "A las {time}",
+            fr: "À {time}",
+            pt: "Às {time}",
         }),
         "settings.notifications.notNow": t({
             en: "Not now",

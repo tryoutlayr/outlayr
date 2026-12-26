@@ -306,7 +306,7 @@ interface RepeatingCardProps {
 function RepeatingCard({ suggestions, onOpen, stacked, width }: RepeatingCardProps) {
     const t = useTranslation();
     const title = t("log.shelf.repeatingTitle");
-    const unit = t("log.shelf.repeating", { count: suggestions.length });
+    const charges = t("log.shelf.repeating", { count: suggestions.length });
     const chips = suggestions.slice(0, CHIPS_SHOWN).map(({ detection, row }) => {
         const identity = resolveTransactionIdentity(row);
         return {
@@ -321,14 +321,14 @@ function RepeatingCard({ suggestions, onOpen, stacked, width }: RepeatingCardPro
     return (
         <ShelfCard
             accessibilityHint={t("log.shelf.repeatingHint")}
-            accessibilityLabel={`${title}, ${unit}`}
+            accessibilityLabel={`${title}, ${charges}`}
             chips={chips}
             figure={String(suggestions.length)}
             more={suggestions.length - CHIPS_SHOWN}
             onPress={onOpen}
             stacked={stacked}
             title={title}
-            unit={unit}
+            unit={t("log.shelf.repeatingUnit", { count: suggestions.length })}
             width={width}
         />
     );

@@ -966,8 +966,8 @@ const domain = {
             pt: "Só {name} subiu {amount}.",
         }),
         "verdict.moverGaveBack": t({
-            en: "{name} alone gave back {amount}.",
-            de: "Allein {name} hat {amount} zurückgegeben.",
+            en: "{name} alone dropped {amount}.",
+            de: "Allein {name} ist um {amount} gesunken.",
             es: "Solo {name} bajó {amount}.",
             fr: "Rien que pour {name} : {amount} de moins.",
             pt: "Só {name} caiu {amount}.",

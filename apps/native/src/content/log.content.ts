@@ -1104,6 +1104,20 @@ const log = {
             pt: "{count} cobranças",
             "pt-PT": "{count} cobranças",
         }),
+        "log.shelf.repeatingUnit_one": t({
+            en: "charge",
+            de: "Abbuchung",
+            es: "cargo",
+            fr: "prélèvement",
+            pt: "cobrança",
+        }),
+        "log.shelf.repeatingUnit_other": t({
+            en: "charges",
+            de: "Abbuchungen",
+            es: "cargos",
+            fr: "prélèvements",
+            pt: "cobranças",
+        }),
         "log.shelf.weekAhead": t({
             en: "Next 7 days",
             de: "Nächste 7 Tage",
