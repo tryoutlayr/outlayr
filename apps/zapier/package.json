@@ -10,12 +10,12 @@
     "scripts": {
         "build": "tsc -p tsconfig.build.json",
         "check-types": "effect-tsgo tsc --noEmit --checkers 1",
-        "push": "vp run build && vp dlx zapier-platform-cli@19.3.0 push --skip-dep-install",
+        "push": "vp run build && vp dlx zapier-platform-cli@19.4.0 push --skip-dep-install",
         "test": "vp test run",
-        "validate": "vp run build && vp dlx zapier-platform-cli@19.3.0 validate --without-style"
+        "validate": "vp run build && vp dlx zapier-platform-cli@19.4.0 validate --without-style"
     },
     "dependencies": {
-        "zapier-platform-core": "19.3.0"
+        "zapier-platform-core": "19.4.0"
     },
     "devDependencies": {
         "@outlayr/config": "workspace:*",
