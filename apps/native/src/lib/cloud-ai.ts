@@ -94,6 +94,8 @@ export function receiptScanTransport(): ReceiptScanFn {
 }
 
 export interface InstallmentScanRequest extends Omit<ScanRequest, "categoryTree"> {
+    /** The request Ori already counted for this image. */
+    captureId?: string;
     moreImages: readonly ArrayBuffer[];
 }
 
@@ -248,6 +250,12 @@ export interface SpeakTextRequest extends Omit<SpeakRequest, "audio"> {
     transcript: string;
 }
 
+export interface LookRequest extends Omit<SpeakRequest, "audio" | "takeId"> {
+    /** JPEG, under `MAX_IMAGE_BYTES` on the server. */
+    image: ArrayBuffer;
+    regionCode?: string;
+}
+
 export type OpenStreamOutcome =
     | {
           readonly ok: true;
@@ -267,6 +275,7 @@ export type PreviewTextRequest = Omit<SpeakTextRequest, "captureId"> & { takeId:
 
 export interface VoiceThreadTransport {
     end: (threadId: string) => Effect.Effect<null, CloudError>;
+    look: (args: LookRequest) => Effect.Effect<SpeakOutcome, CloudError>;
     openStream: (args: { captureId: string; threadId?: string }) => Effect.Effect<OpenStreamOutcome, CloudError>;
     previewText: (args: PreviewTextRequest) => Effect.Effect<void, CloudError>;
     speak: (args: SpeakRequest) => Effect.Effect<SpeakOutcome, CloudError>;
@@ -310,6 +319,15 @@ function threadOutcome({ status, threadId }: StartThreadResult): ThreadOutcome {
 export function voiceThreadTransport(): VoiceThreadTransport {
     return {
         end: (threadId) => cloudMutation(api.voiceEntry.endThread, { threadId }),
+        look: (args) =>
+            cloudAction(api.voiceEntry.look, { ...args, ...aiConsentArgs() }).pipe(
+                Effect.map((reply) =>
+                    Option.match(decodeSpeakResult(reply), {
+                        onNone: (): SpeakOutcome => ({ ...INVALID_RESPONSE, transcript: null }),
+                        onSome: speakOutcome,
+                    })
+                )
+            ),
         openStream: (args) =>
             cloudAction(api.voiceEntry.openStream, { ...args, ...aiConsentArgs() }).pipe(
                 Effect.map((reply) =>

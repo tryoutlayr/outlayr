@@ -373,7 +373,10 @@ export type VoiceFailure =
     | "unauthenticated"
     | "rateLimited"
     | "notEntitled"
-    | "provider";
+    | "provider"
+    | "cameraDenied"
+    | "noCamera"
+    | "unreadable";
 
 type EndedBy = "tap" | "silence" | "limit";
 
@@ -443,7 +446,13 @@ export function turnResult(turn: ThreadTurn | undefined) {
             return { kind: "answered", order: turn.order, question, text: turn.said } as const;
         }
         if (turn.proposed.miss !== undefined) {
-            return { kind: "missed", miss: turn.proposed.miss, order: turn.order, text: turn.said } as const;
+            return {
+                handoff: turn.proposed.handoff ?? null,
+                kind: "missed",
+                miss: turn.proposed.miss,
+                order: turn.order,
+                text: turn.said,
+            } as const;
         }
         return { kind: "failed", reason: "unclear", transcript: turn.said } as const;
     }
@@ -453,6 +462,7 @@ export function turnResult(turn: ThreadTurn | undefined) {
         draft: turn.proposed.draft,
         order: turn.order,
         quotes: turn.proposed.quotes ?? null,
+        receipt: turn.proposed.receipt ?? null,
     } as const;
 }
 

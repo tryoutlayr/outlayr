@@ -48,7 +48,7 @@ import { entryHref } from "@/state/entry-params";
 import { useColors } from "@/theme/use-colors";
 
 import { ScanReview } from "./scan-review";
-import { handedOffPhotos } from "./use-screenshot-import";
+import { takeHandedOff } from "./use-screenshot-import";
 
 const FAILURES = {
     ...FAILURE_KEY,
@@ -68,7 +68,12 @@ function useLiabilities() {
     return useBankAccounts(useDatabase()).filter((row) => toAccountKind(row.kind) === "liability");
 }
 
-function ScanFlow({ account, photos }: { account: Account; photos: readonly ScanPhoto[] }) {
+interface Handed {
+    captureId: string | null;
+    photos: readonly ScanPhoto[];
+}
+
+function ScanFlow({ account, captureId, photos }: Handed & { account: Account }) {
     const router = useRouter();
     const liabilities = useLiabilities();
     const t = useTranslation();
@@ -102,8 +107,9 @@ function ScanFlow({ account, photos }: { account: Account; photos: readonly Scan
         owner: "installment-scan",
         zone,
         pool,
+        prepaid: captureId !== null,
         selectionLimit: PLAN_SCREENSHOT_LIMIT,
-        send: (image, today, moreImages) =>
+        send: (image, today, moreImages, prepaid) =>
             api({
                 accounts: boundedPromptNames({
                     accounts: [
@@ -112,6 +118,7 @@ function ScanFlow({ account, photos }: { account: Account; photos: readonly Scan
                     ],
                     categoryTree: [],
                 }).accounts,
+                captureId: prepaid && captureId !== null ? captureId : undefined,
                 currency: account.currency,
                 image,
                 language: localeTag,
@@ -225,7 +232,7 @@ function Intro() {
 }
 
 // A link without a usable `accountId` (the bare URL scheme, or a deleted account) asks which liability owns the plan.
-function AccountChoice({ photos }: { photos: readonly ScanPhoto[] }) {
+function AccountChoice({ captureId, photos }: Handed) {
     const router = useRouter();
     const t = useTranslation();
     const db = useDatabase();
@@ -250,7 +257,7 @@ function AccountChoice({ photos }: { photos: readonly ScanPhoto[] }) {
         </ScanShell>
     );
     if (account) {
-        body = <ScanFlow account={account} photos={photos} />;
+        body = <ScanFlow account={account} captureId={captureId} photos={photos} />;
     } else if (liabilities.length > 1) {
         const pick: BarAction = { label: t("installments.scan.pickAccount"), onPress: () => sheet.current?.present() };
         body = (
@@ -283,7 +290,7 @@ export function InstallmentScanScreen({ accountId, photo }: { accountId?: string
     const gate = useAiGate();
     const consent = useAiConsent(db, "aiConsentPlanScan");
     const [account] = useState(() => (accountId === undefined ? null : getAccountById(db, accountId)));
-    const [picked] = useState(() => handedOffPhotos(photo));
+    const [picked] = useState(() => takeHandedOff(photo));
     if (gate !== "signed-in") {
         return <ScanGateScreen failures={FAILURES} gate={gate} />;
     }
@@ -291,7 +298,7 @@ export function InstallmentScanScreen({ accountId, photo }: { accountId?: string
         return <AiConsentGate ask="plan" />;
     }
     if (account === null) {
-        return <AccountChoice photos={picked} />;
+        return <AccountChoice {...picked} />;
     }
-    return <ScanFlow account={account} photos={picked} />;
+    return <ScanFlow account={account} {...picked} />;
 }

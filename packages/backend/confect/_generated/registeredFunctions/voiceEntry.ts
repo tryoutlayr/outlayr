@@ -29,6 +29,8 @@ export default {
 ["speak"]: RegisteredConvexFunction.register({ ...definitions["speak"], handler: forward(definitions["speak"].handler) }),
 ["openStream"]: RegisteredConvexFunction.register({ ...definitions["openStream"], handler: forward(definitions["openStream"].handler) }),
 ["speakText"]: RegisteredConvexFunction.register({ ...definitions["speakText"], handler: forward(definitions["speakText"].handler) }),
+["look"]: RegisteredConvexFunction.register({ ...definitions["look"], handler: forward(definitions["look"].handler) }),
+["landSight"]: RegisteredConvexFunction.register({ ...definitions["landSight"], handler: forward(definitions["landSight"].handler) }),
 ["previewText"]: RegisteredConvexFunction.register({ ...definitions["previewText"], handler: forward(definitions["previewText"].handler) }),
 ["admitStream"]: RegisteredConvexFunction.register({ ...definitions["admitStream"], handler: forward(definitions["admitStream"].handler) }),
 ["spendStream"]: RegisteredConvexFunction.register({ ...definitions["spendStream"], handler: forward(definitions["spendStream"].handler) }),

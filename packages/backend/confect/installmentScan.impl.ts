@@ -10,6 +10,7 @@ import { failure, readInstallmentPlan } from "./installmentScan";
 import spec, { InstallmentScanInput } from "./installmentScan.spec";
 import { openAiGate, refuse } from "./lib/aiGate";
 import { admitScan } from "./receiptScan";
+import { countCapture } from "./voiceEntry";
 
 const isInstallmentScanInput = Schema.is(InstallmentScanInput);
 
@@ -24,7 +25,7 @@ const scan = FunctionImpl.make(
                     if (!isInstallmentScanInput(args)) {
                         return yield* refuse("invalid");
                     }
-                    yield* admitScan(caller);
+                    yield* args.captureId === undefined ? admitScan(caller) : countCapture(args.captureId);
                 }),
                 args,
                 route: route({ feature: "installment_scan" }),

@@ -12,7 +12,7 @@ import { useSetting } from "@/contexts/display-settings-context";
 import { formatAmount, maskedAmount } from "@/domain/money";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import type { SuggestedVoiceFields } from "@/domain/voice-review";
-import type { VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
+import type { PhotoSource, VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
@@ -24,6 +24,7 @@ import { dockInset, OriDock } from "./ori-dock";
 import type { OriInputHandle } from "./ori-dock";
 import { OriExamples } from "./ori-examples";
 import { OriHeader } from "./ori-header";
+import type { OriPhoto } from "./ori-header";
 import { OriListening } from "./ori-listening";
 import { OriNotice } from "./ori-notice";
 import { OriStage, QUICK_IN } from "./ori-stage";
@@ -33,7 +34,9 @@ const DOCK_GAP = 10;
 const SHORT_SCREEN = 720;
 
 const FAILURE_KEY = {
+    cameraDenied: "receipt.failed.denied",
     denied: "voice.failed.denied",
+    noCamera: "receipt.failed.noCamera",
     notConfigured: "voice.failed.notConfigured",
     notEntitled: "voice.failed.notEntitled",
     offline: "voice.failed.offline",
@@ -43,6 +46,7 @@ const FAILURE_KEY = {
     timeout: "voice.failed.timeout",
     unauthenticated: "voice.failed.unauthenticated",
     unclear: "voice.failed.unclear",
+    unreadable: "receipt.failed.unreadable",
 } as const satisfies Record<VoiceFailure, TranslatableKey>;
 
 function oriStateOf(phase: VoicePhase): OriState {
@@ -84,23 +88,68 @@ interface Outcome {
 
 type OutcomeHandlers = Pick<
     OriScreenViewProps,
-    "onFixText" | "onListenAgain" | "onManual" | "onRetrySame" | "onSeePro" | "onSettings"
+    "onAttach" | "onFixText" | "onListenAgain" | "onManual" | "onPlan" | "onRetrySame" | "onSeePro" | "onSettings"
 >;
+
+/** The ends only a photo can come to. */
+function photoOutcomeOf(phase: VoicePhase, handlers: OutcomeHandlers, t: TranslateFn): Outcome | null {
+    const another = { label: t("voice.action.anotherPhoto"), onPress: () => handlers.onAttach("library") };
+    const manual = { label: t("voice.action.manual"), onPress: handlers.onManual };
+    if (phase.kind === "missed") {
+        if (phase.handoff === "installments") {
+            return {
+                body: t("voice.miss.installments.body"),
+                primary: { label: t("voice.action.plan"), onPress: handlers.onPlan },
+                title: t("voice.miss.installments.title"),
+            };
+        }
+        if (phase.miss === "noPurchase") {
+            return { body: t("voice.miss.noPurchase.body"), primary: another, title: t("voice.miss.noPurchase.title") };
+        }
+        return phase.miss === "unreadable"
+            ? {
+                  body: t("voice.miss.unreadable.body"),
+                  primary: another,
+                  secondary: manual,
+                  title: t("voice.miss.unreadable.title"),
+              }
+            : null;
+    }
+    if (phase.kind !== "failed") {
+        return null;
+    }
+    if (phase.reason === "cameraDenied") {
+        return {
+            body: t(FAILURE_KEY.cameraDenied),
+            primary: { label: t("voice.action.settings"), onPress: handlers.onSettings },
+            secondary: another,
+        };
+    }
+    return phase.reason === "noCamera" || phase.reason === "unreadable"
+        ? { body: t(FAILURE_KEY[phase.reason]), primary: another, secondary: manual }
+        : null;
+}
 
 /** What the screen says when a request ends without a card, and the way on from there. */
 function outcomeOf({
     entitled,
     handlers,
     phase,
+    photo,
     requestText,
     t,
 }: {
     entitled: boolean;
     handlers: OutcomeHandlers;
     phase: VoicePhase;
+    photo: OriPhoto | null;
     requestText: string | null;
     t: TranslateFn;
 }): Outcome | null {
+    const photoOutcome = photoOutcomeOf(phase, handlers, t);
+    if (photoOutcome !== null) {
+        return photoOutcome;
+    }
     if (phase.kind === "missed") {
         if (phase.miss === "offTopic") {
             return { examples: true, title: t("voice.miss.offTopic") };
@@ -122,7 +171,10 @@ function outcomeOf({
     if (phase.kind !== "failed") {
         return null;
     }
-    const again = { label: t("voice.action.retry"), onPress: handlers.onListenAgain };
+    const again =
+        photo === null
+            ? { label: t("voice.action.retry"), onPress: handlers.onListenAgain }
+            : { label: t("common.retry"), onPress: handlers.onRetrySame };
     if (phase.reason === "offline" || phase.reason === "timeout") {
         return {
             body: phase.transcript === null ? undefined : t("voice.error.notSent"),
@@ -221,6 +273,7 @@ export interface OriScreenViewProps {
     inputText: string;
     level: SharedValue<number>;
     merchantMark: string | null;
+    onAttach: (source: PhotoSource) => void;
     onClose: () => void;
     onEditAccount: () => void;
     onEditAmount: () => void;
@@ -237,6 +290,8 @@ export interface OriScreenViewProps {
     onInputFocus: () => void;
     onListenAgain: () => void;
     onManual: () => void;
+    /** Hands the photo of an installment order to the screen that sets up its plan. */
+    onPlan: () => void;
     /** Null when no card waits behind the answer. */
     onResume: (() => void) | null;
     onRetrySame: () => void;
@@ -249,6 +304,7 @@ export interface OriScreenViewProps {
     overlay?: ReactNode;
     partial?: string;
     phase: VoicePhase;
+    photo: OriPhoto | null;
     requestText: string | null;
     saving?: boolean;
     suggestions: SuggestedVoiceFields;
@@ -366,6 +422,7 @@ export function OriScreenView({
     inputText,
     level,
     merchantMark,
+    onAttach,
     onClose,
     onEditAccount,
     onEditAmount,
@@ -382,6 +439,7 @@ export function OriScreenView({
     onInputFocus,
     onListenAgain,
     onManual,
+    onPlan,
     onResume,
     onRetrySame,
     onSave,
@@ -393,6 +451,7 @@ export function OriScreenView({
     overlay,
     partial = "",
     phase,
+    photo,
     requestText,
     saving = false,
     suggestions,
@@ -484,8 +543,18 @@ export function OriScreenView({
     } else if (answer === null) {
         const outcome = outcomeOf({
             entitled,
-            handlers: { onFixText, onListenAgain, onManual, onRetrySame, onSeePro, onSettings },
+            handlers: {
+                onAttach,
+                onFixText,
+                onListenAgain,
+                onManual,
+                onPlan,
+                onRetrySame,
+                onSeePro,
+                onSettings,
+            },
             phase,
+            photo,
             requestText,
             t,
         });
@@ -531,7 +600,7 @@ export function OriScreenView({
                     edge="leading"
                     onPress={onClose}
                 />
-                {headerText === null ? null : <OriHeader text={headerText} />}
+                {headerText === null ? null : <OriHeader photo={photo} text={headerText} />}
                 <KeyboardAvoidingView
                     behavior="padding"
                     className="flex-1"
@@ -548,6 +617,7 @@ export function OriScreenView({
                             inputRef={inputRef}
                             level={level}
                             listening={phase.kind === "listening"}
+                            onAttach={onAttach}
                             onCancel={onStop}
                             onChangeText={onInputChange}
                             onFocus={onInputFocus}

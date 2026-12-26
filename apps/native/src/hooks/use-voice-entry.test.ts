@@ -31,6 +31,15 @@ vi.mock("convex/react", () => ({
     useQueries: () => ({ turns }),
 }));
 
+vi.mock("@/hooks/use-receipt-scan", () => ({
+    libraryPick: () => Effect.succeed([{ height: 4000, uri: "file:///cache/receipt.jpg", width: 3000 }]),
+    photosFrom: (picked: unknown) => picked,
+}));
+
+const recovered = vi.hoisted(() => ({ photos: null as object[] | null }));
+
+vi.mock("@/lib/pending-pick", () => ({ pendingPick: () => Effect.sync(() => recovered.photos) }));
+
 vi.mock("@/lib/cloud-ai", () => ({
     VOICE_TURNS_QUERY: {},
     voiceThreadTransport: () => {
@@ -39,6 +48,7 @@ vi.mock("@/lib/cloud-ai", () => ({
 }));
 
 vi.mock("@/state/entry-commands", () => ({
+    entryMedia: { prepareReceiptImage: () => Effect.succeed({ bytes: new ArrayBuffer(8) }) },
     fromCommand: (_command: unknown, input: { call: Effect.Effect<SpeakOutcome, CloudError>; signal: AbortSignal }) =>
         input.call.pipe(Effect.map((value) => Option.some(value))),
     voidFlowCommand: {},
@@ -73,6 +83,7 @@ const ANSWERED: ThreadTurn = { order: 1, proposed: { draft: null, miss: "amount"
 function makeTransport(overrides: Partial<VoiceThreadTransport> = {}): VoiceThreadTransport {
     return {
         end: vi.fn(() => Effect.succeed(null)),
+        look: vi.fn(() => Effect.succeed(OK)),
         openStream: vi.fn(() => Effect.succeed(OPENED)),
         previewText: vi.fn(() => Effect.void),
         speak: vi.fn(() => Effect.succeed(OK)),
@@ -96,6 +107,7 @@ function mount(transport: VoiceThreadTransport, pool?: CapturePool) {
 
 beforeEach(() => {
     turns = [];
+    recovered.photos = null;
     transcript.attach.mockClear();
     transcript.cancel.mockClear();
     transcript.finish.mockReset();
@@ -327,5 +339,53 @@ describe("useVoiceEntry", () => {
         expect(third?.card).toBe(-1);
         expect(second?.captureId).not.toBe(first?.captureId);
         expect(third?.captureId).toBe(second?.captureId);
+    });
+
+    it("resends a photo under the capture it was counted on, and knows which answer came from it", async () => {
+        const transport = makeTransport({
+            look: vi
+                .fn<VoiceThreadTransport["look"]>()
+                .mockReturnValueOnce(
+                    Effect.fail(new CloudError({ cause: new Error("offline"), kind: "action", path: "look" }))
+                )
+                .mockReturnValueOnce(Effect.succeed({ ok: false, reason: "providerError", transcript: null }))
+                .mockReturnValue(Effect.succeed(OK)),
+            speakText: vi.fn(() => Effect.succeed({ ...OK, order: 2 })),
+        });
+        const { rerender, result } = mount(transport);
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.attach("library");
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("failed"));
+        expect(result.current.sight?.photo.uri).toBe("file:///cache/receipt.jpg");
+
+        await act(async () => {
+            result.current.retry();
+        });
+        await waitFor(() => expect(result.current.phase).toMatchObject({ kind: "failed", reason: "provider" }));
+        await act(async () => {
+            result.current.retry();
+        });
+        turns = [ANSWERED];
+        rerender();
+        await waitFor(() => expect(result.current.phase.kind).toBe("missed"));
+        const [first, second, third] = vi.mocked(transport.look).mock.calls.map(([request]) => request.captureId);
+        expect([second, third]).toStrictEqual([first, first]);
+        expect(result.current.sight?.captureId).toBe(first);
+
+        await act(async () => {
+            result.current.sendText("quince");
+        });
+        expect(result.current.sight).toBeNull();
+    });
+
+    it("reads a photo recovered from the camera without opening the mic, which would count another capture", async () => {
+        recovered.photos = [{ height: 4000, uri: "file:///cache/recovered.jpg", width: 3000 }];
+        const transport = makeTransport();
+        const { result } = mount(transport);
+        await waitFor(() => expect(result.current.phase.kind).toBe("thinking"));
+        expect(result.current.sight?.photo.uri).toBe("file:///cache/recovered.jpg");
+        expect(transport.openStream).not.toHaveBeenCalled();
     });
 });

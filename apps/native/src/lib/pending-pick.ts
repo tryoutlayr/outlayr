@@ -4,7 +4,7 @@ import type { ImagePickerResult } from "expo-image-picker";
 import { duringHandoff } from "@/lib/app-handoff";
 import type { PendingPickError } from "@/lib/pending-pick-error";
 
-export type PickOwner = "identity-picker" | "installment-scan" | "receipt-scan";
+export type PickOwner = "identity-picker" | "installment-scan" | "ori" | "receipt-scan";
 
 /**
  * Every system camera and library launch goes through here: the app lock hears about the trip out, and on Android

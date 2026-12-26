@@ -54,6 +54,9 @@ const SHEETS = [
     "ori-offtopic",
     "ori-unsupported",
     "ori-offline",
+    "ori-nopurchase",
+    "ori-unreadable",
+    "ori-installments",
     "first-week",
     "new-year",
     "research-shortcut",
@@ -67,9 +70,12 @@ const isProStatusState = Schema.is(Schema.Literals(PRO_STATUS_STATES));
 
 const ORI_STATES: Partial<Record<(typeof SHEETS)[number], OriFixtureState>> = {
     "ori-amount": "amount",
+    "ori-installments": "installments",
+    "ori-nopurchase": "nopurchase",
     "ori-offline": "offline",
     "ori-offtopic": "offtopic",
     "ori-review": "review",
+    "ori-unreadable": "unreadable",
     "ori-unsupported": "unsupported",
 };
 

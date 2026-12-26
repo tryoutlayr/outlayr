@@ -69,7 +69,8 @@ type ScanPhase<Context, Draft> =
 type ScanSend<Draft> = (
     image: ArrayBuffer,
     today: string,
-    more: readonly ArrayBuffer[]
+    more: readonly ArrayBuffer[],
+    prepaid: boolean
 ) => Effect.Effect<ScanOutcome<Draft>, CloudError>;
 
 interface UseImageScanArgs<Context, Draft> {
@@ -80,6 +81,8 @@ interface UseImageScanArgs<Context, Draft> {
     onReview?: (draft: Draft) => void;
     owner: PickOwner;
     pool?: CapturePool;
+    /** The initial photos were counted by the screen that handed them over. */
+    prepaid?: boolean;
     zone?: LedgerZone;
     selectionLimit?: number;
     send: ScanSend<Draft>;
@@ -134,6 +137,38 @@ export const libraryPick = (owner: PickOwner, selectionLimit = 1) =>
         )
     );
 
+const NOT_PICKED: ImagePickerResult = { assets: null, canceled: true };
+
+/** Fails with why the camera never opened. `wanted` is asked after the permission, which can outlive the screen. */
+export const cameraPick = Effect.fn("ReceiptScan.cameraPick")(function* cameraPick(
+    owner: PickOwner,
+    wanted: () => boolean
+) {
+    const permission = yield* duringHandoff(Effect.tryPromise(() => requestCameraPermissionsAsync())).pipe(Effect.exit);
+    if (Exit.isFailure(permission)) {
+        return yield* Effect.fail("noCamera" as const);
+    }
+    if (!permission.value.granted) {
+        return yield* Effect.fail("denied" as const);
+    }
+    if (!wanted()) {
+        return NOT_PICKED;
+    }
+    return yield* launchPick(
+        owner,
+        Effect.tryPromise(() =>
+            launchCameraAsync({
+                cameraType: CameraType.back,
+                mediaTypes: ["images"],
+                quality: 0.9,
+            })
+        )
+    ).pipe(
+        // On iOS the launch only rejects on a device with no camera (the simulator, or a broken lens).
+        Effect.mapError(() => "noCamera" as const)
+    );
+});
+
 interface ScanPorts<Context, Draft> {
     adopt: (result: ImagePickerResult, take: number) => void;
     beginScan: () => AbortController;
@@ -141,6 +176,7 @@ interface ScanPorts<Context, Draft> {
     latest: () => { context: Context; onReview?: (draft: Draft) => void; send: ScanSend<Draft>; zone: LedgerZone };
     owner: PickOwner;
     pool: CapturePool | undefined;
+    prepaidPhoto: ScanPhoto | null;
     scanCommand: ReturnType<typeof timedCaptureCommand<ScanOutcome<Draft>, CloudError>>;
     selectionLimit: number;
     setPhase: (phase: ScanPhase<Context, Draft>) => void;
@@ -155,9 +191,11 @@ const readPhoto = Effect.fn("ReceiptScan.read")(function* readPhoto<Context, Dra
     if (!ports.isCurrent(take)) {
         return;
     }
-    if (ports.pool?.full) {
+    const prepaid = photo === ports.prepaidPhoto;
+    const pool = prepaid ? undefined : ports.pool;
+    if (pool?.full) {
         ports.setPhase({ kind: "failed", more, photo, reason: "notEntitled" });
-        ports.pool.openPaywall();
+        pool.openPaywall();
         return;
     }
     ports.setPhase({ kind: "scanning", more, photo });
@@ -182,7 +220,7 @@ const readPhoto = Effect.fn("ReceiptScan.read")(function* readPhoto<Context, Dra
     const controller = ports.beginScan();
     const today = yield* DateTime.nowAsDate;
     const result = yield* fromCommand(ports.scanCommand, {
-        call: sent(bytes, localIsoDate(today, zone), moreBytes),
+        call: sent(bytes, localIsoDate(today, zone), moreBytes, prepaid),
         signal: controller.signal,
     }).pipe(Effect.exit);
     if (!ports.isCurrent(take)) {
@@ -198,8 +236,8 @@ const readPhoto = Effect.fn("ReceiptScan.read")(function* readPhoto<Context, Dra
         return;
     }
     if (settled.ok) {
-        if (ports.pool !== undefined) {
-            yield* countCaptureFill(ports.pool.db, today.getTime()).pipe(Effect.catchCause(() => Effect.void));
+        if (pool !== undefined) {
+            yield* countCaptureFill(pool.db, today.getTime()).pipe(Effect.catchCause(() => Effect.void));
         }
         ports.setPhase({ context: sentContext, draft: settled.draft, image: bytes, kind: "review", more, photo });
         ports.latest().onReview?.(settled.draft);
@@ -214,38 +252,16 @@ const pickPhotoFromCamera = Effect.fn("ReceiptScan.pickFromCamera")(function* pi
     ports: ScanPorts<Context, Draft>,
     take: number
 ) {
-    const permission = yield* duringHandoff(Effect.tryPromise(() => requestCameraPermissionsAsync())).pipe(Effect.exit);
-    if (Exit.isFailure(permission)) {
-        if (ports.isCurrent(take)) {
-            ports.setPhase({ kind: "failed", more: [], photo: null, reason: "noCamera" });
-        }
-        return;
-    }
-    if (!ports.isCurrent(take)) {
-        return;
-    }
-    if (!permission.value.granted) {
-        ports.setPhase({ kind: "failed", more: [], photo: null, reason: "denied" });
-        return;
-    }
-    const result = yield* launchPick(
-        ports.owner,
-        Effect.tryPromise(() =>
-            launchCameraAsync({
-                cameraType: CameraType.back,
-                mediaTypes: ["images"],
-                quality: 0.9,
-            })
-        )
-    ).pipe(Effect.exit);
-    if (Exit.isFailure(result)) {
-        // On iOS the launch only rejects on a device with no camera (the simulator, or a broken lens).
-        if (ports.isCurrent(take)) {
-            ports.setPhase({ kind: "failed", more: [], photo: null, reason: "noCamera" });
-        }
-        return;
-    }
-    ports.adopt(result.value, take);
+    yield* cameraPick(ports.owner, () => ports.isCurrent(take)).pipe(
+        Effect.match({
+            onFailure: (reason) => {
+                if (ports.isCurrent(take)) {
+                    ports.setPhase({ kind: "failed", more: [], photo: null, reason });
+                }
+            },
+            onSuccess: (result) => ports.adopt(result, take),
+        })
+    );
 });
 
 const pickPhotoFromLibrary = Effect.fn("ReceiptScan.pickFromLibrary")(function* pickPhotoFromLibrary<Context, Draft>(
@@ -288,6 +304,7 @@ export function useImageScan<Context, Draft>({
     onReview,
     owner,
     pool,
+    prepaid = false,
     selectionLimit = 1,
     zone = DEVICE_ZONE,
     send,
@@ -346,6 +363,7 @@ export function useImageScan<Context, Draft>({
         latest: () => latest.current,
         owner,
         pool,
+        prepaidPhoto: prepaid ? (firstPhoto ?? null) : null,
         scanCommand,
         selectionLimit,
         setPhase,
