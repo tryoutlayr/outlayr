@@ -45,7 +45,7 @@ export function FileViewer({ currency, editable, file, merchant, onClose }: File
                     {file.kind === "image" && src ? (
                         <img
                             alt={title}
-                            className="bg-app-fill rounded-app-lg max-h-[60vh] w-full object-contain"
+                            className="bg-app-fill rounded-app-lg h-[60vh] w-full object-contain"
                             src={src}
                         />
                     ) : null}

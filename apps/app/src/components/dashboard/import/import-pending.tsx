@@ -14,9 +14,11 @@ function SourceSkeleton({ rows }: { rows: readonly number[] }) {
         <div className="divide-app-rule border-app-rule flex min-w-0 flex-col divide-y border-b">
             {rows.map((row) => (
                 <div className="flex min-h-[68px] items-center gap-3 px-1 py-3" key={row}>
-                    <span className="bg-app-fill h-2.5 max-w-40 min-w-0 flex-1 rounded-full" />
-                    <span className="bg-app-fill h-2 w-16 flex-none rounded-full opacity-60" />
-                    <span className="bg-app-fill h-2 w-12 flex-none rounded-full opacity-60" />
+                    <span className="bg-app-fill rounded-app-xs size-6 flex-none" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span className="bg-app-fill h-3.5 w-40 max-w-full rounded-full" />
+                        <span className="bg-app-fill h-3 w-56 max-w-full rounded-full opacity-60" />
+                    </span>
                 </div>
             ))}
         </div>

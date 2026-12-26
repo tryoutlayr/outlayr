@@ -13,11 +13,26 @@ export const ReportPlot = lazy(async () => ({
     default: await import("./report-plot").then((module) => module.ReportPlot).catch(() => noPlot),
 }));
 
+const PLOT_ROW =
+    "border-app-rule grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-t py-3 first:border-t-0 max-md:gap-2.5 max-md:py-2";
+
+function PlotFallback({ rows }: { rows: number }) {
+    return (
+        <div aria-hidden className="border-app-rule flex flex-col border-b">
+            {Array.from({ length: rows }, (_, index) => (
+                <div className={PLOT_ROW} key={index}>
+                    <span className="col-span-3 block h-6 w-full @2xl:h-8" />
+                </div>
+            ))}
+        </div>
+    );
+}
+
 /** The report chart loads its plot on demand. */
 export function Chart(props: ComponentProps<typeof Plot>) {
     return (
         <div className="min-w-0">
-            <Suspense fallback={null}>
+            <Suspense fallback={<PlotFallback rows={props.report.columns.length} />}>
                 <ReportPlot {...props} />
             </Suspense>
         </div>

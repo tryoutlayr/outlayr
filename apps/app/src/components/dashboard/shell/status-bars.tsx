@@ -31,9 +31,11 @@ const PLACEMENT = {
 export function StatusBars({ placement = "page" }: { placement?: keyof typeof PLACEMENT }) {
     const bars = useContext(StatusBarsNode);
     const shownByPage = useSyncExternalStore(subscribe, pageBarCount, noPageBars) > 0;
+    // A skeleton draws no bar, so the shell keeps its own while one is up.
+    const counts = placement === "page" && bars !== null;
     // A layout effect, so the shell's copy goes in the same frame the page's arrives.
-    useLayoutMirror([placement], () => {
-        if (placement !== "page") {
+    useLayoutMirror([counts], () => {
+        if (!counts) {
             return undefined;
         }
         countPageBars(1);

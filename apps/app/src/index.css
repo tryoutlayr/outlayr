@@ -952,8 +952,16 @@ html:active-view-transition-type(push-left, dissolve) :is(.app-page-in, .app-ris
 }
 
 /* Skullet draws static bones from the real screen; nothing inside the ghost may animate. */
-[skullet-loading] :is(.app-page-in, .app-rise-in, .app-row-in, [data-motion="dissolve"]) {
-    animation: none;
+[skullet-loading] *,
+[skullet-loading] *::before,
+[skullet-loading] *::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+/* A chart's hidden table still has full-size rows, and Skullet would draw a bone for each one. */
+[skullet-loading] .sr-only {
+    display: none;
 }
 
 html:active-view-transition-type(push-left, dissolve) [data-scroll-restoration-id="dashboard-content"] {

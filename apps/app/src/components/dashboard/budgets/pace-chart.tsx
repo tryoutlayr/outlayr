@@ -7,8 +7,9 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { addDays, daysBetween } from "@/lib/ledger";
 
 import { EdgeTick } from "../chart-tick";
+import { PACE_CHART_HEIGHT } from "./pace-chart-size";
 
-const PACE_PLOT = { height: 174, width: 610 };
+const PACE_PLOT = { height: PACE_CHART_HEIGHT, width: 610 };
 const CHART_LEFT = 52;
 const NEAR_DAY_TICKS = 8;
 
