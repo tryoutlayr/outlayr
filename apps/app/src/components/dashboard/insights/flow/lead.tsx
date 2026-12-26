@@ -5,15 +5,15 @@ import { useCategoryName } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import type { Period } from "@/lib/dashboard-series-period";
 
-import { useInsightsFormat } from "../format";
-import { figure, Headline, marked, token } from "../shell/headline";
+import { figure, Headline, HeadlineFigure, marked, token } from "../shell/headline";
+import { useFlowFormat } from "./format";
 import type { FlowHeadline } from "./model";
 
 /** The computed section sentence and its supporting line. */
 export function FlowLead({ fact, span }: { fact: FlowHeadline; span: Period }) {
     const { ledger } = useDashboard();
-    const copy = useIntlayer("dashboard-insights-flow").headline;
-    const fmt = useInsightsFormat(ledger);
+    const { headline: copy, between, deposits } = useIntlayer("dashboard-insights-flow");
+    const fmt = useFlowFormat(ledger);
     const categoryName = useCategoryName();
     const categoryOf = (categoryId: string) => {
         const category = ledger.categories.get(categoryId);
@@ -25,90 +25,62 @@ export function FlowLead({ fact, span }: { fact: FlowHeadline; span: Period }) {
     let title: ReactNode;
     let support: ReactNode = null;
     switch (fact.kind) {
-        case "incomeOff": {
+        case "sinceDeposit": {
+            const { day, fromDayStart, income, net, spent, to } = fact.summary;
             const amount = token("amount");
-            title = marked(copy.spentPeriod({ amount, period: fmt.spanName(span) }).value, {
-                [amount]: figure(fmt.whole(fact.amount)),
+            const template = fromDayStart ? copy.sinceDayStart : copy.sinceDeposit;
+            title = marked((spent < 0 ? copy.refunds({ amount }) : template({ amount })).value, {
+                [amount]: (
+                    <HeadlineFigure className={spent < 0 ? "text-app-income" : "text-app-spend"}>
+                        {fmt.amount(Math.abs(spent))}
+                    </HeadlineFigure>
+                ),
             });
-            if (fact.weekShare !== null && fact.weekShare >= 0.4) {
-                const percent = token("percent");
-                support = (
-                    <>
-                        {copy.incomeOff}{" "}
-                        {marked(copy.firstWeek({ percent }).value, { [percent]: figure(fmt.share(fact.weekShare)) })}
-                    </>
-                );
-            } else {
-                support = copy.incomeOff;
-            }
+            const end = to === ledger.today ? deposits.today.value : fmt.date(to);
+            support = (
+                <>
+                    {day === to ? end : `${fmt.date(day)} – ${end}`} · {between.income} {figure(fmt.amount(income))} ·{" "}
+                    {between.net} {figure(fmt.signed(net))}
+                </>
+            );
             break;
         }
-        case "noIncome":
-        case "spent": {
+        case "incomeOff":
+        case "noIncome": {
             const amount = token("amount");
-            title = marked(copy.spentPeriod({ amount, period: fmt.spanName(span) }).value, {
-                [amount]: figure(fmt.whole(fact.amount)),
+            const template =
+                fact.amount < 0 ? copy.refunds({ amount }) : copy.spentPeriod({ amount, period: fmt.spanShort(span) });
+            title = marked(template.value, {
+                [amount]: (
+                    <HeadlineFigure className={fact.amount < 0 ? "text-app-income" : "text-app-spend"}>
+                        {fmt.amount(Math.abs(fact.amount))}
+                    </HeadlineFigure>
+                ),
             });
-            support = fact.kind === "noIncome" ? copy.noIncome : null;
+            if (fact.kind === "incomeOff") {
+                support = copy.incomeOff;
+                if (fact.weekShare !== null && fact.weekShare >= 0.4) {
+                    const percent = token("percent");
+                    support = (
+                        <>
+                            {copy.incomeOff}{" "}
+                            {marked(copy.firstWeek({ percent }).value, {
+                                [percent]: figure(fmt.share(fact.weekShare)),
+                            })}
+                        </>
+                    );
+                }
+            }
             break;
         }
         case "deficit": {
             const amount = token("amount");
-            title = marked(copy.deficit({ amount }).value, { [amount]: figure(fmt.whole(fact.amount)) });
+            title = marked(copy.deficit({ amount }).value, { [amount]: figure(fmt.amount(fact.amount)) });
             const income = token("income");
             const spent = token("spent");
             support = marked(copy.deficitSupport({ income, spent }).value, {
-                [income]: figure(fmt.whole(fact.income)),
-                [spent]: figure(fmt.whole(fact.spent)),
-            });
-            break;
-        }
-        case "beyond": {
-            const amount = token("amount");
-            let template = copy.beyondLaterDeposit({ amount });
-            if (fact.salary && fact.first) {
-                template = copy.beyondFirstPaycheck({ amount });
-            } else if (fact.salary) {
-                template = copy.beyondLaterPaycheck({ amount });
-            } else if (fact.first) {
-                template = copy.beyondFirstDeposit({ amount });
-            }
-            title = marked(template.value, { [amount]: figure(fmt.whole(fact.amount)) });
-            const spent = token("spent");
-            const kept = token("kept");
-            if (fact.depositCount === 1) {
-                const templateSupport = fact.salary
-                    ? copy.dipPaycheckOne({ kept, spent })
-                    : copy.dipDepositOne({ kept, spent });
-                support = marked(templateSupport.value, {
-                    [kept]: figure(fmt.whole(fact.kept)),
-                    [spent]: figure(fmt.whole(fact.spent)),
-                });
-            } else {
-                const count = token("count");
-                const templateSupport = fact.salary
-                    ? copy.dipPaycheckMany({ count, kept, spent })
-                    : copy.dipDepositMany({ count, kept, spent });
-                support = marked(templateSupport.value, {
-                    [count]: figure(String(fact.depositCount)),
-                    [kept]: figure(fmt.whole(fact.kept)),
-                    [spent]: figure(fmt.whole(fact.spent)),
-                });
-            }
-            break;
-        }
-        case "deposits": {
-            const count = token("count");
-            const days = token("days");
-            title = marked(copy.deposits({ count, days }).value, {
-                [count]: figure(String(fact.count)),
-                [days]: figure(String(fact.days)),
-            });
-            const kept = token("kept");
-            const income = token("income");
-            support = marked(copy.depositsSupport({ income, kept }).value, {
-                [income]: figure(fmt.whole(fact.income)),
-                [kept]: figure(fmt.whole(fact.kept)),
+                [income]: figure(fmt.amount(fact.income)),
+                [spent]: figure(fmt.amount(fact.spent)),
             });
             break;
         }
@@ -122,9 +94,9 @@ export function FlowLead({ fact, span }: { fact: FlowHeadline; span: Period }) {
             const spent = token("spent");
             const kept = token("kept");
             support = marked(copy.afterCategorySupport({ income, kept, spent }).value, {
-                [income]: figure(fmt.whole(fact.income)),
-                [kept]: figure(fmt.whole(fact.kept)),
-                [spent]: figure(fmt.whole(fact.spent)),
+                [income]: figure(fmt.amount(fact.income)),
+                [kept]: figure(fmt.amount(fact.kept)),
+                [spent]: figure(fmt.amount(fact.spent)),
             });
             break;
         }
@@ -132,8 +104,8 @@ export function FlowLead({ fact, span }: { fact: FlowHeadline; span: Period }) {
             const kept = token("kept");
             const income = token("income");
             title = marked(copy.kept({ income, kept }).value, {
-                [income]: figure(fmt.whole(fact.income)),
-                [kept]: figure(fmt.whole(fact.kept)),
+                [income]: figure(fmt.amount(fact.income)),
+                [kept]: figure(fmt.amount(fact.kept)),
             });
             if (fact.share !== null) {
                 const percent = token("percent");
@@ -143,37 +115,17 @@ export function FlowLead({ fact, span }: { fact: FlowHeadline; span: Period }) {
             }
             break;
         }
-        case "category": {
-            const category = categoryOf(fact.categoryId);
-            const amount = token("amount");
-            title = marked(copy.category({ amount, category }).value, {
-                [amount]: figure(fmt.whole(fact.amount)),
-            });
-            const share = token("share");
-            if (fact.delta === null) {
-                support = marked(copy.categorySupport({ share }).value, {
-                    [share]: figure(fmt.share(fact.share)),
-                });
-            } else {
-                const delta = token("delta");
-                const template =
-                    fact.delta > 0
-                        ? copy.categorySupportMore({ delta, share })
-                        : copy.categorySupportLess({ delta, share });
-                support = marked(template.value, {
-                    [delta]: figure(fmt.whole(Math.abs(fact.delta))),
-                    [share]: figure(fmt.share(fact.share)),
-                });
-            }
-            break;
-        }
         default: {
             return null;
         }
     }
     return (
-        <div data-flow-headline key={JSON.stringify(fact)}>
-            <Headline support={support} title={title} />
+        <div data-flow-headline key={`${span.key}-${fact.kind}`}>
+            <Headline
+                className="max-md:[&_h1]:text-app-heading max-md:[&_p]:text-app-label [overflow-wrap:anywhere]"
+                support={support}
+                title={title}
+            />
         </div>
     );
 }

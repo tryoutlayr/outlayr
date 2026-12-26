@@ -2,6 +2,19 @@ import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useLocale } from "react-intlayer";
 
+import type { Ledger } from "@/lib/dashboard-series-ledger";
+
+import { useInsightsFormat } from "../format";
+
+const masked = () => "••••";
+
+export function useFlowFormat(ledger: Ledger) {
+    const fmt = useInsightsFormat(ledger);
+    return ledger.books.appMeta.some(({ key, value }) => key === "hideAmounts" && value === "true")
+        ? { ...fmt, amount: masked, signed: masked, whole: masked, signedWhole: masked }
+        : fmt;
+}
+
 /** Short dates in the ledger's language, with a compact dash range for one month. */
 export function useFlowDates(short: (day: string) => string) {
     const { locale } = useLocale();

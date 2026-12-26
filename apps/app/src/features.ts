@@ -62,11 +62,23 @@ export const features = {
         says: ["accounts by currency", "currency settings"],
         steps: [{ see: "Casa Norte" }, { see: "Cashea" }],
     },
-    netChart: {
+    cashFlow: {
         link: "/insights/cash-flow",
-        proves: "Cash flow opens with the running net and deposit history.",
-        says: ["deposit markers", "running net chart"],
-        steps: [{ see: "Running net" }],
+        proves: "Cash flow shows spending since the latest deposit, opens deposit-day evidence and switches to the category waterfall.",
+        says: ["cash flow", "running net", "deposits", "since my last deposit"],
+        steps: [
+            { see: "since your last deposit" },
+            { see: "Deposits" },
+            { press: 'text="Merchant 96"' },
+            { see: "Spent through" },
+            { press: 'label="Close"' },
+            { press: 'label="Cash flow view"' },
+            { press: 'text="By category"' },
+            { see: "View entries" },
+            { press: 'label="Cash flow view"' },
+            { press: 'text="Running net"' },
+            { see: "Deposits" },
+        ],
     },
     insights: {
         link: "/insights",

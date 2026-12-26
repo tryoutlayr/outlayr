@@ -12,12 +12,12 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 
-import { useInsightsFormat } from "../format";
 import { useCategoryLabel } from "../overview/format";
 import { FIGURE } from "../parts";
 import { useCategoryColors } from "../shell/colors";
 import { figure, Headline, marked, token } from "../shell/headline";
 import { InspectorPane, SectionHeader } from "../shell/parts";
+import { useFlowFormat } from "./format";
 import { HistoryLine } from "./history";
 import { entriesLabelOf, EntryList, OpenTransactionsButton, spanLabelOf } from "./inspector";
 import { spanLinkOf, transactionsSearchOf } from "./links";
@@ -47,7 +47,7 @@ function DrillLead({ drill, name }: { drill: DrillModel; name: string }) {
     const { ledger } = useDashboard();
     const { incomeTracking } = useContext(LedgerSettingsContext);
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const amount = token("amount");
     const percent = token("percent");
     const title =
@@ -116,7 +116,7 @@ function MerchantBars({
 }) {
     const { ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const entriesLabel = entriesLabelOf(copy);
     return (
         <section className="mt-2 min-w-0">
@@ -187,7 +187,7 @@ function MerchantBars({
 function DrillHistory({ categoryId, color, name }: { categoryId: string; color: string; name: string }) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const { accounts, span } = filters;
     const history = categoryHistoryOf(ledger, span, { accounts }, categoryId, 5);
     const points = history.months.map((period, index) => ({
@@ -257,7 +257,7 @@ function MerchantInspector({
 }) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const categoryColor = useCategoryColors();
     const { accounts, span } = filters;
     const color = categoryColor(categoryId);
@@ -333,7 +333,7 @@ export interface DrillProps {
 export function Drill({ categoryId, merchant, onBack, onClearMerchant, onSelectMerchant }: DrillProps) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const { span } = filters;
     const { color, drill, name } = useDrill(categoryId);
     const selected = merchant === null ? null : (drill.merchants.find((each) => each.name === merchant) ?? null);

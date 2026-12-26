@@ -11,18 +11,18 @@ import { periodKindOf } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { viewTransition } from "@/lib/motion";
 
-import { useInsightsFormat } from "../format";
 import { useCategoryLabel, useDaybookFormat } from "../overview/format";
 import { FIGURE } from "../parts";
 import { useCategoryColors } from "../shell/colors";
 import { InspectorPane } from "../shell/parts";
+import { useFlowFormat } from "./format";
 import { spanLinkOf, transactionsSearchOf } from "./links";
 import type { TransactionsLinkSearch } from "./links";
 import { drillOf, flowEvidence } from "./model";
 import type { Drill, FlowEntry, RunningNet } from "./model";
 import type { FlowSelection } from "./search";
 
-export const spanLabelOf = (span: Period, fmt: ReturnType<typeof useInsightsFormat>) =>
+export const spanLabelOf = (span: Period, fmt: ReturnType<typeof useFlowFormat>) =>
     periodKindOf(span.key) === "month"
         ? `${fmt.month(span.key.slice(0, 7))} ${span.key.slice(0, 4)}`
         : fmt.spanName(span);
@@ -53,7 +53,7 @@ export interface EntryListProps {
 /** Evidence entries: each row opens the entry in Transactions with the same scope. */
 export function EntryList({ categoryColor, entries, searchOf }: EntryListProps) {
     const { ledger } = useDashboard();
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const categoryLabel = useCategoryLabel();
     return (
         <ul className="m-0 list-none p-0">
@@ -122,12 +122,12 @@ function FlowEvidence({
 }) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const categoryColor = useCategoryColors();
     const { accounts } = filters;
     const { entries, amount, category } = flowEvidence(ledger, { accounts }, span, kind, flow);
     const scopeName = scopeNameOf(accounts, (id) => ledger.accounts.get(id)?.name ?? "", copy.allAccounts.value);
-    const countLine = entriesLabelOf(copy)(entries.length);
+    const countLine = kind === "income" ? null : entriesLabelOf(copy)(entries.length);
     const label = kind === "income" ? copy.hub.income : copy.hub.spent;
     const transactions = transactionsSearchOf({
         accounts,
@@ -139,7 +139,8 @@ function FlowEvidence({
         <div className="pt-3" data-flow-panel="in">
             <div className={`${FIGURE} text-app-figure text-app-ink font-medium`}>{fmt.amount(amount)}</div>
             <div className="text-muted-foreground text-app-label mt-1">
-                {daily ? label : spanLabelOf(span, fmt)} · {countLine} · {scopeName}
+                {daily ? label : spanLabelOf(span, fmt)}
+                {countLine ? ` · ${countLine}` : null} · {scopeName}
             </div>
             {entries.length > 0 ? (
                 <section className="mt-4">
@@ -161,7 +162,7 @@ function FlowEvidence({
 function DayEvidence({ day, flow, incomeTracking }: { day: string; flow: RunningNet; incomeTracking: boolean }) {
     const { ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const point = flow.days.find((each) => each.day === day);
     if (!point) {
         return null;
@@ -196,7 +197,7 @@ function CategoryEvidence({
 }) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const categoryColor = useCategoryColors();
     const categoryLabel = useCategoryLabel();
     const { accounts, span } = filters;

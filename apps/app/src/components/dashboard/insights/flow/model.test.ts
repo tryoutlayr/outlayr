@@ -73,12 +73,42 @@ describe("running net", () => {
         ]);
         expect(flow.days.find((day) => day.day === "2026-11-02")?.net).toBe(-30);
         expect(flow.days.find((day) => day.day === "2026-11-10")?.net).toBe(-20);
-        expect(flow.belowDeposit).toEqual({ amount: 20, day: "2026-11-10", windowIndex: 0 });
-        expect(headlineOf(flow, { incomeTracking: true, usual: null, view: "net" })).toMatchObject({
-            amount: 20,
-            first: true,
-            kind: "beyond",
-            salary: true,
+        expect(flow.sinceDeposit?.spent).toBe(0);
+    });
+
+    it("counts only spending after the last scoped deposit, including refunds and today's purchases", () => {
+        const ledger = ledgerOf([
+            entry("early", "2026-11-29T08:00:00Z", 100, "salary", { income: true }),
+            entry("before", "2026-11-29T09:00:00Z", 37, "food"),
+            entry("pay", "2026-11-29T10:00:00Z", 110, "salary", { income: true }),
+            entry("after", "2026-11-29T11:00:00Z", 200, "food"),
+            entry("refund", "2026-11-29T12:00:00Z", -15, "food"),
+            { ...entry("today", "2026-11-30T11:00:00Z", 1, "travel"), amountUsd: 1.25, currency: "EUR" },
+            { ...entry("other", "2026-11-30T12:00:00Z", 200, "salary", { income: true }), accountId: "other" },
+            entry("future", "2026-11-30T23:30:00Z", 100, "food"),
+        ]);
+        const flow = runningNetOf(ledger, NOVEMBER, { accounts: ["checking"] });
+        expect(flow.deposits[0]?.amount).toBe(210);
+        expect(flow.days.at(-1)?.spent).toBe(1.25);
+        expect(headlineOf(flow, { incomeTracking: true, view: "net" })).toMatchObject({
+            kind: "sinceDeposit",
+            summary: { fromDayStart: false, income: 110, spent: 186.25, net: -76.25 },
+        });
+        expect(flow.sinceDeposit?.entries.map((row) => row.id)).toEqual(["after", "refund", "today"]);
+    });
+
+    it("uses the entire deposit day when an expense and deposit have indistinguishable times", () => {
+        const ledger = ledgerOf([
+            entry("yesterday", "2026-11-29T12:00:00Z", 80, "travel"),
+            entry("morning", "2026-11-30T08:00:00Z", 1.97, "food"),
+            entry("pay", "2026-11-30T12:00:00Z", 10, "salary", { income: true }),
+            entry("coffee", "2026-11-30T12:00:00Z", 2.01, "food"),
+        ]);
+        expect(runningNetOf(ledger, NOVEMBER, ALL).sinceDeposit).toMatchObject({
+            fromDayStart: true,
+            income: 10,
+            spent: 3.98,
+            net: 6.02,
         });
     });
 
@@ -151,7 +181,7 @@ describe("running net", () => {
         const flow = runningNetOf(ledger, NOVEMBER, ALL);
         expect(flow.days.slice(2, 4).map((day) => day.net)).toEqual([-100, 0]);
         for (const incomeTracking of [true, false]) {
-            expect(headlineOf(flow, { incomeTracking, usual: null, view: "net" }).kind).not.toBe("empty");
+            expect(headlineOf(flow, { incomeTracking, view: "net" }).kind).not.toBe("empty");
         }
     });
 
@@ -198,7 +228,7 @@ describe("running net", () => {
 
         expect([flow.income, flow.spent, flow.kept]).toEqual([100, 150, -50]);
         expect(flow.days.at(-1)?.net).toBe(-50);
-        expect(headlineOf(flow, { incomeTracking: true, usual: null, view: "net" })).toEqual({
+        expect(headlineOf(flow, { incomeTracking: true, view: "waterfall" })).toEqual({
             amount: 50,
             income: 100,
             kind: "deficit",
@@ -235,7 +265,6 @@ describe("running net", () => {
         expect(
             headlineOf(runningNetOf(ledger, NOVEMBER, ALL), {
                 incomeTracking: true,
-                usual: null,
                 view: "waterfall",
             })
         ).toMatchObject({ categoryId: "food", kind: "afterCategory", percent: 0.5 });
@@ -257,7 +286,7 @@ describe("running net", () => {
             ["2026-11-22", "2026-11-28", 0, 100],
             ["2026-11-29", "2026-11-30", 0, 100],
         ]);
-        expect(headlineOf(flow, { incomeTracking: false, usual: null, view: "net" })).toEqual({
+        expect(headlineOf(flow, { incomeTracking: false, view: "net" })).toEqual({
             amount: 100,
             kind: "incomeOff",
             weekShare: 0.8,

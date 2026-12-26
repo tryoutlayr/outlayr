@@ -12,17 +12,18 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { periodKindOf } from "@/lib/dashboard-series-period";
+import { inScope } from "@/lib/dashboard-series-ledger";
+import { periodKindOf, periodKeyOf, periodOf } from "@/lib/dashboard-series-period";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
 import { usualSpend } from "../answers";
-import { useInsightsFormat } from "../format";
 import { useCategoryLabel } from "../overview/format";
 import { useCategoryColors } from "../shell/colors";
 import { CONTROL } from "../shell/control";
+import { DepositList, ExpenseList } from "./deposits";
 import { Drill } from "./drill";
-import { useFlowDates } from "./format";
+import { useFlowDates, useFlowFormat } from "./format";
 import { entriesLabelOf, FlowInspector } from "./inspector";
 import { FlowLead } from "./lead";
 import { categoryHistoryOf, drillOf, headlineOf, runningNetOf, waterfallOf } from "./model";
@@ -66,7 +67,7 @@ function Controls({
                 }}
                 value={value}
             >
-                <SelectTrigger aria-label={copy.label.value} className={CONTROL}>
+                <SelectTrigger aria-label={copy.label.value} className={cn(CONTROL, "w-full")}>
                     <SelectValue placeholder={active}>{active}</SelectValue>
                 </SelectTrigger>
                 <SelectContent align="end">
@@ -81,21 +82,56 @@ function Controls({
     );
 }
 
-function EmptyFlow() {
-    const copy = useIntlayer("dashboard-insights-flow");
+function EmptyFlow({ incomeTracking }: { incomeTracking: boolean }) {
+    const { filters, ledger, setFilters } = useDashboard();
+    const copy = useIntlayer("dashboard-insights-flow").empty;
+    const period = useIntlayer("dashboard-insights-overview").empty;
     const { open } = useAccountFlows();
+    const fmt = useFlowFormat(ledger);
+    const { accounts, span } = filters;
+    const included = inScope({ accounts });
+    const latest = ledger.rows.reduce<string | null>((day, row) => {
+        if (!included(row) || (row.income && (!incomeTracking || row.amount === 0))) {
+            return day;
+        }
+        return day === null || row.day > day ? row.day : day;
+    }, null);
+    const title = incomeTracking ? copy.title : copy.expenseTitle;
+    const description = incomeTracking ? copy.line : null;
+    const month =
+        latest === null ? null : periodOf(periodKeyOf(latest, ledger.firstDayOfMonth), ledger.firstDayOfMonth);
     return (
-        <Empty className="py-10">
-            <EmptyHeader>
-                <EmptyTitle className="text-app-body text-app-ink font-medium">{copy.empty.title}</EmptyTitle>
-                <EmptyDescription className="text-app-label text-app-muted max-w-96">
-                    {copy.empty.line}
+        <Empty className="min-h-[55dvh] gap-6 px-0">
+            <div aria-hidden className="flex h-24 w-full max-w-xl items-end justify-center gap-3 mask-b-from-30%">
+                {[36, 68, 58, 44, 100, 80, 52, 92, 56, 38].map((height, index) => (
+                    <span
+                        className="border-app-rule rounded-t-app-sm flex-1 border border-b-0 max-md:nth-[n+6]:hidden"
+                        key={index}
+                        style={{ height: `${height}%` }}
+                    />
+                ))}
+            </div>
+            <EmptyHeader className="max-w-xl">
+                <EmptyTitle className="text-app-display max-md:text-app-heading text-app-ink font-semibold">
+                    {month ? period.periodTitle({ period: fmt.spanName(span) }) : title}
+                </EmptyTitle>
+                <EmptyDescription className="text-app-body text-app-muted">
+                    {latest ? copy.latest({ date: fmt.date(latest) }) : description}
                 </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent className="mt-0 flex-row flex-wrap justify-center">
-                <Button onClick={() => open({ kind: "entry" })} size="sm" type="button" variant="outline">
+            <EmptyContent className="flex-row flex-wrap justify-center">
+                {month ? (
+                    <Button onClick={() => setFilters({ period: month.key })} type="button" variant="default">
+                        {period.periodBack({ period: fmt.spanName(month) })}
+                    </Button>
+                ) : null}
+                <Button
+                    onClick={() => open({ accountId: accounts.length === 1 ? accounts[0] : undefined, kind: "entry" })}
+                    type="button"
+                    variant={month ? "outline" : "default"}
+                >
                     <Glyph icon={Add01Icon} size={16} />
-                    {copy.empty.add}
+                    {copy.add}
                 </Button>
             </EmptyContent>
         </Empty>
@@ -145,11 +181,89 @@ function focusedCategoryOf(selection: FlowSelection | null, flow: ReturnType<typ
     return flow.categories.find((category) => category.amount > 0)?.id ?? flow.categories[0]?.id ?? null;
 }
 
+function NetPanel({
+    controls,
+    flow,
+    incomeTracking,
+    close,
+    selectDay,
+    selectedDay,
+}: {
+    controls: ReactNode;
+    flow: ReturnType<typeof runningNetOf>;
+    incomeTracking: boolean;
+    close: () => void;
+    selectDay: (day: string) => void;
+    selectedDay: string | null;
+}) {
+    const {
+        ledger,
+        filters: { span },
+    } = useDashboard();
+    const fmt = useFlowFormat(ledger);
+    const categoryColor = useCategoryColors();
+    const copy = useIntlayer("dashboard-insights-flow");
+    const entriesLabel = entriesLabelOf(copy);
+    const summary = incomeTracking ? flow.sinceDeposit : null;
+    const expenses = summary?.entries ?? flow.days.flatMap((day) => day.entries);
+    return (
+        <div
+            className={cn(
+                "grid min-w-0 grid-cols-1 gap-5",
+                summary && "@[920px]:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] @[920px]:gap-7"
+            )}
+        >
+            <div className="min-w-0">
+                <div className="border-app-rule flex min-h-16 items-center justify-between gap-4 border-b py-3">
+                    {controls}
+                    {incomeTracking ? (
+                        <span className={cn("text-app-label flex items-center gap-1.5", summary && "text-app-income")}>
+                            {summary ? (
+                                <>
+                                    <span aria-hidden className="size-2 rounded-full bg-current" />
+                                    {copy.deposits.marker}
+                                </>
+                            ) : (
+                                copy.deposits.none
+                            )}
+                        </span>
+                    ) : null}
+                </div>
+                <RunningNetChart
+                    activeLabel={incomeTracking ? copy.chart.netLabel.value : copy.chart.spendLabel.value}
+                    categoryColor={categoryColor}
+                    entriesLabel={entriesLabel}
+                    flow={flow}
+                    formatAmount={fmt.whole}
+                    formatDate={fmt.date}
+                    formatExact={fmt.amount}
+                    formatSigned={fmt.signed}
+                    hint={copy.chart.dayHint.value}
+                    incomeTracking={incomeTracking}
+                    onClose={close}
+                    onSelect={selectDay}
+                    selectedDay={selectedDay}
+                />
+                {expenses.length > 0 && (summary || expenses.length === 1) ? (
+                    <ExpenseList
+                        entries={expenses}
+                        onSelect={selectDay}
+                        selectedDay={selectedDay}
+                        summary={summary ?? undefined}
+                        key={span.key}
+                    />
+                ) : null}
+            </div>
+            {summary ? <DepositList flow={flow} onSelect={selectDay} selectedDay={selectedDay} key={span.key} /> : null}
+        </div>
+    );
+}
+
 function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; selectedRaw: string | null }) {
     const { filters, ledger } = useDashboard();
     const { incomeTracking } = useContext(LedgerSettingsContext);
     const copy = useIntlayer("dashboard-insights-flow");
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const dates = useFlowDates(fmt.date);
     const categoryColor = useCategoryColors();
     const categoryLabel = useCategoryLabel();
@@ -160,7 +274,7 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
     const flow = runningNetOf(ledger, span, scope);
     const waterfall = waterfallOf(ledger, span, scope, incomeTracking);
     const usual = usualSpend(ledger, span, scope);
-    const fact = headlineOf(flow, { incomeTracking, usual: usual?.byCategory ?? null, view });
+    const fact = headlineOf(flow, { incomeTracking, view });
     const selection = parseSelection(selectedRaw);
     const validSelection = validSelectionOf(selection, flow, ledger);
     const focusedId = focusedCategoryOf(validSelection, flow);
@@ -234,9 +348,18 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
         return copy.hub.income.value;
     })();
 
+    const controls = (
+        <Controls
+            className="max-md:min-w-0 max-md:flex-1"
+            incomeTracking={incomeTracking}
+            onView={changeView}
+            value={view}
+        />
+    );
+    const selectedDay = validSelection?.kind === "day" ? validSelection.day : null;
     let content: ReactNode;
     if (fact.kind === "empty") {
-        content = <EmptyFlow />;
+        content = <EmptyFlow incomeTracking={incomeTracking} />;
     } else if (view === "waterfall") {
         content = (
             <>
@@ -296,27 +419,20 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
     } else {
         content = (
             <>
-                <RunningNetChart
-                    activeLabel={incomeTracking ? copy.chart.netLabel.value : copy.chart.spendLabel.value}
-                    categoryColor={categoryColor}
-                    entriesLabel={entriesLabel}
+                <NetPanel
+                    controls={controls}
                     flow={flow}
-                    formatAmount={fmt.whole}
-                    formatDate={fmt.date}
-                    formatExact={fmt.amount}
-                    formatSigned={fmt.signed}
-                    hint={copy.chart.dayHint.value}
                     incomeTracking={incomeTracking}
-                    onClose={close}
-                    onSelect={selectDay}
-                    selectedDay={validSelection?.kind === "day" ? validSelection.day : null}
+                    close={close}
+                    selectDay={selectDay}
+                    selectedDay={selectedDay}
                 />
                 <div className="border-app-rule mt-5 grid min-w-0 grid-cols-1 gap-x-10 gap-y-8 border-t pt-2 @[700px]:grid-cols-2">
                     <BetweenPanel
                         flow={flow}
-                        formatAmount={fmt.whole}
+                        formatAmount={fmt.amount}
                         formatRange={dates.range}
-                        formatSigned={fmt.signedWhole}
+                        formatSigned={fmt.signed}
                         incomeTracking={incomeTracking}
                         periodLabel={fmt.spanShort(span)}
                     />
@@ -342,12 +458,9 @@ function Flow({ onPatch, selectedRaw }: { onPatch: (patch: FlowPatch) => void; s
             <div className="@container min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-5 gap-y-1">
                     <FlowLead fact={fact} span={span} />
-                    <Controls
-                        className="pb-6 max-md:pb-4"
-                        incomeTracking={incomeTracking}
-                        onView={changeView}
-                        value={view}
-                    />
+                    {view === "waterfall" && fact.kind !== "empty" ? (
+                        <div className="pb-6 max-md:pb-4">{controls}</div>
+                    ) : null}
                 </div>
                 {content}
             </div>

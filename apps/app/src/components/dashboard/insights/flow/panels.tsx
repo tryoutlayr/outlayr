@@ -5,8 +5,8 @@ import { useIntlayer } from "react-intlayer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 
-import { useInsightsFormat } from "../format";
 import { SectionHeader } from "../shell/parts";
+import { useFlowFormat } from "./format";
 import { HistoryLine } from "./history";
 import type { CategoryHistory, Drill, RunningNet } from "./model";
 
@@ -174,7 +174,7 @@ export interface CategoryPanelProps {
 export function CategoryPanel({ categoryId, color, drill, entriesLabel, onView, title }: CategoryPanelProps) {
     const copy = useIntlayer("dashboard-insights-flow");
     const { ledger } = useDashboard();
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const hasSubs = drill.subcategories.some((row) => row.id !== categoryId);
     const rows = hasSubs
         ? drill.subcategories.slice(0, 3).map((row) => ({
@@ -259,7 +259,7 @@ export interface HistoryPanelProps {
 /** The focused category's last five months as a single line. */
 export function HistoryPanel({ color, history, note, title }: HistoryPanelProps) {
     const { ledger } = useDashboard();
-    const fmt = useInsightsFormat(ledger);
+    const fmt = useFlowFormat(ledger);
     const points = history.months.map((period, index) => ({
         label: fmt.spanTick(period),
         value: history.values[index] ?? 0,

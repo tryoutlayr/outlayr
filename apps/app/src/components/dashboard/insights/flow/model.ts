@@ -65,6 +65,7 @@ export interface DepositGroup {
     amount: number;
     count: number;
     day: string;
+    entries: LedgerRow[];
     sources: DepositSource[];
 }
 
@@ -89,6 +90,7 @@ export function depositGroupsOf(ledger: Ledger, scope: Scope, from: string, to: 
                 amount: total(ledger, members),
                 count: members.length,
                 day,
+                entries: members.toSorted((a, b) => b.at - a.at),
                 sources,
             };
         })
@@ -278,8 +280,49 @@ export interface FlowDay {
     topCategoryId: string | null;
 }
 
+export interface SinceDeposit {
+    day: string;
+    entries: FlowEntry[];
+    fromDayStart: boolean;
+    income: number;
+    net: number;
+    spent: number;
+    to: string;
+}
+
+function sinceDepositOf(
+    ledger: Ledger,
+    days: readonly FlowDay[],
+    deposits: readonly DepositGroup[],
+    expenses: ReadonlyMap<string, readonly LedgerRow[]>
+): SinceDeposit | null {
+    const deposit = deposits.at(-1);
+    const latest = deposit?.entries[0];
+    const end = days.at(-1);
+    if (!deposit || !latest || !end) {
+        return null;
+    }
+    const sameDay = expenses.get(deposit.day) ?? [];
+    // Imports can give every entry the same timestamp. In that case label and count the entire deposit day.
+    const fromDayStart = sameDay.some((entry) => entry.at === latest.at);
+    const income = fromDayStart
+        ? deposit.amount
+        : total(
+              ledger,
+              deposit.entries.filter((entry) => entry.at === latest.at)
+          );
+    const first = fromDayStart ? sameDay : sameDay.filter((entry) => entry.at > latest.at);
+    const later = days.filter((day) => day.day > deposit.day);
+    const entries = [...evidenceEntries(ledger, first), ...later.flatMap((day) => day.entries)];
+    const spent = round(
+        ledger,
+        later.reduce((sum, day) => sum + day.spent, total(ledger, first))
+    );
+    return { day: deposit.day, entries, fromDayStart, income, net: round(ledger, income - spent), spent, to: end.day };
+}
+
 export interface RunningNet {
-    belowDeposit: { amount: number; day: string; windowIndex: number } | null;
+    sinceDeposit: SinceDeposit | null;
     categories: CategorySpend[];
     days: FlowDay[];
     depositCount: number;
@@ -342,25 +385,8 @@ export function runningNetOf(ledger: Ledger, span: Period, scope: Scope): Runnin
     const categories = categorySpendsOf(ledger, entries, spent);
     const payWindows = payWindowsOf(ledger, deposits, dates, spendByDay, from, last);
     const weeks = weeksOf(ledger, dates, spendByDay, from, last);
-    let belowDeposit: RunningNet["belowDeposit"] = null;
-    let depositWindow = 0;
-    for (const window of payWindows) {
-        if (window.deposit === null) {
-            continue;
-        }
-        for (const day of days) {
-            if (day.day < window.from || day.day > window.to || day.net >= 0) {
-                continue;
-            }
-            const amount = round(ledger, -day.net);
-            if (belowDeposit === null || amount > belowDeposit.amount) {
-                belowDeposit = { amount, day: day.day, windowIndex: depositWindow };
-            }
-        }
-        depositWindow += 1;
-    }
     return {
-        belowDeposit,
+        sinceDeposit: sinceDepositOf(ledger, days, deposits, entriesByDay),
         categories,
         days,
         depositCount: deposits.reduce((sum, group) => sum + group.count, 0),
@@ -638,42 +664,27 @@ export function categoryHistoryOf(
 export type FlowHeadline =
     | { amount: number; kind: "incomeOff"; weekShare: number | null }
     | { amount: number; kind: "noIncome" }
-    | { amount: number; kind: "spent" }
+    | { kind: "sinceDeposit"; summary: SinceDeposit }
     | { amount: number; income: number; spent: number; kind: "deficit" }
-    | {
-          amount: number;
-          depositCount: number;
-          first: boolean;
-          kept: number;
-          kind: "beyond";
-          salary: boolean;
-          spent: number;
-      }
-    | { count: number; days: number; income: number; kept: number; kind: "deposits" }
     | { categoryId: string; income: number; kept: number; kind: "afterCategory"; percent: number; spent: number }
     | { income: number; kept: number; kind: "kept"; share: number | null }
-    | {
-          amount: number;
-          categoryId: string;
-          delta: number | null;
-          kind: "category";
-          share: number;
-      }
     | { kind: "empty" };
 
 export interface HeadlineOptions {
     incomeTracking: boolean;
-    usual: ReadonlyMap<string, number> | null;
     view: FlowView;
 }
 
 /** Picks the clearest true sentence of the period for the view and the numbers actually present. */
-export function headlineOf(flow: RunningNet, { incomeTracking, usual, view }: HeadlineOptions): FlowHeadline {
+export function headlineOf(flow: RunningNet, { incomeTracking, view }: HeadlineOptions): FlowHeadline {
     if (!flow.days.some((day) => day.entries.length > 0 || (incomeTracking && day.deposit !== null))) {
         return { kind: "empty" };
     }
     if (!incomeTracking) {
         return { amount: flow.spent, kind: "incomeOff", weekShare: flow.firstWeekShare };
+    }
+    if (view === "net" && flow.sinceDeposit) {
+        return { kind: "sinceDeposit", summary: flow.sinceDeposit };
     }
     if (flow.income <= 0) {
         return { amount: flow.spent, kind: "noIncome" };
@@ -682,61 +693,15 @@ export function headlineOf(flow: RunningNet, { incomeTracking, usual, view }: He
         return { amount: Math.abs(flow.kept), income: flow.income, kind: "deficit", spent: flow.spent };
     }
     const top = flow.categories.find((category) => category.amount > 0) ?? null;
-    if (view === "waterfall") {
-        if (top !== null && flow.income - top.amount > 0) {
-            return {
-                categoryId: top.id,
-                income: flow.income,
-                kept: flow.kept,
-                kind: "afterCategory",
-                percent: flow.kept / (flow.income - top.amount),
-                spent: flow.spent,
-            };
-        }
+    if (top !== null && flow.income - top.amount > 0) {
         return {
+            categoryId: top.id,
             income: flow.income,
             kept: flow.kept,
-            kind: "kept",
-            share: flow.income > 0 ? flow.kept / flow.income : null,
-        };
-    }
-    if (flow.belowDeposit !== null) {
-        return {
-            amount: flow.belowDeposit.amount,
-            depositCount: flow.depositCount,
-            first: flow.belowDeposit.windowIndex === 0,
-            kept: flow.kept,
-            kind: "beyond",
-            salary: flow.salary,
+            kind: "afterCategory",
+            percent: flow.kept / (flow.income - top.amount),
             spent: flow.spent,
         };
-    }
-    const sources = new Set(flow.deposits.flatMap((group) => group.sources.map((source) => source.id)));
-    const sameDayCombined = flow.depositCount > flow.deposits.length;
-    const irregular = flow.depositCount > 1 && flow.deposits.length > 1 && (sameDayCombined || sources.size > 1);
-    if (irregular) {
-        return {
-            count: flow.depositCount,
-            days: flow.deposits.length,
-            income: flow.income,
-            kept: flow.kept,
-            kind: "deposits",
-        };
-    }
-    if (top !== null && usual !== null) {
-        const usualAmount = usual.get(top.id) ?? null;
-        if (usualAmount !== null && usualAmount > 0) {
-            const delta = top.amount - usualAmount;
-            if (Math.abs(delta) >= usualAmount * 0.1) {
-                return {
-                    amount: top.amount,
-                    categoryId: top.id,
-                    delta,
-                    kind: "category",
-                    share: top.share,
-                };
-            }
-        }
     }
     return {
         income: flow.income,
