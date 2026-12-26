@@ -195,6 +195,20 @@ describe("normalizeDraft", () => {
         expect(proposal.draft?.currency).toBe(expected);
     });
 
+    it("drops a listed but empty currency only when the sentence or a correction names one", () => {
+        const answer = { ...MODEL_ANSWER, fields: [...MODEL_ANSWER.fields, "currency", "details"] as const };
+        expect(proposeDraft(answer, BASE_ARGS, "Twelve fifty at Starbucks").draft).toMatchObject({
+            amount: 12.5,
+            currency: null,
+        });
+        const named = ["Doce cincuenta euros en", "Doce pesos en", "Zwölf Franken bei", "12.50 CHF at", "₹12 at"];
+        const kept = named.filter((words) => proposeDraft(answer, BASE_ARGS, `${words} Starbucks`).draft !== null);
+        expect(kept).toStrictEqual([]);
+        const previous = normalizeDraft(MODEL_ANSWER, BASE_ARGS) ?? undefined;
+        const corrected = { ...answer, correction: true, fields: ["currency"] as const };
+        expect(proposeDraft(corrected, BASE_ARGS, "No, en pesos", previous).draft).toBeNull();
+    });
+
     it("keeps a foreign currency missing from the first turn's field list", () => {
         const proposal = proposeDraft({ ...MODEL_ANSWER, currency: "EUR" }, BASE_ARGS, "Paid 12.50 euros");
         expect(proposal.draft?.currency).toBe("EUR");
