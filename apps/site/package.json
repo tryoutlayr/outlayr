@@ -62,7 +62,7 @@
         "github-slugger": "2.0.0",
         "gt": "3.0.0-samsara.16",
         "schema-dts": "^2.1.0",
-        "typescript": "catalog:",
+        "typescript": "~6.0.3",
         "vite": "catalog:",
         "vite-plus": "catalog:"
     }

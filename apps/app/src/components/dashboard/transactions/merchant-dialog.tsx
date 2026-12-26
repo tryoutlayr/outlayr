@@ -21,7 +21,7 @@ import { DialogFrame } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { hasAiConsent } from "@/lib/ai-consent";
 import type { Doc } from "@/lib/entry-writes";
-import { ledgerCollections } from "@/lib/ledger-db";
+import { ledgerCollections, openTable } from "@/lib/ledger-db";
 import { writeSettings } from "@/lib/ledger-settings";
 import { merchantEdited, merchantEntries, websiteDomain } from "@/lib/merchant-writes";
 import type { MerchantChange } from "@/lib/merchant-writes";
@@ -46,7 +46,7 @@ function useMerchantWrite() {
     const copy = useIntlayer("dashboard-merchant");
     return (doc: Doc, change: MerchantChange) => {
         const { rows } = merchantEdited(committer.current().books.transactions, doc.localId, change, Date.now());
-        const before = db.collection(ledgerCollections.appMeta).get(MERCHANT_NAMES_KEY)?.value ?? null;
+        const before = openTable(db, ledgerCollections.appMeta).get(MERCHANT_NAMES_KEY)?.value ?? null;
         const remembers = change.everywhere && merchantKey(doc.note) !== "" && doc.note.trim() !== change.name.trim();
         const after = remembers
             ? JSON.stringify(renamedMerchant(merchantNamesOf(before), doc.note, change.name))

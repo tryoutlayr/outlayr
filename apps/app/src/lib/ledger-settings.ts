@@ -7,7 +7,7 @@ import { createContext, useContext } from "react";
 
 import { useNumberLocale } from "./exchange-locale";
 import { clockTime, money, moneyFormat, moneyGroups } from "./ledger";
-import { ledgerCollections, saveMeta, showMeta, useRows } from "./ledger-db";
+import { ledgerCollections, openTable, saveMeta, showMeta, useRows } from "./ledger-db";
 import type { MetaRow } from "./ledger-db";
 
 export const LedgerSettingsContext = createContext<LedgerSettings>(settingsOf([]));
@@ -55,7 +55,7 @@ const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Only a ledger no device has named a zone for takes the browser's: old phone builds own `timeZone`, and a home zone
 // someone already set must survive every other browser that opens the ledger.
 export function claimHomeZone(db: DbClient, zone = browserZone()) {
-    const meta = db.collection(ledgerCollections.appMeta);
+    const meta = openTable(db, ledgerCollections.appMeta);
     const named = ["homeTimeZone", "timeZone"].some((key) => (meta.get(key)?.value ?? null) !== null);
     if (named || zoneOffsets(zone) === null) {
         return Promise.resolve();

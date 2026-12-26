@@ -2,7 +2,7 @@ import type { PushRow } from "@outlayr/backend/confect/sync";
 import { createTransaction } from "@tanstack/react-db";
 import type { DbClient } from "@tanstack/react-db";
 
-import { ledgerCollections, ledgerSync, showMeta } from "./ledger-db";
+import { ledgerCollections, ledgerSync, openTable, showMeta } from "./ledger-db";
 import { profileOf, pushRows } from "./ledger-write";
 import { limitTriggerOf, openPaywall } from "./paywall-trigger";
 import { unsentKeys, unsentPrefix, keepUnsent, onUnsentStop, unsentWritesStopped } from "./unsent";
@@ -82,7 +82,7 @@ const isShown = (row: PushRow): row is CommitRow => Object.hasOwn(COLLECTED, row
 const shownRows = (db: DbClient, table: ShownTable) =>
     // SAFETY: the tables differ only in `fields`, and a row carries the fields of the table it names.
     // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- no one row type spans these collections.
-    db.collection(COLLECTED[table] as typeof ledgerCollections.accounts) as unknown as ShownRows;
+    openTable(db, COLLECTED[table] as typeof ledgerCollections.accounts) as unknown as ShownRows;
 
 function showRow(db: DbClient, row: CommitRow) {
     const rows = shownRows(db, row.table);
