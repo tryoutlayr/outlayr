@@ -304,7 +304,7 @@ export const features = {
         link: "/transactions/voice?from=add",
         proves: "Opened from the + button, Ori waits without listening and still offers to log it by hand.",
         says: ["tap +", "the + opens Ori", "add an expense by hand from Ori"],
-        steps: [{ see: "Tell me" }, { see: "Log it by hand" }, { see: "Speak" }],
+        steps: [{ see: "Tell me" }, { see: "Log it by hand" }, { see: "Talk to Ori" }],
     },
     "voice-account": {
         link: "/dev/sheets?sheet=voice-account&state=Zelle",
@@ -359,7 +359,11 @@ export const features = {
             "change a setting with Ori",
             "list of changes",
         ],
-        steps: [{ see: "7 changes to save" }, { press: 'label="Almuerzo" role="checkbox"' }, { see: "Save 6 changes" }],
+        steps: [
+            { see: "7 changes to save" },
+            { press: 'label="Almuerzo, Delete · Yesterday, $8.50"' },
+            { see: "Save 6 changes" },
+        ],
     },
     "ori-brands": {
         link: "/dev/sheets?sheet=ori-plan&state=accounts",
@@ -384,10 +388,11 @@ export const features = {
         says: ["how do I create an account", "ask Ori for help", "how to do something", "guide me", "app help"],
         steps: [
             { see: "Add a money account" },
+            { scroll: "down" },
             { see: "I can do it here." },
             { see: "Open Balances" },
-            { press: 'label="Create It Here"' },
-            { see: "Create an account called" },
+            { press: 'label="Create It Here" role="button"' },
+            { see: "Send" },
         ],
     },
     "ori-today": {
