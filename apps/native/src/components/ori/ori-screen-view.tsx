@@ -43,6 +43,8 @@ import { OriNotice } from "./ori-notice";
 import { OriPlan, planAction, planCount, planTitle } from "./ori-plan";
 import type { BrandHandlers } from "./ori-plan";
 import { OriStage, QUICK_IN } from "./ori-stage";
+import { OriTodayView } from "./ori-today";
+import type { TodayProps } from "./ori-today";
 import { useOriMoney } from "./use-ori-money";
 
 /** Between the text field and the keyboard. */
@@ -347,9 +349,14 @@ function OriWaiting({
     examples,
     onExample,
     onManual,
+    onOpen,
     partial,
     phase,
-}: Pick<OriScreenViewProps, "examples" | "onExample"> & {
+    today,
+    zone,
+    inputText,
+    photo,
+}: Pick<OriScreenViewProps, "examples" | "onExample" | "onOpen" | "today" | "zone" | "inputText" | "photo"> & {
     /** The + is still the way to write an entry in, so from there it stays one tap away. */
     onManual: (() => void) | null;
     partial: string;
@@ -358,9 +365,19 @@ function OriWaiting({
     const t = useTranslation();
     const { fontScale } = useWindowDimensions();
     const [height, setHeight] = useState(0);
-    return (
-        <>
-            <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
+    const idle = onManual !== null && phase === "idle";
+    const body =
+        idle && today && today.result?.kind !== "nothing" ? (
+            <OriTodayView
+                {...today}
+                result={inputText === "" && photo === null ? today.result : null}
+                examples={examples}
+                onExample={onExample}
+                onOpen={onOpen}
+                zone={zone}
+            />
+        ) : (
+            <Pressable accessible={false} className="flex-1" onPress={Keyboard.dismiss}>
                 <OriListening partial={partial} phase={phase} />
                 {partial.trim() === "" ? (
                     <View className="px-6">
@@ -371,9 +388,15 @@ function OriWaiting({
                         />
                     </View>
                 ) : null}
+            </Pressable>
+        );
+    return (
+        <>
+            <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
+                {body}
             </View>
-            {onManual !== null && phase === "idle" ? (
-                <ActionStack primary={null} secondary={{ label: t("voice.action.manual"), onPress: onManual }} />
+            {idle ? (
+                <ActionStack primary={null} secondary={{ label: t("voice.action.manual"), onPress: onManual }} stays />
             ) : null}
         </>
     );
@@ -437,6 +460,7 @@ export interface OriScreenViewProps {
     shown: UnsavedWork | null;
     suggestions: SuggestedVoiceFields;
     toName: string | null;
+    today?: TodayProps;
     unsaved: { count: number; next: UnsavedWork | null };
     /** The one being corrected while the next sentence is spoken or read. */
     waiting: UnsavedWork | null;
@@ -604,6 +628,7 @@ export function OriScreenView({
     shown,
     suggestions,
     toName,
+    today,
     unsaved,
     waiting: corrected,
     zone,
@@ -687,6 +712,11 @@ export function OriScreenView({
                 examples={examples}
                 onExample={onExample}
                 onManual={fromAdd ? onManual : null}
+                onOpen={onOpen}
+                today={today}
+                inputText={inputText}
+                photo={photo}
+                zone={zone}
                 partial={partial}
                 phase={phase.kind}
             />
@@ -775,9 +805,8 @@ export function OriScreenView({
                     }
                 >
                     <View className="flex-1">
-                        <Pressable accessible={false} className="flex-1" onPress={Keyboard.dismiss}>
-                            {content}
-                        </Pressable>
+                        {/* Not in a Pressable: on iOS that takes the drags that start on plain text. */}
+                        <View className="flex-1">{content}</View>
                         <UnsavedRow onPress={onOpenUnsaved} unsaved={unsaved} />
                         {largeText ? null : actions}
                         <OriDock

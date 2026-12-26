@@ -24,6 +24,7 @@ import {
     OriFlowFixture,
     OriGuideFixture,
     OriOpeningFixture,
+    OriTodayFixture,
     OriPlanFixture,
 } from "@/screens/dev/ori-fixture";
 import type { OriFixtureState } from "@/screens/dev/ori-fixture";
@@ -58,6 +59,10 @@ const SHEETS = [
     "ori-flow",
     "ori-guide",
     "ori-opening",
+    "ori-today",
+    "ori-today-math",
+    "ori-today-quiet",
+    "ori-today-clear",
     "ori-review",
     "ori-amount",
     "ori-answer",
@@ -95,6 +100,10 @@ const ORI_FIXTURES: Partial<Record<(typeof SHEETS)[number], ComponentType<{ matc
     "ori-flow": OriFlowFixture,
     "ori-guide": OriGuideFixture,
     "ori-opening": OriOpeningFixture,
+    "ori-today": () => <OriTodayFixture mode="short" />,
+    "ori-today-math": () => <OriTodayFixture mode="math" />,
+    "ori-today-quiet": () => <OriTodayFixture mode="quiet" />,
+    "ori-today-clear": () => <OriTodayFixture mode="clear" />,
     "ori-plan": OriPlanFixture,
 };
 

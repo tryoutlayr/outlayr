@@ -1,5 +1,6 @@
 import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import { buildRateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -12,7 +13,11 @@ import { OriAnswer } from "@/components/ori/ori-answer";
 import { OriBrandSheet } from "@/components/ori/ori-brand-sheet";
 import type { OriInputHandle } from "@/components/ori/ori-dock";
 import type { BrandHandlers } from "@/components/ori/ori-plan";
+import { OriSavedSlip } from "@/components/ori/ori-saved-slip";
+import type { SavedNotice } from "@/components/ori/ori-saved-slip";
 import { OriScreenView } from "@/components/ori/ori-screen-view";
+import type { TodayProps } from "@/components/ori/ori-today";
+import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";
 import { useNow } from "@/data/use-now";
 import type { Brand } from "@/domain/ori-brand";
 import { readGuide } from "@/domain/ori-guide";
@@ -20,6 +25,9 @@ import type { GuideAnswer } from "@/domain/ori-guide";
 import { addsAccount, brandedRows, toggled, withBrand, wornDomain } from "@/domain/ori-plan";
 import type { OriPlanLedger, PlanBrands, PlanChoices, PlanRow } from "@/domain/ori-plan";
 import { setupRows } from "@/domain/ori-setup";
+import { oriToday } from "@/domain/ori-today";
+import type { TodayCharge, Dismissal } from "@/domain/ori-today";
+import { projectRunway } from "@/domain/runway";
 import { localIsoDate, resolveVoiceDraft } from "@/domain/voice-entry";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import { suggestedVoiceFields } from "@/domain/voice-review";
@@ -261,6 +269,8 @@ function OriFixtureScreen({
     onToggle = NOOP,
     plan = null,
     planBrands = NO_BRANDS,
+    today,
+    overlay,
 }: {
     answer?: ReactNode;
     data: Omit<FixtureData, "raw" | "quotes"> & { suggestions: SuggestedVoiceFields };
@@ -270,6 +280,8 @@ function OriFixtureScreen({
     onToggle?: (key: string) => void;
     plan?: UnsavedWork | null;
     planBrands?: BrandHandlers;
+    today?: TodayProps;
+    overlay?: ReactNode;
 }) {
     const t = useTranslation();
     // On iOS the real screen is a modal card, which already starts below the status bar.
@@ -339,6 +351,8 @@ function OriFixtureScreen({
                 shown={plan ?? cardIn(data.phase.kind === "review" ? data.resolved : null)}
                 suggestions={data.suggestions}
                 toName={null}
+                today={today}
+                overlay={overlay}
                 unsaved={NOTHING_UNSAVED}
                 waiting={cardIn(data.phase.kind === "review" ? null : (flow?.waitingDraft ?? null))}
                 zone={DEVICE_ZONE}
@@ -352,6 +366,143 @@ export function OriOpeningFixture() {
     const phase: VoicePhase = { kind: "idle" };
     return (
         <OriFixtureScreen data={{ phase, requestText: null, resolved: null, suggestions: NO_SUGGESTIONS }} fromAdd />
+    );
+}
+
+const january = (day: number) => new Date(2027, 0, day);
+
+export function OriTodayFixture({ mode }: { mode: "short" | "math" | "quiet" | "clear" }) {
+    const [dismissals, setDismissals] = useState<Dismissal[]>([]);
+    const [slip, setSlip] = useState<SavedNotice | null>(null);
+    const now = january(12);
+    const currency = "USD";
+    const account = "Everyday";
+    const urgent = mode === "short" || mode === "math";
+    const charge = (name: string, amount: number, day: number): TodayCharge => ({
+        account,
+        amount,
+        currency,
+        date: january(day),
+        feeId: null,
+        first: true,
+        name,
+        bill: {
+            date: january(day),
+            feeUpdatedAt: null,
+            id: name,
+            recurringEndDate: null,
+            recurringType: RECURRING_TYPE.monthly,
+            updatedAt: now,
+        },
+    });
+    const next = mode === "quiet" ? charge("Spotify", 11.99, 13) : charge("Internet", 55, 25);
+    const charges = urgent ? [charge("Netflix", 15.99, 13), charge("Rent", 850, 14)] : [next];
+    const runway = projectRunway({
+        accounts: [{ id: account, name: account, balance: 640 }],
+        currency,
+        dues: [],
+        goals: [],
+        goalsOn: false,
+        loans: [],
+        now,
+        overrides: {},
+        rates: buildRateTable([]),
+        zone: DEVICE_ZONE,
+        transfers: [],
+        transactions: [...charges, ...(urgent ? [charge("Salary", 2000, 15)] : [])].map((item) => ({
+            accountId: account,
+            amount: item.amount,
+            category: null,
+            currency,
+            date: item.date,
+            id: item.name,
+            income: item.name === "Salary",
+            note: item.name,
+            recurringAnchorDay: null,
+            recurringCoefficient: 1,
+            recurringType: item.bill.recurringType,
+        })),
+    });
+    const result = oriToday({
+        budgets: urgent
+            ? [
+                  {
+                      amount: 400,
+                      carry: 0,
+                      currency,
+                      id: "food",
+                      main: false,
+                      name: "Groceries",
+                      spent: 348,
+                      updatedAt: now,
+                      window: { start: january(1), end: january(32) },
+                  },
+              ]
+            : [],
+        charges,
+        dismissals,
+        dues: [],
+        firstWeekday: 2,
+        now,
+        runway,
+        scheduled: true,
+        zone: DEVICE_ZONE,
+        recap:
+            mode === "quiet"
+                ? {
+                      entries: 8,
+                      spent: 312,
+                      priorSpent: 360,
+                      priorEntries: 10,
+                      topCategory: { name: "Groceries", amount: 126 },
+                  }
+                : null,
+    });
+    const dismiss = (item: Dismissal) => setDismissals((previous) => [...previous, item]);
+    return (
+        <OriFixtureScreen
+            data={{ phase: { kind: "idle" }, requestText: null, resolved: null, suggestions: NO_SUGGESTIONS }}
+            fromAdd
+            overlay={
+                slip ? (
+                    <OriSavedSlip
+                        key={slip.title}
+                        notice={slip}
+                        durationMs={UNDO_WINDOW_MS}
+                        onHide={() => setSlip(null)}
+                    />
+                ) : null
+            }
+            today={{
+                mathOpen: mode === "math",
+                noticeShown: slip !== null,
+                onChange: (change, title) => {
+                    if (result.kind !== "matters") {
+                        return;
+                    }
+                    const matter = result.matters.find((item) => {
+                        if (change.kind === "move") {
+                            return item.kind === "short";
+                        }
+                        if (change.kind === "cancel") {
+                            return item.kind === "charge" && item.charge.bill.id === change.bill.id;
+                        }
+                        return item.kind === "budget" && item.budget.id === change.budget.id;
+                    });
+                    if (matter) {
+                        dismiss(matter.dismiss);
+                        setSlip({
+                            title,
+                            onClosed: NOOP,
+                            onUndo: () =>
+                                setDismissals((previous) => previous.filter((item) => item.key !== matter.dismiss.key)),
+                        });
+                    }
+                },
+                onDismiss: dismiss,
+                result,
+            }}
+        />
     );
 }
 
