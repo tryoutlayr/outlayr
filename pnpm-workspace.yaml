@@ -70,10 +70,9 @@ patchedDependencies:
     "@tanstack/ai-mcp@1.0.0": patches/@tanstack__ai-mcp@1.0.0.patch
     expo-router@58.1.2: patches/expo-router@58.1.2.patch
     expo-widgets@58.0.35: patches/expo-widgets@58.0.35.patch
-    lru-cache@11.5.3: patches/lru-cache@11.5.3.patch
     number-flow-react-native@0.5.1: patches/number-flow-react-native@0.5.1.patch
     panelui-native@1.11.1: patches/panelui-native@1.11.1.patch
-    panelui-web@0.18.0: patches/panelui-web@0.18.0.patch
+    panelui-web@0.22.0: patches/panelui-web@0.22.0.patch
     react-native-nano-icons@1.1.0: patches/react-native-nano-icons@1.1.0.patch
     react-native-gesture-handler@3.3.0: patches/react-native-gesture-handler@3.3.0.patch
     react-native-screens@4.31.0: patches/react-native-screens@4.31.0.patch

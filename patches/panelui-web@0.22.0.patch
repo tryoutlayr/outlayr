@@ -1,18 +1,5 @@
-diff --git a/dist/components/alert/index.js b/dist/components/alert/index.js
-index 03a8fd3633fd5319c851f27a93a077b916825f55..530a1a4fcd84181e6b08b3fb120aac2adf39bdd0 100644
---- a/dist/components/alert/index.js
-+++ b/dist/components/alert/index.js
-@@ -39,7 +39,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
-  * should not cut across what a screen reader is in the middle of saying.
-  */
- import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, } from 'react';
--import { tv } from 'tailwind-variants';
-+import { tv } from '../../lib/tv.js';
- import { mergeProps } from '@base-ui/react/merge-props';
- import { useRender } from '@base-ui/react/use-render';
- /** The fold every opening and closing here uses, the one the Prompt's bands use. */
 diff --git a/dist/components/alert-dialog/index.js b/dist/components/alert-dialog/index.js
-index 4120890d91fdedd400c1bd6476c09e414e52af04..8e88b856a06adc379d0dffd38db033b15b6cf385 100644
+index 4120890..8e88b85 100644
 --- a/dist/components/alert-dialog/index.js
 +++ b/dist/components/alert-dialog/index.js
 @@ -46,7 +46,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -24,8 +11,21 @@ index 4120890d91fdedd400c1bd6476c09e414e52af04..8e88b856a06adc379d0dffd38db033b1
  import { Button } from '../button/index.js';
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
+diff --git a/dist/components/alert/index.js b/dist/components/alert/index.js
+index 03a8fd3..530a1a4 100644
+--- a/dist/components/alert/index.js
++++ b/dist/components/alert/index.js
+@@ -39,7 +39,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
+  * should not cut across what a screen reader is in the middle of saying.
+  */
+ import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { mergeProps } from '@base-ui/react/merge-props';
+ import { useRender } from '@base-ui/react/use-render';
+ /** The fold every opening and closing here uses, the one the Prompt's bands use. */
 diff --git a/dist/components/area-chart/index.js b/dist/components/area-chart/index.js
-index 209e916fe68c51cf05083cb55f7032f2342f4775..3b83b3059de3029714060856b57180d603f58661 100644
+index 209e916..3b83b30 100644
 --- a/dist/components/area-chart/index.js
 +++ b/dist/components/area-chart/index.js
 @@ -58,7 +58,7 @@ import { scaleLinear } from '@tanstack/charts/scales/linear';
@@ -38,7 +38,7 @@ index 209e916fe68c51cf05083cb55f7032f2342f4775..3b83b3059de3029714060856b57180d6
  import { useRender } from '@base-ui/react/use-render';
  const COLOR_VAR = {
 diff --git a/dist/components/avatar/index.js b/dist/components/avatar/index.js
-index ca39ee9dfdd9e041215e2d1826dc246928197e7f..7817e2525b8f5d3b351b065d7c196e4cc9a8e7c3 100644
+index ca39ee9..7817e25 100644
 --- a/dist/components/avatar/index.js
 +++ b/dist/components/avatar/index.js
 @@ -40,7 +40,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -51,7 +51,7 @@ index ca39ee9dfdd9e041215e2d1826dc246928197e7f..7817e2525b8f5d3b351b065d7c196e4c
  import { useRender } from '@base-ui/react/use-render';
  const SIZE = {
 diff --git a/dist/components/badge/index.js b/dist/components/badge/index.js
-index b9e829083c18af93dcb599b7d67bf5d205fde023..178924f9ed619c1228c19077dcf75b2e42f87e94 100644
+index b9e8290..178924f 100644
 --- a/dist/components/badge/index.js
 +++ b/dist/components/badge/index.js
 @@ -1,6 +1,6 @@
@@ -63,7 +63,7 @@ index b9e829083c18af93dcb599b7d67bf5d205fde023..178924f9ed619c1228c19077dcf75b2e
  import { useRender } from '@base-ui/react/use-render';
  const badgeVariants = tv({
 diff --git a/dist/components/bar-chart/index.js b/dist/components/bar-chart/index.js
-index 159a4d06b05aca07e6f925198e43d8b722942a51..0666972eae7646fe8326c8d906cc0643df7d7a10 100644
+index e283698..c152d95 100644
 --- a/dist/components/bar-chart/index.js
 +++ b/dist/components/bar-chart/index.js
 @@ -46,7 +46,7 @@ import { scaleBand } from '@tanstack/charts/scales/band';
@@ -76,7 +76,7 @@ index 159a4d06b05aca07e6f925198e43d8b722942a51..0666972eae7646fe8326c8d906cc0643
  import { useRender } from '@base-ui/react/use-render';
  const COLOR_VAR = {
 diff --git a/dist/components/bar-picker/index.js b/dist/components/bar-picker/index.js
-index e75412d928d2ed53d2c9334b766910af2515e0d5..92f2b2c042bc306a12e98c279212cbbd84feeb68 100644
+index e75412d..92f2b2c 100644
 --- a/dist/components/bar-picker/index.js
 +++ b/dist/components/bar-picker/index.js
 @@ -28,7 +28,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -89,7 +89,7 @@ index e75412d928d2ed53d2c9334b766910af2515e0d5..92f2b2c042bc306a12e98c279212cbbd
  import { useRender } from '@base-ui/react/use-render';
  const barPickerVariants = tv({
 diff --git a/dist/components/breadcrumb/index.js b/dist/components/breadcrumb/index.js
-index f4c13bfe3da813309f6bd124ea4bf09f281f8044..2da665861dc54b8b725a641a65837c864e7f11a9 100644
+index f4c13bf..2da6658 100644
 --- a/dist/components/breadcrumb/index.js
 +++ b/dist/components/breadcrumb/index.js
 @@ -58,7 +58,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -102,7 +102,7 @@ index f4c13bfe3da813309f6bd124ea4bf09f281f8044..2da665861dc54b8b725a641a65837c86
  const breadcrumbVariants = tv({
      slots: {
 diff --git a/dist/components/bubble-chart/index.js b/dist/components/bubble-chart/index.js
-index cbd39390679eb7037a487a3c6a2e4f71145c1a54..ffcdb700fcd38faf08eed598e3cbb78f6d8e0218 100644
+index cbd3939..ffcdb70 100644
 --- a/dist/components/bubble-chart/index.js
 +++ b/dist/components/bubble-chart/index.js
 @@ -42,7 +42,7 @@ import { Chart } from '@tanstack/charts/react/core';
@@ -115,7 +115,7 @@ index cbd39390679eb7037a487a3c6a2e4f71145c1a54..ffcdb700fcd38faf08eed598e3cbb78f
  import { useRender } from '@base-ui/react/use-render';
  import { bubbleDomains, bubbleRadius, bubbleRows, colorOf, fitLabel, fitLine, quadrantCentre, sizeExtentOf, skeletonField, trendSegment, } from './bubble-scale.js';
 diff --git a/dist/components/bump-chart/index.js b/dist/components/bump-chart/index.js
-index c5724895f50a580dfc22fa2505dfff42c9a4a6d8..4db166b084409d760e786b999e61d04ce35a582f 100644
+index c572489..4db166b 100644
 --- a/dist/components/bump-chart/index.js
 +++ b/dist/components/bump-chart/index.js
 @@ -43,7 +43,7 @@ import { Chart } from '@tanstack/charts/react/core';
@@ -127,8 +127,19 @@ index c5724895f50a580dfc22fa2505dfff42c9a4a6d8..4db166b084409d760e786b999e61d04c
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  const COLOR_VAR = {
+diff --git a/dist/components/button-group/index.js b/dist/components/button-group/index.js
+index b7bcd9b..73a7085 100644
+--- a/dist/components/button-group/index.js
++++ b/dist/components/button-group/index.js
+@@ -1,5 +1,5 @@
+ 'use client';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { mergeProps } from '@base-ui/react/merge-props';
+ import { useRender } from '@base-ui/react/use-render';
+ /*
 diff --git a/dist/components/button/index.js b/dist/components/button/index.js
-index 156f9341ff51b355391e850634308b7a89bf9a20..6a3b9c739f53b859998a77f24d2c25faf6bd8484 100644
+index 156f934..6a3b9c7 100644
 --- a/dist/components/button/index.js
 +++ b/dist/components/button/index.js
 @@ -33,7 +33,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -140,19 +151,8 @@ index 156f9341ff51b355391e850634308b7a89bf9a20..6a3b9c739f53b859998a77f24d2c25fa
  export const buttonVariants = tv({
      base: [
          'relative inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap font-medium outline-none',
-diff --git a/dist/components/button-group/index.js b/dist/components/button-group/index.js
-index b7bcd9b162bcac76b275f9d09a2c63ef962a485f..73a70855a6188d43888ad91bc6ec2e140c434320 100644
---- a/dist/components/button-group/index.js
-+++ b/dist/components/button-group/index.js
-@@ -1,5 +1,5 @@
- 'use client';
--import { tv } from 'tailwind-variants';
-+import { tv } from '../../lib/tv.js';
- import { mergeProps } from '@base-ui/react/merge-props';
- import { useRender } from '@base-ui/react/use-render';
- /*
 diff --git a/dist/components/candlestick-chart/index.js b/dist/components/candlestick-chart/index.js
-index 186c26585839941030ffe2b4349650116fee68ca..6266a567a6ba087d437b2e85765641b109675952 100644
+index 186c265..6266a56 100644
 --- a/dist/components/candlestick-chart/index.js
 +++ b/dist/components/candlestick-chart/index.js
 @@ -47,7 +47,7 @@ import { scaleBand } from '@tanstack/charts/scales/band';
@@ -165,7 +165,7 @@ index 186c26585839941030ffe2b4349650116fee68ca..6266a567a6ba087d437b2e85765641b1
  import { useRender } from '@base-ui/react/use-render';
  import { candleExtent, candlesOf, changeOf, labelledPeriods, ohlcOf, priceTicks } from './candles.js';
 diff --git a/dist/components/canvas/index.js b/dist/components/canvas/index.js
-index 7a61599df0f5f5cc8a590e719254d7a467ea9202..22adeaf8512dd4a0294ffd95dd939cc5e7739a64 100644
+index 7a61599..22adeaf 100644
 --- a/dist/components/canvas/index.js
 +++ b/dist/components/canvas/index.js
 @@ -37,7 +37,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -178,18 +178,20 @@ index 7a61599df0f5f5cc8a590e719254d7a467ea9202..22adeaf8512dd4a0294ffd95dd939cc5
  import { useRender } from '@base-ui/react/use-render';
  const canvasVariants = tv({
 diff --git a/dist/components/card/index.js b/dist/components/card/index.js
-index c4b0bc96f2637086b4fae6a4cbf0be9a885b482b..7fe907ccb721a5eb577b11c961d797374385726b 100644
+index 24b9606..612be6f 100644
 --- a/dist/components/card/index.js
 +++ b/dist/components/card/index.js
-@@ -1,5 +1,5 @@
- 'use client';
+@@ -46,7 +46,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
+  * JavaScript.
+  */
+ import { createContext, useContext } from 'react';
 -import { tv } from 'tailwind-variants';
 +import { tv } from '../../lib/tv.js';
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  const cardVariants = tv({
 diff --git a/dist/components/checkbox/index.js b/dist/components/checkbox/index.js
-index 4cffb8121c860dff17c97e64b0b5b3de18716449..9f9bc4d6aaa3fbf6a1d20cf26cf4e539910939da 100644
+index 4cffb81..9f9bc4d 100644
 --- a/dist/components/checkbox/index.js
 +++ b/dist/components/checkbox/index.js
 @@ -36,7 +36,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -202,7 +204,7 @@ index 4cffb8121c860dff17c97e64b0b5b3de18716449..9f9bc4d6aaa3fbf6a1d20cf26cf4e539
      slots: {
          root: [
 diff --git a/dist/components/chip/index.js b/dist/components/chip/index.js
-index 600e1be01af17b46123c5ece9ddde5d0155dad43..f8ab77c11ae83a49fa399d19544539df3b3077d5 100644
+index 600e1be..f8ab77c 100644
 --- a/dist/components/chip/index.js
 +++ b/dist/components/chip/index.js
 @@ -30,7 +30,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -215,7 +217,7 @@ index 600e1be01af17b46123c5ece9ddde5d0155dad43..f8ab77c11ae83a49fa399d19544539df
      slots: {
          root: [
 diff --git a/dist/components/choice-cards/index.js b/dist/components/choice-cards/index.js
-index 5e73817b5262f6b209ef411d4102a6d4e5dba019..df7fe88632883359603c366a9d2ccd012e1d0d9c 100644
+index 5e73817..df7fe88 100644
 --- a/dist/components/choice-cards/index.js
 +++ b/dist/components/choice-cards/index.js
 @@ -30,7 +30,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -227,8 +229,34 @@ index 5e73817b5262f6b209ef411d4102a6d4e5dba019..df7fe88632883359603c366a9d2ccd01
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  const SPRING = 'ease-[cubic-bezier(0.3,1.35,0.45,1)]';
+diff --git a/dist/components/citations/index.js b/dist/components/citations/index.js
+index 7b59760..266d5d2 100644
+--- a/dist/components/citations/index.js
++++ b/dist/components/citations/index.js
+@@ -50,7 +50,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
+  */
+ import { PreviewCard } from '@base-ui/react/preview-card';
+ import { Children, cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { mergeProps } from '@base-ui/react/merge-props';
+ import { useRender } from '@base-ui/react/use-render';
+ import { ThinkingOrbs } from '../thinking-orbs/index.js';
+diff --git a/dist/components/color-picker/index.js b/dist/components/color-picker/index.js
+index f51f867..9c5be6b 100644
+--- a/dist/components/color-picker/index.js
++++ b/dist/components/color-picker/index.js
+@@ -38,7 +38,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
+  */
+ import { Popover } from '@base-ui/react/popover';
+ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { FORMATS, SHADES, arcPath, discAt, discPoint, formatBare, formatColor, hsvToRgb, nameOf, onCircle, parseBare, parseColor, rgbToHsv, shadeOf, toHex, } from './color.js';
+ export { formatColor, nameOf, parseColor, toHex } from './color.js';
+ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 diff --git a/dist/components/combobox/index.js b/dist/components/combobox/index.js
-index fb63e2de31e4baef12526ed71cddaa76c8395872..a3cd462fed5e721779c0c55a2534385f3ef35f58 100644
+index fb63e2d..a3cd462 100644
 --- a/dist/components/combobox/index.js
 +++ b/dist/components/combobox/index.js
 @@ -47,7 +47,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -240,21 +268,8 @@ index fb63e2de31e4baef12526ed71cddaa76c8395872..a3cd462fed5e721779c0c55a2534385f
  import { cn } from '../../lib/cn.js';
  import { Spinner } from '../spinner/index.js';
  const comboboxVariants = tv({
-diff --git a/dist/components/command/index.js b/dist/components/command/index.js
-index 8a004159dc31e749aee408fd4b6365af4cb6ac76..b0aa492e675b94481b73c010fc96c54af23e557e 100644
---- a/dist/components/command/index.js
-+++ b/dist/components/command/index.js
-@@ -47,7 +47,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
- import { Autocomplete } from '@base-ui/react/autocomplete';
- import { Dialog } from '@base-ui/react/dialog';
- import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, } from 'react';
--import { tv } from 'tailwind-variants';
-+import { tv } from '../../lib/tv.js';
- import { Spinner } from '../spinner/index.js';
- const commandVariants = tv({
-     slots: {
 diff --git a/dist/components/command-dock/index.js b/dist/components/command-dock/index.js
-index d0eee326db2679e9142ad03c498ff31e22695f01..f941a245d22b62f4cbbf11da34ed0fbe8e3a855b 100644
+index d0eee32..f941a24 100644
 --- a/dist/components/command-dock/index.js
 +++ b/dist/components/command-dock/index.js
 @@ -43,7 +43,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -266,8 +281,21 @@ index d0eee326db2679e9142ad03c498ff31e22695f01..f941a245d22b62f4cbbf11da34ed0fbe
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  const commandDockVariants = tv({
+diff --git a/dist/components/command/index.js b/dist/components/command/index.js
+index 8a00415..b0aa492 100644
+--- a/dist/components/command/index.js
++++ b/dist/components/command/index.js
+@@ -47,7 +47,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+ import { Autocomplete } from '@base-ui/react/autocomplete';
+ import { Dialog } from '@base-ui/react/dialog';
+ import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { Spinner } from '../spinner/index.js';
+ const commandVariants = tv({
+     slots: {
 diff --git a/dist/components/currency-input/index.d.ts b/dist/components/currency-input/index.d.ts
-index 2c150edcc72be4259f57356d3b99482d3d9c1248..15582bde82f5a0f8c65601a95236855d243e52b5 100644
+index 2c150ed..15582bd 100644
 --- a/dist/components/currency-input/index.d.ts
 +++ b/dist/components/currency-input/index.d.ts
 @@ -58,6 +58,19 @@ export interface CurrencyValue {
@@ -306,7 +334,7 @@ index 2c150edcc72be4259f57356d3b99482d3d9c1248..15582bde82f5a0f8c65601a95236855d
      var displayName: string;
  }
 diff --git a/dist/components/currency-input/index.js b/dist/components/currency-input/index.js
-index ec7a062d709b5b4b134729c70db747257994064e..852b4062c5ecbd5aac70882c6543d6278407bbed 100644
+index ec7a062..852b406 100644
 --- a/dist/components/currency-input/index.js
 +++ b/dist/components/currency-input/index.js
 @@ -39,7 +39,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -436,8 +464,21 @@ index ec7a062d709b5b4b134729c70db747257994064e..852b4062c5ecbd5aac70882c6543d627
                                  if ((event.key === 'Enter' || event.key === ' ') && open) {
                                      event.preventDefault();
                                      choose(currency.code);
+diff --git a/dist/components/date-picker/index.js b/dist/components/date-picker/index.js
+index b46f416..d9c399a 100644
+--- a/dist/components/date-picker/index.js
++++ b/dist/components/date-picker/index.js
+@@ -37,7 +37,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
+  */
+ import { Popover } from '@base-ui/react/popover';
+ import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { addDays, addMonths, day, drumPosition, follow, formatDate, formatRange, parseDate, sameDay, startOfWeek, weeksOfMonth, } from './calendar.js';
+ /**
+  * Listens to the wheel directly rather than through React, whose wheel
 diff --git a/dist/components/day-grid/index.js b/dist/components/day-grid/index.js
-index b0a9e432f8008b0de0cb946a4d0aac3f6e96ebfe..12eeabd0537d44cf28f170fa3da4aa0898b838f9 100644
+index b0a9e43..12eeabd 100644
 --- a/dist/components/day-grid/index.js
 +++ b/dist/components/day-grid/index.js
 @@ -32,7 +32,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -450,7 +491,7 @@ index b0a9e432f8008b0de0cb946a4d0aac3f6e96ebfe..12eeabd0537d44cf28f170fa3da4aa08
  import { useRender } from '@base-ui/react/use-render';
  const dayGridVariants = tv({
 diff --git a/dist/components/dialog/index.js b/dist/components/dialog/index.js
-index 5387e716a358a021632631c3df856082c24611d6..6ad63101469c750f07e73c4364307ba118403289 100644
+index 5387e71..6ad6310 100644
 --- a/dist/components/dialog/index.js
 +++ b/dist/components/dialog/index.js
 @@ -56,7 +56,7 @@ import { Dialog as Primitive } from '@base-ui/react/dialog';
@@ -462,8 +503,21 @@ index 5387e716a358a021632631c3df856082c24611d6..6ad63101469c750f07e73c4364307ba1
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  const dialogVariants = tv({
+diff --git a/dist/components/emoji-picker/index.js b/dist/components/emoji-picker/index.js
+index ddb6da0..4f1904c 100644
+--- a/dist/components/emoji-picker/index.js
++++ b/dist/components/emoji-picker/index.js
+@@ -44,7 +44,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
+  */
+ import { Popover } from '@base-ui/react/popover';
+ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { EMOJI_DATA } from './emojis.js';
+ import { REACH, ROWS, STEP, arcPath, cellOf, columnsFor, follow, indexAt, nearestColumn, onCircle, parseLine, placeOf, search, withTone, wrap, } from './sphere.js';
+ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 diff --git a/dist/components/exchange/index.d.ts b/dist/components/exchange/index.d.ts
-index f0ae296d49903e7acba922c1071676207a44d9f7..2828ec05ad4906e0719163d7b870f134a018ccb3 100644
+index 750d281..e2d9a2a 100644
 --- a/dist/components/exchange/index.d.ts
 +++ b/dist/components/exchange/index.d.ts
 @@ -37,7 +37,7 @@
@@ -511,7 +565,7 @@ index f0ae296d49903e7acba922c1071676207a44d9f7..2828ec05ad4906e0719163d7b870f134
 -export { ExchangeField, ExchangeSwap, exchangeVariants, parseAmount };
 +export { ExchangeField, ExchangeSwap, decimalMarkOf, exchangeVariants, parseAmount };
 diff --git a/dist/components/exchange/index.js b/dist/components/exchange/index.js
-index c9daaf78709d37b0ca9fcdf6ab72a9bcf6bfe63b..db451c53e185fbe9132c59ce29e122d5ed017c15 100644
+index c9daaf7..db451c5 100644
 --- a/dist/components/exchange/index.js
 +++ b/dist/components/exchange/index.js
 @@ -39,9 +39,9 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -622,7 +676,7 @@ index c9daaf78709d37b0ca9fcdf6ab72a9bcf6bfe63b..db451c53e185fbe9132c59ce29e122d5
 -export { ExchangeField, ExchangeSwap, exchangeVariants, parseAmount };
 +export { ExchangeField, ExchangeSwap, decimalMarkOf, exchangeVariants, parseAmount };
 diff --git a/dist/components/exchange/parse.d.ts b/dist/components/exchange/parse.d.ts
-index 75fdf3421eda6e49a9893543b1b1f2884cd9da19..1d2aadc7e54bd954e69fd3d73e3c6b18aed898bd 100644
+index 75fdf34..1d2aadc 100644
 --- a/dist/components/exchange/parse.d.ts
 +++ b/dist/components/exchange/parse.d.ts
 @@ -1,5 +1,13 @@
@@ -642,7 +696,7 @@ index 75fdf3421eda6e49a9893543b1b1f2884cd9da19..1d2aadc7e54bd954e69fd3d73e3c6b18
 +/** The figure as it is typed, read with the locale's decimal mark. */
 +export declare function parseAmount(text: string, decimal?: string, decimals?: number): number | null;
 diff --git a/dist/components/exchange/parse.js b/dist/components/exchange/parse.js
-index 856ccc8b5e6887c2eff6f317162f8b9d66fc4c3f..da76abb0c58ef4203998f4180c676ce3b0c3c793 100644
+index 856ccc8..da76abb 100644
 --- a/dist/components/exchange/parse.js
 +++ b/dist/components/exchange/parse.js
 @@ -1,13 +1,55 @@
@@ -708,7 +762,7 @@ index 856ccc8b5e6887c2eff6f317162f8b9d66fc4c3f..da76abb0c58ef4203998f4180c676ce3
      return Number.isFinite(parsed) ? parsed : null;
  }
 diff --git a/dist/components/feedback/index.js b/dist/components/feedback/index.js
-index eef12fcd2400b78ef8de0c8e18f3f2c8f35f9808..44316a30322f092eba887b44730a88d212adc5b5 100644
+index eef12fc..44316a3 100644
 --- a/dist/components/feedback/index.js
 +++ b/dist/components/feedback/index.js
 @@ -46,7 +46,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -721,7 +775,7 @@ index eef12fcd2400b78ef8de0c8e18f3f2c8f35f9808..44316a30322f092eba887b44730a88d2
  import { useRender } from '@base-ui/react/use-render';
  const feedbackVariants = tv({
 diff --git a/dist/components/field/index.js b/dist/components/field/index.js
-index f4d62d6ff889b43b319fb2bca753da40f4e33b66..d1af9607526476290d90dcd2a8ddd9051dbcd2c7 100644
+index f4d62d6..d1af960 100644
 --- a/dist/components/field/index.js
 +++ b/dist/components/field/index.js
 @@ -38,7 +38,7 @@ import { jsx as _jsx } from "react/jsx-runtime";
@@ -734,20 +788,20 @@ index f4d62d6ff889b43b319fb2bca753da40f4e33b66..d1af9607526476290d90dcd2a8ddd905
  const fieldVariants = tv({
      slots: {
 diff --git a/dist/components/flow/index.js b/dist/components/flow/index.js
-index bf756bd455f29a9676884ddc8aa29ff93d7a81c0..9522868a7c4ce158f192078fcd840cf1999099ec 100644
+index 92b19e9..e430643 100644
 --- a/dist/components/flow/index.js
 +++ b/dist/components/flow/index.js
-@@ -48,7 +48,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
+@@ -54,7 +54,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
   */
  import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from 'react';
  import { createPortal } from 'react-dom';
 -import { tv } from 'tailwind-variants';
 +import { tv } from '../../lib/tv.js';
- import { anchorOf, arrivalDirection, arrowHeadPath, autoSides, bezierPath, edgePath, } from './flow-paths.js';
+ import { anchorOf, arrivalDirection, arrowHeadPath, autoSides, bezierPath, edgePath, throughPath, } from './flow-paths.js';
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
 diff --git a/dist/components/frame/index.js b/dist/components/frame/index.js
-index 438a09b61671f6ff4d2f6665c5660791f17893a1..e8765fe6317717cc531a8304a219ff4160f207bf 100644
+index 438a09b..e8765fe 100644
 --- a/dist/components/frame/index.js
 +++ b/dist/components/frame/index.js
 @@ -1,6 +1,6 @@
@@ -759,7 +813,7 @@ index 438a09b61671f6ff4d2f6665c5660791f17893a1..e8765fe6317717cc531a8304a219ff41
  import { useRender } from '@base-ui/react/use-render';
  /*
 diff --git a/dist/components/funnel-chart/index.js b/dist/components/funnel-chart/index.js
-index 50ac79f00c3525e2313ce57e9bde10a4a0d63a06..e2f6a060841d5aae2f5a54150908450778eca9f7 100644
+index 50ac79f..e2f6a06 100644
 --- a/dist/components/funnel-chart/index.js
 +++ b/dist/components/funnel-chart/index.js
 @@ -51,7 +51,7 @@ import { motion } from '@tanstack/charts/motion';
@@ -772,7 +826,7 @@ index 50ac79f00c3525e2313ce57e9bde10a4a0d63a06..e2f6a060841d5aae2f5a541509084507
  import { useRender } from '@base-ui/react/use-render';
  import { funnelBars, funnelLayout, labelFits, ribbonCurve, rowAt, stageAt } from './funnel-layout.js';
 diff --git a/dist/components/heatmap-chart/index.js b/dist/components/heatmap-chart/index.js
-index f31177aef039ecac43e48a13366ff35f2c181d6b..e7636e2ae5a9ab2db1e0a7766c84cd1d5734781c 100644
+index f31177a..e7636e2 100644
 --- a/dist/components/heatmap-chart/index.js
 +++ b/dist/components/heatmap-chart/index.js
 @@ -37,7 +37,7 @@ import { motion } from '@tanstack/charts/motion';
@@ -785,7 +839,7 @@ index f31177aef039ecac43e48a13366ff35f2c181d6b..e7636e2ae5a9ab2db1e0a7766c84cd1d
  import { useRender } from '@base-ui/react/use-render';
  import { cellAtPoint, defaultCellLabel, deriveLevels, heatmapCells, heatmapGrid, monthLabels, moveCell, normalizeWeekStart, weekdayLabel, } from './heatmap-calendar.js';
 diff --git a/dist/components/hex-chart/index.js b/dist/components/hex-chart/index.js
-index 83fd252b44ecd3dad2994deaf59bc9b4333e4775..d7fc7a2275e4b176c7d7a0b3b5373dd64551ac43 100644
+index 83fd252..d7fc7a2 100644
 --- a/dist/components/hex-chart/index.js
 +++ b/dist/components/hex-chart/index.js
 @@ -37,7 +37,7 @@ import { motion } from '@tanstack/charts/motion';
@@ -798,7 +852,7 @@ index 83fd252b44ecd3dad2994deaf59bc9b4333e4775..d7fc7a2275e4b176c7d7a0b3b5373dd6
  import { useRender } from '@base-ui/react/use-render';
  import { hexAt, hexPlan } from './hex-layout.js';
 diff --git a/dist/components/input/index.js b/dist/components/input/index.js
-index 20ff23803fa10f0e861dfea38e4e9dcc3c593afd..5517c5ea516f34d1c0ab0f5bf2c170f8eed0d0d5 100644
+index 20ff238..5517c5e 100644
 --- a/dist/components/input/index.js
 +++ b/dist/components/input/index.js
 @@ -27,7 +27,7 @@ import { jsx as _jsx } from "react/jsx-runtime";
@@ -811,7 +865,7 @@ index 20ff23803fa10f0e861dfea38e4e9dcc3c593afd..5517c5ea516f34d1c0ab0f5bf2c170f8
  import { useRender } from '@base-ui/react/use-render';
  const inputVariants = tv({
 diff --git a/dist/components/inspector/index.js b/dist/components/inspector/index.js
-index 88ab62129d482b2d53daab066c4c7a295584959a..9788d7b300858afa9d108ef489ce2d017c15fe88 100644
+index 88ab621..9788d7b 100644
 --- a/dist/components/inspector/index.js
 +++ b/dist/components/inspector/index.js
 @@ -42,7 +42,7 @@ import { ScrollArea } from '@base-ui/react/scroll-area';
@@ -824,7 +878,7 @@ index 88ab62129d482b2d53daab066c4c7a295584959a..9788d7b300858afa9d108ef489ce2d01
  import { useRender } from '@base-ui/react/use-render';
  const EASE = 'ease-[cubic-bezier(0.3,1.2,0.4,1)]';
 diff --git a/dist/components/kpi/index.js b/dist/components/kpi/index.js
-index 169d1dff3b96f5a402266e8aa77d7d6b3cb91164..876781d68c16f4d74d103dae38f0e762fd25351e 100644
+index 169d1df..876781d 100644
 --- a/dist/components/kpi/index.js
 +++ b/dist/components/kpi/index.js
 @@ -1,6 +1,6 @@
@@ -836,7 +890,7 @@ index 169d1dff3b96f5a402266e8aa77d7d6b3cb91164..876781d68c16f4d74d103dae38f0e762
  import { useRender } from '@base-ui/react/use-render';
  const kpiVariants = tv({
 diff --git a/dist/components/label/index.js b/dist/components/label/index.js
-index 25c93571633408eb97a56e89ef66510cf54c1e55..93fbb849c0abca6e0c4e4402596f871748ccd850 100644
+index 25c9357..93fbb84 100644
 --- a/dist/components/label/index.js
 +++ b/dist/components/label/index.js
 @@ -1,6 +1,6 @@
@@ -848,7 +902,7 @@ index 25c93571633408eb97a56e89ef66510cf54c1e55..93fbb849c0abca6e0c4e4402596f8717
  import { useRender } from '@base-ui/react/use-render';
  const labelVariants = tv({
 diff --git a/dist/components/lane-board/index.js b/dist/components/lane-board/index.js
-index 90eb34ea42bcb96fd709493502a84c8e320ecb02..c4fdc9841683f58584d176c596120f40e4e4ae59 100644
+index 90eb34e..c4fdc98 100644
 --- a/dist/components/lane-board/index.js
 +++ b/dist/components/lane-board/index.js
 @@ -45,7 +45,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -861,7 +915,7 @@ index 90eb34ea42bcb96fd709493502a84c8e320ecb02..c4fdc9841683f58584d176c596120f40
  import { useRender } from '@base-ui/react/use-render';
  const laneBoardVariants = tv({
 diff --git a/dist/components/line-chart/index.js b/dist/components/line-chart/index.js
-index 62485b80d2dc1c96e715149a8707898f95bfd7e2..121f803fcca11962b145dc9086fe347c7f932620 100644
+index 62485b8..121f803 100644
 --- a/dist/components/line-chart/index.js
 +++ b/dist/components/line-chart/index.js
 @@ -51,7 +51,7 @@ import { scaleLinear } from '@tanstack/charts/scales/linear';
@@ -874,7 +928,7 @@ index 62485b80d2dc1c96e715149a8707898f95bfd7e2..121f803fcca11962b145dc9086fe347c
  import { useRender } from '@base-ui/react/use-render';
  import { lineDomain, readValue, tickIndexes } from './line-scale.js';
 diff --git a/dist/components/live-line-chart/index.js b/dist/components/live-line-chart/index.js
-index a4fbe11a5eddfd64f306deec75a3b78a672201c9..598bde1a1192e1468e90a6e52febbd5d3c83e12d 100644
+index a4fbe11..598bde1 100644
 --- a/dist/components/live-line-chart/index.js
 +++ b/dist/components/live-line-chart/index.js
 @@ -49,7 +49,7 @@ import { Chart } from '@tanstack/charts/react/core';
@@ -887,7 +941,7 @@ index a4fbe11a5eddfd64f306deec75a3b78a672201c9..598bde1a1192e1468e90a6e52febbd5d
  import { useRender } from '@base-ui/react/use-render';
  import { liveLineAccessibility } from './live-line-accessibility.js';
 diff --git a/dist/components/menu/index.js b/dist/components/menu/index.js
-index 784255b2b1befcbb7d5fff8a8cdba56896b59ce4..cd2aff9336b2e767145b23ba8f065142fcbd44b8 100644
+index 784255b..cd2aff9 100644
 --- a/dist/components/menu/index.js
 +++ b/dist/components/menu/index.js
 @@ -43,7 +43,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -900,20 +954,33 @@ index 784255b2b1befcbb7d5fff8a8cdba56896b59ce4..cd2aff9336b2e767145b23ba8f065142
  import { useRender } from '@base-ui/react/use-render';
  const menuVariants = tv({
 diff --git a/dist/components/message/index.js b/dist/components/message/index.js
-index 83ce77a9ff9257580ca6b6d7c627c501fece41ae..1be8a11b303d10c0e1db54c3071fc648169e2f96 100644
+index 04b2b52..c25c711 100644
 --- a/dist/components/message/index.js
 +++ b/dist/components/message/index.js
-@@ -48,7 +48,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
+@@ -58,7 +58,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
   */
  import { Tooltip } from '@base-ui/react/tooltip';
- import { createContext, useContext, useEffect, useRef, useState, } from 'react';
+ import { createContext, useContext, useEffect, useId, useRef, useState, } from 'react';
 -import { tv } from 'tailwind-variants';
 +import { tv } from '../../lib/tv.js';
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
- const messageVariants = tv({
+ import { CitationMark, CitationsCitation, CitationsCite, CitationsProvider, citationDomain, useCitations, } from '../citations/index.js';
+diff --git a/dist/components/micro/index.js b/dist/components/micro/index.js
+index 56afe22..86aeb58 100644
+--- a/dist/components/micro/index.js
++++ b/dist/components/micro/index.js
+@@ -47,7 +47,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+  * the theme. Use a tone for what a reading means, not to decorate it.
+  */
+ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { RollingNumber } from '../rolling-number/index.js';
+ import { Switch } from '../switch/index.js';
+ const TONE = {
 diff --git a/dist/components/mirror-area-chart/index.js b/dist/components/mirror-area-chart/index.js
-index f6ec2499d56ff31709a92052aacbf78d11fe4af7..604f3b1d1a3a76ec774c0440d341ceb95dd3b31b 100644
+index f6ec249..604f3b1 100644
 --- a/dist/components/mirror-area-chart/index.js
 +++ b/dist/components/mirror-area-chart/index.js
 @@ -47,7 +47,7 @@ import { scaleLinear } from '@tanstack/charts/scales/linear';
@@ -926,20 +993,20 @@ index f6ec2499d56ff31709a92052aacbf78d11fe4af7..604f3b1d1a3a76ec774c0440d341ceb9
  import { useRender } from '@base-ui/react/use-render';
  import { mirrorPosition, mirrorShare, outerValue, readValue, sideExtent, tickIndexes } from './mirror-scale.js';
 diff --git a/dist/components/model-picker/index.js b/dist/components/model-picker/index.js
-index a2b5adf976c8a6c1d16c85f3873ac27f99a923cd..83c56c9d9b95f260498e5172b4acc8aee2bb170d 100644
+index 996115d..7e8a840 100644
 --- a/dist/components/model-picker/index.js
 +++ b/dist/components/model-picker/index.js
-@@ -45,7 +45,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
- import { Autocomplete } from '@base-ui/react/autocomplete';
+@@ -63,7 +63,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
+ import { Menu } from '@base-ui/react/menu';
  import { Popover } from '@base-ui/react/popover';
  import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, } from 'react';
 -import { tv } from 'tailwind-variants';
 +import { tv } from '../../lib/tv.js';
  import { Tooltip } from '../tooltip/index.js';
+ import { Usage } from '../usage/index.js';
  const pickerVariants = tv({
-     slots: {
 diff --git a/dist/components/nav-rail/index.js b/dist/components/nav-rail/index.js
-index e67e177de3ac7559e298b1b7cd3c1bcc5912b982..eb96bb421b6412a488ae64a2bb2b2604e8e55e82 100644
+index e67e177..eb96bb4 100644
 --- a/dist/components/nav-rail/index.js
 +++ b/dist/components/nav-rail/index.js
 @@ -100,7 +100,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -952,7 +1019,7 @@ index e67e177de3ac7559e298b1b7cd3c1bcc5912b982..eb96bb421b6412a488ae64a2bb2b2604
  import { useRender } from '@base-ui/react/use-render';
  import { Sheet } from '../sheet/index.js';
 diff --git a/dist/components/navigation-menu/index.js b/dist/components/navigation-menu/index.js
-index 99be853242dc33db4b53b8d2b971d5b7d76b9552..85af61e204641576f8689851148f4340733b8fc8 100644
+index 99be853..85af61e 100644
 --- a/dist/components/navigation-menu/index.js
 +++ b/dist/components/navigation-menu/index.js
 @@ -47,7 +47,7 @@ import { NavigationMenu as BaseNavigationMenu } from '@base-ui/react/navigation-
@@ -965,7 +1032,7 @@ index 99be853242dc33db4b53b8d2b971d5b7d76b9552..85af61e204641576f8689851148f4340
  const navigationMenuVariants = tv({
      slots: {
 diff --git a/dist/components/not-found/index.js b/dist/components/not-found/index.js
-index 203a85352573a027e88b61883bbbaa056ae14d9b..9796e33e2db39408d418a8e19f14dc3dc44b4fec 100644
+index 203a853..9796e33 100644
 --- a/dist/components/not-found/index.js
 +++ b/dist/components/not-found/index.js
 @@ -47,7 +47,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -978,7 +1045,7 @@ index 203a85352573a027e88b61883bbbaa056ae14d9b..9796e33e2db39408d418a8e19f14dc3d
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
 diff --git a/dist/components/pagination/index.js b/dist/components/pagination/index.js
-index 2c329fa8255dead1b0ed8b3fc80eb85718584bd6..48987f6f9a6ac5990d4e1d206ca44ddb5f24b5c6 100644
+index 2c329fa..48987f6 100644
 --- a/dist/components/pagination/index.js
 +++ b/dist/components/pagination/index.js
 @@ -68,7 +68,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -991,7 +1058,7 @@ index 2c329fa8255dead1b0ed8b3fc80eb85718584bd6..48987f6f9a6ac5990d4e1d206ca44ddb
  import { clampPage, paginationRange, paginationSpan, } from './pagination-range.js';
  const paginationVariants = tv({
 diff --git a/dist/components/pie-chart/index.js b/dist/components/pie-chart/index.js
-index a46c8aa99f7992e9879d7a2b1ceb5c6982be0d12..0f16f956834fbe8c0ba29e262cc9f0bdc1465a2f 100644
+index a46c8aa..0f16f95 100644
 --- a/dist/components/pie-chart/index.js
 +++ b/dist/components/pie-chart/index.js
 @@ -38,7 +38,7 @@ import { motion } from '@tanstack/charts/motion';
@@ -1004,7 +1071,7 @@ index a46c8aa99f7992e9879d7a2b1ceb5c6982be0d12..0f16f956834fbe8c0ba29e262cc9f0bd
  import { useRender } from '@base-ui/react/use-render';
  import { pieKeyWalk, pieSliceAt, pieSlices, pieSlicesBetween, pieTotal } from './pie-layout.js';
 diff --git a/dist/components/planet/index.js b/dist/components/planet/index.js
-index 8adf36b47b8c25c3d93f666fef7075c27c2065b4..9f254daa87828ca09a9a8015ee603469996663da 100644
+index 8adf36b..9f254da 100644
 --- a/dist/components/planet/index.js
 +++ b/dist/components/planet/index.js
 @@ -43,7 +43,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -1017,7 +1084,7 @@ index 8adf36b47b8c25c3d93f666fef7075c27c2065b4..9f254daa87828ca09a9a8015ee603469
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
 diff --git a/dist/components/plot/index.js b/dist/components/plot/index.js
-index 66bae88e371e68767e70c75bd4930b7d6100add3..2c82567aa56550818ae511e2ea9d3c479ab0ff02 100644
+index 66bae88..2c82567 100644
 --- a/dist/components/plot/index.js
 +++ b/dist/components/plot/index.js
 @@ -47,7 +47,7 @@ import { scalePoint } from '@tanstack/charts/scales/point';
@@ -1030,7 +1097,7 @@ index 66bae88e371e68767e70c75bd4930b7d6100add3..2c82567aa56550818ae511e2ea9d3c47
  import { useRender } from '@base-ui/react/use-render';
  import { bandOf, barEnd, columnValues, compactNumber, domainBetween, labelledRows, plotCurve, plotExtent, xOf, yOf, } from './plot-scale.js';
 diff --git a/dist/components/polar-area-chart/index.js b/dist/components/polar-area-chart/index.js
-index ba47d602d12377229b59ab839db307b4a8dc4711..a469f848fb2f33c91bb7c52671904202e2cda671 100644
+index ba47d60..a469f84 100644
 --- a/dist/components/polar-area-chart/index.js
 +++ b/dist/components/polar-area-chart/index.js
 @@ -36,7 +36,7 @@ import { motion } from '@tanstack/charts/motion';
@@ -1043,7 +1110,7 @@ index ba47d602d12377229b59ab839db307b4a8dc4711..a469f848fb2f33c91bb7c52671904202
  import { useRender } from '@base-ui/react/use-render';
  import { polarBoxInside, polarKeyWalk, polarNiceMax, polarPoint, polarRadiiBetween, polarReach, polarWedgeAt, polarWedges, } from './polar-layout.js';
 diff --git a/dist/components/prompt/index.js b/dist/components/prompt/index.js
-index 761fe86c70f5486cb9e1ea04d249fdc831650798..f680a7a382e6479d1260e474f9417d983eb39635 100644
+index 0f03c08..bf2ac9b 100644
 --- a/dist/components/prompt/index.js
 +++ b/dist/components/prompt/index.js
 @@ -63,7 +63,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -1056,7 +1123,7 @@ index 761fe86c70f5486cb9e1ea04d249fdc831650798..f680a7a382e6479d1260e474f9417d98
  import { Menu } from '../menu/index.js';
  import { Select } from '../select/index.js';
 diff --git a/dist/components/pyramid-chart/index.js b/dist/components/pyramid-chart/index.js
-index 611b6def0edee226fb271f29ddd2e8c4ca5e65c9..45141e24b2add9f125282941dc280f393d14cd81 100644
+index 611b6de..45141e2 100644
 --- a/dist/components/pyramid-chart/index.js
 +++ b/dist/components/pyramid-chart/index.js
 @@ -49,7 +49,7 @@ import { scaleBand } from '@tanstack/charts/scales/band';
@@ -1069,7 +1136,7 @@ index 611b6def0edee226fb271f29ddd2e8c4ca5e65c9..45141e24b2add9f125282941dc280f39
  import { useRender } from '@base-ui/react/use-render';
  import { barThickness, gutterUnits, sharedMax, wingSpan, wingTicks } from './pyramid-scale.js';
 diff --git a/dist/components/radar-chart/index.js b/dist/components/radar-chart/index.js
-index bd7eb028d7497adca5374e79aad2f26e1ea383e9..2c5f3fb5feab4a9e35a44e4d63ff405537e6142d 100644
+index bd7eb02..2c5f3fb 100644
 --- a/dist/components/radar-chart/index.js
 +++ b/dist/components/radar-chart/index.js
 @@ -35,7 +35,7 @@ import { polar, radialArea, radialDot, radialLine } from '@tanstack/charts/polar
@@ -1082,7 +1149,7 @@ index bd7eb028d7497adca5374e79aad2f26e1ea383e9..2c5f3fb5feab4a9e35a44e4d63ff4055
  import { useRender } from '@base-ui/react/use-render';
  import { radarAxisAt, radarBetween, radarBoxInside, radarDomain, radarFraction, radarKeyWalk, radarLabelPlacement, radarPoint, radarValue, } from './radar-layout.js';
 diff --git a/dist/components/radio-group/index.js b/dist/components/radio-group/index.js
-index e880ba6874b5fca8f649e62ecdc2941b813481db..f5d66504f174c56bb87e4355ac6f612e6ade556a 100644
+index e880ba6..f5d6650 100644
 --- a/dist/components/radio-group/index.js
 +++ b/dist/components/radio-group/index.js
 @@ -41,7 +41,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -1095,7 +1162,7 @@ index e880ba6874b5fca8f649e62ecdc2941b813481db..f5d66504f174c56bb87e4355ac6f612e
  import { useRender } from '@base-ui/react/use-render';
  const radioVariants = tv({
 diff --git a/dist/components/range-meter/index.js b/dist/components/range-meter/index.js
-index f3f5ea590c6fa0f9882f2cacc96da137db0ee5ee..09b78dbd4a10c9398defd7a39e8bc32a9f20edab 100644
+index f3f5ea5..09b78db 100644
 --- a/dist/components/range-meter/index.js
 +++ b/dist/components/range-meter/index.js
 @@ -37,7 +37,7 @@ import { jsxs as _jsxs, jsx as _jsx, Fragment as _Fragment } from "react/jsx-run
@@ -1108,7 +1175,7 @@ index f3f5ea590c6fa0f9882f2cacc96da137db0ee5ee..09b78dbd4a10c9398defd7a39e8bc32a
  import { useRender } from '@base-ui/react/use-render';
  const rangeMeterVariants = tv({
 diff --git a/dist/components/ring-chart/index.js b/dist/components/ring-chart/index.js
-index 821af6c341ad863a2373317f1b1a786d1e7630df..3621f8f93c51f338e8bf0be8c4721812a2a19465 100644
+index 821af6c..3621f8f 100644
 --- a/dist/components/ring-chart/index.js
 +++ b/dist/components/ring-chart/index.js
 @@ -31,7 +31,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -1121,7 +1188,7 @@ index 821af6c341ad863a2373317f1b1a786d1e7630df..3621f8f93c51f338e8bf0be8c4721812
  import { useRender } from '@base-ui/react/use-render';
  import { ringAfterKey, ringFraction, ringPercent, ringRadius, ringSpan, ringStagger, ringTick } from './ring-layout.js';
 diff --git a/dist/components/rolling-number/index.js b/dist/components/rolling-number/index.js
-index bfb2d42d8971079998e1c4b681c2c0d91ab44cce..ffdba866778d0c772606fc87f93446c4363feb23 100644
+index bfb2d42..ffdba86 100644
 --- a/dist/components/rolling-number/index.js
 +++ b/dist/components/rolling-number/index.js
 @@ -25,7 +25,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -1134,7 +1201,7 @@ index bfb2d42d8971079998e1c4b681c2c0d91ab44cce..ffdba866778d0c772606fc87f93446c4
  import { useRender } from '@base-ui/react/use-render';
  const rollingNumberVariants = tv({
 diff --git a/dist/components/sankey-chart/index.js b/dist/components/sankey-chart/index.js
-index f6039bf1c014fd0aa087035f4578e3486fa6b317..ef0c8a898108db12f20bf0d6b70ffab1593d8e33 100644
+index f6039bf..ef0c8a8 100644
 --- a/dist/components/sankey-chart/index.js
 +++ b/dist/components/sankey-chart/index.js
 @@ -51,7 +51,7 @@ import { Chart } from '@tanstack/charts/react/core';
@@ -1147,7 +1214,7 @@ index f6039bf1c014fd0aa087035f4578e3486fa6b317..ef0c8a898108db12f20bf0d6b70ffab1
  import { useRender } from '@base-ui/react/use-render';
  import { sankeyLayout, transposeLayout } from './sankey-layout.js';
 diff --git a/dist/components/scatter-chart/index.js b/dist/components/scatter-chart/index.js
-index c346cb48b883a347793397261b25a8235b0b33af..e4f47ee000570ee4a53f74c9ee8c0c1c50ff162f 100644
+index c346cb4..e4f47ee 100644
 --- a/dist/components/scatter-chart/index.js
 +++ b/dist/components/scatter-chart/index.js
 @@ -45,7 +45,7 @@ import { Chart } from '@tanstack/charts/react/core';
@@ -1160,7 +1227,7 @@ index c346cb48b883a347793397261b25a8235b0b33af..e4f47ee000570ee4a53f74c9ee8c0c1c
  import { useRender } from '@base-ui/react/use-render';
  import { scatterDomains, scatterRows, skeletonField, } from './scatter-scale.js';
 diff --git a/dist/components/scroll-area/index.js b/dist/components/scroll-area/index.js
-index ffdbc16f5d9d7c2ed5a8a77eb74c952cd40467ba..786c31ee1d2070c63434b1d31b25ee9bea9df9ad 100644
+index ffdbc16..786c31e 100644
 --- a/dist/components/scroll-area/index.js
 +++ b/dist/components/scroll-area/index.js
 @@ -40,7 +40,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -1173,7 +1240,7 @@ index ffdbc16f5d9d7c2ed5a8a77eb74c952cd40467ba..786c31ee1d2070c63434b1d31b25ee9b
      slots: {
          root: 'relative isolate flex min-h-0 flex-col overflow-hidden',
 diff --git a/dist/components/scroll-header/index.js b/dist/components/scroll-header/index.js
-index 7cff2446714302ceb7bf0730620626721e1eec8c..7b108be790e5ee023747a56384b8d29b39755f1d 100644
+index 7cff244..7b108be 100644
 --- a/dist/components/scroll-header/index.js
 +++ b/dist/components/scroll-header/index.js
 @@ -89,7 +89,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -1186,7 +1253,7 @@ index 7cff2446714302ceb7bf0730620626721e1eec8c..7b108be790e5ee023747a56384b8d29b
  import { BAR_TITLE_ARRIVE, LARGE_EXIT, SURFACE_ARRIVE, bandHeight, collapseProgress, contentShift, isCrossing, snapTarget, stretchOf, } from './scroll-header-math.js';
  /**
 diff --git a/dist/components/select/index.js b/dist/components/select/index.js
-index 685268822f5ef140c007fcdfaf895fcee9f90916..853498eeabcdfdf52a6560ad63fecc43cd666b0d 100644
+index 6852688..853498e 100644
 --- a/dist/components/select/index.js
 +++ b/dist/components/select/index.js
 @@ -40,7 +40,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -1198,8 +1265,21 @@ index 685268822f5ef140c007fcdfaf895fcee9f90916..853498eeabcdfdf52a6560ad63fecc43
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  const selectVariants = tv({
+diff --git a/dist/components/share/index.js b/dist/components/share/index.js
+index 4a3cd48..2884e4f 100644
+--- a/dist/components/share/index.js
++++ b/dist/components/share/index.js
+@@ -56,7 +56,7 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog';
+ import { Popover as BasePopover } from '@base-ui/react/popover';
+ import { Select as BaseSelect } from '@base-ui/react/select';
+ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ const EASE = 'ease-[cubic-bezier(0.23,1,0.32,1)]';
+ const shareVariants = tv({
+     slots: {
 diff --git a/dist/components/sheet/index.js b/dist/components/sheet/index.js
-index 6a91557a242b9b75ab0167c990ef354178d50b20..7cc2cfd07f7f92b7c3e076607adf5d1e1cafac31 100644
+index 6a91557..7cc2cfd 100644
 --- a/dist/components/sheet/index.js
 +++ b/dist/components/sheet/index.js
 @@ -71,7 +71,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -1212,7 +1292,7 @@ index 6a91557a242b9b75ab0167c990ef354178d50b20..7cc2cfd07f7f92b7c3e076607adf5d1e
  import { useRender } from '@base-ui/react/use-render';
  /*
 diff --git a/dist/components/slider/index.js b/dist/components/slider/index.js
-index de15b187aa71268b9e3b7b627ceaf5218cce6c05..5a03bfeb56e7ac70cb5d9521b919a075b502944e 100644
+index de15b18..5a03bfe 100644
 --- a/dist/components/slider/index.js
 +++ b/dist/components/slider/index.js
 @@ -39,7 +39,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -1225,7 +1305,7 @@ index de15b187aa71268b9e3b7b627ceaf5218cce6c05..5a03bfeb56e7ac70cb5d9521b919a075
  import { useRender } from '@base-ui/react/use-render';
  /** A glide with a little overshoot, for a press. A drag turns it off. */
 diff --git a/dist/components/soundwave/index.js b/dist/components/soundwave/index.js
-index ee432287869f3e2d4cbbda9511dd2f861d3b887d..b2ba912246d4baaca8315aeb2c26d51665a403ec 100644
+index ee43228..b2ba912 100644
 --- a/dist/components/soundwave/index.js
 +++ b/dist/components/soundwave/index.js
 @@ -40,7 +40,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -1238,7 +1318,7 @@ index ee432287869f3e2d4cbbda9511dd2f861d3b887d..b2ba912246d4baaca8315aeb2c26d516
  import { useRender } from '@base-ui/react/use-render';
  /** What each state is doing, for anyone who cannot see it. */
 diff --git a/dist/components/spinner/index.js b/dist/components/spinner/index.js
-index 881d831924181b992f646e96cefb5a94bd2936d0..b43bd915d52e0b37704aad303c0014d1c17c67ad 100644
+index 881d831..b43bd91 100644
 --- a/dist/components/spinner/index.js
 +++ b/dist/components/spinner/index.js
 @@ -1,5 +1,5 @@
@@ -1249,7 +1329,7 @@ index 881d831924181b992f646e96cefb5a94bd2936d0..b43bd915d52e0b37704aad303c0014d1
   * Every look runs on keyframes of its own, shipped with the component so it
   * needs nothing added to a stylesheet. `--panelui-spinner-pace` stretches all
 diff --git a/dist/components/stat/index.js b/dist/components/stat/index.js
-index e31e6c871df9a7dc5e07c24ad44e5e40822a8bce..0be2ad49bc11925a9f3dc42da39c22ecf15c9f48 100644
+index e31e6c8..0be2ad4 100644
 --- a/dist/components/stat/index.js
 +++ b/dist/components/stat/index.js
 @@ -1,5 +1,5 @@
@@ -1260,7 +1340,7 @@ index e31e6c871df9a7dc5e07c24ad44e5e40822a8bce..0be2ad49bc11925a9f3dc42da39c22ec
  import { useRender } from '@base-ui/react/use-render';
  const statVariants = tv({
 diff --git a/dist/components/steps/index.js b/dist/components/steps/index.js
-index 483b0530a179d62a0eb279e47855c9e0745e79c8..db5651560c347c5df30b61dc5c06270de87ab3aa 100644
+index 483b053..db56515 100644
 --- a/dist/components/steps/index.js
 +++ b/dist/components/steps/index.js
 @@ -77,7 +77,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -1273,7 +1353,7 @@ index 483b0530a179d62a0eb279e47855c9e0745e79c8..db5651560c347c5df30b61dc5c06270d
  import { useRender } from '@base-ui/react/use-render';
  import { Spinner } from '../spinner/index.js';
 diff --git a/dist/components/switch/index.js b/dist/components/switch/index.js
-index 99a533e9aa2b68059525254c9d37cd4b5bfade15..583fa4385f1517a91b7af8b9b2d499733edee65a 100644
+index 99a533e..583fa43 100644
 --- a/dist/components/switch/index.js
 +++ b/dist/components/switch/index.js
 @@ -26,7 +26,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -1285,20 +1365,8 @@ index 99a533e9aa2b68059525254c9d37cd4b5bfade15..583fa4385f1517a91b7af8b9b2d49973
  /** Height and width of the track. The thumb is the height less 2px of padding on each side. */
  const SIZE = {
      xs: ['1rem', '1.75rem'],
-diff --git a/dist/components/table/index.js b/dist/components/table/index.js
-index fefc7b1454c47953186c1481b8f0418b8bd27b0c..9f48fb38ba8484ee6d072f4f4e3bb77ac6a69553 100644
---- a/dist/components/table/index.js
-+++ b/dist/components/table/index.js
-@@ -1,6 +1,6 @@
- 'use client';
- import { jsx as _jsx } from "react/jsx-runtime";
--import { tv } from 'tailwind-variants';
-+import { tv } from '../../lib/tv.js';
- import { mergeProps } from '@base-ui/react/merge-props';
- import { useRender } from '@base-ui/react/use-render';
- const tableVariants = tv({
 diff --git a/dist/components/table-of-contents/index.js b/dist/components/table-of-contents/index.js
-index dac325c6711c15d1cfd54654dc34d7e9c3891d8f..25fc51a4dee7e3b37e5e7a78d2c78a5c2a005ad7 100644
+index dac325c..25fc51a 100644
 --- a/dist/components/table-of-contents/index.js
 +++ b/dist/components/table-of-contents/index.js
 @@ -51,7 +51,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -1310,8 +1378,20 @@ index dac325c6711c15d1cfd54654dc34d7e9c3891d8f..25fc51a4dee7e3b37e5e7a78d2c78a5c
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  import { contourPath, contourWidth, hashTarget, sectionAt, sectionsInView, } from './spy.js';
+diff --git a/dist/components/table/index.js b/dist/components/table/index.js
+index fefc7b1..9f48fb3 100644
+--- a/dist/components/table/index.js
++++ b/dist/components/table/index.js
+@@ -1,6 +1,6 @@
+ 'use client';
+ import { jsx as _jsx } from "react/jsx-runtime";
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { mergeProps } from '@base-ui/react/merge-props';
+ import { useRender } from '@base-ui/react/use-render';
+ const tableVariants = tv({
 diff --git a/dist/components/tabs/index.js b/dist/components/tabs/index.js
-index 9ce6b3d9a0821ffad83cc1d7a888546cd1d82d64..174a80c9f7ff926b476d1d7edb15eee35c52d22a 100644
+index 9ce6b3d..174a80c 100644
 --- a/dist/components/tabs/index.js
 +++ b/dist/components/tabs/index.js
 @@ -39,7 +39,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -1323,8 +1403,21 @@ index 9ce6b3d9a0821ffad83cc1d7a888546cd1d82d64..174a80c9f7ff926b476d1d7edb15eee3
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  /** One curve for the marker and the panel, so they move as one thing. */
+diff --git a/dist/components/tap-menu/index.js b/dist/components/tap-menu/index.js
+index a40377f..df73c42 100644
+--- a/dist/components/tap-menu/index.js
++++ b/dist/components/tap-menu/index.js
+@@ -50,7 +50,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+  */
+ import { Menu as BaseMenu } from '@base-ui/react/menu';
+ import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ const EASE = 'ease-[cubic-bezier(0.23,1,0.32,1)]';
+ const tapMenuVariants = tv({
+     slots: {
 diff --git a/dist/components/textarea/index.js b/dist/components/textarea/index.js
-index 46d6e1fb570dcc2316f9c35d1b48f607aa94b5ce..afaef952c0980f05d6fd94cd27896dccb02bafde 100644
+index 46d6e1f..afaef95 100644
 --- a/dist/components/textarea/index.js
 +++ b/dist/components/textarea/index.js
 @@ -30,7 +30,7 @@ import { jsx as _jsx } from "react/jsx-runtime";
@@ -1336,8 +1429,21 @@ index 46d6e1fb570dcc2316f9c35d1b48f607aa94b5ce..afaef952c0980f05d6fd94cd27896dcc
  const textareaVariants = tv({
      base: [
          'block w-full min-w-0 bg-transparent text-foreground outline-none',
+diff --git a/dist/components/thinking-orbs/index.js b/dist/components/thinking-orbs/index.js
+index d852ff4..5bb99e0 100644
+--- a/dist/components/thinking-orbs/index.js
++++ b/dist/components/thinking-orbs/index.js
+@@ -43,7 +43,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
+ import { createContext, useContext, useEffect, useMemo, useRef, useState, } from 'react';
+ import { mergeProps } from '@base-ui/react/merge-props';
+ import { useRender } from '@base-ui/react/use-render';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { STRIDE, Swarm, arcBetween, hash, pointsFor } from './orbs.js';
+ const orbsVariants = tv({
+     slots: {
 diff --git a/dist/components/tilt-card/index.js b/dist/components/tilt-card/index.js
-index a224a0fc191e59b6f99837c8f1a1d73d3d28d2fa..f9e1296b0ff1bd2b85dc74e50afd7cc590a214ac 100644
+index a224a0f..f9e1296 100644
 --- a/dist/components/tilt-card/index.js
 +++ b/dist/components/tilt-card/index.js
 @@ -34,7 +34,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -1349,8 +1455,21 @@ index a224a0fc191e59b6f99837c8f1a1d73d3d28d2fa..f9e1296b0ff1bd2b85dc74e50afd7cc5
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
  const tiltCardVariants = tv({
+diff --git a/dist/components/time-picker/index.js b/dist/components/time-picker/index.js
+index 27b2cb6..ad6d80f 100644
+--- a/dist/components/time-picker/index.js
++++ b/dist/components/time-picker/index.js
+@@ -35,7 +35,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
+  */
+ import { Popover } from '@base-ui/react/popover';
+ import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, } from 'react';
+-import { tv } from 'tailwind-variants';
++import { tv } from '../../lib/tv.js';
+ import { displayTime, follow, fromMinutes, minutesUntil, parseTime, partOfDay, relativeTime, stepTime, to12Hour, toMinutes, to24Hour, wrap, } from './clock.js';
+ const RB = 116;
+ const C = 190;
 diff --git a/dist/components/timeline/index.js b/dist/components/timeline/index.js
-index ba2fcf4ba131b1605dc2900807f26bfeab8b2332..99b4a5a70d54d2f193eb034d4b2fdb17f18609a1 100644
+index ba2fcf4..99b4a5a 100644
 --- a/dist/components/timeline/index.js
 +++ b/dist/components/timeline/index.js
 @@ -44,7 +44,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -1363,7 +1482,7 @@ index ba2fcf4ba131b1605dc2900807f26bfeab8b2332..99b4a5a70d54d2f193eb034d4b2fdb17
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
 diff --git a/dist/components/toast/index.js b/dist/components/toast/index.js
-index 72a0e45642a7fc874b56c16a814454cd10526982..220e518f47b10bd300f35d4963d2b4d24e582db0 100644
+index 72a0e45..220e518 100644
 --- a/dist/components/toast/index.js
 +++ b/dist/components/toast/index.js
 @@ -58,7 +58,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -1376,10 +1495,10 @@ index 72a0e45642a7fc874b56c16a814454cd10526982..220e518f47b10bd300f35d4963d2b4d2
  import { DitherText } from './dither-text.js';
  const toastVariants = tv({
 diff --git a/dist/components/toolbar/index.js b/dist/components/toolbar/index.js
-index f1979284bc5cb9e9b99f4d0ad47ac1fca54aed59..4cd07d4b841cd0ff6b9183f15acb4e1ce71e372e 100644
+index 7aa38f1..6523bb3 100644
 --- a/dist/components/toolbar/index.js
 +++ b/dist/components/toolbar/index.js
-@@ -41,7 +41,7 @@ import { ToggleGroup } from '@base-ui/react/toggle-group';
+@@ -57,7 +57,7 @@ import { ToggleGroup } from '@base-ui/react/toggle-group';
  import { Toolbar as BaseToolbar } from '@base-ui/react/toolbar';
  import { Tooltip } from '@base-ui/react/tooltip';
  import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, } from 'react';
@@ -1389,7 +1508,7 @@ index f1979284bc5cb9e9b99f4d0ad47ac1fca54aed59..4cd07d4b841cd0ff6b9183f15acb4e1c
  import { useRender } from '@base-ui/react/use-render';
  const toolbarVariants = tv({
 diff --git a/dist/components/tooltip/index.js b/dist/components/tooltip/index.js
-index b0764cdab8d033e49a47f0c2a841c0262498f91f..c88feb9c45e8924bc06ef716c3b10fda37771b8e 100644
+index b0764cd..c88feb9 100644
 --- a/dist/components/tooltip/index.js
 +++ b/dist/components/tooltip/index.js
 @@ -48,7 +48,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
@@ -1402,7 +1521,7 @@ index b0764cdab8d033e49a47f0c2a841c0262498f91f..c88feb9c45e8924bc06ef716c3b10fda
      slots: {
          positioner: 'z-50',
 diff --git a/dist/components/treemap-chart/index.js b/dist/components/treemap-chart/index.js
-index 12f0737bff85202e8e71b511c80a103990471b57..c8e70a1c004ff935967e2e13966ad9e765ed8d68 100644
+index 12f0737..c8e70a1 100644
 --- a/dist/components/treemap-chart/index.js
 +++ b/dist/components/treemap-chart/index.js
 @@ -40,7 +40,7 @@ import { Chart } from '@tanstack/charts/react/core';
@@ -1415,7 +1534,7 @@ index 12f0737bff85202e8e71b511c80a103990471b57..c8e70a1c004ff935967e2e13966ad9e7
  import { useRender } from '@base-ui/react/use-render';
  import { fitTileLabel, LABEL_PADDING_X, LABEL_PADDING_Y, squarifyLayout } from './squarify.js';
 diff --git a/dist/components/usage/index.js b/dist/components/usage/index.js
-index 3b24901f29cd6f539ec43420031988c47e8decab..1438ba039c2c71ebd04c532f829cfbcc488ca9ab 100644
+index 3b24901..1438ba0 100644
 --- a/dist/components/usage/index.js
 +++ b/dist/components/usage/index.js
 @@ -49,7 +49,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -1428,7 +1547,7 @@ index 3b24901f29cd6f539ec43420031988c47e8decab..1438ba039c2c71ebd04c532f829cfbcc
  /** Each level's colour, as the `--usage-tone` every part draws its state in. */
  const TONES = {
 diff --git a/dist/components/waterfall-chart/index.js b/dist/components/waterfall-chart/index.js
-index 28d53ae9a5bca856c8f606e48a735c7cb2228315..1de935e0c872d53fee9a15f6846d57cfea914218 100644
+index 28d53ae..1de935e 100644
 --- a/dist/components/waterfall-chart/index.js
 +++ b/dist/components/waterfall-chart/index.js
 @@ -48,7 +48,7 @@ import { scaleBand } from '@tanstack/charts/scales/band';
@@ -1441,7 +1560,7 @@ index 28d53ae9a5bca856c8f606e48a735c7cb2228315..1de935e0c872d53fee9a15f6846d57cf
  import { useRender } from '@base-ui/react/use-render';
  import { waterfallExtent, waterfallKinds, waterfallReaches, waterfallSteps as resolveSteps, } from './waterfall-steps.js';
 diff --git a/dist/components/workbench/index.js b/dist/components/workbench/index.js
-index 7e4ea16cbe5ab9b4ebcfcaf7e20346169b8c260b..ec38003fc07a6eebcbe098f3be540fa3d2ce9647 100644
+index 7e4ea16..ec38003 100644
 --- a/dist/components/workbench/index.js
 +++ b/dist/components/workbench/index.js
 @@ -36,7 +36,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
@@ -1454,7 +1573,7 @@ index 7e4ea16cbe5ab9b4ebcfcaf7e20346169b8c260b..ec38003fc07a6eebcbe098f3be540fa3
  import { mergeProps } from '@base-ui/react/merge-props';
  import { useRender } from '@base-ui/react/use-render';
 diff --git a/dist/components/xy-pad/index.js b/dist/components/xy-pad/index.js
-index 1270c9e7e724b0f2d829651febca608a558a030a..8fd2e4b0ca50988956de29e7e0ccbb3588b2fc3b 100644
+index 1270c9e..8fd2e4b 100644
 --- a/dist/components/xy-pad/index.js
 +++ b/dist/components/xy-pad/index.js
 @@ -30,7 +30,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
@@ -1467,7 +1586,7 @@ index 1270c9e7e724b0f2d829651febca608a558a030a..8fd2e4b0ca50988956de29e7e0ccbb35
  import { useRender } from '@base-ui/react/use-render';
  /** How many moves the trail remembers. */
 diff --git a/dist/lib/cn.js b/dist/lib/cn.js
-index d45e8abfc53b1f3da36f052dc71b62c95592085c..eb2685cc845aded3c30ecd01d0e8dc872d401a5d 100644
+index d45e8ab..eb2685c 100644
 --- a/dist/lib/cn.js
 +++ b/dist/lib/cn.js
 @@ -1,5 +1,7 @@
@@ -1481,7 +1600,7 @@ index d45e8abfc53b1f3da36f052dc71b62c95592085c..eb2685cc845aded3c30ecd01d0e8dc87
      return twMerge(clsx(inputs));
 diff --git a/dist/lib/merge-config.js b/dist/lib/merge-config.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..3725bfc990a9fae7687ce1de4a4f85d1cb55cca3
+index 0000000..3725bfc
 --- /dev/null
 +++ b/dist/lib/merge-config.js
 @@ -0,0 +1,12 @@
@@ -1499,7 +1618,7 @@ index 0000000000000000000000000000000000000000..3725bfc990a9fae7687ce1de4a4f85d1
 +};
 diff --git a/dist/lib/tv.js b/dist/lib/tv.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..8c357c8564c01a65fea59ab272d1000918bb6619
+index 0000000..8c357c8
 --- /dev/null
 +++ b/dist/lib/tv.js
 @@ -0,0 +1,3 @@

@@ -119,11 +119,11 @@ interface SaveDialogProps extends ModalProps {
 
 export function SaveDialog({ currentKey, definition, name, onClose, onSave, open, words }: SaveDialogProps) {
     const { copy } = words;
-    const span = spanOf(definition.range, currentKey);
     const rolling = "last" in definition.range;
+    const [keep, setKeep] = useState<"fixed" | "rolling">(rolling ? "rolling" : "fixed");
+    const span = spanOf(definition.range, currentKey);
     const months = monthsIn(span);
     const canRoll = rolling || (span.to === currentKey && months <= MAX_ROLLING_MONTHS);
-    const [keep, setKeep] = useState<"fixed" | "rolling">(rolling ? "rolling" : "fixed");
     const chosen: Definition = {
         ...definition,
         range: keep === "rolling" ? { last: months } : { from: span.from, to: span.to },
