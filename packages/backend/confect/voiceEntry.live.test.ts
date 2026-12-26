@@ -451,4 +451,44 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
             "entry",
         ]);
     }, 60_000);
+
+    it("explains how something is done only when asked how", async () => {
+        const converse = await conversations();
+        const guides = {
+            "can I import from Excel?": "guide:import",
+            "como adiciono um widget?": "guide:widgets",
+            "how do I add my credit card?": "guide:creditCard",
+            "how do I cancel Pro?": "guide:plan",
+            "how do I set a budget?": "guide:budget",
+            "wie exportiere ich meine Daten?": "guide:export",
+            "¿cómo borro un gasto?": "guide:deleteEntry",
+            "¿cómo creo una cuenta?": "guide:account",
+            "¿cómo hago para que mis compras se registren solas?": "guide:autolog",
+            "¿cómo recupero algo que borré?": "guide:undelete",
+            "¿cómo registro algo que compré en cuotas?": "guide:installments",
+            "¿dónde cambio la moneda?": "guide:currency",
+            "¿cómo anoto mi sueldo?": "guide:income",
+            "how do I add money I owe my brother?": "guide:owe",
+        };
+        const others = {
+            "crea una cuenta de efectivo con 200": "plan",
+            "quiero conectar mi banco": "open:banks",
+            "¿cuánto gasté esta semana?": "spent",
+            // Its screen says it better than steps would.
+            "¿cómo invito a un amigo?": "open:invite",
+            "¿cómo ahorro más dinero?": "unsupported",
+            "¿cómo hago una función en Python?": "offTopic",
+            "¿cómo se hace una pizza?": "offTopic",
+            "¿cómo voy con mi presupuesto de comida?": "budget?",
+        };
+        const read = async (sentence: string) => {
+            const proposed = await converse(sentence);
+            const { guide, miss, open, plan, question } = proposed ?? {};
+            const asked = question?.subject === "budget" ? "budget?" : question?.subject;
+            const told = guide && `guide:${guide.topic ?? guide.screen}`;
+            return [sentence, told ?? (open && `open:${open.screen}`) ?? (plan && "plan") ?? asked ?? miss ?? "none"];
+        };
+        const expected = { ...guides, ...others };
+        expect(Object.fromEntries(await Promise.all(Object.keys(expected).map(read)))).toStrictEqual(expected);
+    }, 60_000);
 });

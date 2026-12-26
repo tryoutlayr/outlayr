@@ -25,7 +25,8 @@ const voiceHintSeedAtom = Atom.family((db: Database) =>
     ).pipe(Atom.withLabel("voice:hint-seed"))
 );
 
-export function useOriExamples(db: Database, accounts: readonly { name: string }[]): readonly string[] {
+/** One of each thing she can do: write down, answer, change, set up and explain. */
+export function useOriExamples(db: Database): readonly string[] {
     const t = useTranslation();
     const amountsHidden = use(AmountsHiddenContext);
     const seedResult = useAtomValue(voiceHintSeedAtom(db));
@@ -47,9 +48,13 @@ export function useOriExamples(db: Database, accounts: readonly { name: string }
                 : t("voice.hint.example", { amount, merchant });
         }
     }
-    const examples = [expense, t("voice.examples.income")];
-    const [from, to] = accounts;
-    return from === undefined || to === undefined
-        ? examples
-        : [...examples, t("voice.examples.transfer", { from: from.name, to: to.name })];
+    const spent = AsyncResult.isSuccess(seedResult) && seedResult.value.last?.income === false;
+    return [
+        expense,
+        t("guide.example.question"),
+        // With nothing written down yet there is nothing to change.
+        ...(spent ? [t("guide.example.change")] : []),
+        t("guide.example.account"),
+        t("guide.example.guide"),
+    ];
 }

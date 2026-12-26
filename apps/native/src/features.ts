@@ -367,11 +367,34 @@ export const features = {
         says: ["did you mean this bank", "choose another brand with Ori"],
         steps: [{ see: "Did you mean UglyCash?" }, { press: 'label="Choose another brand"' }, { see: "No brand" }],
     },
+    "ori-guide": {
+        link: "/dev/sheets?sheet=ori-guide",
+        proves: "Asked how to do something, Ori gives the steps by hand and starts the sentence to do it herself.",
+        says: ["how do I create an account", "ask Ori for help", "how to do something", "guide me", "app help"],
+        steps: [
+            { see: "Add a money account" },
+            { see: "I can do it here." },
+            { see: "Open Balances" },
+            { press: 'label="Create It Here"' },
+            { see: "Create an account called" },
+        ],
+    },
+    "ori-opening": {
+        link: "/dev/sheets?sheet=ori-opening",
+        proves: "Ori opens with one example of each thing she does, and logging by hand stays one tap away.",
+        says: ["what can Ori do", "Ori examples", "Ori first screen"],
+        steps: [
+            { see: "Tell me" },
+            { see: "Create a cash account with 200" },
+            { see: "How do I set a budget?" },
+            { see: "Log it by hand" },
+        ],
+    },
     "ori-offtopic": {
         link: "/dev/sheets?sheet=ori-offtopic",
         proves: "An off-topic request says Ori only helps with money and keeps example requests in reach.",
         says: ["Ori off topic", "only helps with money", "off topic reply"],
-        steps: [{ see: "I only help with your money." }, { see: "Received 50 from a salary today" }],
+        steps: [{ see: "I only help with your money." }, { see: "How much did I spend this week?" }],
     },
     "ori-unsupported": {
         link: "/dev/sheets?sheet=ori-unsupported",

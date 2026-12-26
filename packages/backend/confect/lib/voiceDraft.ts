@@ -105,7 +105,15 @@ export type DebtVerb = (typeof DEBT_VERBS)[number];
 export const MONEY_KINDS = ["budget", "goal", "payday", "payment", ...DEBT_VERBS] as const;
 
 /** What a step can be about in the app itself. */
-export const SETUP_KINDS = ["account", "category", "creditAccount", "incomeCategory", "screen", "setting"] as const;
+export const SETUP_KINDS = [
+    "account",
+    "category",
+    "creditAccount",
+    "guide",
+    "incomeCategory",
+    "screen",
+    "setting",
+] as const;
 
 const NullableText = Schema.NullOr(Schema.String);
 
@@ -276,6 +284,49 @@ export const OpenScreen = Schema.Struct({
 
 export type OpenScreen = typeof OpenScreen.Type;
 
+/** What the app has written steps for. */
+export const GUIDE_TOPICS = [
+    "account",
+    "autolog",
+    "bank",
+    "budget",
+    "category",
+    "creditCard",
+    "currency",
+    "debt",
+    "deleteEntry",
+    "editEntry",
+    "exchange",
+    "expense",
+    "export",
+    "goal",
+    "hideAmounts",
+    "import",
+    "income",
+    "installments",
+    "loan",
+    "owe",
+    "payday",
+    "plan",
+    "receipt",
+    "recurring",
+    "reminders",
+    "sync",
+    "theme",
+    "transfer",
+    "undelete",
+    "widgets",
+] as const;
+
+/** How to do something in the app. Only named here: the phone has the steps, in the words its own buttons use. */
+export const Guide = Schema.Struct({
+    /** The closest part of the app when no topic fits. */
+    screen: Schema.NullOr(Schema.Literals(ORI_SCREENS)),
+    topic: Schema.NullOr(Schema.Literals(GUIDE_TOPICS)),
+});
+
+export type Guide = typeof Guide.Type;
+
 export const PlanStep = Schema.Union([
     Schema.Struct({ do: Schema.Literal("add"), draft: VoiceDraft }),
     Schema.Struct({ do: Schema.Literal("edit"), find: EntryFind, set: EntryChange }),
@@ -302,6 +353,8 @@ export const ProposedDraft = Schema.Struct({
     /** Only on a correction: what the sentence set, even to the value it already had. Empty when it changed a plan. */
     changed: Schema.optional(Schema.Array(Schema.Literals(DRAFT_FIELDS))),
     draft: Schema.Union([VoiceEntryDraft, VoiceTransferDraft, Schema.Null]),
+    /** Comes with the `unsupported` miss too, for an app that has no guides. */
+    guide: Schema.optional(Guide),
     /** The image belongs to another screen, which reads it under the same capture. */
     handoff: Schema.optional(Schema.Literal("installments")),
     miss: Schema.optional(DraftMiss),

@@ -80,6 +80,7 @@ import { saveVoiceEntry, saveVoiceTransfer } from "./ori-save";
 import type { SavedVoice, SavedVoiceKind } from "./ori-save";
 import { useHandoffHaptics } from "./use-handoff-haptics";
 import { useOriExamples } from "./use-ori-examples";
+import { useOriGuide } from "./use-ori-guide";
 import { useVoiceAccount } from "./use-voice-account";
 import { useVoiceCorrections } from "./use-voice-corrections";
 import { useVoiceRecorder } from "./use-voice-recorder";
@@ -209,7 +210,8 @@ export function OriVoiceScreen() {
     const [brandKey, setBrandKey] = useState<string | null>(null);
     const [transferLeg, setTransferLeg] = useState<"from" | "to" | null>(null);
 
-    const examples = useOriExamples(db, accounts);
+    const examples = useOriExamples(db);
+    const guide = useOriGuide(phase, accounts);
     const {
         advance,
         answered,
@@ -779,6 +781,7 @@ export function OriVoiceScreen() {
                 examples={examples}
                 fromAdd={fromAdd}
                 fromName={fromName}
+                guide={guide}
                 inputRef={inputRef}
                 inputText={inputText}
                 level={level}
@@ -806,6 +809,7 @@ export function OriVoiceScreen() {
                 onInputFocus={hush}
                 onListenAgain={speak}
                 onManual={manual}
+                onOpen={leaveFor}
                 onOpenAgain={askedFor === null ? null : () => leaveFor(askedFor)}
                 onOpenUnsaved={() => {
                     // The save under way would otherwise finish on another one.

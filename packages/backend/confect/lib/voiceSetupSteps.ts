@@ -3,8 +3,8 @@ import * as Schema from "effect/Schema";
 
 import { draftCurrency, normalizeDomain } from "./ledgerPrompt";
 import type { LedgerContext } from "./ledgerPrompt";
-import { OpenScreen, ORI_SCREENS, SettingStep } from "./voiceDraft";
-import type { SetupStep } from "./voiceDraft";
+import { GUIDE_TOPICS, OpenScreen, ORI_SCREENS, SettingStep } from "./voiceDraft";
+import type { Guide, SetupStep } from "./voiceDraft";
 import { amountOf, everyCategory, isReadable, isSetupStep, known, name, pairs, saidIn } from "./voiceStep";
 import type { SetupStepOutput, StepOutput } from "./voiceStep";
 
@@ -14,9 +14,12 @@ export const SETUP_RULES = [
     'kind "category" is for spending and "incomeCategory" for income: do is "add" for a new one, with merchant its name and categoryName the one it goes inside, when said; "edit" to rename one, with matching in find its name now and merchant the new name; "delete" to delete one.',
     'kind "setting" has do "edit" and in set the setting and its value: "reminders" (the daily one to log), "budgetAlerts" and "hideAmounts" (amounts hidden from view) take "on" or "off", "currency" a code, and "theme" is "light", "dark" or "system". Any other setting, like the app icon, the language or the clock, is kind "screen" with screen "settings".',
     `kind "screen" has do "add" and is for when they ask to open or go to a part of the app, or to do something only its own screen does. It is the only step of its plan. screen is one of ${ORI_SCREENS.join(", ")}. "account" is one of theirs, with accountName; "banks" links a bank; "plan" is Pro: buying, changing or cancelling it; "profile" is their Outlayr account: signing in or out, email, password, deleting it; "erase" deletes all their data; "exchange" records money they changed from one currency to another, with amount and currency what they gave, when said; "newInstallments" records a new purchase they are paying in installments, even with no amount said; "deleted" has what was deleted; "restore" brings back a backup; "sync" is for several devices. Asking how much there is of something is a question, not a screen.`,
+    `kind "guide" has do "add" and is for when they ask how or where something is done in this app, or whether it can be done ("how do I set a budget?", "where do I change my currency?", "can I import from Excel?"): they want it explained, not done, so it is never the change itself or a screen. It is the only step of its plan, and set has topic, one of ${GUIDE_TOPICS.join(", ")}. "account" is one that holds money, "creditCard" a card and "loan" a loan with payments; "autolog" is purchases recorded by themselves from the bank's or Apple Pay's notifications; "debt" is money someone owes them and "owe" money they owe someone; "expense" is writing in an expense and "income" an income; "receipt" is reading one from a photo; "recurring" is one that repeats, like a subscription; "undelete" is getting back what was deleted; "plan" is Pro. When none of them is what they ask about, leave topic out and give the closest screen.`,
 ];
 
 const settingStep = Schema.decodeUnknownOption(SettingStep);
+const isScreen = Schema.is(Schema.Literals(ORI_SCREENS));
+const isTopic = Schema.is(Schema.Literals(GUIDE_TOPICS));
 const openScreen = Schema.decodeUnknownOption(OpenScreen);
 
 const SWITCHES: ReadonlySet<string> = new Set(["on", "off"]);
@@ -57,6 +60,17 @@ export function normalizeOpen(steps: readonly StepOutput[], context: LedgerConte
     return step.kind === "category" || step.kind === "incomeCategory"
         ? { accountName: null, screen: "categories" }
         : { accountName: accountName(said.matching ?? said.accountName ?? said.merchant), screen: "account" };
+}
+
+/** Asked about several things, the first one is explained. */
+export function normalizeGuide(steps: readonly StepOutput[]): Guide | null {
+    const [step] = steps;
+    if (step === undefined || steps.some(({ kind }) => kind !== "guide")) {
+        return null;
+    }
+    const { screen, topic } = saidIn(step.set);
+    const guide = { screen: isScreen(screen) ? screen : null, topic: isTopic(topic) ? topic : null };
+    return guide.screen === null && guide.topic === null ? null : guide;
 }
 
 function settingOf(setting: string | undefined, spoken: string, context: LedgerContext): SetupStep | null {
@@ -109,7 +123,7 @@ export function normalizeSetupStep(step: SetupStepOutput, context: LedgerContext
             ? { ...base, how: "rename", matching, name: called }
             : null;
     }
-    if (kind === "screen" || called === null) {
+    if (kind === "screen" || kind === "guide" || called === null) {
         return null;
     }
     const income = kind === "incomeCategory";

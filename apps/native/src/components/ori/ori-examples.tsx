@@ -1,20 +1,34 @@
 import ArrowUpRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowUpRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
-import { Fragment } from "react";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { Text } from "@/components/text";
 import { useColors } from "@/theme/use-colors";
 
-const MAX_EXAMPLES = 3;
+import { QUICK_IN } from "./ori-stage";
 
-export function OriExamples({ examples, onPick }: { examples: readonly string[]; onPick: (text: string) => void }) {
+interface OriExamplesProps {
+    examples: readonly string[];
+    /** Where each row ends. */
+    onMeasure?: (index: number, bottom: number) => void;
+    onPick: (text: string) => void;
+}
+
+export function OriExamples({ examples, onMeasure, onPick }: OriExamplesProps) {
     const colors = useColors();
-    const shown = examples.slice(0, MAX_EXAMPLES);
     return (
         <View>
-            {shown.map((example, index) => (
-                <Fragment key={`${index}:${example}`}>
+            {examples.map((example, index) => (
+                <View
+                    key={`${index}:${example}`}
+                    onLayout={
+                        onMeasure === undefined
+                            ? undefined
+                            : ({ nativeEvent: { layout } }) => onMeasure(index, layout.y + layout.height)
+                    }
+                >
                     {index === 0 ? null : <View className="bg-border h-px" />}
                     <Pressable
                         accessibilityLabel={example}
@@ -25,8 +39,35 @@ export function OriExamples({ examples, onPick }: { examples: readonly string[];
                         <Text className="font-sans-medium text-foreground text-callout flex-1">{example}</Text>
                         <HugeiconsIcon color={colors.tint} icon={ArrowUpRight01Icon} size={18} strokeWidth={2.2} />
                     </Pressable>
-                </Fragment>
+                </View>
             ))}
+        </View>
+    );
+}
+
+/** Only the first ones that fit whole: the keyboard, a small phone and large text each leave less room. */
+export function FittingExamples({ examples, onPick, room }: OriExamplesProps & { room: number }) {
+    const [bottoms, setBottoms] = useState<Readonly<Record<number, number>>>({});
+    const fitting = examples.filter((_, index) => (bottoms[index] ?? Infinity) <= room);
+    return (
+        <View>
+            <View
+                accessibilityElementsHidden
+                className="absolute inset-x-0 top-0 opacity-0"
+                importantForAccessibility="no-hide-descendants"
+                pointerEvents="none"
+            >
+                <OriExamples
+                    examples={examples}
+                    onMeasure={(index, bottom) => setBottoms((known) => ({ ...known, [index]: bottom }))}
+                    onPick={onPick}
+                />
+            </View>
+            {fitting.length === 0 ? null : (
+                <Animated.View className="pb-4" entering={QUICK_IN}>
+                    <OriExamples examples={fitting} onPick={onPick} />
+                </Animated.View>
+            )}
         </View>
     );
 }
