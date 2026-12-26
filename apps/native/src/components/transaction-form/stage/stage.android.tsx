@@ -2,7 +2,7 @@ import ArrowLeft01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowLeft01Icon"
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { ReactNode } from "react";
 import { createContext, use } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import Animated, { Keyframe, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -43,7 +43,7 @@ const STAGE_FONT_SCALE_CAP = 1.35;
 
 const LARGE_TEXT_STAGE_FONT_SCALE_CAP = 2;
 
-export const StagePartContext: typeof StagePartContextBase = createContext<"inline" | "pinned" | null>(null);
+export const StagePartContext: typeof StagePartContextBase = createContext<"fill" | "inline" | "pinned" | null>(null);
 
 // See `stage.tsx`: no `exiting` partner, so the surface never holds two bodies.
 function stageBodyEntering(forward: boolean) {
@@ -80,6 +80,23 @@ function StageRightMeta({ action, node }: { action?: StageAction; node?: ReactNo
         return null;
     }
     return <View className="ml-auto">{node}</View>;
+}
+
+function StageTitle({ title }: { title?: ReactNode }) {
+    const largeText = useAccessibilityTextSize();
+    if (title == null) {
+        return null;
+    }
+    return (
+        <View
+            className={cn("items-center", largeText ? "flex-1 px-2" : "absolute right-0 left-0")}
+            pointerEvents="none"
+        >
+            <Text className={cn("font-sans-medium text-body text-m3-on-surface", largeText && "text-center")}>
+                {title}
+            </Text>
+        </View>
+    );
 }
 
 export const TransactionStage: typeof TransactionStageBase = ({
@@ -146,6 +163,55 @@ export const TransactionStage: typeof TransactionStageBase = ({
         );
     }
 
+    const content = (
+        <>
+            {/* Centred on the panel, not after the back button, so it sits in the same place on every step. */}
+            <View className={cn(largeText ? "min-h-12" : "h-12", "flex-row items-center", bare && "hidden")}>
+                {onBack ? (
+                    <Pressable
+                        accessibilityLabel={backLabel}
+                        accessibilityRole="button"
+                        android_ripple={{
+                            borderless: true,
+                            color: withAlpha(m3.onSurface, PRESSED_ALPHA),
+                            radius: ICON_SIZE - 4,
+                        }}
+                        className="-ml-3 size-12 items-center justify-center"
+                        onPress={onBack}
+                    >
+                        <HugeiconsIcon color={m3.onSurfaceVariant} icon={ArrowLeft01Icon} size={ICON_SIZE} />
+                    </Pressable>
+                ) : null}
+                <StageTitle title={title} />
+                <StageRightMeta action={rightAction} node={right} />
+            </View>
+
+            <Animated.View
+                className={cn(bare ? undefined : "pt-3", grow && "grow")}
+                entering={stageBodyEntering(forward)}
+                key={stepKey}
+                testID="stage-body"
+            >
+                {children}
+            </Animated.View>
+        </>
+    );
+
+    if (part === "fill") {
+        return (
+            <FontScaleCapContext value={fontScaleCap}>
+                <View className="bg-m3-surface-container flex-1 overflow-hidden rounded-t-[28px]">
+                    <ScrollView className="flex-1" contentContainerClassName="px-4 pt-[15px]">
+                        {content}
+                    </ScrollView>
+                    <View className="px-4" style={bottomPad}>
+                        {button}
+                    </View>
+                </View>
+            </FontScaleCapContext>
+        );
+    }
+
     return (
         <FontScaleCapContext value={fontScaleCap}>
             <View
@@ -156,49 +222,7 @@ export const TransactionStage: typeof TransactionStageBase = ({
                 )}
                 style={inline ? undefined : bottomPad}
             >
-                {/* Centred on the panel, not after the back button, so it sits in the same place on every step. */}
-                <View className={cn(largeText ? "min-h-12" : "h-12", "flex-row items-center", bare && "hidden")}>
-                    {onBack ? (
-                        <Pressable
-                            accessibilityLabel={backLabel}
-                            accessibilityRole="button"
-                            android_ripple={{
-                                borderless: true,
-                                color: withAlpha(m3.onSurface, PRESSED_ALPHA),
-                                radius: ICON_SIZE - 4,
-                            }}
-                            className="-ml-3 size-12 items-center justify-center"
-                            onPress={onBack}
-                        >
-                            <HugeiconsIcon color={m3.onSurfaceVariant} icon={ArrowLeft01Icon} size={ICON_SIZE} />
-                        </Pressable>
-                    ) : null}
-                    {title == null ? null : (
-                        <View
-                            className={cn("items-center", largeText ? "flex-1 px-2" : "absolute right-0 left-0")}
-                            pointerEvents="none"
-                        >
-                            <Text
-                                className={cn(
-                                    "font-sans-medium text-body text-m3-on-surface",
-                                    largeText && "text-center"
-                                )}
-                            >
-                                {title}
-                            </Text>
-                        </View>
-                    )}
-                    <StageRightMeta action={rightAction} node={right} />
-                </View>
-
-                <Animated.View
-                    className={cn(bare ? undefined : "pt-3", grow && "grow")}
-                    entering={stageBodyEntering(forward)}
-                    key={stepKey}
-                    testID="stage-body"
-                >
-                    {children}
-                </Animated.View>
+                {content}
 
                 {inline ? null : button}
             </View>

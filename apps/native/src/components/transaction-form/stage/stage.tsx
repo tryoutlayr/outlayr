@@ -32,7 +32,7 @@ const STAGE_FONT_SCALE_CAP = 1.35;
 
 const LARGE_TEXT_STAGE_FONT_SCALE_CAP = 2;
 
-export const StagePartContext = createContext<"inline" | "pinned" | null>(null);
+export const StagePartContext = createContext<"fill" | "inline" | "pinned" | null>(null);
 
 // No `exiting` on purpose: Reanimated keeps an exiting view mounted, so a bottom-pinned stage would hold both
 // bodies' heights for the fade and jump when the old one leaves.

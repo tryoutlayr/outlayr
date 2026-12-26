@@ -12,6 +12,7 @@ import type { ComponentProps, RefObject } from "react";
 import { useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Pressable, View, useWindowDimensions } from "react-native";
 import { useDerivedValue, useSharedValue } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { InlineFailure } from "@/components/form/inline-failure";
 import { shallowEqual } from "@/components/form/shallow-equal";
@@ -97,7 +98,7 @@ import type { OtherProfileAccounts } from "./stage/step-account";
 import { StepAccountInstallments } from "./stage/step-account-installments";
 import { StepCategory } from "./stage/step-category";
 import { StepCurrency } from "./stage/step-currency";
-import { StepDate } from "./stage/step-date";
+import { dateOutgrowsStage, StepDate } from "./stage/step-date";
 import { MAX_NAME_LENGTH, MerchantChips } from "./stage/step-merchant";
 import { StepWhen } from "./stage/step-when";
 import { useAttachmentDraft } from "./use-attachment-draft";
@@ -207,6 +208,7 @@ export function TransactionForm(props: TransactionFormProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const { height: windowHeight } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
     const { height: screenHeight, width: screenWidth } = useScreenSize();
     const largeText = useAccessibilityTextSize();
     // Large text keeps the phone form: the wide panes drop the outer scroll its account list relies on.
@@ -472,6 +474,10 @@ export function TransactionForm(props: TransactionFormProps) {
     const stageStep = stage.step;
     // The name's chips are one short row, so even at large text they stay pinned over the keyboard.
     const stageInline = largeText && stageStep !== "merchant" && stageStep !== "personName";
+    const stageFills =
+        !stageInline && (stageStep === "date" || stageStep === "endDate") && dateOutgrowsStage(windowHeight, insets);
+    const stagePart = stageFills ? "fill" : null;
+    const stageRoom = stageFills ? "flex-1" : undefined;
     const [stageTurn, setStageTurn] = useState(0);
     const stageTarget = `stage-${stageTurn}`;
     // Bumped by every tap and step change: a pending pick presses only while it is the latest thing the user did.
@@ -1480,6 +1486,7 @@ export function TransactionForm(props: TransactionFormProps) {
                         <FormScroll
                             blurred={pickerOpen}
                             bottomInset={resting ? 0 : 40}
+                            covered={stageFills && !resting}
                             curtainHues={curtainHues}
                             failure={saveFailure}
                             followsStage={stageInline}
@@ -1546,12 +1553,14 @@ export function TransactionForm(props: TransactionFormProps) {
                         {resting ? null : (
                             <KeyboardAvoidingView
                                 behavior="padding"
-                                className={note.focused ? "hidden" : undefined}
+                                className={note.focused ? "hidden" : stageRoom}
                                 keyboardVerticalOffset={keyboardOffset}
                                 enabled={stageTakesTyping(stageStep, installmentsNarrowed) && !stageInline}
                             >
                                 {/* With no inline part to hold the body, the pinned one draws the whole step. */}
-                                <StagePartContext value={stageInline ? "pinned" : null}>{stageFields}</StagePartContext>
+                                <StagePartContext value={stageInline ? "pinned" : stagePart}>
+                                    {stageFields}
+                                </StagePartContext>
                             </KeyboardAvoidingView>
                         )}
                     </>

@@ -8,8 +8,9 @@ import { useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { use, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { AccessibilityInfo, Keyboard, Pressable, ScrollView, TextInput, View } from "react-native";
+import { AccessibilityInfo, Keyboard, Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import type { LayoutChangeEvent, ScrollViewInstance } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AmountNumpad } from "@/components/amount-numpad";
 import { InlineFailure } from "@/components/form/inline-failure";
@@ -21,7 +22,7 @@ import { MetaLine } from "@/components/transaction-form/stage/meta-line";
 import { StagePartContext, TransactionStage } from "@/components/transaction-form/stage/stage";
 import type { StageFooter } from "@/components/transaction-form/stage/stage";
 import { StepAccount } from "@/components/transaction-form/stage/step-account";
-import { StepDate } from "@/components/transaction-form/stage/step-date";
+import { dateOutgrowsStage, StepDate } from "@/components/transaction-form/stage/step-date";
 import { StepFee } from "@/components/transaction-form/stage/step-fee";
 import { StepRate, StepRateField } from "@/components/transaction-form/stage/step-rate";
 import { StepWhen } from "@/components/transaction-form/stage/step-when";
@@ -195,6 +196,16 @@ function useInlineStageScroll(scrollRef: RefObject<ScrollViewInstance | null>) {
             }
         },
     };
+}
+
+/** A calendar the window can't fit under the sentence takes the sentence's room too. */
+function useStageRoom(step: Step, resting: boolean) {
+    const largeText = useAccessibilityTextSize();
+    const { height } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    return !largeText && !resting && step === "date" && dateOutgrowsStage(height, insets)
+        ? ({ form: "hidden", part: "fill" } as const)
+        : ({ form: "flex-1", part: "pinned" } as const);
 }
 
 function stepSlot(step: Step, editsArrivalFee: boolean): TransferSentenceSlot {
@@ -764,6 +775,7 @@ export default function TransferEditor({
     };
 
     const resting = rest !== undefined;
+    const room = useStageRoom(step, resting);
     const activeSlot = stepSlot(step, charging.length === 2 && draft.feeSide === "destination");
 
     return (
@@ -789,7 +801,7 @@ export default function TransferEditor({
             />
             {/* react-native-screens resizes a ScrollView on a formSheet's first-child chain to the whole sheet. */}
             <View collapsable={false} />
-            <View className="flex-1">
+            <View className={room.form}>
                 <ScrollView
                     contentContainerClassName={cn("gap-4 px-5 pt-2", resting ? null : "pb-10")}
                     contentInsetAdjustmentBehavior="automatic"
@@ -925,7 +937,7 @@ export default function TransferEditor({
             <View className="px-5">
                 <InlineFailure message={saveFailure} />
             </View>
-            {resting ? null : <StagePartContext value="pinned">{renderStage()}</StagePartContext>}
+            {resting ? null : <StagePartContext value={room.part}>{renderStage()}</StagePartContext>}
         </View>
     );
 }
