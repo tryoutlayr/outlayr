@@ -106,6 +106,6 @@
         "cldr-core": "49.1.0",
         "cldr-numbers-full": "49.1.0",
         "fast-check": "^4.10.3",
-        "typescript": "^6"
+        "typescript": "catalog:"
     }
 }

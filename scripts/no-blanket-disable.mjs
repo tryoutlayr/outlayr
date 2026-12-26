@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-import ts from "typescript";
+import { parseSync } from "vite-plus";
 
 // Codegen output carries a blanket directive upstream and is rewritten by its generator.
 const GENERATED = /(?:^|\/)_generated\/|\.gen\.ts$/u;
@@ -18,29 +18,18 @@ const blanketApplies = (rest) => {
 // Disabling the lock turns it off too, so it can't report the directive that waives a locked rule.
 const namesLock = (rest) => /(?:^|[\s,])outlayr\/locked-rules(?:[\s,]|$)/u.test(rest.split("--")[0]);
 
-const KINDS = { ".jsx": ts.ScriptKind.JSX, ".ts": ts.ScriptKind.TS, ".tsx": ts.ScriptKind.TSX };
+// The parser reads JSX in a plain .js file only when told to, and stops at the first tag otherwise.
+const optionsFor = (file) => (/\.[cm]?jsx?$/u.test(file) ? { lang: "jsx" } : undefined);
 
-// A parser's comment ranges, so a "/*" inside a string or regex can't swallow a real directive.
+const lineAt = (text, position) => lines(text.slice(0, position)).length;
+
+// The parser's own comments, so a "/*" inside a string or regex can't swallow a real directive.
 const commentsOf = (file, text) => {
-    const extension = file.slice(file.lastIndexOf("."));
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, KINDS[extension] ?? ts.ScriptKind.JS);
-    const found = new Map();
-    const jsxText = [];
-    const collect = (pos, end) => found.set(pos, text.slice(pos, end));
-    const visit = (node) => {
-        if (node.kind === ts.SyntaxKind.JsxText) {
-            jsxText.push(node);
-        }
-        ts.forEachLeadingCommentRange(text, node.pos, collect);
-        ts.forEachTrailingCommentRange(text, node.end, collect);
-        for (const child of node.getChildren(source)) {
-            visit(child);
-        }
-    };
-    visit(source);
-    return [...found]
-        .filter(([pos]) => !jsxText.some((node) => pos >= node.pos && pos < node.end))
-        .map(([pos, comment]) => ({ comment, line: source.getLineAndCharacterOfPosition(pos).line + 1 }));
+    const { comments, errors } = parseSync(file, text, optionsFor(file));
+    if (errors.length > 0) {
+        throw new Error(`Can't read the comments in ${file}: ${errors[0].message}`);
+    }
+    return comments.map(({ end, start }) => ({ comment: text.slice(start, end), line: lineAt(text, start) }));
 };
 
 const reports = (file) => {

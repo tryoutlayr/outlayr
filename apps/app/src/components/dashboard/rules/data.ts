@@ -5,7 +5,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import type { ToastSurface } from "@/components/dashboard/shell/ledger-committer";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { ledgerCollections, recordBooks, tagBooks as tagBooksOf, useTagBooks } from "@/lib/ledger-db";
+import { ledgerCollections, openTable, recordBooks, tagBooks as tagBooksOf, useTagBooks } from "@/lib/ledger-db";
 import type { TagBooks } from "@/lib/ledger-db";
 import { useMetaValue, writeSettings } from "@/lib/ledger-settings";
 import { appliedRun, categoryKinds, liveTags, ruleEntries } from "@/lib/rule-writes";
@@ -57,7 +57,7 @@ export function useRuleWrites(surface: ToastSurface = ruleNotices) {
     const { toast } = useIntlayer("dashboard-rules");
     const { form } = useIntlayer("dashboard-transactions");
     const update = (change: (book: RuleBook) => RuleBook) => {
-        const current = ruleBookOf(db.collection(ledgerCollections.appMeta).get(RULES_KEY)?.value);
+        const current = ruleBookOf(openTable(db, ledgerCollections.appMeta).get(RULES_KEY)?.value);
         const next = change(current);
         writeSettings(db, { [RULES_KEY]: JSON.stringify(next) }).catch(() => {
             committer.notify({ failed: true, text: toast.saveFailed.value });

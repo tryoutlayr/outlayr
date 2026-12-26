@@ -296,6 +296,14 @@ export default defineConfig({
             {
                 files: ["apps/app/src/**"],
                 rules: {
+                    "no-restricted-properties": [
+                        "error",
+                        {
+                            message: "Use openTable from @/lib/ledger-db: TypeScript 7 types these rows as never.",
+                            object: "db",
+                            property: "collection",
+                        },
+                    ],
                     "outlayr/app-text-scale": "error",
                     // The compiler memoizes these files, so a manual memo would only add a second cache.
                     "outlayr/no-manual-memo": "error",

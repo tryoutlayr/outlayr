@@ -15,6 +15,6 @@
     "devDependencies": {
         "@outlayr/config": "workspace:*",
         "@types/node": "^26.6.12",
-        "typescript": "^6"
+        "typescript": "catalog:"
     }
 }
