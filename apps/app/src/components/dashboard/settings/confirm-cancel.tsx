@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
 import { convexClient } from "@/lib/convex";
-import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
+import { FREE_LIMITS } from "@/lib/free-limits";
 import { isRecoveryError } from "@/lib/recovery";
 
 import { SettingsDialogFrame } from "./dialog-footer";
@@ -114,10 +114,7 @@ export function ConfirmCancel({
     const cancel = useRef<HTMLButtonElement>(null);
     const { leaving, recovery } = portal;
     const blocked = leaving || recovery.blocked;
-    const allowances = [
-        { free: FREE_AUTO_LOG, label: use.autoLog },
-        { free: FREE_CAPTURES, label: use.captures },
-    ];
+    const allowances = [{ free: FREE_CAPTURES, label: use.captures }];
     const close = () => {
         portal.drop();
         onClose();

@@ -107,10 +107,11 @@ function ScanFlow({ account, captureId, photos }: Handed & { account: Account })
         owner: "installment-scan",
         zone,
         pool,
-        prepaid: captureId !== null,
+        fromOri: captureId !== null,
         selectionLimit: PLAN_SCREENSHOT_LIMIT,
-        send: (image, today, moreImages, prepaid) =>
+        send: (image, today, moreImages, scanId, fromOri) =>
             api({
+                fromOri,
                 accounts: boundedPromptNames({
                     accounts: [
                         account.name,
@@ -118,7 +119,7 @@ function ScanFlow({ account, captureId, photos }: Handed & { account: Account })
                     ],
                     categoryTree: [],
                 }).accounts,
-                captureId: prepaid && captureId !== null ? captureId : undefined,
+                captureId: fromOri && captureId !== null ? captureId : scanId,
                 currency: account.currency,
                 image,
                 language: localeTag,

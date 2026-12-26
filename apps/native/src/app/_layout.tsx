@@ -48,6 +48,7 @@ import { DeferredDeleteProvider } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
 import { rootStackGroup } from "@/domain/auth-gate";
 import { localShellReady, routeSettled } from "@/domain/splash-gate";
+import { AutomaticEntrySync } from "@/hooks/use-automatic-entries";
 import { useOriAvailability } from "@/hooks/use-ori-availability";
 import { LanguageProvider, useTranslation } from "@/i18n/context";
 import { translateNow } from "@/i18n/runtime";
@@ -357,6 +358,7 @@ function RootStack() {
 
     return (
         <>
+            <AutomaticEntrySync db={db} />
             <AccountOffer db={db} ready={tapsReady} />
             <RecapOfferOpener db={db} ready={tapsReady} />
             <YearSheetOpener db={db} ready={tapsReady} />

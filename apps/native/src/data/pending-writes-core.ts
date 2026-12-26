@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema";
 import type { Database } from "@/db/client";
 import { categories, occurrenceSlotSql, transactions } from "@/db/schema";
 import { transaction } from "@/db/transaction";
-import { autologExpenseCount, autologMonthKey, countsAsAutolog, monthUsage } from "@/domain/autolog-cap";
+import { autologExpenseCount, countsAsAutolog, monthUsage } from "@/domain/autolog-cap";
 import type { AutologAccess, NotificationDebt, PendingWriteLedgerEntry as LedgerEntry } from "@/domain/meta-values";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { firstLocale } from "@/i18n/device-language";
@@ -348,6 +348,7 @@ const gatherFacts = Effect.fn("PendingWrites.gatherFacts")(function* gatherFacts
     const accounts = yield* listActive(db);
     return {
         ...batch,
+        filedAt: now.getTime(),
         banks: accounts.filter((account) => !isPerson(account)),
         cards: yield* Meta.get(db, "walletCards"),
         category: {
@@ -592,8 +593,11 @@ const fileDecision = Effect.fn("PendingWrites.fileDecision")(function* fileDecis
         db,
         Effect.gen(function* file() {
             const txId = yield* filedRow(db, write, decision, now);
-            const counted = decision.kind === "file" && countsAsAutolog(decision.autolog);
-            const usage = counted ? yield* countAutologEntry(db, batch.usage, write.date) : batch.usage;
+            const counted =
+                decision.kind === "file" &&
+                countsAsAutolog(decision.autolog) &&
+                (yield* readAutologAccess(db)) === "free";
+            const usage = counted ? yield* countAutologEntry(db, batch.usage, at) : batch.usage;
             const ledger = remember(batch.ledger, { at, date: write.date, id: write.id, key, source, txId }, at);
             yield* Meta.set(db, "pendingWriteLedger", ledger);
             if (wallet && !txId.startsWith(LOAN_PREFIX)) {
@@ -732,8 +736,7 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
     let ledger = yield* readLedger(db);
     let applied = 0;
     let autologged = 0;
-    const access = knownAccess ?? (yield* readAutologAccess(db));
-    let usage = yield* readAutologUsage(db);
+    let usage = yield* readAutologUsage(db, at);
 
     // Exactly-once depends on this pending write seeing the ledger row the previous one's SQLite transaction
     // committed, so they must land one at a time.
@@ -758,6 +761,7 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
         if (yield* filedElsewhere(db, write)) {
             continue;
         }
+        const access = knownAccess ?? (yield* readAutologAccess(db));
         const decision = yield* decide(db, write, { access, captured, ledger, repayment: debt, usage }, now);
         if (decision.kind === "draft") {
             ledger = yield* draftDebt(db, queued, decision.debt, ledger, now);
@@ -796,7 +800,7 @@ export const applyPendingWrites = Effect.fn("PendingWrites.applyPendingWrites")(
             // One purchase's authorization and settlement can share a claim; the person decides on it once.
             if (!settlesHeldPurchase(write, yield* readAutologWaiting(db))) {
                 const held = write.text ? { ...write, textRead: true } : write;
-                usage = yield* holdAutologWrite(db, usage, held, write.date);
+                usage = yield* holdAutologWrite(db, usage, held, at);
             }
             continue;
         }
@@ -1060,35 +1064,25 @@ function settlesHeldPurchase(job: PendingWrite, waiting: readonly PendingWrite[]
     });
 }
 
-function splitClaim(jobs: PendingWrite[], access: AutologAccess, usage: Batch["usage"]) {
+function splitClaim(jobs: PendingWrite[], access: AutologAccess, usage: Batch["usage"], now: number) {
     const local: PendingWrite[] = [];
     const pending: PendingWrite[] = [];
-    const counts = new Map<string, number>();
-    for (const job of jobs) {
-        if (countsAsAutolog(autologSourceOf(job))) {
-            const month = autologMonthKey(job.date);
-            counts.set(month, (counts.get(month) ?? 0) + 1);
-        }
-    }
+    const chargeable = jobs.filter((job) => countsAsAutolog(autologSourceOf(job))).length;
+    const { used } = monthUsage(usage, now);
+    const contested = access !== "open" && used < FREE_FILLED_PER_MONTH && used + chargeable > FREE_FILLED_PER_MONTH;
     for (const job of jobs) {
         if (job.text?.trim()) {
             pending.push(job);
             continue;
         }
         const key = job.dedupeKey?.trim();
-        const month = autologMonthKey(job.date);
-        const { used } = monthUsage(usage, job.date);
-        const contested =
-            access !== "open" &&
-            used < FREE_FILLED_PER_MONTH &&
-            used + (counts.get(month) ?? 0) > FREE_FILLED_PER_MONTH;
         // The first capture supplies the surviving row, even across currencies. A delayed Wallet write can
         // itself match a later one, so check the entire delayed prefix, not just the bank pushes.
         const blocked = pending.some(
             (earlier) =>
                 (key && earlier.dedupeKey && Math.abs(earlier.date - job.date) <= WALLET_DEDUPE_WINDOW_MS) ||
                 (key && earlier.dedupeKey?.trim() === key) ||
-                (contested && autologMonthKey(earlier.date) === month)
+                contested
         );
         if (blocked) {
             pending.push(job);
@@ -1116,22 +1110,22 @@ const runDrain = Effect.fn("PendingWrites.runDrain")(function* runDrain(
     // A replayed claim of a hold, or a later Wallet callback for a held purchase, would enter that purchase twice.
     const jobs = claimed.jobs.filter((job) => !(held.has(job.id) || settlesHeldPurchase(job, waiting)));
     const access = yield* readAutologAccess(db);
+    const now = yield* DateTime.nowAsDate;
     const { local, pending } =
         reader && jobs.some((job) => job.text?.trim())
-            ? splitClaim(jobs, access, yield* readAutologUsage(db))
+            ? splitClaim(jobs, access, yield* readAutologUsage(db, now.getTime()), now.getTime())
             : { local: jobs, pending: [] };
     if (local.length > 0 && pending.length > 0) {
         rememberDismissedPurchases(jobs);
     }
-    const now = yield* DateTime.nowAsDate;
-    const early = yield* applyPendingWrites(db, local, now, access, undefined, claimed.captured);
+    const early = yield* applyPendingWrites(db, local, now, undefined, undefined, claimed.captured);
     if (early.autologged > 0) {
         yield* Meta.set(db, "reviewPending", true);
     }
     yield* Deferred.succeed(phase, { claimed, pending, result: early });
     const reads = reader && pending.length > 0 ? yield* reader(db, pending) : undefined;
     // Sampled after the reads: an entry opened meanwhile has a newer version, and these writes must land after it.
-    const late = yield* applyPendingWrites(db, pending, yield* DateTime.nowAsDate, access, reads, claimed.captured);
+    const late = yield* applyPendingWrites(db, pending, yield* DateTime.nowAsDate, undefined, reads, claimed.captured);
     if (late.autologged > 0) {
         yield* Meta.set(db, "reviewPending", true);
     }

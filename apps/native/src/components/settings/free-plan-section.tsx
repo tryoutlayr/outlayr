@@ -11,9 +11,8 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useAccounts } from "@/data/accounts";
 import { useAutologUsage } from "@/data/autolog-cap";
 import { useCategoryBudgetCount } from "@/data/budgets";
-import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
-import { meterFill, monthlyResetDate } from "@/domain/free-plan";
+import { meterFill } from "@/domain/free-plan";
 import { paywallHref } from "@/domain/paywall-trigger";
 import {
     freeLimitUsage,
@@ -100,8 +99,8 @@ export function FreePlanRows({ detailed = false }: { detailed?: boolean }) {
     const usage = freeLimitUsage(useAccounts(db));
     const pool = useAutologUsage(db);
     const budgetUsed = useCategoryBudgetCount(db);
-    const now = useNow();
-    const reset = formatSentenceDate(monthlyResetDate(now), language);
+
+    const reset = pool.reset ? formatSentenceDate(pool.reset, language) : null;
     const cta = (
         <Pressable
             accessibilityRole="link"
@@ -122,7 +121,7 @@ export function FreePlanRows({ detailed = false }: { detailed?: boolean }) {
             />
             {detailed ? null : (
                 <LimitRow
-                    detail={t("settings.usage.resets", { date: reset })}
+                    detail={reset ? t("settings.usage.resets", { date: reset }) : undefined}
                     label={t("settings.freePlan.pool")}
                     limit={FREE_FILLED_PER_MONTH}
                     onPress={() => router.push("/settings/usage")}

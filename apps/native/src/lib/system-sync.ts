@@ -314,7 +314,7 @@ export const make = Effect.gen(function* make() {
             Stream.runForEach(() => Effect.all([publishNow, reindexNow], { concurrency: "unbounded", discard: true }))
         );
         const unlocks = sources.access.pipe(
-            Stream.filter((access) => access !== "pending"),
+            // Unknown access must replace cached Free before the next filing can spend a slot.
             Stream.mapEffect((access) =>
                 writeAutologAccess(db, access).pipe(
                     Effect.catch((error) => Effect.logWarning("Autolog access not saved", error.cause)),

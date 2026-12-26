@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { analyticsOnByDefault } from "@/domain/analytics-consent";
+import { AutomaticLedger } from "@/domain/automatic-entries";
 import { Selection, ToolId } from "@/domain/explore";
 import { INSTALLMENT_REMINDERS_DEFAULT } from "@/domain/installment-reminder";
 import {
@@ -149,6 +150,7 @@ const BOOKKEEPING = defineMeta({
     // A fresh install holds the free cap until the store answers; a stored answer outlives going offline.
     autologAccess: { default: "pending", schema: AutologAccess, scope: "device" },
     autologNudge: { default: null, schema: Schema.fromJsonString(AutologNudge), scope: "device" },
+    automaticEntries: { default: null, schema: Schema.fromJsonString(AutomaticLedger), scope: "device" },
     autologUsage: { default: {}, schema: Schema.fromJsonString(AutologUsage), scope: "device" },
     autologWaiting: { elements: PendingWrite, scope: "device" },
     categoryLanguage: { default: null, schema: Schema.String, scope: "device" },

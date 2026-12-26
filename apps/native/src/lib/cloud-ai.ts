@@ -82,6 +82,7 @@ function scanOutcome<Draft>(status: ScanStatus, draft: Draft | null): ScanOutcom
 }
 
 export interface ScanRequest {
+    captureId?: string;
     accounts: string[];
     categoryTree: CategoryBranch[];
     currency: string;
@@ -109,8 +110,7 @@ export function receiptScanTransport(): ReceiptScanFn {
 }
 
 export interface InstallmentScanRequest extends Omit<ScanRequest, "categoryTree"> {
-    /** The request Ori already counted for this image. */
-    captureId?: string;
+    fromOri?: boolean;
     moreImages: readonly ArrayBuffer[];
 }
 

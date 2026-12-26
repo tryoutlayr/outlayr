@@ -45,14 +45,14 @@ export function LimitToast({
         if (notice.nextAt !== null) {
             description = t(copy.next, { time: formatWait(notice.nextAt - now) });
         }
-    } else if (notice.kind === "capturesEmpty" && notice.source === "phone") {
+    } else if (notice.kind === "capturesEmpty") {
         title = t("settings.usage.empty", { count: notice.capacity });
         description =
             notice.resetsAt === null
                 ? t("settings.usage.typing")
                 : t("settings.usage.resets", { date: formatSentenceDate(new Date(notice.resetsAt), language) });
     } else {
-        title = t(notice.kind === "capturesEmpty" ? "settings.usage.toast.empty" : "settings.usage.toast.last");
+        title = t("settings.usage.toast.last");
         if (notice.resetsAt !== null) {
             description = t("settings.usage.toast.moreOn", {
                 count: notice.capacity,

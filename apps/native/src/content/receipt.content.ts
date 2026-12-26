@@ -98,15 +98,15 @@ const receipt = {
             "pt-PT": "Digitalizar talões requer o serviço na nuvem.",
         }),
         "receipt.failed.notEntitled": t({
-            en: "Your free captures, voice and receipts together, are used up. They come back within 30 days; Pro lifts the limit.",
-            de: "Deine kostenlosen Erfassungen, Sprache und Belege zusammen, sind aufgebraucht. Sie kommen innerhalb von 30 Tagen zurück; Pro hebt das Limit auf.",
-            es: "Ya usaste tus capturas gratis (voz y recibos). Se renuevan en menos de 30 días; con Pro no tienes ese límite.",
+            en: "No automatic entries left. Your limit resets on the first of the month. Pro has no monthly limit.",
+            de: "Keine automatischen Einträge mehr verfügbar. Am Monatsersten wird dein Limit zurückgesetzt. Mit Pro gibt es kein Monatslimit.",
+            es: "No te quedan registros automáticos. El límite se renueva el día 1 de cada mes. Con Pro no hay límite mensual.",
             "es-ES":
-                "Ya has usado tus capturas gratis (voz y tickets). Se renuevan en menos de 30 días; con Pro no tienes ese límite.",
-            fr: "Vos captures gratuites (voix et tickets confondus) sont épuisées. Elles reviennent sous 30 jours ; Pro supprime la limite.",
-            pt: "Você já usou suas capturas grátis (voz e recibos). Elas se renovam em até 30 dias; com o Pro não há esse limite.",
+                "No te quedan registros automáticos. El límite se renueva el día 1 de cada mes. Con Pro no hay límite mensual.",
+            fr: "Il ne vous reste plus de saisies automatiques. Le quota se renouvelle le premier du mois. Avec Pro, aucune limite mensuelle.",
+            pt: "Não há mais registros automáticos disponíveis. O limite é renovado no dia 1º de cada mês. O Pro não tem limite mensal.",
             "pt-PT":
-                "Já usou as suas capturas grátis (voz e talões). Renovam-se no prazo de 30 dias; com o Pro não há este limite.",
+                "Não há mais registos automáticos disponíveis. O limite é renovado no primeiro dia de cada mês. O Pro não tem limite mensal.",
         }),
         "receipt.failed.offline": t({
             en: "You're offline.",

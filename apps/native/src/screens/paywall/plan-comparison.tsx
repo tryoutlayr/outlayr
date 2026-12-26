@@ -1,4 +1,3 @@
-import { FREE_CAPTURES } from "@outlayr/money/capture-allowance";
 import type { SoldTier } from "@outlayr/money/pro-catalog";
 import { View } from "react-native";
 
@@ -52,7 +51,7 @@ export function PlanComparison({ tier }: { tier: SoldTier | null }) {
     const tierLabel = t(banking ? "pro.v2.tile.proBanking" : "pro.col.pro");
     const rows = [
         [t("pro.compare.month"), FREE_FILLED_PER_MONTH],
-        [t("pro.compare.scans"), FREE_CAPTURES],
+
         [t("settings.freePlan.accounts"), FREE_ACCOUNTS],
         [t("settings.freePlan.currencies"), FREE_CURRENCIES],
         [t("settings.freePlan.budgets"), FREE_BUDGETS],
@@ -76,29 +75,23 @@ export function PlanComparison({ tier }: { tier: SoldTier | null }) {
                     {tierLabel}
                 </Text>
             </View>
-            {rows.map(([label, count], index) => (
-                <View key={label}>
-                    <View
-                        accessible
-                        accessibilityLabel={`${label}, ${t("pro.col.free")}: ${count}, ${tierLabel}: ${t("pro.value.unlimited")}`}
-                        className="flex-row items-center gap-2 border-t py-1.5"
-                        style={{ borderColor: PAYWALL.line }}
-                    >
-                        <Text className="text-subtitle flex-1" style={{ color: PAYWALL.ink }}>
-                            {label}
-                        </Text>
-                        <Text className="text-subtitle w-16 text-right tabular-nums" style={{ color: PAYWALL.ink }}>
-                            {count}
-                        </Text>
-                        <Text className="text-title font-sans-bold w-24 text-right" style={{ color: PAYWALL.ink }}>
-                            ∞
-                        </Text>
-                    </View>
-                    {index === 1 ? (
-                        <Text className="text-caption pb-2" style={{ color: PAYWALL.muted }}>
-                            {t("settings.usage.both")}
-                        </Text>
-                    ) : null}
+            {rows.map(([label, count]) => (
+                <View
+                    key={label}
+                    accessible
+                    accessibilityLabel={`${label}, ${t("pro.col.free")}: ${count}, ${tierLabel}: ${t("pro.value.unlimited")}`}
+                    className="flex-row items-center gap-2 border-t py-1.5"
+                    style={{ borderColor: PAYWALL.line }}
+                >
+                    <Text className="text-subtitle flex-1" style={{ color: PAYWALL.ink }}>
+                        {label}
+                    </Text>
+                    <Text className="text-subtitle w-16 text-right tabular-nums" style={{ color: PAYWALL.ink }}>
+                        {count}
+                    </Text>
+                    <Text className="text-title font-sans-bold w-24 text-right" style={{ color: PAYWALL.ink }}>
+                        ∞
+                    </Text>
                 </View>
             ))}
             <View className="flex-row items-center gap-2 border-t py-1.5" style={{ borderColor: PAYWALL.line }}>

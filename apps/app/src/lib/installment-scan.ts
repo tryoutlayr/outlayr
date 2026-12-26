@@ -7,6 +7,15 @@ import type { EveryOption, InstallmentDraft } from "@outlayr/money/installment-d
 import { generateSchedule } from "@outlayr/money/installments";
 import { roundMoney } from "@outlayr/money/round";
 
+// A retry after a lost response uses the same file, even when the image is encoded again.
+const captureIds = new WeakMap<File, string>();
+
+export function scanId(file: File) {
+    const id = captureIds.get(file) ?? crypto.randomUUID();
+    captureIds.set(file, id);
+    return id;
+}
+
 export type ScannedPlan = typeof InstallmentPlanDraft.Type;
 
 export interface PurchaseSeed {

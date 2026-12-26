@@ -4,7 +4,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { limitsQuery } from "@/lib/account-state";
-import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
+import { FREE_LIMITS } from "@/lib/free-limits";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import type { PaywallTrigger } from "@/lib/paywall-trigger";
 import { cn } from "@/lib/utils";
@@ -52,12 +52,6 @@ function UsageDetail({ reason }: { reason?: PaywallTrigger }) {
         { free: FREE_LIMITS.budgets, key: "budgets", label: use.budgets, using: counts.budgets },
         { free: FREE_LIMITS.captures, key: "captures", label: use.captures, using: counts.captures },
         {
-            free: FREE_AUTO_LOG,
-            key: "autoLog",
-            label: use.autoLog,
-            using: null,
-        },
-        {
             free: FREE_LIMITS.installmentApps,
             key: "installmentApps",
             label: use.installmentApps,
@@ -66,11 +60,11 @@ function UsageDetail({ reason }: { reason?: PaywallTrigger }) {
         { free: FREE_LIMITS.payoffPlans, key: "payoffPlans", label: use.payoffPlans, using: counts.payoffPlans },
     ] satisfies readonly {
         free: number;
-        key: UsageRow | "autoLog";
+        key: UsageRow;
         label: ReactNode;
         using: number | null;
     }[];
-    const markOf = (key: UsageRow | "autoLog") => {
+    const markOf = (key: UsageRow) => {
         if (key !== stopped) {
             return null;
         }
@@ -104,20 +98,9 @@ function UsageDetail({ reason }: { reason?: PaywallTrigger }) {
                                     {mark ? <span className="text-app-warn text-app-caption block">{mark}</span> : null}
                                 </TableCell>
                                 <TableCell align="end" className="align-top">
-                                    {key === "autoLog" ? (
-                                        <span className="text-app-muted text-app-label whitespace-nowrap">
-                                            {copy.onPhone}
-                                        </span>
-                                    ) : (
-                                        <span
-                                            className={cn(
-                                                "font-mono tabular-nums",
-                                                over && "text-app-warn font-medium"
-                                            )}
-                                        >
-                                            {using}
-                                        </span>
-                                    )}
+                                    <span className={cn("font-mono tabular-nums", over && "text-app-warn font-medium")}>
+                                        {using}
+                                    </span>
                                 </TableCell>
                                 <TableCell align="end" className="pe-0 align-top">
                                     <span className="text-app-muted font-mono tabular-nums">{free}</span>

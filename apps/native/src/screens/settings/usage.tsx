@@ -18,7 +18,7 @@ import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import { monthlyResetDate } from "@/domain/free-plan";
 import { freeLimitUsage, FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
-import { captureAllowance, formatWait, projectLimit } from "@/domain/usage-limits";
+import { formatWait, projectLimit } from "@/domain/usage-limits";
 import type { LimitBucket, UsageLimits } from "@/domain/usage-limits";
 import { useAiGate } from "@/hooks/use-ai-gate";
 import { useProLocked } from "@/hooks/use-pro-locked";
@@ -30,15 +30,16 @@ import { useCloudAccount } from "@/lib/convex";
 
 export function Usage() {
     const { accountId } = useAuthSession();
-    const { used } = useAutologUsage(useDatabase());
+    const { used, reset } = useAutologUsage(useDatabase());
     const locked = useProLocked();
     const { kind } = useRevenueCat();
     const canUseAI = useAiGate() === "signed-in";
-    const plan = { used, locked, pro: kind === "pro", canUseAI };
+    const plan = { used, reset, locked, pro: kind === "pro", canUseAI };
     return accountId === null ? <UsageView signedOut {...plan} /> : <AccountUsage {...plan} />;
 }
 
 interface UsagePlan {
+    reset?: Date | null;
     canUseAI?: boolean;
     used: number;
     locked: boolean;
@@ -104,6 +105,7 @@ function Meter({
 export function UsageView({
     limits,
     signedOut = false,
+    reset,
     canUseAI = false,
     used,
     locked,
@@ -115,14 +117,7 @@ export function UsageView({
     const cap = FREE_FILLED_PER_MONTH;
     const remaining = Math.max(0, cap - used);
     const available = limits && !(limits instanceof Error) ? limits : null;
-    const bucket = available && captureAllowance(available);
-    const captures = bucket && projectLimit(bucket, now);
-    const canScan =
-        canUseAI &&
-        (signedOut ||
-            (available &&
-                (captures === null || captures.left > 0) &&
-                projectLimit(available.receiptScan, now).left > 0));
+    const canScan = canUseAI && (signedOut || (available && projectLimit(available.receiptScan, now).left > 0));
     const scan = canScan && (!locked || remaining > 0);
     let headline = t(pro ? "settings.usage.noCap" : "settings.freePlan.pool");
     if (locked) {
@@ -149,10 +144,10 @@ export function UsageView({
                         used={used}
                         label={
                             locked
-                                ? t("settings.usage.captures", { used, count: cap })
+                                ? t("settings.usage.used", { used, count: cap })
                                 : t("settings.usage.thisMonth", { count: used })
                         }
-                        reset={monthlyResetDate(now)}
+                        reset={reset === undefined && signedOut ? monthlyResetDate(now) : (reset ?? null)}
                     />
                 )}
                 <Text className="text-muted text-subtitle">{t("settings.usage.capturesKinds")}</Text>
@@ -172,21 +167,6 @@ export function UsageView({
             ) : null}
             {limits instanceof Error || (limits === null && canUseAI) ? (
                 <InlineFailure message={t("settings.usage.failed")} />
-            ) : null}
-            {captures ? (
-                <View className="gap-2 pt-6">
-                    <Text className="text-title text-foreground font-sans-bold">{t("settings.usage.account")}</Text>
-                    <Meter
-                        capacity={captures.capacity}
-                        used={captures.capacity - captures.left}
-                        label={t("settings.usage.used", {
-                            used: captures.capacity - captures.left,
-                            count: captures.capacity,
-                        })}
-                        reset={captures.fullAt === null ? null : new Date(captures.fullAt)}
-                    />
-                    <Text className="text-muted text-subtitle">{t("settings.usage.both")}</Text>
-                </View>
             ) : null}
             {locked ? <FreePlanRows detailed /> : null}
             {!locked && !pro ? <LocalCounts /> : null}

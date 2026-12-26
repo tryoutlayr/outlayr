@@ -9,6 +9,7 @@ import { Pressable, View } from "react-native";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useMeta } from "@/data/app-meta";
+import { useEntryUsage } from "@/data/autolog-cap";
 import { useFirstWeek } from "@/data/transactions";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
@@ -38,7 +39,7 @@ export function LogFirstWeek({ db }: { db: Database }) {
     const locked = useProLocked();
     const dismissed = useMeta(db, "firstWeekDismissed");
     const access = useMeta(db, "autologAccess");
-    const nudgeDue = dueAutologNudge(useMeta(db, "autologUsage"), access, useMeta(db, "autologNudge"), nowMs) !== null;
+    const nudgeDue = dueAutologNudge(useEntryUsage(db).usage, access, useMeta(db, "autologNudge"), nowMs) !== null;
     const { accountId } = useAuthSession();
     const week = useFirstWeek(db, accountId, nowMs, locked && !dismissed && !nudgeDue);
     const dismiss = useAtomAction(

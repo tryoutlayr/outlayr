@@ -5,7 +5,7 @@ import { RollingNumber } from "panelui-web/rolling-number";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
+import { FREE_LIMITS } from "@/lib/free-limits";
 import type { FreeLimits } from "@/lib/free-limits";
 import type { PaywallFigure } from "@/lib/paywall-prices";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 export type CompareCell = { kind: "limit"; value: number } | "noCap" | "all" | "yes" | "no";
 
 export type CompareRowKey =
-    | "autoLog"
     | "captures"
     | "accounts"
     | "currencies"
@@ -34,12 +33,6 @@ export interface CompareRow {
 
 export function compareRows(limits: FreeLimits): readonly CompareRow[] {
     return [
-        {
-            banking: "noCap",
-            free: { kind: "limit", value: FREE_AUTO_LOG },
-            key: "autoLog",
-            pro: "noCap",
-        },
         {
             banking: "noCap",
             free: { kind: "limit", value: limits.captures },

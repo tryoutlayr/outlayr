@@ -8,8 +8,6 @@ import {
     FREE_PROFILES,
 } from "@outlayr/money/free-limits";
 
-export { FREE_FILLED_PER_MONTH as FREE_AUTO_LOG } from "@outlayr/money/free-limits";
-
 /** The caps every web surface reads, so a plan row and the compare table cannot drift. */
 export const FREE_LIMITS = {
     accounts: FREE_ACCOUNTS,

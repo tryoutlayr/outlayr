@@ -14,7 +14,7 @@ import {
 import type { ImagePickerResult } from "expo-image-picker";
 import { useRef, useState } from "react";
 
-import { countCaptureFill } from "@/data/autolog-cap-core";
+import { newId } from "@/domain/ids";
 import { localIsoDate } from "@/domain/voice-entry";
 import type { CapturePool } from "@/hooks/use-capture-pool";
 import { trackCapturesWall } from "@/hooks/use-usage-limits";
@@ -70,7 +70,8 @@ type ScanSend<Draft> = (
     image: ArrayBuffer,
     today: string,
     more: readonly ArrayBuffer[],
-    prepaid: boolean
+    captureId: string,
+    fromOri: boolean
 ) => Effect.Effect<ScanOutcome<Draft>, CloudError>;
 
 interface UseImageScanArgs<Context, Draft> {
@@ -81,8 +82,8 @@ interface UseImageScanArgs<Context, Draft> {
     onReview?: (draft: Draft) => void;
     owner: PickOwner;
     pool?: CapturePool;
-    /** The initial photos were counted by the screen that handed them over. */
-    prepaid?: boolean;
+    /** The initial photo continues an Ori request with its own capture ID. */
+    fromOri?: boolean;
     zone?: LedgerZone;
     selectionLimit?: number;
     send: ScanSend<Draft>;
@@ -176,11 +177,14 @@ interface ScanPorts<Context, Draft> {
     latest: () => { context: Context; onReview?: (draft: Draft) => void; send: ScanSend<Draft>; zone: LedgerZone };
     owner: PickOwner;
     pool: CapturePool | undefined;
-    prepaidPhoto: ScanPhoto | null;
+    handedOffPhoto: ScanPhoto | null;
     scanCommand: ReturnType<typeof timedCaptureCommand<ScanOutcome<Draft>, CloudError>>;
     selectionLimit: number;
     setPhase: (phase: ScanPhase<Context, Draft>) => void;
 }
+
+// Retrying the same selection after a timeout must reuse its id even if the first result arrived late.
+const scans = new WeakMap<ScanPhoto, string>();
 
 const readPhoto = Effect.fn("ReceiptScan.read")(function* readPhoto<Context, Draft>(
     ports: ScanPorts<Context, Draft>,
@@ -191,8 +195,8 @@ const readPhoto = Effect.fn("ReceiptScan.read")(function* readPhoto<Context, Dra
     if (!ports.isCurrent(take)) {
         return;
     }
-    const prepaid = photo === ports.prepaidPhoto;
-    const pool = prepaid ? undefined : ports.pool;
+    const fromOri = photo === ports.handedOffPhoto;
+    const pool = fromOri ? undefined : ports.pool;
     if (pool?.full) {
         ports.setPhase({ kind: "failed", more, photo, reason: "notEntitled" });
         pool.openPaywall();
@@ -217,10 +221,12 @@ const readPhoto = Effect.fn("ReceiptScan.read")(function* readPhoto<Context, Dra
         return;
     }
     const { context: sentContext, send: sent, zone } = ports.latest();
+    const captureId = scans.get(photo) ?? newId();
+    scans.set(photo, captureId);
     const controller = ports.beginScan();
     const today = yield* DateTime.nowAsDate;
     const result = yield* fromCommand(ports.scanCommand, {
-        call: sent(bytes, localIsoDate(today, zone), moreBytes, prepaid),
+        call: sent(bytes, localIsoDate(today, zone), moreBytes, captureId, fromOri),
         signal: controller.signal,
     }).pipe(Effect.exit);
     if (!ports.isCurrent(take)) {
@@ -236,9 +242,6 @@ const readPhoto = Effect.fn("ReceiptScan.read")(function* readPhoto<Context, Dra
         return;
     }
     if (settled.ok) {
-        if (pool !== undefined) {
-            yield* countCaptureFill(pool.db, today.getTime()).pipe(Effect.catchCause(() => Effect.void));
-        }
         ports.setPhase({ context: sentContext, draft: settled.draft, image: bytes, kind: "review", more, photo });
         ports.latest().onReview?.(settled.draft);
         return;
@@ -293,7 +296,7 @@ export function useReceiptScan<Context>({
         owner: "receipt-scan",
         zone,
         pool,
-        send: (image, today) => api({ ...request, image, today }),
+        send: (image, today, _more, captureId) => api({ ...request, image, today, captureId }),
     });
 }
 
@@ -304,7 +307,7 @@ export function useImageScan<Context, Draft>({
     onReview,
     owner,
     pool,
-    prepaid = false,
+    fromOri = false,
     selectionLimit = 1,
     zone = DEVICE_ZONE,
     send,
@@ -363,7 +366,7 @@ export function useImageScan<Context, Draft>({
         latest: () => latest.current,
         owner,
         pool,
-        prepaidPhoto: prepaid ? (firstPhoto ?? null) : null,
+        handedOffPhoto: fromOri ? (firstPhoto ?? null) : null,
         scanCommand,
         selectionLimit,
         setPhase,

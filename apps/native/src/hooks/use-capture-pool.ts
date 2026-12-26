@@ -1,5 +1,6 @@
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
+import { useEntryUsage } from "@/data/autolog-cap";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { filledPoolFull } from "@/domain/autolog-cap";
@@ -12,11 +13,11 @@ export interface CapturePool {
     readonly openPaywall: () => void;
 }
 
-/** The device-side pool autolog and captures share; the server never sees autolog, so captures count here too. */
+/** Use the last shared balance plus alerts that have not been acknowledged yet. */
 export function useCapturePool(): CapturePool {
     const db = useDatabase();
     const access = useMeta(db, "autologAccess");
-    const usage = useMeta(db, "autologUsage");
+    const { usage } = useEntryUsage(db);
     const now = useNow();
     const openPaywall = useOpenPaywall();
     return {

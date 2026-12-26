@@ -4,7 +4,7 @@ import { earnedThisYear } from "@outlayr/money/referrals";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { useIntlayer } from "react-intlayer";
+import { useIntlayer, useLocale } from "react-intlayer";
 
 import ori from "@/assets/ori.png?no-inline";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -15,11 +15,11 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { limitsQuery, planQuery, referralsQuery } from "@/lib/account-state";
-import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
+import { billingDay } from "@/lib/billing-date";
+import { FREE_LIMITS } from "@/lib/free-limits";
 
 import { useMinute } from "./minute";
 import { SectionHead, SettingRow, SettingsSection } from "./parts";
-import { useFormat } from "./plan-parts";
 import { planUsage } from "./plan-usage";
 import { UsageDowngrade } from "./plan-usage-table";
 
@@ -86,7 +86,7 @@ export function Usage() {
     const plan = useQuery(planQuery);
     const { ledger } = useDashboard();
     const now = useMinute(ledger.now);
-    const { day } = useFormat();
+    const { locale } = useLocale();
     const [detailsOpen, setDetailsOpen] = useState(false);
     const limitsData = limitsResult.data;
     const referrals = referralsResult.data;
@@ -151,9 +151,10 @@ export function Usage() {
         );
     }
     const limits = limitsData;
-    const captures = limits.pro ? null : projectLimit(limits.captures, now);
-    const used = captures === null ? 0 : Math.max(0, captures.capacity - captures.left);
-    const resetDate = captures?.fullAt == null ? null : day(captures.fullAt);
+    const { automaticEntries } = limits;
+    const used = Math.min(FREE_LIMITS.captures, automaticEntries.used);
+    const captures = limits.pro ? null : { capacity: FREE_LIMITS.captures, left: FREE_LIMITS.captures - used };
+    const resetDate = billingDay(automaticEntries.resetsAt, locale, automaticEntries.timeZone);
     const months = earnedThisYear(referrals?.friends ?? [], now);
     const counts = planUsage(ledger.books);
     const buckets = [
@@ -250,18 +251,6 @@ export function Usage() {
                             </>
                         )}
                     </section>
-                    <div
-                        className="app-rise-in border-app-rule flex min-w-0 flex-col gap-1 border-b py-3"
-                        data-setting-field="usage.autoLog"
-                    >
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                            <span className="text-app-body text-app-ink font-medium">{text.phoneAutoEntries}</span>
-                            <span className="text-app-body font-mono whitespace-nowrap tabular-nums">
-                                {limits.pro ? text.unlimited : text.autoLogCap({ count: FREE_AUTO_LOG })}
-                            </span>
-                        </div>
-                        <p className="text-app-muted text-app-label">{text.phoneAutoHint}</p>
-                    </div>
                     <section
                         aria-label={text.yourLimits.value}
                         className="flex min-w-0 flex-col"

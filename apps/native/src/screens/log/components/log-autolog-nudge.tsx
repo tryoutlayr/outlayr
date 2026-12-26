@@ -8,6 +8,7 @@ import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { useMeta } from "@/data/app-meta";
+import { useEntryUsage } from "@/data/autolog-cap";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { dueAutologNudge } from "@/domain/autolog-cap";
@@ -30,7 +31,7 @@ export function LogAutologNudge({ db }: { db: Database }) {
     const colors = useColors();
     const router = useRouter();
     const due = dueAutologNudge(
-        useMeta(db, "autologUsage"),
+        useEntryUsage(db).usage,
         useMeta(db, "autologAccess"),
         useMeta(db, "autologNudge"),
         useNow()

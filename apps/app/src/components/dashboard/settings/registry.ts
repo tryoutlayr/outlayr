@@ -530,13 +530,12 @@ export function useSettingsRegistry() {
                     (held.payments.length === 0 || held.state === "renews" || held.state === "trial")),
         }),
         field("plan.usage", "plan", plan.use.title.value, ["personal usage", "usage"], { visible: () => personal }),
-        field("usage.captures", "usage", settingsCopy.usage.capturesLeft.value, ["captures left", "captures"]),
-        field("usage.resets", "usage", settingsCopy.usage.resets.value, ["refills", "reset"]),
-        field("usage.autoLog", "usage", settingsCopy.usage.autoLog.value, [
-            "auto-log",
-            "auto log",
+        field("usage.captures", "usage", settingsCopy.usage.capturesLeft.value, [
             "automatic entries",
+            "auto-log",
+            "captures",
         ]),
+        field("usage.resets", "usage", settingsCopy.usage.resets.value, ["refills", "reset"]),
         field("usage.friends", "usage", settingsCopy.usage.friends.value, ["months from friends", "friends"]),
         field("usage.thisHour", "usage", settingsCopy.usage.thisHour.value, ["this hour", "hourly limit"]),
         field("usage.limits", "usage", settingsCopy.usage.yourLimits.value, ["your limits", "limits"]),

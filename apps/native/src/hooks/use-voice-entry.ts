@@ -14,7 +14,6 @@ import { useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { SharedValue } from "react-native-reanimated";
 
-import { countCaptureFill } from "@/data/autolog-cap-core";
 import { newId } from "@/domain/ids";
 import {
     judgeSilence,
@@ -606,14 +605,7 @@ const sendAttempt: <Context>(
         return;
     }
     if (settled.ok) {
-        if (ports.pool !== undefined && capture.landed === null) {
-            const at = yield* Clock.currentTimeMillis;
-            yield* countCaptureFill(ports.pool.db, at).pipe(Effect.catchCause(() => Effect.void));
-        }
         capture.landed = settled.order;
-        if (take !== takeRef.current) {
-            return;
-        }
         const sight = sightOf(attempt);
         if (sight !== null) {
             ports.keepSight(id, settled.order, sight);
@@ -899,7 +891,7 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
     }
     const take = takeRef.current;
     setPhase({ kind: "starting" });
-    // Opening the stream counts a capture, so it waits for a permission the person can still refuse.
+    // Opening the stream reserves a slot, so it waits for a permission the person can still refuse.
     const allowed = yield* Deferred.make<boolean>();
     // The mic may open after the stream call failed, and a take the stream lost must not report listening.
     const listening = duringHandoff(

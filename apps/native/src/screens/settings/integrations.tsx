@@ -8,11 +8,9 @@ import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAutologUsage } from "@/data/autolog-cap";
-import { useNow } from "@/data/use-now";
 import { ASSISTANTS } from "@/domain/assistants";
 import type { ConnectedApp } from "@/domain/assistants";
 import { formatSentenceDate } from "@/domain/dates";
-import { monthlyResetDate } from "@/domain/free-plan";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useMcpConnections } from "@/hooks/use-mcp-connections";
 import { useProLocked } from "@/hooks/use-pro-locked";
@@ -52,7 +50,7 @@ export function Integrations() {
     const connections = useMcpConnections();
     const locked = useProLocked();
     const usage = useAutologUsage(db);
-    const now = useNow();
+
     const apps = connections.kind === "ready" ? connections.apps : [];
     const onRows = rows.filter((row) => row.on);
     const offRows = rows.filter((row) => !row.on);
@@ -62,7 +60,11 @@ export function Integrations() {
         router.push({ params: { id }, pathname: "/settings/integrations/assistant/[id]" });
     const allowance = locked ? (
         <LimitRow
-            detail={t("settings.usage.resets", { date: formatSentenceDate(monthlyResetDate(now), language) })}
+            detail={
+                usage.reset
+                    ? t("settings.usage.resets", { date: formatSentenceDate(usage.reset, language) })
+                    : undefined
+            }
             label={t("settings.freePlan.pool")}
             limit={FREE_FILLED_PER_MONTH}
             onPress={() => router.push("/settings/usage")}

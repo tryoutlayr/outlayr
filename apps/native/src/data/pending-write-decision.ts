@@ -87,6 +87,7 @@ export interface SettledOccurrence {
 }
 
 export interface PendingWriteFacts {
+    filedAt?: number;
     access: AutologAccess;
     banks: readonly { currency: string; id: string; name: string }[];
     cards: readonly WalletCard[];
@@ -547,7 +548,7 @@ export function decidePendingWrite(
     }
     const autolog = autologSourceOf(write);
     const note = filedName(write);
-    const fresh: Fresh = holdsAutolog(facts.usage, facts.access, autolog, write.date)
+    const fresh: Fresh = holdsAutolog(facts.usage, facts.access, autolog, facts.filedAt ?? write.date)
         ? { kind: "hold" }
         : {
               account,

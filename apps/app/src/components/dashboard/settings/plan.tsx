@@ -1,7 +1,6 @@
 import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
-import { projectLimit } from "@outlayr/money/limit-projection";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLoaderData, useMatch, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -10,7 +9,6 @@ import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
 import { BuyPanel } from "@/components/dashboard/paywall/buy-panel";
-import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { StaleLine } from "@/components/ui/load-error";
 import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
@@ -27,14 +25,13 @@ import {
     usePurchaseBusy,
 } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
-import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
+import { FREE_LIMITS } from "@/lib/free-limits";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import type { PaywallTrigger } from "@/lib/paywall-trigger";
 import { isRecoveryError } from "@/lib/recovery";
 import { cn } from "@/lib/utils";
 
 import { ConfirmCancel } from "./confirm-cancel";
-import { useMinute } from "./minute";
 import { SectionHead, SettingRow, SettingsSection } from "./parts";
 import { STORE_URL, Figure, isManagedStore, useFormat, usePortal } from "./plan-parts";
 import type { Held } from "./plan-parts";
@@ -68,12 +65,10 @@ function FreeUsage() {
     const copy = useIntlayer("plan");
     const settings = useIntlayer("dashboard-settings");
     const counts = planUsage(useLedgerBooks());
-    const { ledger } = useDashboard();
-    const now = useMinute(ledger.now);
+
     const limitsResult = useQuery(limitsQuery);
     const limits = limitsResult.data;
-    const captures = limits && !limits.pro ? projectLimit(limits.captures, now) : null;
-    const used = captures === null ? null : Math.max(0, captures.capacity - captures.left);
+    const used = limits && !limits.pro ? Math.min(FREE_LIMITS.captures, limits.automaticEntries.used) : null;
     let capturesValue: ReactNode;
     if (limits === undefined) {
         capturesValue = limitsResult.isError ? (
@@ -90,7 +85,7 @@ function FreeUsage() {
             <span className="text-app-body">
                 {settings.account.of({
                     count: <CountValue>{used}</CountValue>,
-                    total: <CountValue>{captures?.capacity ?? FREE_LIMITS.captures}</CountValue>,
+                    total: <CountValue>{FREE_LIMITS.captures}</CountValue>,
                 })}
             </span>
         );
@@ -116,11 +111,6 @@ function FreeUsage() {
             ))}
             <SettingRow label={copy.use.extraProfiles}>
                 <span className="text-app-label font-medium">{settings.usage.pro}</span>
-            </SettingRow>
-            <SettingRow label={copy.use.autoLog}>
-                <span className="text-app-body font-mono tabular-nums">
-                    {settings.usage.autoLogCap({ count: FREE_AUTO_LOG })}
-                </span>
             </SettingRow>
             <SettingRow label={copy.use.captures}>{capturesValue}</SettingRow>
         </SettingsSection>

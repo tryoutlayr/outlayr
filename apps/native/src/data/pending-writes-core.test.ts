@@ -1381,7 +1381,42 @@ describe("the free auto-log cap", () => {
         reopenDrains();
         await seedCategories(db);
         await Effect.runPromise(writeAutologAccess(db, "free"));
+        vi.setSystemTime(NOW);
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
         await Effect.runPromise(Meta.set(db, "autologUsage", usageForMonth()));
+    });
+
+    it("charges the filing month and access for each alert, including income, before syncing", async () => {
+        await Effect.runPromise(Meta.set(db, "autologUsage", {}));
+        await Effect.runPromise(writeAutologAccess(db, "open"));
+        await Effect.runPromise(applyPendingWrites(db, [fare("paid", "Book", 1)], NOW));
+        await Effect.runPromise(writeAutologAccess(db, "pending"));
+        await Effect.runPromise(applyPendingWrites(db, [fare("unknown", "Train", 2)], NOW));
+        await Effect.runPromise(writeAutologAccess(db, "free"));
+        const income = { ...fare("income", "Rebate", 3), income: true, date: NOW.getTime() - 8 * 24 * HOUR };
+        await Effect.runPromise(applyPendingWrites(db, [income, fare("free", "Coffee", 4)], NOW));
+        await Effect.runPromise(writeAutologAccess(db, "open"));
+        const balance = await Effect.runPromise(Meta.get(db, "automaticEntries"));
+        expect(balance?.active.pending.map((op) => op.filedAt)).toStrictEqual([NOW.getTime(), NOW.getTime()]);
+        await expect(liveRows(db)).resolves.toHaveLength(4);
+    });
+
+    it("charges an alert that files after Pro lapses during the notification read", async () => {
+        await Effect.runPromise(Meta.set(db, "autologUsage", {}));
+        await Effect.runPromise(writeAutologAccess(db, "open"));
+        const bank = walletWrite("bank", { dedupeKey: "notification:expense:bank", text: "€12.00 at Bakery" });
+        await Effect.runPromise(
+            drainPendingWrites(
+                db,
+                () => claiming([bank]),
+                () => undefined,
+                () => writeAutologAccess(db, "free").pipe(Effect.orDie, Effect.as(new Map()))
+            )
+        );
+        const balance = await Effect.runPromise(Meta.get(db, "automaticEntries"));
+        expect(balance?.active.pending).toHaveLength(1);
     });
 
     it("leaves the last free slot to the earlier push even when a Wallet charge needs no read", async () => {

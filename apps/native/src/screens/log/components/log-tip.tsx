@@ -15,6 +15,7 @@ import { useAccountBalance, useBankAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
 import { useMeta } from "@/data/app-meta";
 import type { LogTip } from "@/data/app-meta-registry";
+import { useEntryUsage } from "@/data/autolog-cap";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useFirstWeek } from "@/data/transactions";
 import { useNow } from "@/data/use-now";
@@ -94,7 +95,7 @@ function ShortArmTip({ db }: { db: Database }) {
 
     const firstWeekDismissed = useMeta(db, "firstWeekDismissed");
     const access = useMeta(db, "autologAccess");
-    const nudgeDue = dueAutologNudge(useMeta(db, "autologUsage"), access, useMeta(db, "autologNudge"), nowMs) !== null;
+    const nudgeDue = dueAutologNudge(useEntryUsage(db).usage, access, useMeta(db, "autologNudge"), nowMs) !== null;
     const { accountId } = useAuthSession();
     const week = useFirstWeek(db, accountId, nowMs, tip !== null && locked && !firstWeekDismissed && !nudgeDue);
     const visibleTip = week === null ? tip : null;

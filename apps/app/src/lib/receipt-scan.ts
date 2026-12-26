@@ -14,7 +14,7 @@ import { openAccounts } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
 import { blankValues, wallText } from "./entry-writes";
 import type { EntryValues } from "./entry-writes";
-import { scanImage } from "./installment-scan";
+import { scanId, scanImage } from "./installment-scan";
 import { money } from "./ledger";
 
 export const MAX_RECEIPT_FILE_BYTES = 10 * 1024 * 1024;
@@ -73,11 +73,13 @@ function regionOf(language: string) {
 export async function scanReceipt(
     image: ArrayBuffer,
     ledger: Ledger,
-    language: string
+    language: string,
+    file: File
 ): Promise<{ draft: typeof ReceiptDraft.Type; ok: true } | { ok: false; reason: ScanFailure }> {
     const reply = await convexClient()
         .action(api.receiptScan.scan, {
             ...promptNames(ledger.books),
+            captureId: scanId(file),
             aiConsent: AI_CONSENT_VERSION,
             currency: ledger.currency,
             image,

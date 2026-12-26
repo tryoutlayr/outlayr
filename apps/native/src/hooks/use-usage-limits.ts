@@ -5,13 +5,13 @@ import { useState, useSyncExternalStore } from "react";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
+import { useEntryUsage } from "@/data/autolog-cap";
 import { noteLimitHit } from "@/data/limit-hit-core";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { filledPoolFull } from "@/domain/autolog-cap";
-import { monthlyResetDate } from "@/domain/free-plan";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
-import { captureAllowance, projectLimit } from "@/domain/usage-limits";
+import { projectLimit } from "@/domain/usage-limits";
 import type { LimitBucket, UsageLimits } from "@/domain/usage-limits";
 import { useMirror, useTimers } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
@@ -34,17 +34,19 @@ interface BurstNotice {
 }
 
 export type LimitNotice =
-    | (CapturesNotice & { kind: "capturesEmpty"; source: "phone" | "account" })
+    | (CapturesNotice & { kind: "capturesEmpty" })
     | (CapturesNotice & { kind: "capturesLast" })
     | (BurstNotice & { kind: "last" })
     | (BurstNotice & { kind: "paused" });
 
-export function useUsageLimitsResult(): UsageLimits | null | Error | undefined {
-    return useQueries(USAGE_LIMITS_REQUEST).limits;
+export function useUsageLimitsResult(accountId?: string): UsageLimits | null | Error | undefined {
+    const request =
+        accountId === undefined ? USAGE_LIMITS_REQUEST : { limits: { args: { accountId }, query: api.limits.mine } };
+    return useQueries(request).limits;
 }
 
-export function useUsageLimits(): UsageLimits | null | undefined {
-    const result = useUsageLimitsResult();
+export function useUsageLimits(accountId?: string): UsageLimits | null | undefined {
+    const result = useUsageLimitsResult(accountId);
     return result instanceof Error ? undefined : result;
 }
 
@@ -81,10 +83,13 @@ function spentLast(before: LimitBucket, after: LimitBucket): boolean {
 }
 
 function lastNotice(feature: CaptureFeature, before: UsageLimits, after: UsageLimits): LimitNotice | null {
-    const beforeCaptures = captureAllowance(before);
-    const afterCaptures = captureAllowance(after);
-    if (beforeCaptures !== null && afterCaptures !== null && spentLast(beforeCaptures, afterCaptures)) {
-        return { capacity: afterCaptures.capacity, kind: "capturesLast", resetsAt: atWrite(afterCaptures).nextAt };
+    if (
+        !before.pro &&
+        !after.pro &&
+        before.automaticEntries.used < FREE_FILLED_PER_MONTH &&
+        after.automaticEntries.used >= FREE_FILLED_PER_MONTH
+    ) {
+        return { capacity: FREE_FILLED_PER_MONTH, kind: "capturesLast", resetsAt: null };
     }
     if (spentLast(before[feature], after[feature])) {
         return { kind: "last", nextAt: atWrite(after[feature]).nextAt };
@@ -95,7 +100,7 @@ function lastNotice(feature: CaptureFeature, before: UsageLimits, after: UsageLi
 export function useLimitNotice(feature: CaptureFeature, refusal: LimitRefusal | null) {
     const db = useDatabase();
     const access = useMeta(db, "autologAccess");
-    const usage = useMeta(db, "autologUsage");
+    const { usage, reset } = useEntryUsage(db);
     const nowMs = useNow();
     const limits = useUsageLimits();
     const [seen, setSeen] = useState(limits);
@@ -118,29 +123,19 @@ export function useLimitNotice(feature: CaptureFeature, refusal: LimitRefusal | 
     });
 
     let refused: LimitNotice | null = null;
-    const captures = limits ? captureAllowance(limits) : null;
+    const fullOnAccount = limits && !limits.pro && limits.automaticEntries.used >= FREE_FILLED_PER_MONTH;
     if (refusal === "rateLimited") {
         refused = { kind: "paused", nextAt: limits ? atWrite(limits[feature]).nextAt : null };
-    } else if (refusal !== null && filledPoolFull(usage, access, nowMs)) {
+    } else if (refusal !== null && (fullOnAccount || filledPoolFull(usage, access, nowMs))) {
         refused = {
             capacity: FREE_FILLED_PER_MONTH,
             kind: "capturesEmpty",
-            source: "phone",
-            resetsAt: Math.max(
-                monthlyResetDate(nowMs).getTime(),
-                captures && projectLimit(captures, nowMs).left === 0 ? (atWrite(captures).nextAt ?? 0) : 0
-            ),
-        };
-    } else if (refusal !== null && captures !== null) {
-        refused = {
-            capacity: captures.capacity,
-            kind: "capturesEmpty",
-            source: "account",
-            resetsAt: atWrite(captures).nextAt,
+            resetsAt: reset?.getTime() ?? null,
         };
     }
 
-    const candidate = refused ?? last;
+    const candidate =
+        refused ?? (last?.kind === "capturesLast" ? { ...last, resetsAt: reset?.getTime() ?? null } : last);
     const now = useTickingNow(candidate !== null);
     const expired = candidate !== null && "nextAt" in candidate && candidate.nextAt !== null && candidate.nextAt <= now;
 

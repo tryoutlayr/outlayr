@@ -24,7 +24,7 @@ import { useProLocked } from "@/lib/account-state";
 import { allowPlanScan, hasPlanScanConsent } from "@/lib/ai-consent";
 import { convexClient } from "@/lib/convex";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
-import { scanImage, scannedSeed } from "@/lib/installment-scan";
+import { scanId, scanImage, scannedSeed } from "@/lib/installment-scan";
 import { openPaywall } from "@/lib/paywall-trigger";
 
 import type { AccountFlow } from "./flows";
@@ -186,6 +186,7 @@ export function ScanDialog({
         const result = await convexClient()
             .action(api.installmentScan.scan, {
                 accounts: [account.name],
+                captureId: scanId(file),
                 aiConsent: AI_CONSENT_VERSION,
                 currency: account.currency,
                 image,

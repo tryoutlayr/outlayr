@@ -28,6 +28,9 @@ const STORED_TODAY = {
     aiConsentV2: BOOL,
     aiEnrichment: BOOL,
     animatedCharts: BOOL,
+    automaticEntries: [
+        JSON.stringify({ active: { accountId: null, legacy: null, pending: [], snapshot: null }, saved: [] }),
+    ],
     autologAccess: ["free", "open", "pending"],
     autologNudge: [JSON.stringify({ dismissed: 1, month: "2026-11", shown: 2 })],
     autologUsage: [JSON.stringify({ "2026-11": { held: true, used: 30 } }), "{}"],

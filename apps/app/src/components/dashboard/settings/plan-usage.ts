@@ -1,13 +1,9 @@
 import { freeLimitUsage } from "@outlayr/money/free-limits";
 
+import { FREE_LIMITS } from "@/lib/free-limits";
 import type { LedgerBooks } from "@/lib/ledger-books";
 
 type UsageBooks = Pick<LedgerBooks, "accounts" | "budgets" | "savingsGoals">;
-
-export interface CaptureBucket {
-    readonly capacity: number;
-    readonly value: number;
-}
 
 export function planUsage({ accounts, budgets, savingsGoals }: UsageBooks) {
     const live = accounts.filter((account) => account.deletedAt === null);
@@ -28,9 +24,11 @@ export function planUsage({ accounts, budgets, savingsGoals }: UsageBooks) {
 }
 
 /** The table's counts plus whether the visit was refused a capture, which only the limits answer knows. */
-export function planCounts(books: UsageBooks, limits: { captures: CaptureBucket; pro: boolean } | null | undefined) {
-    const captures =
-        limits && !limits.pro ? Math.max(0, Math.round(limits.captures.capacity - limits.captures.value)) : null;
+export function planCounts(
+    books: UsageBooks,
+    limits: { automaticEntries: { used: number }; pro: boolean } | null | undefined
+) {
+    const captures = limits && !limits.pro ? Math.min(FREE_LIMITS.captures, limits.automaticEntries.used) : null;
     return { ...planUsage(books), captures };
 }
 

@@ -150,7 +150,7 @@ export function ReceiptDialog({
         }
         setPhase({ file, kind: "reading" });
         const ledger = committer.current();
-        const result = await scanReceipt(image.image, ledger, locale);
+        const result = await scanReceipt(image.image, ledger, locale, file);
         if (!live()) {
             return;
         }

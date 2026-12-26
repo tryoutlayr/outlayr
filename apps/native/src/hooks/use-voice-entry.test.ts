@@ -5,7 +5,10 @@ import * as Option from "effect/Option";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { readAutologUsage, writeAutologAccess } from "@/data/autolog-cap-core";
+import { updateEntries } from "@/data/automatic-entries-core";
 import { migratedDatabase } from "@/db/test-database";
+import { monthUsage } from "@/domain/autolog-cap";
+import { acknowledgeEntries, switchEntries } from "@/domain/automatic-entries";
 import type { CapturePool } from "@/hooks/use-capture-pool";
 import type { RealtimeStart, Take } from "@/hooks/use-realtime-transcript";
 import type { SpeakOutcome, ThreadTurn, VoiceThreadTransport } from "@/lib/cloud-ai";
@@ -121,11 +124,17 @@ beforeEach(() => {
 });
 
 describe("useVoiceEntry", () => {
-    it("charges the device pool only once when Say more finishes a second take", async () => {
+    it("keeps Say more on one capture without adding a device charge to the server result", async () => {
         const db = migratedDatabase();
         await Effect.runPromise(writeAutologAccess(db, "free"));
         const pool = { db, full: false, openPaywall: vi.fn() };
-        const transport = makeTransport({ speakText: () => Effect.succeed({ ...OK, order: turns.length + 1 }) });
+        const ids = new Set<string>();
+        const transport = makeTransport({
+            speakText: ({ captureId }) => {
+                ids.add(captureId);
+                return Effect.succeed({ ...OK, order: turns.length + 1 });
+            },
+        });
         transcript.finish.mockResolvedValue({ kind: "transcript", text: "coffee" });
         const { result, rerender } = mount(transport, pool, false, true);
         for (const order of [1, 2]) {
@@ -144,8 +153,18 @@ describe("useVoiceEntry", () => {
                 });
             }
         }
-        const usage = await Effect.runPromise(readAutologUsage(db));
-        expect(Object.values(usage).map(({ used }) => used)).toStrictEqual([1]);
+        const now = Date.now();
+        await Effect.runPromise(
+            updateEntries(db, (state) =>
+                acknowledgeEntries(
+                    switchEntries(state, "owner"),
+                    { accountId: "owner", operations: [] },
+                    { used: ids.size, startsAt: now - 60_000, resetsAt: now + 60_000, timeZone: "UTC" }
+                )
+            )
+        );
+        const usage = await Effect.runPromise(readAutologUsage(db, now));
+        expect(monthUsage(usage, now).used).toBe(1);
     });
 
     it("cancels an open spoken take when typed text is sent and ignores the old take's late answer", async () => {

@@ -107,7 +107,7 @@ export interface VoiceTransport {
     /** Stays pending for good once `signal` aborts. */
     answer: (threadId: string, order: number, signal: AbortSignal) => Promise<TurnAnswer>;
     endThread: (threadId: string) => Promise<null>;
-    openStream: (args: { threadId?: string }) => Promise<VoiceStreamReply>;
+    openStream: (args: { captureId: string; threadId?: string }) => Promise<VoiceStreamReply>;
     previewText: (args: {
         request: VoiceRequest;
         takeId: string;
@@ -115,12 +115,14 @@ export interface VoiceTransport {
         transcript: string;
     }) => Promise<void>;
     speak: (args: {
+        captureId: string;
         audio: ArrayBuffer;
         request: VoiceRequest;
         takeId: string | null;
         threadId: string;
     }) => Promise<VoiceSpeakReply>;
     speakText: (args: {
+        captureId: string;
         request: VoiceRequest;
         takeId: string | null;
         threadId: string;
@@ -175,11 +177,7 @@ export const convexVoiceTransport = (): VoiceTransport => ({
             signal.addEventListener("abort", stop);
         }),
     endThread: (threadId) => convexClient().mutation(api.voiceEntry.endThread, { threadId }),
-    openStream: ({ threadId }) =>
-        convexClient().action(
-            api.voiceEntry.openStream,
-            threadId === undefined ? { aiConsent: AI_CONSENT_VERSION } : { aiConsent: AI_CONSENT_VERSION, threadId }
-        ),
+    openStream: (args) => convexClient().action(api.voiceEntry.openStream, { ...args, aiConsent: AI_CONSENT_VERSION }),
     previewText: ({ request, takeId, threadId, transcript }) =>
         convexClient()
             .action(api.voiceEntry.previewText, {
@@ -189,15 +187,17 @@ export const convexVoiceTransport = (): VoiceTransport => ({
                 transcript,
             })
             .then(() => undefined),
-    speak: ({ audio, request, takeId, threadId }) =>
+    speak: ({ captureId, audio, request, takeId, threadId }) =>
         convexClient().action(api.voiceEntry.speak, {
+            captureId,
             ...ledgerArgs(request),
             audio,
             ...takeArgs(takeId),
             threadId,
         }),
-    speakText: ({ request, takeId, threadId, transcript }) =>
+    speakText: ({ captureId, request, takeId, threadId, transcript }) =>
         convexClient().action(api.voiceEntry.speakText, {
+            captureId,
             ...ledgerArgs(request),
             ...takeArgs(takeId),
             threadId,
@@ -216,6 +216,7 @@ export const convexVoiceTransport = (): VoiceTransport => ({
 });
 
 interface Take extends VoiceTakeMetrics {
+    captureId: string;
     clip: Uint8Array[] | null;
     /** Aborted when the take ends, which closes its subscriptions. */
     ending: AbortController;
@@ -235,6 +236,7 @@ interface Take extends VoiceTakeMetrics {
 }
 
 const newTake = (id: number, at: number): Take => ({
+    captureId: crypto.randomUUID(),
     clip: [],
     connectionDropped: false,
     endedBy: null,
@@ -410,7 +412,10 @@ export function createVoiceTake(
 
     const openSession = async (mine: Take, retried = false): Promise<SessionOutcome | null> => {
         const asked = threadId;
-        const reply = await within(transport.openStream(asked === null ? {} : { threadId: asked }), STREAM_TIMEOUT_MS);
+        const reply = await within(
+            transport.openStream({ captureId: mine.captureId, threadId: asked ?? undefined }),
+            STREAM_TIMEOUT_MS
+        );
         if (!live(mine)) {
             if (
                 asked === null &&
@@ -543,12 +548,19 @@ export function createVoiceTake(
         const spoken = await within(
             mode.kind === "text"
                 ? transport.speakText({
+                      captureId: mine.captureId,
                       request: sent,
                       takeId: mine.takeId,
                       threadId: thread,
                       transcript: mode.text,
                   })
-                : transport.speak({ audio: mode.audio, request: sent, takeId: mine.takeId, threadId: thread }),
+                : transport.speak({
+                      captureId: mine.captureId,
+                      audio: mode.audio,
+                      request: sent,
+                      takeId: mine.takeId,
+                      threadId: thread,
+                  }),
             SPEAK_TIMEOUT_MS
         );
         if (!live(mine)) {
