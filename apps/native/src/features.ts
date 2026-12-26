@@ -328,6 +328,17 @@ export const features = {
         says: ["send Ori a photo", "read this receipt", "screenshot of a payment", "photo of an order"],
         steps: [{ see: "I didn't find a purchase or a payment" }, { see: "Choose another photo" }],
     },
+    "ori-plan": {
+        link: "/dev/sheets?sheet=ori-plan",
+        proves: "Several changes come as one list, each can be left out, and the button counts what it will save.",
+        says: [
+            "Ori several changes",
+            "change a saved expense with Ori",
+            "delete an expense with Ori",
+            "list of changes",
+        ],
+        steps: [{ see: "3 changes to save" }, { press: 'label="Almuerzo" role="checkbox"' }, { see: "Save 2 changes" }],
+    },
     "ori-offtopic": {
         link: "/dev/sheets?sheet=ori-offtopic",
         proves: "An off-topic request says Ori only helps with money and keeps example requests in reach.",
@@ -340,7 +351,9 @@ export const features = {
         says: ["Ori unsupported request", "can't do that yet", "what Ori can log"],
         steps: [
             { see: "I can't do that yet." },
-            { see: "For now I log expenses, income and transfers, and answer questions about them." },
+            {
+                see: "For now I log, change and delete expenses, income and transfers, and answer questions about them.",
+            },
         ],
     },
     "ori-offline": {

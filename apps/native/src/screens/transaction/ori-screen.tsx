@@ -4,8 +4,9 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RecurringType } from "@outlayr/money/recurrence";
 import * as Effect from "effect/Effect";
 import { useNavigation, useRouter } from "expo-router";
+import type { Href } from "expo-router";
 import { useRef, useState } from "react";
-import { Keyboard, View } from "react-native";
+import { Alert, Keyboard, View } from "react-native";
 
 import { AccountPickerSheet } from "@/components/account-picker-sheet";
 import { AmountEntrySheet } from "@/components/amount-entry-sheet";
@@ -16,6 +17,8 @@ import { LimitToast } from "@/components/limit-toast";
 import { OriAnswer } from "@/components/ori/ori-answer";
 import { OriDateSheet } from "@/components/ori/ori-date-sheet";
 import type { OriInputHandle } from "@/components/ori/ori-dock";
+import { OriSavedSlip } from "@/components/ori/ori-saved-slip";
+import type { SavedNotice } from "@/components/ori/ori-saved-slip";
 import { OriScreenView } from "@/components/ori/ori-screen-view";
 import { OriTextSheet } from "@/components/ori/ori-text-sheet";
 import type { OriTextTarget } from "@/components/ori/ori-text-sheet";
@@ -33,6 +36,8 @@ import { useNow } from "@/data/use-now";
 import { pendingCategoryFor } from "@/domain/category-presets";
 import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
+import { chosenWrites } from "@/domain/ori-plan";
+import type { PlanWrite } from "@/domain/ori-plan";
 import { paywallHref } from "@/domain/paywall-trigger";
 import {
     localIsoDate,
@@ -53,10 +58,13 @@ import { useTranslation } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
 import { notifyUndoable } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
+import { useCommitLatch } from "@/screens/budgets/components/use-commit-latch";
 import { handOff } from "@/screens/installments/use-screenshot-import";
 import { openAppSettings, voidFlowCommand } from "@/state/entry-commands";
 import { entryHref } from "@/state/entry-params";
 import { logged } from "@/state/entry-save";
+import { undoLedgerChange } from "@/state/ledger-change";
+import { saveOriPlan } from "@/state/ori-plan";
 import { undoSavedEntry } from "@/state/saved-entry-undo";
 import { useAtomCommand } from "@/state/use-atom-command";
 
@@ -73,12 +81,21 @@ type Filing = NonNullable<ReturnType<typeof savableEntry>>;
 
 const dateAt = (ms: number) => new Date(ms);
 
+const addsEntry = (write: PlanWrite) => write.do === "add" && write.draft.kind === "entry";
+
+interface Saved {
+    /** Only an expense or income is worth asking for a rating. */
+    asksRating: boolean;
+    title: string;
+    undo: Effect.Effect<unknown, Error>;
+}
+
 interface NewestSave {
-    id: string | null;
+    saved: Saved | null;
 }
 
 /** The store's rating sheet opens over the Log, so only the newest save asks for it, once its Undo is gone. */
-const newestSave: NewestSave = { id: null };
+const newestSave: NewestSave = { saved: null };
 
 function savedTitleKey(kind: SavedVoiceKind): TranslatableKey {
     if (kind === "expense") {
@@ -119,13 +136,10 @@ function requestTextOf(phase: VoicePhase, heard: string | null, lastSaid: string
     if (phase.kind === "idle" || phase.kind === "starting" || phase.kind === "listening") {
         return null;
     }
-    if (phase.kind === "sending" || phase.kind === "thinking" || phase.kind === "answered" || phase.kind === "missed") {
-        return phase.text;
-    }
     if (phase.kind === "review") {
         return heard ?? lastSaid;
     }
-    return phase.transcript;
+    return phase.kind === "failed" ? phase.transcript : phase.text;
 }
 
 // oxlint-disable-next-line complexity -- one screen composes the review, its pickers and the one save path; the sub-hooks own their state.
@@ -140,7 +154,7 @@ export function OriVoiceScreen() {
     const runFlow = useAtomCommand(voidFlowCommand);
     const createAccount = useCreateAccount();
     const entitled = useProEntitled();
-    const { accounts, currency, live, proposal, recording } = useVoiceRecorder(db, false);
+    const { accounts, currency, live, proposal, readPlan, recording, rows } = useVoiceRecorder(db, false);
     const {
         attach,
         cancel,
@@ -151,15 +165,18 @@ export function OriVoiceScreen() {
         listenAgain,
         partial,
         phase,
-        resume,
+        reopen,
         retry,
+        reviewed,
         sendText,
         sight,
         threadId,
         turns,
     } = recording;
 
+    const latch = useCommitLatch();
     const [saving, setSaving] = useState(false);
+    const [slip, setSlip] = useState<{ key: number; notice: SavedNotice } | null>(null);
     const [inputText, setInputText] = useState("");
     const inputRef = useRef<OriInputHandle | null>(null);
     const entryAccountRef = useRef<BottomSheetModal>(null);
@@ -172,18 +189,30 @@ export function OriVoiceScreen() {
     const [dateOpen, setDateOpen] = useState(false);
     const [scheduleOpen, setScheduleOpen] = useState(false);
     const [textTarget, setTextTarget] = useState<{ field: "merchant" | "details"; target: OriTextTarget } | null>(null);
+    /** The row of a plan the category picker is open for. Null picks for the card. */
+    const [unfiled, setUnfiled] = useState<ResolvedVoiceEntry | null>(null);
     const [transferLeg, setTransferLeg] = useState<"from" | "to" | null>(null);
 
     const examples = useOriExamples(db, accounts);
-    const { answered, editEntry, editTransfer, proof, resolved, suggestions, unsaved, waiting } = useVoiceCorrections({
-        phase,
-        proposal,
-        sight,
-        threadId,
-    });
+    const {
+        advance,
+        answered,
+        editEntry,
+        fileRow,
+        editTransfer,
+        openUnsaved,
+        proof,
+        replacePlan,
+        shown,
+        suggestions,
+        toggleRow,
+        unsaved,
+        waiting,
+    } = useVoiceCorrections({ phase, proposal, reopen, reviewed, rows, sight, threadId });
+    const resolved = shown?.kind === "card" ? shown.draft : null;
     const entry = resolved?.kind === "entry" ? resolved : null;
     const transfer = resolved?.kind === "transfer" ? resolved : null;
-    const card = resolved ?? waiting;
+    const card = resolved ?? (waiting?.kind === "card" ? waiting.draft : null);
     const cardEntry = card?.kind === "entry" ? card : null;
     const merchantMark = useMerchantMark(
         cardEntry !== null && cardEntry.merchant.trim() !== "" ? cardEntry.merchant : null,
@@ -212,13 +241,22 @@ export function OriVoiceScreen() {
         router.back();
     };
 
+    /** Hands the one on screen to its form. Ori stays open underneath while others wait to be saved. */
+    const finishIn = (href: Href) => {
+        if (advance()) {
+            router.push(href);
+        } else {
+            router.replace(href);
+        }
+    };
+
     const openForm = (draft: ResolvedVoiceEntry, attachment: string | null) => {
         const accountLive =
             draft.accountId === null ||
             live.accountIds.has(draft.accountId) ||
             getAccountById(db, draft.accountId)?.archivedAt === null;
         const receipt = proof?.receipt ?? null;
-        router.replace(
+        finishIn(
             entryHref({
                 accountId: accountLive ? (draft.accountId ?? undefined) : undefined,
                 accountUnresolved: draft.accountUnresolved || !accountLive,
@@ -251,7 +289,7 @@ export function OriVoiceScreen() {
     const openTransferForm = (draft: ResolvedVoiceTransfer) => {
         const from = legSeed(draft.fromAccount, draft.fromUnresolved);
         const to = legSeed(draft.toAccount, draft.toUnresolved);
-        router.replace({
+        finishIn({
             params: {
                 amount: String(draft.amount),
                 currency: draft.currency,
@@ -266,54 +304,112 @@ export function OriVoiceScreen() {
         });
     };
 
-    const undo = (saved: SavedVoice) => {
-        if (newestSave.id === saved.id) {
-            newestSave.id = null;
+    const holdSave = () => {
+        if (!latch.hold()) {
+            return false;
         }
-        void runFlow(logged("Failed to undo the saved voice entry")(undoSavedEntry(db, saved.id)));
+        setSaving(true);
+        return true;
     };
 
-    const offerUndo = (saved: SavedVoice) =>
+    const releaseSave = () => {
+        latch.release();
+        setSaving(false);
+    };
+
+    const undo = (saved: Saved) => {
+        if (newestSave.saved === saved) {
+            newestSave.saved = null;
+        }
+        void runFlow(logged("Failed to undo what Ori saved")(saved.undo));
+    };
+
+    const askForRating = (saved: Saved) => {
+        if (saved.asksRating && newestSave.saved === saved) {
+            void runFlow(logged("Failed to flag a review ask")(Meta.set(db, "reviewPending", true)));
+        }
+    };
+
+    const finishSaving = (saved: Saved) => {
+        haptics("success");
+        newestSave.saved = saved;
+        void runFlow(logged("Failed to postpone the review ask")(Meta.set(db, "reviewPending", false)));
+        const onClosed = () => askForRating(saved);
+        if (advance()) {
+            releaseSave();
+            setSlip((last) => ({
+                key: (last?.key ?? 0) + 1,
+                notice: { onClosed, onUndo: () => undo(saved), title: saved.title },
+            }));
+            return;
+        }
+        if (navigation.isFocused()) {
+            router.back();
+        }
         notifyUndoable({
             actionLabel: t("common.undo"),
             duration: UNDO_WINDOW_MS,
             kind: "cleared",
             onActionPress: () => undo(saved),
-            onClosed: () => {
-                if (saved.kind !== "transfer" && newestSave.id === saved.id) {
-                    void runFlow(logged("Failed to flag a review ask")(Meta.set(db, "reviewPending", true)));
-                }
-            },
-            title: t(savedTitleKey(saved.kind)),
+            onClosed,
+            title: saved.title,
         });
+    };
 
-    const finishSaving = (saved: SavedVoice) => {
-        haptics("success");
-        newestSave.id = saved.id;
-        void runFlow(logged("Failed to postpone the review ask")(Meta.set(db, "reviewPending", false)));
-        if (navigation.isFocused()) {
-            router.back();
+    const savedVoice = ({ id, kind }: SavedVoice): Saved => ({
+        asksRating: kind !== "transfer",
+        title: t(savedTitleKey(kind)),
+        undo: undoSavedEntry(db, id),
+    });
+
+    const savePlan = (writes: readonly PlanWrite[]) => {
+        if (writes.length === 0 || !holdSave()) {
+            return;
         }
-        offerUndo(saved);
+        const count = writes.length;
+        const deletes = writes.every((write) => write.do === "delete");
+        void runFlow(
+            saveOriPlan(db, writes).pipe(
+                Effect.map((changes) => {
+                    finishSaving({
+                        asksRating: writes.some(addsEntry),
+                        title: t(deletes ? "voice.plan.deleted" : "voice.plan.saved", { count }),
+                        undo: undoLedgerChange(db, changes),
+                    });
+                    return null;
+                }),
+                Effect.catchCause((cause) =>
+                    Effect.logError("Failed to save a plan", cause).pipe(
+                        Effect.map(() => {
+                            releaseSave();
+                            if (phase.kind === "planned") {
+                                replacePlan(readPlan(phase));
+                            }
+                            Alert.alert(t("voice.plan.failed.title"), t("voice.plan.failed.body"));
+                            return null;
+                        })
+                    )
+                )
+            )
+        );
     };
 
     const save = (draft: ResolvedVoiceEntry, filing: Filing) => {
-        if (saving) {
+        if (!holdSave()) {
             return;
         }
-        setSaving(true);
         const attachment = proof === null ? null : keptScan(proof.image);
         void runFlow(
             saveVoiceEntry(db, draft, filing, proof === null ? null : { attachment, receipt: proof.receipt }).pipe(
                 Effect.map((saved) => {
                     if (saved === null) {
-                        setSaving(false);
+                        releaseSave();
                         if (navigation.isFocused()) {
                             openForm(draft, attachment);
                         }
                         return null;
                     }
-                    finishSaving(saved);
+                    finishSaving(savedVoice(saved));
                     return null;
                 })
             )
@@ -321,21 +417,20 @@ export function OriVoiceScreen() {
     };
 
     const saveTransfer = (draft: ResolvedVoiceTransfer, from: { id: string }, to: { id: string }) => {
-        if (saving) {
+        if (!holdSave()) {
             return;
         }
-        setSaving(true);
         void runFlow(
             saveVoiceTransfer(db, draft, from, to).pipe(
                 Effect.map((saved) => {
                     if (saved === null) {
-                        setSaving(false);
+                        releaseSave();
                         if (navigation.isFocused()) {
                             openTransferForm(draft);
                         }
                         return null;
                     }
-                    finishSaving(saved);
+                    finishSaving(savedVoice(saved));
                     return null;
                 })
             )
@@ -408,6 +503,24 @@ export function OriVoiceScreen() {
         }
     };
 
+    const pressRow = (key: string) => {
+        const row = shown?.kind === "plan" ? shown.rows.find((candidate) => candidate.key === key) : undefined;
+        if (row?.problem?.kind === "needsCategory") {
+            setUnfiled(row.problem.draft);
+            categoryRef.current?.present();
+            return;
+        }
+        toggleRow(key);
+    };
+
+    const file = (filing: Filing) => {
+        if (unfiled === null) {
+            editEntry({ category: filing });
+        } else {
+            fileRow(unfiled, filing);
+        }
+    };
+
     const pickCategory = (category: Category) => {
         categoryRef.current?.dismiss();
         if (
@@ -418,12 +531,12 @@ export function OriVoiceScreen() {
         ) {
             return;
         }
-        editEntry({ category: { categoryId: category.id, pendingCategory: null } });
+        file({ categoryId: category.id, pendingCategory: null });
     };
 
     const createCategory = (name: string) => {
         categoryRef.current?.dismiss();
-        editEntry({ category: { categoryId: null, pendingCategory: pendingCategoryFor(name, null) } });
+        file({ categoryId: null, pendingCategory: pendingCategoryFor(name, null) });
     };
 
     const openMerchant = () => {
@@ -505,6 +618,10 @@ export function OriVoiceScreen() {
         if (saving) {
             return;
         }
+        if (shown?.kind === "plan") {
+            savePlan(chosenWrites(shown));
+            return;
+        }
         if (entry !== null) {
             const filing = stillCurrent(entry, live) ? savableEntry(entry) : null;
             if (filing !== null) {
@@ -569,8 +686,14 @@ export function OriVoiceScreen() {
         }
     };
 
+    const waits = unsaved.next !== null;
+
     const manual = () => {
-        router.replace("/transactions/create");
+        if (waits) {
+            router.push("/transactions/create");
+        } else {
+            router.replace("/transactions/create");
+        }
     };
 
     const accountName = (id: string) =>
@@ -586,14 +709,13 @@ export function OriVoiceScreen() {
                         <OriAnswer
                             nowMs={nowMs}
                             // Leaving this screen discards a card that is not saved yet, so it stays underneath.
-                            onOpen={(href) => (unsaved === null ? router.dismissTo(href) : router.push(href))}
+                            onOpen={(href) => (waits ? router.push(href) : router.dismissTo(href))}
                             question={phase.question}
                         />
                     ) : null
                 }
                 categoryName={categoryName}
                 closeDisabled={saving}
-                draft={resolved}
                 entitled={entitled}
                 examples={examples}
                 fromName={fromName}
@@ -608,7 +730,10 @@ export function OriVoiceScreen() {
                 onClose={close}
                 onEditAccount={() => voiceAccount.openPicker()}
                 onEditAmount={openAmount}
-                onEditCategory={() => categoryRef.current?.present()}
+                onEditCategory={() => {
+                    setUnfiled(null);
+                    categoryRef.current?.present();
+                }}
                 onEditDate={openDate}
                 onEditDetails={openDetails}
                 onEditFrom={() => openTransferAccount("from")}
@@ -621,8 +746,13 @@ export function OriVoiceScreen() {
                 onInputFocus={hush}
                 onListenAgain={speak}
                 onManual={manual}
+                onOpenUnsaved={() => {
+                    // The save under way would otherwise finish on another one.
+                    if (!saving) {
+                        openUnsaved();
+                    }
+                }}
                 onPlan={openPlan}
-                onResume={resume}
                 onRetrySame={retry}
                 onSave={onSave}
                 onSeePro={() => router.push(paywallHref("captures"))}
@@ -632,16 +762,30 @@ export function OriVoiceScreen() {
                 }}
                 onStartListening={speak}
                 onStop={finish}
-                overlay={<LimitToast feature="voiceEntry" {...limit} />}
+                onPressPlanRow={pressRow}
+                overlay={
+                    <>
+                        <LimitToast feature="voiceEntry" {...limit} />
+                        {slip === null ? null : (
+                            <OriSavedSlip
+                                durationMs={UNDO_WINDOW_MS}
+                                key={slip.key}
+                                notice={slip.notice}
+                                onHide={() => setSlip(null)}
+                            />
+                        )}
+                    </>
+                }
                 partial={partial}
                 phase={phase}
                 photo={sight?.photo ?? null}
                 requestText={requestText}
                 saving={saving}
+                shown={shown}
                 suggestions={suggestions}
                 toName={toName}
-                unsavedDraft={unsaved}
-                waitingDraft={waiting}
+                unsaved={unsaved}
+                waiting={waiting}
                 zone={zone}
             />
             <AccountPickerSheet
@@ -680,11 +824,11 @@ export function OriVoiceScreen() {
             />
             <CategoryPickerSheet
                 db={db}
-                income={entry?.income ?? false}
+                income={(unfiled ?? entry)?.income ?? false}
                 onCreate={createCategory}
                 onSelect={pickCategory}
                 ref={categoryRef}
-                selectedId={entry?.categoryId ?? null}
+                selectedId={unfiled === null ? (entry?.categoryId ?? null) : null}
             />
             <AmountEntrySheet
                 code={resolved?.currency ?? "USD"}

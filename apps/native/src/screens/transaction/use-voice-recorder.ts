@@ -1,14 +1,21 @@
 import { useGlobalCurrency } from "@/data/app-meta";
+import { readOriPlanLedger } from "@/data/ori-plan-ledger";
+import { usePendingDeletes } from "@/data/use-deferred-delete";
+import { useInsightsCalendar } from "@/data/use-insights";
 import type { Database } from "@/db/client";
+import { resolveOriPlan } from "@/domain/ori-plan";
 import { resolveVoiceDraft } from "@/domain/voice-entry";
 import { useCapturePool } from "@/hooks/use-capture-pool";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { useVoiceEntry } from "@/hooks/use-voice-entry";
+import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { useLanguage } from "@/i18n/context";
 import { languageSubtag } from "@/i18n/languages";
 
 import { usePromptLedger } from "./use-prompt-ledger";
 import { useResolvedPhase } from "./use-resolved-phase";
+
+type Planned = Extract<VoicePhase<ReturnType<typeof usePromptLedger>["context"]>, { kind: "planned" }>;
 
 export function useVoiceRecorder(db: Database, onboarding: boolean) {
     const { language } = useLanguage();
@@ -36,6 +43,14 @@ export function useVoiceRecorder(db: Database, onboarding: boolean) {
     const proposal = useResolvedPhase(phase, (next) =>
         next.kind === "review" ? resolveVoiceDraft({ ...next.context, draft: next.draft, now: new Date() }) : null
     );
+    const calendar = useInsightsCalendar(db);
+    const pending = usePendingDeletes();
+    const readPlan = ({ context: sent, plan }: Planned) => {
+        const now = new Date();
+        const ledger = readOriPlanLedger(db, now, pending);
+        return resolveOriPlan({ calendar, context: sent, language, ledger, now, plan });
+    };
+    const rows = useResolvedPhase(phase, (next) => (next.kind === "planned" ? readPlan(next) : null));
 
-    return { accounts, context, currency, live, proposal, recording };
+    return { accounts, context, currency, live, proposal, readPlan, recording, rows };
 }

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
@@ -76,8 +77,25 @@ async function runTransaction(db: TransactionDatabase, task: () => Promise<void>
     }
 }
 
+class JoinedWriteError extends Schema.TaggedError<JoinedWriteError>()("JoinedWriteError", {}) {}
+
+interface Hold {
+    /** A write that joined failed. */
+    broken: boolean;
+    readonly db: object;
+    /** False once it ends, which a detached fiber can outlive. */
+    open: boolean;
+}
+
+/** The transaction the running fiber is inside. */
+const Held = Context.Reference<Hold | null>("outlayr/db/transaction/Held", { defaultValue: () => null });
+
 class BodyFailedError extends Schema.TaggedError<BodyFailedError>()("BodyFailedError", {}) {}
 
+/**
+ * Called inside another on the same database, it joins that one, so repo calls that each open their own can make one
+ * write. A joined body that fails rolls back the whole, even if its caller carries on: its half cannot go back alone.
+ */
 export const transaction = <A, E, R, E2>(
     db: TransactionDatabase,
     body: Effect.Effect<A, E, R>,
@@ -85,7 +103,18 @@ export const transaction = <A, E, R, E2>(
 ): Effect.Effect<A, E | E2, R> =>
     Effect.uninterruptible(
         Effect.gen(function* runInTransaction() {
-            const run = Effect.runPromiseExitWith(yield* Effect.context<R>());
+            const outer = yield* Held;
+            if (outer?.db === db && outer.open) {
+                return yield* body.pipe(
+                    Effect.tapCause(() =>
+                        Effect.sync(() => {
+                            outer.broken = true;
+                        })
+                    )
+                );
+            }
+            const hold: Hold = { broken: false, db, open: true };
+            const run = Effect.runPromiseExitWith(Context.add(yield* Effect.context<R>(), Held, hold));
             let exit: Exit.Exit<A, E> | undefined;
             const committed = yield* Effect.exit(
                 Effect.tryPromise({
@@ -93,8 +122,12 @@ export const transaction = <A, E, R, E2>(
                     try: () =>
                         withTransaction(db, async () => {
                             exit = await run(body);
+                            hold.open = false;
                             if (Exit.isFailure(exit)) {
                                 throw new BodyFailedError();
+                            }
+                            if (hold.broken) {
+                                throw new JoinedWriteError();
                             }
                         }),
                 })

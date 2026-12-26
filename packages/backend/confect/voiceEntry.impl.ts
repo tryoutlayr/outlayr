@@ -113,7 +113,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
         return success;
     }
 
-    const { asked, attempt, previous, turnId, unfinished } = begun;
+    const { asked, attempt, planned, previous, turnId, unfinished } = begun;
     // Only the newest draft matters while the preceding write is in flight.
     const partials = yield* Queue.sliding<ProposedDraft | null>(1);
     const writer = yield* Effect.forkChild(
@@ -132,7 +132,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     );
     const generate = (timeoutMs: number) =>
         generateObject(model, ModelOutput, {
-            messages: turnMessages(previous, text, context, { asked, unfinished }),
+            messages: turnMessages(previous, text, context, { asked, planned, unfinished }),
             onPartial(fields) {
                 const draft = partialDraft(fields, context, text, previous?.draft);
                 if (draft !== null) {
@@ -153,7 +153,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     yield* Fiber.join(writer);
     const result = Option.isNone(answered)
         ? { failed: true as const }
-        : { proposed: proposeDraft(answered.value, context, text, previous?.draft) };
+        : { proposed: proposeDraft(answered.value, context, text, previous?.draft, planned) };
     yield* runMutation(refs.internal.voiceEntry.answerTurn, { attempt, result, turnId });
     return Option.isNone(answered) ? failure("providerError", text) : success;
 });

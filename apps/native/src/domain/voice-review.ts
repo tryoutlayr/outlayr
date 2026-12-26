@@ -4,6 +4,7 @@ import type { DraftField, VoiceDraft, VoiceQuote } from "@/lib/cloud-ai";
 
 import type { PendingCategory } from "./category-presets";
 import { minorUnitsFor } from "./money";
+import type { ReadPlan } from "./ori-plan";
 import type {
     AccountCandidate,
     ResolvedRecurrence,
@@ -47,6 +48,9 @@ const FIELD_QUOTE = (quotes: readonly VoiceQuote[] | null, field: VoiceQuote["fi
     quotes !== null && quotes.some((quote) => quote.field === field);
 
 // Quotes tell which fields were spoken; absent quotes leave only accountName, and only when it is missing.
+/** What waits for Save: one card, or the rows of a plan. */
+export type UnsavedWork = { draft: ResolvedVoiceDraft; kind: "card" } | ({ kind: "plan" } & ReadPlan);
+
 export function suggestedVoiceFields(draft: VoiceDraft, quotes: readonly VoiceQuote[] | null): SuggestedVoiceFields {
     if (draft.kind === "transfer") {
         const accountSaid = FIELD_QUOTE(quotes, "account");

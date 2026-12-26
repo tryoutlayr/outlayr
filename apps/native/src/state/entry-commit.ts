@@ -257,19 +257,11 @@ export const rememberSavedEntry = Effect.fn("EntryCommit.rememberSavedEntry")(fu
 
 const detached = <E>(message: string, step: Step<E>) => Effect.forkDetach(logged(message)(step));
 
-export const commitEntry = Effect.fn("EntryCommit.commit")(function* commitEntry<E>(commit: EntryCommit<E>) {
-    const saved = yield* writeEntry(commit).pipe(Effect.exit);
-    if (Exit.isFailure(saved)) {
-        const failure = Cause.squash(saved.cause);
-        const missingCategory = failure instanceof PendingCategoryError;
-        const missingRate = failure instanceof ExpenseSharesError && failure.reason === "no-rate";
-        yield* Effect.logError(
-            missingCategory ? "Failed to create the pending category" : "Failed to save transaction",
-            failure
-        );
-        return { kind: "failed", missingCategory, missingRate } as const;
-    }
-    const id = saved.value;
+/** What follows a save once its row is committed: nothing here may fail it, or a form would write it twice. */
+export const noteSavedEntry = Effect.fn("EntryCommit.noteSaved")(function* noteSavedEntry<E>(
+    commit: EntryCommit<E>,
+    id: string
+) {
     const { db, draft } = commit;
     const mode = commit.initial === undefined ? "create" : "edit";
     if (mode === "create") {
@@ -291,8 +283,24 @@ export const commitEntry = Effect.fn("EntryCommit.commit")(function* commitEntry
     ) {
         yield* logged("Failed to start the log tips")(recordTipsStart(db, commit.source));
     }
-    // The row is committed: nothing below may reopen a form that would write it twice.
     yield* rememberSavedEntry(db, draft.accountId, mode === "create" ? { id, merchant: draft.merchant } : null);
+});
+
+export const commitEntry = Effect.fn("EntryCommit.commit")(function* commitEntry<E>(commit: EntryCommit<E>) {
+    const saved = yield* writeEntry(commit).pipe(Effect.exit);
+    if (Exit.isFailure(saved)) {
+        const failure = Cause.squash(saved.cause);
+        const missingCategory = failure instanceof PendingCategoryError;
+        const missingRate = failure instanceof ExpenseSharesError && failure.reason === "no-rate";
+        yield* Effect.logError(
+            missingCategory ? "Failed to create the pending category" : "Failed to save transaction",
+            failure
+        );
+        return { kind: "failed", missingCategory, missingRate } as const;
+    }
+    const id = saved.value;
+    const { db, draft } = commit;
+    yield* noteSavedEntry(commit, id);
     const carry = commit.carry?.(id) ?? null;
     if (carry !== null) {
         yield* detached("Failed to carry the merchant lookup to its other rows", carry);

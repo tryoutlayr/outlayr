@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -154,5 +155,50 @@ describe("transaction", () => {
         const exit = await Effect.runPromiseExit(transaction(db, Effect.succeed(1), toCommitError));
 
         expect(Exit.isFailure(exit) && String(exit.cause)).toContain("CommitError");
+    });
+
+    it("joins the transaction already open, and starts its own once that one is over", async () => {
+        const log: string[] = [];
+        const db = database(log);
+        const write = (name: string) =>
+            transaction(
+                db,
+                Effect.sync(() => log.push(name)),
+                toCommitError
+            );
+
+        await Effect.runPromise(
+            Effect.gen(function* plan() {
+                const later = yield* transaction(
+                    db,
+                    Effect.gen(function* both() {
+                        yield* write("one");
+                        yield* write("two");
+                        return yield* Effect.forkDetach(Effect.andThen(Effect.sleep(5), write("later")));
+                    }),
+                    toCommitError
+                );
+                yield* Fiber.join(later);
+            })
+        );
+        expect(log).toStrictEqual(["BEGIN", "one", "two", "COMMIT", "BEGIN", "later", "COMMIT"]);
+    });
+
+    it("rolls back everything when a write that joined fails, even if its caller carries on", async () => {
+        const log: string[] = [];
+        const db = database(log);
+        const exit = await Effect.runPromiseExit(
+            transaction(
+                db,
+                Effect.gen(function* plan() {
+                    yield* Effect.ignore(
+                        transaction(db, Effect.fail(new BodyError({ message: "nope" })), toCommitError)
+                    );
+                }),
+                toCommitError
+            )
+        );
+        expect(Exit.isFailure(exit)).toBe(true);
+        expect(log).toStrictEqual(["BEGIN", "ROLLBACK"]);
     });
 });

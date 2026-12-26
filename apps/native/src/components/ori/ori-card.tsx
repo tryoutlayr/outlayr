@@ -168,7 +168,7 @@ export function OriAmountRow({ amount, code, income, onPress }: OriAmountRowProp
     );
 }
 
-function scheduleLabel(t: ReturnType<typeof useTranslation>, recurrence: ResolvedRecurrence) {
+export function scheduleLabel(t: ReturnType<typeof useTranslation>, recurrence: ResolvedRecurrence) {
     return t("transaction.schedule.every", { interval: intervalPhrase(t, recurrence.type, recurrence.coefficient) });
 }
 
