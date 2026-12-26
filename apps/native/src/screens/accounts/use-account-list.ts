@@ -60,6 +60,7 @@ export function useAccountList() {
                 pushedDebts.length ===
             0,
         goals,
+        pushedDebtCount: pushedDebts.length,
         openDetail: (id: string) => {
             router.push({
                 params: { accountId: id },

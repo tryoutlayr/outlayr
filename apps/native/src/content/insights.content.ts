@@ -3,6 +3,22 @@ import type { Dictionary } from "intlayer";
 
 const insights = {
     content: {
+        "insights.empty.heading": t({
+            en: "Where does your money go?",
+            de: "Wohin geht dein Geld?",
+            es: "¿En qué gastas tu dinero?",
+            fr: "Où va ton argent ?",
+            pt: "Para onde vai seu dinheiro?",
+        }),
+        "insights.empty.body": t({
+            en: "Log an expense to see your spending by category.",
+            de: "Erfasse eine Ausgabe, um deine Ausgaben nach Kategorie zu sehen.",
+            es: "Registra un gasto para ver cuánto gastas por categoría.",
+            fr: "Ajoute une dépense pour voir tes dépenses par catégorie.",
+            pt: "Registre uma despesa para ver seus gastos por categoria.",
+            "pt-PT": "Regista uma despesa para veres os teus gastos por categoria.",
+        }),
+
         "insights.answers.allCategories": t({
             en: "All categories",
             de: "Alle Kategorien",
@@ -731,85 +747,13 @@ const insights = {
             fr: "Rien à afficher",
             pt: "Nada para mostrar",
         }),
-        "insights.sample.badge": t({
-            en: "Sample",
-            de: "Beispiel",
-            es: "Ejemplo",
-            fr: "Exemple",
-            pt: "Exemplo",
-        }),
-        "insights.sample.body": t({
-            en: "Yours starts filling in from your first entry.",
-            de: "Deine Auswertung füllt sich ab dem ersten Eintrag.",
-            es: "El tuyo empieza a llenarse desde tu primer registro.",
-            fr: "Le vôtre se remplit dès votre première opération.",
-            pt: "O seu começa a se preencher no seu primeiro lançamento.",
-            "pt-PT": "O seu começa a preencher-se com o seu primeiro registo.",
-        }),
-        "insights.sample.cta": t({
+        "insights.empty.cta": t({
             en: "Log your first expense",
             de: "Erste Ausgabe erfassen",
             es: "Registra tu primer gasto",
             fr: "Saisir votre première dépense",
             pt: "Registre sua primeira despesa",
             "pt-PT": "Registe a sua primeira despesa",
-        }),
-        "insights.sample.dining": t({
-            en: "Dining Out",
-            de: "Restaurants",
-            es: "Restaurantes",
-            fr: "Restaurants",
-            pt: "Restaurantes",
-        }),
-        "insights.sample.groceries": t({
-            en: "Groceries",
-            de: "Lebensmittel",
-            es: "Súper",
-            fr: "Courses",
-            pt: "Mercado",
-            "pt-PT": "Supermercado",
-        }),
-        "insights.sample.headline": t({
-            en: "This is what a month looks like",
-            de: "So sieht ein Monat aus",
-            es: "Así se ve un mes",
-            fr: "Voici à quoi ressemble un mois",
-            pt: "Assim fica um mês",
-        }),
-        "insights.sample.month": t({
-            en: "March",
-            de: "März",
-            es: "Marzo",
-            fr: "Mars",
-            pt: "Março",
-        }),
-        "insights.sample.priorLabel": t({
-            en: "February",
-            de: "Februar",
-            es: "Febrero",
-            fr: "Février",
-            pt: "Fevereiro",
-        }),
-        "insights.sample.shopping": t({
-            en: "Shopping",
-            de: "Shopping",
-            es: "Compras",
-            fr: "Achats",
-            pt: "Compras",
-        }),
-        "insights.sample.transport": t({
-            en: "Transport",
-            de: "Mobilität",
-            es: "Transporte",
-            fr: "Transports",
-            pt: "Transporte",
-        }),
-        "insights.sample.verdict": t({
-            en: "{delta} less than February. {category} alone dropped {moved}.",
-            de: "{delta} weniger als im Februar. Allein {category} ist um {moved} gesunken.",
-            es: "{delta} menos que febrero. Solo {category} bajó {moved}.",
-            fr: "{delta} de moins qu'en février, dont {moved} rien que sur {category}.",
-            pt: "{delta} a menos que fevereiro. Só {category} caiu {moved}.",
         }),
         "insights.recap.card.days": t({
             en: "{logged} of {total} days logged",

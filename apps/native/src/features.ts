@@ -424,6 +424,54 @@ export const features = {
             { see: "4 payments waiting" },
         ],
     },
+    "search-empty": {
+        link: "/search",
+        proves: "An empty Search screen offers a first action.",
+        says: ["empty search"],
+        steps: [{ see: "Add an expense" }],
+    },
+    "runway-empty": {
+        link: "/runway",
+        proves: "An empty Runway screen offers a first action.",
+        says: ["empty runway"],
+        steps: [{ see: "Add starting balance" }],
+    },
+    "installments-empty": {
+        link: "/installments",
+        proves: "An empty Installments screen offers a first action.",
+        says: ["empty installments"],
+        steps: [{ see: "Paying in parts?" }],
+    },
+    "debts-empty": {
+        link: "/debts",
+        proves: "An empty Debts screen offers a first action.",
+        says: ["empty debts"],
+        steps: [{ see: "Who do you owe?" }],
+    },
+    "goals-empty": {
+        link: "/goals",
+        proves: "An empty Goals screen offers a first action.",
+        says: ["empty goals"],
+        steps: [{ see: "What are you saving for?" }],
+    },
+    "accounts-empty": {
+        link: "/accounts",
+        proves: "The Accounts link opens Balances and starts a cash account.",
+        says: ["first cash account"],
+        steps: [{ see: "Where do you keep your money?" }, { press: 'label="Cash"' }, { see: "New Account" }],
+    },
+    "balances-empty": {
+        link: "/balances?view=accounts",
+        proves: "An empty Balances screen offers a first action.",
+        says: ["empty balances"],
+        steps: [{ see: "Where do you keep your money?" }],
+    },
+    "insights-empty": {
+        link: "/insights",
+        proves: "An empty Insights screen offers a first action.",
+        says: ["empty insights"],
+        steps: [{ see: "Where does your money go?" }],
+    },
     "search-ledger": {
         link: "/search",
         proves: "Search opens from the ledger and waits for a note, category, or amount.",
@@ -812,7 +860,7 @@ export const features = {
         link: "/dev/runway?state=setup",
         proves: "An empty ledger gets the steps that make a projection possible.",
         says: ["set up runway", "empty runway"],
-        steps: [{ see: "Set up Runway" }, { see: "Connect bank alerts" }],
+        steps: [{ see: "Add starting balance" }, { see: "Payday" }],
     },
     "payday-invite": {
         link: "/dev/runway?state=due",

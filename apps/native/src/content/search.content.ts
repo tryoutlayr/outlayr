@@ -3,6 +3,14 @@ import type { Dictionary } from "intlayer";
 
 const search = {
     content: {
+        "search.empty.first": t({
+            en: "Add an expense to find it here by note, category or amount.",
+            de: "Erfasse eine Ausgabe, um sie über Notiz, Kategorie oder Betrag zu finden.",
+            es: "Agrega un gasto para buscarlo por nota, categoría o monto.",
+            fr: "Ajoute une dépense pour la retrouver par note, catégorie ou montant.",
+            pt: "Adicione uma despesa para buscá-la por nota, categoria ou valor.",
+        }),
+
         "search.empty.idle.body": t({
             en: "Find an entry by its note, category, or amount.",
             de: "Finde einen Eintrag über seine Notiz, Kategorie oder seinen Betrag.",

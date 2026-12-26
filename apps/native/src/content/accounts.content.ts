@@ -3,6 +3,22 @@ import type { Dictionary } from "intlayer";
 
 const accounts = {
     content: {
+        "accounts.first.title": t({
+            en: "Where do you keep your money?",
+            de: "Wo bewahrst du dein Geld auf?",
+            es: "¿Dónde guardas tu dinero?",
+            fr: "Où gardes-tu ton argent ?",
+            pt: "Onde você guarda seu dinheiro?",
+            "pt-PT": "Onde guardas o teu dinheiro?",
+        }),
+        "accounts.first.bank": t({
+            en: "Bank account",
+            de: "Bankkonto",
+            es: "Cuenta bancaria",
+            fr: "Compte bancaire",
+            pt: "Conta bancária",
+        }),
+
         "accounts.a11y.addEntry": t({
             en: "Add entry",
             de: "Eintrag hinzufügen",
@@ -544,14 +560,6 @@ const accounts = {
             fr: "Non rapproché",
             pt: "Não compensado",
             "pt-PT": "Não compensado",
-        }),
-        "accounts.empty": t({
-            en: "Add an account to track its balance.",
-            de: "Füge ein Konto hinzu, um den Kontostand zu verfolgen.",
-            es: "Agrega una cuenta para consultar su saldo.",
-            "es-ES": "Añade una cuenta para consultar su saldo.",
-            fr: "Ajoutez un compte pour suivre son solde.",
-            pt: "Adicione uma conta para acompanhar o saldo.",
         }),
         "accounts.emptyBankPlan": t({
             en: "Bank sync comes with Pro + Banking.",

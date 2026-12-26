@@ -24,7 +24,7 @@ export default function AccountCreateScreen() {
 
             <CloseToolbar placement="right" />
 
-            <AccountEditor liability={kind === "liability"} mode="create" />
+            <AccountEditor cash={kind === "cash"} liability={kind === "liability"} mode="create" />
         </>
     );
 }

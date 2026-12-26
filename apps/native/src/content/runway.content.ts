@@ -3,6 +3,29 @@ import type { Dictionary } from "intlayer";
 
 const runway = {
     content: {
+        "runway.first.title": t({
+            en: "How much do you have today?",
+            de: "Wie viel hast du heute?",
+            es: "¿Cuánto tienes hoy?",
+            fr: "Combien as-tu aujourd’hui ?",
+            pt: "Quanto você tem hoje?",
+            "pt-PT": "Quanto tens hoje?",
+        }),
+        "runway.first.body": t({
+            en: "Start with cash or a checking account. Add payday to see how long it will last.",
+            de: "Starte mit Bargeld oder einem Girokonto. Ergänze den Zahltag, um zu sehen, wie lange das Geld reicht.",
+            es: "Empieza con efectivo o una cuenta corriente. Agrega tu próxima fecha de cobro para ver cuánto te durará.",
+            fr: "Commence par tes espèces ou ton compte courant. Ajoute ta prochaine paie pour voir combien de temps ton argent durera.",
+            pt: "Comece com dinheiro ou uma conta corrente. Adicione o próximo pagamento para ver quanto tempo o dinheiro vai durar.",
+        }),
+        "runway.first.add": t({
+            en: "Add starting balance",
+            de: "Anfangssaldo hinzufügen",
+            es: "Agregar saldo inicial",
+            fr: "Ajouter le solde initial",
+            pt: "Adicionar saldo inicial",
+        }),
+
         "runway.add": t({
             en: "Add",
             de: "Hinzufügen",

@@ -99,7 +99,12 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                 <BalancesViewToggle {...toggle} />
             </View>
             {empty ? (
-                <AccountsEmpty />
+                <ScrollView
+                    className="flex-1"
+                    contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 104 }}
+                >
+                    <AccountsEmpty />
+                </ScrollView>
             ) : (
                 <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
                     <NetHeader currency={currency} db={db} debts={debts} />

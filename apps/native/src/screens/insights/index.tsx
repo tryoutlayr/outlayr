@@ -38,9 +38,9 @@ import { AnswerCards } from "./components/answer-cards";
 import { AnswersPaceChart } from "./components/answers-pace-chart";
 import { EverythingElse } from "./components/everything-else";
 import type { EverythingRow } from "./components/everything-else";
+import { InsightsEmpty } from "./components/insights-empty";
 import { InsightsPad, PAD_CHART_HEIGHT } from "./components/insights-pad";
 import { InsightsPeriodMenu } from "./components/insights-period-menu";
-import { InsightsSample } from "./components/insights-sample";
 import { InsightsWide } from "./components/insights-wide";
 import type { StayUnderLine } from "./components/insights-wide";
 import { InsightsWindow } from "./components/insights-window";
@@ -211,14 +211,13 @@ export function Insights() {
     const { onScroll, reveal, scrollRef } = useTourScrollReveal();
     const tabScroll = useTabScroll("insights", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     const everything = useTourTarget("insights.everything", 22, reveal);
-    // The sample sheet renders without `EverythingElse`, so the spotlight waits for a real ledger.
-    useTourAutoStart("insights", result.hasHistory);
     const docked = useGlassTabBar();
-    // The sample has its own button for the first entry.
+    useTourAutoStart("insights", result.hasHistory);
+    // The empty state has its own button for the first entry.
     useAddMenu(result.hasHistory ? "log" : null);
 
     if (!result.hasHistory) {
-        return <InsightsSample onAddTransaction={() => router.push("/transactions/create")} title={padTitle} />;
+        return <InsightsEmpty onAddTransaction={() => router.push("/transactions/create")} title={padTitle} />;
     }
 
     const selectPeriod = (value: number) => {

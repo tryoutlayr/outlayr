@@ -7,6 +7,9 @@ import { InstallmentSection } from "@/screens/accounts/installment-list";
 import { useAccountList } from "@/screens/accounts/use-account-list";
 import { useGoalFlow } from "@/screens/balances/goal-flow";
 import { SavingsGoalsSection } from "@/screens/budgets/components/savings-goals-section";
+import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
+
+import { isDebtsEmpty, isInstallmentsEmpty, MoneyToolEmpty } from "./money-tool-empty";
 
 /** The Balances Accounts sections, on a plain list a focused destination can stand on. */
 export function GoalsScreen() {
@@ -15,6 +18,15 @@ export function GoalsScreen() {
     const router = useRouter();
     const openGoal = (id: string) => router.push({ pathname: "/goals/[id]", params: { id } });
     const goalFlow = useGoalFlow();
+
+    if (goals.length === 0) {
+        return (
+            <>
+                <MoneyToolEmpty kind="goals" onPress={goalFlow.start} />
+                {goalFlow.sheets}
+            </>
+        );
+    }
 
     return (
         <>
@@ -37,7 +49,13 @@ export function GoalsScreen() {
 
 export function DebtsScreen() {
     const insets = useSafeAreaInsets();
-    const { currency, debts } = useAccountList();
+    const { pushedDebtCount, currency, debts } = useAccountList();
+    const items = useNewDebtItems();
+
+    const add = items.find((item) => item.id === "owe");
+    if (isDebtsEmpty(debts, pushedDebtCount) && add !== undefined) {
+        return <MoneyToolEmpty kind="debts" onPress={add.onPress} />;
+    }
 
     return (
         <View className="bg-m3-surface flex-1">
@@ -51,6 +69,12 @@ export function DebtsScreen() {
 export function InstallmentsScreen() {
     const insets = useSafeAreaInsets();
     const { debts } = useAccountList();
+    const items = useNewDebtItems();
+
+    const add = items.find((item) => item.id === "installments");
+    if (isInstallmentsEmpty(debts) && add !== undefined) {
+        return <MoneyToolEmpty kind="installments" onPress={add.onPress} />;
+    }
 
     return (
         <View className="bg-m3-surface flex-1">

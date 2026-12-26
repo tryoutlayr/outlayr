@@ -15,6 +15,8 @@ import { useGoalFlow } from "@/screens/balances/goal-flow";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
 import { useColors } from "@/theme/use-colors";
 
+import { isDebtsEmpty, isInstallmentsEmpty, MoneyToolEmpty } from "./money-tool-empty";
+
 /** The Balances Accounts sections, on a plain list a focused destination can stand on. */
 function ToolList({ children }: { children: ReactNode }) {
     const colors = useColors();
@@ -44,22 +46,31 @@ export function GoalsScreen() {
 
     return (
         <>
-            <ToolList>
-                <GoalsSection currency={currency} goals={goals} onAdd={goalFlow.start} onOpen={openGoal} />
-            </ToolList>
+            {goals.length === 0 ? (
+                <MoneyToolEmpty kind="goals" onPress={goalFlow.start} />
+            ) : (
+                <ToolList>
+                    <GoalsSection currency={currency} goals={goals} onAdd={goalFlow.start} onOpen={openGoal} />
+                </ToolList>
+            )}
             {goalFlow.sheets}
         </>
     );
 }
 
 export function DebtsScreen() {
-    const { currency, debts } = useAccountList();
+    const { currency, pushedDebtCount, debts } = useAccountList();
     const items = useNewDebtItems();
     const t = useTranslation();
     useAddMenu({
         label: t("debts.add.prompt"),
         sections: [{ id: "debts", rows: items.filter((item) => item.id !== "installments") }],
     });
+
+    const add = items.find((item) => item.id === "owe");
+    if (isDebtsEmpty(debts, pushedDebtCount) && add !== undefined) {
+        return <MoneyToolEmpty kind="debts" onPress={add.onPress} />;
+    }
 
     return (
         <ToolList>
@@ -76,6 +87,11 @@ export function InstallmentsScreen() {
         label: t("debts.add.prompt"),
         sections: [{ id: "installments", rows: items.filter((item) => item.id === "installments") }],
     });
+
+    const add = items.find((item) => item.id === "installments");
+    if (isInstallmentsEmpty(debts) && add !== undefined) {
+        return <MoneyToolEmpty kind="installments" onPress={add.onPress} />;
+    }
 
     return (
         <ToolList>
