@@ -4,7 +4,7 @@ import Image01Icon from "@hugeicons-pro/core-stroke-rounded/Image01Icon";
 import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { BottomSheet } from "panelui-native/components/bottom-sheet";
 import { Button } from "panelui-native/components/button";
 import { cn } from "panelui-native/utils/cn";
@@ -245,7 +245,9 @@ export function AiConsentPromptSheet({
     // A native sheet draws above the app lock, so it would stay answerable while locked.
     const lockOpen = useAppLockOpen();
     const covered = useAuthCovered();
-    const shown = open && lockOpen && !covered;
+    // It also draws above a screen a link opens over this one, where an answer would close that screen instead.
+    const focused = useIsFocused();
+    const shown = open && lockOpen && !covered && focused;
     return (
         <BottomSheet
             native
