@@ -5,8 +5,8 @@ Zapier Platform CLI integration for Outlayr. It calls the Outlayr MCP server ove
 ## Setup
 
 1. `vp install` at the repo root.
-2. Set `CLIENT_ID` with `vp dlx zapier-platform-cli@19.3.0 env:set <version> CLIENT_ID=<id>` (and in a local `.env` for `zapier test`). It comes from registering a public OAuth client at <https://edge.tryoutlayr.com/mcp/oauth/register> with the redirect URI `https://zapier.com/dashboard/auth/oauth/return/App<ID>CLIAPI/`, where `<ID>` is the app ID Zapier assigns. There is no client secret: the client uses PKCE.
-3. Login with `vp dlx zapier-platform-cli@19.3.0 login` once, and link an app with `vp dlx zapier-platform-cli@19.3.0 register` or `link`.
+2. Set `CLIENT_ID` with `vp dlx zapier-platform-cli@19.4.0 env:set <version> CLIENT_ID=<id>` (and in a local `.env` for `zapier test`). It comes from registering a public OAuth client at <https://edge.tryoutlayr.com/mcp/oauth/register> with the redirect URI `https://zapier.com/dashboard/auth/oauth/return/App<ID>CLIAPI/`, where `<ID>` is the app ID Zapier assigns. There is no client secret: the client uses PKCE.
+3. Login with `vp dlx zapier-platform-cli@19.4.0 login` once, and link an app with `vp dlx zapier-platform-cli@19.4.0 register` or `link`.
 
 ## Commands
 
