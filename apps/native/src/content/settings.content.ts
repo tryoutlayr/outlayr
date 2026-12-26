@@ -32,13 +32,13 @@ const settings = {
             pt: "Licença GPL-3.0",
         }),
         "settings.about.intro": t({
-            en: "Outlayr is open source and free forever. It is built on the foundation of Dime, a beautiful expense tracker created by Rafael Soh, and is distributed under the GNU General Public License v3.0.",
-            de: "Outlayr ist Open Source und für immer kostenlos. Die App baut auf Dime auf, einem schönen Ausgaben-Tracker von Rafael Soh, und wird unter der GNU General Public License v3.0 vertrieben.",
-            es: "Outlayr es de código abierto y gratuito para siempre. Está basado en Dime, una hermosa app de gastos creada por Rafael Soh, y se distribuye bajo la GNU General Public License v3.0.",
-            fr: "Outlayr est open source et gratuit pour toujours. Il s'appuie sur Dime, une superbe app de suivi des dépenses créée par Rafael Soh, et il est distribué sous la GNU General Public License v3.0.",
-            pt: "O Outlayr é de código aberto e gratuito para sempre. É baseado no Dime, um lindo app de gastos criado por Rafael Soh, e é distribuído sob a GNU General Public License v3.0.",
+            en: "Outlayr is open source. It is built on the foundation of Dime, a beautiful expense tracker created by Rafael Soh, and is distributed under the GNU General Public License v3.0.",
+            de: "Outlayr ist Open Source. Die App baut auf Dime auf, einem schönen Ausgaben-Tracker von Rafael Soh, und wird unter der GNU General Public License v3.0 vertrieben.",
+            es: "Outlayr es de código abierto. Está basado en Dime, una hermosa app de gastos creada por Rafael Soh, y se distribuye bajo la GNU General Public License v3.0.",
+            fr: "Outlayr est open source. Il s'appuie sur Dime, une superbe app de suivi des dépenses créée par Rafael Soh, et il est distribué sous la GNU General Public License v3.0.",
+            pt: "O Outlayr é de código aberto. É baseado no Dime, um lindo app de gastos criado por Rafael Soh, e é distribuído sob a GNU General Public License v3.0.",
             "pt-PT":
-                "O Outlayr é de código aberto e gratuito para sempre. É baseado no Dime, uma bela app de despesas criada por Rafael Soh, e é distribuído ao abrigo da GNU General Public License v3.0.",
+                "O Outlayr é de código aberto. É baseado no Dime, uma bela app de despesas criada por Rafael Soh, e é distribuído ao abrigo da GNU General Public License v3.0.",
         }),
         "settings.about.licenceHeading": t({
             en: "Licence",
