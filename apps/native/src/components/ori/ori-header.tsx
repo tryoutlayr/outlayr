@@ -24,8 +24,8 @@ export function OriHeader({ photo = null, text }: { photo?: OriPhoto | null; tex
     const measure = useOriMeasure();
     return (
         <View onLayout={measure}>
-            <View className="flex-row items-center gap-3 px-5 pt-8 pb-4">
-                <OriSlot size={44} />
+            <View className="flex-row items-center gap-3 px-6 pt-4 pb-3">
+                <OriSlot size={40} />
                 <Animated.View className="flex-1 flex-row" entering={QUICK_IN}>
                     <OriWords text={text} />
                 </Animated.View>

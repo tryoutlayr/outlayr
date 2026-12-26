@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 
 import { useColors } from "@/theme/use-colors";
@@ -12,8 +12,9 @@ const BASE_HEIGHT = 4;
 const RANGE = 21;
 
 function WaveBar({ color, level, multiplier }: { color: string; level: SharedValue<number>; multiplier: number }) {
+    const reduced = useReducedMotion();
     const style = useAnimatedStyle(() => {
-        const sample = Math.min(1, Math.max(0, level.get()));
+        const sample = reduced ? 0.6 : Math.min(1, Math.max(0, level.get()));
         return { height: BASE_HEIGHT + sample * RANGE * multiplier };
     });
     return <Animated.View style={[{ backgroundColor: color, borderRadius: 2, width: 3 }, style]} />;

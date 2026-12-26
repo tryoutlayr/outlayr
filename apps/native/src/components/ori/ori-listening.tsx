@@ -76,9 +76,7 @@ export function OriListening({ partial, phase }: { partial: string; phase: Voice
                         </Text>
                     </Animated.View>
                 </View>
-            ) : (
-                <OriLiveWords partial={partial} />
-            )}
+            ) : null}
         </View>
     );
 }

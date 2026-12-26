@@ -295,10 +295,15 @@ export const features = {
         ],
     },
     "voice-entry": {
-        link: "/transactions/voice",
-        proves: "Ori opens listening with example requests and a text field, and the dock offers Done speaking while the mic is open.",
+        link: "/dev/sheets?sheet=ori-flow",
+        proves: "Replay a spoken expense and tap the mic to correct it while the entry stays visible.",
         says: ["add by voice", "dictate an expense", "voice entry", "ask Ori", "Ori"],
-        steps: [{ see: "I'm listening" }, { see: "Write to Ori" }, { see: "Done speaking" }],
+        steps: [
+            { see: "Which account?" },
+            { press: 'label="Talk to Ori" role="button"' },
+            { see: "Pagué con Banesco" },
+            { see: "Farmatodo" },
+        ],
     },
     "ori-from-add": {
         link: "/",
@@ -324,7 +329,7 @@ export const features = {
     },
     "ori-review": {
         link: "/dev/sheets?sheet=ori-review",
-        proves: "The Ori review card shows the merchant, amount, category, suggested account and suggested date, then Save.",
+        proves: "The Ori review card shows the merchant, amount, category, account and suggested date, then Save.",
         says: ["Ori review card", "review a spoken expense", "suggested by Ori"],
         steps: [
             { see: "Farmatodo" },

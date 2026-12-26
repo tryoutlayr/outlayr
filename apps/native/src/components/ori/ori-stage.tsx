@@ -306,7 +306,7 @@ export function OriWords({ text }: { text: string }) {
     const lineHeight = useCappedLineHeight(27.5, LARGEST_STANDARD_FONT_SCALE);
     return (
         <Text
-            className="text-muted font-sans-medium text-title flex-1"
+            className="text-foreground font-sans-medium text-body flex-1"
             // Their own words again; the answer under them needs the room.
             maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
             numberOfLines={2}

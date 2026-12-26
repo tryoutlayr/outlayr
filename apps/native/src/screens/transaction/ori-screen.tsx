@@ -194,7 +194,7 @@ function OriSession({
     const entitled = useProEntitled();
     const waitsForRequest = oriWaits(origin);
     const [about, setAbout] = useState(() => noticeAbout(origin));
-    const { accounts, currency, live, locked, proposal, reading, readPlan, recording } = useVoiceRecorder(db, {
+    const { accounts, context, currency, live, locked, proposal, reading, readPlan, recording } = useVoiceRecorder(db, {
         waits: waitsForRequest,
     });
     const {
@@ -318,7 +318,8 @@ function OriSession({
     );
 
     const lastSaid = [...turns].reverse().find((turn) => turn.kind === "said")?.text ?? null;
-    const requestText = sight === null ? requestTextOf(phase, heard, lastSaid) : t("voice.photo.request");
+    const currentRequest = sight === null ? requestTextOf(phase, heard, lastSaid) : t("voice.photo.request");
+    const requestText = waiting === null ? currentRequest : reviewed?.said || t("voice.photo.request");
 
     const rawTransfer = answered?.draft.kind === "transfer" ? answered.draft : null;
     const fromName = rawTransfer?.fromAccountName ?? null;
@@ -844,6 +845,48 @@ function OriSession({
         accounts.find((candidate) => candidate.id === id)?.name ?? getAccountById(db, id)?.name ?? null;
     const categoryName = (id: string) => getCategoryById(db, id)?.name ?? null;
 
+    const questionForEntry = () => {
+        if (!entry || saving) {
+            return null;
+        }
+        const account = entry.accountId === null || entry.accountUnresolved;
+        const unfiledEntry = (entry.categoryId === null && entry.pendingCategory === null) || entry.categoryUnresolved;
+        if (!account && !unfiledEntry) {
+            return null;
+        }
+        const candidates = account
+            ? accounts
+            : context.categories.filter((category) => category.income === entry.income);
+        const names = new Map<string, number>();
+        for (const { name } of candidates) {
+            const key = name?.trim().toLowerCase();
+            if (key) {
+                names.set(key, (names.get(key) ?? 0) + 1);
+            }
+        }
+        const choices = candidates
+            .flatMap(({ id, name }) => {
+                if (!name || names.get(name.trim().toLowerCase()) !== 1) {
+                    return [];
+                }
+                return [
+                    {
+                        label: name,
+                        onPress: () =>
+                            account
+                                ? pickEntryAccount(id)
+                                : editEntry({ category: { categoryId: id, pendingCategory: null } }),
+                    },
+                ];
+            })
+            .slice(0, 2);
+        if (choices.length === 0) {
+            return null;
+        }
+        const prompt = account ? t(entry.income ? "voice.ask.account" : "voice.ask.payment") : t("voice.ask.category");
+        return { choices, prompt };
+    };
+
     return (
         <View className="bg-background flex-1">
             {reader}
@@ -883,6 +926,7 @@ function OriSession({
                         ),
                 }}
                 accountName={accountName}
+                asksAccount={accounts.length > 0}
                 answer={
                     phase.kind === "answered" ? (
                         <OriAnswer nowMs={nowMs} onOpen={leaveFor} question={phase.question} />
@@ -903,6 +947,8 @@ function OriSession({
                     Keyboard.dismiss();
                     attach(source);
                 }}
+                onCancel={hush}
+                question={questionForEntry()}
                 onClose={close}
                 onEditAccount={() => voiceAccount.openPicker()}
                 onEditAmount={openAmount}

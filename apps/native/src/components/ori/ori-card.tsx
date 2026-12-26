@@ -40,15 +40,20 @@ interface OriRowProps {
     field?: OriField;
     label: string;
     onPress: () => void;
+    question?: boolean;
     suggested?: boolean;
     value: string;
 }
 
-export function OriFieldRow({ field, label, onPress, suggested = false, value }: OriRowProps) {
+export function OriFieldRow({ field, label, onPress, question = false, suggested = false, value }: OriRowProps) {
     const t = useTranslation();
     // Side by side at the largest sizes, a value breaks in the middle of a word.
     const stacked = useAccessibilityTextSize();
-    const valueClass = cn("text-foreground font-sans-semibold text-body shrink", !stacked && "text-right");
+    const valueClass = cn(
+        question ? "text-tint" : "text-foreground",
+        "font-sans-semibold text-body shrink",
+        !stacked && "text-right"
+    );
     return (
         <Pressable
             accessibilityLabel={[label, value, suggested ? t("voice.suggested") : null].filter(Boolean).join(", ")}
@@ -193,48 +198,6 @@ function dateLabel(
     return formatRelativeDay(date, now, language, zone);
 }
 
-export function OriCategoryRow({
-    category,
-    onPress,
-    suggested,
-}: {
-    category: string;
-    onPress: () => void;
-    suggested: boolean;
-}) {
-    const t = useTranslation();
-    return (
-        <OriFieldRow
-            field="category"
-            label={t("transaction.field.category")}
-            onPress={onPress}
-            suggested={suggested}
-            value={category}
-        />
-    );
-}
-
-export function OriAccountRow({
-    account,
-    onPress,
-    suggested,
-}: {
-    account: string;
-    onPress: () => void;
-    suggested: boolean;
-}) {
-    const t = useTranslation();
-    return (
-        <OriFieldRow
-            field="account"
-            label={t("transaction.field.account")}
-            onPress={onPress}
-            suggested={suggested}
-            value={account}
-        />
-    );
-}
-
 export function OriDateRow({
     date,
     now,
@@ -306,6 +269,8 @@ export function OriTransferToRow({
 
 export interface OriEntryCardProps {
     accountName: (id: string) => string | null;
+    /** False when an entry without an account is fine as it is. */
+    asksAccount: boolean;
     categoryName: (id: string) => string | null;
     draft: ResolvedVoiceEntry;
     mark: string | null;
@@ -316,7 +281,6 @@ export interface OriEntryCardProps {
     onDetails: () => void;
     onMerchant: () => void;
     onSchedule: () => void;
-    showAccountSuggested: boolean;
     showCategorySuggested: boolean;
     showDateSuggested: boolean;
     zone: LedgerZone;
@@ -324,6 +288,7 @@ export interface OriEntryCardProps {
 
 export function OriEntryCard({
     accountName,
+    asksAccount,
     categoryName,
     draft,
     mark,
@@ -334,7 +299,6 @@ export function OriEntryCard({
     onDetails,
     onMerchant,
     onSchedule,
-    showAccountSuggested,
     showCategorySuggested,
     showDateSuggested,
     zone,
@@ -342,8 +306,8 @@ export function OriEntryCard({
     const t = useTranslation();
     const now = new Date(useNow());
     const category = draft.pendingCategory?.name ?? (draft.categoryId === null ? null : categoryName(draft.categoryId));
-    const account =
-        draft.accountId === null ? draft.spokenAccount : (accountName(draft.accountId) ?? draft.spokenAccount);
+    const account = draft.accountId === null ? null : accountName(draft.accountId);
+    const accountMissing = draft.accountUnresolved || (account === null && asksAccount);
     const shownDate = draft.date;
     const schedule = draft.recurrence;
 
@@ -358,18 +322,21 @@ export function OriEntryCard({
                 onPress={onAmount}
             />
             <Hairline />
-            <OriCategoryRow
-                category={category ?? t("appImport.nav.uncategorized")}
-                key="category"
+            <OriFieldRow
+                field="category"
+                label={t("transaction.field.category")}
                 onPress={onCategory}
-                suggested={showCategorySuggested && category !== null}
+                question={category === null || draft.categoryUnresolved}
+                suggested={showCategorySuggested && category !== null && !draft.categoryUnresolved}
+                value={category === null || draft.categoryUnresolved ? t("voice.ask.category") : category}
             />
             <Hairline />
-            <OriAccountRow
-                account={account ?? t("log.review.unfiled")}
-                key="account"
+            <OriFieldRow
+                field="account"
+                label={t("transaction.field.account")}
                 onPress={onAccount}
-                suggested={showAccountSuggested && account !== null}
+                question={accountMissing}
+                value={accountMissing ? t("voice.ask.account") : (account ?? t("transaction.account.none"))}
             />
             <Hairline />
             <OriDateRow
@@ -397,6 +364,7 @@ export function OriEntryCard({
                     />
                 </>
             )}
+            <Hairline />
         </View>
     );
 }

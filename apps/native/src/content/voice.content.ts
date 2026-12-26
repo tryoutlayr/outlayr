@@ -3,6 +3,30 @@ import type { Dictionary } from "intlayer";
 
 const voice = {
     content: {
+        "voice.ask.account": t({
+            en: "Which account?",
+            de: "Welches Konto?",
+            es: "¿Qué cuenta?",
+            fr: "Quel compte ?",
+            pt: "Qual conta?",
+            "pt-PT": "Que conta?",
+        }),
+        "voice.ask.category": t({
+            en: "Which category?",
+            de: "Welche Kategorie?",
+            es: "¿Qué categoría?",
+            fr: "Quelle catégorie ?",
+            pt: "Qual categoria?",
+            "pt-PT": "Que categoria?",
+        }),
+        "voice.ask.payment": t({
+            en: "How did you pay?",
+            de: "Wie hast du bezahlt?",
+            es: "¿Cómo pagaste?",
+            fr: "Comment avez-vous payé ?",
+            pt: "Como você pagou?",
+            "pt-PT": "Como pagou?",
+        }),
         "voice.account.balance": t({
             en: "Starting balance",
             de: "Startsaldo",

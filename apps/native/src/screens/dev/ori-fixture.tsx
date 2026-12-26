@@ -197,7 +197,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
 }
 
 const SPOKEN = "Registra $15 en comida en Farmatodo";
-const FIXED = "No, fueron 18";
+const FIXED = "Pagué con Banesco";
 const WORD_MS = 260;
 const THINK_MS = 1100;
 
@@ -231,12 +231,12 @@ function useOriFlow(nowMs: number) {
     });
     const review = fixtureOf("review", nowMs);
     const fixed = flow.round > 0;
-    const corrected = review.resolved?.kind === "entry" ? { ...review.resolved, amount: 18 } : null;
-    const quotes: readonly VoiceQuote[] | null = fixed ? [{ field: "amount", text: "18" }] : review.quotes;
+    const original = review.resolved?.kind === "entry" ? { ...review.resolved, accountId: null } : null;
+    const quotes: readonly VoiceQuote[] | null = fixed ? [{ field: "account", text: "Banesco" }] : review.quotes;
     const said = fixed ? FIXED : SPOKEN;
     const answered: VoicePhase =
         review.phase.kind === "review"
-            ? { ...review.phase, changed: fixed ? ["amount"] : null, order: flow.round, quotes }
+            ? { ...review.phase, changed: fixed ? ["accountName"] : null, order: flow.round, quotes }
             : review.phase;
     const phases = {
         listening: { kind: "listening" },
@@ -244,13 +244,13 @@ function useOriFlow(nowMs: number) {
         thinking: { kind: "sending", text: said },
     } as const satisfies Record<FlowStep, VoicePhase>;
     return {
-        draft: fixed ? corrected : review.resolved,
+        draft: fixed ? review.resolved : original,
         level,
         listen: () => listen(flow.round + 1),
         partial: flow.partial,
         phase: phases[flow.step],
-        requestText: flow.step === "listening" ? null : said,
-        waitingDraft: fixed ? review.resolved : null,
+        requestText: fixed && flow.step !== "review" ? SPOKEN : said,
+        waitingDraft: fixed ? original : null,
     };
 }
 
@@ -296,10 +296,12 @@ function OriFixtureScreen({
         t("guide.example.account"),
         t("guide.example.guide"),
     ];
+    const asks = data.resolved?.kind === "entry" && data.resolved.accountId === null;
     return (
         <View className="bg-background flex-1" style={{ paddingTop: Platform.OS === "ios" ? top : 0 }}>
             <OriScreenView
                 accountName={accountName}
+                asksAccount
                 answer={answer}
                 categoryName={categoryName}
                 entitled
@@ -313,6 +315,7 @@ function OriFixtureScreen({
                 merchantMark={null}
                 onAttach={NOOP}
                 onClose={NOOP}
+                onCancel={NOOP}
                 onEditAccount={NOOP}
                 onEditAmount={NOOP}
                 onEditCategory={NOOP}
@@ -345,6 +348,14 @@ function OriFixtureScreen({
                 onPressPlanRow={onToggle}
                 planBrands={planBrands}
                 partial={flow?.partial}
+                question={
+                    asks
+                        ? {
+                              choices: ["Banesco", "Zelle"].map((label) => ({ label, onPress: NOOP })),
+                              prompt: t("voice.ask.payment"),
+                          }
+                        : null
+                }
                 phase={data.phase}
                 photo={null}
                 requestText={data.requestText}

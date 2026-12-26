@@ -18,6 +18,8 @@ import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModalClose } from "@/components/modal-close";
+import { ModalTitle } from "@/components/modal-title";
+import { Text } from "@/components/text";
 import { useKeyboardShown } from "@/components/transaction-form/stage/use-keyboard-shown";
 import type { OriState } from "@/components/voice/ori-voice";
 import type { GuideAnswer, OriGuide as Guide } from "@/domain/ori-guide";
@@ -31,7 +33,6 @@ import type { TranslatableKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useOnChange } from "@/lib/lifecycle";
-import { DISSOLVE_MS } from "@/theme/motion";
 
 import { OriEntryCard, OriFieldRow, OriTransferCard } from "./ori-card";
 import { dockInset, OriDock } from "./ori-dock";
@@ -94,8 +95,6 @@ function oriStateOf(phase: VoicePhase): OriState {
         }
     }
 }
-
-const WAITING_OPACITY = 0.45;
 
 interface OriAction {
     label: string;
@@ -270,27 +269,57 @@ function outcomeOf({
     return { body, primary: phase.reason === "denied" ? settings : again, secondary: manual };
 }
 
-/** Null while Ori stands in the middle, listening to a first request. */
-function headerTextOf({
-    correcting,
-    listening,
-    partial,
-    requestText,
-    t,
-}: {
-    correcting: boolean;
-    listening: boolean;
-    partial: string;
-    requestText: string | null;
-    t: TranslateFn;
-}): string | null {
-    if (!listening) {
-        return requestText ?? "";
-    }
-    if (!correcting) {
+export interface OriQuestion {
+    prompt: string;
+    choices: readonly OriAction[];
+}
+
+function WorkActions({
+    shown,
+    question,
+    onSave,
+    saving,
+}: Pick<OriScreenViewProps, "shown" | "question" | "onSave" | "saving">) {
+    const t = useTranslation();
+    const typing = useKeyboardShown();
+    if (!shown || typing) {
         return null;
     }
-    return partial.trim() === "" ? t("voice.listening.title") : partial.trim();
+    if (question) {
+        return <QuickAnswers question={question} />;
+    }
+    return (
+        <ActionStack
+            disabled={saving || (shown.kind === "plan" && planCount(shown) === 0)}
+            primary={{ label: shown.kind === "plan" ? planAction(shown, t) : t("voice.action.save"), onPress: onSave }}
+            secondary={null}
+        />
+    );
+}
+
+function QuickAnswers({ question }: { question: OriQuestion }) {
+    const large = useAccessibilityTextSize();
+    return (
+        <Animated.View className="gap-2 px-6 py-2" entering={QUICK_IN}>
+            <Text className="text-foreground font-sans-semibold text-body">{question.prompt}</Text>
+            <View className={large ? "gap-2" : "flex-row gap-3"}>
+                {question.choices.map(({ label, onPress }) => (
+                    <Pressable
+                        key={label}
+                        accessibilityRole="button"
+                        className={
+                            large
+                                ? "bg-surface-tertiary min-h-12 justify-center rounded-full px-3 py-2"
+                                : "bg-surface-tertiary min-h-12 flex-1 justify-center rounded-full px-3 py-2"
+                        }
+                        onPress={onPress}
+                    >
+                        <Text className="text-foreground text-body text-center">{label}</Text>
+                    </Pressable>
+                ))}
+            </View>
+        </Animated.View>
+    );
 }
 
 function ActionStack({
@@ -406,6 +435,7 @@ function OriWaiting({
 export interface OriScreenViewProps {
     accountName: (id: string) => string | null;
     answer: ReactNode;
+    asksAccount: boolean;
     categoryName: (id: string) => string | null;
     closeDisabled?: boolean;
     entitled: boolean;
@@ -419,6 +449,8 @@ export interface OriScreenViewProps {
     level: SharedValue<number>;
     merchantMark: string | null;
     onAttach: (source: PhotoSource) => void;
+    onCancel: () => void;
+    question?: OriQuestion | null;
     onClose: () => void;
     onEditAccount: () => void;
     onEditAmount: () => void;
@@ -470,6 +502,7 @@ export interface OriScreenViewProps {
 type OriDraftCardProps = Pick<
     OriScreenViewProps,
     | "accountName"
+    | "asksAccount"
     | "categoryName"
     | "fromName"
     | "merchantMark"
@@ -509,6 +542,7 @@ function OriDraftCard({ accountName, draft, marks, zone, ...rest }: OriDraftCard
     return (
         <OriEntryCard
             accountName={accountName}
+            asksAccount={rest.asksAccount}
             categoryName={rest.categoryName}
             draft={draft}
             mark={rest.merchantMark}
@@ -519,7 +553,6 @@ function OriDraftCard({ accountName, draft, marks, zone, ...rest }: OriDraftCard
             onDetails={rest.onEditDetails}
             onMerchant={rest.onEditMerchant}
             onSchedule={rest.onEditSchedule}
-            showAccountSuggested={marks.account}
             showCategorySuggested={marks.category}
             showDateSuggested={marks.date}
             zone={zone}
@@ -577,6 +610,7 @@ function UnsavedRow({
 
 export function OriScreenView({
     accountName,
+    asksAccount,
     answer,
     categoryName,
     closeDisabled = false,
@@ -591,6 +625,8 @@ export function OriScreenView({
     merchantMark,
     onAttach,
     onClose,
+    onCancel,
+    question,
     onEditAccount,
     onEditAmount,
     onEditCategory,
@@ -658,33 +694,20 @@ export function OriScreenView({
     }
 
     if (work !== null) {
-        actions =
-            shown === null ? null : (
-                <ActionStack
-                    disabled={saving || (shown.kind === "plan" && planCount(shown) === 0)}
-                    primary={{
-                        label: shown.kind === "plan" ? planAction(shown, t) : t("voice.action.save"),
-                        onPress: onSave,
-                    }}
-                    secondary={null}
-                    stays
-                />
-            );
+        actions = <WorkActions shown={shown} question={question} onSave={onSave} saving={saving} />;
         content = (
             <Body actions={actions}>
-                <Animated.View
+                <View
                     pointerEvents={correcting ? "none" : "auto"}
-                    style={{
-                        opacity: correcting ? WAITING_OPACITY : 1,
-                        transitionDuration: DISSOLVE_MS,
-                        transitionProperty: "opacity",
-                    }}
+                    accessibilityElementsHidden={correcting}
+                    importantForAccessibility={correcting ? "no-hide-descendants" : "auto"}
                 >
                     {work.kind === "plan" ? (
                         <OriPlan brands={planBrands} onPressRow={onPressPlanRow} plan={work} zone={zone} />
                     ) : (
                         <OriDraftCard
                             accountName={accountName}
+                            asksAccount={asksAccount}
                             categoryName={categoryName}
                             draft={work.draft}
                             fromName={fromName}
@@ -703,7 +726,7 @@ export function OriScreenView({
                             zone={zone}
                         />
                     )}
-                </Animated.View>
+                </View>
             </Body>
         );
     } else if (waiting) {
@@ -786,16 +809,19 @@ export function OriScreenView({
         return undefined;
     });
 
-    const headerText = headerTextOf({ correcting, listening: waiting, partial, requestText, t });
+    const headerText = waiting && !correcting ? null : (requestText ?? "");
     return (
         <View className="bg-background flex-1">
             <OriStage arrival={arrivalOf(phase)} level={level} state={state}>
-                <ModalClose
-                    accessibilityLabel={t("voice.close")}
-                    disabled={closeDisabled}
-                    edge="leading"
-                    onPress={onClose}
-                />
+                <View>
+                    <ModalClose
+                        accessibilityLabel={t("voice.close")}
+                        disabled={closeDisabled}
+                        edge="leading"
+                        onPress={onClose}
+                    />
+                    <ModalTitle>{t("appIcon.ori.label")}</ModalTitle>
+                </View>
                 {headerText === null ? null : <OriHeader photo={photo} text={headerText} />}
                 <KeyboardAvoidingView
                     behavior="padding"
@@ -815,7 +841,9 @@ export function OriScreenView({
                             level={level}
                             listening={phase.kind === "listening"}
                             onAttach={onAttach}
-                            onCancel={onStop}
+                            onCancel={onCancel}
+                            onFinish={onStop}
+                            partial={partial}
                             onChangeText={onInputChange}
                             onFocus={onInputFocus}
                             onSend={onSend}
