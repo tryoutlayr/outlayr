@@ -57,7 +57,7 @@ import type { Database } from "@/db/client";
 import type { AuthGate } from "@/domain/auth-gate";
 import { BALANCES_ACCOUNTS } from "@/domain/balances";
 import { formatMonthTitle } from "@/domain/dates";
-import { groupByDay, groupByDayAsItGrows, groupByMonth, joinDaySections } from "@/domain/day-sections";
+import { valueRows, groupByDay, groupByDayAsItGrows, groupByMonth, joinDaySections } from "@/domain/day-sections";
 import type { DayGroupable } from "@/domain/day-sections";
 import { logCurrencyOptions } from "@/domain/log-currency-options";
 import type { LogFilter, LogMenuFilter } from "@/domain/log-filter";
@@ -68,6 +68,7 @@ import { cursorStart } from "@/domain/log-period-cursor";
 import type { CursorUnit } from "@/domain/log-period-cursor";
 import { scopeHasFigures, scopeTotals } from "@/domain/log-scope-figures";
 import { sparklineSeries } from "@/domain/log-sparkline";
+import { logWeek } from "@/domain/log-week";
 import type { AutologAccess } from "@/domain/meta-values";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { mergeByRecency } from "@/domain/transfer-log-rows";
@@ -95,9 +96,8 @@ import { LogAutologBacklog } from "./components/log-autolog-backlog";
 import { LogAutologNudge } from "./components/log-autolog-nudge";
 import { LogAutologPaused } from "./components/log-autolog-paused";
 import { LogBankRelink } from "./components/log-bank-relink";
-import { LogEmptyState } from "./components/log-empty-state";
+import { FirstDays } from "./components/log-empty-state";
 import { LogFilterChip } from "./components/log-filter-chip";
-import { LogFirstExpense, useFirstExpenseDue } from "./components/log-first-expense";
 import { LogFirstWeek } from "./components/log-first-week";
 import type { SparklineData } from "./components/log-insights";
 import { LogInsights } from "./components/log-insights";
@@ -251,6 +251,7 @@ function listScope(filter: LogMenuFilter, narrowed: NarrowedMeasure | null) {
 
 /** A Log with nothing to list: the empty state takes the list's place. */
 function LogEmptyScreen({
+    start,
     amountsHidden,
     paneChip,
     scrollRef,
@@ -259,6 +260,7 @@ function LogEmptyScreen({
     tabScroll,
     wide,
 }: {
+    start: ReactNode;
     amountsHidden: boolean;
     /** The profile chip is in the summary pane, so the native title must stay empty. */
     paneChip: boolean;
@@ -277,7 +279,7 @@ function LogEmptyScreen({
                         contentContainerStyle={PANE_SCROLL_CONTENT}
                         contentInsetAdjustmentBehavior="automatic"
                     >
-                        <LogEmptyState />
+                        {start}
                     </ScrollView>
                 </LogPanes>
                 <ProfileTitle inPane={paneChip} />
@@ -294,7 +296,7 @@ function LogEmptyScreen({
                 contentInsetAdjustmentBehavior="automatic"
             >
                 {summary}
-                <LogEmptyState />
+                {start}
             </ScrollView>
             <FloatingAddButton />
             <ProfileTitle inPane={paneChip} />
@@ -545,15 +547,53 @@ export function Log() {
         zone
     );
     const noRows = listFilter === "all" && !hasRows;
-    const firstExpense = useFirstExpenseDue(db, {
-        banks: accountsOverview,
-        empty: noRows,
-        hasDebts: debts !== null,
-        waiting,
-        wide,
-    });
-    // Counted directly, since a day filter with no rows is not the empty state but still has nothing to point at.
-    useTourAutoStart("log", hasRows);
+    const firstDays = firstDaysHeader();
+
+    function firstDaysHeader() {
+        if (
+            !noRows &&
+            (!readingHead ||
+                !reachedEnd ||
+                visibleRows.length + visibleTail.length > 3 ||
+                transferRows.length > 0 ||
+                mainBudget)
+        ) {
+            return null;
+        }
+        const recent = [...head, ...tail].filter((row) => !isPending(row));
+        const priced = valueRows(recent, currency, rates);
+        if (priced.some((row) => row.valued === null || row.transferId !== null)) {
+            return null;
+        }
+        const week = logWeek(
+            nowMs,
+            zone,
+            firstWeekday,
+            priced.map((row) => ({
+                amount: (row.income ? 1 : -1) * (row.valued ?? row.amount),
+                date: row.date.getTime(),
+                categoryId: row.categoryId,
+            }))
+        );
+        if (recent.some((row) => row.date.getTime() < week.start)) {
+            return null;
+        }
+        return (
+            <FirstDays
+                empty={noRows}
+                week={week}
+                currency={currency}
+                showCents={showCents}
+                nowMs={nowMs}
+                zone={zone}
+                onDay={(day) => {
+                    setCursors((current) => ({ ...current, day }));
+                    setFilter("day");
+                }}
+            />
+        );
+    }
+    useTourAutoStart("log", true);
     useTourAutoStart(
         "subscriptions",
         !noRows && listFilter === "all" && upcomingRows.some((row) => row.recurringType !== RECURRING_TYPE.none)
@@ -660,7 +700,7 @@ export function Log() {
                 <>
                     <LogAutologNudge db={db} />
                     <LogFirstWeek db={db} />
-                    <LogTip db={db} />
+                    {firstDays ? null : <LogTip db={db} />}
                 </>
             );
     }
@@ -670,57 +710,58 @@ export function Log() {
             <PadProfileChip show={paneChip} />
             <LogPaymentFailed />
             <LogBankRelink />
-            {filter === "all" ? (
-                <LogInsights
-                    insights={insights}
-                    previous={previousInsights}
-                    limit={{
-                        budget: mainBudget,
-                        currency: globalCurrency,
-                        nowMs,
-                        onPress: () => router.push("/balances/overall"),
-                    }}
-                    narrowed={narrowed}
-                    onNarrow={setNarrowed}
-                    period={period}
-                    onPeriod={(next) => {
-                        setNumberSetting({
-                            db,
-                            key: "logInsightsTimeFrame",
-                            value: storedLogPeriod(next),
-                        });
-                    }}
-                    displayCurrency={currency}
-                    currencyOptions={currencyOptions}
-                    onDisplayCurrency={setDisplayOverride}
-                    onManageCurrencies={() => router.push("/settings/currency")}
-                    sparkline={sparkline}
-                />
-            ) : (
-                <LogFilterChip
-                    filter={filter}
-                    detail={detail}
-                    categories={filterableCategories}
-                    categoryId={activeCategoryId}
-                    onCategory={setCategoryId}
-                    cursor={cursor}
-                    onCursor={(next) =>
-                        setCursors((current) => ({
-                            ...current,
-                            // Period filters fetch on a unit's first instant; a raw cursor finds nothing.
-                            [cursorUnit]: cursorStart(cursorUnit, next, firstWeekday, zone),
-                        }))
-                    }
-                    firstWeekday={firstWeekday}
-                    zone={zone}
-                    nowMs={nowMs}
-                    onClear={() => setFilter("all")}
-                    totals={scopeFigures}
-                    measure={measure}
-                    onMeasure={onMeasure}
-                    displayCurrency={currency}
-                />
-            )}
+            {firstDays ??
+                (filter === "all" ? (
+                    <LogInsights
+                        insights={insights}
+                        previous={previousInsights}
+                        limit={{
+                            budget: mainBudget,
+                            currency: globalCurrency,
+                            nowMs,
+                            onPress: () => router.push("/balances/overall"),
+                        }}
+                        narrowed={narrowed}
+                        onNarrow={setNarrowed}
+                        period={period}
+                        onPeriod={(next) => {
+                            setNumberSetting({
+                                db,
+                                key: "logInsightsTimeFrame",
+                                value: storedLogPeriod(next),
+                            });
+                        }}
+                        displayCurrency={currency}
+                        currencyOptions={currencyOptions}
+                        onDisplayCurrency={setDisplayOverride}
+                        onManageCurrencies={() => router.push("/settings/currency")}
+                        sparkline={sparkline}
+                    />
+                ) : (
+                    <LogFilterChip
+                        filter={filter}
+                        detail={detail}
+                        categories={filterableCategories}
+                        categoryId={activeCategoryId}
+                        onCategory={setCategoryId}
+                        cursor={cursor}
+                        onCursor={(next) =>
+                            setCursors((current) => ({
+                                ...current,
+                                // Period filters fetch on a unit's first instant; a raw cursor finds nothing.
+                                [cursorUnit]: cursorStart(cursorUnit, next, firstWeekday, zone),
+                            }))
+                        }
+                        firstWeekday={firstWeekday}
+                        zone={zone}
+                        nowMs={nowMs}
+                        onClear={() => setFilter("all")}
+                        totals={scopeFigures}
+                        measure={measure}
+                        onMeasure={onMeasure}
+                        displayCurrency={currency}
+                    />
+                ))}
             <LogTravelZone db={db} />
             {listFilter === "all" ? (
                 <LogReview
@@ -852,16 +893,9 @@ export function Log() {
     );
 
     if (noRows) {
-        if (firstExpense.due) {
-            return (
-                <>
-                    <LogFirstExpense onLater={firstExpense.defer} />
-                    <ProfileTitle inPane={paneChip} />
-                </>
-            );
-        }
         return (
             <LogEmptyScreen
+                start={firstDays}
                 amountsHidden={amountsHidden}
                 paneChip={paneChip}
                 scrollRef={emptyRef}

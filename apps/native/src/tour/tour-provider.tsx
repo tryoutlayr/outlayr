@@ -46,7 +46,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
     const writeSeen = useAtomCommand(writeSeenToursCommand);
     const [active, setActive] = useState<ActiveTour | null>(null);
     const [stage, setStage] = useState<TourStage | null>(null);
-    const [replayPending, setReplayPending] = useState(false);
+    const [guide, setGuide] = useState<"off" | "requested" | "started">("off");
+    const replayPending = guide === "requested";
     const blocked = useTourBlocked();
     const timers = useTimers();
     useMirror([active], ([running]) => {
@@ -71,6 +72,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
         const step = stepsFor(current.tour)[current.index];
         if (step) {
             report("tour_finished", { outcome, step: step.id, tour: current.tour });
+        }
+        if (outcome === "skipped") {
+            setGuide("off");
         }
         markSeen(current.tour);
         setActive(null);
@@ -178,7 +182,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         };
     });
 
-    // Cleared only once the log tour can start, so a replay asked for on an empty ledger keeps earlier progress.
+    // Keep earlier progress until the requested tour can actually start.
     const visibleSeen = replayPending ? new Set<TourId>() : seen;
 
     const start = (tour: TourId) => {
@@ -191,7 +195,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         }
         if (replayPending) {
             const cleared = new Set<TourId>();
-            setReplayPending(false);
+            setGuide("started");
             setSeen(cleared);
             report("tour_replayed");
             writeSeen(cleared);
@@ -229,7 +233,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
     };
 
     const replay = () => {
-        setReplayPending(true);
+        setGuide("requested");
         setActive(null);
         setStage(null);
     };
@@ -256,6 +260,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         next,
         register,
         replay,
+        requested: guide !== "off",
         seen: visibleSeen,
         setSlotLead,
         skip,

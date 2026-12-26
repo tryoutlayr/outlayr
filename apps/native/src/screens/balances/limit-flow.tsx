@@ -112,6 +112,7 @@ export function useLimitFlow({ allBudgets, contributions, currency, nowMs }: Lim
 
     return {
         openLimit,
+        selectCategory,
         pickCategory: () => categoryPickerRef.current?.present(),
         sheets: (
             <>

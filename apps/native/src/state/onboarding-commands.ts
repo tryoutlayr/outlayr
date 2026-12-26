@@ -19,7 +19,7 @@ import { posthog } from "@/lib/posthog";
 import { rememberAttempt, prepareShortcut } from "@/lib/research";
 import { appRuntime } from "@/lib/runtime";
 
-import { createCommand, createRuntimeCommand } from "./atom-command";
+import { createRuntimeCommand } from "./atom-command";
 import { commitEntry } from "./entry-commit";
 import type { EntryDraft } from "./entry-commit";
 
@@ -63,14 +63,12 @@ export const saveFirstEntryCommand = createRuntimeCommand(appRuntime, {
     label: "onboarding:save-first-entry",
 });
 
-export const deferFirstExpenseCommand = createCommand({
-    execute: Effect.fn("Onboarding.deferFirstExpense")(function* deferFirstExpense(db: Database) {
-        yield* Meta.set(db, "firstExpenseDeferred", true);
-        yield* Effect.sync(() => {
-            posthog?.capture("log_first_expense_later");
-        });
+export const markFirstLogEntryCommand = createRuntimeCommand(appRuntime, {
+    execute: Effect.fn("Log.firstEntry")(function* execute(db: Database) {
+        yield* recordFirstEntrySaved(db, "form");
+        posthog?.capture("log_empty_entry_saved");
     }),
-    label: "log:defer-first-expense",
+    label: "log:first-entry",
 });
 
 export const saveScanFirstEntryCommand = createRuntimeCommand(appRuntime, {

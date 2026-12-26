@@ -3,6 +3,44 @@ import type { Dictionary } from "intlayer";
 
 const log = {
     content: {
+        "log.start.what": t({
+            en: "What did you pay for?",
+            de: "Wofür hast du bezahlt?",
+            es: "¿Qué pagaste?",
+            fr: "Qu’as-tu payé ?",
+            pt: "O que você pagou?",
+            "pt-PT": "O que pagaste?",
+        }),
+        "log.start.spent": t({
+            en: "Spent this week",
+            de: "Diese Woche ausgegeben",
+            es: "Gastos de esta semana",
+            fr: "Dépenses de la semaine",
+            pt: "Gastos desta semana",
+        }),
+        "log.start.pick": t({
+            en: "Pick a category, then enter the amount.",
+            de: "Wähle eine Kategorie und gib den Betrag ein.",
+            es: "Elige una categoría e ingresa el monto.",
+            fr: "Choisis une catégorie, puis saisis le montant.",
+            pt: "Escolha uma categoria e digite o valor.",
+            "pt-PT": "Escolhe uma categoria e introduz o valor.",
+        }),
+        "log.start.add": t({
+            en: "Add an expense",
+            de: "Ausgabe hinzufügen",
+            es: "Agregar un gasto",
+            fr: "Ajouter une dépense",
+            pt: "Adicionar uma despesa",
+        }),
+        "log.start.less": t({
+            en: "Show fewer categories",
+            de: "Weniger Kategorien",
+            es: "Ver menos categorías",
+            fr: "Moins de catégories",
+            pt: "Ver menos categorias",
+        }),
+
         "log.add.account": t({
             en: "Add an account",
             de: "Konto hinzufügen",
@@ -336,14 +374,6 @@ const log = {
             pt: "Não foi possível apagar o lançamento",
             "pt-PT": "Não foi possível apagar o registo",
         }),
-        "log.empty.autoLog": t({
-            en: "Set up auto-log",
-            de: "Auto-Erfassung einrichten",
-            es: "Configura el registro automático",
-            fr: "Configurer la saisie auto",
-            pt: "Configurar registro automático",
-            "pt-PT": "Configurar registo automático",
-        }),
         "log.empty.import": t({
             en: "Bring data from another app",
             de: "Daten aus einer anderen App holen",
@@ -456,14 +486,6 @@ const log = {
             es: "por semana",
             fr: "par semaine",
             pt: "por semana",
-        }),
-        "log.firstExpense.later": t({
-            en: "Not now",
-            de: "Nicht jetzt",
-            es: "Ahora no",
-            fr: "Pas maintenant",
-            pt: "Agora não",
-            "pt-PT": "Agora não",
         }),
         "log.firstExpense.save": t({
             en: "Save expense",

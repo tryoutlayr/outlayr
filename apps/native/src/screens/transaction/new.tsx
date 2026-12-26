@@ -15,11 +15,18 @@ import { useDiscardGuard } from "@/hooks/use-discard-guard";
 import { useTranslation } from "@/i18n/context";
 import { entrySeed } from "@/state/entry-params";
 import type { EntryParams } from "@/state/entry-params";
+import { markFirstLogEntryCommand } from "@/state/onboarding-commands";
+import { useAtomCommand } from "@/state/use-atom-command";
 
-export function NewTransaction({ from, ...params }: EntryParams & { from?: string | string[] }) {
+export function NewTransaction({
+    from,
+    emptyLog,
+    ...params
+}: EntryParams & { from?: string | string[]; emptyLog?: string }) {
     const { handOff, leave, setDirty } = useDiscardGuard();
     const db = useDatabase();
     const t = useTranslation();
+    const markFirst = useAtomCommand(markFirstLogEntryCommand);
     const globalCurrency = useGlobalCurrency(db);
     // A row that no longer resolves opens an empty form: the menu's row may since be deleted.
     const [copyOf] = useState<LogAgainDraft | undefined>(() => {
@@ -56,7 +63,12 @@ export function NewTransaction({ from, ...params }: EntryParams & { from?: strin
                 db={db}
                 mode="create"
                 onDirtyChange={setDirty}
-                onDone={leave}
+                onDone={() => {
+                    if (emptyLog === "1" && !copyOf) {
+                        markFirst(db);
+                    }
+                    leave();
+                }}
                 onHandOff={handOff}
                 seed={seed}
             />

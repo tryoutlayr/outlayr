@@ -15,12 +15,13 @@ import { useTour } from "@/tour/tour-context";
 function useResearchIdentity(db: Database) {
     const focused = useIsFocused();
     const { accountId, gate } = useAuthSession();
-    const { active, blocked, seen } = useTour();
+    const { active, blocked, requested, seen } = useTour();
     const invited = usePendingInviteLink() !== null;
     const enabled = useMeta(db, "shareAnalytics");
     const complete = useMeta(db, "onboardingComplete");
     const reviewing = useMeta(db, "reviewPending");
-    if (!focused || !enabled || !complete || reviewing || invited || blocked || active || !seen?.has("log")) {
+    const waitingForTour = requested && !seen?.has("log");
+    if (!focused || !enabled || !complete || reviewing || invited || blocked || active || waitingForTour) {
         return null;
     }
     const client = researchClient();

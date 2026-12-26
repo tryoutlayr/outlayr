@@ -349,25 +349,20 @@ export const features = {
     },
     "log-empty-first-entry": {
         link: "/",
-        proves: "With nothing logged, the Log opens on the first-expense composer: typed amount with caret, category and date row, numpad, Save expense and Not now.",
-        says: ["the empty log", "first entry from the log", "first expense composer"],
+        proves: "A category opens a new expense with that category selected.",
+        says: ["the empty log", "first entry from the log", "category drawings"],
         steps: [
-            { see: "How much was the last thing you paid for?" },
-            { press: 'label="1"' },
-            { press: 'label="2"' },
-            { see: "$12.00" },
-            { press: 'label="Save expense"' },
+            { see: "What did you pay for?" },
+            { press: 'id="first-category-Groceries"' },
+            { see: "New" },
+            { see: "Groceries" },
         ],
     },
-    "log-empty-deferred": {
+    "log-first-days": {
         link: "/",
-        proves: "With nothing logged, Not now dismisses the first-expense composer and shows the old empty Log with voice, auto-log and import.",
-        says: ["dismiss the first expense", "not now on the empty log", "the old empty log"],
-        steps: [
-            { see: "How much was the last thing you paid for?" },
-            { press: 'label="Not now"' },
-            { see: "Nothing logged yet" },
-        ],
+        proves: "The first saved expense fills the week and leaves the other categories within reach.",
+        says: ["this week's spending", "the first few entries"],
+        steps: [{ see: "Spent this week" }, { press: 'label="All categories"' }, { see: "Dining Out" }],
     },
     "first-expense-reminder": {
         link: "/transactions/first",
