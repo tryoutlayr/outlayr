@@ -191,6 +191,7 @@ export function Keyboard({ upper }: { upper: boolean }) {
                 <DeleteLeft color={palette.ink} width={20.33} />
             </Key>
             <Key color={palette.key} left={7.33} top={BOTTOM_ROWS.controls - KEYBOARD_TOP} width={91.33}>
+                {/* oxlint-disable-next-line jsx-a11y/label-has-associated-control -- a drawn key cap, not a form label */}
                 <Label baseline={NUMBERS.baseline} size={NUMBERS.size}>
                     <SystemText size={NUMBERS.size} style={{ fontVariationSettings: "normal" }} weight={400}>
                         123

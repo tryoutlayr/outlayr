@@ -15,7 +15,7 @@ const STEPS = ["account", "entry", "budget"] as const;
 
 const MARK = {
     ok: "bg-app-income/15 text-app-income",
-    on: "bg-app-tint text-app-on-tint",
+    on: "bg-app-tint text-(--color-app-on-tint)",
     todo: "border-app-strong border",
 } as const;
 

@@ -115,7 +115,8 @@ jobs:
             # app.config.ts reads it for the app icon and the update channel.
             EAS_BUILD_PROFILE: ${{ inputs.profile }}
             APP_VERSION: ${{ inputs.version }}
-            POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+            HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+            HOG_PROJECT_ID: ${{ vars.POSTHOG_CLI_PROJECT_ID }}
         defaults:
             run:
                 shell: bash

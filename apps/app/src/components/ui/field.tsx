@@ -50,6 +50,7 @@ function Field({
 
 function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
     return (
+        // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the caller passes htmlFor or wraps the control
         <Label
             data-slot="field-label"
             className={cn(
