@@ -535,13 +535,13 @@ export const features = {
         link: "/",
         proves: "An empty Log opens the regular entry form from Type an amount.",
         says: ["the empty log", "first entry from the log", "type an amount"],
-        steps: [{ see: "Add your first expense" }, { press: 'id="entry-type"' }, { see: "New" }],
+        steps: [{ see: "Add your first expense" }, { press: 'id="entry-type"' }, { see: "Full form" }],
     },
     "log-empty-dictate": {
         link: "/",
         proves: "An eligible ledger with no expenses can open Dictate from Log.",
         says: ["dictate my first expense", "dictate from empty Log"],
-        steps: [{ press: 'id="entry-dictate"' }, { see: "Done speaking" }],
+        steps: [{ press: 'id="entry-dictate"' }, { see: "Finish" }],
     },
     "log-empty-auto-log": {
         link: "/",
@@ -557,9 +557,15 @@ export const features = {
     },
     "insights-empty": {
         link: "/insights",
-        proves: "A ledger without expenses can add one directly from Insights.",
+        proves: "A ledger without entries can add an expense directly from Insights.",
         says: ["empty insights", "no expenses logged"],
-        steps: [{ see: "No expenses logged" }, { press: 'id="entry-type"' }, { see: "New" }],
+        steps: [{ see: "No expenses logged" }, { press: 'id="entry-type"' }, { see: "Full form" }],
+    },
+    "insights-income-only": {
+        link: "/insights",
+        proves: "A ledger with only income still has the usual Insights breakdowns.",
+        says: ["income without expenses", "insights after a salary"],
+        steps: [{ see: "All categories" }],
     },
     "balances-empty": {
         link: "/balances?view=accounts",

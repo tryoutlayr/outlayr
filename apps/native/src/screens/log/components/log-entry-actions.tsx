@@ -1,5 +1,4 @@
 import FlashIcon from "@hugeicons-pro/core-stroke-rounded/FlashIcon";
-import { useRouter } from "expo-router";
 import { Platform, View } from "react-native";
 
 import { ActionRows } from "@/components/action-rows";
@@ -31,9 +30,8 @@ function useFirstPullPending(db: Database): boolean {
 }
 
 export function LogEntryActions({ first }: { first: boolean }) {
-    const router = useRouter();
     const t = useTranslation();
-    const { type, dictate, scan, importData, full } = useEntryActions();
+    const { type, dictate, scan, importData, full, setUpAutoLog } = useEntryActions("log");
     const db = useDatabase();
     const syncing = useFirstPullPending(db);
     const enabled = useAutologOn(db);
@@ -46,7 +44,7 @@ export function LogEntryActions({ first }: { first: boolean }) {
         ? {
               icon: FlashIcon,
               label: t("log.empty.autoLog"),
-              onPress: () => router.push("/settings/integrations"),
+              onPress: setUpAutoLog,
               testID: "entry-auto-log",
           }
         : null;

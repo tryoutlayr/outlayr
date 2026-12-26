@@ -792,6 +792,14 @@ export function getTransactionById(db: Database, id: string): Transaction | null
     return rows[0] ?? null;
 }
 
+// Stop after the second live row instead of counting the entire ledger on every save.
+export const isOnlyEntry = Effect.fn("Transactions.isOnlyEntry")(function* isOnlyEntry(db: Database, id: string) {
+    const rows = yield* query("entryCount", () =>
+        db.select({ id: transactions.id }).from(transactions).where(isNull(transactions.deletedAt)).limit(2)
+    );
+    return rows.length === 1 && rows[0]?.id === id;
+});
+
 export const liveEntryCount = Effect.fn("Transactions.liveEntryCount")(function* liveEntryCount(db: Database) {
     const [row] = yield* query("entryCount", () =>
         db.select({ total: count() }).from(transactions).where(isNull(transactions.deletedAt))

@@ -19,7 +19,8 @@ const KEYPAD_HEIGHT = 510;
 const ANDROID_KEYPAD_HEIGHT = 526;
 
 export default function KeypadScreen() {
-    const { categoryId } = useLocalSearchParams<Pick<EntryParams, "categoryId">>();
+    // `startRow` attributes a completed expense to the empty Log.
+    const { categoryId, startRow } = useLocalSearchParams<Pick<EntryParams, "categoryId"> & { startRow?: string }>();
     const db = useDatabase();
     const t = useTranslation();
     const [expanded, setExpanded] = useState(false);
@@ -48,6 +49,7 @@ export default function KeypadScreen() {
             <RestingSheetFrame height={frame}>
                 <TransactionForm
                     db={db}
+                    fromEmptyLog={startRow === "log"}
                     keypad={{ expand: () => setExpanded(true), expanded }}
                     mode="create"
                     onDirtyChange={setDirty}

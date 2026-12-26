@@ -11,7 +11,6 @@ import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useNetWorth } from "@/data/accounts";
 import { useGlobalCurrency } from "@/data/app-meta";
-import { useInitialExpenseCount } from "@/data/transactions";
 import { useInsights } from "@/data/use-insights";
 import { useInsightsAnswers } from "@/data/use-insights-answers";
 import { useNow } from "@/data/use-now";
@@ -213,9 +212,8 @@ export function Insights() {
     const tabScroll = useTabScroll("insights", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     const everything = useTourTarget("insights.everything", 22, reveal);
     // The empty state renders without `EverythingElse`, so the spotlight waits for a real ledger.
-    const expenses = useInitialExpenseCount(db, nowMs);
-    const empty = expenses === 0 && offset === 0;
-    useTourAutoStart("insights", !empty);
+    const empty = !result.hasHistory && offset === 0;
+    useTourAutoStart("insights", result.hasHistory);
     const docked = useGlassTabBar();
     useAddMenu("log");
 

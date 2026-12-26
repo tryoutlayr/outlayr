@@ -3,35 +3,44 @@ import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
 import PencilEdit01Icon from "@hugeicons-pro/core-stroke-rounded/PencilEdit01Icon";
 import ScanIcon from "@hugeicons-pro/core-stroke-rounded/ScanIcon";
 import { useRouter } from "expo-router";
+import type { Href } from "expo-router";
 
+import { DICTATE } from "@/components/use-log-add-button";
 import { useLastImport } from "@/data/last-import";
 import { useTranslation } from "@/i18n/context";
+import { posthog } from "@/lib/posthog";
 
-import { useAiGate } from "./use-ai-gate";
 import { useCapturePool } from "./use-capture-pool";
+import { useVoiceAvailability } from "./use-ori-availability";
 
-const TYPE_ROUTE = "/transactions/create";
-const DICTATE_ROUTE = "/transactions/voice";
+const KEYPAD = "/transactions/keypad";
 
-export function useEntryActions() {
+type StartRow = "type" | "dictate" | "scan" | "auto_log" | "import";
+
+export function useEntryActions(place: "log" | "insights") {
     const router = useRouter();
     const t = useTranslation();
     const { db, full } = useCapturePool();
-    const canCapture = useAiGate() === "signed-in" && !full;
+    const canCapture = useVoiceAvailability() === true;
     const imported = useLastImport(db);
+    const open = (row: StartRow, href: Href) => () => {
+        posthog?.capture("start_row_tapped", { row, place });
+        router.push(href);
+    };
     return {
         full,
+        setUpAutoLog: open("auto_log", "/settings/integrations"),
         type: {
             icon: PencilEdit01Icon,
             label: t("log.start.type"),
-            onPress: () => router.push(TYPE_ROUTE),
+            onPress: open("type", place === "log" ? { pathname: KEYPAD, params: { startRow: "log" } } : KEYPAD),
             testID: "entry-type",
         },
         dictate: canCapture
             ? {
                   icon: Mic01Icon,
                   label: t("log.tip.voice.action"),
-                  onPress: () => router.push(DICTATE_ROUTE),
+                  onPress: open("dictate", DICTATE),
                   testID: "entry-dictate",
               }
             : null,
@@ -39,7 +48,7 @@ export function useEntryActions() {
             ? {
                   icon: ScanIcon,
                   label: t("log.add.scan"),
-                  onPress: () => router.push("/transactions/scan"),
+                  onPress: open("scan", "/transactions/scan"),
                   testID: "entry-scan",
               }
             : null,
@@ -48,7 +57,7 @@ export function useEntryActions() {
             : {
                   icon: Download01Icon,
                   label: t("log.empty.import"),
-                  onPress: () => router.push("/import"),
+                  onPress: open("import", "/import"),
                   testID: "entry-import",
               },
     };

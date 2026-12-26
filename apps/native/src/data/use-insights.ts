@@ -44,6 +44,8 @@ export interface UseInsightsResult {
     end: Date;
     /** One row per entry, whole and valued: counts and category-blind sums read these. */
     entries: InsightsContribution[];
+    /** The empty state turns on this, not on the window being empty. */
+    hasHistory: boolean;
     income: number;
     label: string;
     measureAverage: number;
@@ -186,6 +188,7 @@ export function useInsights(
         categoriesById,
         end: windowEnd(period, now, offset, calendar),
         entries,
+        hasHistory: earliest != null,
         income,
         label: windowLabel(period, offset, now, calendar, language),
         measureAverage: total / divisor,

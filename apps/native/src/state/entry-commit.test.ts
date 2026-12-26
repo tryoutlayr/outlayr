@@ -51,6 +51,21 @@ function commit(input: EntryCommit, reminders: { cancelled?: (ids: readonly stri
 const lookupOutbox = (db: Database) => Effect.runPromise(Meta.get(db, "enrichmentOutbox"));
 
 describe("commitEntry", () => {
+    it("starts the second-entry reminder on the first form expense and does not restart it on the next save", async () => {
+        const { db } = ledger();
+        const armed = () => Effect.runPromise(Meta.get(db, "secondEntryNudgeArmedAt"));
+        const saved = () => Effect.runPromise(Meta.get(db, "secondEntryNudgeSavedAt"));
+        await Effect.runPromise(Meta.set(db, "secondEntryNudgeArmedAt", 123));
+        await commit({ db, draft: DRAFT, source: "form" });
+        const first = await saved();
+        expect(first).toBeGreaterThan(0);
+        await expect(armed()).resolves.toBe(0);
+        await Effect.runPromise(Meta.set(db, "secondEntryNudgeArmedAt", 456));
+        await commit({ db, draft: { ...DRAFT, date: LONG_AGO }, source: "form" });
+        await expect(saved()).resolves.toBe(first);
+        await expect(armed()).resolves.toBe(456);
+    });
+
     it("keeps a custom rate freeze when an edit leaves the rate untouched", async () => {
         const { db } = ledger();
         const created = await commit({

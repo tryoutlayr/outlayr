@@ -5,6 +5,7 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import type { Allocation } from "@outlayr/money/split";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
@@ -22,7 +23,7 @@ import { backfillRecurring } from "@/data/recurrence-backfill";
 import { readRemoteEnrichment } from "@/data/settings-core";
 import { splitsRepo } from "@/data/splits-core";
 import { tagsRepo } from "@/data/tags-core";
-import { transactionsRepo } from "@/data/transactions-core";
+import { isOnlyEntry, transactionsRepo } from "@/data/transactions-core";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
 import type { PendingCategory } from "@/domain/category-presets";
@@ -30,6 +31,8 @@ import { presetForName } from "@/domain/category-presets";
 import type { PaidVia } from "@/domain/paid-via";
 import { sendEnrichmentQueue } from "@/lib/enrichment-queue";
 import { freshEntries } from "@/lib/fresh-entries";
+import { posthog } from "@/lib/posthog";
+import { rememberAttempt } from "@/lib/research";
 import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 
 import { logged } from "./entry-save";
@@ -83,6 +86,7 @@ export interface EntryCommit<E = never> {
     carry?: (id: string) => Step<E> | null;
     db: Database;
     draft: EntryDraft;
+    fromEmptyLog?: boolean;
     initial?: Transaction;
     installments?: (
         entry: TransactionInput,
@@ -257,6 +261,27 @@ export const rememberSavedEntry = Effect.fn("EntryCommit.rememberSavedEntry")(fu
 
 const detached = <E>(message: string, step: Step<E>) => Effect.forkDetach(logged(message)(step));
 
+export const markFirstEntry = Effect.fn("EntryCommit.markFirstEntry")(function* markFirstEntry(db: Database) {
+    const savedAt = yield* Clock.currentTimeMillis;
+    yield* logged("Marking the second-entry nudge failed")(
+        Effect.all([Meta.set(db, "secondEntryNudgeSavedAt", savedAt), Meta.set(db, "secondEntryNudgeArmedAt", 0)])
+    );
+    rememberAttempt("entry");
+});
+
+const recordFormExpense = Effect.fn("EntryCommit.recordFormExpense")(function* recordFormExpense(
+    db: Database,
+    id: string,
+    fromEmptyLog: boolean
+) {
+    if (fromEmptyLog) {
+        posthog?.capture("log_empty_entry_saved");
+    }
+    if (yield* isOnlyEntry(db, id)) {
+        yield* markFirstEntry(db);
+    }
+});
+
 /** What follows a save once its row is committed: nothing here may fail it, or a form would write it twice. */
 export const noteSavedEntry = Effect.fn("EntryCommit.noteSaved")(function* noteSavedEntry<E>(
     commit: EntryCommit<E>,
@@ -266,6 +291,11 @@ export const noteSavedEntry = Effect.fn("EntryCommit.noteSaved")(function* noteS
     const mode = commit.initial === undefined ? "create" : "edit";
     if (mode === "create") {
         freshEntries.mark(id, draft.date);
+        if (commit.source === "form" && !draft.income) {
+            yield* logged("Recording the first expense failed")(
+                recordFormExpense(db, id, commit.fromEmptyLog === true)
+            );
+        }
     }
     captureEntrySaved({
         income: draft.income,

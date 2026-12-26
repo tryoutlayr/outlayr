@@ -27,7 +27,7 @@ interface InsightsEmptyProps {
 export function InsightsEmpty({ eyebrow, period, title, window }: InsightsEmptyProps) {
     const t = useTranslation();
     const gutter = useReadableGutter(20);
-    const { type, scan, importData } = useEntryActions();
+    const { type, scan, importData } = useEntryActions("insights");
     const addRows = [
         { ...type, label: t("insights.empty.log") },
         scan,

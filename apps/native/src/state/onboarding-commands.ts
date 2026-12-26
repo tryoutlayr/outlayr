@@ -13,29 +13,22 @@ import type { OnboardingArm } from "@/domain/onboarding-arm";
 import { armChosenReminder, askForReminder, settleChosenReminder } from "@/lib/chosen-reminder";
 import { trackOnboarding } from "@/lib/onboarding-events";
 import { posthog } from "@/lib/posthog";
-import { rememberAttempt, prepareShortcut } from "@/lib/research";
+import { prepareShortcut } from "@/lib/research";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
 import { pickLogoInTime } from "./brand-logo";
-import { commitEntry } from "./entry-commit";
+import { commitEntry, markFirstEntry } from "./entry-commit";
 import type { EntryDraft } from "./entry-commit";
 
 const recordFirstEntrySaved = Effect.fn("Onboarding.recordFirstEntrySaved")(function* recordFirstEntrySaved(
     db: Database,
-    source: "onboarding" | "form" | "voice" | "scan"
+    source: "onboarding" | "voice" | "scan"
 ) {
-    const now = yield* DateTime.nowAsDate;
-    yield* Effect.all([
-        Meta.set(db, "secondEntryNudgeSavedAt", now.getTime()),
-        Meta.set(db, "secondEntryNudgeArmedAt", 0),
-    ]).pipe(Effect.catchCause((cause) => Effect.logError("Marking the second-entry nudge failed", cause)));
-    rememberAttempt("entry");
-    if (source !== "form") {
-        const method = source === "onboarding" ? "manual" : source;
-        prepareShortcut();
-        posthog?.capture("onboarding_first_entry", { outcome: "saved", method });
-    }
+    yield* markFirstEntry(db);
+    const method = source === "onboarding" ? "manual" : source;
+    prepareShortcut();
+    posthog?.capture("onboarding_first_entry", { outcome: "saved", method });
 });
 
 export const saveFirstEntryCommand = createRuntimeCommand(appRuntime, {
@@ -55,7 +48,9 @@ export const saveFirstEntryCommand = createRuntimeCommand(appRuntime, {
         if (outcome.kind === "failed") {
             return false;
         }
-        yield* recordFirstEntrySaved(input.db, input.source);
+        if (input.source !== "form") {
+            yield* recordFirstEntrySaved(input.db, input.source);
+        }
         return true;
     }),
     label: "onboarding:save-first-entry",

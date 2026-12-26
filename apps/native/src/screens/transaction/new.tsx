@@ -16,7 +16,11 @@ import { useTranslation } from "@/i18n/context";
 import { entrySeed } from "@/state/entry-params";
 import type { EntryParams } from "@/state/entry-params";
 
-export function NewTransaction({ from, ...params }: EntryParams & { from?: string | string[] }) {
+export function NewTransaction({
+    from,
+    startRow,
+    ...params
+}: EntryParams & { from?: string | string[]; startRow?: string }) {
     const { handOff, leave, setDirty } = useDiscardGuard();
     const db = useDatabase();
     const t = useTranslation();
@@ -53,6 +57,7 @@ export function NewTransaction({ from, ...params }: EntryParams & { from?: strin
 
             <TransactionForm
                 copyOf={copyOf}
+                fromEmptyLog={startRow === "log"}
                 db={db}
                 mode="create"
                 onDirtyChange={setDirty}
