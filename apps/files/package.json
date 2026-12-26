@@ -12,10 +12,10 @@
     "dependencies": {
         "@outlayr/backend": "workspace:*",
         "effect": "catalog:",
-        "jose": "^6.2.13"
+        "jose": "^6.3.1"
     },
     "devDependencies": {
-        "@cloudflare/workers-types": "5.20261023.1",
+        "@cloudflare/workers-types": "5.20261223.1",
         "@outlayr/config": "workspace:*",
         "typescript": "catalog:",
         "vite-plus": "catalog:"
