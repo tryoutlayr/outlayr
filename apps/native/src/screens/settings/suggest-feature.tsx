@@ -65,12 +65,12 @@ const FEATURE_COPY = {
 } satisfies Record<KnownFeature, { detail: TranslationKey; icon: SettingsIconName; title: TranslationKey }>;
 
 const FEATURE_DESTINATIONS = {
-    debtDueDate: () => router.push({ params: { verb: "borrowed" }, pathname: "/debts/new" }),
-    debtInterest: () => router.push({ params: { verb: "borrowed" }, pathname: "/debts/new" }),
+    debtDueDate: () => router.replace({ params: { verb: "borrowed" }, pathname: "/debts/new" }),
+    debtInterest: () => router.replace({ params: { verb: "borrowed" }, pathname: "/debts/new" }),
     entryAccount: () => router.dismissTo("/"),
-    entryDate: () => router.push("/transactions/create"),
+    entryDate: () => router.replace("/transactions/create"),
     entryTime: () => router.dismissTo("/"),
-    installments: () => router.push("/installments/new"),
+    installments: () => router.replace("/installments/new"),
 } satisfies Record<KnownFeature, () => void>;
 
 function SuggestFrame({ children }: { children: ReactNode }) {
