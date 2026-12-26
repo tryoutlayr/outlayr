@@ -185,7 +185,7 @@ export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
                     <Button
                         className="rounded-full"
                         fullWidth
-                        onPress={() => router.push(entryHref({ date: seedDate }))}
+                        onPress={() => router.replace(entryHref({ date: seedDate }))}
                         size="md"
                         variant="primary"
                     >
