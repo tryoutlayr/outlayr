@@ -2,7 +2,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef } from "react";
-import type { ComponentType } from "react";
 import { ScrollView, View } from "react-native";
 
 import { AiConsentGate, AiConsentPromptSheet } from "@/components/ai-consent";
@@ -18,17 +17,6 @@ import { autologMonthKey } from "@/domain/autolog-cap";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
-import { DictateFixture } from "@/screens/dev/dictate-fixture";
-import {
-    OriAnswerFixture,
-    OriFixture,
-    OriFlowFixture,
-    OriGuideFixture,
-    OriOpeningFixture,
-    OriTodayFixture,
-    OriPlanFixture,
-} from "@/screens/dev/ori-fixture";
-import type { OriFixtureState } from "@/screens/dev/ori-fixture";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
 import { ResearchFixture } from "@/screens/dev/research-fixture";
@@ -57,25 +45,6 @@ const SHEETS = [
     "product-news",
     "product-news-signup",
     "voice-account",
-    "dictate",
-    "ori-flow",
-    "ori-guide",
-    "ori-opening",
-    "ori-today",
-    "ori-today-math",
-    "ori-today-notice",
-    "ori-today-quiet",
-    "ori-today-clear",
-    "ori-review",
-    "ori-amount",
-    "ori-answer",
-    "ori-plan",
-    "ori-offtopic",
-    "ori-unsupported",
-    "ori-offline",
-    "ori-nopurchase",
-    "ori-unreadable",
-    "ori-installments",
     "first-week",
     "new-year",
     "research-shortcut",
@@ -87,41 +56,14 @@ const SHEETS = [
 const isSheet = Schema.is(Schema.Literals(SHEETS));
 const isProStatusState = Schema.is(Schema.Literals(PRO_STATUS_STATES));
 
-const ORI_STATES: Partial<Record<(typeof SHEETS)[number], OriFixtureState>> = {
-    "ori-amount": "amount",
-    "ori-installments": "installments",
-    "ori-nopurchase": "nopurchase",
-    "ori-offline": "offline",
-    "ori-offtopic": "offtopic",
-    "ori-review": "review",
-    "ori-unreadable": "unreadable",
-    "ori-unsupported": "unsupported",
-};
-
-const ORI_FIXTURES: Partial<Record<(typeof SHEETS)[number], ComponentType<{ matching?: string; state?: string }>>> = {
-    "ori-answer": OriAnswerFixture,
-    dictate: DictateFixture,
-    "ori-flow": OriFlowFixture,
-    "ori-guide": OriGuideFixture,
-    "ori-opening": OriOpeningFixture,
-    "ori-today": () => <OriTodayFixture mode="short" />,
-    "ori-today-notice": () => <OriTodayFixture mode="notice" />,
-    "ori-today-math": () => <OriTodayFixture mode="math" />,
-    "ori-today-quiet": () => <OriTodayFixture mode="quiet" />,
-    "ori-today-clear": () => <OriTodayFixture mode="clear" />,
-    "ori-plan": OriPlanFixture,
-};
-
 export function DevSheets() {
-    const { matching, sheet, state } = useLocalSearchParams<{ matching?: string; sheet?: string; state?: string }>();
+    const { sheet, state } = useLocalSearchParams<{ sheet?: string; state?: string }>();
     const router = useRouter();
     const closing = useRef(false);
     if (!__DEV__ || !isSheet(sheet)) {
         return <Redirect href="/" />;
     }
     const proState = isProStatusState(state) ? state : "annual";
-    const oriState = ORI_STATES[sheet];
-    const Ori = ORI_FIXTURES[sheet];
     const close = () => {
         if (closing.current) {
             return;
@@ -182,8 +124,6 @@ export function DevSheets() {
                 </ScrollView>
             ) : null}
             {sheet === "voice-account" ? <VoiceAccountFixture onDone={close} spoken={state ?? "Zelle"} /> : null}
-            {oriState === undefined ? null : <OriFixture state={oriState} />}
-            {Ori === undefined ? null : <Ori matching={matching} state={state} />}
             {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}
             {sheet === "research-entry" ? <ResearchFixture kind="entry" /> : null}
             {sheet === "research-entry-sheet" ? <ResearchFixture kind="entry" startOpen /> : null}

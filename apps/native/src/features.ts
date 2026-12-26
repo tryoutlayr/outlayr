@@ -295,7 +295,7 @@ export const features = {
         ],
     },
     dictate: {
-        link: "/dev/sheets?sheet=dictate",
+        link: "/dev/ori?sheet=dictate",
         proves: "Replay two live expenses, a correction and a third expense before saving.",
         says: ["dictate several expenses", "voice list", "say more"],
         steps: [
@@ -308,7 +308,7 @@ export const features = {
         ],
     },
     "voice-entry": {
-        link: "/dev/sheets?sheet=ori-flow",
+        link: "/dev/ori?sheet=ori-flow",
         proves: "Replay a spoken expense and tap the mic to correct it while the entry stays visible.",
         says: ["add by voice", "dictate an expense", "voice entry", "ask Ori", "Ori"],
         steps: [
@@ -341,7 +341,7 @@ export const features = {
         ],
     },
     "ori-review": {
-        link: "/dev/sheets?sheet=ori-review",
+        link: "/dev/ori?sheet=ori-review",
         proves: "The Ori review card shows the merchant, amount, category, account and suggested date, then Save.",
         says: ["Ori review card", "review a spoken expense", "suggested by Ori"],
         steps: [
@@ -353,7 +353,7 @@ export const features = {
         ],
     },
     "ori-amount": {
-        link: "/dev/sheets?sheet=ori-amount",
+        link: "/dev/ori?sheet=ori-amount",
         proves: "A request that lacked its amount says so and offers speaking again or fixing the text.",
         says: ["Ori missing amount", "didn't get the amount", "fix the text"],
         steps: [
@@ -364,19 +364,19 @@ export const features = {
         ],
     },
     "ori-answer": {
-        link: "/dev/sheets?sheet=ori-answer&state=upcoming",
+        link: "/dev/ori?sheet=ori-answer&state=upcoming",
         proves: "A question about money gets one figure and what makes it up, read from the ledger on the device.",
         says: ["ask Ori a question", "how much did I spend", "how much do I have", "what is due this month"],
         steps: [{ see: "Upcoming" }, { see: "Write to Ori" }],
     },
     "ori-photo": {
-        link: "/dev/sheets?sheet=ori-nopurchase",
+        link: "/dev/ori?sheet=ori-nopurchase",
         proves: "A photo with no purchase in it says what Ori can read and asks for another one.",
         says: ["send Ori a photo", "read this receipt", "screenshot of a payment", "photo of an order"],
         steps: [{ see: "I didn't find a purchase or a payment" }, { see: "Choose another photo" }],
     },
     "ori-plan": {
-        link: "/dev/sheets?sheet=ori-plan",
+        link: "/dev/ori?sheet=ori-plan",
         proves: "Several changes come as one list, each can be left out, and the button counts what it will save.",
         says: [
             "Ori several changes",
@@ -396,7 +396,7 @@ export const features = {
         ],
     },
     "ori-brands": {
-        link: "/dev/sheets?sheet=ori-plan&state=accounts",
+        link: "/dev/ori?sheet=ori-plan&state=accounts",
         proves: "New accounts come with their logo, and a name that only sounds like a brand asks before it takes it.",
         says: ["account logo with Ori", "Ori got the bank name wrong", "change the logo Ori picked"],
         steps: [
@@ -407,13 +407,13 @@ export const features = {
         ],
     },
     "ori-brand": {
-        link: "/dev/sheets?sheet=ori-plan&state=account",
+        link: "/dev/ori?sheet=ori-plan&state=account",
         proves: "One new account with an unsure brand is the whole question, and any other brand can be found by name.",
         says: ["did you mean this bank", "choose another brand with Ori"],
         steps: [{ see: "Did you mean UglyCash?" }, { press: 'label="Choose another brand"' }, { see: "No brand" }],
     },
     "ori-guide": {
-        link: "/dev/sheets?sheet=ori-guide",
+        link: "/dev/ori?sheet=ori-guide",
         proves: "Asked how to do something, Ori gives the steps by hand and starts the sentence to do it herself.",
         says: ["how do I create an account", "ask Ori for help", "how to do something", "guide me", "app help"],
         steps: [
@@ -426,37 +426,37 @@ export const features = {
         ],
     },
     "ori-today": {
-        link: "/dev/sheets?sheet=ori-today",
+        link: "/dev/ori?sheet=ori-today",
         proves: "Ori leads with the rent shortfall and keeps manual entry in reach.",
         says: ["Ori today", "Ori rent shortfall"],
         steps: [{ see: "$225.99" }, { see: "I'll pay it Friday" }, { see: "Log it by hand" }],
     },
     "ori-today-notice": {
-        link: "/dev/sheets?sheet=ori-today-notice",
+        link: "/dev/ori?sheet=ori-today-notice",
         proves: "The shortage notice opens Ori in place with the math already visible.",
         says: ["Ori shortage notice"],
         steps: [{ see: "You have today" }, { see: "Before payday" }, { see: "Log it by hand" }],
     },
     "ori-today-math": {
-        link: "/dev/sheets?sheet=ori-today-math",
+        link: "/dev/ori?sheet=ori-today-math",
         proves: "The shortfall includes Netflix and rent before payday.",
         says: ["Ori shortfall math"],
         steps: [{ see: "You have today" }, { see: "Before payday" }],
     },
     "ori-today-quiet": {
-        link: "/dev/sheets?sheet=ori-today-quiet",
+        link: "/dev/ori?sheet=ori-today-quiet",
         proves: "Ori shows the next subscription with last week's spending.",
         says: ["Ori quiet day", "Ori Spotify"],
         steps: [{ see: "Spotify" }, { see: "I canceled it" }, { see: "$312" }],
     },
     "ori-today-clear": {
-        link: "/dev/sheets?sheet=ori-today-clear",
+        link: "/dev/ori?sheet=ori-today-clear",
         proves: "Ori shows the next bill when nothing needs attention.",
         says: ["Ori clear", "Ori nothing to do"],
         steps: [{ see: "All good." }, { see: "Internet is next." }],
     },
     "ori-opening": {
-        link: "/dev/sheets?sheet=ori-opening",
+        link: "/dev/ori?sheet=ori-opening",
         proves: "Ori opens with one example of each thing she does, and logging by hand stays one tap away.",
         says: ["what can Ori do", "Ori examples", "Ori first screen"],
         steps: [
@@ -467,13 +467,13 @@ export const features = {
         ],
     },
     "ori-offtopic": {
-        link: "/dev/sheets?sheet=ori-offtopic",
+        link: "/dev/ori?sheet=ori-offtopic",
         proves: "An off-topic request says Ori only helps with money and keeps example requests in reach.",
         says: ["Ori off topic", "only helps with money", "off topic reply"],
         steps: [{ see: "I only help with your money." }, { see: "How much did I spend this week?" }],
     },
     "ori-unsupported": {
-        link: "/dev/sheets?sheet=ori-unsupported",
+        link: "/dev/ori?sheet=ori-unsupported",
         proves: "A request this version cannot do says what Ori handles and keeps example requests in reach.",
         says: ["Ori unsupported request", "can't do that yet", "what Ori can log"],
         steps: [
@@ -484,7 +484,7 @@ export const features = {
         ],
     },
     "ori-offline": {
-        link: "/dev/sheets?sheet=ori-offline",
+        link: "/dev/ori?sheet=ori-offline",
         proves: "An unsent request shows Offline, retries, and offers logging it by hand.",
         says: ["Ori offline", "voice offline", "message wasn't sent"],
         steps: [

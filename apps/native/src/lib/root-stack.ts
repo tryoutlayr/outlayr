@@ -267,6 +267,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "pushed", name: "dev/refile-days" },
             { chrome: "titled", name: "dev/runway", titleKey: "nav.tab.runway" },
             { chrome: "headless", name: "dev/sheets" },
+            { chrome: "bareModal", name: "dev/ori" },
         ],
     },
 ];

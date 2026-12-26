@@ -1,9 +1,8 @@
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { useSharedValue, withSequence, withTiming } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DictateView } from "@/components/ori/dictate-view";
 import { useNow } from "@/data/use-now";
@@ -16,7 +15,6 @@ const WORDS = "That was cash too. And twelve for the taxi, that one with Zelle".
 
 export function DictateFixture() {
     const router = useRouter();
-    const { top } = useSafeAreaInsets();
     const [listening, setListening] = useState(true);
     const [word, setWord] = useState(0);
     const timers = useTimers();
@@ -62,7 +60,7 @@ export function DictateFixture() {
         : mergeDictation(first, [coffee, { ...market, accountId: "Cash", accountUnresolved: false }, taxi]);
     const close = () => router.back();
     return (
-        <View className="flex-1" style={{ paddingTop: Platform.OS === "ios" ? top : 0 }}>
+        <View className="flex-1">
             <DictateView
                 accountName={(name) => name}
                 category={(name) => pendingCategoryFor(name, null)}

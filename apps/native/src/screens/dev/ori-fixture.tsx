@@ -7,7 +7,6 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { useSharedValue, withSequence, withTiming } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { OriAnswer } from "@/components/ori/ori-answer";
 import { OriBrandSheet } from "@/components/ori/ori-brand-sheet";
@@ -284,8 +283,6 @@ function OriFixtureScreen({
     overlay?: ReactNode;
 }) {
     const t = useTranslation();
-    // On iOS the real screen is a modal card, which already starts below the status bar.
-    const { top } = useSafeAreaInsets();
     const inputRef = useRef<OriInputHandle | null>(null);
     const still = useSharedValue(0);
     const [inputText, setInputText] = useState("");
@@ -298,7 +295,7 @@ function OriFixtureScreen({
     ];
     const asks = data.resolved?.kind === "entry" && data.resolved.accountId === null;
     return (
-        <View className="bg-background flex-1" style={{ paddingTop: Platform.OS === "ios" ? top : 0 }}>
+        <View className="bg-background flex-1">
             <OriScreenView
                 accountName={accountName}
                 asksAccount
