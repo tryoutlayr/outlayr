@@ -1,6 +1,5 @@
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
 import { accountsRepo } from "@/data/accounts-core";
 import { Meta } from "@/data/app-meta-core";
@@ -12,14 +11,13 @@ import type { MoneyGoal } from "@/domain/money-goal";
 import type { AccountPick } from "@/domain/onboarding-accounts";
 import type { OnboardingArm } from "@/domain/onboarding-arm";
 import { armChosenReminder, askForReminder, settleChosenReminder } from "@/lib/chosen-reminder";
-import { fetchMerchantImage } from "@/lib/logo-fetch";
 import { trackOnboarding } from "@/lib/onboarding-events";
-import { persistLogo } from "@/lib/persist-logo";
 import { posthog } from "@/lib/posthog";
 import { rememberAttempt, prepareShortcut } from "@/lib/research";
 import { appRuntime } from "@/lib/runtime";
 
 import { createCommand, createRuntimeCommand } from "./atom-command";
+import { pickLogoInTime } from "./brand-logo";
 import { commitEntry } from "./entry-commit";
 import type { EntryDraft } from "./entry-commit";
 
@@ -87,21 +85,6 @@ export const releaseAccountOfferCommand = createRuntimeCommand(appRuntime, {
     execute: (db: Database) => releaseAccountOffer(db),
     label: "onboarding:release-account-offer",
 });
-
-// A slow logo must not hold the step: the account is worth more than its picture.
-const LOGO_WAIT = "4 seconds";
-
-const pickLogo = Effect.fn("Onboarding.pickLogo")(function* pickLogo(domain: string) {
-    const outcome = yield* fetchMerchantImage({ domain, name: domain });
-    return outcome.kind === "logo" ? yield* persistLogo(outcome.bytes, domain) : null;
-});
-
-const pickLogoInTime = (domain: string) =>
-    pickLogo(domain).pipe(
-        Effect.timeoutOption(LOGO_WAIT),
-        Effect.map(Option.getOrNull),
-        Effect.orElseSucceed(() => null)
-    );
 
 const createPicks = Effect.fn("Onboarding.createPicks")(function* createPicks(
     db: Database,

@@ -1,3 +1,4 @@
+import type { BottomSheetModal } from "@expo/ui/community/bottom-sheet";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
@@ -8,11 +9,16 @@ import { useSharedValue, withSequence, withTiming } from "react-native-reanimate
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { OriAnswer } from "@/components/ori/ori-answer";
+import { OriBrandSheet } from "@/components/ori/ori-brand-sheet";
 import type { OriInputHandle } from "@/components/ori/ori-dock";
+import type { BrandHandlers } from "@/components/ori/ori-plan";
 import { OriScreenView } from "@/components/ori/ori-screen-view";
 import { useNow } from "@/data/use-now";
-import { toggled } from "@/domain/ori-plan";
-import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
+import type { Brand } from "@/domain/ori-brand";
+import { addsAccount, brandedRows, brandPick, toggled } from "@/domain/ori-plan";
+import type { PlanBrands, PlanChoices, PlanRow } from "@/domain/ori-plan";
+import { setupRows } from "@/domain/ori-setup";
+import type { OriSetupLedger } from "@/domain/ori-setup";
 import { localIsoDate, resolveVoiceDraft } from "@/domain/voice-entry";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import { suggestedVoiceFields } from "@/domain/voice-review";
@@ -235,6 +241,7 @@ function useOriFlow(nowMs: number) {
     };
 }
 
+const NO_BRANDS: BrandHandlers = { onChoose: NOOP, onPick: NOOP };
 const NOTHING_UNSAVED = { count: 0, next: null };
 
 const cardIn = (draft: ResolvedVoiceDraft | null): UnsavedWork | null =>
@@ -246,12 +253,14 @@ function OriFixtureScreen({
     flow,
     onToggle = NOOP,
     plan = null,
+    planBrands = NO_BRANDS,
 }: {
     answer?: ReactNode;
     data: Omit<FixtureData, "raw" | "quotes"> & { suggestions: SuggestedVoiceFields };
     flow?: ReturnType<typeof useOriFlow>;
     onToggle?: (key: string) => void;
     plan?: UnsavedWork | null;
+    planBrands?: BrandHandlers;
 }) {
     const t = useTranslation();
     // The real screen is a modal card, which already starts below the status bar.
@@ -304,6 +313,7 @@ function OriFixtureScreen({
                 onStartListening={flow?.listen ?? NOOP}
                 onStop={NOOP}
                 onPressPlanRow={onToggle}
+                planBrands={planBrands}
                 partial={flow?.partial}
                 phase={data.phase}
                 photo={null}
@@ -402,7 +412,15 @@ function planRows(nowMs: number): PlanRow[] {
             key: "account",
             name: "Visa",
             problem: null,
-            write: { balance: -500, currency: "USD", do: "addAccount", kind: "liability", name: "Visa" },
+            write: {
+                balance: -500,
+                brand: null,
+                currency: "USD",
+                do: "addAccount",
+                kind: "liability",
+                maybe: null,
+                name: "Visa",
+            },
         },
         {
             choice: null,
@@ -426,7 +444,7 @@ function planRows(nowMs: number): PlanRow[] {
     ];
 }
 
-export function OriPlanFixture() {
+function ChangesFixture() {
     const nowMs = useNow();
     const [rows] = useState(() => planRows(nowMs));
     const [choices, setChoices] = useState<PlanChoices>(() => new Map());
@@ -437,6 +455,71 @@ export function OriPlanFixture() {
             onToggle={(key) => setChoices((before) => toggled(rows, before, key))}
             plan={{ choices, kind: "plan", rows }}
         />
+    );
+}
+
+const NEW_ACCOUNTS = { "Bank of America": 1200, "ugly clash": 50, Zinli: 200 };
+const NO_LEDGER: OriSetupLedger = {
+    accounts: [],
+    categoriesById: new Map(),
+    currency: "USD",
+    presets: [],
+    settings: { budgetAlerts: null, currency: null, hideAmounts: null, reminders: null, theme: null },
+};
+
+/** New accounts as they are really read, with one whose brand is only a guess. Alone, it is the whole question. */
+function BrandsFixture({ alone }: { alone: boolean }) {
+    const rows = Object.entries(NEW_ACCOUNTS)
+        .filter(([name]) => !alone || name === "ugly clash")
+        .flatMap(([name, amount]) =>
+            setupRows(
+                { amount, currency: "USD", do: "account", how: "add", isCredit: false, matching: null, name },
+                NO_LEDGER
+            )
+        );
+    const brandRef = useRef<BottomSheetModal>(null);
+    const [choices, setChoices] = useState<PlanChoices>(() => new Map());
+    const [picks, setPicks] = useState<PlanBrands>(() => new Map());
+    const [choosing, setChoosing] = useState<string | null>(null);
+    const shown = brandedRows(rows, picks);
+    const pick = (key: string | null, brand: Brand | null) => {
+        const row = shown.filter(addsAccount).find((candidate) => candidate.key === key);
+        if (row !== undefined) {
+            setPicks((before) => new Map(before).set(row.key, brandPick(row, brand, [])));
+        }
+    };
+    const worn = shown.filter(addsAccount).find(({ key }) => key === choosing)?.write.brand ?? null;
+    const text = Object.entries(NEW_ACCOUNTS).flat().join(" ");
+    const phase: VoicePhase = { changed: null, context: CONTEXT, kind: "planned", order: 0, plan: [], text };
+    return (
+        <>
+            <OriFixtureScreen
+                data={{ phase, requestText: text, resolved: null, suggestions: NO_SUGGESTIONS }}
+                onToggle={(key) => setChoices((before) => toggled(shown, before, key))}
+                plan={{ choices, kind: "plan", rows: shown }}
+                planBrands={{
+                    onChoose: (key) => {
+                        setChoosing(key);
+                        brandRef.current?.present();
+                    },
+                    onPick: pick,
+                }}
+            />
+            <OriBrandSheet
+                current={worn?.domain ?? null}
+                onDismiss={() => setChoosing(null)}
+                onPick={(brand) => pick(choosing, brand)}
+                ref={brandRef}
+            />
+        </>
+    );
+}
+
+export function OriPlanFixture({ state }: { state?: string }) {
+    return state === "account" || state === "accounts" ? (
+        <BrandsFixture alone={state === "account"} />
+    ) : (
+        <ChangesFixture />
     );
 }
 

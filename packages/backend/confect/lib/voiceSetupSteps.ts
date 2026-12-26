@@ -1,7 +1,7 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { draftCurrency } from "./ledgerPrompt";
+import { draftCurrency, normalizeDomain } from "./ledgerPrompt";
 import type { LedgerContext } from "./ledgerPrompt";
 import { OpenScreen, ORI_SCREENS, SettingStep } from "./voiceDraft";
 import type { SetupStep } from "./voiceDraft";
@@ -10,7 +10,7 @@ import type { SetupStepOutput, StepOutput } from "./voiceStep";
 
 export const SETUP_RULES = [
     'These change the app itself, and are always a plan too, with pick "one":',
-    'kind "account" is one of their own accounts, or "creditAccount" for a credit card or anything they owe on. do is "add" for a new one: merchant is its name, amount what it holds or owes now and currency, both only when said. do is "edit" to rename one, with matching in find its name now and merchant the new name; "archive" to put one away; "delete" to delete one. To only move or spend money is never this.',
+    'kind "account" is one of their own accounts, or "creditAccount" for a credit card or anything they owe on. do is "add" for a new one: merchant is its name, amount what it holds or owes now and currency, both only when said. When a new one is with a bank, card or app you know, set also has brand, its name as the company writes it, and domain, its own website: give them too when the name sounds like one you know but was heard wrong ("Revoluto" is brand Revolut), and keep merchant as they said it. Leave both out for a plain name like savings or cash, or when you are not sure of the website. do is "edit" to rename one, with matching in find its name now and merchant the new name; "archive" to put one away; "delete" to delete one. To only move or spend money is never this.',
     'kind "category" is for spending and "incomeCategory" for income: do is "add" for a new one, with merchant its name and categoryName the one it goes inside, when said; "edit" to rename one, with matching in find its name now and merchant the new name; "delete" to delete one.',
     'kind "setting" has do "edit" and in set the setting and its value: "reminders" (the daily one to log), "budgetAlerts" and "hideAmounts" (amounts hidden from view) take "on" or "off", "currency" a code, and "theme" is "light", "dark" or "system". Any other setting, like the app icon, the language or the clock, is kind "screen" with screen "settings".',
     `kind "screen" has do "add" and is for when they ask to open or go to a part of the app, or to do something only its own screen does. It is the only step of its plan. screen is one of ${ORI_SCREENS.join(", ")}. "account" is one of theirs, with accountName; "banks" links a bank; "plan" is Pro: buying, changing or cancelling it; "profile" is their Outlayr account: signing in or out, email, password, deleting it; "erase" deletes all their data; "exchange" records money they changed from one currency to another, with amount and currency what they gave, when said; "newInstallments" records a new purchase they are paying in installments, even with no amount said; "deleted" has what was deleted; "restore" brings back a backup; "sync" is for several devices. Asking how much there is of something is a question, not a screen.`,
@@ -70,6 +70,13 @@ function settingOf(setting: string | undefined, spoken: string, context: LedgerC
         : null;
 }
 
+/** Only a picture hangs on it, so one that cannot be read is left out instead of failing the step. */
+function brandOf(said: Partial<Record<"brand" | "domain", string>>) {
+    const domain = normalizeDomain(said.domain ?? null);
+    const brand = name(said.brand);
+    return domain === null || brand === null ? {} : { brand: { domain, name: brand } };
+}
+
 /** Null when any of it cannot be told. */
 export function normalizeSetupStep(step: SetupStepOutput, context: LedgerContext): SetupStep | null {
     const { do: how, find, kind, set } = step;
@@ -90,7 +97,7 @@ export function normalizeSetupStep(step: SetupStepOutput, context: LedgerContext
             const newName = called ?? name(said.accountName);
             return unresolved || amount === null || newName === null
                 ? null
-                : { ...base, amount, currency, how, matching: null, name: newName };
+                : { ...base, ...brandOf(said), amount, currency, how, matching: null, name: newName };
         }
         if (how === "archive") {
             const meant = matching ?? called;
@@ -127,8 +134,9 @@ export function setupFields(step: SetupStep) {
         pick: "one",
     };
     if (step.do === "account") {
-        const { amount, currency, isCredit, name: merchant } = step;
-        return { ...base, kind: isCredit ? "creditAccount" : "account", set: pairs({ amount, currency, merchant }) };
+        const { amount, brand, currency, isCredit, name: merchant } = step;
+        const set = pairs({ amount, brand: brand?.name ?? null, currency, domain: brand?.domain ?? null, merchant });
+        return { ...base, kind: isCredit ? "creditAccount" : "account", set };
     }
     const { income, name: merchant, parentName: categoryName } = step;
     return { ...base, kind: income ? "incomeCategory" : "category", set: pairs({ categoryName, merchant }) };

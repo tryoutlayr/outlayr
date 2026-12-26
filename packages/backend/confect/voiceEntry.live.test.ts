@@ -358,6 +358,32 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
         ]);
     }, 60_000);
 
+    it("knows the company behind a new account, and leaves a plain one without any", async () => {
+        const converse = await conversations();
+        const said = await Promise.all(
+            [
+                "crea una cuenta en Bank of America con 1200",
+                "crea una cuenta en Revoluto con 50",
+                "crea una cuenta en Mercantil",
+                "crea una cuenta que se llame Ahorros con 300",
+                "crea una cuenta de efectivo en dólares con 40",
+                "add my Amex, I owe 90",
+            ].map((sentence) => converse(sentence))
+        );
+        const read = said.map((proposed) => {
+            const [step] = proposed?.plan ?? [];
+            return step?.do === "account" ? [step.name, step.brand?.domain ?? null] : null;
+        });
+        expect(read).toStrictEqual([
+            ["Bank of America", "bankofamerica.com"],
+            [expect.stringMatching(/^revoluto?$/iu), "revolut.com"],
+            ["Mercantil", expect.stringContaining("mercantil")],
+            ["Ahorros", null],
+            [expect.stringMatching(/efectivo/iu), null],
+            [expect.stringMatching(/amex/iu), "americanexpress.com"],
+        ]);
+    }, 60_000);
+
     it("reads what is asked of the app itself, and goes to a screen only when asked to", async () => {
         const converse = await conversations();
         const said = await Promise.all(

@@ -8,6 +8,8 @@ import type { PendingCategory } from "./category-presets";
 import type { CategoryMeta } from "./insights";
 import { minorUnitsFor } from "./money";
 import { named } from "./ori-answer";
+import { brandOf, styledAs } from "./ori-brand";
+import type { Brand } from "./ori-brand";
 import type { MoneyProblem, OriAccount, OriMoneyLedger } from "./ori-money";
 import { foldName, uniqueMatch } from "./voice-entry";
 
@@ -20,9 +22,13 @@ export type SetupWrite =
     | {
           /** Below zero when it is owed. */
           balance: number;
+          /** Null for a plain one. */
+          brand: Brand | null;
           currency: string;
           do: "addAccount";
           kind: "asset" | "liability";
+          /** Only sounds like the name. Asked, and saved without it when nobody answers. */
+          maybe: Brand | null;
           name: string;
       }
     | { account: OriAccount; do: "archiveAccount" }
@@ -66,17 +72,22 @@ const categoriesCalled = (name: string, income: boolean, { categoriesById }: Ori
 
 function accountChange(step: AccountStep, ledger: OriSetupLedger): MoneyProblem | SetupWrite {
     if (step.how === "add") {
-        const name = step.name ?? "";
+        const said = step.name ?? "";
+        const { maybe, sure: brand } = brandOf(said, step.brand);
+        const name = brand === null ? said : styledAs(said, brand);
         const currency = step.currency ?? ledger.currency;
         const balance = roundMoney(step.amount ?? 0, minorUnitsFor(currency));
-        if (accountsCalled(name, ledger).length > 0) {
+        if ([said, name].some((candidate) => accountsCalled(candidate, ledger).length > 0)) {
             return { kind: "nameTaken" };
         }
         return {
             balance: step.isCredit && balance !== 0 ? -balance : balance,
+            brand,
             currency,
             do: "addAccount",
             kind: step.isCredit ? "liability" : "asset",
+            // It cannot be renamed to one they already have.
+            maybe: maybe !== null && accountsCalled(maybe.name, ledger).length > 0 ? null : maybe,
             name,
         };
     }
@@ -164,7 +175,8 @@ export function setupRows(step: SetupStep, ledger: OriSetupLedger): SetupRow[] {
     const key = `${step.do}:${foldName(name)}`;
     const base = { choice: null, key, name };
     if (step.do === "account") {
-        return [rowOf(base, accountChange(step, ledger))];
+        const change = accountChange(step, ledger);
+        return [rowOf("do" in change && change.do === "addAccount" ? { ...base, name: change.name } : base, change)];
     }
     if (step.how === "add") {
         return [rowOf(base, newCategory(step, ledger))];

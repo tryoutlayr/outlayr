@@ -51,6 +51,8 @@ const INSTALLMENT_CURRENCIES: Readonly<Record<InstallmentRegion, string>> = {
 };
 
 interface InstitutionEntry {
+    /** A common word too, so it names the institution only when it is the whole name. */
+    readonly alone?: string;
     /** What its app's notifications mean by a symbol other currencies share: Banesco's "Bs" is the bolívar. */
     readonly currency?: string;
     readonly domain: string;
@@ -156,6 +158,9 @@ const INSTITUTIONS: readonly InstitutionEntry[] = [
     { domain: "venmo.com", currency: "USD", id: "venmo", label: "Venmo", patterns: ["venmo"] },
     // "cash app", never bare "cash": plain cash is not a company.
     { domain: "cash.app", currency: "USD", id: "cash-app", label: "Cash App", patterns: ["cash app", "cashapp"] },
+    // Never bare "belo" inside a longer name: it is a Portuguese word, as in Belo Horizonte.
+    { alone: "belo", domain: "belo.app", id: "belo", label: "Belo", patterns: ["belo app", "beloapp"] },
+    { domain: "ugly.cash", currency: "USD", id: "ugly-cash", label: "UglyCash", patterns: ["uglycash", "ugly cash"] },
     { domain: "zellepay.com", currency: "USD", id: "zelle", label: "Zelle", patterns: ["zelle"] },
     { domain: "wise.com", id: "wise", label: "Wise", patterns: ["wise", "transferwise"] },
     { domain: "revolut.com", id: "revolut", label: "Revolut", patterns: ["revolut"] },
@@ -449,6 +454,10 @@ export function searchInstallmentApps(query: string, region: InstallmentRegion |
 
 const INSTITUTION_INDEX: ReadonlyMap<string, InstitutionEntry> = buildPatternIndex(INSTITUTIONS);
 
+const ALONE: ReadonlyMap<string, InstitutionEntry> = new Map(
+    INSTITUTIONS.flatMap((entry) => (entry.alone === undefined ? [] : [[entry.alone, entry]]))
+);
+
 const INSTALLMENT_APP_LABELS: ReadonlyMap<string, string> = new Map(
     INSTITUTIONS.filter((entry) => entry.installmentsIn).map((entry) => [merchantKey(entry.label), entry.domain])
 );
@@ -473,6 +482,9 @@ export function isInstallmentAppAccount(account: { readonly kind?: string | null
 
 // No fuzzy tier: a near-miss would brand an account with another bank's logo, which is worse than none.
 const SEARCHABLE = INSTITUTIONS.map(({ domain, label }) => ({ domain, key: merchantKey(label), label }));
+
+/** Every name with a logo, for a caller that asks about a near miss instead of assuming it. */
+export const institutionNames: readonly { domain: string; key: string; label: string }[] = SEARCHABLE;
 
 /** Names with a logo that match what was typed, those starting with it first. */
 export function searchInstitutions(query: string) {
@@ -499,7 +511,7 @@ export function resolveInstitutionDomain(key: string): string | null {
     if (key.length === 0) {
         return null;
     }
-    const exact = INSTITUTION_INDEX.get(key);
+    const exact = INSTITUTION_INDEX.get(key) ?? ALONE.get(key);
     if (exact != null) {
         return exact.domain;
     }

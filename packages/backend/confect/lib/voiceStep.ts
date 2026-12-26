@@ -14,11 +14,13 @@ const FIND_FIELDS = ["accountName", "amount", "categoryName", "matching", "perio
 const SET_FIELDS = [
     "accountName",
     "amount",
+    "brand",
     "categoryName",
     "currency",
     "date",
     "days",
     "details",
+    "domain",
     "merchant",
     "recurrence",
     "screen",
