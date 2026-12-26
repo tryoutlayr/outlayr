@@ -11,7 +11,7 @@ import { useLayoutMirror, useOnChange, useOnMount, useTimers } from "@outlayr/sh
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useMatch } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { toast } from "sonner";
@@ -762,18 +762,23 @@ interface KeysProps {
     surface: RefObject<HTMLElement | null>;
 }
 
-const PREVENT_DEFAULT = { preventDefault: true } as const;
 const LIST_KEY_OPTIONS = { ignoreDefaultPrevented: true, ignoreInputs: true } as const;
 
 /** List and detail keys only act while focus is in this screen or on the page body; overlays pause them. */
 function Keys({ onClear, onOpen, onPick, onStep, searchField, surface }: KeysProps) {
     const when = useHandler((event: KeyboardEvent, run: () => void) => {
         const { target } = event;
+        if (target instanceof Element && target.closest("[data-quick-expense]")) {
+            return;
+        }
         if (
             target === document.body ||
             target === document.documentElement ||
             (target instanceof Node && surface.current?.contains(target) === true)
         ) {
+            if (event.key === "/" || event.key === " ") {
+                event.preventDefault();
+            }
             run();
         }
     });
@@ -785,11 +790,11 @@ function Keys({ onClear, onOpen, onPick, onStep, searchField, surface }: KeysPro
     const clear = useHandler((event: KeyboardEvent) => when(event, onClear));
     useHotkeys(
         [
-            { callback: slash, hotkey: "/", options: PREVENT_DEFAULT },
+            { callback: slash, hotkey: "/" },
             { callback: next, hotkey: "J" },
             { callback: previous, hotkey: "K" },
             { callback: open, hotkey: "Enter" },
-            { callback: pick, hotkey: "Space", options: PREVENT_DEFAULT },
+            { callback: pick, hotkey: "Space" },
             { callback: clear, hotkey: "Escape" },
         ],
         LIST_KEY_OPTIONS
@@ -1691,20 +1696,24 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                         <section className={listClass}>
                             {kpis()}
                             <div className="flex min-w-0 shrink-0 flex-col gap-2 py-2 empty:hidden">{notices()}</div>
-                            <RowsSurface
-                                className="@container flex min-h-0 min-w-0 flex-1 [scrollbar-width:none] flex-col xl:-mx-[9px] xl:overflow-y-auto xl:overscroll-contain xl:px-[9px] [&::-webkit-scrollbar]:hidden"
-                                key={contentKeyOf(byMerchant, view?.id ?? null, query.tab)}
-                            >
-                                {showsWeek(query, inspector, byMerchant) ? (
+                            <RowsSurface className="@container flex min-h-0 min-w-0 flex-1 [scrollbar-width:none] flex-col xl:-mx-[9px] xl:overflow-y-auto xl:overscroll-contain xl:px-[9px] [&::-webkit-scrollbar]:hidden">
+                                <div className={showsWeek(query, inspector, byMerchant) ? "contents" : "hidden"}>
                                     <ExpenseWeek
                                         fresh={setup}
-                                        rows={rows}
+                                        weekRows={(custom) => {
+                                            const week = list.rows({ ...params, custom, span: undefined });
+                                            return byAuthor(week, query, authors).filter((row) =>
+                                                inTab(query.tab, row, list.review)
+                                            );
+                                        }}
                                         range={period.range}
                                         onAdd={openAdd}
                                         onWeek={(range) => filtering({ ...range, period: null, span: null })}
                                     />
-                                ) : null}
-                                {results()}
+                                </div>
+                                <Fragment key={contentKeyOf(byMerchant, view?.id ?? null, query.tab)}>
+                                    {results()}
+                                </Fragment>
                             </RowsSurface>
                         </section>
                         {inspector ? (

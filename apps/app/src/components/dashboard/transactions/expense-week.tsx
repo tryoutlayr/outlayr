@@ -21,10 +21,10 @@ interface ExpenseWeekProps {
     onAdd: () => void;
     onWeek: (range: Range) => void;
     range: Range | null;
-    rows: readonly FoldedRow[];
+    weekRows: (week: Range) => readonly FoldedRow[];
 }
 
-export function ExpenseWeek({ fresh, onAdd, onWeek, range, rows }: ExpenseWeekProps) {
+export function ExpenseWeek({ fresh, onAdd, onWeek, range, weekRows }: ExpenseWeekProps) {
     const { ledger } = useDashboard();
     const { today, firstWeekday, currency } = ledger;
     const { quick, today: todayLabel } = useIntlayer("dashboard-transactions");
@@ -36,6 +36,7 @@ export function ExpenseWeek({ fresh, onAdd, onWeek, range, rows }: ExpenseWeekPr
     const anchor = range && today > range.to ? range.to : today;
     const start = range && anchor < range.from ? range.from : anchor;
     const from = weekKeyOf(fresh ? today : start, firstWeekday);
+    const rows = weekRows({ from, to: addDays(from, 6) });
     const { days, spent, to } = weekSpending(ledger, rows, from);
     const peak = Math.max(...days.map((item) => item.spent));
     const shift = (by: number) => onWeek({ from: addDays(from, by), to: addDays(to, by) });

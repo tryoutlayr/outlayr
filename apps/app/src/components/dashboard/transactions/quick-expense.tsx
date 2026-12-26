@@ -2,7 +2,7 @@ import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import Edit02Icon from "@hugeicons/core-free-icons/Edit02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { decimalsFor } from "@outlayr/money/currency";
-import { useEventListener, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
+import { useEventListener, useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -63,16 +63,21 @@ export function QuickExpenseReview({ draft, onSaved, onCancel }: ReviewProps) {
     const [day, setDay] = useState(draft.day);
     const [invalidDate, setInvalidDate] = useState(false);
     const [error, setError] = useState("");
-    const [categoryId, setCategoryId] = useState(() => {
-        const rule = rules({ amount: draft.amount, details: "", income: false, note: draft.note });
-        const match = categories.find((option) => option.label.toLocaleLowerCase() === draft.note.toLocaleLowerCase());
-        return (
-            rule.categoryId ??
-            categories.find((option) => filters.categories.includes(option.value))?.value ??
-            match?.value ??
-            categories[0]?.value ??
-            null
-        );
+    const [chosenCategory, setCategoryId] = useState<string | null>(null);
+    const account = accounts.find((each) => each.localId === accountId);
+    const currency = account?.currency ?? ledger.currency;
+    const amount = expenseAmount(amountText, currency, locale);
+    const rule = rules({ amount: amount ?? 0, details: "", income: false, note: note.trim() });
+    const match = categories.find((option) => option.label.toLocaleLowerCase() === note.trim().toLocaleLowerCase());
+    const categoryId =
+        chosenCategory ??
+        rule.categoryId ??
+        categories.find((option) => filters.categories.includes(option.value))?.value ??
+        match?.value ??
+        categories[0]?.value ??
+        null;
+    useOnChange([note, amountText, accountId, day, categoryId], () => {
+        setError("");
     });
     const review = useRef<HTMLFieldSetElement>(null);
     useOnMount(() => {
@@ -92,9 +97,6 @@ export function QuickExpenseReview({ draft, onSaved, onCancel }: ReviewProps) {
             }
         }
     );
-    const account = accounts.find((each) => each.localId === accountId);
-    const currency = account?.currency ?? ledger.currency;
-    const amount = expenseAmount(amountText, currency, locale);
     const valid =
         note.trim() !== "" &&
         amount !== null &&
@@ -116,7 +118,11 @@ export function QuickExpenseReview({ draft, onSaved, onCancel }: ReviewProps) {
             note: note.trim(),
         });
         if (problem !== null) {
-            setError(problem === "rateMissing" ? form.rateMissing.value : form.saveFailed.value);
+            if (problem === "time") {
+                setError(form.timeRequired.value);
+            } else {
+                setError(problem === "rateMissing" ? form.rateMissing.value : form.saveFailed.value);
+            }
             return;
         }
         onSaved();
@@ -217,7 +223,10 @@ export function QuickExpense({ fresh }: { fresh: boolean }) {
         }
     };
     return (
-        <div className="bg-card border-app-edge rounded-app-lg ph-no-capture focus-within:border-app-tint/60 shrink-0 border p-2.5 shadow-(--shadow-app-panel)">
+        <div
+            data-quick-expense=""
+            className="bg-card border-app-edge rounded-app-lg ph-no-capture focus-within:border-app-tint/60 shrink-0 border p-2.5 shadow-(--shadow-app-panel)"
+        >
             {review ? (
                 <QuickExpenseReview
                     draft={review}

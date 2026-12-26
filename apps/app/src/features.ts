@@ -48,7 +48,7 @@ export const features = {
             { press: 'label="Review"' },
             { see: "Amount · USD" },
             { press: 'label="Save"' },
-            { see: "Lunch" },
+            { see: "$12.00" },
             { press: 'label="Period"' },
             { press: 'label="Previous period"' },
             { see: "Month-end rent" },
