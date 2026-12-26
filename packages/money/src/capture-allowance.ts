@@ -1,2 +1,2 @@
-/** Voice entries, receipt scans and installment plan screenshots draw on one allowance per 30 days on the free plan. */
-export const FREE_CAPTURES = 10;
+/** Compatibility name for the shared monthly allowance used by older clients. */
+export { FREE_FILLED_PER_MONTH as FREE_CAPTURES } from "./free-limits";

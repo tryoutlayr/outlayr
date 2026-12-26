@@ -5,6 +5,7 @@ import * as Duration from "effect/Duration";
 import refs from "./_generated/refs";
 
 export default CronJobs.make()
+    .add(CronJob.make("prune automatic entry usage", Duration.hours(1), refs.internal.limits.prune, {}))
     .add(CronJob.make("reconcile product news", Duration.minutes(15), refs.internal.mail.reconcileNews, {}))
     .add(
         CronJob.make(

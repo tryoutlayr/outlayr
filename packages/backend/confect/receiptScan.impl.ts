@@ -1,6 +1,7 @@
 import { route } from "@outlayr/model-router/route";
 import type { UserIdentity } from "convex/server";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
@@ -8,7 +9,7 @@ import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { ActionCtx, MutationCtx } from "./_generated/services";
 import { openAiGate, refuse } from "./lib/aiGate";
 import { liveIdentity } from "./lib/auth";
-import { admitCapture } from "./lib/captures";
+import { admitCapture, newAttempt, settleAttempt } from "./lib/captures";
 import { admitScan, failure, rateLimiter, readReceipt } from "./receiptScan";
 import spec, { ReceiptScanInput } from "./receiptScan.spec";
 
@@ -17,7 +18,7 @@ const isReceiptScanInput = Schema.is(ReceiptScanInput);
 const admit = FunctionImpl.make(
     spec,
     "admit",
-    Effect.fn("ReceiptScan.admit")(function* admit() {
+    Effect.fn("ReceiptScan.admit")(function* admit(attempt) {
         const identity = yield* liveIdentity(yield* MutationCtx);
         if (identity === null) {
             return "notEntitled" as const;
@@ -26,7 +27,8 @@ const admit = FunctionImpl.make(
         return yield* admitCapture(
             ctx,
             identity,
-            Effect.promise(() => rateLimiter.limit(ctx, "receiptScanGlobal"))
+            Effect.promise(() => rateLimiter.limit(ctx, "receiptScanGlobal")),
+            attempt
         );
     }, Effect.orDie)
 );
@@ -37,12 +39,13 @@ const scan = FunctionImpl.make(
     Effect.fn("ReceiptScan.scan")(
         function* scan(args) {
             const ctx = yield* ActionCtx;
+            const attempt = newAttempt(args.captureId);
             const { model } = yield* openAiGate(ctx, {
                 admit: Effect.fn("ReceiptScan.scanRungs")(function* scanRungs(caller: UserIdentity) {
                     if (!isReceiptScanInput(args)) {
                         return yield* refuse("invalid");
                     }
-                    yield* admitScan(caller);
+                    yield* admitScan(caller, attempt);
                 }),
                 args,
                 route: route({ feature: "receipt_scan" }),
@@ -54,7 +57,11 @@ const scan = FunctionImpl.make(
                 language: args.language,
                 regionCode: args.regionCode,
                 today: args.today,
-            });
+            }).pipe(
+                Effect.onExit((exit) =>
+                    settleAttempt(ctx, attempt.attemptId, Exit.isSuccess(exit) && exit.value.receipt !== null)
+                )
+            );
         },
         Effect.catchTags({ AiRefused: ({ status }) => Effect.succeed(failure(status)) }),
         Effect.orDie

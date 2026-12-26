@@ -16,4 +16,8 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
  */
 export default {
 ["mine"]: RegisteredConvexFunction.register({ ...definitions["mine"], handler: forward(definitions["mine"].handler) }),
+["syncAutomaticEntries"]: RegisteredConvexFunction.register({ ...definitions["syncAutomaticEntries"], handler: forward(definitions["syncAutomaticEntries"].handler) }),
+["settle"]: RegisteredConvexFunction.register({ ...definitions["settle"], handler: forward(definitions["settle"].handler) }),
+["closeMonth"]: RegisteredConvexFunction.register({ ...definitions["closeMonth"], handler: forward(definitions["closeMonth"].handler) }),
+["prune"]: RegisteredConvexFunction.register({ ...definitions["prune"], handler: forward(definitions["prune"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../limits.spec")["default"]>;

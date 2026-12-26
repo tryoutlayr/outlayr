@@ -3,10 +3,11 @@ import * as Schema from "effect/Schema";
 
 import { CurrencyCode, IsoDay, JpegImage, LanguageTag, RegionCode, withinNameBudget } from "./lib/captureArgs";
 
-// A privacy boundary: the photo plus only what the model needs in this ledger's terms. No ids, balances or history.
+// The model receives the photo and ledger terms only. Keep ledger IDs, balances and history out.
 export const receiptScanArgs = {
     accounts: Schema.Array(Schema.String),
     aiConsent: Schema.optional(Schema.Number),
+    captureId: Schema.optional(Schema.String),
     categoryTree: Schema.Array(Schema.Struct({ children: Schema.Array(Schema.String), name: Schema.String })),
     currency: Schema.String,
     image: Schema.instanceOf(ArrayBuffer),
@@ -39,7 +40,10 @@ export const ScanStatus = Schema.Literals([
     "unclear",
 ]);
 
-export const CaptureAdmission = Schema.Literals(["ok", "notEntitled"]);
+export const CaptureAttempt = Schema.Struct({ attemptId: Schema.String, captureId: Schema.optional(Schema.String) });
+export type CaptureAttempt = typeof CaptureAttempt.Type;
+
+export const CaptureAdmission = Schema.Literals(["ok", "notEntitled", "rateLimited"]);
 
 export const ReceiptItem = Schema.Struct({
     name: Schema.String,
@@ -73,5 +77,11 @@ export const ReceiptDraft = Schema.Struct({
 export const ScanResult = Schema.Struct({ receipt: Schema.NullOr(ReceiptDraft), status: ScanStatus });
 
 export default GroupSpec.make()
-    .addFunction(FunctionSpec.internalMutation({ args: () => ({}), name: "admit", returns: () => CaptureAdmission }))
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => CaptureAttempt.fields,
+            name: "admit",
+            returns: () => CaptureAdmission,
+        })
+    )
     .addFunction(FunctionSpec.publicAction({ args: () => receiptScanArgs, name: "scan", returns: () => ScanResult }));

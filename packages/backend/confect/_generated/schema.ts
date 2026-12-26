@@ -16,6 +16,9 @@ import budgetAlertTargetsTable from "./tables/budgetAlertTargets";
 import budgetPlansTable from "./tables/budgetPlans";
 import budgetsTable from "./tables/budgets";
 import captureKeysTable from "./tables/captureKeys";
+import captureMonthsTable from "./tables/captureMonths";
+import captureOperationsTable from "./tables/captureOperations";
+import captureReservationsTable from "./tables/captureReservations";
 import categoriesTable from "./tables/categories";
 import convertedPaymentsTable from "./tables/convertedPayments";
 import enrichmentJobsTable from "./tables/enrichmentJobs";
@@ -95,6 +98,9 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly budgetPlans: typeof budgetPlansTable;
   readonly budgets: typeof budgetsTable;
   readonly captureKeys: typeof captureKeysTable;
+  readonly captureMonths: typeof captureMonthsTable;
+  readonly captureOperations: typeof captureOperationsTable;
+  readonly captureReservations: typeof captureReservationsTable;
   readonly categories: typeof categoriesTable;
   readonly convertedPayments: typeof convertedPaymentsTable;
   readonly enrichmentJobs: typeof enrichmentJobsTable;
@@ -162,6 +168,9 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   budgetPlans: budgetPlansTable,
   budgets: budgetsTable,
   captureKeys: captureKeysTable,
+  captureMonths: captureMonthsTable,
+  captureOperations: captureOperationsTable,
+  captureReservations: captureReservationsTable,
   categories: categoriesTable,
   convertedPayments: convertedPaymentsTable,
   enrichmentJobs: enrichmentJobsTable,

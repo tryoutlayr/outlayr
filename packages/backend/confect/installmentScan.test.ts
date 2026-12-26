@@ -11,8 +11,9 @@ import schema from "../convex/schema";
 import { normalizePlan, normalizePlans, MAX_INSTALLMENTS, readInstallmentPlan } from "./installmentScan";
 import type { ModelOrder } from "./installmentScan";
 import { MAX_IMAGE_BYTES } from "./lib/captureArgs";
-import { captureLimiter, FREE_CAPTURE_CONFIG } from "./lib/captures";
+import { FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { runEdge } from "./lib/runEdge";
+import { reader } from "./limits";
 import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
 
 afterEach(() => {
@@ -449,7 +450,11 @@ describe("scan guard ladder", () => {
         }
 
         await t.run((ctx) =>
-            captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key: tokenIdentifier })
+            reader.limit(ctx, "capturesFree", {
+                config: { ...FREE_CAPTURE_CONFIG, start: Date.now() },
+                count: FREE_CAPTURE_CONFIG.rate,
+                key: tokenIdentifier,
+            })
         );
 
         await expect(asUser.action(api.installmentScan.scan, BASE_ARGS)).resolves.toStrictEqual({

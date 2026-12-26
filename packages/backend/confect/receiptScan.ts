@@ -24,7 +24,7 @@ import {
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { refsTo } from "./lib/refsTo";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
-import type { ReceiptDraft, ReceiptItem, ScanResult, ScanStatus } from "./receiptScan.spec";
+import type { CaptureAttempt, ReceiptDraft, ReceiptItem, ScanResult, ScanStatus } from "./receiptScan.spec";
 import receiptScanSpec from "./receiptScan.spec";
 
 const refs = refsTo({ receiptScan: receiptScanSpec });
@@ -220,11 +220,12 @@ export const readReceipt = Effect.fn("ReceiptScan.readReceipt")(
 );
 
 export const admitScan = Effect.fn("ReceiptScan.admitScan")(function* admitScan(
-    caller: Pick<UserIdentity, "subject" | "tokenIdentifier">
+    caller: Pick<UserIdentity, "subject" | "tokenIdentifier">,
+    attempt: CaptureAttempt
 ) {
     const { runMutation } = yield* MutationRunner;
     yield* withinCaptureAllowance(yield* ActionCtx, caller, {
-        admit: runMutation(refs.internal.receiptScan.admit),
+        admit: runMutation(refs.internal.receiptScan.admit, attempt),
         burst: "receiptScan",
     });
 });

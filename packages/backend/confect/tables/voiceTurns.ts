@@ -6,6 +6,7 @@ import { ProposedDraft } from "../lib/voiceDraft";
 
 export default Table.make(() =>
     Schema.Struct({
+        captureAttemptId: Schema.optional(Schema.String),
         attempt: Schema.optional(Schema.Number),
         /** Digest of the ledger the draft was read against. */
         context: Schema.optional(Schema.String),

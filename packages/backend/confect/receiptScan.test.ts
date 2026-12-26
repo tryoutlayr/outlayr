@@ -1,19 +1,23 @@
 /// <reference types="vite/client" />
 
 import rateLimiterTest from "@convex-dev/rate-limiter/test";
-import { answers, fakeModel } from "@outlayr/ai/testing";
+import * as models from "@outlayr/ai/model";
+import { answers, fails, fakeModel } from "@outlayr/ai/testing";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { afterEach, describe, expect, it, vi, test } from "vite-plus/test";
 
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { MAX_IMAGE_BYTES } from "./lib/captureArgs";
-import { captureLimiter, FREE_CAPTURE_CONFIG } from "./lib/captures";
+import { FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { LANGUAGE_PATTERN } from "./lib/ledgerPrompt";
 import { perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
+import { reader } from "./limits";
 import { normalizeDraft, normalizeItems, rateLimiter, readReceipt } from "./receiptScan";
 import type { ModelOutput } from "./receiptScan";
 import { authenticatedAs, modules, seedAuthUser } from "./test.helpers";
@@ -284,18 +288,35 @@ describe("scan guard ladder", () => {
         );
     });
 
+    it("only debits a usable receipt, while hourly and global guards still cover failures and retries", async () => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const client = authenticatedAs(t, await seedAuthUser(t));
+        const { model } = fakeModel([fails(), answers({ ...MODEL_ANSWER, found: false }), answers(MODEL_ANSWER)], {
+            repeat: true,
+        });
+        vi.spyOn(models, "resolveTextModel").mockReturnValue(Effect.succeed(Option.some(model)));
+        const scan = () => client.action(api.receiptScan.scan, { ...BASE_ARGS, captureId: "one-scan" });
+        await expect(scan()).resolves.toMatchObject({ status: "providerError" });
+        await expect(scan()).resolves.toMatchObject({ status: "unclear" });
+        await expect(t.run(({ db }) => db.query("captureReservations").first())).resolves.toBeNull();
+        await expect(client.query(api.limits.mine, {})).resolves.toMatchObject({ automaticEntries: { used: 0 } });
+        await expect(scan()).resolves.toMatchObject({ status: "ok" });
+        await expect(scan()).resolves.toMatchObject({ status: "ok" });
+        vi.spyOn(rateLimiter, "limit").mockResolvedValueOnce({ ok: false, retryAfter: 1000 });
+        await expect(scan()).resolves.toMatchObject({ status: "rateLimited" });
+        const limits = await client.query(api.limits.mine, {});
+        expect(limits?.automaticEntries.used).toBe(1);
+        expect(limits?.receiptScan.value).toBeLessThan(6);
+    });
+
     it("a global reject spends none of the caller's captures", async () => {
         vi.stubEnv("ANTHROPIC_API_KEY", "test-anthropic-key");
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);
         revenuecatTest.register(t);
         const identity = await seedAuthUser(t);
-        const tokenIdentifier = await authenticatedAs(t, identity).run(
-            async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier
-        );
-        if (!tokenIdentifier) {
-            throw new Error("Expected an authenticated identity");
-        }
         vi.spyOn(rateLimiter, "limit").mockImplementation(async (_ctx, name) =>
             name === "receiptScanGlobal" ? { ok: false, retryAfter: 1000 } : { ok: true, retryAfter: undefined }
         );
@@ -304,11 +325,7 @@ describe("scan guard ladder", () => {
             receipt: null,
             status: "rateLimited",
         });
-        await expect(
-            t.run((ctx) =>
-                captureLimiter.check(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key: tokenIdentifier })
-            )
-        ).resolves.toMatchObject({ ok: true });
+        await expect(t.run((ctx) => ctx.db.query("captureReservations").collect())).resolves.toHaveLength(0);
     });
 
     it("returns notEntitled once a free user's capture pool is spent, before any model call", async () => {
@@ -325,7 +342,8 @@ describe("scan guard ladder", () => {
         }
 
         await t.run((ctx) =>
-            captureLimiter.limit(ctx, "capturesFree", {
+            reader.limit(ctx, "capturesFree", {
+                config: { ...FREE_CAPTURE_CONFIG, start: Date.now() },
                 count: FREE_CAPTURE_CONFIG.rate,
                 key: tokenIdentifier,
             })

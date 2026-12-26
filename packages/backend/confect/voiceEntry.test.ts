@@ -5,6 +5,7 @@ import { resolveTextModel } from "@outlayr/ai/model";
 import type { SpeechModel } from "@outlayr/ai/speech";
 import { answers, fails, fakeModel } from "@outlayr/ai/testing";
 import type { FakeResponseStep } from "@outlayr/ai/testing";
+import { FREE_CAPTURES } from "@outlayr/money/capture-allowance";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
@@ -15,11 +16,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { MAX_AUDIO_BYTES } from "./lib/captureArgs";
-import { captureLimiter, FREE_CAPTURE_CONFIG } from "./lib/captures";
+import { FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { namesWithinBudget } from "./lib/ledgerPrompt";
 import { fixedBurst, perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
 import { MAX_DICTATION_PREVIEWS } from "./lib/voiceDraft";
+import { reader } from "./limits";
 import { authenticatedAs, seedAuthUser } from "./test.helpers";
 import {
     CONTEXT_TURNS,
@@ -589,7 +591,8 @@ describe("voice thread + speak guard ladder", () => {
             throw new Error("Expected an authenticated identity");
         }
         await t.run((ctx) =>
-            captureLimiter.limit(ctx, "capturesFree", {
+            reader.limit(ctx, "capturesFree", {
+                config: { ...FREE_CAPTURE_CONFIG, start: Date.now() },
                 count: FREE_CAPTURE_CONFIG.rate,
                 key: tokenIdentifier,
             })
@@ -670,19 +673,22 @@ describe("openStream + speakText credits", () => {
         if (!key) {
             throw new Error("Expected an authenticated identity");
         }
-        const remaining = () =>
-            t.run(async (ctx) => (await captureLimiter.getValue(ctx, "capturesFree", { key })).value);
+        const remaining = () => asUser.query(api.limits.mine, {}).then((result) => result?.captures.value);
         return { asUser, key, remaining, t, threadId };
     }
 
-    async function take() {
+    async function take(captureId?: string, dictate = false) {
         stubProviders();
         const { asUser, remaining, t, threadId: other } = await signedIn();
-        const { takeId, threadId } = await asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION });
+        const { takeId, threadId } = await asUser.action(api.voiceEntry.openStream, {
+            aiConsent: AI_CONSENT_VERSION,
+            captureId,
+            dictate,
+        });
         if (!takeId || !threadId) {
             throw new Error("Expected an admitted take");
         }
-        const text = { ...TEXT_ARGS, takeId, threadId };
+        const text = { ...TEXT_ARGS, dictate, takeId, threadId };
         const clip = { ...BASE_ARGS, aiConsent: AI_CONSENT_VERSION, audio: CLIP, language: "en-US", takeId, threadId };
         const preview = (transcript = text.transcript) =>
             asUser.action(api.voiceEntry.previewText, { ...text, transcript });
@@ -862,6 +868,32 @@ describe("openStream + speakText credits", () => {
         await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "invalid" });
     });
 
+    it("counts a batch once across previews, the committed stream, a retry and another clip", async () => {
+        stubModel(answers(MODEL_ANSWER));
+        const captureId = "one-dictation";
+        const { asUser, final, preview, remaining, threadId } = await take(captureId, true);
+        await preview();
+        await expect(remaining()).resolves.toBe(FREE_CAPTURES - 1);
+        await final();
+        await expect(remaining()).resolves.toBe(FREE_CAPTURES - 1);
+        const clip = { ...BASE_ARGS, aiConsent: AI_CONSENT_VERSION, audio: CLIP, captureId, dictate: true, threadId };
+        await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "ok" });
+        await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "ok" });
+        await expect(remaining()).resolves.toBe(FREE_CAPTURES - 1);
+        const limits = await asUser.query(api.limits.mine, {});
+        expect(limits?.voiceEntry.value).toBeLessThan(8);
+    });
+
+    it("releases a final turn with no usable draft, including a model failure", async () => {
+        for (const answer of [fails(), answers({ ...MODEL_ANSWER, found: false })]) {
+            stubModel(answer);
+            const { final, remaining, t } = await take();
+            await final();
+            await expect(remaining()).resolves.toBe(FREE_CAPTURES);
+            await expect(t.run(({ db }) => db.query("captureReservations").first())).resolves.toBeNull();
+        }
+    });
+
     it("a clip without a take still counts a capture and produces a draft", async () => {
         stubProviders();
         stubModel(answers(MODEL_ANSWER));
@@ -873,16 +905,16 @@ describe("openStream + speakText credits", () => {
             threadId,
         });
         expect(result).toMatchObject({ order: 0, status: "ok", transcript: TEXT_ARGS.transcript });
-        await expect(remaining()).resolves.toBe(FREE_CAPTURE_CONFIG.rate - 1);
+        await expect(remaining()).resolves.toBe(FREE_CAPTURES - 1);
     });
 
     it("a broken stream uses its original capture and preview exactly once for the clip", async () => {
         stubModel(answers(MODEL_ANSWER), fails());
         const { asUser, clip, preview, remaining, turns } = await take();
-        const before = await remaining();
         await preview();
+        await expect(remaining()).resolves.toBe(FREE_CAPTURES - 1);
         await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ order: 0, status: "ok" });
-        await expect(remaining()).resolves.toBe(before);
+        await expect(remaining()).resolves.toBe(FREE_CAPTURES - 1);
         await expect(turns()).resolves.toMatchObject([{ provisional: false, proposed: { draft: { amount: 12.5 } } }]);
         await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "invalid" });
     });
@@ -960,21 +992,34 @@ describe("openStream + speakText credits", () => {
             asUser.action(api.voiceEntry.speakText, { ...TEXT_ARGS, threadId, transcript: "   " })
         ).resolves.toMatchObject({ status: "unclear" });
         await expect(t.run((ctx) => ctx.db.query("voiceStreamCredits").collect())).resolves.toHaveLength(1);
+        await expect(t.run(({ db }) => db.query("captureReservations").first())).resolves.toBeNull();
+        stubModel(answers(MODEL_ANSWER));
+        await expect(asUser.action(api.voiceEntry.speakText, { ...TEXT_ARGS, threadId })).resolves.toMatchObject({
+            status: "ok",
+        });
+        await expect(asUser.query(api.limits.mine, {})).resolves.toMatchObject({ automaticEntries: { used: 1 } });
     });
 
     it("an over-long transcript is invalid", async () => {
         stubProviders();
-        const { asUser, threadId } = await signedIn();
+        const { asUser, t, threadId } = await signedIn();
         await asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId });
         await expect(
             asUser.action(api.voiceEntry.speakText, { ...TEXT_ARGS, threadId, transcript: "a".repeat(1001) })
         ).resolves.toMatchObject({ status: "invalid" });
+        await expect(t.run(({ db }) => db.query("captureReservations").first())).resolves.toBeNull();
     });
 
     it("a spent allowance leaves no new thread or credit and asks the provider for no token", async () => {
         const tokens = stubProviders();
         const { asUser, key, t } = await signedIn();
-        await t.run((ctx) => captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key }));
+        await t.run((ctx) =>
+            reader.limit(ctx, "capturesFree", {
+                config: { ...FREE_CAPTURE_CONFIG, start: Date.now() },
+                count: FREE_CAPTURE_CONFIG.rate,
+                key,
+            })
+        );
         await expect(
             asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION })
         ).resolves.toStrictEqual({ session: null, status: "notEntitled", token: null });
@@ -992,6 +1037,7 @@ describe("openStream + speakText credits", () => {
             asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId })
         ).resolves.toMatchObject({ session: null, status: "rateLimited", token: null });
         await expect(remaining()).resolves.toBe(before);
+        await expect(t.run(({ db }) => db.query("captureReservations").first())).resolves.toBeNull();
         await expect(t.run((ctx) => ctx.db.query("voiceStreamCredits").collect())).resolves.toHaveLength(0);
     });
 
@@ -1005,21 +1051,32 @@ describe("openStream + speakText credits", () => {
         expect(tokens).toHaveLength(0);
     });
 
-    it("a provider failure on the token request is providerError", async () => {
+    it("returns the monthly slot on token failure and reserves it again for a successful fallback", async () => {
         vi.stubGlobal(
             "fetch",
             vi.fn(async () => new Response("no", { status: 401 }))
         );
-        const { asUser, threadId } = await signedIn();
-        await expect(
-            asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId })
-        ).resolves.toStrictEqual({
+        const { asUser, remaining, t, threadId } = await signedIn();
+        const opened = await asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId });
+        expect(opened).toStrictEqual({
             session: null,
             status: "providerError",
             takeId: expect.any(String),
             threadId,
             token: null,
         });
+        await expect(t.run(({ db }) => db.query("captureReservations").first())).resolves.toBeNull();
+        stubProviders();
+        stubModel(answers(MODEL_ANSWER));
+        const clip = {
+            ...BASE_ARGS,
+            aiConsent: AI_CONSENT_VERSION,
+            audio: CLIP,
+            takeId: opened.takeId ?? "",
+            threadId,
+        };
+        await expect(asUser.action(api.voiceEntry.speak, clip)).resolves.toMatchObject({ status: "ok" });
+        await expect(remaining()).resolves.toBe(FREE_CAPTURES - 1);
     });
 
     it("a provider without realtime answers clip, counting nothing and granting no credit", async () => {
@@ -1027,7 +1084,13 @@ describe("openStream + speakText credits", () => {
         const { asUser, key, t, threadId } = await signedIn();
         vi.stubEnv("STT_PROVIDER", "groq");
         vi.stubEnv("GROQ_API_KEY", "test-groq-key");
-        await t.run((ctx) => captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key }));
+        await t.run((ctx) =>
+            reader.limit(ctx, "capturesFree", {
+                config: { ...FREE_CAPTURE_CONFIG, start: Date.now() },
+                count: FREE_CAPTURE_CONFIG.rate,
+                key,
+            })
+        );
         await expect(
             asUser.action(api.voiceEntry.openStream, { aiConsent: AI_CONSENT_VERSION, threadId })
         ).resolves.toStrictEqual({ session: { kind: "clip" }, status: "ok", takeId: null, threadId, token: null });
@@ -1063,8 +1126,13 @@ describe("a named capture", () => {
         if (!tokenIdentifier) {
             throw new Error("Expected an authenticated identity");
         }
-        const captures = () =>
-            t.run(async (ctx) => (await captureLimiter.getValue(ctx, "capturesFree", { key: tokenIdentifier })).value);
+        const captures = async () => {
+            const limits = await asUser.query(api.limits.mine, {});
+            if (!limits) {
+                throw new Error("Missing allowance");
+            }
+            return limits.captures.value;
+        };
         return { asUser, captures, t, threadId, tokenIdentifier };
     }
 
@@ -1082,7 +1150,7 @@ describe("a named capture", () => {
             threadId,
         });
         const takeId = opened.takeId ?? "";
-        await expect(captures()).resolves.toBe(before - 1);
+        await expect(captures()).resolves.toBe(before);
 
         stubModel(answers(MODEL_ANSWER), answers(MODEL_ANSWER), answers(MODEL_ANSWER));
         const spoken = { ...TYPED_ARGS, captureId };
@@ -1101,58 +1169,113 @@ describe("a named capture", () => {
         await expect(captures()).resolves.toBe(before - 2);
     });
 
-    it("shares one allowance and one live draft limit across takes, keeping Finish after the last preview", async () => {
+    it("charges one entry when typed words land while a stream and a second take share the request", async () => {
         const { asUser, captures, threadId } = await signedIn();
-        const before = await captures();
+        const open = () => asUser.mutation(internal.voiceEntry.admitStream, { captureId, realtime: true, threadId });
+        const words = { ...TYPED_ARGS, captureId, threadId };
+        stubModel(answers(MODEL_ANSWER), answers(MODEL_ANSWER), answers(MODEL_ANSWER));
+        const first = await open();
+        if (first.status !== "ok" || !first.takeId) {
+            throw new Error("Missing first take");
+        }
+        await expect(asUser.action(api.voiceEntry.speakText, words)).resolves.toMatchObject({ status: "ok" });
+        await expect(
+            asUser.action(api.voiceEntry.speakText, { ...words, takeId: first.takeId })
+        ).resolves.toMatchObject({ status: "ok" });
+        const second = await open();
+        if (second.status !== "ok" || !second.takeId) {
+            throw new Error("Missing second take");
+        }
+        await expect(
+            asUser.action(api.voiceEntry.speakText, { ...words, takeId: second.takeId, transcript: "actually fifteen" })
+        ).resolves.toMatchObject({ status: "ok" });
+        await expect(captures()).resolves.toBe(FREE_CAPTURES - 1);
+    });
+
+    it("reserves again after a failed take and cannot borrow the last slot from a different request", async () => {
+        const { asUser, captures, t, threadId, tokenIdentifier } = await signedIn();
+        await t.run((ctx) =>
+            reader.limit(ctx, "capturesFree", {
+                config: { ...FREE_CAPTURE_CONFIG, start: Date.now() },
+                count: FREE_CAPTURES - 1,
+                key: tokenIdentifier,
+            })
+        );
+        stubModel(fails(), answers(MODEL_ANSWER));
+        const words = { ...TYPED_ARGS, captureId, threadId };
+        const open = await asUser.mutation(internal.voiceEntry.admitStream, { captureId, realtime: true, threadId });
+        if (open.status !== "ok" || !open.takeId) {
+            throw new Error("Missing take");
+        }
+        await expect(asUser.action(api.voiceEntry.speakText, { ...words, takeId: open.takeId })).resolves.toMatchObject(
+            { status: "providerError" }
+        );
+        await expect(captures()).resolves.toBe(1);
+        await expect(asUser.mutation(internal.receiptScan.admit, { attemptId: "other" })).resolves.toBe("ok");
+        await expect(asUser.action(api.voiceEntry.speakText, words)).resolves.toMatchObject({ status: "notEntitled" });
+        await asUser.mutation(internal.limits.settle, { attemptId: "other", confirmed: false });
+        await expect(asUser.action(api.voiceEntry.speakText, words)).resolves.toMatchObject({ status: "ok" });
+        await expect(captures()).resolves.toBe(0);
+    });
+
+    it("shares the last entry across Dictate previews and every Say more after the first draft", async () => {
+        vi.stubEnv("VOICE_ENTRY_CAPACITY", "30");
+        const { asUser, captures, t, threadId, tokenIdentifier } = await signedIn();
+        await t.run((ctx) =>
+            reader.limit(ctx, "capturesFree", {
+                config: { ...FREE_CAPTURE_CONFIG, start: Date.now() },
+                count: FREE_CAPTURES - 1,
+                key: tokenIdentifier,
+            })
+        );
         const open = () =>
-            asUser.mutation(internal.voiceEntry.admitStream, {
-                captureId,
-                dictate: true,
-                realtime: true,
-                threadId,
-            });
-        const take = async () => {
+            asUser.mutation(internal.voiceEntry.admitStream, { captureId, dictate: true, realtime: true, threadId });
+        stubModel(...Array.from({ length: MAX_DICTATION_TAKES + MAX_DICTATION_PREVIEWS }, () => answers(MODEL_ANSWER)));
+        for (let i = 0; i < MAX_DICTATION_TAKES; i += 1) {
             const opened = await open();
             if (opened.status !== "ok" || !opened.takeId) {
-                throw new Error("Expected an admitted take");
+                throw new Error("Missing dictation take");
             }
-            return opened.takeId;
-        };
-        let takeId = await take();
-        const parse = (mode: "preview" | "final", said: string) =>
-            asUser.mutation(internal.voiceEntry.beginTurn, { context: "ledger", mode, said, takeId, threadId });
-        for (let i = 0; i < MAX_DICTATION_PREVIEWS; i += 1) {
-            if (i === 4) {
-                await expect(parse("final", "coffee and lunch")).resolves.toMatchObject({ reuse: false });
-                takeId = await take();
+            const words = { ...TYPED_ARGS, dictate: true, takeId: opened.takeId, threadId };
+            if (i < MAX_DICTATION_PREVIEWS) {
+                await expect(
+                    asUser.action(api.voiceEntry.previewText, { ...words, transcript: "coffee" })
+                ).resolves.toMatchObject({ status: "ok" });
+            } else if (i === MAX_DICTATION_PREVIEWS) {
+                await expect(asUser.action(api.voiceEntry.previewText, words)).resolves.toMatchObject({
+                    status: "invalid",
+                });
             }
-            await expect(parse("preview", `coffee ${i}`)).resolves.toMatchObject({ reuse: false });
+            await expect(asUser.action(api.voiceEntry.speakText, { ...words, captureId })).resolves.toMatchObject({
+                status: "ok",
+            });
+            await expect(captures()).resolves.toBe(0);
         }
-        await expect(parse("preview", "coffee and taxi")).resolves.toBeNull();
-        await expect(parse("final", "taxi 12")).resolves.toMatchObject({ reuse: false });
-        takeId = await take();
-        await expect(parse("preview", "cash")).resolves.toBeNull();
-        await expect(parse("final", "cash too")).resolves.toMatchObject({ reuse: false });
-        await expect(captures()).resolves.toBe(before - 1);
+        await expect(open()).resolves.toMatchObject({ status: "rateLimited" });
+        await expect(t.run(({ db }) => db.query("captureOperations").collect())).resolves.toHaveLength(1);
     });
 
     it("refuses excess dictation takes and retries instead of using another free capture", async () => {
         vi.stubEnv("VOICE_ENTRY_CAPACITY", "30");
         const { asUser, captures } = await signedIn();
         const before = await captures();
-        const admit = () => asUser.mutation(internal.voiceEntry.admit, { captureId, dictate: true });
+        const admit = () =>
+            asUser.mutation(internal.voiceEntry.admit, { attemptId: crypto.randomUUID(), captureId, dictate: true });
         for (let i = 0; i < MAX_DICTATION_TAKES; i += 1) {
             await expect(admit()).resolves.toBe("ok");
         }
         await expect(admit()).resolves.toBe("rateLimited");
-        await expect(asUser.mutation(internal.voiceEntry.admit, { captureId })).resolves.toBe("rateLimited");
-        await expect(captures()).resolves.toBe(before - 1);
+        await expect(
+            asUser.mutation(internal.voiceEntry.admit, { attemptId: crypto.randomUUID(), captureId })
+        ).resolves.toBe("rateLimited");
+        await expect(captures()).resolves.toBe(before);
     });
 
     it("applies the hourly voice bucket to Say more even on an existing capture", async () => {
         vi.stubEnv("VOICE_ENTRY_CAPACITY", "1");
         const { asUser } = await signedIn();
-        const admit = () => asUser.mutation(internal.voiceEntry.admit, { captureId, dictate: true });
+        const admit = () =>
+            asUser.mutation(internal.voiceEntry.admit, { attemptId: crypto.randomUUID(), captureId, dictate: true });
         await expect(admit()).resolves.toBe("ok");
         await expect(admit()).resolves.toBe("rateLimited");
     });
@@ -1160,37 +1283,42 @@ describe("a named capture", () => {
     it("counts a reused name again once it has carried more than one request's worth", async () => {
         const { asUser, captures } = await signedIn();
         const before = await captures();
-        await asUser.mutation(internal.voiceEntry.admit, { captureId });
+        const send = async () => {
+            const attemptId = crypto.randomUUID();
+            await asUser.mutation(internal.voiceEntry.admit, { attemptId, captureId });
+            await asUser.mutation(internal.limits.settle, { attemptId, confirmed: true });
+        };
+        await send();
         for (let use = 0; use < 6; use += 1) {
-            await asUser.mutation(internal.voiceEntry.admit, { captureId });
+            await send();
         }
         await expect(captures()).resolves.toBe(before - 1);
-        await asUser.mutation(internal.voiceEntry.admit, { captureId });
+        await send();
         await expect(captures()).resolves.toBe(before - 2);
     });
 
     it("does not let someone reuse another person's capture", async () => {
         const { asUser, t } = await signedIn();
-        await asUser.mutation(internal.voiceEntry.admit, { captureId });
+        await asUser.mutation(internal.voiceEntry.admit, { attemptId: crypto.randomUUID(), captureId });
         const stranger = authenticatedAs(t, await seedAuthUser(t, { email: "other@example.com" }));
-        await stranger.mutation(internal.voiceEntry.admit, { captureId });
+        await stranger.mutation(internal.voiceEntry.admit, { attemptId: crypto.randomUUID(), captureId });
         await expect(t.run((ctx) => ctx.db.query("voiceCaptures").collect())).resolves.toHaveLength(2);
     });
 
     it("spends one burst when the stream and typed words arrive together", async () => {
         vi.stubEnv("VOICE_ENTRY_CAPACITY", "1");
         const { asUser } = await signedIn();
-        const admit = () => asUser.mutation(internal.voiceEntry.admit, { captureId });
+        const admit = () => asUser.mutation(internal.voiceEntry.admit, { attemptId: crypto.randomUUID(), captureId });
         await expect(Promise.all([admit(), admit()])).resolves.toStrictEqual(["ok", "ok"]);
-        await expect(asUser.mutation(internal.voiceEntry.admit, { captureId: "capture-2" })).resolves.toBe(
-            "rateLimited"
-        );
+        await expect(
+            asUser.mutation(internal.voiceEntry.admit, { attemptId: crypto.randomUUID(), captureId: "capture-2" })
+        ).resolves.toBe("rateLimited");
     });
 
     it("keeps a capture counted afresh when the first one expires", async () => {
         const { asUser, t } = await signedIn();
         const captures = () => t.run((ctx) => ctx.db.query("voiceCaptures").collect());
-        const admit = () => asUser.mutation(internal.voiceEntry.admit, { captureId });
+        const admit = () => asUser.mutation(internal.voiceEntry.admit, { attemptId: crypto.randomUUID(), captureId });
         await admit();
         const [first] = await captures();
         for (let use = 0; use < 7; use += 1) {
@@ -1229,7 +1357,11 @@ describe("a named capture", () => {
     it("refuses a spent free capture pool without counting another", async () => {
         const { asUser, t, threadId, tokenIdentifier } = await signedIn();
         await t.run((ctx) =>
-            captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key: tokenIdentifier })
+            reader.limit(ctx, "capturesFree", {
+                config: { ...FREE_CAPTURE_CONFIG, start: Date.now() },
+                count: FREE_CAPTURE_CONFIG.rate,
+                key: tokenIdentifier,
+            })
         );
         await expect(
             asUser.action(api.voiceEntry.speakText, { ...TYPED_ARGS, captureId, threadId })

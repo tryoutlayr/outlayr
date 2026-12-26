@@ -32,7 +32,7 @@ async function caller(t: ReturnType<typeof harness>, identity: SeededIdentity) {
 }
 
 function spend(t: ReturnType<typeof harness>, key: string, count: number, config = FREE_CAPTURE_CONFIG) {
-    return t.run((ctx) => reader.limit(ctx, "capturesFree", { config, count, key }));
+    return t.run((ctx) => reader.limit(ctx, "capturesFree", { config: { ...config, start: Date.now() }, count, key }));
 }
 
 const admit = Effect.succeed({ ok: true });

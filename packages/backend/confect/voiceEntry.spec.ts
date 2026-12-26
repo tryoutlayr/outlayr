@@ -13,7 +13,7 @@ import {
 } from "./lib/captureArgs";
 import { PlanStep, ProposedDraft, VoiceDraft } from "./lib/voiceDraft";
 import { VoiceQuestion } from "./lib/voiceQuestion";
-import { CaptureAdmission } from "./receiptScan.spec";
+import { CaptureAdmission, CaptureAttempt } from "./receiptScan.spec";
 import type { listTurns } from "./voiceEntry";
 
 export const SpeakStatus = Schema.Literals([
@@ -54,7 +54,7 @@ export const voiceEntryArgs = {
     audio: Schema.instanceOf(ArrayBuffer),
     /** Names the capture a clip without a take spends. */
     captureId: Schema.optional(Schema.String),
-    /** The take whose stream broke: its capture is already counted, so the clip spends that credit. */
+    /** The take whose stream broke: its slot is already reserved, so the clip spends that credit. */
     takeId: Schema.optional(Schema.String),
 };
 
@@ -119,7 +119,7 @@ export const PreviewTextInput = Schema.Struct({
 export const openStreamArgs = {
     dictate: Schema.optional(Schema.Boolean),
     aiConsent: Schema.optional(Schema.Number),
-    /** Names the capture this counts, so typing over the take or sending it again is not counted twice. */
+    /** Typing over a take or sending it again shares one reservation. */
     captureId: Schema.optional(Schema.String),
     shareAnalytics: Schema.optional(Schema.Boolean),
     /** Left out for a first take: the thread is opened in the same call. */
@@ -142,7 +142,7 @@ export type StreamSession = typeof StreamSession.Type;
 export const OpenStreamResult = Schema.Struct({
     session: Schema.NullOr(StreamSession),
     status: SpeakStatus,
-    /** The counted capture. Set even when the provider token failed, so the take can still be sent as a clip. */
+    /** A failed token can still leave a credit for a fallback clip. */
     takeId: Schema.optional(Schema.NullOr(Schema.String)),
     threadId: Schema.optional(Schema.NullOr(Schema.String)),
     /** Single-use, valid 15 minutes: the phone opens the ElevenLabs realtime socket with it. */
@@ -227,6 +227,7 @@ export default GroupSpec.make()
             args: () => ({
                 after: Schema.optional(Schema.Number),
                 card: Schema.optional(Schema.Number),
+                captureAttemptId: Schema.optional(Schema.String),
                 context: Schema.String,
                 mode: Schema.Literals(["preview", "final", "paid"]),
                 said: Schema.String,
@@ -269,9 +270,9 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ captureId: Schema.optional(Schema.String), dictate: Schema.optional(Schema.Boolean) }),
+            args: () => ({ ...CaptureAttempt.fields, dictate: Schema.optional(Schema.Boolean) }),
             name: "admit",
-            returns: () => Schema.Union([CaptureAdmission, Schema.Literal("rateLimited")]),
+            returns: () => CaptureAdmission,
         })
     )
     .addFunction(
@@ -291,7 +292,7 @@ export default GroupSpec.make()
     .addFunction(FunctionSpec.publicAction({ args: () => lookArgs, name: "look", returns: () => SpeakResult }))
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ proposed: ProposedDraft, threadId: Schema.String }),
+            args: () => ({ attemptId: Schema.String, proposed: ProposedDraft, threadId: Schema.String }),
             name: "landSight",
             returns: () => Schema.NullOr(Schema.Number),
         })
@@ -323,8 +324,12 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ takeId: Schema.String, threadId: Schema.String }),
+            args: () => ({
+                releaseOnly: Schema.optional(Schema.Boolean),
+                takeId: Schema.optional(Schema.String),
+                threadId: Schema.String,
+            }),
             name: "spendStream",
-            returns: () => Schema.Boolean,
+            returns: () => Schema.NullOr(Schema.Struct({ attemptId: Schema.optional(Schema.String) })),
         })
     );

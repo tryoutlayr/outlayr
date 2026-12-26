@@ -1002,7 +1002,10 @@ describe("writes during account deletion", () => {
         const threadId = await t.run((ctx) => ctx.db.insert("voiceThreads", { userId }));
         await t.mutation(internal.voiceEntry.forgetUser, { userId });
         await expect(
-            client.mutation(internal.voiceEntry.admitStream, { realtime: true, threadId })
+            client.mutation(internal.voiceEntry.admitStream, {
+                realtime: true,
+                threadId,
+            })
         ).resolves.not.toMatchObject({ status: "ok" });
         await expect(t.run((ctx) => ctx.db.query("voiceStreamCredits").first())).resolves.toBeNull();
     });

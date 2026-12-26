@@ -21,6 +21,7 @@ import { MutationRunner } from "./_generated/services";
 import { refuse } from "./lib/aiGate";
 import { liveIdentity } from "./lib/auth";
 import { settleAdmission } from "./lib/captures";
+import { reserve, settle } from "./lib/captureUsage";
 import { CATEGORY_RULES, placeCategory } from "./lib/categoryChoice";
 import {
     encodePromptData,
@@ -44,6 +45,8 @@ import type { VoiceQuestion } from "./lib/voiceQuestion";
 import { normalizeGuide, normalizeOpen } from "./lib/voiceSetupSteps";
 import { StepOutput } from "./lib/voiceStep";
 import type { EntryStepOutput } from "./lib/voiceStep";
+import type { CaptureAttempt } from "./receiptScan.spec";
+import { isPro } from "./revenuecat";
 import spec from "./voiceEntry.spec";
 import type { SpeakResult, SpeakStatus } from "./voiceEntry.spec";
 
@@ -66,7 +69,7 @@ export const CONTEXT_TURNS = 12;
 export const THREAD_TTL_MS = 60 * 60 * 1000;
 export const ENDED_THREAD_GRACE_MS = TRANSCRIBE_TIMEOUT_MS + PARSE_TIMEOUT_MS + 5000;
 
-// Each is a counted capture awaiting its transcript, so this also bounds what one thread can bank.
+// Bound the number of unused stream credits one thread can hold.
 export const MAX_STREAM_CREDITS = 20;
 
 export const PROPOSE_DRAFT_TOOL = "proposeDraft";
@@ -577,6 +580,54 @@ const earlierTurn = Effect.fn("VoiceEntry.earlierTurn")(function* earlierTurn(
     };
 });
 
+export function countsAsResult(proposed: ProposedDraft) {
+    return (
+        proposed.draft !== null ||
+        Boolean(proposed.plan?.length) ||
+        proposed.question !== undefined ||
+        proposed.guide !== undefined ||
+        proposed.open !== undefined ||
+        proposed.miss === "offTopic"
+    );
+}
+
+// A failed token or an empty final transcript returned its slot but kept the credit for a fallback.
+export const reclaimCredit = Effect.fn("VoiceEntry.reclaimCredit")(function* reclaimCredit(
+    ctx: MutationCtx,
+    credit: Doc<"voiceStreamCredits">
+) {
+    if (!credit.retry || !credit.attemptId) {
+        return true;
+    }
+    const identity = yield* liveIdentity(ctx);
+    if (!identity) {
+        return false;
+    }
+    if (!(yield* isPro(ctx, identity.subject))) {
+        const now = yield* Clock.currentTimeMillis;
+        const attempt = { attemptId: credit.attemptId, captureId: credit.captureId };
+        if ((yield* Effect.promise(() => reserve(ctx, identity, attempt, now))) !== "ok") {
+            return false;
+        }
+    }
+    yield* Effect.promise(() => ctx.db.patch(credit._id, { retry: false }));
+    return true;
+});
+
+const commitPreview = Effect.fn("VoiceEntry.commitPreview")(function* commitPreview(
+    ctx: MutationCtx,
+    existing: Doc<"voiceTurns">,
+    said: string,
+    captureAttemptId: string | undefined
+) {
+    if (captureAttemptId && existing.proposed) {
+        const confirmed = countsAsResult(existing.proposed);
+        const now = yield* Clock.currentTimeMillis;
+        yield* Effect.promise(() => settle(ctx, captureAttemptId, confirmed, now));
+    }
+    yield* Effect.promise(() => ctx.db.patch(existing._id, { captureAttemptId, provisional: false, said }));
+});
+
 export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     ctx: MutationCtx,
     turn: {
@@ -584,6 +635,7 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         readonly card?: number | undefined;
         readonly context: string;
         readonly mode: "preview" | "final" | "paid";
+        readonly captureAttemptId?: string | undefined;
         readonly said: string;
         readonly threadId: string;
         readonly takeId?: string | undefined;
@@ -596,11 +648,12 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         return null;
     }
     const provisional = mode === "preview";
-    // A clip paid before transcription, and named words by their capture. Older apps spend the oldest live credit.
+    // Clips and named words reserve before parsing. Older apps spend the oldest live credit.
     const credit = mode === "paid" ? null : yield* liveCredit(db, threadId, turn.takeId);
     if (mode !== "paid" && credit === null) {
         return null;
     }
+    const captureAttemptId = turn.captureAttemptId ?? credit?.attemptId;
     const previews = credit?.previews ?? 0;
     const takeId = turn.takeId ?? (previews > 0 ? credit?._id : undefined);
     const existing =
@@ -619,6 +672,9 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         sameWords(existing.said, said) &&
         (provisional || !existing.failed);
     if (credit !== null) {
+        if (!(yield* reclaimCredit(ctx, credit))) {
+            return null;
+        }
         if (!provisional) {
             yield* Effect.promise(() => db.delete(credit._id));
         } else if (!reuse) {
@@ -630,14 +686,14 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
     }
     if (existing && reuse) {
         if (!provisional) {
-            yield* Effect.promise(() => db.patch(existing._id, { provisional: false, said }));
+            yield* commitPreview(ctx, existing, said, captureAttemptId);
         }
         return { attempt: existing.attempt ?? 0, order: existing.order, previous: null, reuse, turnId: existing._id };
     }
     const attempt = (existing?.attempt ?? 0) + 1;
     const order = existing?.order ?? (yield* nextOrder(db, thread._id));
     const earlier = yield* earlierTurn(db, thread._id, { after: turn.after, card: turn.card, order });
-    const data = { attempt, context, order, provisional, said, takeId, threadId: thread._id };
+    const data = { attempt, captureAttemptId, context, order, provisional, said, takeId, threadId: thread._id };
     if (existing) {
         yield* Effect.promise(() => db.replace(existing._id, data));
     }
@@ -711,10 +767,10 @@ export const reuseCapture = Effect.fn("VoiceEntry.reuseCapture")(function* reuse
         return "new" as const;
     }
     yield* Effect.promise(() => db.patch(capture._id, { reuses: capture.reuses + 1 }));
-    return "ok" as const;
+    return capture._id;
 });
 
-/** A used-up capture is counted afresh in a new row, so the first one's expiry doesn't take it. */
+/** A new row starts a fresh retry window independent of the previous expiry job. */
 export const rememberCapture = Effect.fn("VoiceEntry.rememberCapture")(function* rememberCapture(
     db: MutationCtx["db"],
     userId: string,
@@ -735,13 +791,13 @@ const MAX_CAPTURE_ID_LENGTH = 64;
 export const checkCaptureId = (captureId: string | undefined) =>
     captureId !== undefined && captureId.length > MAX_CAPTURE_ID_LENGTH ? refuse("invalid") : Effect.void;
 
-export const countCapture = Effect.fn("VoiceEntry.countCapture")(function* countCapture(
-    captureId: string | undefined,
+export const reserveVoice = Effect.fn("VoiceEntry.reserveVoice")(function* reserveVoice(
+    attempt: CaptureAttempt,
     dictate?: boolean
 ) {
     const { runMutation } = yield* MutationRunner;
-    yield* checkCaptureId(captureId);
-    yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { captureId, dictate }));
+    yield* checkCaptureId(attempt.captureId);
+    yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { ...attempt, dictate }));
 });
 
 export const forgetCaptures = Effect.fn("VoiceEntry.forgetCaptures")(function* forgetCaptures(

@@ -17,6 +17,9 @@ import budgetAlertTargetsTable from "./tables/budgetAlertTargets";
 import budgetPlansTable from "./tables/budgetPlans";
 import budgetsTable from "./tables/budgets";
 import captureKeysTable from "./tables/captureKeys";
+import captureMonthsTable from "./tables/captureMonths";
+import captureOperationsTable from "./tables/captureOperations";
+import captureReservationsTable from "./tables/captureReservations";
 import categoriesTable from "./tables/categories";
 import convertedPaymentsTable from "./tables/convertedPayments";
 import enrichmentJobsTable from "./tables/enrichmentJobs";
@@ -96,6 +99,9 @@ export default defineSchema_({
   budgetPlans: Table_.tableDefinition(budgetPlansTable),
   budgets: Table_.tableDefinition(budgetsTable),
   captureKeys: Table_.tableDefinition(captureKeysTable),
+  captureMonths: Table_.tableDefinition(captureMonthsTable),
+  captureOperations: Table_.tableDefinition(captureOperationsTable),
+  captureReservations: Table_.tableDefinition(captureReservationsTable),
   categories: Table_.tableDefinition(categoriesTable),
   convertedPayments: Table_.tableDefinition(convertedPaymentsTable),
   enrichmentJobs: Table_.tableDefinition(enrichmentJobsTable),

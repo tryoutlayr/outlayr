@@ -114,6 +114,27 @@ export type BudgetsDoc = Document.Document<typeof schemaDefinition, "budgets">;
  */
 export type CaptureKeysDoc = Document.Document<typeof schemaDefinition, "captureKeys">;
 /**
+ * Decoded document from `captureMonths`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type CaptureMonthsDoc = Document.Document<typeof schemaDefinition, "captureMonths">;
+/**
+ * Decoded document from `captureOperations`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type CaptureOperationsDoc = Document.Document<typeof schemaDefinition, "captureOperations">;
+/**
+ * Decoded document from `captureReservations`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type CaptureReservationsDoc = Document.Document<typeof schemaDefinition, "captureReservations">;
+/**
  * Decoded document from `categories`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -487,6 +508,9 @@ export interface Docs {
   budgetPlans: BudgetPlansDoc;
   budgets: BudgetsDoc;
   captureKeys: CaptureKeysDoc;
+  captureMonths: CaptureMonthsDoc;
+  captureOperations: CaptureOperationsDoc;
+  captureReservations: CaptureReservationsDoc;
   categories: CategoriesDoc;
   convertedPayments: ConvertedPaymentsDoc;
   enrichmentJobs: EnrichmentJobsDoc;
