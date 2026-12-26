@@ -206,7 +206,7 @@ function MonthGrid({
                                 aria-current={day === ledger.today ? "date" : undefined}
                                 aria-label={date.full(day)}
                                 aria-pressed={edge}
-                                className={`disabled:text-app-muted/40 relative flex size-8 items-center justify-center rounded-full ${edge ? "bg-app-tint text-app-on-tint" : "enabled:hover:bg-app-hover"}`}
+                                className={`disabled:text-app-muted/40 relative flex size-8 items-center justify-center rounded-full ${edge ? "bg-app-tint text-(--color-app-on-tint)" : "enabled:hover:bg-app-hover"}`}
                                 disabled={off}
                                 onClick={() => onPick(day)}
                                 type="button"

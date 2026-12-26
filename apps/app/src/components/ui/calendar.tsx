@@ -68,7 +68,7 @@ const clamp = (day: string, min?: string, max?: string) => {
 
 const dayClass = (selected: boolean, muted: boolean) => {
     if (selected) {
-        return "bg-app-tint text-app-on-tint";
+        return "bg-app-tint text-(--color-app-on-tint)";
     }
     return muted ? "text-app-muted opacity-55 enabled:hover:bg-app-hover" : "enabled:hover:bg-app-hover";
 };
@@ -256,7 +256,7 @@ export function SingleCalendar({
                         const picked = key === month;
                         return (
                             <button
-                                className={`rounded-app-sm text-app-label h-10 ${picked ? "bg-app-tint text-app-on-tint" : "hover:bg-app-hover"}`}
+                                className={`rounded-app-sm text-app-label h-10 ${picked ? "bg-app-tint text-(--color-app-on-tint)" : "hover:bg-app-hover"}`}
                                 key={key}
                                 onClick={() => {
                                     onMonth(key);
