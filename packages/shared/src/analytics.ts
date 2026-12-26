@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import type { PostHog, Properties } from "posthog-js";
 
 import type { Surface } from "./analytics-privacy";
-import { LEGACY_CONSENT, protectEvent, publicPage, safeUrl, syncRefusals } from "./analytics-privacy";
+import { ASK_FIRST, LEGACY_CONSENT, protectEvent, publicPage, safeUrl, syncRefusals } from "./analytics-privacy";
 
 export type Consent = "denied" | "granted" | "pending";
 
@@ -15,49 +15,6 @@ export class AnalyticsLoadError extends Schema.TaggedError<AnalyticsLoadError>()
         return `The ${this.client} analytics client failed to load.`;
     }
 }
-
-const ASK_FIRST = new Set([
-    "AT",
-    "AX",
-    "BE",
-    "BG",
-    "CY",
-    "CZ",
-    "DE",
-    "DK",
-    "EE",
-    "ES",
-    "FI",
-    "FR",
-    "GB",
-    "GF",
-    "GP",
-    "GR",
-    "HR",
-    "HU",
-    "IE",
-    "IS",
-    "IT",
-    "LI",
-    "LT",
-    "LU",
-    "LV",
-    "MF",
-    "MQ",
-    "MT",
-    "NL",
-    "NO",
-    "PL",
-    "PT",
-    "RE",
-    "RO",
-    "SE",
-    "SI",
-    "SK",
-    "T1",
-    "XX",
-    "YT",
-]);
 
 // Loaded on start rather than imported: posthog-js was over a third of the chunk every page waits on.
 let posthog: PostHog | null = null;
@@ -128,6 +85,13 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
         catch: (cause) => new AnalyticsLoadError({ cause, client: "posthog-js" }),
         try: () => import("posthog-js"),
     });
+    // Evaluating the module and starting it are each a long task on a phone. Input can run between them.
+    yield* Effect.promise(
+        () =>
+            new Promise<void>((resolve) => {
+                setTimeout(resolve, 0);
+            })
+    );
     site = surface === "site";
     const marketing = publicPage(surface, new URL(location.href));
     try {

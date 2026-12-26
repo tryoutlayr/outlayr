@@ -3,7 +3,7 @@ import { useCopy } from "@/lib/copy";
 import { LocalizedLink } from "./localized-link";
 import { SELECT } from "./select";
 
-/** Hidden until scripts/site.ts learns that this visitor has to be asked. */
+/** Hidden until lib/early-consent.ts or scripts/analytics.ts knows that this visitor has to be asked. */
 export function ConsentBanner() {
     const { consent: labels } = useCopy("site");
     return (

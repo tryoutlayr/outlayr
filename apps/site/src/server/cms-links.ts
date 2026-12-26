@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 
 import { cmsLinks } from "@/lib/cms-links";
 import type { PublishedRow } from "@/lib/cms-links";
@@ -14,13 +14,15 @@ const PUBLISHED = Object.keys(hubs).map(
 
 let cached: { expires: number; links: Promise<ReturnType<typeof cmsLinks> | null> } | undefined;
 
-function load() {
+export function loadLinks() {
     if (cached && cached.expires > Date.now()) {
         return cached.links;
     }
     const links = env.DB.batch<PublishedRow>(PUBLISHED.map((query) => env.DB.prepare(query)))
         .then((tables) => cmsLinks(tables.flatMap(({ results }) => results)))
         .catch(() => null);
+    // Other requests share this read, so it must outlive the one that started it.
+    waitUntil(links);
     cached = { expires: Date.now() + FRESH_FOR_MS, links };
     return links;
 }
@@ -33,7 +35,7 @@ export async function linkPublishedPages(response: Response): Promise<Response> 
     if (!response.headers.get("content-type")?.startsWith("text/html")) {
         return response;
     }
-    const links = await load();
+    const links = await loadLinks();
     if (!links) {
         return response;
     }

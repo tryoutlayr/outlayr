@@ -14,11 +14,10 @@ export const prerender = false;
 
 const { locale } = useLocale();
 const { slug = "" } = Astro.params;
-const data = await detail("posts", slug, locale);
+const [data, posts] = await Promise.all([detail("posts", slug, locale), postsIn(locale)]);
 if (data instanceof Response) {
     return data;
 }
-const posts = await postsIn(locale);
 const index = posts.findIndex((post) => post.slug === slug);
 const found = postData(data);
 const next = posts[index + 1] ?? posts[index - 1] ?? null;

@@ -10,9 +10,11 @@ import { ConsentBanner } from "@/components/consent-banner";
 import { GetAppDialog } from "@/components/get-app-dialog";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { ENV } from "@/env";
 import { preferredLocale } from "@/lib/cms-paths";
 import { cmsRequest } from "@/lib/cms-request";
 import { useCopy, useLocale } from "@/lib/copy";
+import { EARLY_CONSENT } from "@/lib/early-consent";
 import { imageMeta, ldJson } from "@/lib/seo";
 import type { MetaTag, ldJson as LdJson } from "@/lib/seo";
 import { siteGraph } from "@/lib/site-graph";
@@ -58,6 +60,8 @@ const alternates = paths?.size ? SITE_LOCALES.filter((candidate) => paths.has(ca
 const preferred = preferredLocale(path);
 const fallback = alternates.includes(preferred) ? preferred : (alternates[0] ?? locale);
 
+// Without a token analytics never starts, so nothing would act on the answer.
+const asksConsent = import.meta.env.PROD && Boolean(ENV.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN);
 const comparisons = Astro.props.comparisons ?? cms?.comparisons;
 // Read per request: Workers hold the clock at the Unix epoch while a module loads.
 const year = new Date().getUTCFullYear();
@@ -144,6 +148,7 @@ for (const tag of all) {
         </div>
         {chrome ? <SiteFooter comparisons={comparisons} path={path} year={year} /> : null}
         <ConsentBanner />
+        {asksConsent ? <script is:inline set:html={EARLY_CONSENT} /> : null}
         {getAppDialog ? <GetAppDialog /> : null}
         <script>
             import "@/scripts/site";

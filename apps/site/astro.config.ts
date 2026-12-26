@@ -21,6 +21,7 @@ import emdash from "emdash/astro";
 import type { Plugin } from "vite";
 
 import { buildOutput } from "./scripts/build-output";
+import { EARLY_CONSENT } from "./src/lib/early-consent";
 import { PRELOAD_SCREEN } from "./src/lib/preload-screen";
 
 const ANALYTICS_ORIGIN = "https://relay.tryoutlayr.com";
@@ -172,7 +173,7 @@ export default defineConfig({
                 "object-src 'none'",
             ],
             scriptDirective: {
-                hashes: [THEME_SCRIPT, PRELOAD_SCREEN].map(
+                hashes: [THEME_SCRIPT, PRELOAD_SCREEN, EARLY_CONSENT].map(
                     (script) => `sha256-${createHash("sha256").update(script).digest("base64")}` as const
                 ),
                 resources: ["'self'", ANALYTICS_ORIGIN, AFFILIATE_ORIGIN, FACEBOOK_PIXEL_SCRIPT],

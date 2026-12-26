@@ -12,7 +12,7 @@ import { SubscriptionTool } from "@/components/tools/subscription-tool";
 import { ToolView } from "@/components/tools/tool-view";
 import Base from "@/layouts/base.astro";
 import { pageLinks } from "@/lib/answers";
-import { skipCache } from "@/lib/cms-request";
+import { neverStale, skipCache } from "@/lib/cms-request";
 import { useCopy, useLocale } from "@/lib/copy";
 import type { Copy } from "@/lib/copy";
 import { loadRates } from "@/lib/get-rates";
@@ -43,6 +43,9 @@ const [cards, loaded] = await Promise.all([
     ),
     rateSlug ? loadRates(rateSlug) : null,
 ]);
+if (loaded) {
+    neverStale();
+}
 // A feed that timed out would otherwise pin "rate unavailable" at the edge for the cache's lifetime.
 if (loaded && !loaded.complete) {
     skipCache();

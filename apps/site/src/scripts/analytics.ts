@@ -1,5 +1,11 @@
 import { askForConsent, chooseCookies, startAffiliateTag } from "@outlayr/shared/affiliate";
-import { chooseConsent, readConsent, startAnalytics, subscribeConsent } from "@outlayr/shared/analytics";
+import {
+    analyticsStarted,
+    chooseConsent,
+    readConsent,
+    startAnalytics,
+    subscribeConsent,
+} from "@outlayr/shared/analytics";
 import * as Effect from "effect/Effect";
 
 import { ENV } from "@/env";
@@ -29,14 +35,26 @@ function showConsent() {
     }
 }
 
+// PostHog drops a choice made before it starts, so an early tap hides the banner now and counts once it has.
+function choose(granted: boolean) {
+    if (banner) {
+        banner.hidden = true;
+    }
+    void analyticsStarted.then(() => {
+        chooseAds(granted);
+        chooseCookies(granted);
+    });
+}
+
 banner?.addEventListener("click", ({ target }) => {
     const button = target instanceof Element ? target.closest<HTMLElement>("[data-consent-choice]") : null;
     if (button) {
-        const granted = button.dataset.consentChoice === "granted";
-        chooseAds(granted);
-        chooseCookies(granted);
+        choose(button.dataset.consentChoice === "granted");
     }
 });
+if (banner?.dataset.chosen) {
+    choose(banner.dataset.chosen === "granted");
+}
 select?.addEventListener("change", () => chooseConsent(select.value === "granted"));
 subscribeConsent(showConsent);
 startAffiliateTag();

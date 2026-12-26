@@ -5,7 +5,7 @@ import { CountryPage } from "@/components/countries/country-page";
 import Base from "@/layouts/base.astro";
 import { country, fillSnippets, pageLinks } from "@/lib/answers";
 import { detail } from "@/lib/cms";
-import { skipCache } from "@/lib/cms-request";
+import { neverStale, skipCache } from "@/lib/cms-request";
 import { useCopy, useLocale } from "@/lib/copy";
 import { loadRates } from "@/lib/get-rates";
 import { marketFor } from "@/lib/markets";
@@ -29,6 +29,9 @@ const [cards, loaded] = await Promise.all([
     pageLinks(page.links, locale),
     market.rates ? loadRates(market.rates.slug) : null,
 ]);
+if (loaded) {
+    neverStale();
+}
 if (loaded && !loaded.complete) {
     skipCache();
 }

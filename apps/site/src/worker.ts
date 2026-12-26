@@ -2,7 +2,7 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 import { env } from "cloudflare:workers";
 
 import { checkSiteRequest, isEmDash } from "./server/canonical";
-import { linkPublishedPages } from "./server/cms-links";
+import { linkPublishedPages, loadLinks } from "./server/cms-links";
 import { secureResponse } from "./server/headers";
 import { negotiate } from "./server/markdown";
 
@@ -66,6 +66,10 @@ export default class SiteWorker extends EmDashWorker {
             }
         }
         return negotiate(request, async (page) => {
+            // The rewriter needs these after the render, so a cold isolate reads them alongside it.
+            if (!url.pathname.includes(".")) {
+                void loadLinks();
+            }
             const file = !import.meta.env.DEV && (page.method === "GET" || page.method === "HEAD") && assetUrl(url);
             if (file) {
                 const asset = await env.ASSETS.fetch(new Request(file, { headers: page.headers, method: page.method }));
