@@ -1,4 +1,5 @@
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { Notification } from "expo-notifications";
@@ -10,7 +11,7 @@ import { dropNotificationDebt, findNotificationDebt } from "@/data/notification-
 import { dismissDeviceWrite, drainDevicePendingWrites } from "@/data/pending-writes";
 import { filedThisSession, pendingWriteTxId } from "@/data/pending-writes-core";
 import { backfillRecurring } from "@/data/recurrence-backfill";
-import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
+import { getTransactionById, lastLoggedEntry, transactionsRepo } from "@/data/transactions-core";
 import { cardAccount, cardStillAsks, fileWaitingPurchases } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
 import type { NotificationDebt } from "@/domain/meta-values";
@@ -29,7 +30,7 @@ const ReminderTap = Schema.Union([
     Schema.Struct({
         card: Schema.optional(Schema.String),
         date: Schema.optional(Schema.String),
-        kind: Schema.optional(Schema.Literals(["daily", "second_entry"])),
+        kind: Schema.optional(Schema.Literals(["daily", "first_expense", "second_entry"])),
         note: Schema.optional(Schema.String),
         open: Schema.Literal("create"),
     }),
@@ -94,8 +95,12 @@ function budgetTarget(db: Database, budgetId: string, profile: string | undefine
 
 const createTarget = Effect.fn("NotificationTaps.createTarget")(function* createTarget(
     db: Database,
-    { card, date, note }: Extract<ReminderTap, { open: "create" }>
+    { card, date, kind, note }: Extract<ReminderTap, { open: "create" }>
 ) {
+    // The notice outlives an entry logged elsewhere. Same test as its scheduling, which ignores future entries.
+    if (kind === "first_expense" && (yield* lastLoggedEntry(db, yield* DateTime.nowAsDate)) === null) {
+        return "/transactions/first" satisfies Href;
+    }
     const account = card ? yield* cardAccount(db, card).pipe(Effect.orElseSucceed(() => null)) : null;
     const params = {
         ...(account && { accountId: account.id, currency: account.currency }),

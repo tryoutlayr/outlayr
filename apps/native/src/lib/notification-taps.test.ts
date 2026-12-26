@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import { expect, test, vi } from "vite-plus/test";
 
-import { accounts, budgets, mainBudget } from "@/db/schema";
+import { accounts, budgets, mainBudget, transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
 
 vi.mock("@react-native-async-storage/async-storage", async () => {
@@ -34,6 +34,30 @@ test("a missed Apple Pay tap opens a new entry on the card's account and currenc
 
     expect(target).toStrictEqual({
         params: { accountId: "chase", currency: "EUR", date: "1760500000000", note: "Blue Bottle" },
+        pathname: "/transactions/create",
+    });
+});
+
+test("a first-expense reminder tapped after an entry was logged elsewhere opens the normal new entry", async () => {
+    const db = migratedDatabase();
+    const tap = { kind: "first_expense", open: "create" } as const;
+
+    await expect(Effect.runPromise(resolveReminderTap(db, tap))).resolves.toBe("/transactions/first");
+
+    const now = new Date(0);
+    await db.insert(transactions).values({
+        amount: 12,
+        date: now,
+        day: now,
+        id: "coffee",
+        income: false,
+        month: now,
+        note: "Coffee",
+        updatedAt: now,
+    });
+
+    await expect(Effect.runPromise(resolveReminderTap(db, tap))).resolves.toStrictEqual({
+        params: {},
         pathname: "/transactions/create",
     });
 });

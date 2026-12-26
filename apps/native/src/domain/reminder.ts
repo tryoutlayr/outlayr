@@ -187,13 +187,21 @@ export function dailyReminderNotices({
             const id = `${DAILY_REMINDER_PREFIX}.${fireDay.getTime()}`;
             if (lastDay === null) {
                 return [
-                    {
-                        body: say("reminder.daily.first"),
-                        data: { kind: "daily", open: "create" },
-                        fireAt,
-                        id,
-                        title: say("reminder.daily.empty"),
-                    },
+                    morning
+                        ? {
+                              body: say("reminder.daily.first"),
+                              data: { kind: "daily", open: "create" },
+                              fireAt,
+                              id,
+                              title: say("reminder.daily.empty"),
+                          }
+                        : {
+                              body: say("reminder.firstExpense.body"),
+                              data: { kind: "first_expense", open: "create" },
+                              fireAt,
+                              id,
+                              title: say("reminder.firstExpense.title"),
+                          },
                 ];
             }
             if (
