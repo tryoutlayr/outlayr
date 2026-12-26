@@ -59,7 +59,10 @@ export const make = Effect.gen(function* make() {
         const pass = store.sync(db).pipe(
             // A batch the free plan refused keeps its rows queued; stamping would rewrite appMeta and wake this engine
             // every debounce, which is faster than any retry the server could accept.
-            Effect.tap(({ heldByLimit }) => (heldByLimit === null ? store.stamp(db) : Effect.void)),
+            // A pass with sync off pulls nothing, and the empty Log reads a stamp as the account's rows having arrived.
+            Effect.tap(({ caughtUp, heldByLimit }) =>
+                caughtUp && heldByLimit === null ? store.stamp(db) : Effect.void
+            ),
             Effect.catchTags({ SyncError: warn }),
             Effect.uninterruptible,
             // Each pass drains the outbox the previous one left behind, so a second push must not start until the

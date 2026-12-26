@@ -32,7 +32,8 @@ describe("sync engine", () => {
     const appState = watchable<AppStateStatus>();
     const watermark = watchable<number>();
     const counts = vi.fn();
-    const passes = vi.fn<() => Effect.Effect<{ heldByLimit: SyncLimit | null }, SyncStore.SyncError>>();
+    const passes =
+        vi.fn<() => Effect.Effect<{ caughtUp: boolean; heldByLimit: SyncLimit | null }, SyncStore.SyncError>>();
 
     const start = () => {
         const store = Layer.effect(
@@ -68,7 +69,9 @@ describe("sync engine", () => {
         return flush();
     };
 
-    const holdNextPass = (result: ReturnType<typeof passes> = Effect.succeed({ heldByLimit: null })) => {
+    const holdNextPass = (
+        result: ReturnType<typeof passes> = Effect.succeed({ caughtUp: true, heldByLimit: null })
+    ) => {
         const { promise, resolve } = Promise.withResolvers<undefined>();
         passes.mockReturnValueOnce(Effect.promise(() => promise).pipe(Effect.andThen(result)));
         return () => resolve(undefined);
@@ -91,7 +94,7 @@ describe("sync engine", () => {
         countFails = false;
         counts.mockClear();
         passes.mockReset();
-        passes.mockReturnValue(Effect.succeed({ heldByLimit: null }));
+        passes.mockReturnValue(Effect.succeed({ caughtUp: true, heldByLimit: null }));
         appState.listeners.clear();
         watermark.listeners.clear();
     });
@@ -160,6 +163,12 @@ describe("sync engine", () => {
 
         expect(passes).toHaveBeenCalledTimes(2);
         await expect(Effect.runPromise(Meta.get(db, "syncedAt"))).resolves.not.toBeNull();
+    });
+
+    it("does not stamp a pass that has not caught up, or an empty Log takes the account for empty", async () => {
+        passes.mockReturnValue(Effect.succeed({ caughtUp: false, heldByLimit: null }));
+        await start();
+        await expect(Effect.runPromise(Meta.get(db, "syncedAt"))).resolves.toBeNull();
     });
 
     it("syncs on foreground and drops a write sync that was pending when the app went to the background", async () => {

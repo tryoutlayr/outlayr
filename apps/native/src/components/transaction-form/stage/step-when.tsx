@@ -2,6 +2,7 @@ import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 
 import { formatChargeDate, formatSentenceDate, formatWeekdayDay } from "@/domain/dates";
+import { sameTimeOnDay } from "@/domain/local-day";
 import { whenDay } from "@/domain/transaction-form-labels";
 import { useLanguage, useTranslation } from "@/i18n/context";
 
@@ -13,20 +14,6 @@ type WhenOptionId = "chosen" | "pick" | `day-${number}`;
 const DAYS_OFFERED = 7;
 
 const NAMED_DAYS = ["transaction.sentence.when.today", "transaction.sentence.when.yesterday"] as const;
-
-/** Naming a day keeps the clock time the entry already carries. */
-function atSameTime(day: Date, source: Date, zone: LedgerZone): Date {
-    const calendar = zonedCalendar(zone);
-    if (zone.timeZone !== null) {
-        const { year, month, date } = calendar.parts(day.getTime());
-        const { hours, minutes } = calendar.parts(source.getTime());
-        const next = calendar.at(year, month, date, hours, minutes);
-        return new Date(next.getTime() + source.getUTCSeconds() * 1000 + source.getUTCMilliseconds());
-    }
-    const next = calendar.startOfDay(day);
-    next.setHours(source.getHours(), source.getMinutes(), source.getSeconds(), source.getMilliseconds());
-    return next;
-}
 
 interface StepWhenProps {
     zone: LedgerZone;
@@ -67,7 +54,7 @@ export function StepWhen({ date, daysOffered = DAYS_OFFERED, now, onPick, onSele
         const picked = days.find((option) => option.id === id);
         if (picked) {
             // Rebuilding the same day can land on the other side of a DST repeat hour.
-            onSelect(picked.day.getTime() === chosen ? date : atSameTime(picked.day, date, zone));
+            onSelect(picked.day.getTime() === chosen ? date : sameTimeOnDay(picked.day, date, zone));
             return;
         }
         onPick();

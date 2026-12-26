@@ -338,15 +338,24 @@ export const features = {
     },
     "log-empty-first-entry": {
         link: "/",
-        proves: "With nothing logged, the Log itself takes the first entry: the sentence, its numpad, Save and voice.",
-        says: ["the empty log", "first entry from the log", "nothing logged yet"],
+        proves: "With nothing logged, the Log opens on the first-expense composer: typed amount with caret, category and date row, numpad, Save expense and Not now.",
+        says: ["the empty log", "first entry from the log", "first expense composer"],
         steps: [
-            { see: "Nothing logged yet" },
-            { press: 'label="Amount"' },
+            { see: "How much was the last thing you paid for?" },
             { press: 'label="1"' },
             { press: 'label="2"' },
             { see: "$12.00" },
-            { press: 'label="Save"' },
+            { press: 'label="Save expense"' },
+        ],
+    },
+    "log-empty-deferred": {
+        link: "/",
+        proves: "With nothing logged, Not now dismisses the first-expense composer and shows the old empty Log with voice, auto-log and import.",
+        says: ["dismiss the first expense", "not now on the empty log", "the old empty log"],
+        steps: [
+            { see: "How much was the last thing you paid for?" },
+            { press: 'label="Not now"' },
+            { see: "Nothing logged yet" },
         ],
     },
     "review-inbox": {

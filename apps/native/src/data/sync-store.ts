@@ -48,7 +48,9 @@ export class SyncStore extends Context.Service<
         readonly enabled: (db: Database) => Effect.Effect<boolean, SyncError>;
         readonly pending: (db: Database) => Effect.Effect<number, SyncError>;
         readonly stamp: (db: Database) => Effect.Effect<void, SyncError>;
-        readonly sync: (db: Database) => Effect.Effect<{ readonly heldByLimit: SyncLimit | null }, SyncError>;
+        readonly sync: (
+            db: Database
+        ) => Effect.Effect<{ readonly caughtUp: boolean; readonly heldByLimit: SyncLimit | null }, SyncError>;
     }
 >()("outlayr/data/SyncStore") {}
 
@@ -109,7 +111,7 @@ export const make = Effect.gen(function* make() {
         yield* pullInboundWrites(db, inbox).pipe(
             Effect.catchCause((cause) => Effect.logWarning("[outlayr] inbound writes failed", cause))
         );
-        return { heldByLimit };
+        return { caughtUp, heldByLimit };
     });
 
     const pending = Effect.fn("SyncStore.pending")(function* pending(db: Database) {

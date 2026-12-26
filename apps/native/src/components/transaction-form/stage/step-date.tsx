@@ -12,11 +12,12 @@ interface StepDateProps {
     zone: LedgerZone;
     date: Date;
     onChange: (next: Date) => void;
+    range?: { start?: Date; end?: Date };
     withTime?: boolean;
 }
 
 // Not `compact`: that opens a popover of its own, the presentation the stage exists to remove.
-export function StepDate({ date, onChange, withTime = false, zone }: StepDateProps) {
+export function StepDate({ date, onChange, range, withTime = false, zone }: StepDateProps) {
     return (
         <Host style={{ height: WHEEL_HEIGHT }}>
             <ZonedDatePicker
@@ -24,6 +25,7 @@ export function StepDate({ date, onChange, withTime = false, zone }: StepDatePro
                 displayedComponents={withTime ? ["date", "hourAndMinute"] : ["date"]}
                 modifiers={[datePickerStyle("wheel"), labelsHidden()]}
                 onDateChange={onChange}
+                range={range}
                 selection={date}
             />
         </Host>

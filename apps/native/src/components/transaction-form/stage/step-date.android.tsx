@@ -9,7 +9,7 @@ import { TimeDialog } from "@/components/material/outlined-date-field";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { formatTime } from "@/domain/dates";
-import { onUtcPickerDay, utcPickerDay } from "@/domain/local-day";
+import { onUtcPickerDay, pickerRange, utcPickerDay } from "@/domain/local-day";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
@@ -21,7 +21,7 @@ const PRESSED_ALPHA = 0.1;
 // M3's date picker without title or headline: a month row and a weekday row over six weeks, 48dp each.
 const CALENDAR_HEIGHT = 392;
 
-export const StepDate: typeof StepDateBase = ({ date, onChange, withTime = false, zone }) => {
+export const StepDate: typeof StepDateBase = ({ date, onChange, range, withTime = false, zone }) => {
     const m3 = useMaterialColors();
     const t = useTranslation();
     const { language } = useLanguage();
@@ -47,6 +47,7 @@ export const StepDate: typeof StepDateBase = ({ date, onChange, withTime = false
                             onChange(next);
                         }
                     }}
+                    selectableDates={range === undefined ? undefined : pickerRange(range, zone)}
                     showHeadline={false}
                     showTitle={false}
                     showVariantToggle={false}
