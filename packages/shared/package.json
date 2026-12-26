@@ -33,7 +33,7 @@
     "dependencies": {
         "effect": "catalog:",
         "intlayer": "catalog:",
-        "posthog-js": "^1.458.10",
+        "posthog-js": "^1.467.13",
         "react": "19.3.1"
     },
     "devDependencies": {

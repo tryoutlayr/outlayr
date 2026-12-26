@@ -36,8 +36,8 @@ const isPdf = (file: File) => file.type === PDF_TYPE || file.name.toLowerCase().
 async function firstPage(file: File): Promise<Blob | null> {
     try {
         const { renderPageAsImage } = await import("unpdf");
-        const png = await renderPageAsImage(new Uint8Array(await file.arrayBuffer()), 1, { width: PDF_WIDTH });
-        return new Blob([png], { type: "image/png" });
+        const png = await renderPageAsImage(file, 1, { width: PDF_WIDTH });
+        return new Blob([new Uint8Array(png)], { type: "image/png" });
     } catch {
         return null;
     }
