@@ -1241,11 +1241,11 @@ importers:
         specifier: ^26.6.12
         version: 26.6.12
       cldr-core:
-        specifier: 45.0.0
-        version: 45.0.0
-      cldr-numbers-modern:
-        specifier: 45.0.0
-        version: 45.0.0(cldr-core@45.0.0)
+        specifier: 49.1.0
+        version: 49.1.0
+      cldr-numbers-full:
+        specifier: 49.1.0
+        version: 49.1.0(cldr-core@49.1.0)
       fast-check:
         specifier: ^4.10.3
         version: 4.11.0
@@ -9192,13 +9192,13 @@ packages:
   class-variance-authority@0.7.1:
     resolution: {integrity: sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==}
 
-  cldr-core@45.0.0:
-    resolution: {integrity: sha512-gQVxy3gzOQpXiTRGmlKiRQFLYimrr1RgvqGKZCS61JgmdkeNm7+LZGx+Lhw5/AW0t8WMM/uZhf4CMva6LuUobQ==}
+  cldr-core@49.1.0:
+    resolution: {integrity: sha512-PJ3npAl91v2ZMRGXC/Hk/8yS5RdvRVxMMe1LWWeWvaE0DEGT2or6ywa/jD85TJTEUtqxmQFUWWIgmMTv3fouvw==}
 
-  cldr-numbers-modern@45.0.0:
-    resolution: {integrity: sha512-U8mQj/p8Db1woLcTPr5RNgP4mJokCYawp0ae+jvvU+fRCLF9Jx2vP/LGEkXf4k7bp0VcfB40JxkXZXhAXS247w==}
+  cldr-numbers-full@49.1.0:
+    resolution: {integrity: sha512-LLqREplc2LOWqpT4LFKN3g+QiArgI0MOrscozID8WKKktUk/PSLbGiVl04/ddTRPQZKjyncG6ICy29hrw0hSrg==}
     peerDependencies:
-      cldr-core: 45.0.0
+      cldr-core: 49.1.0
 
   cli-cursor@2.1.0:
     resolution: {integrity: sha512-8lgKz8LmCRYZZQDpRyT2m5rKJ08TnU4tR9FFFW2rxpxR1FzWi4PQ/NfyODchAatHaUgnSPVcx/R5w6NuTBzFiw==}
@@ -25920,11 +25920,11 @@ snapshots:
     dependencies:
       clsx: 2.1.1
 
-  cldr-core@45.0.0: {}
+  cldr-core@49.1.0: {}
 
-  cldr-numbers-modern@45.0.0(cldr-core@45.0.0):
+  cldr-numbers-full@49.1.0(cldr-core@49.1.0):
     dependencies:
-      cldr-core: 45.0.0
+      cldr-core: 49.1.0
 
   cli-cursor@2.1.0:
     dependencies:
