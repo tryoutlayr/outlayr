@@ -317,6 +317,10 @@ export function projectYear(input: YearPlanInput): YearProjection {
 
 export const isShort = (month: MonthProjection): boolean => month.status !== "closed" && month.left < -0.5;
 
+/** Nothing logged or planned in any month: no flows, limits, goals or plans to draw a year from. */
+export const isYearPlanEmpty = (projection: YearProjection): boolean =>
+    projection.months.every((month) => month.categories.length === 0 && month.goals.length === 0);
+
 export interface ShortRun {
     driver: string | null;
     from: MonthKey;

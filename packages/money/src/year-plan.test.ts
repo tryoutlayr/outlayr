@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { firstShortRun, monthKey, monthKeyAt, monthKeyWindow, projectYear, trimEffect } from "./year-plan";
+import {
+    firstShortRun,
+    isYearPlanEmpty,
+    monthKey,
+    monthKeyAt,
+    monthKeyWindow,
+    projectYear,
+    trimEffect,
+} from "./year-plan";
 import type { PlanFlow, YearPlanInput } from "./year-plan";
 
 const flow = (categoryId: string, amount: number, year: number, month: number, day: number): PlanFlow => ({
@@ -114,6 +122,36 @@ describe("projectYear", () => {
             from: monthKey(2027, 2),
             to: monthKey(2027, 4),
         });
+    });
+});
+
+describe("isYearPlanEmpty", () => {
+    const empty: YearPlanInput = {
+        ...input,
+        budgets: new Map(),
+        flows: [],
+        goals: [],
+        plans: new Map(),
+        scheduled: [],
+    };
+
+    it("is true only when the year has nothing logged, limited, planned or set aside", () => {
+        expect(isYearPlanEmpty(projectYear(empty))).toBeTruthy();
+        expect(isYearPlanEmpty(projectYear({ ...empty, flows: [flow("groceries", 40, 2027, 2, 2)] }))).toBeFalsy();
+        expect(isYearPlanEmpty(projectYear({ ...empty, budgets: new Map([["groceries", 400]]) }))).toBeFalsy();
+        expect(
+            isYearPlanEmpty(
+                projectYear({ ...empty, goals: [{ id: "fund", perMonth: 100, throughKey: monthKey(2027, 11) }] })
+            )
+        ).toBeFalsy();
+        expect(
+            isYearPlanEmpty(
+                projectYear({
+                    ...empty,
+                    plans: new Map([["groceries", new Map([[monthKey(2027, 3), 300]])]]),
+                })
+            )
+        ).toBeFalsy();
     });
 });
 

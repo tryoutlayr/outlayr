@@ -14,7 +14,7 @@ export default function YearPlanScreen() {
     return (
         <ScrollView
             className="bg-background"
-            contentContainerStyle={{ paddingBottom: 40, paddingHorizontal }}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: 40, paddingHorizontal }}
             contentInset={barInset}
             contentInsetAdjustmentBehavior="automatic"
             style={{ flex: 1 }}

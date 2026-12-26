@@ -496,6 +496,12 @@ export const features = {
         says: ["my month in review", "the monthly Pro offer", "what last month's recap offered"],
         steps: [{ see: "See Pro yearly" }],
     },
+    "budget-plan-empty": {
+        link: "/insights/plan",
+        proves: "An empty year opens the category picker for the first limit.",
+        says: ["empty annual plan"],
+        steps: [{ see: "No plan yet" }, { press: 'id="plan-empty-add-limit"' }, { see: "Groceries" }],
+    },
     "budget-plan": {
         link: "/insights/plan",
         proves: "The year plan opens and lays out what is left for each month.",
@@ -917,6 +923,12 @@ export const features = {
             { see: "$1,200" },
             { press: 'id="payday-save"' },
         ],
+    },
+    "tools-goals": {
+        link: "/tools",
+        proves: "Goals opens from All tools while it is featured.",
+        says: ["Goals in All tools"],
+        steps: [{ see: "For you" }, { press: 'id="explore-suggestion-goals"' }, { see: "What are you saving for?" }],
     },
     "tools-suggestions": {
         link: "/tools",

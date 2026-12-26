@@ -907,6 +907,21 @@ const budgets = {
             fr: "Année du plan, {year}",
             pt: "Ano do plano, {year}",
         }),
+        "budgets.plan.empty.body": t({
+            en: "Set a limit to see where your year is headed.",
+            de: "Lege ein Limit fest, um zu sehen, wohin dein Jahr führt.",
+            es: "Pon un límite para ver hacia dónde va tu año.",
+            fr: "Fixez une limite pour voir où mène votre année.",
+            pt: "Defina um limite para ver para onde seu ano vai.",
+            "pt-PT": "Define um limite para veres para onde o teu ano vai.",
+        }),
+        "budgets.plan.empty.title": t({
+            en: "No plan yet",
+            de: "Noch kein Plan",
+            es: "Aún no hay plan",
+            fr: "Aucun plan pour l’instant",
+            pt: "Ainda não há plano",
+        }),
         "budgets.plan.everything": t({
             en: "Everything · {year}",
             de: "Alles · {year}",

@@ -237,6 +237,29 @@ export function Tools() {
             amount: money(subscriptions.perMonth, currency),
         });
     }
+    const tools = sections.flatMap((section) => section.tools);
+    const directory = (suggested: readonly ToolId[]) => (
+        <>
+            {sections.map((section) => {
+                const visible =
+                    suggested.length === 0
+                        ? section.tools
+                        : section.tools.filter((tool) => !suggested.includes(tool.id));
+                if (visible.length === 0) {
+                    return null;
+                }
+                return (
+                    <ToolSection
+                        android={android}
+                        columns={columns}
+                        details={details}
+                        key={section.title}
+                        section={visible.length === section.tools.length ? section : { ...section, tools: visible }}
+                    />
+                );
+            })}
+        </>
+    );
 
     return (
         <ScrollView
@@ -265,16 +288,7 @@ export function Tools() {
                     {t("settings.search.empty", { query: query.trim() })}
                 </Text>
             ) : null}
-            {featured ? <Suggestions columns={columns} tools={sections.flatMap((section) => section.tools)} /> : null}
-            {sections.map((section) => (
-                <ToolSection
-                    android={android}
-                    columns={columns}
-                    details={details}
-                    key={section.title}
-                    section={section}
-                />
-            ))}
+            {featured ? <Suggestions columns={columns} renderDirectory={directory} tools={tools} /> : directory([])}
             {results.length > 0 ? (
                 <SettingsSection title={settings}>
                     {results.map(({ id, icon, title, target, trail }) => (

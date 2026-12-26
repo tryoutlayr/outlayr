@@ -1,19 +1,23 @@
-import { isShort, monthDriver } from "@outlayr/money/year-plan";
+import { isShort, isYearPlanEmpty, monthDriver } from "@outlayr/money/year-plan";
 import type { MonthProjection } from "@outlayr/money/year-plan";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { HeroNumber } from "@/components/amount-text";
+import { EmptyState } from "@/components/empty-state";
+import { ExpenseDrawing } from "@/components/expense-drawing";
 import { MeasureStrip } from "@/components/import-sheet/measure-strip";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useYearPlan } from "@/data/budget-plans";
+import { useExpenseContributions, usePerCategoryBudgets } from "@/data/budgets";
 import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
 import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { useLimitFlow } from "@/screens/balances/limit-flow";
 
 import { MonthBars } from "./components/month-bars";
 import { PlanCell } from "./components/plan-cell";
@@ -28,6 +32,9 @@ export function YearView({ db, nowMs }: { db: Database; nowMs: number }) {
     const { year } = zonedCalendar(useLedgerZone(db)).parts(nowMs);
     const { categories, currency, projection } = useYearPlan(db, nowMs, year);
     const money = (value: number) => formatAmount(value, currency, false, language);
+    if (isYearPlanEmpty(projection)) {
+        return <EmptyYearPlan currency={currency} db={db} nowMs={nowMs} />;
+    }
     const ahead = projection.months.filter((month) => month.status !== "closed");
     const shortCount = ahead.filter(isShort).length;
     const over = projection.unassigned < 0;
@@ -118,5 +125,35 @@ export function YearView({ db, nowMs }: { db: Database; nowMs: number }) {
                 }}
             />
         </View>
+    );
+}
+
+function EmptyYearPlan({ db, nowMs, currency }: { db: Database; nowMs: number; currency: string }) {
+    const t = useTranslation();
+    const contributions = useExpenseContributions(db, nowMs);
+    const allBudgets = usePerCategoryBudgets(db, nowMs, contributions);
+    const limits = useLimitFlow({ allBudgets, contributions, currency, nowMs });
+    return (
+        <>
+            <EmptyState
+                action={
+                    <Pressable
+                        accessibilityRole="button"
+                        className="bg-accent rounded-full px-7 py-3.5 active:opacity-80"
+                        onPress={limits.pickCategory}
+                        testID="plan-empty-add-limit"
+                    >
+                        <Text className="font-sans-semibold text-accent-foreground text-body">
+                            {t("balances.category.addLimit")}
+                        </Text>
+                    </Pressable>
+                }
+                body={t("budgets.plan.empty.body")}
+                mark={<ExpenseDrawing preset="Bank" size={96} />}
+                tier="takeover"
+                title={t("budgets.plan.empty.title")}
+            />
+            {limits.sheets}
+        </>
     );
 }

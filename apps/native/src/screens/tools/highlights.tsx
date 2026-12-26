@@ -1,5 +1,6 @@
 import MoreHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/MoreHorizontalIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
+import type { ReactNode } from "react";
 import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 
 import { TapMenu } from "@/components/tap-menu";
@@ -26,6 +27,10 @@ const android = Platform.OS === "android";
 interface Props {
     columns: 1 | 2;
     tools: Tool[];
+}
+
+interface SuggestionsProps extends Props {
+    renderDirectory: (ids: readonly ToolId[]) => ReactNode;
 }
 
 function details(id: ToolId, signals: Signals | undefined, hidden: boolean, t: TranslateFn) {
@@ -58,7 +63,7 @@ function details(id: ToolId, signals: Signals | undefined, hidden: boolean, t: T
     }
 }
 
-export function Suggestions({ tools, columns }: Props) {
+export function Suggestions({ tools, columns, renderDirectory }: SuggestionsProps) {
     const db = useDatabase();
     const visits = useMeta(db, "exploreVisits");
     const update = useAtomAction(personalize);
@@ -105,25 +110,39 @@ export function Suggestions({ tools, columns }: Props) {
             </View>
             <View style={[styles.hairline, { backgroundColor: android ? m3.outlineVariant : colors.separator }]} />
             {visits === null ? (
-                <StarterCards columns={columns} tools={tools} />
+                <StarterCards columns={columns} renderDirectory={renderDirectory} tools={tools} />
             ) : (
-                <PersonalCards columns={columns} tools={tools} visits={visits} />
+                <PersonalCards columns={columns} renderDirectory={renderDirectory} tools={tools} visits={visits} />
             )}
         </View>
     );
 }
 
-function PersonalCards({ visits, ...props }: Props & { visits: Readonly<Record<string, number>> }) {
+function PersonalCards({
+    visits,
+    renderDirectory,
+    ...props
+}: SuggestionsProps & { visits: Readonly<Record<string, number>> }) {
     const { ids, signals } = useSuggestions(visits);
-    return <Cards {...props} ids={ids} signals={signals} />;
+    return (
+        <>
+            <Cards {...props} ids={ids} signals={signals} />
+            {renderDirectory(ids)}
+        </>
+    );
 }
 
-function StarterCards(props: Props) {
+function StarterCards({ renderDirectory, ...props }: SuggestionsProps) {
     const dismissed = useMeta(useDatabase(), "exploreDismissed");
     const pins = usePins();
     const defaults: ToolId[] = ["budgets", "wallet", "goals", "year"];
     const ids = defaults.filter((id) => !pins.includes(id) && !dismissed.includes(id)).slice(0, 2);
-    return <Cards {...props} ids={ids} />;
+    return (
+        <>
+            <Cards {...props} ids={ids} />
+            {renderDirectory(ids)}
+        </>
+    );
 }
 
 function Cards({ tools, columns, ids, signals }: Props & { ids: readonly ToolId[]; signals?: Signals }) {
