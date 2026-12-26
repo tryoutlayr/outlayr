@@ -173,6 +173,27 @@ describe("plan steps", () => {
         }
     });
 
+    it("explains instead of doing, and points to the closest screen when it has no steps for that", () => {
+        const guideOf = (...plan: StepOutput[]) => proposalOf(plan).guide;
+        expect(proposalOf([money("guide", { topic: "budget" })])).toMatchObject({
+            guide: { screen: null, topic: "budget" },
+            miss: "unsupported",
+        });
+        expect(guideOf(money("guide", { screen: "deleted", topic: "teleport" }))).toStrictEqual({
+            screen: "deleted",
+            topic: null,
+        });
+        // An app that has no steps for the topic goes to the screen.
+        expect(guideOf(money("guide", { screen: "settings", topic: "theme" }))).toStrictEqual({
+            screen: "settings",
+            topic: "theme",
+        });
+        expect(guideOf(money("guide", { topic: "teleport" }))).toBeUndefined();
+        // Asked for something else as well, neither half is done or explained alone.
+        const both = proposalOf([money("guide", { topic: "budget" }), TAXI]);
+        expect([both.guide, both.plan]).toStrictEqual([undefined, undefined]);
+    });
+
     it("opens a screen only when that is all that was asked, and to delete what holds entries", () => {
         const banks = money("screen", { screen: "banks" });
         const find = [{ field: "matching", value: "Banesco" }] as const;

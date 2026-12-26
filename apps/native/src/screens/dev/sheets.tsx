@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef } from "react";
+import type { ComponentType } from "react";
 import { ScrollView, View } from "react-native";
 
 import { AiConsentGate, AiConsentPromptSheet } from "@/components/ai-consent";
@@ -17,7 +18,14 @@ import { autologMonthKey } from "@/domain/autolog-cap";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
-import { OriAnswerFixture, OriFixture, OriFlowFixture, OriPlanFixture } from "@/screens/dev/ori-fixture";
+import {
+    OriAnswerFixture,
+    OriFixture,
+    OriFlowFixture,
+    OriGuideFixture,
+    OriOpeningFixture,
+    OriPlanFixture,
+} from "@/screens/dev/ori-fixture";
 import type { OriFixtureState } from "@/screens/dev/ori-fixture";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
@@ -48,6 +56,8 @@ const SHEETS = [
     "product-news-signup",
     "voice-account",
     "ori-flow",
+    "ori-guide",
+    "ori-opening",
     "ori-review",
     "ori-amount",
     "ori-answer",
@@ -80,6 +90,14 @@ const ORI_STATES: Partial<Record<(typeof SHEETS)[number], OriFixtureState>> = {
     "ori-unsupported": "unsupported",
 };
 
+const ORI_FIXTURES: Partial<Record<(typeof SHEETS)[number], ComponentType<{ matching?: string; state?: string }>>> = {
+    "ori-answer": OriAnswerFixture,
+    "ori-flow": OriFlowFixture,
+    "ori-guide": OriGuideFixture,
+    "ori-opening": OriOpeningFixture,
+    "ori-plan": OriPlanFixture,
+};
+
 export function DevSheets() {
     const { matching, sheet, state } = useLocalSearchParams<{ matching?: string; sheet?: string; state?: string }>();
     const router = useRouter();
@@ -88,7 +106,8 @@ export function DevSheets() {
         return <Redirect href="/" />;
     }
     const proState = isProStatusState(state) ? state : "annual";
-    const oriState = isSheet(sheet) ? ORI_STATES[sheet] : undefined;
+    const oriState = ORI_STATES[sheet];
+    const Ori = ORI_FIXTURES[sheet];
     const close = () => {
         if (closing.current) {
             return;
@@ -150,9 +169,7 @@ export function DevSheets() {
             ) : null}
             {sheet === "voice-account" ? <VoiceAccountFixture onDone={close} spoken={state ?? "Zelle"} /> : null}
             {oriState === undefined ? null : <OriFixture state={oriState} />}
-            {sheet === "ori-answer" ? <OriAnswerFixture matching={matching} subject={state} /> : null}
-            {sheet === "ori-flow" ? <OriFlowFixture /> : null}
-            {sheet === "ori-plan" ? <OriPlanFixture state={state} /> : null}
+            {Ori === undefined ? null : <Ori matching={matching} state={state} />}
             {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}
             {sheet === "research-entry" ? <ResearchFixture kind="entry" /> : null}
             {sheet === "research-entry-sheet" ? <ResearchFixture kind="entry" startOpen /> : null}

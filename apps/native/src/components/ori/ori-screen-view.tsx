@@ -1,5 +1,7 @@
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import type { Href } from "expo-router";
 import { Button } from "panelui-native/components/button";
+import { useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
     AccessibilityInfo,
@@ -18,9 +20,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ModalClose } from "@/components/modal-close";
 import { useKeyboardShown } from "@/components/transaction-form/stage/use-keyboard-shown";
 import type { OriState } from "@/components/voice/ori-voice";
+import type { GuideAnswer, OriGuide as Guide } from "@/domain/ori-guide";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import type { SuggestedVoiceFields, UnsavedWork } from "@/domain/voice-review";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { PhotoSource, VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
@@ -31,7 +34,8 @@ import { DISSOLVE_MS } from "@/theme/motion";
 import { OriEntryCard, OriFieldRow, OriTransferCard } from "./ori-card";
 import { dockInset, OriDock } from "./ori-dock";
 import type { OriInputHandle } from "./ori-dock";
-import { OriExamples } from "./ori-examples";
+import { FittingExamples, OriExamples } from "./ori-examples";
+import { OriGuide } from "./ori-guide";
 import { OriHeader } from "./ori-header";
 import type { OriPhoto } from "./ori-header";
 import { OriListening } from "./ori-listening";
@@ -43,7 +47,10 @@ import { useOriMoney } from "./use-ori-money";
 
 /** Between the text field and the keyboard. */
 const DOCK_GAP = 10;
-const SHORT_SCREEN = 720;
+/** What Ori and the space around her take. */
+const ORI_HEIGHT = 48;
+/** Her greeting, which wraps to a second line once the text is large. */
+const GREETING_HEIGHT = 126;
 
 const FAILURE_KEY = {
     cameraDenied: "receipt.failed.denied",
@@ -94,6 +101,9 @@ interface OriAction {
 interface Outcome {
     body?: string;
     examples?: boolean;
+    guide?: Guide;
+    /** A quieter way out than the button above it. */
+    link?: OriAction;
     primary?: OriAction;
     secondary?: OriAction;
     title?: string;
@@ -105,6 +115,7 @@ type OutcomeHandlers = Pick<
     | "onFixText"
     | "onListenAgain"
     | "onManual"
+    | "onOpen"
     | "onOpenAgain"
     | "onPlan"
     | "onRetrySame"
@@ -151,9 +162,39 @@ function photoOutcomeOf(phase: VoicePhase, handlers: OutcomeHandlers, t: Transla
         : null;
 }
 
+/** How to do what they asked about. She offers to do it herself, and otherwise takes them there. */
+function guideOutcomeOf(answer: GuideAnswer, handlers: OutcomeHandlers, t: TranslateFn): Outcome {
+    if (answer.kind === "closest") {
+        return {
+            body: t("guide.none.body"),
+            primary: { label: t("guide.none.action"), onPress: () => handlers.onOpen(answer.href) },
+            title: t("guide.none.title"),
+        };
+    }
+    const { guide } = answer;
+    const { open, tell } = guide;
+    const title = t(guide.title);
+    const goThere =
+        open === null
+            ? undefined
+            : { label: t("guide.action.open", { place: t(open.place) }), onPress: () => handlers.onOpen(open.href) };
+    if (tell === null) {
+        return { guide, primary: goThere, title };
+    }
+    const primary =
+        tell === "photo"
+            ? { label: t("receipt.action.camera"), onPress: () => handlers.onAttach("camera") }
+            : {
+                  label: t(tell.creates ? "guide.action.create" : "guide.action.do"),
+                  onPress: () => handlers.onFixText(`${t(tell.start)} `),
+              };
+    return { guide, link: goThere, primary, title };
+}
+
 /** What the screen says when a request ends without a card, and the way on from there. */
 function outcomeOf({
     entitled,
+    guide,
     handlers,
     phase,
     photo,
@@ -161,6 +202,7 @@ function outcomeOf({
     t,
 }: {
     entitled: boolean;
+    guide: GuideAnswer | null;
     handlers: OutcomeHandlers;
     phase: VoicePhase;
     photo: OriPhoto | null;
@@ -170,6 +212,9 @@ function outcomeOf({
     const photoOutcome = photoOutcomeOf(phase, handlers, t);
     if (photoOutcome !== null) {
         return photoOutcome;
+    }
+    if (guide !== null) {
+        return guideOutcomeOf(guide, handlers, t);
     }
     if (phase.kind === "missed") {
         if (phase.miss === "offTopic") {
@@ -246,11 +291,13 @@ function headerTextOf({
 
 function ActionStack({
     disabled,
+    link,
     primary,
     secondary,
     stays = false,
 }: {
     disabled?: boolean;
+    link?: OriAction;
     primary: OriAction | null;
     secondary: OriAction | null;
     /** Kept over the keyboard. The rest step aside: a small screen has no room for them and the text field. */
@@ -286,6 +333,11 @@ function ActionStack({
                     {secondary.label}
                 </Button>
             )}
+            {link === undefined ? null : (
+                <Button className="rounded-full" fullWidth onPress={link.onPress} size="md" variant="ghost">
+                    {link.label}
+                </Button>
+            )}
         </Animated.View>
     );
 }
@@ -304,17 +356,22 @@ function OriWaiting({
     phase: VoicePhase["kind"];
 }) {
     const t = useTranslation();
-    const { fontScale, height } = useWindowDimensions();
-    // Ori rests only while someone writes, and on a short screen the keyboard leaves no room for the examples.
-    const crowded = phase === "idle" && height / fontScale < SHORT_SCREEN;
+    const { fontScale } = useWindowDimensions();
+    const [height, setHeight] = useState(0);
     return (
         <>
-            <OriListening partial={partial} phase={phase} />
-            {partial.trim() === "" && !crowded ? (
-                <Animated.View className="px-6 pb-6" entering={QUICK_IN}>
-                    <OriExamples examples={examples} onPick={onExample} />
-                </Animated.View>
-            ) : null}
+            <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
+                <OriListening partial={partial} phase={phase} />
+                {partial.trim() === "" ? (
+                    <View className="px-6">
+                        <FittingExamples
+                            examples={examples}
+                            onPick={onExample}
+                            room={height - ORI_HEIGHT - GREETING_HEIGHT * Math.min(fontScale, LARGEST_TITLE_FONT_SCALE)}
+                        />
+                    </View>
+                ) : null}
+            </View>
             {onManual !== null && phase === "idle" ? (
                 <ActionStack primary={null} secondary={{ label: t("voice.action.manual"), onPress: onManual }} />
             ) : null}
@@ -332,6 +389,8 @@ export interface OriScreenViewProps {
     /** Opened with the + button, which they may have tapped to write it in themselves. */
     fromAdd?: boolean;
     fromName: string | null;
+    /** The answer to "how do I", when that is what was asked. */
+    guide: GuideAnswer | null;
     inputRef: RefObject<OriInputHandle | null>;
     inputText: string;
     level: SharedValue<number>;
@@ -355,6 +414,7 @@ export interface OriScreenViewProps {
     onManual: () => void;
     /** Hands the photo of an installment order to the screen that sets up its plan. */
     onPlan: () => void;
+    onOpen: (href: Href) => void;
     /** Null when nothing was asked to be opened. */
     onOpenAgain: (() => void) | null;
     onOpenUnsaved: () => void;
@@ -500,6 +560,7 @@ export function OriScreenView({
     examples,
     fromAdd = false,
     fromName,
+    guide,
     inputRef,
     inputText,
     level,
@@ -521,6 +582,7 @@ export function OriScreenView({
     onInputFocus,
     onListenAgain,
     onManual,
+    onOpen,
     onOpenAgain,
     onOpenUnsaved,
     onPlan,
@@ -634,11 +696,13 @@ export function OriScreenView({
     } else if (answer === null) {
         const outcome = outcomeOf({
             entitled,
+            guide,
             handlers: {
                 onAttach,
                 onFixText,
                 onListenAgain,
                 onManual,
+                onOpen,
                 onOpenAgain,
                 onPlan,
                 onRetrySame,
@@ -652,17 +716,27 @@ export function OriScreenView({
         });
         if (outcome !== null) {
             announcement = outcome.title ?? outcome.body ?? null;
-            actions = <ActionStack primary={outcome.primary ?? null} secondary={outcome.secondary ?? null} />;
+            actions = (
+                <ActionStack
+                    link={outcome.link}
+                    primary={outcome.primary ?? null}
+                    secondary={outcome.secondary ?? null}
+                />
+            );
             content = (
                 <Body actions={actions}>
                     <Animated.View entering={QUICK_IN}>
-                        <OriNotice body={outcome.body} title={outcome.title}>
-                            {outcome.examples ? (
-                                <View className="pt-4">
-                                    <OriExamples examples={examples} onPick={onExample} />
-                                </View>
-                            ) : null}
-                        </OriNotice>
+                        {outcome.guide === undefined ? (
+                            <OriNotice body={outcome.body} title={outcome.title}>
+                                {outcome.examples ? (
+                                    <View className="pt-4">
+                                        <OriExamples examples={examples} onPick={onExample} />
+                                    </View>
+                                ) : null}
+                            </OriNotice>
+                        ) : (
+                            <OriGuide guide={outcome.guide} onExample={onExample} />
+                        )}
                     </Animated.View>
                 </Body>
             );

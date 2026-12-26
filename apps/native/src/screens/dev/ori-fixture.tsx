@@ -15,6 +15,8 @@ import type { BrandHandlers } from "@/components/ori/ori-plan";
 import { OriScreenView } from "@/components/ori/ori-screen-view";
 import { useNow } from "@/data/use-now";
 import type { Brand } from "@/domain/ori-brand";
+import { readGuide } from "@/domain/ori-guide";
+import type { GuideAnswer } from "@/domain/ori-guide";
 import { addsAccount, brandedRows, toggled, withBrand, wornDomain } from "@/domain/ori-plan";
 import type { OriPlanLedger, PlanBrands, PlanChoices, PlanRow } from "@/domain/ori-plan";
 import { setupRows } from "@/domain/ori-setup";
@@ -24,7 +26,7 @@ import { suggestedVoiceFields } from "@/domain/voice-review";
 import type { SuggestedVoiceFields, UnsavedWork } from "@/domain/voice-review";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { useTranslation } from "@/i18n/context";
-import type { VoiceDraft, VoiceQuestion, VoiceQuote } from "@/lib/cloud-ai";
+import type { Guide, VoiceDraft, VoiceQuestion, VoiceQuote } from "@/lib/cloud-ai";
 import { useOnMount, useTimers } from "@/lib/lifecycle";
 
 export type OriFixtureState =
@@ -108,6 +110,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     if (state === "amount") {
         return {
             phase: {
+                guide: null,
                 handoff: null,
                 kind: "missed",
                 miss: "amount",
@@ -124,6 +127,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     if (state === "offtopic") {
         return {
             phase: {
+                guide: null,
                 handoff: null,
                 kind: "missed",
                 miss: "offTopic",
@@ -140,6 +144,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     if (state === "unsupported") {
         return {
             phase: {
+                guide: null,
                 handoff: null,
                 kind: "missed",
                 miss: "unsupported",
@@ -156,6 +161,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     if (state === "installments" || state === "nopurchase" || state === "unreadable") {
         return {
             phase: {
+                guide: null,
                 handoff: state === "installments" ? state : null,
                 kind: "missed",
                 miss: PHOTO_MISS[state],
@@ -250,6 +256,8 @@ function OriFixtureScreen({
     answer = null,
     data,
     flow,
+    fromAdd,
+    guide = null,
     onToggle = NOOP,
     plan = null,
     planBrands = NO_BRANDS,
@@ -257,6 +265,8 @@ function OriFixtureScreen({
     answer?: ReactNode;
     data: Omit<FixtureData, "raw" | "quotes"> & { suggestions: SuggestedVoiceFields };
     flow?: ReturnType<typeof useOriFlow>;
+    fromAdd?: boolean;
+    guide?: GuideAnswer | null;
     onToggle?: (key: string) => void;
     plan?: UnsavedWork | null;
     planBrands?: BrandHandlers;
@@ -266,10 +276,13 @@ function OriFixtureScreen({
     const { top } = useSafeAreaInsets();
     const inputRef = useRef<OriInputHandle | null>(null);
     const still = useSharedValue(0);
+    const [inputText, setInputText] = useState("");
     const examples = [
         t("voice.hint.fallback"),
-        t("voice.examples.income"),
-        t("voice.examples.transfer", { from: "Banesco", to: "Binance" }),
+        t("guide.example.question"),
+        t("guide.example.change"),
+        t("guide.example.account"),
+        t("guide.example.guide"),
     ];
     return (
         <View className="bg-background flex-1" style={{ paddingTop: Platform.OS === "ios" ? top : 0 }}>
@@ -279,9 +292,11 @@ function OriFixtureScreen({
                 categoryName={categoryName}
                 entitled
                 examples={examples}
+                fromAdd={fromAdd}
                 fromName={null}
+                guide={guide}
                 inputRef={inputRef}
-                inputText=""
+                inputText={inputText}
                 level={flow?.level ?? still}
                 merchantMark={null}
                 onAttach={NOOP}
@@ -296,12 +311,16 @@ function OriFixtureScreen({
                 onEditSchedule={NOOP}
                 onEditTo={NOOP}
                 onExample={NOOP}
-                onFixText={NOOP}
-                onInputChange={NOOP}
+                onFixText={(text) => {
+                    setInputText(text);
+                    inputRef.current?.focus();
+                }}
+                onInputChange={setInputText}
                 onInputFocus={NOOP}
                 onListenAgain={NOOP}
                 onManual={NOOP}
                 onPlan={NOOP}
+                onOpen={NOOP}
                 onOpenAgain={null}
                 onOpenUnsaved={NOOP}
                 onRetrySame={NOOP}
@@ -325,6 +344,44 @@ function OriFixtureScreen({
                 zone={DEVICE_ZONE}
             />
         </View>
+    );
+}
+
+/** As she waits when the + button opens her. */
+export function OriOpeningFixture() {
+    const phase: VoicePhase = { kind: "idle" };
+    return (
+        <OriFixtureScreen data={{ phase, requestText: null, resolved: null, suggestions: NO_SUGGESTIONS }} fromAdd />
+    );
+}
+
+/** Any guide by its topic, as a person with no banks and two accounts reads it. Any other word is one without steps. */
+export function OriGuideFixture({ state: topic = "account" }: { state?: string }) {
+    const t = useTranslation();
+    // SAFETY: a topic this build does not know is what a newer server can send, and shows the closest screen.
+    const asked: Guide = { screen: "search", topic: topic as Guide["topic"] };
+    const guide = readGuide(asked, {
+        accounts: [...ACCOUNTS, { currency: "USD", id: "acc-zinli", name: "Zinli" }],
+        android: Platform.OS === "android",
+        bankAlerts: false,
+        banks: false,
+        canExchange: false,
+    });
+    const text = t("guide.example.guide");
+    const phase: VoicePhase = {
+        guide: asked,
+        handoff: null,
+        kind: "missed",
+        miss: "unsupported",
+        open: null,
+        order: 0,
+        text,
+    };
+    return (
+        <OriFixtureScreen
+            data={{ phase, requestText: text, resolved: null, suggestions: NO_SUGGESTIONS }}
+            guide={guide}
+        />
     );
 }
 
@@ -560,7 +617,7 @@ const isSubject = (value: string | undefined): value is VoiceQuestion["subject"]
     value !== undefined && value in ASKED;
 
 /** Answers from the ledger on the device; only the reading of the question is made up. */
-export function OriAnswerFixture({ matching, subject }: { matching?: string; subject?: string }) {
+export function OriAnswerFixture({ matching, state: subject }: { matching?: string; state?: string }) {
     const nowMs = useNow();
     const router = useRouter();
     const asked = isSubject(subject) ? subject : "spent";

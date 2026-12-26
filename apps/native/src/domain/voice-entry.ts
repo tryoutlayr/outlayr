@@ -456,6 +456,7 @@ export function turnResult(turn: ThreadTurn | undefined) {
         }
         if (turn.proposed.miss !== undefined) {
             return {
+                guide: turn.proposed.guide ?? null,
                 handoff: turn.proposed.handoff ?? null,
                 kind: "missed",
                 miss: turn.proposed.miss,
