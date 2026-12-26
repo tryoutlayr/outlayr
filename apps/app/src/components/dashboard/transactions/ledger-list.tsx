@@ -8,15 +8,17 @@ import { useIntlayer } from "react-intlayer";
 
 import type { EmptyContent } from "@/components/dashboard/home/empty";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { liftAndClose } from "@/lib/flip";
-import { useDisplayFormat } from "@/lib/ledger-settings";
+import { addDays } from "@/lib/ledger";
+import { useDisplayFormat, useMetaValue } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import { cn } from "@/lib/utils";
 
-import { useDateFormat } from "../home/format";
+import { useDateFormat, timeOfDay } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { dayRunsOf, tally } from "./model";
@@ -71,6 +73,15 @@ function markOf(
     if (standsAlone) {
         return <FeeTile />;
     }
+    if ("topId" in row && !raw?.imageKey) {
+        const look = list.catalog.category(row.topId);
+        if (look.emoji) {
+            return <span aria-hidden>{look.emoji}</span>;
+        }
+        if (look.icon) {
+            return <CategoryGlyph aria-hidden name={look.icon} size={18} style={{ color: look.color ?? undefined }} />;
+        }
+    }
     return <MerchantTile imageUrl={photoSrc(raw?.imageKey)} name={name} size="md" />;
 }
 
@@ -124,6 +135,7 @@ function CategoryMeta({
 }
 
 interface LedgerRowProps {
+    hidden: boolean;
     hideReview: boolean;
     list: LedgerListModel;
     onFocus: (id: string) => void;
@@ -137,6 +149,7 @@ interface LedgerRowProps {
 }
 
 function LedgerRow({
+    hidden,
     hideReview,
     list,
     onFocus,
@@ -149,7 +162,7 @@ function LedgerRow({
     selected,
 }: LedgerRowProps) {
     const { ledger } = useDashboard();
-    const { money } = useDisplayFormat();
+    const { money, clockTime } = useDisplayFormat();
     const { bulk, kind } = useIntlayer("dashboard-transactions");
     const words = useIntlayer("dashboard-ledger");
     const home = useIntlayer("dashboard-home");
@@ -171,7 +184,7 @@ function LedgerRow({
     const mark = markOf(transfer, standsAlone, name, raw, list, row);
     return (
         <div
-            className="app-tx-row rounded-app-sm relative -mx-[9px] flex min-h-[71px] min-w-0 items-center gap-2.5 px-[9px] py-1.5 max-xl:min-h-[69px]"
+            className="app-tx-row rounded-app-sm relative -mx-[9px] flex min-h-[71px] min-w-0 items-center gap-2.5 px-[9px] py-1.5 max-xl:min-h-[69px] @4xl:min-h-[54px] @4xl:rounded-none @4xl:border-b"
             data-entry-row={row.id}
             data-state={stateOf(picked, selected)}
         >
@@ -214,7 +227,7 @@ function LedgerRow({
                 }}
                 type="button"
             >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 @4xl:grid @4xl:grid-cols-[1.6fr_1.4fr] @4xl:items-center @4xl:gap-3">
                     <span
                         className={cn(
                             "text-app-body text-app-ink min-w-0 truncate",
@@ -223,12 +236,12 @@ function LedgerRow({
                     >
                         {name}
                     </span>
-                    <span className="text-app-label text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
+                    <span className="text-app-label text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap @4xl:[&>span:not([aria-hidden])]:flex-1 @4xl:[&>span[aria-hidden]]:hidden">
                         {transfer ? (
                             <>
                                 <span aria-hidden className="bg-app-income size-1.5 shrink-0 rounded-full" data-mark />
                                 <span className="text-app-ink shrink-0">{kind.transfer}</span>
-                                {fee !== null && fee > 0 ? (
+                                {!hidden && fee !== null && fee > 0 ? (
                                     <>
                                         <span aria-hidden>·</span>
                                         <span className="min-w-0 truncate font-mono tabular-nums">
@@ -249,11 +262,14 @@ function LedgerRow({
                         )}
                     </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-0.5 text-end font-mono tabular-nums">
+                <span className="text-muted-foreground text-app-label hidden w-24 text-end font-mono tabular-nums @4xl:block">
+                    {clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)))}
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-0.5 text-end font-mono tabular-nums @4xl:min-w-24">
                     <span className={cn("text-app-body max-xl:text-app-label font-medium whitespace-nowrap", tone)}>
-                        {primaryOf(transfer, row, figure, ledger, money)}
+                        {hidden ? "•••" : primaryOf(transfer, row, figure, ledger, money)}
                     </span>
-                    {local ? (
+                    {local && !hidden ? (
                         <span className="text-muted-foreground text-app-caption font-normal whitespace-nowrap">
                             {local}
                         </span>
@@ -321,6 +337,14 @@ export function LedgerList({
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     const date = useDateFormat();
+    const hidden = useMetaValue("hideAmounts") === "true";
+    const { today, yesterday } = useIntlayer("dashboard-transactions");
+    const dayName = (day: string) => {
+        if (day === ledger.today) {
+            return today.value;
+        }
+        return day === addDays(ledger.today, -1) ? yesterday.value : date.weekdayShort(day);
+    };
     const words = useIntlayer("dashboard-ledger");
     const root = useRef<HTMLDivElement>(null);
     const runs = grouped ? dayRunsOf(ledger, rows, listed) : null;
@@ -340,6 +364,7 @@ export function LedgerList({
     const rowNode = (row: FoldedRow, planned: boolean) => {
         const content = (
             <LedgerRow
+                hidden={hidden}
                 hideReview={hideReview}
                 list={list}
                 onFocus={onFocusRow}
@@ -424,14 +449,18 @@ export function LedgerList({
                 ? rows.map((row) => rowNode(row, false))
                 : runs.map((run, index) => (
                       <section
-                          className={cn("min-w-0", index > 0 && "border-border mt-1.5 border-t pt-1.5")}
+                          className={cn("min-w-0", index > 0 && "border-border mt-1.5 border-t pt-1.5 @4xl:border-0")}
                           data-flip=""
                           key={`${run.day}-${index}`}
                       >
-                          <div className="app-tx-day text-app-label flex h-10 items-center justify-between gap-3 font-mono tabular-nums">
-                              <span className="text-app-ink font-medium">{date.day(run.day)}</span>
-                              <span className={run.net > 0 ? "text-app-income" : "text-app-ink"}>
-                                  {money(run.net, ledger.currency, "always")}
+                          <div className="app-tx-day text-app-label flex h-10 items-center justify-between gap-3 tabular-nums">
+                              <span className="text-app-ink @4xl:text-app-body font-semibold">
+                                  {dayName(run.day)} · {date.day(run.day)}
+                              </span>
+                              <span
+                                  className={cn("font-mono", run.net > 0 ? "text-app-income" : "text-muted-foreground")}
+                              >
+                                  {hidden ? "•••" : money(run.net, ledger.currency, "always")}
                               </span>
                           </div>
                           <div className="flex min-w-0 flex-col">{run.rows.map((row) => rowNode(row, false))}</div>

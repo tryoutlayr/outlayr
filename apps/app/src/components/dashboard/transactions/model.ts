@@ -1,6 +1,7 @@
 import { UNCATEGORIZED_ID, round, startOfDay } from "../../../lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow, LedgerTransfer } from "../../../lib/dashboard-series-ledger";
 import { periodOf, shiftPeriodKey } from "../../../lib/dashboard-series-period";
+import { addDays } from "../../../lib/ledger";
 import { figureOf, foldFees, viewRows } from "../home/rows";
 import type { FoldedRow, TransactionSort } from "../home/rows";
 import { NO_TAG, TABS } from "./options";
@@ -181,6 +182,22 @@ export function tally(ledger: Pick<Ledger, "currency">, rows: readonly FoldedRow
         }
     }
     return { count: rows.length, in: round(ledger, totalIn), out: round(ledger, totalOut) };
+}
+
+export function weekSpending(ledger: Pick<Ledger, "currency">, rows: readonly FoldedRow[], from: string) {
+    const to = addDays(from, 6);
+    const week = rows.filter((row) => row.day >= from && row.day <= to);
+    const days = Array.from({ length: 7 }, (_, index) => {
+        const day = addDays(from, index);
+        return {
+            day,
+            spent: tally(
+                ledger,
+                week.filter((row) => row.day === day)
+            ).out,
+        };
+    });
+    return { days, spent: tally(ledger, week).out, to };
 }
 
 export interface DayRun {

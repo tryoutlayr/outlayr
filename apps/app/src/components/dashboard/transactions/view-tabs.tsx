@@ -33,7 +33,7 @@ const MORE_TABS: readonly Tab[] = ["transfers", "review", "uncategorized"];
 
 const COUNT = "text-app-caption text-muted-foreground font-mono font-normal tabular-nums";
 const TRIGGER =
-    "text-app-label text-app-muted data-active:text-app-ink hover:text-app-ink h-10 flex-none gap-1.5 rounded-none border-0 bg-transparent px-0 font-medium shadow-none xl:h-full";
+    "text-app-label text-app-muted data-active:text-app-ink hover:text-app-ink h-10 flex-none gap-1.5 rounded-none border-0 bg-transparent px-2 font-medium shadow-none";
 const VIEWS_TRIGGER =
     "text-app-label text-app-muted hover:bg-app-hover hover:text-app-ink data-popup-open:bg-app-hover data-popup-open:text-app-ink rounded-app-sm inline-flex h-9 max-w-40 shrink-0 items-center gap-1 border-0 bg-transparent px-1.5 font-medium outline-none focus-visible:ring-2 focus-visible:ring-app-tint";
 const VIEWS_ROW =
@@ -210,24 +210,22 @@ export function ViewTabs({
         }
     };
     return (
-        <div className="flex min-w-0 items-center gap-2 md:flex-1 xl:h-full xl:gap-3">
-            <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex xl:h-full xl:gap-2 xl:max-[90rem]:hidden">
-                <Tabs
-                    className="h-10 min-w-0 flex-1 gap-0 xl:h-full"
-                    onValueChange={select}
-                    value={view === null ? tab : ""}
-                >
+        <div className="flex min-w-0 items-center gap-2 md:flex-1 xl:gap-3">
+            <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex xl:gap-2">
+                <Tabs className="h-10 min-w-0 flex-1 gap-0" onValueChange={select} value={view === null ? tab : ""}>
                     <TabsList
                         aria-label={page.title.value}
-                        className="mx-0 h-10 w-full max-w-full [scrollbar-width:none] flex-nowrap justify-start gap-2 overflow-x-auto rounded-none bg-transparent p-0 shadow-none xl:h-full xl:gap-2 [&::-webkit-scrollbar]:hidden"
-                        indicatorClassName="bg-app-tint"
+                        className="mx-0 w-full max-w-full [scrollbar-width:none] flex-nowrap justify-start gap-2 overflow-x-auto rounded-none bg-transparent p-0 shadow-none group-data-horizontal/tabs:h-full xl:gap-2 [&::-webkit-scrollbar]:hidden"
+                        indicatorClassName="bg-app-ink motion-reduce:transition-none"
                         underline="flush"
                         variant="line"
                     >
                         {TABS.map((each) => (
                             <TabsTrigger className={TRIGGER} key={each} value={each}>
                                 {names[each]}
-                                <TabCount value={counts[each]} />
+                                {each === "review" || each === "uncategorized" ? (
+                                    <TabCount value={counts[each]} />
+                                ) : null}
                             </TabsTrigger>
                         ))}
                     </TabsList>
@@ -256,24 +254,23 @@ export function ViewTabs({
                     <HugeiconsIcon aria-hidden icon={Add01Icon} size={15} strokeWidth={2} />
                 </Button>
             </div>
-            {/* Phones and the narrow desk (xl up to 1440) both lack room for every tab at full size. */}
-            <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden xl:h-full xl:max-[90rem]:flex">
+            {/* Phones lack room for every tab at full size. */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
                 <Tabs
-                    className="h-10 min-w-0 flex-1 gap-0 xl:h-full"
+                    className="h-10 min-w-0 flex-1 gap-0"
                     onValueChange={select}
                     value={view === null && COMPACT_TABS.includes(tab) ? tab : ""}
                 >
                     <TabsList
                         aria-label={page.title.value}
-                        className="h-10 w-full justify-start gap-4 overflow-visible rounded-none bg-transparent p-0 shadow-none xl:h-full"
-                        indicatorClassName="bg-app-tint"
+                        className="w-full [scrollbar-width:none] justify-start gap-0 overflow-x-auto rounded-none bg-transparent p-0 shadow-none group-data-horizontal/tabs:h-full"
+                        indicatorClassName="bg-app-ink motion-reduce:transition-none"
                         underline="flush"
                         variant="line"
                     >
                         {COMPACT_TABS.map((each) => (
                             <TabsTrigger className={TRIGGER} key={each} value={each}>
                                 {names[each]}
-                                <TabCount value={counts[each]} />
                             </TabsTrigger>
                         ))}
                     </TabsList>

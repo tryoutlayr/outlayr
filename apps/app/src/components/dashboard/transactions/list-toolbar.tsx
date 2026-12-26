@@ -130,7 +130,7 @@ function SelectionBar({
     const { bulk } = useIntlayer("dashboard-transactions");
     const words = useIntlayer("dashboard-ledger");
     return (
-        <div className="flex min-h-[54px] shrink-0 items-center gap-2 border-b">
+        <div className="flex min-h-10 flex-wrap items-center gap-2">
             <output className="text-app-label text-app-ink font-medium">
                 {bulk.selected({ count: String(count) })}
             </output>
@@ -193,10 +193,10 @@ export function ListToolbar({
     }
     const searching = query.q.trim() !== "";
     return (
-        <div className="flex min-h-[54px] shrink-0 items-center gap-1 border-b">
+        <div className="flex min-h-10 w-full min-w-0 items-center justify-end gap-1 @5xl:w-auto @5xl:shrink-0">
             <Button
                 aria-label={nav.search.value}
-                className="text-muted-foreground hover:bg-app-hover hover:text-app-ink rounded-app-sm text-app-label hidden h-9 shrink-0 items-center gap-1.5 border-0 bg-transparent px-2 font-normal max-md:inline-flex"
+                className="text-muted-foreground hover:bg-app-hover hover:text-app-ink rounded-app-sm text-app-label inline-flex h-9 shrink-0 items-center gap-1.5 border-0 bg-transparent px-2 font-normal md:hidden"
                 onClick={() => setSearchOpen(true)}
                 type="button"
                 variant="ghost"
@@ -207,14 +207,23 @@ export function ListToolbar({
             <div
                 className={cn(
                     "text-muted-foreground focus-within:bg-app-hover rounded-app-sm flex h-9 min-w-0 flex-1 items-center gap-2 px-2",
-                    !searchOpen && "max-md:hidden"
+                    !searchOpen && "max-md:hidden @5xl:w-9 @5xl:flex-none @5xl:focus-within:w-52",
+                    searchOpen && "@5xl:w-52"
                 )}
             >
-                <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} strokeWidth={2} />
+                <button
+                    type="button"
+                    aria-label={nav.search.value}
+                    onClick={() => searchField.current?.focus()}
+                    className="shrink-0"
+                >
+                    <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={2} />
+                </button>
                 <input
                     aria-label={words.searchEntries.value}
                     className="text-app-label text-app-ink placeholder:text-muted-foreground h-8 min-w-0 flex-1 bg-transparent outline-none"
                     enterKeyHint="search"
+                    onFocus={() => setSearchOpen(true)}
                     onBlur={() => {
                         if (text.trim() === "") {
                             setSearchOpen(false);
@@ -240,11 +249,12 @@ export function ListToolbar({
                         {matches === 1 ? words.oneMatch : words.matches({ count: String(matches) })}
                     </span>
                 ) : null}
-                {text === "" ? (
+                {text === "" && searchOpen ? (
                     <kbd className="text-muted-foreground border-border rounded-app-xs text-app-micro border px-1.5 py-0.5 font-mono pointer-coarse:hidden">
                         /
                     </kbd>
-                ) : (
+                ) : null}
+                {text !== "" && (
                     <Button
                         aria-label={labels.clear.value}
                         className="size-7 shrink-0"

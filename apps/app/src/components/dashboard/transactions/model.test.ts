@@ -17,6 +17,7 @@ import {
     rowSearch,
     tally,
     transferMoves,
+    weekSpending,
 } from "./model";
 import type { LedgerQuery } from "./model";
 
@@ -320,4 +321,13 @@ describe("transferMoves", () => {
         expect(transferMoves(fromVes as never, "USD")).toMatchObject({ apart: [{ amount: 2 }], sent: 1000 });
         expect(transferMoves(fromOther as never, "USD")).toMatchObject({ apart: [{ amount: 2 }], sent: 10 });
     });
+});
+
+it("keeps late Caracas spending in its own week and counts fees but neither pay nor transfer principal", () => {
+    const rows = queryRows(ledger, query(), textOf);
+    const week = weekSpending(ledger, rows, "2026-11-01");
+    expect(week.spent).toBe(168);
+    expect(week.days.map((day) => day.spent)).toStrictEqual([0, 0, 0, 0, 25, 103, 40]);
+    const filtered = queryRows(ledger, query({ q: "amazon" }), textOf);
+    expect(weekSpending(ledger, filtered, "2026-11-01").spent).toBe(103);
 });

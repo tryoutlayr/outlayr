@@ -169,7 +169,7 @@ function useAllLabels() {
     };
 }
 
-function AccountRow() {
+export function AccountRow({ inline = false }: { inline?: boolean }) {
     const { filters, ledger, setFilters } = useDashboard();
     const { filters: copy } = useIntlayer("dashboard");
     const labels = useAllLabels();
@@ -180,50 +180,51 @@ function AccountRow() {
     const named = filters.accounts.length === 1 ? ledger.accounts.get(filters.accounts[0] ?? "")?.name : undefined;
     const label =
         named ?? (filters.accounts.length > 0 ? labels.accountsCount(filters.accounts.length) : labels.allAccounts);
-    return (
-        <FilterRow label={copy.accountsChip.value}>
-            <Popover>
-                <Trigger>{label}</Trigger>
-                <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
-                    <div className={LIST}>
-                        <button
-                            aria-pressed={filters.accounts.length === 0}
-                            className={OPTION}
-                            onClick={() => setFilters({ accounts: [] })}
-                            type="button"
-                        >
-                            <span className="min-w-0 flex-1">{labels.allAccounts}</span>
-                            {filters.accounts.length === 0 ? (
-                                <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
-                            ) : null}
-                        </button>
-                        <Separator className="bg-app-rule" />
-                        {accounts.map((account) => {
-                            const on = filters.accounts.includes(account.localId);
-                            return (
-                                <button
-                                    aria-pressed={on}
-                                    className={OPTION}
-                                    key={account.localId}
-                                    onClick={() =>
-                                        setFilters({
-                                            accounts: toggledAccounts(filters.accounts, account.localId),
-                                        })
-                                    }
-                                    type="button"
-                                >
-                                    <span className="min-w-0 flex-1 wrap-anywhere">{account.name}</span>
-                                    {on ? (
-                                        <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
-                                    ) : null}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </PopoverContent>
-            </Popover>
-        </FilterRow>
+    const picker = (
+        <Popover>
+            <Trigger className={inline ? "bg-background hidden w-auto max-w-48 gap-3 md:flex" : undefined}>
+                {label}
+            </Trigger>
+            <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
+                <div className={LIST}>
+                    <button
+                        aria-pressed={filters.accounts.length === 0}
+                        className={OPTION}
+                        onClick={() => setFilters({ accounts: [] })}
+                        type="button"
+                    >
+                        <span className="min-w-0 flex-1">{labels.allAccounts}</span>
+                        {filters.accounts.length === 0 ? (
+                            <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
+                        ) : null}
+                    </button>
+                    <Separator className="bg-app-rule" />
+                    {accounts.map((account) => {
+                        const on = filters.accounts.includes(account.localId);
+                        return (
+                            <button
+                                aria-pressed={on}
+                                className={OPTION}
+                                key={account.localId}
+                                onClick={() =>
+                                    setFilters({
+                                        accounts: toggledAccounts(filters.accounts, account.localId),
+                                    })
+                                }
+                                type="button"
+                            >
+                                <span className="min-w-0 flex-1 wrap-anywhere">{account.name}</span>
+                                {on ? (
+                                    <HugeiconsIcon className="text-app-tint shrink-0" icon={Tick02Icon} size={14} />
+                                ) : null}
+                            </button>
+                        );
+                    })}
+                </div>
+            </PopoverContent>
+        </Popover>
     );
+    return inline ? picker : <FilterRow label={copy.accountsChip.value}>{picker}</FilterRow>;
 }
 
 function CategoryRow() {
