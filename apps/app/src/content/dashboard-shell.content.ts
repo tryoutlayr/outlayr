@@ -929,9 +929,9 @@ export default {
                 })
             ),
             placeholder: t({
-                en: "Search, jump to a page or type Coffee 4.50",
+                en: "Coffee 4.50, search or jump to a page",
                 de: "Suchen, Seite öffnen oder Kaffee 4,50 eingeben",
-                es: "Busca, abre una página o escribe Café 4,50",
+                es: "Café 4,50, busca o abre una página",
                 fr: "Recherchez, ouvrez une page ou tapez Café 4,50",
                 pt: "Busque, abra uma página ou digite Café 4,50",
                 "pt-PT": "Pesquise, abra uma página ou escreva Café 4,50",

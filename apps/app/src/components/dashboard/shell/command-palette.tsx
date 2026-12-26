@@ -214,6 +214,7 @@ export function CommandPalette() {
     const open = wanted && mounted;
     const claim = usePaletteClaim();
     const [search, setSearch] = useState("");
+    const [selection, setSelection] = useState("");
     const draft = useQuickExpense(search);
     const input = useRef<HTMLInputElement>(null);
     const review = useRef<HTMLDivElement>(null);
@@ -245,36 +246,42 @@ export function CommandPalette() {
         { icon: RulesIcon, label: nav.rules.value, to: "/rules" },
         { icon: Settings02Icon, label: account.settings.value, to: "/settings" },
     ] as const;
+    const pageNeedle = search.trim().toLocaleLowerCase();
     const destinations =
-        needle === ""
+        pageNeedle === ""
             ? pages
             : [
                   ...pages,
-                  ...SECTIONS.map(({ id, to }) => ({ icon: InsightsIcon, label: tabs[id].value, to })),
+                  ...SECTIONS.filter(
+                      ({ id }) => id !== "overview" || !nav.insights.value.toLocaleLowerCase().includes(pageNeedle)
+                  ).map(({ id, to }) => ({ icon: InsightsIcon, label: tabs[id].value, to })),
                   ...SECTION_IDS.map((id) => ({ ...SECTION_META[id], label: sections[id].value })),
-              ].filter(({ label }) => label.toLocaleLowerCase().includes(needle));
+              ].filter(({ label }) => label.toLocaleLowerCase().includes(pageNeedle));
     const found = needle === "" || draft ? null : paletteSearch(ledger, needle, locale);
+    const hits = found
+        ? [
+              ...found.entries.map(({ row }) => `entry-${row.id}`),
+              ...found.merchants.map(({ name }) => `merchant-${name}`),
+              ...found.categories.map(({ id }) => `category-${id}`),
+              ...found.accounts.map(({ id }) => `account-${id}`),
+          ]
+        : [];
+    const options = pageNeedle && !draft ? [...destinations.map(({ to }) => `nav-${to}`), ...hits] : [];
+    // cmdk can retain the last action after filtering swaps out the entire list.
+    const active = options.includes(selection) ? selection : options[0];
     if (open && found !== null && firstRows === null) {
-        setFirstRows(
-            [
-                ...found.entries.map(({ row }) => `entry-${row.id}`),
-                ...found.merchants.map(({ name }) => `merchant-${name}`),
-                ...found.categories.map(({ id }) => `category-${id}`),
-                ...found.accounts.map(({ id }) => `account-${id}`),
-            ].slice(0, 8)
-        );
+        setFirstRows(hits.slice(0, 8));
     }
     const rise = (key: string) => {
         const index = firstRows?.indexOf(key) ?? -1;
         return index === -1 ? { className: ROW } : { className: `${ROW} app-row-in`, style: stagger(index) };
     };
-    const count = found
-        ? found.entries.length + found.merchants.length + found.categories.length + found.accounts.length
-        : 0;
+    const count = hits.length;
     const accountName = (id: string | null) =>
         id === null ? "" : (ledger.books.accounts.find((each) => each.localId === id)?.name ?? "");
     const close = () => {
         setFirstRows(null);
+        setSelection("");
         setPaletteOpen(false);
         setSearch("");
     };
@@ -316,26 +323,46 @@ export function CommandPalette() {
             title={copy.label.value}
         >
             <CloseKey onClose={close} />
-            <Command className="h-auto" label={copy.label.value} shouldFilter={false}>
+            <Command
+                className="h-auto"
+                label={copy.label.value}
+                shouldFilter={false}
+                value={active}
+                onValueChange={setSelection}
+            >
                 <CommandInput
                     ref={input}
                     onKeyDown={(event) => {
                         if (event.key !== "Enter" || event.nativeEvent.isComposing) {
                             return;
                         }
-                        if (draft || query !== search) {
+                        if (draft) {
                             event.preventDefault();
                             event.stopPropagation();
                             review.current?.querySelector<HTMLElement>("button:enabled, input:enabled")?.focus();
+                            return;
+                        }
+                        // Page matches update synchronously, while the ledger scan can be a keystroke behind.
+                        const page = destinations.find(({ to }) => `nav-${to}` === active);
+                        if (page || query !== search) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (page) {
+                                close();
+                                void navigate({ to: page.to });
+                            }
                         }
                     }}
-                    onValueChange={setSearch}
+                    onValueChange={(text) => {
+                        setSelection("");
+                        setSearch(text);
+                    }}
                     placeholder={copy.placeholder.value}
                     value={search}
                 >
-                    <Kbd className="pointer-coarse:hidden">Esc</Kbd>
+                    <Kbd className="max-sm:hidden pointer-coarse:hidden">Esc</Kbd>
                 </CommandInput>
-                <CommandList className={draft ? "hidden" : undefined} key={found === null ? "idle" : "results"}>
+                <CommandList className={draft ? "hidden" : "max-h-[min(31rem,62dvh)]"}>
                     {!draft && found === null ? (
                         <>
                             {claim.entry ? (
@@ -392,7 +419,7 @@ export function CommandPalette() {
                                     : null}
                             </CommandGroup>
                             <CommandGroup
-                                className="**:[[cmdk-group-items]]:grid **:[[cmdk-group-items]]:grid-cols-2"
+                                className="**:[[cmdk-group-items]]:grid **:[[cmdk-group-items]]:grid-flow-col **:[[cmdk-group-items]]:grid-cols-2 **:[[cmdk-group-items]]:grid-rows-6"
                                 heading={copy.goTo}
                             >
                                 {destinations.map(jump)}
@@ -610,7 +637,7 @@ export function CommandPalette() {
                     <div className="p-4">
                         <QuickExpenseReview
                             key={search}
-                            focusName={false}
+                            inline
                             draft={draft}
                             onSaved={close}
                             onCancel={() => {
@@ -624,10 +651,10 @@ export function CommandPalette() {
                             type="button"
                             variant="ghost"
                             className="w-full justify-start"
-                            onClick={() => seeAll(draft.note)}
+                            onClick={() => seeAll(search)}
                         >
                             <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} />
-                            <span className="truncate">{copy.findIn({ name: draft.note })}</span>
+                            <span className="truncate">{copy.findIn({ name: search.trim() })}</span>
                         </Button>
                     </div>
                 </div>
