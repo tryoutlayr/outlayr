@@ -16,6 +16,7 @@ import type { CategoryPickerSheetRef } from "@/components/category-picker-sheet"
 import { CustomScheduleSheet } from "@/components/custom-schedule-sheet";
 import { LimitToast } from "@/components/limit-toast";
 import { OriAnswer } from "@/components/ori/ori-answer";
+import { OriBrandSheet } from "@/components/ori/ori-brand-sheet";
 import { OriDateSheet } from "@/components/ori/ori-date-sheet";
 import type { OriInputHandle } from "@/components/ori/ori-dock";
 import { OriSavedSlip } from "@/components/ori/ori-saved-slip";
@@ -37,8 +38,9 @@ import { useNow } from "@/data/use-now";
 import { pendingCategoryFor } from "@/domain/category-presets";
 import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
+import type { Brand } from "@/domain/ori-brand";
 import { isOriFromAdd, openHref } from "@/domain/ori-open";
-import { chosenWrites, isSettingWrite } from "@/domain/ori-plan";
+import { addsAccount, chosenWrites, isSettingWrite, onlyQuestion, wornDomain } from "@/domain/ori-plan";
 import type { PlanWrite } from "@/domain/ori-plan";
 import { needsNotifications } from "@/domain/ori-setup";
 import { paywallHref } from "@/domain/paywall-trigger";
@@ -64,11 +66,11 @@ import { notifyUndoable } from "@/lib/notify";
 import { useHaptics } from "@/lib/use-haptics";
 import { useCommitLatch } from "@/screens/budgets/components/use-commit-latch";
 import { handOff } from "@/screens/installments/use-screenshot-import";
-import { fromCommand, openAppSettings, voidFlowCommand } from "@/state/entry-commands";
+import { fromCommand, openAppSettings, voidAppFlowCommand, voidFlowCommand } from "@/state/entry-commands";
 import { entryHref } from "@/state/entry-params";
 import { logged } from "@/state/entry-save";
 import { OriGoalUnvalued } from "@/state/ori-money";
-import { saveOriPlan, undoOriPlan } from "@/state/ori-plan";
+import { fetchPlanLogos, saveOriPlan, undoOriPlan } from "@/state/ori-plan";
 import { undoSavedEntry } from "@/state/saved-entry-undo";
 import { allowNotificationsCommand } from "@/state/settings-flow-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
@@ -157,10 +159,11 @@ export function OriVoiceScreen() {
     const t = useTranslation();
     const haptics = useHaptics();
     const runFlow = useAtomCommand(voidFlowCommand);
+    const runAppFlow = useAtomCommand(voidAppFlowCommand);
     const createAccount = useCreateAccount();
     const entitled = useProEntitled();
     const fromAdd = isOriFromAdd(useLocalSearchParams<{ from?: string }>());
-    const { accounts, currency, live, locked, proposal, readPlan, recording, rows } = useVoiceRecorder(db, {
+    const { accounts, currency, live, locked, proposal, reading, readPlan, recording } = useVoiceRecorder(db, {
         waits: fromAdd,
     });
     const {
@@ -195,18 +198,23 @@ export function OriVoiceScreen() {
     const categoryRef = useRef<CategoryPickerSheetRef>(null);
     const amountRef = useRef<BottomSheetModal>(null);
     const textRef = useRef<BottomSheetModal>(null);
+    const brandRef = useRef<BottomSheetModal>(null);
     const [amountText, setAmountText] = useState("");
     const [dateOpen, setDateOpen] = useState(false);
     const [scheduleOpen, setScheduleOpen] = useState(false);
     const [textTarget, setTextTarget] = useState<{ field: "merchant" | "details"; target: OriTextTarget } | null>(null);
     /** The row of a plan the category picker is open for. Null picks for the card. */
     const [unfiled, setUnfiled] = useState<ResolvedVoiceEntry | null>(null);
+    /** The new account of a plan whose logo is being chosen. */
+    const [brandKey, setBrandKey] = useState<string | null>(null);
     const [transferLeg, setTransferLeg] = useState<"from" | "to" | null>(null);
 
     const examples = useOriExamples(db, accounts);
     const {
         advance,
         answered,
+        brandedWith,
+        brandRow,
         editEntry,
         fileRow,
         editTransfer,
@@ -218,7 +226,7 @@ export function OriVoiceScreen() {
         toggleRow,
         unsaved,
         waiting,
-    } = useVoiceCorrections({ phase, proposal, reopen, reviewed, rows, sight, threadId });
+    } = useVoiceCorrections({ phase, proposal, reading, reopen, reviewed, sight, threadId });
     const resolved = shown?.kind === "card" ? shown.draft : null;
     const entry = resolved?.kind === "entry" ? resolved : null;
     const transfer = resolved?.kind === "transfer" ? resolved : null;
@@ -382,7 +390,8 @@ export function OriVoiceScreen() {
         const allowed = asksSystem
             ? fromCommand(allowNotificationsCommand, { onDenied: showDeniedAlert })
             : Effect.succeed(true);
-        const saved = saveOriPlan(db, writes, locked).pipe(
+        const saved = fetchPlanLogos(writes).pipe(
+            Effect.flatMap((logos) => saveOriPlan(db, writes, locked, logos)),
             Effect.map((done) => {
                 finishSaving({
                     asksRating: writes.some(addsEntry),
@@ -392,7 +401,7 @@ export function OriVoiceScreen() {
                 return null;
             })
         );
-        void runFlow(
+        void runAppFlow(
             allowed.pipe(
                 // Nothing is saved without it: the row said they would get the reminders.
                 Effect.flatMap((granted) => (granted ? saved : Effect.sync(releaseSave))),
@@ -528,6 +537,10 @@ export function OriVoiceScreen() {
     };
 
     const pressRow = (key: string) => {
+        // A logo can take a moment to come, and what is being saved is what was read when the button was tapped.
+        if (saving) {
+            return;
+        }
         const row = shown?.kind === "plan" ? shown.rows.find((candidate) => candidate.key === key) : undefined;
         if (row?.problem?.kind === "needsCategory") {
             setUnfiled(row.problem.draft);
@@ -535,6 +548,15 @@ export function OriVoiceScreen() {
             return;
         }
         toggleRow(key);
+    };
+
+    const newAccounts = shown?.kind === "plan" ? shown.rows.filter(addsAccount) : [];
+    const choosing = newAccounts.find(({ key }) => key === brandKey) ?? null;
+
+    const pickBrand = (key: string, brand: Brand | null) => {
+        if (!saving) {
+            brandRow(key, brand);
+        }
     };
 
     const file = (filing: Filing) => {
@@ -643,7 +665,11 @@ export function OriVoiceScreen() {
             return;
         }
         if (shown?.kind === "plan") {
-            savePlan(chosenWrites(shown));
+            const asked = onlyQuestion(shown);
+            const { choices, rows: listed } = shown;
+            // The button is the answer: it takes the brand and saves.
+            const rows = asked === null ? listed : brandedWith(asked.row.key, asked.brand);
+            savePlan(chosenWrites({ choices, rows }));
             return;
         }
         if (entry !== null) {
@@ -798,6 +824,15 @@ export function OriVoiceScreen() {
                 onStartListening={speak}
                 onStop={finish}
                 onPressPlanRow={pressRow}
+                planBrands={{
+                    onChoose: (key) => {
+                        if (!saving) {
+                            setBrandKey(key);
+                            brandRef.current?.present();
+                        }
+                    },
+                    onPick: pickBrand,
+                }}
                 overlay={
                     <>
                         <LimitToast feature="voiceEntry" {...limit} />
@@ -885,6 +920,16 @@ export function OriVoiceScreen() {
                 onDismiss={() => setTextTarget(null)}
                 ref={textRef}
                 target={textTarget?.target ?? null}
+            />
+            <OriBrandSheet
+                current={choosing === null ? undefined : wornDomain(choosing)}
+                onDismiss={() => setBrandKey(null)}
+                onPick={(brand) => {
+                    if (choosing !== null) {
+                        pickBrand(choosing.key, brand);
+                    }
+                }}
+                ref={brandRef}
             />
             <CustomScheduleSheet
                 firstPayment={entry?.date ?? dateAt(nowMs)}

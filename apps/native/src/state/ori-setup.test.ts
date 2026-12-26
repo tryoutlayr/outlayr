@@ -12,8 +12,8 @@ import { readOriSettings } from "@/data/ori-settings";
 import type { Database } from "@/db/client";
 import { transactionalDatabase } from "@/db/test-database";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
-import { chosenWrites, resolveOriPlan } from "@/domain/ori-plan";
-import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
+import { addsAccount, brandedRows, chosenWrites, resolveOriPlan, withBrand } from "@/domain/ori-plan";
+import type { PlanBrands, PlanChoices, PlanReading, PlanRow } from "@/domain/ori-plan";
 import type { AccountStep, CategoryStep, PlanStep, SettingStep } from "@/lib/cloud-ai";
 
 import { saveOriPlan, undoOriPlan } from "./ori-plan";
@@ -53,7 +53,7 @@ async function setUp() {
     await run(accountsRepo.create(db, { currency: "USD", initialBalance: 1000, name: "Banesco" }));
     await run(accountsRepo.create(db, { currency: "USD", initialBalance: 100, name: "Zinli" }));
     await run(categoriesRepo.create(db, { color: "#888888", icon: "tag", income: false, name: "Food" }));
-    const plan = (steps: PlanStep[], locked = false) =>
+    const read = (steps: PlanStep[], locked = false) =>
         resolveOriPlan({
             calendar: DEFAULT_INSIGHTS_CALENDAR,
             context: { accounts: [], categories: [], currency: "USD" },
@@ -63,9 +63,17 @@ async function setUp() {
             now: NOW,
             plan: steps,
         });
+    const plan = (steps: PlanStep[], locked = false) => read(steps, locked).rows;
     const save = (rows: readonly PlanRow[]) => saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false);
-    return { db, plan, save };
+    return { db, plan, read, save };
 }
+
+/** Every brand they ask about, accepted. */
+const accepting = (reading: PlanReading) =>
+    reading.rows
+        .filter(addsAccount)
+        .reduce<PlanBrands>((picks, { key, write }) => withBrand(reading, picks, key, write.maybe), new Map());
+const accepted = (reading: PlanReading) => brandedRows(reading, accepting(reading));
 
 const problems = (rows: readonly PlanRow[]) => rows.map((row) => row.problem?.kind ?? null);
 
@@ -113,6 +121,59 @@ describe("accounts, categories and settings Ori changes", () => {
         ]);
         await run(undoOriPlan(db, done));
         expect(state()).toStrictEqual(before);
+    });
+
+    it("keeps the brand picked by hand when the plan is read again, and never takes a name already in use", async () => {
+        const { db, read, save } = await setUp();
+        const steps = [account({ name: "ugly clash" }), account({ name: "Velo" })];
+        const picks = accepting(read(steps));
+        expect(brandedRows(read(steps), picks)).toMatchObject([{ name: "UglyCash" }, { name: "Belo" }]);
+        // Another phone took the name since: the logo stays and the account can still be saved.
+        await run(accountsRepo.create(db, { currency: "USD", name: "Ugly Cash" }));
+        await run(save(brandedRows(read([...steps, account({ name: "Cash" })]), picks)));
+        expect(accountsIn(db)).toMatchObject([
+            { name: "Banesco" },
+            { name: "Belo" },
+            { name: "Cash" },
+            { name: "Ugly Cash" },
+            { name: "Zinli" },
+            { name: "ugly clash" },
+        ]);
+    });
+
+    it("keeps a corrected name when the next sentence comes without the guess that asked about it", async () => {
+        const { read } = await setUp();
+        const guess = { domain: "zorro.example", name: "Zorro Bank" };
+        const picks = accepting(read([account({ brand: guess, name: "Soro bang" })]));
+        const later = read([account({ name: "Soro bang" }), account({ name: "Cash" })]);
+        expect(brandedRows(later, picks)).toMatchObject([{ name: "Zorro Bank" }, { name: "Cash" }]);
+    });
+
+    it("never leaves two accounts with one name", async () => {
+        const { plan, read } = await setUp();
+        expect(problems(plan([account({ name: "Ugly Cash" }), account({ name: "UglyCash" })]))).toStrictEqual([
+            null,
+            "nameTaken",
+        ]);
+        const both = accepted(read([account({ name: "ugly clash" }), account({ name: "uglyclashh" })]));
+        expect(both.map(({ name }) => name)).toStrictEqual(["UglyCash", "uglyclashh"]);
+    });
+
+    it("does not offer a brand that would take a free plan past its installment apps", async () => {
+        const { db, read } = await setUp();
+        const klarno = [account({ isCredit: true, name: "Klarno" })];
+        expect(accepted(read(klarno, true))).toMatchObject([{ name: "Klarna" }]);
+        await run(accountsRepo.create(db, { currency: "USD", kind: "liability", name: "Affirm" }));
+        await run(accountsRepo.create(db, { currency: "USD", kind: "liability", name: "Afterpay" }));
+        expect(accepted(read(klarno, true))).toMatchObject([{ name: "Klarno", problem: null }]);
+    });
+
+    it("refuses a second account that only writes the same brand another way", async () => {
+        const { db, plan } = await setUp();
+        await run(accountsRepo.create(db, { currency: "USD", name: "UglyCash" }));
+        expect(problems(plan([account({ name: "ugly cash" })]))).toStrictEqual(["nameTaken"]);
+        // Asking about it would only lead to a name they cannot use.
+        expect(plan([account({ name: "ugly clash" })])).toMatchObject([{ write: { maybe: null } }]);
     });
 
     it("leaves a setting alone on Undo once it was changed again by hand", async () => {

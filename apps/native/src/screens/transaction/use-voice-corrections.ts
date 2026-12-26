@@ -1,7 +1,16 @@
 import { useState } from "react";
 
-import { canStillSave, filedRows, filingKey, standingChoices, toggled } from "@/domain/ori-plan";
-import type { Filing, PlanChoices, PlanFilings, PlanRow } from "@/domain/ori-plan";
+import type { Brand } from "@/domain/ori-brand";
+import {
+    brandedRows,
+    canStillSave,
+    filedRows,
+    filingKey,
+    standingChoices,
+    toggled,
+    withBrand,
+} from "@/domain/ori-plan";
+import type { Filing, PlanBrands, PlanChoices, PlanFilings, PlanReading } from "@/domain/ori-plan";
 import type { ResolvedVoiceDraft, ResolvedVoiceEntry } from "@/domain/voice-entry";
 import {
     applyVoiceCorrections,
@@ -51,11 +60,12 @@ interface UnsavedCard<Context> {
 }
 
 interface UnsavedPlan<Context> {
+    brands: PlanBrands;
     choices: PlanChoices;
     filings: PlanFilings;
     kind: "plan";
+    reading: PlanReading;
     reviewed: Reviewed<Context>;
-    rows: readonly PlanRow[];
 }
 
 type Unsaved<Context> = UnsavedCard<Context> | UnsavedPlan<Context>;
@@ -77,33 +87,48 @@ function suggestedIn({ draft, quotes }: Review, sight: Sight | null): SuggestedV
 
 const cardOf = <Context>({ base, corrections }: UnsavedCard<Context>) => applyVoiceCorrections(base, corrections);
 
+const pickedRows = ({ brands, filings, reading }: Pick<UnsavedPlan<unknown>, "brands" | "filings" | "reading">) =>
+    brandedRows({ ...reading, rows: filedRows(reading.rows, filings) }, brands);
+
 const shownOf = <Context>(work: Unsaved<Context> | null): UnsavedWork | null => {
     if (work === null) {
         return null;
     }
     return work.kind === "card"
         ? { draft: cardOf(work), kind: "card" }
-        : { choices: work.choices, kind: "plan", rows: filedRows(work.rows, work.filings) };
+        : { choices: work.choices, kind: "plan", rows: pickedRows(work) };
 };
 
 interface Arrival<Context> {
     proposal: ResolvedVoiceDraft | null;
+    reading: PlanReading | null;
     reviewed: Reviewed<Context>;
-    rows: readonly PlanRow[] | null;
     sight: Sight | null;
 }
 
+/** A pick lasts as long as its row: the same name said again later is a new account. */
+const standingBrands = (brands: PlanBrands, { rows }: PlanReading): PlanBrands =>
+    new Map([...brands].filter(([picked]) => rows.some(({ key }) => key === picked)));
+
 /** What just came, with the hand-made changes to the one it corrects. */
 function arrivedWork<Context>(
-    { proposal, reviewed, rows, sight }: Arrival<Context>,
+    { proposal, reading, reviewed, sight }: Arrival<Context>,
     before: Unsaved<Context> | null
 ): Unsaved<Context> | null {
     const { phase } = reviewed;
     if (phase.kind === "planned") {
-        const { choices, filings } = before?.kind === "plan" ? before : { choices: new Map(), filings: new Map() };
-        return rows === null
+        const { brands, choices, filings } =
+            before?.kind === "plan" ? before : { brands: new Map(), choices: new Map(), filings: new Map() };
+        return reading === null
             ? null
-            : { choices: standingChoices(rows, choices), filings, kind: "plan", reviewed, rows };
+            : {
+                  brands: standingBrands(brands, reading),
+                  choices: standingChoices(reading.rows, choices),
+                  filings,
+                  kind: "plan",
+                  reading,
+                  reviewed,
+              };
     }
     if (proposal === null) {
         return null;
@@ -122,7 +147,7 @@ function arrivedWork<Context>(
     };
 }
 
-const canWait = <Context>(work: Unsaved<Context>) => work.kind === "card" || canStillSave(work.rows);
+const canWait = <Context>(work: Unsaved<Context>) => work.kind === "card" || canStillSave(work.reading.rows);
 
 /** A sentence that describes something new starts clean and leaves what was there waiting, never discarded. */
 function withArrival<Context>(work: Work<Context>, arrival: Arrival<Context>): Work<Context> {
@@ -155,24 +180,24 @@ function suggestionsIn<Context>(card: UnsavedCard<Context> | null): SuggestedVoi
 export function useVoiceCorrections<Context>({
     phase,
     proposal,
+    reading,
     reopen,
     reviewed,
-    rows,
     sight,
     threadId,
 }: {
     phase: VoicePhase<Context>;
     proposal: ResolvedVoiceDraft | null;
+    reading: PlanReading | null;
     reopen: (reviewed: Reviewed<Context>) => void;
     reviewed: Reviewed<Context> | null;
-    rows: readonly PlanRow[] | null;
     sight: Sight | null;
     threadId: string | null;
 }) {
     const [work, setWork] = useState<Work<Context>>({ held: null, shelf: [] });
     let current = work;
     if (reviewed !== null && reviewed.phase === phase && work.held?.reviewed.phase !== phase) {
-        current = withArrival(work, { proposal, reviewed, rows, sight });
+        current = withArrival(work, { proposal, reading, reviewed, sight });
         if (current !== work) {
             setWork(current);
         }
@@ -201,7 +226,9 @@ export function useVoiceCorrections<Context>({
     };
 
     const changePlan = (
-        change: (plan: UnsavedPlan<Context>) => Partial<Pick<UnsavedPlan<Context>, "choices" | "filings" | "rows">>
+        change: (
+            plan: UnsavedPlan<Context>
+        ) => Partial<Pick<UnsavedPlan<Context>, "brands" | "choices" | "filings" | "reading">>
     ) => {
         setWork((latest) =>
             latest.held?.kind === "plan" ? { ...latest, held: { ...latest.held, ...change(latest.held) } } : latest
@@ -233,20 +260,24 @@ export function useVoiceCorrections<Context>({
     return {
         advance,
         answered: card?.review ?? null,
+        brandRow: (key: string, brand: Brand | null) =>
+            changePlan(({ brands, reading: read }) => ({ brands: withBrand(read, brands, key, brand) })),
+        /** The rows on screen with one more brand, for an answer that saves them. */
+        brandedWith: (key: string, brand: Brand) =>
+            shown?.kind === "plan"
+                ? pickedRows({ ...shown, brands: withBrand(shown.reading, shown.brands, key, brand) })
+                : [],
         editEntry,
         editTransfer,
         fileRow: (draft: ResolvedVoiceEntry, filing: Filing) =>
             changePlan(({ filings }) => ({ filings: new Map(filings).set(filingKey(draft), filing) })),
         openUnsaved,
         proof: card?.proof ?? null,
-        replacePlan: (next: readonly PlanRow[]) =>
-            changePlan(({ choices }) => ({ choices: standingChoices(next, choices), rows: next })),
+        replacePlan: (next: PlanReading) =>
+            changePlan(({ choices }) => ({ choices: standingChoices(next.rows, choices), reading: next })),
         shown: shownOf(shown),
         suggestions: suggestionsIn(card),
-        toggleRow: (key: string) =>
-            changePlan(({ choices, filings, rows: listed }) => ({
-                choices: toggled(filedRows(listed, filings), choices, key),
-            })),
+        toggleRow: (key: string) => changePlan((plan) => ({ choices: toggled(pickedRows(plan), plan.choices, key) })),
         unsaved: { count: unsaved.length, next: shownOf(unsaved[0] ?? null) },
         waiting: shownOf(waiting),
     };

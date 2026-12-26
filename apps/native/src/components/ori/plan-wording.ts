@@ -254,10 +254,18 @@ function settingLabel({ setting }: SettingWrite, value: string, t: TranslateFn):
     return t(value === "on" ? "common.on" : "common.off");
 }
 
+export type NewAccount = Extract<SetupWrite, { do: "addAccount" }>;
+
+/** `domain` only once its logo is here: until then nothing says the website is real. */
+export const newAccountDetail = ({ kind }: NewAccount, domain: string | null, t: TranslateFn) =>
+    [domain ?? t("accounts.nav.new"), kind === "liability" ? t("voice.account.liability") : null]
+        .filter(Boolean)
+        .join(" · ");
+
 function setupDetail(write: SetupWrite, t: TranslateFn): (string | null)[] {
     switch (write.do) {
         case "addAccount": {
-            return [t("accounts.nav.new"), write.kind === "liability" ? t("voice.account.liability") : null];
+            return [newAccountDetail(write, null, t)];
         }
         case "archiveAccount": {
             return [t("accounts.archive")];

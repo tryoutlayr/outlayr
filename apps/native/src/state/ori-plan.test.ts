@@ -118,7 +118,7 @@ async function setUp() {
             locked: false,
             now: NOW,
             plan: steps,
-        });
+        }).rows;
     return { ana, bank, db, entry, food, plan, transport, wallet };
 }
 

@@ -1,15 +1,26 @@
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Button } from "panelui-native/components/button";
 import type { ReactNode, RefObject } from "react";
-import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from "react-native";
+import {
+    AccessibilityInfo,
+    Keyboard,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    ScrollView,
+    useWindowDimensions,
+    View,
+} from "react-native";
 import Animated from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModalClose } from "@/components/modal-close";
+import { useKeyboardShown } from "@/components/transaction-form/stage/use-keyboard-shown";
 import type { OriState } from "@/components/voice/ori-voice";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import type { SuggestedVoiceFields, UnsavedWork } from "@/domain/voice-review";
+import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import type { PhotoSource, VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
@@ -26,6 +37,7 @@ import type { OriPhoto } from "./ori-header";
 import { OriListening } from "./ori-listening";
 import { OriNotice } from "./ori-notice";
 import { OriPlan, planAction, planCount, planTitle } from "./ori-plan";
+import type { BrandHandlers } from "./ori-plan";
 import { OriStage, QUICK_IN } from "./ori-stage";
 import { useOriMoney } from "./use-ori-money";
 
@@ -236,12 +248,16 @@ function ActionStack({
     disabled,
     primary,
     secondary,
+    stays = false,
 }: {
     disabled?: boolean;
     primary: OriAction | null;
     secondary: OriAction | null;
+    /** Kept over the keyboard. The rest step aside: a small screen has no room for them and the text field. */
+    stays?: boolean;
 }) {
-    if (primary === null && secondary === null) {
+    const typing = useKeyboardShown();
+    if ((primary === null && secondary === null) || (typing && !stays)) {
         return null;
     }
     return (
@@ -350,6 +366,7 @@ export interface OriScreenViewProps {
     onStartListening: () => void;
     onStop: () => void;
     onPressPlanRow: (key: string) => void;
+    planBrands: BrandHandlers;
     overlay?: ReactNode;
     partial?: string;
     phase: VoicePhase;
@@ -429,7 +446,9 @@ function OriDraftCard({ accountName, draft, marks, zone, ...rest }: OriDraftCard
 const arrivalOf = (phase: VoicePhase) =>
     phase.kind === "review" ? { order: phase.order, quotes: phase.quotes ?? [] } : null;
 
-function Body({ children }: { children: ReactNode }) {
+/** Large text needs the whole height to read, so there the buttons come after it instead of staying in view. */
+function Body({ actions, children }: { actions: ReactNode; children: ReactNode }) {
+    const largeText = useAccessibilityTextSize();
     return (
         <ScrollView
             contentContainerClassName="px-6 pt-5 pb-4"
@@ -438,6 +457,7 @@ function Body({ children }: { children: ReactNode }) {
             showsVerticalScrollIndicator={false}
         >
             {children}
+            {largeText ? <View className="-mx-6 pt-4">{actions}</View> : null}
         </ScrollView>
     );
 }
@@ -512,6 +532,7 @@ export function OriScreenView({
     onStartListening,
     onStop,
     onPressPlanRow,
+    planBrands,
     overlay,
     partial = "",
     phase,
@@ -529,6 +550,7 @@ export function OriScreenView({
     // The iOS modal card starts below the window, which the keyboard is measured against, and the dock already
     // keeps clear of the home indicator that the keyboard covers.
     const insets = useSafeAreaInsets();
+    const largeText = useAccessibilityTextSize();
     const state = oriStateOf(phase);
     const listening = phase.kind === "starting" || phase.kind === "listening";
     // Ori waits in the middle for a request, spoken or written.
@@ -549,8 +571,20 @@ export function OriScreenView({
     }
 
     if (work !== null) {
+        actions =
+            shown === null ? null : (
+                <ActionStack
+                    disabled={saving || (shown.kind === "plan" && planCount(shown) === 0)}
+                    primary={{
+                        label: shown.kind === "plan" ? planAction(shown, t) : t("voice.action.save"),
+                        onPress: onSave,
+                    }}
+                    secondary={null}
+                    stays
+                />
+            );
         content = (
-            <Body>
+            <Body actions={actions}>
                 <Animated.View
                     pointerEvents={correcting ? "none" : "auto"}
                     style={{
@@ -560,7 +594,7 @@ export function OriScreenView({
                     }}
                 >
                     {work.kind === "plan" ? (
-                        <OriPlan onPressRow={onPressPlanRow} plan={work} zone={zone} />
+                        <OriPlan brands={planBrands} onPressRow={onPressPlanRow} plan={work} zone={zone} />
                     ) : (
                         <OriDraftCard
                             accountName={accountName}
@@ -585,17 +619,6 @@ export function OriScreenView({
                 </Animated.View>
             </Body>
         );
-        actions =
-            shown === null ? null : (
-                <ActionStack
-                    disabled={saving || (shown.kind === "plan" && planCount(shown) === 0)}
-                    primary={{
-                        label: shown.kind === "plan" ? planAction(shown, t) : t("voice.action.save"),
-                        onPress: onSave,
-                    }}
-                    secondary={null}
-                />
-            );
     } else if (waiting) {
         content = (
             <OriWaiting
@@ -629,8 +652,9 @@ export function OriScreenView({
         });
         if (outcome !== null) {
             announcement = outcome.title ?? outcome.body ?? null;
+            actions = <ActionStack primary={outcome.primary ?? null} secondary={outcome.secondary ?? null} />;
             content = (
-                <Body>
+                <Body actions={actions}>
                     <Animated.View entering={QUICK_IN}>
                         <OriNotice body={outcome.body} title={outcome.title}>
                             {outcome.examples ? (
@@ -642,11 +666,10 @@ export function OriScreenView({
                     </Animated.View>
                 </Body>
             );
-            actions = <ActionStack primary={outcome.primary ?? null} secondary={outcome.secondary ?? null} />;
         }
     } else {
         content = (
-            <Body>
+            <Body actions={null}>
                 <Animated.View entering={QUICK_IN}>{answer}</Animated.View>
             </Body>
         );
@@ -678,9 +701,11 @@ export function OriScreenView({
                     }
                 >
                     <View className="flex-1">
-                        <View className="flex-1">{content}</View>
+                        <Pressable accessible={false} className="flex-1" onPress={Keyboard.dismiss}>
+                            {content}
+                        </Pressable>
                         <UnsavedRow onPress={onOpenUnsaved} unsaved={unsaved} />
-                        {actions}
+                        {largeText ? null : actions}
                         <OriDock
                             disabled={saving}
                             inputRef={inputRef}

@@ -350,6 +350,23 @@ export const features = {
         ],
         steps: [{ see: "7 changes to save" }, { press: 'label="Almuerzo" role="checkbox"' }, { see: "Save 6 changes" }],
     },
+    "ori-brands": {
+        link: "/dev/sheets?sheet=ori-plan&state=accounts",
+        proves: "New accounts come with their logo, and a name that only sounds like a brand asks before it takes it.",
+        says: ["account logo with Ori", "Ori got the bank name wrong", "change the logo Ori picked"],
+        steps: [
+            { see: "3 accounts to save" },
+            { see: "Did you mean UglyCash?" },
+            { press: 'label="Use UglyCash"' },
+            { see: "Save 3 accounts" },
+        ],
+    },
+    "ori-brand": {
+        link: "/dev/sheets?sheet=ori-plan&state=account",
+        proves: "One new account with an unsure brand is the whole question, and any other brand can be found by name.",
+        says: ["did you mean this bank", "choose another brand with Ori"],
+        steps: [{ see: "Did you mean UglyCash?" }, { press: 'label="Choose another brand"' }, { see: "No brand" }],
+    },
     "ori-offtopic": {
         link: "/dev/sheets?sheet=ori-offtopic",
         proves: "An off-topic request says Ori only helps with money and keeps example requests in reach.",

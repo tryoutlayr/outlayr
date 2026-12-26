@@ -98,6 +98,20 @@ describe("plan steps", () => {
         expect(changedBy([TAXI, uber, lunch])).toBeUndefined();
     });
 
+    it("takes the place of an unsaved account even when its brand comes back another way", () => {
+        const zinli = (brand: Partial<Record<SetField, string>>) => money("account", { merchant: "Zinli", ...brand });
+        const planned = planOf([zinli({ brand: "Zinli", domain: "zinli.com" })]);
+        expect(planned).toMatchObject([{ brand: { domain: "zinli.com", name: "Zinli" }, name: "Zinli" }]);
+        const plan = [zinli({}), money("account", { merchant: "Belo" })];
+        expect(proposeDraft({ ...NOTHING, plan }, CONTEXT, "", undefined, planned).changed).toStrictEqual([]);
+        // A website that cannot be one costs the logo, never the account.
+        expect(planOf([zinli({ brand: "Zinli", domain: "not a website" })])).toStrictEqual(planOf([zinli({})]));
+        // Said again it comes without the website, and must still read as the same transaction.
+        expect(planOf([{ ...TAXI, set: [...TAXI.set, { field: "domain", value: "uber.com" }] }])).toStrictEqual(
+            planOf([TAXI])
+        );
+    });
+
     it("tells the days pay arrives, and refuses the ones it cannot", () => {
         const patterns = (set: Partial<Record<SetField, string>>) => {
             const [step] = planOf([money("payday", { amount: "10", ...set })]) ?? [];

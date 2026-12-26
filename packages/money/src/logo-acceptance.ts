@@ -2,8 +2,9 @@ type LogoRejection = "status" | "content-type" | "too-small" | "too-large" | "no
 
 export type LogoVerdict = { ok: true } | { ok: false; reason: LogoRejection };
 
-// The smallest real logo measured is amazon.com's at 658 bytes; tracker pixels sit well under. Do not raise it.
-const MIN_BYTES = 512;
+// The smallest real logo measured is belo.app's, a flat 180 px PNG of 432 bytes; tracker pixels sit well under.
+// Do not raise it.
+const MIN_BYTES = 400;
 // Multi-resolution `.ico` files reach a few hundred KB; this bound only stops a hostile host streaming megabytes.
 const MAX_BYTES = 524_288;
 
