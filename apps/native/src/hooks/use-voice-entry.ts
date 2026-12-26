@@ -39,6 +39,7 @@ import type {
     ThreadRefusal,
     ThreadTurn,
     VoiceDraft,
+    VoiceQuestion,
     VoiceQuote,
     VoiceThreadTransport,
 } from "@/lib/cloud-ai";
@@ -83,6 +84,7 @@ export type VoicePhase<Context = unknown> =
           quotes: readonly VoiceQuote[] | null;
       }
     | { kind: "missed"; miss: DraftMiss; order: number; text: string }
+    | { kind: "answered"; order: number; question: VoiceQuestion; text: string }
     | { kind: "failed"; reason: VoiceFailure; transcript: string | null };
 
 interface UseVoiceEntryArgs<Context> {
@@ -91,7 +93,7 @@ interface UseVoiceEntryArgs<Context> {
     language: string;
     pool?: CapturePool;
     zone?: LedgerZone;
-    request: Omit<SpeakRequest, "after" | "audio" | "captureId" | "takeId" | "threadId" | "today">;
+    request: Omit<SpeakRequest, "after" | "audio" | "card" | "captureId" | "takeId" | "threadId" | "today">;
     transport?: VoiceThreadTransport;
 }
 
@@ -106,12 +108,17 @@ export interface UseVoiceEntryResult<Context> {
     /** The words heard so far while listening. */
     partial: string;
     phase: VoicePhase<Context>;
+    /** Back to the card left unsaved behind an answer. Null when there is none. */
+    resume: (() => void) | null;
     retry: () => void;
     sendText: (text: string) => void;
     spoke: boolean;
     threadId: string | null;
     turns: VoiceTurn[];
 }
+
+/** What can show while an earlier card still waits to be saved. */
+export const LEAVES_CARD: ReadonlySet<VoicePhase["kind"]> = new Set(["answered", "failed", "missed"]);
 
 const NO_TURNS: readonly ThreadTurn[] = [];
 
@@ -152,6 +159,7 @@ function heardIn(phase: VoicePhase, turns: readonly ThreadTurn[]): string | null
         case "review": {
             return said(phase.order);
         }
+        case "answered":
         case "missed": {
             return said(phase.order) ?? phase.text;
         }
@@ -224,7 +232,7 @@ const activeTake = (startedAt: number, spoken: boolean): ActiveTake => ({
     takeId: null,
 });
 
-function endTake(ref: RefObject<ActiveTake | null>, result: "cancelled" | "drafted" | VoiceFailure) {
+function endTake(ref: RefObject<ActiveTake | null>, result: "answered" | "cancelled" | "drafted" | VoiceFailure) {
     const take = ref.current;
     if (take === null) {
         return;
@@ -235,13 +243,24 @@ function endTake(ref: RefObject<ActiveTake | null>, result: "cancelled" | "draft
     }
 }
 
-/** The last answer shown, which the next sentence may correct. */
+/** The last answer shown. */
 interface Answered<Context> {
-    phase: Extract<VoicePhase<Context>, { kind: "missed" | "review" }>;
+    phase: Extract<VoicePhase<Context>, { kind: "answered" | "missed" | "review" }>;
     threadId: string | null;
 }
 
-const answeredOrder = (answered: Answered<unknown> | null, threadId: string) =>
+const isAnswer = <Context>(phase: VoicePhase<Context>): phase is Answered<Context>["phase"] =>
+    phase.kind === "answered" || phase.kind === "missed" || phase.kind === "review";
+
+/** The last card shown, which the next sentence may correct. */
+interface Reviewed<Context> {
+    phase: Extract<VoicePhase<Context>, { kind: "review" }>;
+    /** Its words, for when the thread they were said on is gone. */
+    said: string | null;
+    threadId: string | null;
+}
+
+const answeredOrder = (answered: Pick<Answered<unknown>, "phase" | "threadId"> | null, threadId: string) =>
     answered?.threadId === threadId ? answered.phase.order : -1;
 
 interface VoicePorts<Context> {
@@ -250,6 +269,7 @@ interface VoicePorts<Context> {
     captureRef: RefObject<Capture>;
     latest: RefObject<{
         answered: Answered<Context> | null;
+        reviewed: Reviewed<Context> | null;
         context: Context;
         request: UseVoiceEntryArgs<Context>["request"];
         zone: LedgerZone;
@@ -425,13 +445,14 @@ const sendAttempt: <Context>(
     if (id === null || !active || take !== takeRef.current) {
         return;
     }
-    const { answered, context: sentContext, request: sentRequest, zone } = latest.current;
+    const { answered, context: sentContext, request: sentRequest, reviewed, zone } = latest.current;
     const controller = new AbortController();
     speakAbortRef.current = controller;
     capture.sent = true;
     const ledger = {
         ...sentRequest,
         after: answeredOrder(answered, id),
+        card: answeredOrder(reviewed, id),
         threadId: id,
         today: localIsoDate(yield* DateTime.nowAsDate, zone),
     };
@@ -595,10 +616,11 @@ function hearPartial<Context>(ports: VoicePorts<Context>, text: string, probabil
     }
     active.lastPreview = text;
     active.previews += 1;
-    const { answered, request, zone } = ports.latest.current;
+    const { answered, request, reviewed, zone } = ports.latest.current;
     const args = {
         ...request,
         after: answeredOrder(answered, threadId),
+        card: answeredOrder(reviewed, threadId),
         threadId,
         takeId: active.takeId,
         today: localIsoDate(new Date(), zone),
@@ -702,6 +724,7 @@ export function useVoiceEntry<Context>({
 }: UseVoiceEntryArgs<Context>): UseVoiceEntryResult<Context> {
     const [phase, setPhase] = useState<VoicePhase<Context>>({ kind: "starting" });
     const [answered, setAnswered] = useState<Answered<Context> | null>(null);
+    const [reviewed, setReviewed] = useState<Reviewed<Context> | null>(null);
     const [threadId, setThreadId] = useState<string | null>(null);
     const [spoke, setSpoke] = useState(false);
     /** Bumped by every cancel/listenAgain so a stop racing a start cannot land on the wrong take. */
@@ -738,7 +761,7 @@ export function useVoiceEntry<Context>({
     ).turns;
     const thread: readonly ThreadTurn[] = Array.isArray(threadTurns) ? threadTurns : NO_TURNS;
 
-    const latest = useLatest({ answered, context, request, zone });
+    const latest = useLatest({ answered, context, request, reviewed, zone });
 
     const ports: VoicePorts<Context> = {
         api,
@@ -779,8 +802,11 @@ export function useVoiceEntry<Context>({
     const settledPhase = settledPhaseOf(phase, thread);
     if (settledPhase !== phase) {
         setPhase(settledPhase);
-        if (settledPhase.kind === "review" || settledPhase.kind === "missed") {
+        if (isAnswer(settledPhase)) {
             setAnswered({ phase: settledPhase, threadId });
+        }
+        if (settledPhase.kind === "review") {
+            setReviewed({ phase: settledPhase, said: heardIn(settledPhase, thread), threadId });
         }
     }
 
@@ -788,12 +814,14 @@ export function useVoiceEntry<Context>({
         if (settledPhase.kind === "missed") {
             endTake(activeRef, "unclear");
         }
+        if (settledPhase.kind === "answered") {
+            endTake(activeRef, "answered");
+        }
         // Hushing shows an earlier answer again, and the request made since then is still unanswered.
         const { landed } = captureRef.current;
-        const answeredNow =
-            settledPhase.kind === "review" || settledPhase.kind === "missed"
-                ? settledPhase.order === landed
-                : landed !== null && settledPhase.kind === "failed" && settledPhase.reason === "unclear";
+        const answeredNow = isAnswer(settledPhase)
+            ? settledPhase.order === landed
+            : landed !== null && settledPhase.kind === "failed" && settledPhase.reason === "unclear";
         if (answeredNow) {
             captureRef.current = newCapture();
             retryRef.current = null;
@@ -805,7 +833,7 @@ export function useVoiceEntry<Context>({
 
     const turns = voiceTurnsOf(thread);
 
-    const heard = heardIn(settledPhase, thread);
+    const heard = settledPhase === reviewed?.phase ? reviewed.said : heardIn(settledPhase, thread);
 
     const finish = () => {
         if (phase.kind === "listening") {
@@ -824,6 +852,15 @@ export function useVoiceEntry<Context>({
         supersedeTake(ports);
         setPhase(answered !== null && answered.threadId === threadId ? answered.phase : { kind: "idle" });
     };
+
+    // Asking something never discards a card that was waiting to be saved.
+    const resume =
+        reviewed === null || !LEAVES_CARD.has(settledPhase.kind)
+            ? null
+            : () => {
+                  setAnswered(reviewed);
+                  setPhase(reviewed.phase);
+              };
 
     const listenAgain = () => {
         start(startTake(ports));
@@ -850,6 +887,7 @@ export function useVoiceEntry<Context>({
         listenAgain,
         partial: transcript.partial,
         phase: settledPhase,
+        resume,
         retry,
         sendText,
         spoke,

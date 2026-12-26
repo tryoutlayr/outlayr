@@ -42,6 +42,7 @@ const SPEAK: SpeakRequest = {
     after: -1,
     audio: new ArrayBuffer(1),
     captureId: "capture-1",
+    card: -1,
     threadId: "thread-1",
 };
 

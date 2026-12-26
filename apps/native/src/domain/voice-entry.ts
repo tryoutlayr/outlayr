@@ -84,7 +84,7 @@ const NOT_NAME_CHAR = /[^\p{L}\p{N}]/gu;
 const REPEATED_LETTER = /(\p{L})\1+/gu;
 
 // Matches the server's loose account fallback, so "BancaAmiga" from the model still lands on Bancamiga.
-const nameKey = (value: string) =>
+export const nameKey = (value: string) =>
     value
         .normalize("NFD")
         .replaceAll(COMBINING_MARKS, "")
@@ -389,10 +389,10 @@ export interface VoiceTakeMetrics {
 
 export function voiceTakeProperties(
     take: VoiceTakeMetrics,
-    result: "drafted" | "cancelled" | VoiceFailure,
+    result: "answered" | "drafted" | "cancelled" | VoiceFailure,
     now: number
 ) {
-    const reason = result === "cancelled" || result === "drafted" ? null : result;
+    const reason = result === "answered" || result === "cancelled" || result === "drafted" ? null : result;
     const draftedAt = result === "drafted" ? now : null;
     return {
         outcome: reason === null || reason === "silent" || reason === "unclear" ? result : "failed",
@@ -438,6 +438,10 @@ export function turnResult(turn: ThreadTurn | undefined) {
         return null;
     }
     if (turn.proposed.draft === null) {
+        const { question } = turn.proposed;
+        if (question !== undefined) {
+            return { kind: "answered", order: turn.order, question, text: turn.said } as const;
+        }
         if (turn.proposed.miss !== undefined) {
             return { kind: "missed", miss: turn.proposed.miss, order: turn.order, text: turn.said } as const;
         }

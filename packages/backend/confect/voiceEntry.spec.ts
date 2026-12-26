@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { Id } from "./_generated/id";
 import { AudioClip, CurrencyCode, IsoDay, LanguageTag, withinNameBudget } from "./lib/captureArgs";
 import { ProposedDraft, VoiceDraft } from "./lib/voiceDraft";
+import { VoiceQuestion } from "./lib/voiceQuestion";
 import { CaptureAdmission } from "./receiptScan.spec";
 import type { listTurns } from "./voiceEntry";
 
@@ -25,6 +26,8 @@ export type SpeakStatus = typeof SpeakStatus.Type;
 const ledgerArgs = {
     /** The turn whose answer the person is looking at, -1 for none. Left out, the newest turns are the history. */
     after: Schema.optional(Schema.Number),
+    /** The turn behind the card still waiting to be saved, -1 for none: what a correction corrects. */
+    card: Schema.optional(Schema.Number),
     accounts: Schema.Array(Schema.String),
     aiConsent: Schema.optional(Schema.Number),
     categoryTree: Schema.Array(Schema.Struct({ children: Schema.Array(Schema.String), name: Schema.String })),
@@ -149,6 +152,8 @@ export const VoiceTurn = Schema.Struct({
 export type VoiceTurn = typeof VoiceTurn.Type;
 
 const BegunTurn = Schema.Struct({
+    /** The question whose answer is on screen. */
+    asked: Schema.optional(VoiceQuestion),
     attempt: Schema.Number,
     reuse: Schema.Boolean,
     previous: Schema.NullOr(Schema.Struct({ draft: VoiceDraft, said: Schema.String })),
@@ -188,6 +193,7 @@ export default GroupSpec.make()
         FunctionSpec.internalMutation({
             args: () => ({
                 after: Schema.optional(Schema.Number),
+                card: Schema.optional(Schema.Number),
                 context: Schema.String,
                 mode: Schema.Literals(["preview", "final", "paid"]),
                 said: Schema.String,

@@ -316,6 +316,12 @@ export const features = {
             { see: "Fix the text" },
         ],
     },
+    "ori-answer": {
+        link: "/dev/sheets?sheet=ori-answer&state=upcoming",
+        proves: "A question about money gets one figure and what makes it up, read from the ledger on the device.",
+        says: ["ask Ori a question", "how much did I spend", "how much do I have", "what is due this month"],
+        steps: [{ see: "Upcoming" }, { see: "Write to Ori" }],
+    },
     "ori-offtopic": {
         link: "/dev/sheets?sheet=ori-offtopic",
         proves: "An off-topic request says Ori only helps with money and keeps example requests in reach.",
@@ -326,7 +332,10 @@ export const features = {
         link: "/dev/sheets?sheet=ori-unsupported",
         proves: "A request this version cannot do says what Ori logs for now and keeps example requests in reach.",
         says: ["Ori unsupported request", "can't do that yet", "what Ori can log"],
-        steps: [{ see: "I can't do that yet." }, { see: "For now I log expenses, income and transfers." }],
+        steps: [
+            { see: "I can't do that yet." },
+            { see: "For now I log expenses, income and transfers, and answer questions about them." },
+        ],
     },
     "ori-offline": {
         link: "/dev/sheets?sheet=ori-offline",

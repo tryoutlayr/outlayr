@@ -8,16 +8,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ModalClose } from "@/components/modal-close";
 import type { OriState } from "@/components/voice/ori-voice";
+import { useSetting } from "@/contexts/display-settings-context";
+import { formatAmount, maskedAmount } from "@/domain/money";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import type { SuggestedVoiceFields } from "@/domain/voice-review";
 import type { VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
-import { useTranslation } from "@/i18n/context";
+import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useOnChange } from "@/lib/lifecycle";
 import { DISSOLVE_MS } from "@/theme/motion";
 
-import { OriEntryCard, OriTransferCard } from "./ori-card";
+import { OriEntryCard, OriFieldRow, OriTransferCard } from "./ori-card";
 import { dockInset, OriDock } from "./ori-dock";
 import type { OriInputHandle } from "./ori-dock";
 import { OriExamples } from "./ori-examples";
@@ -52,6 +54,7 @@ function oriStateOf(phase: VoicePhase): OriState {
         case "thinking": {
             return "thinking";
         }
+        case "answered":
         case "review": {
             return "settled";
         }
@@ -207,6 +210,7 @@ function ActionStack({
 
 export interface OriScreenViewProps {
     accountName: (id: string) => string | null;
+    answer: ReactNode;
     categoryName: (id: string) => string | null;
     closeDisabled?: boolean;
     draft: ResolvedVoiceDraft | null;
@@ -233,6 +237,8 @@ export interface OriScreenViewProps {
     onInputFocus: () => void;
     onListenAgain: () => void;
     onManual: () => void;
+    /** Null when no card waits behind the answer. */
+    onResume: (() => void) | null;
     onRetrySame: () => void;
     onSave: () => void;
     onSeePro: () => void;
@@ -247,6 +253,8 @@ export interface OriScreenViewProps {
     saving?: boolean;
     suggestions: SuggestedVoiceFields;
     toName: string | null;
+    /** The card left behind an answer, still to be saved. */
+    unsavedDraft: ResolvedVoiceDraft | null;
     /** The card being corrected while the next sentence is spoken or read. */
     waitingDraft?: ResolvedVoiceDraft | null;
     zone: LedgerZone;
@@ -312,8 +320,42 @@ function OriDraftCard({ accountName, draft, marks, zone, ...rest }: OriDraftCard
     );
 }
 
+const arrivalOf = (phase: VoicePhase) =>
+    phase.kind === "review" ? { order: phase.order, quotes: phase.quotes ?? [] } : null;
+
+function Body({ children }: { children: ReactNode }) {
+    return (
+        <ScrollView
+            contentContainerClassName="px-6 pt-5 pb-4"
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+        >
+            {children}
+        </ScrollView>
+    );
+}
+
+function UnsavedRow({ draft, onPress }: { draft: ResolvedVoiceDraft | null; onPress: (() => void) | null }) {
+    const t = useTranslation();
+    const { language } = useLanguage();
+    const hidden = useSetting("hideAmounts");
+    if (draft === null || onPress === null) {
+        return null;
+    }
+    const name = draft.kind === "entry" ? draft.merchant.trim() : "";
+    const amount = hidden ? maskedAmount(draft.currency) : formatAmount(draft.amount, draft.currency, true, language);
+    const value = [name, amount].filter(Boolean).join(" ");
+    return (
+        <Animated.View className="border-border mx-6 border-t" entering={QUICK_IN}>
+            <OriFieldRow label={t("voice.answer.unsaved")} onPress={onPress} value={value} />
+        </Animated.View>
+    );
+}
+
 export function OriScreenView({
     accountName,
+    answer,
     categoryName,
     closeDisabled = false,
     draft,
@@ -340,6 +382,7 @@ export function OriScreenView({
     onInputFocus,
     onListenAgain,
     onManual,
+    onResume,
     onRetrySame,
     onSave,
     onSeePro,
@@ -354,6 +397,7 @@ export function OriScreenView({
     saving = false,
     suggestions,
     toName,
+    unsavedDraft,
     waitingDraft = null,
     zone,
 }: OriScreenViewProps) {
@@ -385,12 +429,7 @@ export function OriScreenView({
 
     if ((listening || working || phase.kind === "review") && shown !== null) {
         content = (
-            <ScrollView
-                contentContainerClassName="px-6 pt-5 pb-4"
-                keyboardDismissMode="on-drag"
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-            >
+            <Body>
                 <Animated.View
                     pointerEvents={waitingCard ? "none" : "auto"}
                     style={{
@@ -419,7 +458,7 @@ export function OriScreenView({
                         zone={zone}
                     />
                 </Animated.View>
-            </ScrollView>
+            </Body>
         );
         actions =
             phase.kind === "review" ? (
@@ -442,7 +481,7 @@ export function OriScreenView({
         );
     } else if (working) {
         content = null;
-    } else {
+    } else if (answer === null) {
         const outcome = outcomeOf({
             entitled,
             handlers: { onFixText, onListenAgain, onManual, onRetrySame, onSeePro, onSettings },
@@ -453,12 +492,7 @@ export function OriScreenView({
         if (outcome !== null) {
             announcement = outcome.title ?? outcome.body ?? null;
             content = (
-                <ScrollView
-                    contentContainerClassName="px-6 pt-5 pb-4"
-                    keyboardDismissMode="on-drag"
-                    keyboardShouldPersistTaps="handled"
-                    showsVerticalScrollIndicator={false}
-                >
+                <Body>
                     <Animated.View entering={QUICK_IN}>
                         <OriNotice body={outcome.body} title={outcome.title}>
                             {outcome.examples ? (
@@ -468,10 +502,16 @@ export function OriScreenView({
                             ) : null}
                         </OriNotice>
                     </Animated.View>
-                </ScrollView>
+                </Body>
             );
             actions = <ActionStack primary={outcome.primary ?? null} secondary={outcome.secondary ?? null} />;
         }
+    } else {
+        content = (
+            <Body>
+                <Animated.View entering={QUICK_IN}>{answer}</Animated.View>
+            </Body>
+        );
     }
 
     useOnChange([announcement], ([next]) => {
@@ -482,10 +522,9 @@ export function OriScreenView({
     });
 
     const headerText = headerTextOf({ correcting: waitingCard, listening: waiting, partial, requestText, t });
-    const arrival = phase.kind === "review" ? { order: phase.order, quotes: phase.quotes ?? [] } : null;
     return (
         <View className="bg-background flex-1">
-            <OriStage arrival={arrival} level={level} state={state}>
+            <OriStage arrival={arrivalOf(phase)} level={level} state={state}>
                 <ModalClose
                     accessibilityLabel={t("voice.close")}
                     disabled={closeDisabled}
@@ -502,6 +541,7 @@ export function OriScreenView({
                 >
                     <View className="flex-1">
                         <View className="flex-1">{content}</View>
+                        <UnsavedRow draft={unsavedDraft} onPress={onResume} />
                         {actions}
                         <OriDock
                             disabled={saving}

@@ -83,6 +83,7 @@ const ledgerContext = (args: Pick<LedgerContext, "accounts" | "categoryTree" | "
 
 const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     readonly after: number | undefined;
+    readonly card: number | undefined;
     readonly context: LedgerContext;
     readonly mode: "preview" | "final" | "paid";
     readonly model: TextModel;
@@ -90,10 +91,11 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     readonly text: string;
     readonly threadId: string;
 }) {
-    const { after, context, mode, model, takeId, text, threadId } = turn;
+    const { after, card, context, mode, model, takeId, text, threadId } = turn;
     const { runMutation } = yield* MutationRunner;
     const begun = yield* runMutation(refs.internal.voiceEntry.beginTurn, {
         after,
+        card,
         context: yield* sha256Hex(encodePromptData(context)),
         mode,
         said: text,
@@ -108,7 +110,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
         return success;
     }
 
-    const { attempt, previous, turnId, unfinished } = begun;
+    const { asked, attempt, previous, turnId, unfinished } = begun;
     // Only the newest draft matters while the preceding write is in flight.
     const partials = yield* Queue.sliding<ProposedDraft | null>(1);
     const writer = yield* Effect.forkChild(
@@ -127,7 +129,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     );
     const generate = (timeoutMs: number) =>
         generateObject(model, ModelOutput, {
-            messages: turnMessages(previous, text, context, unfinished),
+            messages: turnMessages(previous, text, context, { asked, unfinished }),
             onPartial(fields) {
                 const draft = partialDraft(fields, context, text, previous?.draft);
                 if (draft !== null) {
@@ -352,6 +354,7 @@ const speak = FunctionImpl.make(
 
             return yield* parseTurn({
                 after: args.after,
+                card: args.card,
                 context: ledgerContext(args),
                 mode: "paid",
                 model,
@@ -498,6 +501,7 @@ const textTurn = Effect.fn("VoiceEntry.textTurn")(
         }
         return yield* parseTurn({
             after: args.after,
+            card: args.card,
             context: ledgerContext(args),
             mode: named ? "paid" : mode,
             model,

@@ -13,6 +13,7 @@ import type {
     VoiceEntryCorrections,
     VoiceTransferCorrections,
 } from "@/domain/voice-review";
+import { LEAVES_CARD } from "@/hooks/use-voice-entry";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 
 const CORRECTING: ReadonlySet<VoicePhase["kind"]> = new Set(["starting", "listening", "sending", "thinking"]);
@@ -86,10 +87,9 @@ export function useVoiceCorrections({
             : null;
 
     // The card stays up while the next sentence corrects it, so there is something to look at while speaking.
-    const waiting =
-        CORRECTING.has(phase.kind) && current.base !== null && current.threadId === threadId
-            ? applyVoiceCorrections(current.base, current.corrections)
-            : null;
+    const kept = current.base === null ? null : applyVoiceCorrections(current.base, current.corrections);
+    const waiting = CORRECTING.has(phase.kind) && current.threadId === threadId ? kept : null;
+    const unsaved = LEAVES_CARD.has(phase.kind) ? kept : null;
 
     const editEntry = (patch: VoiceEntryCorrections) => {
         setHeld((latest) => ({
@@ -113,5 +113,5 @@ export function useVoiceCorrections({
         from: suggested.from && corrections.transfer?.fromAccount === undefined,
         to: suggested.to && corrections.transfer?.toAccount === undefined,
     };
-    return { answered, editEntry, editTransfer, resolved, suggestions, waiting };
+    return { answered, editEntry, editTransfer, resolved, suggestions, unsaved, waiting };
 }
