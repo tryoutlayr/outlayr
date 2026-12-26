@@ -565,7 +565,8 @@ export function OriTodayView({
             {height === 0 ? null : (
                 <Pressable
                     accessible={false}
-                    className="items-center"
+                    // Only as wide as Ori: pulled up on short screens, a full row would cover the close button.
+                    className="self-center"
                     onLayout={measure}
                     onPress={Keyboard.dismiss}
                     style={{ marginTop: top }}
