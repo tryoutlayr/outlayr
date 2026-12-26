@@ -3,7 +3,15 @@ import * as Schema from "effect/Schema";
 import type { PostHog, Properties } from "posthog-js";
 
 import type { Surface } from "./analytics-privacy";
-import { ASK_FIRST, LEGACY_CONSENT, protectEvent, publicPage, safeUrl, syncRefusals } from "./analytics-privacy";
+import {
+    ASK_FIRST,
+    BANNER_GRANTS,
+    LEGACY_CONSENT,
+    protectEvent,
+    publicPage,
+    safeUrl,
+    syncRefusals,
+} from "./analytics-privacy";
 
 export type Consent = "denied" | "granted" | "pending";
 
@@ -34,14 +42,13 @@ function notify() {
 }
 
 const INTERACTIONS = ["keydown", "pointerdown", "scroll"] as const;
-const REPLAY_CHOICE = "outlayr.replayAllowed";
 let site = false;
 let consentKey: string | undefined;
 
 // PostHog also reports automatic opt-in as granted. Only a visitor's own choice can allow replay.
 function allowsReplay(client: PostHog) {
     try {
-        return site && client.has_opted_in_capturing() && localStorage.getItem(REPLAY_CHOICE) === "true";
+        return site && client.has_opted_in_capturing() && localStorage.getItem(BANNER_GRANTS.replay) === "true";
     } catch {
         return false;
     }
@@ -85,14 +92,16 @@ export const startAnalytics = Effect.fn("Analytics.start")(function* startAnalyt
         catch: (cause) => new AnalyticsLoadError({ cause, client: "posthog-js" }),
         try: () => import("posthog-js"),
     });
-    // Evaluating the module and starting it are each a long task on a phone. Input can run between them.
-    yield* Effect.promise(
-        () =>
-            new Promise<void>((resolve) => {
-                setTimeout(resolve, 0);
-            })
-    );
     site = surface === "site";
+    if (site) {
+        // Evaluating the module and starting it are each a long task on a phone. Input can run between them.
+        yield* Effect.promise(
+            () =>
+                new Promise<void>((resolve) => {
+                    setTimeout(resolve, 0);
+                })
+        );
+    }
     const marketing = publicPage(surface, new URL(location.href));
     try {
         const key = LEGACY_CONSENT + token;
@@ -228,9 +237,9 @@ export function chooseConsent(granted: boolean) {
     if (site) {
         try {
             if (granted) {
-                localStorage.setItem(REPLAY_CHOICE, "true");
+                localStorage.setItem(BANNER_GRANTS.replay, "true");
             } else {
-                localStorage.removeItem(REPLAY_CHOICE);
+                localStorage.removeItem(BANNER_GRANTS.replay);
             }
         } catch {
             // Blocked storage disables recording without blocking the cookie choice.

@@ -61,7 +61,7 @@ const preferred = preferredLocale(path);
 const fallback = alternates.includes(preferred) ? preferred : (alternates[0] ?? locale);
 
 // Without a token analytics never starts, so nothing would act on the answer.
-const asksConsent = import.meta.env.PROD && Boolean(ENV.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN);
+const analyticsToken = import.meta.env.PROD && ENV.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN;
 const comparisons = Astro.props.comparisons ?? cms?.comparisons;
 // Read per request: Workers hold the clock at the Unix epoch while a module loads.
 const year = new Date().getUTCFullYear();
@@ -148,7 +148,7 @@ for (const tag of all) {
         </div>
         {chrome ? <SiteFooter comparisons={comparisons} path={path} year={year} /> : null}
         <ConsentBanner />
-        {asksConsent ? <script is:inline set:html={EARLY_CONSENT} /> : null}
+        {analyticsToken ? <script data-token={analyticsToken} is:inline set:html={EARLY_CONSENT} /> : null}
         {getAppDialog ? <GetAppDialog /> : null}
         <script>
             import "@/scripts/site";

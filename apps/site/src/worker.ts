@@ -67,7 +67,7 @@ export default class SiteWorker extends EmDashWorker {
         }
         return negotiate(request, async (page) => {
             // The rewriter needs these after the render, so a cold isolate reads them alongside it.
-            if (!url.pathname.includes(".")) {
+            if (page.method === "GET" && !url.pathname.includes(".")) {
                 void loadLinks();
             }
             const file = !import.meta.env.DEV && (page.method === "GET" || page.method === "HEAD") && assetUrl(url);

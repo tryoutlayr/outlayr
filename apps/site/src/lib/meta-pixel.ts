@@ -1,11 +1,11 @@
 import { readConsent, subscribeConsent } from "@outlayr/shared/analytics";
-import { publicPage } from "@outlayr/shared/analytics-privacy";
+import { BANNER_GRANTS, publicPage } from "@outlayr/shared/analytics-privacy";
 
 import { storePlatform } from "./download";
 
 const PIXEL_ID = "1183266440850167";
 const PIXEL_SRC = "https://connect.facebook.net/en_US/fbevents.js";
-const ALLOWED_KEY = "outlayr.adsAllowed";
+const ALLOWED_KEY = BANNER_GRANTS.ads;
 const COOKIE_DOMAIN = ".tryoutlayr.com";
 const PIXEL_COOKIES = ["_fbp", "_fbc"] as const;
 

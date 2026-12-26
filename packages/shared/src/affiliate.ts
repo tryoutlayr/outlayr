@@ -1,11 +1,12 @@
 import { chooseConsent, readConsent, subscribeConsent } from "./analytics";
+import { BANNER_GRANTS } from "./analytics-privacy";
 import { referralParams } from "./referral";
 
 const TAG = "https://go.klibon.com/klibon.js?p=a21d5513-b178-4d5d-a6e1-87964170375f";
 // The landing page is tryoutlayr.com and signup happens on app.tryoutlayr.com.
 const COOKIE_DOMAIN = ".tryoutlayr.com";
 // PostHog reports the automatic opt-in outside ASK_FIRST, and the analytics setting, as "granted" too.
-const ALLOWED_KEY = "outlayr.affiliateAllowed";
+const ALLOWED_KEY = BANNER_GRANTS.affiliate;
 const SIGNUP_WAIT_MS = 2000;
 
 declare global {

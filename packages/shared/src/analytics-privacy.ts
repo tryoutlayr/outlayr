@@ -9,6 +9,13 @@ export type Surface = "app" | "site";
 
 export const LEGACY_CONSENT = "__ph_opt_in_out_";
 
+/** What Allow on the cookie banner covers on top of PostHog's own record. */
+export const BANNER_GRANTS = {
+    ads: "outlayr.adsAllowed",
+    affiliate: "outlayr.affiliateAllowed",
+    replay: "outlayr.replayAllowed",
+} as const;
+
 /** Countries where nothing is stored until the visitor answers the cookie banner. */
 export const ASK_FIRST = new Set([
     "AT",

@@ -1,22 +1,33 @@
-import { ASK_FIRST, LEGACY_CONSENT } from "@outlayr/shared/analytics-privacy";
+import { ASK_FIRST, BANNER_GRANTS, LEGACY_CONSENT } from "@outlayr/shared/analytics-privacy";
 
 /**
  * Runs right after the banner, which is the LCP on phones that get it, so it cannot wait for PostHog to decide.
- * It shows the banner only when startAnalytics is sure to ask, and keeps an early tap for scripts/analytics.ts.
+ * It shows the banner only when startAnalytics is sure to ask. Until scripts/analytics.ts marks the banner live,
+ * a tap is stored where PostHog and the tags look, so leaving the page or refusing in another tab still counts.
  */
 export const EARLY_CONSENT = `try {
-    const banner = document.currentScript.previousElementSibling;
+    const script = document.currentScript;
+    const banner = script.previousElementSibling;
     const [navigation] = performance.getEntriesByType("navigation");
     const country = navigation?.serverTiming?.find(({ name }) => name === "geo")?.description;
     const asks = !country || ${JSON.stringify([...ASK_FIRST])}.includes(country) || navigator.globalPrivacyControl === true;
-    if (asks && !Object.keys(localStorage).some((key) => key.startsWith("${LEGACY_CONSENT}"))) {
+    const answered = document.cookie.includes("${LEGACY_CONSENT}") || Object.keys(localStorage).some((key) => key.startsWith("${LEGACY_CONSENT}"));
+    if (asks && !answered) {
         banner.hidden = false;
         banner.addEventListener("click", ({ target }) => {
-            const button = target.closest("[data-consent-choice]");
-            if (button) {
-                banner.dataset.chosen = button.dataset.consentChoice;
-                banner.hidden = true;
+            const choice = target.closest("[data-consent-choice]")?.dataset.consentChoice;
+            if (!choice || "live" in banner.dataset) {
+                return;
             }
+            const key = "${LEGACY_CONSENT}" + script.dataset.token;
+            if (choice === "granted") {
+                ${JSON.stringify(Object.values(BANNER_GRANTS))}.forEach((grant) => localStorage.setItem(grant, "true"));
+                localStorage.setItem(key, "1");
+            } else {
+                localStorage.setItem(key, "0");
+                localStorage.setItem(key + "_out_at", Date.now());
+            }
+            banner.hidden = true;
         });
     }
 } catch {}`;

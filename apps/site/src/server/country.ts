@@ -4,8 +4,15 @@ import type { AstroGlobal } from "astro";
 // and Workers Cache can only vary on a request header.
 const COUNTRY_HEADER = "x-visitor-country";
 
-// The home page's weekly figures can lag a day. Prices ship with a deploy, which starts a new cache.
-const STALE_FOR = 24 * 60 * 60;
+const FRESH_FOR = 600;
+
+// The home page's weekly figures can lag a day, but not its count of what shipped "this month".
+// Prices ship with a deploy, which starts a new cache.
+function staleFor(now = new Date()) {
+    const nextMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1);
+    const left = Math.floor((nextMonth - now.getTime()) / 1000) - FRESH_FOR;
+    return Math.min(24 * 60 * 60, Math.max(0, left));
+}
 
 export function visitorCountry({
     cache,
@@ -18,7 +25,7 @@ export function visitorCountry({
     // Only share a render if Workers Cache can see the same country the page used.
     if (cache.enabled && country && header === country && !request.headers.has("authorization")) {
         response.headers.set("Cache-Control", "no-cache");
-        cache.set({ maxAge: 600, swr: STALE_FOR, tags: ["guides", "compare"] });
+        cache.set({ maxAge: FRESH_FOR, swr: staleFor(), tags: ["guides", "compare"] });
     }
     return country;
 }
