@@ -1,7 +1,7 @@
 {
   "bank": "Eine Bank zu verknüpfen ist optional, gehört zu Pro + Banking, für Banken in den USA und Kanada, und Outlayr sieht deinen Bank-Login nie.",
   "cancel": "Kündige jederzeit über deinen App Store oder über die Web-App, wenn du Pro im Web gekauft hast.",
-  "capture": "Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Importe von Ratenplänen teilen sich 10 im Monat im Gratis-Plan und setzen ein Konto oder Pro voraus. Einen Satz zu tippen verbraucht nie eine. Pro hat kein Monatslimit.",
+  "capture": "Kostenlos sind 10 automatische Einträge im Monat, die am Ersten jedes Monats zurückgesetzt werden. Angemeldet teilst du die 10 zwischen deinen Geräten. Jede Zahlungsbenachrichtigung, die die App einträgt, zählt einmal. Eine Spracheingabe, ein Belegscan oder ein Ratenplanimport zählt einmal, wenn dabei ein Entwurf entsteht, auch bei mehreren Einträgen. Manuelle Einträge sind kostenlos. Spracheingaben, Belegscans und Ratenplanimporte brauchen ein Konto oder Pro. Pro hat kein Monatslimit.",
   "country": "Das sind US-Preise. Dein App Store zeigt dir vor dem Kauf den endgültigen Preis für dein Land.",
   "lead": "Outlayr ist der Ausgaben-Tracker, der mit oder ohne dein Bankkonto funktioniert: Erfasse per Satz, Sprache, Beleg oder Apple Pay, in jeder von 165 Währungen.",
   "localCountry": "Das sind die Preise für {{country}}, genau wie in deinem App Store.",
@@ -20,7 +20,7 @@
         "features": [
           "Synchronisierung zwischen deinen Geräten",
           "Die Web-App unter app.tryoutlayr.com",
-          "10 Erfassungen pro Monat: Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Ratenplanimporte",
+          "10 automatische Einträge im Monat auf deinen Geräten",
           "500 MB für die Sicherung von Belegfotos",
           "Ein KI-Assistent kann dein Kontobuch lesen"
         ],
@@ -40,11 +40,11 @@
           "Keine Werbung"
         ],
         "name": "Ohne Konto",
-        "note": "Für Erfassungen brauchst du ein kostenloses Konto oder Pro."
+        "note": "Spracheingaben und Belegscans brauchen ein kostenloses Konto oder Pro. Zahlungsbenachrichtigungen, die die App erfasst, kann sie auch ohne Anmeldung auf dem Handy eintragen."
       },
       "pro": {
         "features": [
-          "Keine monatliche Begrenzung für Erfassungen und keine Begrenzung für Finanzkonten, Budgets oder Währungen",
+          "Kein Monatslimit für automatische Einträge und keine Begrenzung für Konten, Budgets oder Währungen",
           "2 GB für die Sicherung von Belegfotos",
           "Import von Kontoauszügen im PDF-Format und KI-gestützter Abgleich beim CSV-Import",
           "Notion-Anbindung und Webhooks",

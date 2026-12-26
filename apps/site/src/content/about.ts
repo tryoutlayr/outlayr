@@ -45,11 +45,11 @@ export default {
         },
         {
             label: "Free plan",
-            text: "Logging, budgets, goals, insights, subscriptions, debts, installments, and widgets, with 10 payment notifications, voice entries and receipt scans a month, 4 accounts and people, 2 installment apps, 2 payoff plans, 2 category budgets, 2 account currencies, and 1 app icon.",
+            text: "Logging, budgets, goals, insights, subscriptions, debts, installments, and widgets, with 10 automatic entries a month that reset on the first and are shared across devices when signed in, 4 accounts and people, 2 installment apps, 2 payoff plans, 2 category budgets, 2 account currencies, and 1 app icon. Manual entries are free; payment alerts the app files count once, and a voice note, receipt scan or installment import counts once when it returns a draft, even with several entries, and needs an account or Pro.",
         },
         {
             label: "Outlayr Pro",
-            text: "Unlimited captures, unlimited auto-logged entries, accounts, installment apps, people, payoff plans, category budgets, and account currencies, 2 GB of receipt photo backup, AI matching on CSV import, bank statement PDF import, a Notion connection, profiles besides Personal, each with its own ledger and shareable with up to 5 people, web merchant lookup, and 5 app icons. Bank linking in the US and Canada comes with Pro + Banking.",
+            text: "No monthly cap on automatic entries, unlimited accounts, installment apps, people, payoff plans, category budgets, and account currencies, 2 GB of receipt photo backup, AI matching on CSV import, bank statement PDF import, a Notion connection, profiles besides Personal, each with its own ledger and shareable with up to 5 people, web merchant lookup, and 5 app icons. Bank linking in the US and Canada comes with Pro + Banking.",
         },
         {
             label: "Does not",

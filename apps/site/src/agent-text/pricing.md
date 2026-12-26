@@ -15,11 +15,11 @@ Prices vary by country. Google Play and the App Store show your price before you
 
 ## Limits
 
-Payment notifications, voice entries, receipt scans and installment plan imports share 10 a month on the free plan, and need an account or Pro. Typing a sentence never uses one.
+Free includes 10 automatic entries a month. They reset on the first. Signed in, you share the 10 across devices. Each payment alert the app files counts once. A voice note, receipt scan or installment import counts once when it returns a draft, even with several entries. Manual entries are free. Pro has no monthly cap. Voice notes, receipt scans and installment imports need an account or Pro. Payment alerts the app files can log on your phone signed out.
 
 | | Free | Pro |
 |---|---|---|
-| Payment notifications, voice entries, receipt scans and plan imports | 10 a month | Unlimited |
+| Automatic entries | 10 a month, reset on the first | No monthly cap |
 | Accounts and people | 4 | Unlimited |
 | Installment apps | 2 | Unlimited |
 | Payoff plans | 2 | Unlimited |

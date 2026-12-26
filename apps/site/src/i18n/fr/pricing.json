@@ -1,7 +1,7 @@
 {
   "bank": "Lier une banque est facultatif, est inclus dans Pro + Banking, pour les banques aux États-Unis et au Canada, et Outlayr ne voit jamais vos identifiants bancaires.",
   "cancel": "Résiliez quand vous voulez depuis votre boutique d'applications, ou depuis l'app web si vous avez acheté Pro sur le web.",
-  "capture": "Les notifications de paiement, les saisies vocales, les scans de tickets et les imports d'échéanciers partagent 10 par mois dans la formule gratuite, et nécessitent un compte ou Pro. Taper une phrase n'en consomme jamais. Pro n'a pas de limite mensuelle.",
+  "capture": "La formule gratuite comprend 10 opérations automatiques par mois, qui se réinitialisent le 1er de chaque mois. Connecté, vous partagez les 10 entre vos appareils. Chaque notification de paiement enregistrée par l'app compte une fois. Une note vocale, un scan de ticket ou un import d'échéancier compte une fois lorsqu'il renvoie un brouillon, même avec plusieurs opérations. Les saisies manuelles sont gratuites. Les notes vocales, les scans de tickets et les imports d'échéanciers nécessitent un compte ou Pro. Pro n'a pas de limite mensuelle.",
   "country": "Ce sont les prix aux États-Unis. Votre boutique d'applications affiche le prix final de votre pays avant l'achat.",
   "lead": "Outlayr est l'app de suivi des dépenses qui fonctionne avec ou sans votre banque : saisissez par phrase, voix, ticket ou Apple Pay, dans l'une des 165 devises.",
   "localCountry": "Voici les tarifs pour {{country}}, identiques à ceux de votre boutique d'apps.",
@@ -20,7 +20,7 @@
         "features": [
           "Synchronisation entre vos appareils",
           "L'app web sur app.tryoutlayr.com",
-          "10 captures par mois : notifications de paiement, saisies vocales, numérisations de reçus et imports d'échéanciers de paiement",
+          "10 opérations automatiques par mois sur vos appareils",
           "500 Mo pour sauvegarder vos photos de tickets",
           "Un assistant IA peut lire votre journal"
         ],
@@ -40,11 +40,11 @@
           "Sans publicité"
         ],
         "name": "Sans compte utilisateur",
-        "note": "Les captures nécessitent un compte utilisateur gratuit ou Pro."
+        "note": "Les notes vocales et les scans de tickets nécessitent un compte utilisateur gratuit ou Pro. Les notifications de paiement que l'app peut lire s'enregistrent sur votre téléphone sans compte."
       },
       "pro": {
         "features": [
-          "Captures sans limite mensuelle, comptes, budgets et devises illimités",
+          "Aucune limite mensuelle d’opérations automatiques, et aucune limite de comptes, de budgets ou de devises",
           "2 Go pour sauvegarder vos photos de tickets",
           "Import de relevés bancaires au format PDF et rapprochement par IA lors de l'import CSV",
           "Connexion à Notion et webhooks",

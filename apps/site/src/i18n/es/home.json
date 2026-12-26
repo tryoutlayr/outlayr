@@ -51,7 +51,7 @@
       "question": "¿Outlayr necesita el usuario de mi banco?"
     },
     {
-      "answer": "Sí. Registrar gastos es gratis, igual que los presupuestos, las metas, las estadísticas, las suscripciones y los widgets. El plan gratis incluye 10 notificaciones de pago, notas de voz y escaneos de recibos al mes, 4 cuentas y personas y 2 presupuestos por categoría. Outlayr Pro sube esos límites. La sincronización entre dispositivos es gratis con una cuenta de usuario. La app web en app.tryoutlayr.com es gratis con una cuenta de usuario gratis.",
+      "answer": "Sí. Registrar gastos es gratis, igual que los presupuestos, las metas, las estadísticas, las suscripciones y los widgets. El plan gratis incluye 10 registros automáticos al mes, que se reinician el día 1 de cada mes. Con la sesión iniciada, compartes los 10 entre tus dispositivos. Cada notificación de pago que la app registra cuenta una vez, y una nota de voz, un escaneo de recibo o una importación de cuotas cuenta una vez cuando devuelve un borrador, aunque incluya varios registros. Los registros manuales son gratis. Las notas de voz, los escaneos de recibos y las importaciones de cuotas necesitan una cuenta o Pro, y Pro no tiene límite mensual. El plan gratis también incluye 4 cuentas y personas y 2 presupuestos por categoría. La sincronización entre dispositivos es gratis con una cuenta de usuario. La app web en app.tryoutlayr.com es gratis con una cuenta de usuario gratis.",
       "question": "¿Outlayr es gratis?"
     },
     {
@@ -63,7 +63,7 @@
       "question": "¿Outlayr está en iPhone, Android y la web?"
     },
     {
-      "answer": "Outlayr lee la tienda, la fecha, el total y cada línea de una foto del recibo, y llena el registro para que lo guardes. Toma la foto o elige una de tu galería. Para escanear necesitas una cuenta o Pro, y cada escaneo cuenta para las 10 al mes del plan gratis.",
+      "answer": "Outlayr lee la tienda, la fecha, el total y cada línea de una foto del recibo, y llena el registro para que lo guardes. Toma la foto o elige una de tu galería. Para escanear necesitas una cuenta o Pro, y cada escaneo cuenta una vez para los 10 registros automáticos al mes del plan gratis cuando devuelve un borrador, aunque incluya varios registros.",
       "question": "¿Cómo funciona el escaneo de recibos?"
     },
     {
@@ -93,7 +93,7 @@
   "limits": [
     {
       "free": "10",
-      "label": "Notificaciones de pago, notas de voz y recibos al mes",
+      "label": "Registros automáticos al mes",
       "pro": "sin límite"
     },
     {
@@ -122,6 +122,6 @@
     "title": "App para controlar gastos y presupuesto · Outlayr"
   },
   "plansCopy": {
-    "footnote": "Las notificaciones de pago, las notas de voz, los escaneos de recibos y las importaciones de planes de cuotas comparten un límite de 10 al mes en el plan gratis, y requieren una cuenta o Pro. Pro se cobra al mes o al año, al precio que muestra tu tienda de apps en tu país. Vincular bancos viene con Pro + Banking, para bancos de EE. UU. y Canadá."
+    "footnote": "El plan gratis incluye 10 registros automáticos al mes, que se reinician el día 1 de cada mes. Con la sesión iniciada, compartes los 10 entre tus dispositivos. Cada notificación de pago que la app registra cuenta una vez. Una nota de voz, un escaneo de recibo o una importación de cuotas cuenta una vez cuando devuelve un borrador, aunque incluya varios registros. Los registros manuales son gratis. Las notas de voz, los escaneos de recibos y las importaciones de cuotas necesitan una cuenta o Pro. Pro no tiene límite mensual y se cobra al mes o al año, al precio que muestra tu tienda de apps en tu país. Vincular bancos viene con Pro + Banking, para bancos de EE. UU. y Canadá."
   }
 }

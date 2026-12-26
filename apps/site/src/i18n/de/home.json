@@ -51,7 +51,7 @@
       "question": "Braucht Outlayr meinen Bank-Login?"
     },
     {
-      "answer": "Ja. Erfassen, Budgets, Ziele, Auswertungen, Abos und Widgets sind kostenlos. Der Gratis-Plan enthält 10 Zahlungsbenachrichtigungen, Spracheingaben und Belegscans im Monat, 4 Konten und Personen und 2 Kategorie-Budgets. Outlayr Pro hebt diese Grenzen an. Die Synchronisierung zwischen Geräten ist mit einem Konto kostenlos. Mit einem kostenlosen Konto lässt sich die Web-App unter https://app.tryoutlayr.com gratis nutzen.",
+      "answer": "Ja. Erfassen, Budgets, Ziele, Auswertungen, Abos und Widgets sind kostenlos. Der Gratis-Plan enthält 10 automatische Einträge im Monat, die am Ersten jedes Monats zurückgesetzt werden. Angemeldet teilst du die 10 zwischen deinen Geräten. Jede Zahlungsbenachrichtigung, die die App einträgt, zählt einmal, und eine Spracheingabe, ein Belegscan oder ein Ratenplanimport zählt einmal, wenn dabei ein Entwurf entsteht, auch bei mehreren Einträgen. Manuelle Einträge sind kostenlos. Spracheingaben, Belegscans und Ratenplanimporte brauchen ein Konto oder Pro, und Pro hat kein Monatslimit. Der Gratis-Plan enthält außerdem 4 Konten und Personen und 2 Kategorie-Budgets. Die Synchronisierung zwischen Geräten ist mit einem Konto kostenlos. Mit einem kostenlosen Konto lässt sich die Web-App unter https://app.tryoutlayr.com gratis nutzen.",
       "question": "Ist Outlayr kostenlos?"
     },
     {
@@ -63,7 +63,7 @@
       "question": "Gibt es Outlayr für iPhone, Android und das Web?"
     },
     {
-      "answer": "Outlayr liest Geschäft, Datum, Summe und jede Zeile aus einem Foto des Belegs und füllt den Eintrag aus, damit du ihn speicherst. Mach das Foto oder wähle eines aus deiner Fotomediathek. Fürs Scannen brauchst du ein Konto oder Pro, und jeder Scan zählt zu den 10 im Monat im Gratis-Plan.",
+      "answer": "Outlayr liest Geschäft, Datum, Summe und jede Zeile aus einem Foto des Belegs und füllt den Eintrag aus, damit du ihn speicherst. Mach das Foto oder wähle eines aus deiner Fotomediathek. Fürs Scannen brauchst du ein Konto oder Pro, und ein Scan zählt einmal zu den 10 automatischen Einträgen im Monat des Gratis-Plans, wenn dabei ein Entwurf entsteht, auch bei mehreren Einträgen.",
       "question": "Wie funktioniert das Scannen von Belegen?"
     },
     {
@@ -93,7 +93,7 @@
   "limits": [
     {
       "free": "10",
-      "label": "Zahlungsbenachrichtigungen, Spracheingaben und Belegscans im Monat",
+      "label": "Automatische Einträge im Monat",
       "pro": "unbegrenzt"
     },
     {
@@ -122,6 +122,6 @@
     "title": "Outlayr: Ausgaben-Tracker, Budget-App und Abo-Tracker"
   },
   "plansCopy": {
-    "footnote": "Zahlungsbenachrichtigungen, Spracheingaben, Belegscans und Importe von Ratenplänen teilen sich 10 im Monat im Gratis-Plan und setzen ein Konto oder Pro voraus. Pro wird monatlich oder jährlich abgerechnet, zum Preis, den dein App Store in deinem Land zeigt. Banken verknüpfen gehört zu Pro + Banking, für Banken in den USA und Kanada."
+    "footnote": "Kostenlos sind 10 automatische Einträge im Monat, die am Ersten jedes Monats zurückgesetzt werden. Angemeldet teilst du die 10 zwischen deinen Geräten. Jede Zahlungsbenachrichtigung, die die App einträgt, zählt einmal. Eine Spracheingabe, ein Belegscan oder ein Ratenplanimport zählt einmal, wenn dabei ein Entwurf entsteht, auch bei mehreren Einträgen. Manuelle Einträge sind kostenlos. Spracheingaben, Belegscans und Ratenplanimporte brauchen ein Konto oder Pro. Pro hat kein Monatslimit und wird monatlich oder jährlich abgerechnet, zum Preis, den dein App Store in deinem Land zeigt. Banken verknüpfen gehört zu Pro + Banking, für Banken in den USA und Kanada."
   }
 }

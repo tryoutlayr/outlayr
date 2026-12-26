@@ -6,7 +6,7 @@ export default {
         discount: "Annual discount",
         eyebrow: "Outlayr Pro",
         freeLine:
-            "Free includes {{accounts}} accounts and {{budgets}} category budgets. A free account adds sync, the web app and {{captures}} payment notifications, voice entries or receipt scans a month.",
+            "Free includes {{accounts}} accounts and {{budgets}} category budgets. A free account adds sync, the web app and {{captures}} automatic entries a month across your devices, reset on the first.",
         lead: "Free to start.",
         localCountry: "Price for {{country}}. The same price you pay in the App Store and Google Play.",
         localNote: "Prices in dollars. If your country has a local price, you'll see it here.",

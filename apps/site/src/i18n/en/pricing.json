@@ -1,7 +1,7 @@
 {
   "bank": "Linking a bank is optional, comes with Pro + Banking, for banks in the US and Canada, and Outlayr never sees your bank login.",
   "cancel": "Cancel anytime from your app store, or from the web app if you bought Pro on the web.",
-  "capture": "Payment notifications, voice entries, receipt scans and installment plan imports share 10 a month on the free plan, and need an account or Pro. Typing a sentence never uses one. Pro has no monthly limit.",
+  "capture": "Free includes 10 automatic entries a month, reset on the first. Signed in, you share the 10 across devices. Each payment alert the app files counts once. A voice note, receipt scan or installment import counts once when it returns a draft, even with several entries. Manual entries are free. Voice notes, receipt scans and installment imports need an account or Pro. Pro has no monthly cap.",
   "country": "These are US prices. Your app store shows the final price in your country before you buy.",
   "lead": "Outlayr is the expense tracker that works with or without your bank: log by sentence, voice, receipt or Apple Pay, in any of 165 currencies.",
   "localCountry": "These are the prices for {{country}}, the same as in your app store.",
@@ -20,7 +20,7 @@
         "features": [
           "Sync across your devices",
           "The web app at app.tryoutlayr.com",
-          "10 captures a month: payment notifications, voice entries, receipt scans and installment plan imports",
+          "10 automatic entries a month across your devices",
           "500 MB of receipt photo backup",
           "An AI assistant can read your ledger"
         ],
@@ -40,11 +40,11 @@
           "No ads"
         ],
         "name": "No account",
-        "note": "Captures need a free account or Pro."
+        "note": "Voice notes and receipt scans need a free account or Pro. Payment alerts the app files can log on your phone signed out."
       },
       "pro": {
         "features": [
-          "No monthly capture limit, and no caps on accounts, budgets or currencies",
+          "No monthly cap on automatic entries, and no caps on accounts, budgets or currencies",
           "2 GB of receipt photo backup",
           "Bank statement PDF import and AI matching on CSV import",
           "Notion connection and webhooks",

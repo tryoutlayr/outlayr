@@ -1,7 +1,7 @@
 {
   "bank": "Vincular um banco é opcional, vem com o Pro + Banking, para bancos dos EUA e do Canadá, e o Outlayr nunca vê o login do seu banco.",
   "cancel": "Cancele quando quiser na sua loja de apps, ou pelo app da web se você comprou o Pro pela web.",
-  "capture": "Notificações de pagamento, notas de voz, recibos e importações de parcelamentos compartilham 10 por mês no plano grátis, e exigem uma conta ou o Pro. Digitar uma frase nunca gasta uma. O Pro não tem limite mensal.",
+  "capture": "O plano grátis inclui 10 registros automáticos por mês, que zeram no dia 1 de cada mês. Com a sessão iniciada, você compartilha os 10 entre seus dispositivos. Cada notificação de pagamento que o app registra conta uma vez. Uma nota de voz, um escaneamento de recibo ou uma importação de parcelamento conta uma vez quando devolve um rascunho, mesmo com vários registros. Registros manuais são grátis. Notas de voz, escaneamentos de recibos e importações de parcelamentos precisam de uma conta ou do Pro. O Pro não tem limite mensal.",
   "country": "Estes são os preços dos Estados Unidos. Sua loja de apps mostra o preço final do seu país antes da compra.",
   "lead": "O Outlayr é o app de gastos que funciona com ou sem o seu banco: registre por frase, voz, recibo ou Apple Pay, em qualquer uma de 165 moedas.",
   "localCountry": "Estes são os preços para {{country}}, os mesmos da sua loja de apps.",
@@ -20,7 +20,7 @@
         "features": [
           "Sincronização entre seus dispositivos",
           "O app web em app.tryoutlayr.com",
-          "10 capturas por mês: notificações de pagamento, lançamentos por voz, escaneamento de recibos e importação de parcelamentos",
+          "10 registros automáticos por mês nos seus dispositivos",
           "500 MB de backup de fotos de recibos",
           "Um assistente de IA pode ler seu livro-caixa"
         ],
@@ -40,11 +40,11 @@
           "Sem anúncios"
         ],
         "name": "Sem conta de usuário",
-        "note": "As capturas exigem uma conta de usuário gratuita ou Pro."
+        "note": "Notas de voz e escaneamentos de recibos precisam de uma conta de usuário gratuita ou do Pro. Notificações de pagamento que o app consegue ler são registradas no seu celular sem conta."
       },
       "pro": {
         "features": [
-          "Sem limite mensal de capturas e sem limites de contas, orçamentos ou moedas",
+          "Sem limite mensal de registros automáticos e sem limites de contas, orçamentos ou moedas",
           "2 GB de backup de fotos de recibos",
           "Importação de extratos bancários em PDF e correspondência por IA na importação de CSV",
           "Conexão com o Notion e webhooks",

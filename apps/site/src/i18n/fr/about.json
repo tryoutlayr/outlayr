@@ -45,11 +45,11 @@
     },
     {
       "label": "Formule gratuite",
-      "text": "Saisie, budgets, objectifs, statistiques, abonnements, dettes, paiements en plusieurs fois et widgets, avec 10 notifications de paiement, saisies vocales et scans de tickets par mois, 4 comptes et personnes, 2 apps de paiement en plusieurs fois, 2 plans de remboursement, 2 budgets par catégorie, 2 devises de compte et 1 icône d'app."
+      "text": "Saisie, budgets, objectifs, statistiques, abonnements, dettes, paiements en plusieurs fois et widgets, avec 10 opérations automatiques par mois qui se réinitialisent le 1er de chaque mois et se partagent entre vos appareils une fois connecté, 4 comptes et personnes, 2 apps de paiement en plusieurs fois, 2 plans de remboursement, 2 budgets par catégorie, 2 devises de compte et 1 icône d'app. Les saisies manuelles sont gratuites ; les notifications de paiement enregistrées par l'app comptent une fois, et une note vocale, un scan de ticket ou un import d'échéancier compte une fois lorsqu'il renvoie un brouillon, même avec plusieurs opérations, et nécessite un compte ou Pro."
     },
     {
       "label": "Outlayr Pro",
-      "text": "Captures illimitées, opérations automatiques, comptes, apps de paiement en plusieurs fois, personnes, plans de remboursement, budgets par catégorie et devises de compte sans limite, 2 Go de sauvegarde des photos de vos tickets, association par IA à l'import d'un CSV, import de relevés bancaires en PDF, connexion Notion, profils en plus de Personnel, chacun avec son propre journal et partageable avec jusqu'à 5 personnes, recherche web de commerçants et 5 icônes d'app. La liaison bancaire aux États-Unis et au Canada est incluse dans Pro + Banking."
+      "text": "Aucune limite mensuelle d’opérations automatiques, et aucun plafond pour les comptes, apps de paiement en plusieurs fois, personnes, plans de remboursement, budgets par catégorie et devises de compte, 2 Go de sauvegarde des photos de vos tickets, association par IA à l'import d'un CSV, import de relevés bancaires en PDF, connexion Notion, profils en plus de Personnel, chacun avec son propre journal et partageable avec jusqu'à 5 personnes, recherche web de commerçants et 5 icônes d'app. La liaison bancaire aux États-Unis et au Canada est incluse dans Pro + Banking."
     },
     {
       "label": "Ce qu'elle ne fait pas",
