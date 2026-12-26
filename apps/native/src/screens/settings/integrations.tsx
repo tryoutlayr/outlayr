@@ -40,7 +40,6 @@ function ConnectedAppRow({ app, language, onPress }: { app: ConnectedApp; langua
             onPress={onPress}
             title={app.label === "" ? t("settings.hub.unnamedApp") : app.label}
             value={t("settings.hub.connected")}
-            valueTone="positive"
         />
     );
 }

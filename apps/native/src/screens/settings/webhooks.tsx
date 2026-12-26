@@ -57,8 +57,7 @@ const DOT_SIZE = 9;
 const TOKEN_HINT = "••••";
 const TICK_MS = 60_000;
 
-const VALUE_TONE: Record<EndpointState, string> = {
-    active: "text-income",
+const VALUE_TONE: Record<Exclude<EndpointState, "active">, string> = {
     failing: "text-warning-foreground",
     off: "text-danger",
 };
@@ -389,7 +388,12 @@ function WebhookSections({ canManage, status }: { canManage: boolean; status: We
                         title={t("settings.webhooks.receive")}
                     >
                         {status.inbound === null && canManage ? (
-                            <LinkRow icon="Key01" onPress={createToken} title={t("settings.webhooks.createToken")} />
+                            <LinkRow
+                                icon="Key01"
+                                noChevron
+                                onPress={createToken}
+                                title={t("settings.webhooks.createToken")}
+                            />
                         ) : null}
                         {status.inbound === null ? null : (
                             <>
@@ -433,6 +437,7 @@ function WebhookSections({ canManage, status }: { canManage: boolean; status: We
                                 {canManage ? (
                                     <LinkRow
                                         icon="ArrowReloadHorizontal"
+                                        noChevron
                                         onPress={createToken}
                                         title={t("settings.webhooks.rotate")}
                                     />
@@ -440,6 +445,7 @@ function WebhookSections({ canManage, status }: { canManage: boolean; status: We
                                 <LinkRow
                                     destructive
                                     icon="Delete02"
+                                    noChevron
                                     onPress={confirmRevoke}
                                     title={t("settings.webhooks.revoke")}
                                 />
@@ -530,7 +536,7 @@ function EndpointRow({
             ? t("settings.webhooks.state.nothing")
             : t("settings.webhooks.state.delivered", { when: agoText(t, lastDelivery.at, now) });
     })();
-    const dot = { active: colors.income, failing: colors.warning, off: colors.danger }[state];
+    const dot = state === "off" ? colors.danger : colors.warning;
 
     return (
         <ActionMenu items={actions} owner={endpoint._id} press="tap">
@@ -538,19 +544,23 @@ function EndpointRow({
                 detail={detail}
                 flush
                 leading={
-                    <View
-                        style={{
-                            backgroundColor: dot,
-                            borderRadius: DOT_SIZE / 2,
-                            height: DOT_SIZE,
-                            width: DOT_SIZE,
-                        }}
-                    />
+                    state === "active" ? undefined : (
+                        <View
+                            style={{
+                                backgroundColor: dot,
+                                borderRadius: DOT_SIZE / 2,
+                                height: DOT_SIZE,
+                                width: DOT_SIZE,
+                            }}
+                        />
+                    )
                 }
                 title={endpointAddress(endpoint.url)}
                 titleEllipsizeMode="middle"
             >
-                <Text className={`text-body ${VALUE_TONE[state]}`}>{t(`settings.webhooks.state.${state}`)}</Text>
+                {state === "active" ? null : (
+                    <Text className={`text-body ${VALUE_TONE[state]}`}>{t(`settings.webhooks.state.${state}`)}</Text>
+                )}
             </RowShell>
         </ActionMenu>
     );

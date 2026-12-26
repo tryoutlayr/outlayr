@@ -39,8 +39,12 @@ export type LimitNotice =
     | (BurstNotice & { kind: "last" })
     | (BurstNotice & { kind: "paused" });
 
+export function useUsageLimitsResult(): UsageLimits | null | Error | undefined {
+    return useQueries(USAGE_LIMITS_REQUEST).limits;
+}
+
 export function useUsageLimits(): UsageLimits | null | undefined {
-    const result: UsageLimits | null | Error | undefined = useQueries(USAGE_LIMITS_REQUEST).limits;
+    const result = useUsageLimitsResult();
     return result instanceof Error ? undefined : result;
 }
 

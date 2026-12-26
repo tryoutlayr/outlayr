@@ -40,7 +40,7 @@ export function CheckMarker({ move, onPress }: CheckMarkerProps) {
             className="flex-row items-center gap-2 py-3"
             onPress={() => onPress(move.id)}
         >
-            <HugeiconsIcon color={colors.income} icon={Tick02Icon} size={16} />
+            <HugeiconsIcon color={colors.muted} icon={Tick02Icon} size={16} />
             <Text className="text-footnote text-muted shrink" numberOfLines={1}>
                 {label}
             </Text>

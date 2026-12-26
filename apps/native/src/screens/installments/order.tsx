@@ -141,7 +141,7 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
     );
 }
 
-const STATUS_TONE = { overdue: "text-expense", paid: "text-income", partial: "text-muted" } as const;
+const STATUS_TONE = { overdue: "text-expense", paid: "text-muted", partial: "text-muted" } as const;
 
 interface ScheduleRowProps {
     zone: LedgerZone;

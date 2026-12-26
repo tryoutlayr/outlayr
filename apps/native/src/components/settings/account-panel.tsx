@@ -60,15 +60,25 @@ function SessionPanel() {
 function Panel({ provider, state }: { provider: Provider | null; state: AccountState }) {
     const stacked = useAccessibilityTextSize();
     const signedIn = state.kind === "signed-in";
+    const pending = state.kind === "pending";
     return (
         <View className="pt-4">
             <Identity provider={provider} state={state} />
-            {state.kind === "pending" ? null : (
-                <View className={cn("border-y", panelClasses.border, stacked ? "flex-col" : "flex-row")}>
-                    <PlanCell signedIn={signedIn} stacked={stacked} />
-                    {signedIn ? <SyncCell stacked={stacked} /> : <SignedOutSyncCell stacked={stacked} />}
-                </View>
-            )}
+            <View
+                accessibilityElementsHidden={pending}
+                className={cn(
+                    "border-y",
+                    panelClasses.border,
+                    stacked ? "flex-col" : "flex-row",
+                    // Laid out but unseen, so Settings doesn't move when the session answers.
+                    pending && "opacity-0"
+                )}
+                importantForAccessibility={pending ? "no-hide-descendants" : "auto"}
+                pointerEvents={pending ? "none" : "auto"}
+            >
+                <PlanCell signedIn={signedIn} stacked={stacked} />
+                {signedIn ? <SyncCell stacked={stacked} /> : <SignedOutSyncCell stacked={stacked} />}
+            </View>
         </View>
     );
 }
@@ -191,17 +201,6 @@ function CellValue({ children }: { children: ReactNode }) {
     return <Text className={cn("font-sans-semibold text-callout", panelClasses.foreground)}>{children}</Text>;
 }
 
-function StatusValue({ active, children }: { active: boolean; children: string }) {
-    return (
-        <View className="flex-row items-center gap-1.5">
-            <View className={cn("size-2 rounded-full", active ? panelClasses.dotOn : panelClasses.dotOff)} />
-            <View className="shrink">
-                <CellValue>{children}</CellValue>
-            </View>
-        </View>
-    );
-}
-
 function PlanCell({ signedIn, stacked }: { signedIn: boolean; stacked: boolean }) {
     const router = useRouter();
     const t = useTranslation();
@@ -219,7 +218,7 @@ function PlanCell({ signedIn, stacked }: { signedIn: boolean; stacked: boolean }
                 onPress={() => router.push(ACCOUNT_HREF)}
                 stacked={stacked}
             >
-                <StatusValue active={false}>{value}</StatusValue>
+                <CellValue>{value}</CellValue>
                 <Text className={cn("text-subtitle", panelClasses.muted)}>{hint}</Text>
             </Cell>
         );
@@ -269,7 +268,7 @@ function SyncCell({ stacked }: { stacked: boolean }) {
             onPress={() => router.push("/settings/sync")}
             stacked={stacked}
         >
-            <StatusValue active={upToDate}>{value}</StatusValue>
+            <CellValue>{value}</CellValue>
             {ago ? <Text className={cn("text-subtitle", panelClasses.muted)}>{ago}</Text> : null}
         </Cell>
     );
@@ -291,7 +290,7 @@ function SignedOutSyncCell({ stacked }: { stacked: boolean }) {
             onPress={() => router.push(sessionEnded ? "/settings/sync" : ACCOUNT_HREF)}
             stacked={stacked}
         >
-            <StatusValue active={false}>{value}</StatusValue>
+            <CellValue>{value}</CellValue>
             <Text className={cn("text-subtitle", panelClasses.muted)}>{hint}</Text>
         </Cell>
     );

@@ -189,13 +189,6 @@ const settingsWebhooks = {
             fr: "Problème survenu. Réessayez.",
             pt: "Algo deu errado. Tente de novo.",
         }),
-        "settings.webhooks.state.active": t({
-            en: "Active",
-            de: "Aktiv",
-            es: "Activo",
-            fr: "Active",
-            pt: "Ativo",
-        }),
         "settings.webhooks.state.failing": t({
             en: "Failing",
             de: "Fehlerhaft",

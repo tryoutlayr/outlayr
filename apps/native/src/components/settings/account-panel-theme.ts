@@ -5,8 +5,6 @@ export const panelClasses = {
     avatarOutline: "border-border",
     avatarText: "text-accent-foreground",
     border: "border-border",
-    dotOff: "bg-subtle",
-    dotOn: "bg-income",
     foreground: "text-foreground",
     link: "text-tint",
     muted: "text-muted",

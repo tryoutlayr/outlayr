@@ -692,7 +692,6 @@ export function Settings() {
                 <LinkRow
                     destructive
                     icon="Trash"
-                    noChevron
                     onPress={() => open("/settings/erase")}
                     selected={pageSelected("/settings/erase")}
                     title={t("settings.row.erase")}
