@@ -84,7 +84,6 @@ jobs:
             UPDATE_NOTES: ${{ inputs.notes }}
             UPDATE_PLATFORM: ${{ matrix.platform }}
             APP_VERSION: ${{ matrix.version }}
-            POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
             pnpm_config_verify_deps_before_run: "false"
         defaults:
             run:
@@ -121,4 +120,7 @@ jobs:
                   fi
 
             - name: Upload source maps to PostHog
-              run: vp exec posthog-cli hermes upload --directory dist --release-name com.tryoutlayr.app --release-version "$APP_VERSION"
+              env:
+                  HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+                  HOG_PROJECT_ID: ${{ vars.POSTHOG_CLI_PROJECT_ID }}
+              run: vp exec hog error-tracking upload dist --kind hermes --release-name com.tryoutlayr.app --release-version "$APP_VERSION"

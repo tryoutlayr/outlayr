@@ -142,7 +142,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
             return;
         }
         let alive = true;
-        resolveWithin(step.target).then((resolved) => {
+        void resolveWithin(step.target).then((resolved) => {
             if (!alive) {
                 return;
             }

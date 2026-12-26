@@ -141,10 +141,20 @@ const DOMAIN_RESTRICTED_PATTERNS = [
     },
 ];
 
+const PADDING_RULES = [
+    "padding-around-after-all-blocks",
+    "padding-around-after-each-blocks",
+    "padding-around-before-all-blocks",
+    "padding-around-before-each-blocks",
+    "padding-around-describe-blocks",
+    "padding-around-expect-groups",
+    "padding-around-test-blocks",
+];
 const RUNNER_OPT_OUT = [
     "expect-expect",
     "max-expects",
     "no-conditional-expect",
+    ...PADDING_RULES,
     "prefer-each",
     "require-to-throw-message",
     "require-top-level-describe",
@@ -530,6 +540,8 @@ export default defineConfig({
             reportUnusedDisableDirectives: "error",
         },
         rules: {
+            "anti-slop/no-array-filter-map": "off",
+            "anti-slop/require-readable-spacing": "off",
             // An override keeps the base class's shape, so a fixed `get message()` cannot become static.
             "class-methods-use-this": ["error", { ignoreOverrideMethods: true }],
             complexity: ["error", { max: 35 }],
@@ -552,7 +564,9 @@ export default defineConfig({
             "outlayr/prefer-schema-tagged-error": "error",
             "outlayr/require-suppression-reason": "error",
             "prefer-named-capture-group": "off",
+            "promise/always-return": "off",
             "promise/avoid-new": "off",
+            "promise/catch-or-return": ["error", { allowFinally: true }],
             "promise/prefer-await-to-callbacks": "off",
             "promise/prefer-await-to-then": "off",
             ...Object.fromEntries(REACT_COMPILER_RULES.map((rule) => [`react/${rule}`, "error"])),

@@ -460,6 +460,7 @@ describe("transfer gap at a tie", () => {
             statement: `For every transfer in currencies of 0, 2 or 3 decimals, ${partLaw("gap")}.`,
         },
         model: legsAndGap,
+        owns: ["src/transfer-reconcile.ts#transferGap"],
         reached: reachedStates,
     });
 });

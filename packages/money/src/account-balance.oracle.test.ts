@@ -512,6 +512,7 @@ describe("account row shares with legacy USD rows", () => {
                 "For every account and ledger that may hold USD rows with no USD value, the row shares add up to what the balance counted.",
         },
         model: (history) => sharesModel(settled(history, true)),
+        owns: ["src/account-balance.ts#accountRowValues"],
         reached: (history) => reachedStates(settled(history, true)).filter((state) => state === "foreign-priced"),
     });
 });

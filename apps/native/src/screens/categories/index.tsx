@@ -373,7 +373,6 @@ function CategoryRow({
                 </HStack>
             </ZStack>
             <SwipeActions.Actions edge="trailing">
-                {/* oxlint-disable-next-line jsx-a11y/aria-role -- @expo/ui Button `role` is a SwiftUI ButtonRole, not an ARIA role */}
                 <Button label={t("common.delete")} onPress={onDelete} role="destructive" systemImage="trash" />
             </SwipeActions.Actions>
         </SwipeActions>

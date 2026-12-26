@@ -28,6 +28,9 @@ Before re-enabling any, run `vp run -r --no-cache test` and `check-types`. `--no
 - `require-await`: every site is a callback satisfying a Promise-returning contract. Dropping `async` turns a rejection into a sync throw.
 - `unicorn/prefer-number-coercion`: the CSV importer and numpad rely on `parseFloat` parsing a trailing-garbage cell to its leading number, not `NaN`.
 - `react/hook-use-state`: `const [seed] = useState(() => ...)` is a render-stable snapshot, and `setXState` names a raw setter apart from an exported `setX` that does more.
+- `anti-slop/require-readable-spacing` and vitest's `padding-around-*`: blank lines around every statement, about 45,000 of them. A blank line here marks a real break.
+- `anti-slop/no-array-filter-map`: `.filter().map()` reads better than the `flatMap` it asks for, and the lists are short.
+- `promise/always-return`: the chains that trip it end in a side effect, and nothing reads their value. `catch-or-return` stays on and accepts a closing `.finally()`.
 - `promise/avoid-new`: the sites are the promise primitives themselves (such as a hold that never settles so a committed CTA cannot re-enable).
 
 ## Rules we scoped
