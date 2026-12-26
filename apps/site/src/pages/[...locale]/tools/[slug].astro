@@ -13,13 +13,13 @@ import { ToolView } from "@/components/tools/tool-view";
 import Base from "@/layouts/base.astro";
 import { pageLinks } from "@/lib/answers";
 import { skipCache } from "@/lib/cms-request";
-import { loadRates } from "@/lib/get-rates";
-import { hasKey } from "@/lib/has-key";
 import { useCopy, useLocale } from "@/lib/copy";
 import type { Copy } from "@/lib/copy";
+import { loadRates } from "@/lib/get-rates";
+import { hasKey } from "@/lib/has-key";
+import { OG_FIGURE_LIMIT, OG_WHEN_LIMIT } from "@/lib/og";
 import { RATE_MARKETS, headlineValues } from "@/lib/rates";
 import type { Rate } from "@/lib/rates";
-import { OG_FIGURE_LIMIT, OG_WHEN_LIMIT } from "@/lib/og";
 import { ORGANIZATION_ID, TITLE_LIMIT, answerTrail, faqPage, ldJson, pageMeta } from "@/lib/seo";
 import type { PageRef } from "@/lib/site";
 
@@ -37,7 +37,10 @@ if (!hasKey(dictionary.pages, slug) || !isPublished(`/tools/${slug}`, locale)) {
 const page = dictionary.pages[slug];
 const rateSlug = hasKey(RATE_MARKETS, slug) ? slug : null;
 const [cards, loaded] = await Promise.all([
-    pageLinks(page.related.filter((href): href is PageRef => href.startsWith("/")), locale),
+    pageLinks(
+        page.related.filter((href): href is PageRef => href.startsWith("/")),
+        locale
+    ),
     rateSlug ? loadRates(rateSlug) : null,
 ]);
 // A feed that timed out would otherwise pin "rate unavailable" at the edge for the cache's lifetime.
@@ -102,23 +105,21 @@ const islandCopy = { tools: { labels: dictionary.labels, pages } };
 >
     <IslandCopy copy={islandCopy} />
     <ToolView cards={cards} live={live} page={page}>
-        {
-            rateSlug === null ? (
-                slug === "50-30-20-budget-calculator" ? (
-                    <BudgetTool client:load />
-                ) : slug === "installment-calculator" ? (
-                    <InstallmentTool client:load />
-                ) : slug === "loan-calculator" ? (
-                    <LoanTool client:load />
-                ) : slug === "split-expenses-calculator" ? (
-                    <SplitTool client:load />
-                ) : slug === "subscription-cost-calculator" ? (
-                    <SubscriptionTool client:load />
-                ) : null
-            ) : (
-                <RateTool client:load rates={rates} slug={rateSlug} />
-            )
-        }
+        {rateSlug === null ? (
+            slug === "50-30-20-budget-calculator" ? (
+                <BudgetTool client:load />
+            ) : slug === "installment-calculator" ? (
+                <InstallmentTool client:load />
+            ) : slug === "loan-calculator" ? (
+                <LoanTool client:load />
+            ) : slug === "split-expenses-calculator" ? (
+                <SplitTool client:load />
+            ) : slug === "subscription-cost-calculator" ? (
+                <SubscriptionTool client:load />
+            ) : null
+        ) : (
+            <RateTool client:load rates={rates} slug={rateSlug} />
+        )}
     </ToolView>
     <script>
         import "@/scripts/contents";

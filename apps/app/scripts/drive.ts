@@ -306,7 +306,8 @@ async function signUp(siteUrl: string) {
 async function startWeb(convexUrl: string, siteUrl: string) {
     const port = await freePort();
     // Process variables outrank apps/app/.env.local under varlock, so the page and its server render read this Convex.
-    const web = spawnChild("vp", ["dev", "--port", String(port), "--strictPort"], APP_DIR, {
+    // Vite refuses a second dev server per project, and a developer often has one open already.
+    const web = spawnChild("vp", ["dev", "--port", String(port), "--strictPort", "--bypass-lock"], APP_DIR, {
         CONVEX_INTERNAL_URL: convexUrl,
         TZ: "UTC",
         VITE_CONVEX_SITE_URL: siteUrl,

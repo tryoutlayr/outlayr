@@ -11,6 +11,8 @@ const { locale } = useLocale();
 const { body, meta, title } = useCopy("plaid-return");
 ---
 
-<Base meta={[...pageMeta(meta.title, meta.description, { kind: "page", locale }), { content: "noindex", name: "robots" }]}>
+<Base
+    meta={[...pageMeta(meta.title, meta.description, { kind: "page", locale }), { content: "noindex", name: "robots" }]}
+>
     <Page lead={body} title={title} />
 </Base>

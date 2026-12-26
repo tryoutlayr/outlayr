@@ -47,7 +47,14 @@ Astro.response.headers.set("Link", AGENT_LINKS);
     }))}
     meta={pageMeta(meta.title, meta.description, { kind: "home", locale })}
 >
-    <Home guides={guides} cast={demoCast(visitor, locale)} now={new Date()} rating={getStoreRating(Astro.locals.cfContext)} stats={stats} visitor={visitor} />
+    <Home
+        guides={guides}
+        cast={demoCast(visitor, locale)}
+        now={new Date()}
+        rating={getStoreRating(Astro.locals.cfContext)}
+        stats={stats}
+        visitor={visitor}
+    />
     <IslandCopy
         copy={{
             "landing-close": {

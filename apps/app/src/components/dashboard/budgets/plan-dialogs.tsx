@@ -519,7 +519,6 @@ function usePlanEditorState({
         if (changed.size === 0) {
             return;
         }
-        // oxlint-disable-next-line react/purity -- runs on a click, not during render.
         const rows = plannedMonths(ledgerBooks(db), categoryId, ledger.currency, changed, Date.now());
         void committer.commit(rows, { failed: planCopy.failed.value, saved: planCopy.saved.value });
     };
@@ -1047,7 +1046,6 @@ function TrimDialog({
             return;
         }
         onClose();
-        // oxlint-disable-next-line react/purity -- runs on submit.
         const rows = plannedMonths(ledgerBooks(db), categoryId, ledger.currency, changes, Date.now());
         void committer.commit(rows, { failed: planCopy.failed.value, saved: planCopy.saved.value });
     };

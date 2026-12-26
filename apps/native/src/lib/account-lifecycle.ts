@@ -82,16 +82,14 @@ const completeCloudDeletion = Effect.fn("AccountLifecycle.completeCloudDeletion"
     deps: AccountLifecycleDependencies<E, R>,
     clearSecret: boolean
 ) {
-    if (
-        !(
-            deps.prepareDeletion &&
-            deps.persistDeletionSecret &&
-            deps.revokeProvider &&
-            deps.advanceDeletion &&
-            deps.eraseBilling &&
-            deps.clearDeletionSecret
-        )
-    ) {
+    if (!(
+        deps.prepareDeletion &&
+        deps.persistDeletionSecret &&
+        deps.revokeProvider &&
+        deps.advanceDeletion &&
+        deps.eraseBilling &&
+        deps.clearDeletionSecret
+    )) {
         return yield* new AccountLifecycleFailure({ message: NOT_CONFIGURED });
     }
     const {

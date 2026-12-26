@@ -95,23 +95,31 @@ for (const tag of all) {
         <meta content="width=device-width, initial-scale=1" name="viewport" />
         <meta content={WEBMCP_ORIGIN_TRIAL_TOKEN} http-equiv="origin-trial" />
         <title>{title}</title>
-        {[...tags.values()].map((tag) => <meta {...tag} />)}
-        {
-            alternates
-                .filter((alternate) => alternate !== locale)
-                .map((alternate) => <meta content={LANGUAGES[alternate].og} property="og:locale:alternate" />)
-        }
+        {[...tags.values()].map((tag) => (
+            <meta {...tag} />
+        ))}
+        {alternates
+            .filter((alternate) => alternate !== locale)
+            .map((alternate) => (
+                <meta content={LANGUAGES[alternate].og} property="og:locale:alternate" />
+            ))}
         {found ? <link href={pageUrl(path, locale)} rel="canonical" /> : null}
-        {
-            found
-                ? alternates.map((alternate) => (
-                      <link href={pageUrl(paths?.get(alternate)??path, alternate)} hreflang={LANGUAGES[alternate].hreflang} rel="alternate" />
-                  ))
-                : null
-        }
-        {found ? <link href={pageUrl(paths?.get(fallback)??path, fallback)} hreflang="x-default" rel="alternate" /> : null}
+        {found
+            ? alternates.map((alternate) => (
+                  <link
+                      href={pageUrl(paths?.get(alternate) ?? path, alternate)}
+                      hreflang={LANGUAGES[alternate].hreflang}
+                      rel="alternate"
+                  />
+              ))
+            : null}
+        {found ? (
+            <link href={pageUrl(paths?.get(fallback) ?? path, fallback)} hreflang="x-default" rel="alternate" />
+        ) : null}
         <link as="font" crossorigin="anonymous" fetchpriority="high" href={geist} rel="preload" type="font/woff2" />
-        {links.map((link) => <link {...link} />)}
+        {links.map((link) => (
+            <link {...link} />
+        ))}
         <link href="/favicon.svg" rel="icon" type="image/svg+xml" />
         <link
             href="/favicon-light.png"
@@ -124,16 +132,16 @@ for (const tag of all) {
         <link href="/apple-touch-icon.png" rel="apple-touch-icon" />
         <link href="/llms.txt" rel="service-doc" type="text/plain" />
         <script is:inline set:html={THEME_SCRIPT} />
-        {
-            [...(structuredData ? [ldJson(siteGraph(locale))] : []), ...scripts].map((script) => (
-                <script is:inline set:html={script.children} type={script.type} />
-            ))
-        }
+        {[...(structuredData ? [ldJson(siteGraph(locale))] : []), ...scripts].map((script) => (
+            <script is:inline set:html={script.children} type={script.type} />
+        ))}
         <slot name="head" />
     </head>
     <body class="flex min-h-dvh flex-col">
         {chrome ? <SiteHeader path={path} /> : null}
-        <div class="flex-1"><slot /></div>
+        <div class="flex-1">
+            <slot />
+        </div>
         {chrome ? <SiteFooter comparisons={comparisons} path={path} year={year} /> : null}
         <ConsentBanner />
         {getAppDialog ? <GetAppDialog /> : null}

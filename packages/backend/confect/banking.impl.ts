@@ -1,4 +1,5 @@
 import { Ref } from "@confect/core";
+import type { Cursor } from "@confect/core";
 import type { Document, QueryInitializer } from "@confect/server";
 import type { PatchValue } from "@confect/server/DatabaseWriter";
 import { Workpool } from "@convex-dev/workpool";
@@ -3528,7 +3529,7 @@ const syncInstitutions = FunctionImpl.make(
                 if (!saved) {
                     continue;
                 }
-                let cursor: string | null = null;
+                let cursor: Cursor.Cursor | null = null;
                 do {
                     cursor = yield* runMutation(refs.internal.banking.retireInstitutions, {
                         cursor,

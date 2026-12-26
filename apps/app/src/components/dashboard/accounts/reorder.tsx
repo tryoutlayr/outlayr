@@ -415,7 +415,6 @@ export function ReorderAccounts() {
         const seen = new Set(chosen.map((row) => row.localId));
         const order = [...chosen, ...openOnes.filter((row) => !seen.has(row.localId)), ...shelved];
         if (sort === "order") {
-            // oxlint-disable-next-line react/purity -- runs on a click, not during render.
             void committer.commit(reorderedAccounts(order, Date.now()), { failed: flows.reorderFailed.value });
         }
         saveSort(sort);

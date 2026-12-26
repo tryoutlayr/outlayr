@@ -27,19 +27,14 @@ const view = shared && {
 };
 ---
 
-{
-    view ? (
-        <Base
-            chrome={false}
-            meta={[...pageMeta(meta.title({ name: view.shared.name }), meta.description), NO_INDEX]}
-        >
-            <SharedReportPage {...view}>
-                <Chart chart={chartOf(view)} client:load />
-            </SharedReportPage>
-        </Base>
-    ) : (
-        <Base chrome={false} found={false} meta={[{ title: `${notFound.meta} · Outlayr` }, NO_INDEX]}>
-            <SharedReportOff />
-        </Base>
-    )
-}
+{view ? (
+    <Base chrome={false} meta={[...pageMeta(meta.title({ name: view.shared.name }), meta.description), NO_INDEX]}>
+        <SharedReportPage {...view}>
+            <Chart chart={chartOf(view)} client:load />
+        </SharedReportPage>
+    </Base>
+) : (
+    <Base chrome={false} found={false} meta={[{ title: `${notFound.meta} · Outlayr` }, NO_INDEX]}>
+        <SharedReportOff />
+    </Base>
+)}

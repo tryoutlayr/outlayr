@@ -1,4 +1,4 @@
-import { FunctionSpec, GroupSpec } from "@confect/core";
+import { Cursor, FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 import { McpUser } from "./mcpLedger";
@@ -161,7 +161,7 @@ export default GroupSpec.make()
             name: "updateMerchantArtwork",
             args: () => ({
                 ...UpdateMerchantArtworkInput,
-                cursor: Schema.NullOr(Schema.String),
+                cursor: Schema.NullOr(Cursor.Cursor),
                 user: McpUser,
             }),
             returns: () => MerchantArtworkPage,

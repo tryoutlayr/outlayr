@@ -327,7 +327,6 @@ function BankSaysRow({ row }: { row: AccountRow }) {
         if (!account) {
             return;
         }
-        // oxlint-disable-next-line react/purity -- runs on a click, not during render.
         const at = Date.now();
         setBusy(true);
         const commit = committer.commitWithUndo(
