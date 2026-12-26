@@ -5,7 +5,7 @@ import type { FormEvent, ReactNode } from "react";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
 import type { Definition, Report } from "./model";
@@ -27,19 +27,40 @@ interface ModalProps {
 
 interface ReportDialogProps {
     children: ReactNode;
+    description?: ReactNode;
     footer: ReactNode;
     onClose: () => void;
     open: boolean;
+    role?: "dialog" | "alertdialog";
+    showCloseButton?: boolean;
     title: ReactNode;
 }
 
 /** One dialog surface: title, body and footer share the same padding, with no panel inside a panel. */
-export function ReportDialog({ children, footer, onClose, open, title }: ReportDialogProps) {
+export function ReportDialog({
+    children,
+    description,
+    footer,
+    onClose,
+    open,
+    role = "dialog",
+    showCloseButton,
+    title,
+}: ReportDialogProps) {
     return (
         <Dialog onOpenChange={(next) => next || onClose()} open={open}>
-            <DialogContent className="rounded-app-xl gap-0 p-5 sm:max-w-md" showCloseButton>
+            <DialogContent
+                className="rounded-app-xl gap-0 p-5 sm:max-w-md"
+                role={role}
+                showCloseButton={showCloseButton}
+            >
                 <DialogHeader className="pe-8 pb-4">
                     <DialogTitle className="text-app-title leading-6 font-semibold wrap-anywhere">{title}</DialogTitle>
+                    {description ? (
+                        <DialogDescription className="text-muted-foreground text-app-body text-wrap">
+                            {description}
+                        </DialogDescription>
+                    ) : null}
                 </DialogHeader>
                 {children}
                 <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>

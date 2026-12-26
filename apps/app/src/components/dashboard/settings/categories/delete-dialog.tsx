@@ -1,5 +1,7 @@
+import { useOnChange } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -11,17 +13,81 @@ import { categoryDeleteCheck } from "./model";
 import type { CategoryDeleteCheck } from "./model";
 import { useCategoryWrites } from "./write";
 
-function LinkedPrompt({ check, onClose }: { check: CategoryDeleteCheck; onClose: () => void }) {
+export interface CategoryDeleteStep {
+    cancelRef: RefObject<HTMLButtonElement | null>;
+    children: ReactNode;
+    description: ReactNode;
+    footer: ReactNode;
+    title: ReactNode;
+}
+
+/** The delete question and its guards, so an editor can show the same step inside its own dialog. */
+export function useCategoryDeletePrompt({
+    id,
+    onClose,
+    onDeleted,
+}: {
+    id: string | null;
+    onClose: () => void;
+    onDeleted: () => void;
+}): CategoryDeleteStep | null {
+    const { ledger } = useDashboard();
+    const writes = useCategoryWrites();
     const copy = useIntlayer("dashboard-categories");
     const cancel = useRef<HTMLButtonElement>(null);
-    const name = check.target.name ?? "";
-    let hint = check.children > 0 ? copy.moveHintChildren({ name }) : null;
-    if (check.parent) {
-        hint = copy.moveHintParent({ name, parent: check.parent.name ?? "" });
+    const found = id === null ? null : categoryDeleteCheck(ledger.books, id);
+    // The closing editor keeps its confirm step after its own delete; a category deleted elsewhere drops it.
+    const [deleted, setDeleted] = useState<CategoryDeleteCheck | null>(null);
+    if (id === null && deleted !== null) {
+        setDeleted(null);
     }
-    return (
-        <SettingsDialogFrame
-            description={
+    const check = found ?? (id === null ? null : deleted);
+    let mode = "none";
+    if (check !== null) {
+        if (check.last) {
+            mode = "last";
+        } else if (check.linked > 0) {
+            mode = "linked";
+        } else {
+            mode = "empty";
+        }
+    }
+    const viewKey = check === null ? "" : `${check.target.localId}:${mode}`;
+    const [state, setState] = useState({ key: viewKey, seen: check?.stamp ?? "", noticed: false });
+    if (state.key !== viewKey) {
+        setState({ key: viewKey, seen: check?.stamp ?? "", noticed: false });
+    }
+    const sent = useRef(false);
+    // An undone delete can be asked again from the same mounted editor.
+    useOnChange([viewKey], () => {
+        sent.current = false;
+    });
+    if (check === null) {
+        return null;
+    }
+    const name = check.target.name ?? "";
+    if (check.last) {
+        return {
+            cancelRef: cancel,
+            children: null,
+            description: copy.deleteLast,
+            footer: (
+                <Button onClick={onClose} ref={cancel} type="button" variant="ghost">
+                    {copy.cancel}
+                </Button>
+            ),
+            title: copy.deleteTitle,
+        };
+    }
+    if (check.linked > 0) {
+        let hint = check.children > 0 ? copy.moveHintChildren({ name }) : null;
+        if (check.parent) {
+            hint = copy.moveHintParent({ name, parent: check.parent.name ?? "" });
+        }
+        return {
+            cancelRef: cancel,
+            children: null,
+            description: (
                 <span className="grid gap-2 text-wrap wrap-anywhere">
                     {/* Entries moved while open still offer no delete here: the person starts again. */}
                     <span>
@@ -30,8 +96,8 @@ function LinkedPrompt({ check, onClose }: { check: CategoryDeleteCheck; onClose:
                     <span>{copy.moveHint}</span>
                     {hint ? <span>{hint}</span> : null}
                 </span>
-            }
-            footer={
+            ),
+            footer: (
                 <>
                     <Button onClick={onClose} ref={cancel} type="button" variant="ghost">
                         {copy.cancel}
@@ -45,128 +111,53 @@ function LinkedPrompt({ check, onClose }: { check: CategoryDeleteCheck; onClose:
                         {copy.openTransactions}
                     </Button>
                 </>
-            }
-            initialFocus={cancel}
-            onOpenChange={(next) => (next ? undefined : onClose())}
-            open
-            role="alertdialog"
-            showCloseButton={false}
-            title={copy.deleteTitle}
-        >
-            {null}
-        </SettingsDialogFrame>
-    );
-}
-
-function EmptyPrompt({
-    check,
-    onDeleted,
-    onClose,
-}: {
-    check: CategoryDeleteCheck;
-    onDeleted: () => void;
-    onClose: () => void;
-}) {
-    const copy = useIntlayer("dashboard-categories");
-    const writes = useCategoryWrites();
-    const name = check.target.name ?? "";
-    const cancel = useRef<HTMLButtonElement>(null);
-    // The effects last shown; a delete applies only against those, so a change first needs a look.
-    const [seen, setSeen] = useState(check.stamp);
-    const [noticed, setNoticed] = useState(false);
-    // Two clicks in one frame would flush the first delete's Undo before the dialog closes.
-    const sent = useRef(false);
-    const changed = check.stamp !== seen;
-    return (
-        <SettingsDialogFrame
-            description={
-                <span className="grid gap-2 text-wrap wrap-anywhere">
-                    <span>{copy.deleteEmpty({ name })}</span>
-                    {check.children > 0 ? <span>{copy.deleteChildren({ count: check.children })}</span> : null}
-                    {check.budget ? <span>{copy.deleteBudget}</span> : null}
-                </span>
-            }
-            footer={
-                <>
-                    <Button onClick={onClose} ref={cancel} type="button" variant="ghost">
-                        {copy.cancel}
-                    </Button>
-                    <Button
-                        onClick={() => {
-                            if (sent.current) {
-                                return;
-                            }
-                            if (changed) {
-                                setSeen(check.stamp);
-                                setNoticed(true);
-                                return;
-                            }
-                            const outcome = writes.remove(check.target.localId, seen);
-                            if (outcome === "deleted" || outcome === "gone") {
-                                sent.current = true;
-                                onDeleted();
-                                return;
-                            }
-                            setNoticed(true);
-                        }}
-                        type="button"
-                        variant="destructive"
-                    >
-                        {copy.delete}
-                    </Button>
-                </>
-            }
-            initialFocus={cancel}
-            onOpenChange={(next) => (next ? undefined : onClose())}
-            open
-            role="alertdialog"
-            showCloseButton={false}
-            title={copy.deleteTitle}
-        >
-            {changed || noticed ? <FormError className="app-rise-in">{copy.deleteChanged}</FormError> : null}
-        </SettingsDialogFrame>
-    );
-}
-
-function LastPrompt({ onClose }: { onClose: () => void }) {
-    const copy = useIntlayer("dashboard-categories");
-    const cancel = useRef<HTMLButtonElement>(null);
-    return (
-        <SettingsDialogFrame
-            description={copy.deleteLast}
-            footer={
+            ),
+            title: copy.deleteTitle,
+        };
+    }
+    const changed = check.stamp !== state.seen;
+    return {
+        cancelRef: cancel,
+        children: changed || state.noticed ? <FormError className="app-rise-in">{copy.deleteChanged}</FormError> : null,
+        description: (
+            <span className="grid gap-2 text-wrap wrap-anywhere">
+                <span>{copy.deleteEmpty({ name })}</span>
+                {check.children > 0 ? <span>{copy.deleteChildren({ count: check.children })}</span> : null}
+                {check.budget ? <span>{copy.deleteBudget}</span> : null}
+            </span>
+        ),
+        footer: (
+            <>
                 <Button onClick={onClose} ref={cancel} type="button" variant="ghost">
                     {copy.cancel}
                 </Button>
-            }
-            initialFocus={cancel}
-            onOpenChange={(next) => (next ? undefined : onClose())}
-            open
-            role="alertdialog"
-            showCloseButton={false}
-            title={copy.deleteTitle}
-        >
-            {null}
-        </SettingsDialogFrame>
-    );
-}
-
-function DeletePrompt({
-    check,
-    onClose,
-    onDeleted,
-}: {
-    check: CategoryDeleteCheck;
-    onClose: () => void;
-    onDeleted: () => void;
-}) {
-    if (check.last) {
-        return <LastPrompt onClose={onClose} />;
-    }
-    if (check.linked > 0) {
-        return <LinkedPrompt check={check} onClose={onClose} />;
-    }
-    return <EmptyPrompt check={check} onClose={onClose} onDeleted={onDeleted} />;
+                <Button
+                    onClick={() => {
+                        if (sent.current) {
+                            return;
+                        }
+                        if (changed) {
+                            setState({ key: viewKey, seen: check.stamp, noticed: true });
+                            return;
+                        }
+                        const outcome = writes.remove(check.target.localId, state.seen);
+                        if (outcome === "deleted" || outcome === "gone") {
+                            sent.current = true;
+                            setDeleted(check);
+                            onDeleted();
+                            return;
+                        }
+                        setState((last) => ({ ...last, noticed: true }));
+                    }}
+                    type="button"
+                    variant="destructive"
+                >
+                    {copy.delete}
+                </Button>
+            </>
+        ),
+        title: copy.deleteTitle,
+    };
 }
 
 /** Confirms a category delete against the live books, and refuses one with entries filed under it. */
@@ -179,18 +170,22 @@ export function DeleteCategoryDialog({
     onClose: () => void;
     onDeleted?: () => void;
 }) {
-    const { ledger } = useDashboard();
-    const check = id === null ? null : categoryDeleteCheck(ledger.books, id);
-    if (check === null) {
+    const step = useCategoryDeletePrompt({ id, onClose, onDeleted });
+    if (step === null) {
         return null;
     }
-    let mode = "empty";
-    if (check.last) {
-        mode = "last";
-    } else if (check.linked > 0) {
-        mode = "linked";
-    }
     return (
-        <DeletePrompt check={check} key={`${check.target.localId}:${mode}`} onClose={onClose} onDeleted={onDeleted} />
+        <SettingsDialogFrame
+            description={step.description}
+            footer={step.footer}
+            initialFocus={step.cancelRef}
+            onOpenChange={(next) => (next ? undefined : onClose())}
+            open
+            role="alertdialog"
+            showCloseButton={false}
+            title={step.title}
+        >
+            {step.children}
+        </SettingsDialogFrame>
     );
 }

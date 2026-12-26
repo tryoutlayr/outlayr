@@ -1,7 +1,7 @@
 import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
 import { LANGUAGES } from "@outlayr/shared/i18n";
-import { useTimers } from "@outlayr/shared/lifecycle";
-import { useId, useState } from "react";
+import { useOnChange, useTimers } from "@outlayr/shared/lifecycle";
+import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocale } from "react-intlayer";
 
@@ -47,6 +47,12 @@ interface ShareDialogProps {
     onRemove: () => void;
     open: boolean;
     preview: (amounts: boolean) => SharedReport | null;
+    revoke: {
+        body: ReactNode;
+        confirming: boolean;
+        onCancel: () => void;
+        onConfirm: () => void;
+    };
     words: ReportWords;
 }
 
@@ -136,18 +142,48 @@ export function ShareDialog({
     onRemove,
     open,
     preview,
+    revoke,
     words,
 }: ShareDialogProps) {
     const { sharing } = words.copy;
     const { locale } = useLocale();
     const numberLocale = useNumberLocale();
     const timers = useTimers();
+    const revokeButton = useRef<HTMLButtonElement>(null);
+    const revokeCancel = useRef<HTMLButtonElement>(null);
+    const revokeSent = useRef(false);
+    const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
     const [tab, setTab] = useState<"privacy" | "preview">("privacy");
     const [picked, setPicked] = useState<{ amounts?: boolean; lifetime?: Lifetime }>({});
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const [copied, setCopied] = useState(false);
     const amountsId = useId();
+    const confirmingRevoke = revoke.confirming;
+    useOnChange([confirmingRevoke], () => {
+        if (confirmingRevoke) {
+            revokeCancel.current?.focus();
+        } else {
+            revokeButton.current?.focus();
+        }
+    });
+    const askRevoke = () => {
+        revokeSent.current = false;
+        setStepDir("next");
+        onRemove();
+    };
+    const backFromRevoke = () => {
+        setStepDir("prev");
+        revokeSent.current = false;
+        revoke.onCancel();
+    };
+    const confirmRevoke = () => {
+        if (revokeSent.current) {
+            return;
+        }
+        revokeSent.current = true;
+        revoke.onConfirm();
+    };
     const on = link !== undefined;
     const { amounts, changed, held } = sharePrivacy(hideable, link?.unit, picked.amounts);
     const hide = !amounts;
@@ -221,138 +257,170 @@ export function ShareDialog({
         />
     );
 
+    let title: ReactNode = on ? sharing.manage : sharing.title({ name });
+    if (confirmingRevoke) {
+        title = sharing.revokeTitle;
+    }
+    let footer: ReactNode;
+    if (confirmingRevoke) {
+        footer = (
+            <>
+                <Button onClick={backFromRevoke} ref={revokeCancel} type="button" variant="secondary">
+                    {words.copy.deleting.cancel}
+                </Button>
+                <Button onClick={confirmRevoke} type="button" variant="destructive">
+                    {sharing.revoke}
+                </Button>
+            </>
+        );
+    } else if (on) {
+        footer = (
+            <>
+                <Button
+                    className="border-destructive text-destructive hover:bg-app-highlight-spend hover:text-destructive"
+                    disabled={busy}
+                    onClick={askRevoke}
+                    ref={revokeButton}
+                    type="button"
+                    variant="outline"
+                >
+                    {sharing.revoke}
+                </Button>
+                <Button disabled={busy || held} onClick={submit} type="button" variant="default">
+                    {sharing.update}
+                </Button>
+            </>
+        );
+    } else {
+        footer = (
+            <>
+                <Button onClick={onClose} type="button" variant="outline">
+                    {words.copy.saving.cancel}
+                </Button>
+                <Button disabled={busy || held} onClick={submit} type="button" variant="default">
+                    {sharing.publish}
+                </Button>
+            </>
+        );
+    }
+
     return (
         <ReportDialog
-            footer={
-                on ? (
-                    <>
-                        <Button
-                            className="border-destructive text-destructive hover:bg-app-highlight-spend hover:text-destructive"
-                            disabled={busy}
-                            onClick={onRemove}
-                            type="button"
-                            variant="outline"
-                        >
-                            {sharing.revoke}
-                        </Button>
-                        <Button disabled={busy || held} onClick={submit} type="button" variant="default">
-                            {sharing.update}
-                        </Button>
-                    </>
-                ) : (
-                    <>
-                        <Button onClick={onClose} type="button" variant="outline">
-                            {words.copy.saving.cancel}
-                        </Button>
-                        <Button disabled={busy || held} onClick={submit} type="button" variant="default">
-                            {sharing.publish}
-                        </Button>
-                    </>
-                )
+            description={
+                confirmingRevoke ? (
+                    <span className="app-step-in block" data-step={stepDir ?? "next"}>
+                        {revoke.body}
+                    </span>
+                ) : undefined
             }
-            onClose={onClose}
+            footer={footer}
+            onClose={confirmingRevoke ? backFromRevoke : onClose}
             open={open}
-            title={on ? sharing.manage : sharing.title({ name })}
+            role={confirmingRevoke ? "alertdialog" : undefined}
+            showCloseButton={!confirmingRevoke}
+            title={title}
         >
-            <div className="flex min-w-0 flex-col">
-                {on ? (
-                    <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-                        <div className="min-w-0">
-                            <b className="text-app-body block wrap-anywhere">{name}</b>
-                            <div className={cn(NOTE, "mt-0.5")}>{meta}</div>
-                        </div>
-                        <Button
-                            disabled={busy || changed || failed}
-                            onClick={copy}
-                            size="sm"
-                            type="button"
-                            variant="outline"
-                        >
-                            <Glyph icon={Copy01Icon} size={16} />
-                            <SwapText swapKey={copied}>{copied ? sharing.copied : sharing.copy}</SwapText>
-                        </Button>
-                    </div>
-                ) : null}
-                <SegmentedTabs
-                    ariaLabel={sharing.preview.value}
-                    className="mt-4"
-                    full
-                    onChange={(next) => {
-                        if (next === "privacy" || next === "preview") {
-                            setTab(next);
-                        }
-                    }}
-                    options={[
-                        { label: sharing.privacy, value: "privacy" },
-                        { label: sharing.preview, value: "preview" },
-                    ]}
-                    value={tab}
-                />
-                <div className="mt-2 h-[24rem] min-h-0 overflow-y-auto pe-1">
-                    {tab === "privacy" ? (
-                        <div className="flex flex-col">
-                            <div className={ROW}>
-                                <label className="flex min-w-0 flex-1 flex-col" htmlFor={amountsId}>
-                                    <span>{hideable ? sharing.amounts : sharing.includeAmounts}</span>
-                                    <span className={NOTE}>{amountNote}</span>
-                                </label>
-                                <Switch
-                                    checked={hideable ? hide : amounts}
-                                    disabled={busy}
-                                    id={amountsId}
-                                    onCheckedChange={(next) =>
-                                        setPicked((before) => ({ ...before, amounts: hideable ? !next : next }))
-                                    }
-                                />
+            {confirmingRevoke ? null : (
+                <div className={cn("flex min-w-0 flex-col", stepDir === "prev" && "app-step-in")} data-step={stepDir}>
+                    {on ? (
+                        <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                            <div className="min-w-0">
+                                <b className="text-app-body block wrap-anywhere">{name}</b>
+                                <div className={cn(NOTE, "mt-0.5")}>{meta}</div>
                             </div>
-                            <div className={ROW}>
-                                <span>{sharing.expires}</span>
-                                <Select
-                                    items={LIFETIMES.map((each) => ({
-                                        label: sharing.lifetimes[each].value,
-                                        value: each,
-                                    }))}
-                                    onValueChange={(next) => {
-                                        const chosen = LIFETIMES.find((each) => each === next);
-                                        if (chosen) {
-                                            setPicked((before) => ({ ...before, lifetime: chosen }));
+                            <Button
+                                disabled={busy || changed || failed}
+                                onClick={copy}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                            >
+                                <Glyph icon={Copy01Icon} size={16} />
+                                <SwapText swapKey={copied}>{copied ? sharing.copied : sharing.copy}</SwapText>
+                            </Button>
+                        </div>
+                    ) : null}
+                    <SegmentedTabs
+                        ariaLabel={sharing.preview.value}
+                        className="mt-4"
+                        full
+                        onChange={(next) => {
+                            if (next === "privacy" || next === "preview") {
+                                setTab(next);
+                            }
+                        }}
+                        options={[
+                            { label: sharing.privacy, value: "privacy" },
+                            { label: sharing.preview, value: "preview" },
+                        ]}
+                        value={tab}
+                    />
+                    <div className="mt-2 h-[24rem] min-h-0 overflow-y-auto pe-1">
+                        {tab === "privacy" ? (
+                            <div className="flex flex-col">
+                                <div className={ROW}>
+                                    <label className="flex min-w-0 flex-1 flex-col" htmlFor={amountsId}>
+                                        <span>{hideable ? sharing.amounts : sharing.includeAmounts}</span>
+                                        <span className={NOTE}>{amountNote}</span>
+                                    </label>
+                                    <Switch
+                                        checked={hideable ? hide : amounts}
+                                        disabled={busy}
+                                        id={amountsId}
+                                        onCheckedChange={(next) =>
+                                            setPicked((before) => ({ ...before, amounts: hideable ? !next : next }))
                                         }
-                                    }}
-                                    value={lifetime}
-                                >
-                                    <SelectTrigger
-                                        aria-label={sharing.expires.value}
-                                        className={LIFETIME_TRIGGER}
-                                        disabled={busy || held}
+                                    />
+                                </div>
+                                <div className={ROW}>
+                                    <span>{sharing.expires}</span>
+                                    <Select
+                                        items={LIFETIMES.map((each) => ({
+                                            label: sharing.lifetimes[each].value,
+                                            value: each,
+                                        }))}
+                                        onValueChange={(next) => {
+                                            const chosen = LIFETIMES.find((each) => each === next);
+                                            if (chosen) {
+                                                setPicked((before) => ({ ...before, lifetime: chosen }));
+                                            }
+                                        }}
+                                        value={lifetime}
                                     >
-                                        <SelectValue placeholder={sharing.lifetimes[lifetime].value}>
-                                            {sharing.lifetimes[lifetime]}
-                                        </SelectValue>
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        {LIFETIMES.map((each) => (
-                                            <SelectItem key={each} value={each}>
-                                                {sharing.lifetimes[each]}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                        <SelectTrigger
+                                            aria-label={sharing.expires.value}
+                                            className={LIFETIME_TRIGGER}
+                                            disabled={busy || held}
+                                        >
+                                            <SelectValue placeholder={sharing.lifetimes[lifetime].value}>
+                                                {sharing.lifetimes[lifetime]}
+                                            </SelectValue>
+                                        </SelectTrigger>
+                                        <SelectContent align="end">
+                                            {LIFETIMES.map((each) => (
+                                                <SelectItem key={each} value={each}>
+                                                    {sharing.lifetimes[each]}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <p className={cn(NOTE, "mt-3")}>
+                                    {hideable && hide ? sharing.privacyNote : sharing.privacyNoteAmounts}
+                                </p>
+                                <p className={cn(NOTE, "mt-3")}>{on ? sharing.changesNote : sharing.draft}</p>
                             </div>
-                            <p className={cn(NOTE, "mt-3")}>
-                                {hideable && hide ? sharing.privacyNote : sharing.privacyNoteAmounts}
-                            </p>
-                            <p className={cn(NOTE, "mt-3")}>{on ? sharing.changesNote : sharing.draft}</p>
-                        </div>
-                    ) : (
-                        <div className="pt-2">{previewBody}</div>
-                    )}
+                        ) : (
+                            <div className="pt-2">{previewBody}</div>
+                        )}
+                    </div>
+                    {failed ? (
+                        <p className="text-destructive text-app-label mt-3" role="alert">
+                            {failure}
+                        </p>
+                    ) : null}
                 </div>
-                {failed ? (
-                    <p className="text-destructive text-app-label mt-3" role="alert">
-                        {failure}
-                    </p>
-                ) : null}
-            </div>
+            )}
         </ReportDialog>
     );
 }

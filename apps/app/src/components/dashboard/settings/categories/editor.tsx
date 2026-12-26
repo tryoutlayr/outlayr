@@ -4,8 +4,9 @@ import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { firstAvailableColor, CATEGORY_PALETTE } from "@outlayr/money/category-rules";
+import { useOnChange } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
-import type { FormEvent, MouseEvent, ReactNode } from "react";
+import type { FormEvent, MouseEvent, ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -22,11 +23,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { liveCategories } from "@/lib/category-writes";
+import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
 import { SettingsDialogFooter, SettingsDialogFrame } from "../dialog-footer";
 import { useDraftGuard, useDirtyGuard } from "../draft-guard";
-import { DeleteCategoryDialog } from "./delete-dialog";
+import { useCategoryDeletePrompt } from "./delete-dialog";
 import { categoryProblem, categoryTree, INCOME_COLOR, MAX_EXPENSE_CATEGORIES } from "./model";
 import type { Category } from "./model";
 import { useCategoryWrites } from "./write";
@@ -157,18 +159,26 @@ interface CategorySymbol {
 }
 
 function EditorSurface({
+    bodyClassName,
     children,
     closeLabel,
+    description,
     footer,
     onOpenChange,
     open,
+    role = "dialog",
+    showCloseButton = true,
     title,
 }: {
+    bodyClassName?: string;
     children: ReactNode;
     closeLabel: string;
+    description?: ReactNode;
     footer: ReactNode;
     onOpenChange: (open: boolean) => void;
     open: boolean;
+    role?: "dialog" | "alertdialog";
+    showCloseButton?: boolean;
     title: ReactNode;
 }) {
     const wide = useViewport({ atLeast: 40 });
@@ -184,7 +194,16 @@ function EditorSurface({
     };
     if (wide) {
         return (
-            <SettingsDialogFrame footer={footer} onOpenChange={onOpenChange} open={open} showCloseButton title={title}>
+            <SettingsDialogFrame
+                bodyClassName={bodyClassName}
+                description={description}
+                footer={footer}
+                onOpenChange={onOpenChange}
+                open={open}
+                role={role}
+                showCloseButton={showCloseButton}
+                title={title}
+            >
                 {children}
             </SettingsDialogFrame>
         );
@@ -210,21 +229,36 @@ function EditorSurface({
                             opener.current = from;
                         }
                     }}
+                    role={role}
                 >
                     <OverlayHotkeys>
-                        <div className="flex shrink-0 items-center gap-2 px-5 pt-5 pb-2">
-                            <DialogPrimitive.Title className="text-app-title min-w-0 flex-1 font-semibold wrap-anywhere">
-                                {title}
-                            </DialogPrimitive.Title>
-                            <DialogPrimitive.Close
-                                aria-label={closeLabel}
-                                className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-3"
-                                type="button"
-                            >
-                                <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
-                            </DialogPrimitive.Close>
+                        <div className="flex shrink-0 items-start gap-2 px-5 pt-5 pb-2">
+                            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                <DialogPrimitive.Title className="text-app-title min-w-0 font-semibold wrap-anywhere">
+                                    {title}
+                                </DialogPrimitive.Title>
+                                {description ? (
+                                    <DialogPrimitive.Description className="text-muted-foreground text-app-body text-wrap">
+                                        {description}
+                                    </DialogPrimitive.Description>
+                                ) : null}
+                            </div>
+                            {showCloseButton ? (
+                                <DialogPrimitive.Close
+                                    aria-label={closeLabel}
+                                    className="text-app-muted bg-app-fill hover:bg-app-hover hover:text-app-ink focus-visible:ring-app-tint/25 grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-3"
+                                    type="button"
+                                >
+                                    <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+                                </DialogPrimitive.Close>
+                            ) : null}
                         </div>
-                        <div className="flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5">
+                        <div
+                            className={cn(
+                                "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
+                                bodyClassName
+                            )}
+                        >
                             {children}
                         </div>
                         <SettingsDialogFooter>{footer}</SettingsDialogFooter>
@@ -727,14 +761,22 @@ function EditorTypeField({ income, onIncome }: { income: boolean; onIncome: (inc
     );
 }
 
-function EditorDeleteRow({ childLabel, onDelete }: { childLabel: ReactNode; onDelete: (() => void) | null }) {
+function EditorDeleteRow({
+    buttonRef,
+    childLabel,
+    onDelete,
+}: {
+    buttonRef?: RefObject<HTMLButtonElement | null>;
+    childLabel: ReactNode;
+    onDelete: (() => void) | null;
+}) {
     const copy = useIntlayer("dashboard-categories");
     if (onDelete === null) {
         return null;
     }
     return (
         <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-            <Button onClick={onDelete} size="sm" type="button" variant="destructive">
+            <Button onClick={onDelete} ref={buttonRef} size="sm" type="button" variant="destructive">
                 {copy.delete}
             </Button>
             {childLabel}
@@ -765,6 +807,29 @@ function CategoryEditorBody({
     const values = useEditorValues(target, open);
     const [picking, setPicking] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
+    const deleteOpenerRef = useRef<HTMLButtonElement>(null);
+    const backFromDelete = () => {
+        setStepDir("prev");
+        setDeleting(false);
+    };
+    const deleteStep = useCategoryDeletePrompt({
+        id: deleting && values.doc ? values.doc.localId : null,
+        onClose: backFromDelete,
+        onDeleted: onClose,
+    });
+    const confirming = deleteStep !== null;
+    useOnChange([confirming], () => {
+        if (confirming) {
+            deleteStep?.cancelRef.current?.focus();
+        } else {
+            deleteOpenerRef.current?.focus();
+        }
+    });
+    const openDelete = () => {
+        setStepDir("next");
+        setDeleting(true);
+    };
     const [problem, setProblem] = useState<ReturnType<typeof categoryProblem>>(null);
     const submit = useEditorSubmit({
         color: values.color,
@@ -804,83 +869,103 @@ function CategoryEditorBody({
         draftGuard.guard(onClose);
     };
     const showType = !values.forcedIncome && values.startParent === null && !values.doc;
+    const formFooter = (
+        <>
+            <Button onClick={onClose} type="button" variant="ghost">
+                {copy.cancel}
+            </Button>
+            <Button variant="default" form={formId} type="submit">
+                {submitLabel}
+            </Button>
+        </>
+    );
 
     return (
         <>
             <EditorSurface
+                bodyClassName={deleteStep !== null && deleteStep.children === null ? "hidden!" : undefined}
                 closeLabel={copy.close.value}
-                footer={
-                    <>
-                        <Button onClick={onClose} type="button" variant="ghost">
-                            {copy.cancel}
-                        </Button>
-                        <Button variant="default" form={formId} type="submit">
-                            {submitLabel}
-                        </Button>
-                    </>
+                description={
+                    deleteStep ? (
+                        <span className="app-step-in block" data-step={stepDir ?? "next"}>
+                            {deleteStep.description}
+                        </span>
+                    ) : undefined
                 }
-                onOpenChange={(next) => (next ? undefined : requestClose())}
+                footer={deleteStep ? deleteStep.footer : formFooter}
+                onOpenChange={(next) => {
+                    if (next) {
+                        return;
+                    }
+                    if (deleteStep) {
+                        backFromDelete();
+                        return;
+                    }
+                    requestClose();
+                }}
                 open={open}
-                title={titles[mode]}
+                role={deleteStep ? "alertdialog" : "dialog"}
+                showCloseButton={deleteStep === null}
+                title={deleteStep ? deleteStep.title : titles[mode]}
             >
-                <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={submit}>
-                    {values.forcedIncome ? (
-                        <p className="text-app-muted text-app-label">
-                            {copy.atLimit({ max: MAX_EXPENSE_CATEGORIES, used: values.expenseCount })}
-                        </p>
-                    ) : null}
-                    <FieldGroup className="gap-4">
-                        <EditorNameField
-                            color={values.color}
-                            formId={formId}
-                            name={values.name}
-                            onChange={values.setName}
-                            onOpenSymbols={() => setPicking(true)}
-                            problem={problem}
-                            symbol={values.symbol}
-                        />
-                        {showType ? (
-                            <EditorTypeField
-                                income={values.income}
-                                onIncome={(next) => {
-                                    values.setIncome(next);
-                                    values.setParentId(null);
-                                }}
-                            />
-                        ) : null}
-                        {values.hasChildren || values.forcedIncome ? null : (
-                            <ParentField
-                                onChange={values.setParentId}
-                                parents={values.parents}
-                                value={values.parentId}
-                            />
-                        )}
-                        {values.parent ? (
-                            <p className="text-app-muted text-app-label wrap-anywhere">
-                                {copy.inheritsColor({ parent: values.parent.name ?? "" })}
+                <div
+                    className={cn(
+                        deleteStep ? "hidden" : "flex min-w-0 flex-col",
+                        deleteStep === null && stepDir === "prev" && "app-step-in"
+                    )}
+                    data-step={stepDir}
+                >
+                    <form className="flex flex-col gap-4" id={formId} noValidate onSubmit={submit}>
+                        {values.forcedIncome ? (
+                            <p className="text-app-muted text-app-label">
+                                {copy.atLimit({ max: MAX_EXPENSE_CATEGORIES, used: values.expenseCount })}
                             </p>
                         ) : null}
-                        {values.income || values.parent ? null : (
-                            <ColorField onPick={values.setPicked} value={values.color} />
-                        )}
-                    </FieldGroup>
-                    {failed ? <FormError>{copy.failed}</FormError> : null}
-                    <EditorDeleteRow
-                        childLabel={childLabel}
-                        onDelete={values.doc && !values.isLast ? () => setDeleting(true) : null}
-                    />
-                </form>
+                        <FieldGroup className="gap-4">
+                            <EditorNameField
+                                color={values.color}
+                                formId={formId}
+                                name={values.name}
+                                onChange={values.setName}
+                                onOpenSymbols={() => setPicking(true)}
+                                problem={problem}
+                                symbol={values.symbol}
+                            />
+                            {showType ? (
+                                <EditorTypeField
+                                    income={values.income}
+                                    onIncome={(next) => {
+                                        values.setIncome(next);
+                                        values.setParentId(null);
+                                    }}
+                                />
+                            ) : null}
+                            {values.hasChildren || values.forcedIncome ? null : (
+                                <ParentField
+                                    onChange={values.setParentId}
+                                    parents={values.parents}
+                                    value={values.parentId}
+                                />
+                            )}
+                            {values.parent ? (
+                                <p className="text-app-muted text-app-label wrap-anywhere">
+                                    {copy.inheritsColor({ parent: values.parent.name ?? "" })}
+                                </p>
+                            ) : null}
+                            {values.income || values.parent ? null : (
+                                <ColorField onPick={values.setPicked} value={values.color} />
+                            )}
+                        </FieldGroup>
+                        {failed ? <FormError>{copy.failed}</FormError> : null}
+                        <EditorDeleteRow
+                            buttonRef={deleteOpenerRef}
+                            childLabel={childLabel}
+                            onDelete={values.doc && !values.isLast ? openDelete : null}
+                        />
+                    </form>
+                </div>
+                {deleteStep?.children ?? null}
             </EditorSurface>
-            {values.doc ? (
-                <DeleteCategoryDialog
-                    id={deleting ? values.doc.localId : null}
-                    onClose={() => setDeleting(false)}
-                    onDeleted={() => {
-                        setDeleting(false);
-                        onClose();
-                    }}
-                />
-            ) : null}
             <SymbolDialog
                 color={values.color}
                 onClose={() => setPicking(false)}

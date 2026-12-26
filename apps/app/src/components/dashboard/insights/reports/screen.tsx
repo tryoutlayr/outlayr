@@ -349,10 +349,16 @@ function useSharing({ books, ledger, words }: SharingInput) {
 }
 
 interface ShareModalProps {
-    onRevoke: (ids: readonly string[]) => void;
     hideable: boolean;
     now: number;
     onClose: () => void;
+    onRevoke: (ids: readonly string[]) => void;
+    revoke: {
+        body: ReactNode;
+        confirming: boolean;
+        onCancel: () => void;
+        onConfirm: () => void;
+    };
     sharing: ReturnType<typeof useSharing>;
     target: SavedReport | undefined;
     words: ReportWords;
@@ -383,7 +389,7 @@ function LinkStatus({
     ) : null;
 }
 
-function ShareModal({ hideable, now, onClose, onRevoke, sharing, target, words }: ShareModalProps) {
+function ShareModal({ hideable, now, onClose, onRevoke, revoke, sharing, target, words }: ShareModalProps) {
     const link = target ? sharing.linkOf(target.id) : undefined;
     return (
         <ShareDialog
@@ -398,6 +404,7 @@ function ShareModal({ hideable, now, onClose, onRevoke, sharing, target, words }
             // Until the links arrive an existing link reads as off, and publishing would replace it.
             open={target !== undefined && sharing.known}
             preview={(amounts) => (target ? sharing.preview(target, amounts) : null)}
+            revoke={revoke}
             words={words}
         />
     );
@@ -452,6 +459,8 @@ function ReportModals({
 }: ReportModalsProps) {
     const { copy } = words;
     const showing = modal?.kind;
+    const shareShown = showing === "share" && modalReport !== undefined && sharing.known;
+    const revokingNow = revoking.length > 0;
     let revokeBody: ReactNode = copy.sharing.revokeBody;
     if (revoking.length > 1) {
         revokeBody = copy.sharing.revokeMany({ count: String(revoking.length) });
@@ -500,6 +509,15 @@ function ReportModals({
                 now={ledger.now}
                 onClose={onClose}
                 onRevoke={onRevoke}
+                revoke={{
+                    body: revokeBody,
+                    confirming: revokingNow && shareShown,
+                    onCancel: () => setRevoking([]),
+                    onConfirm: () => {
+                        sharing.forget(revoking);
+                        setRevoking([]);
+                    },
+                }}
                 sharing={sharing}
                 target={showing === "share" ? modalReport : undefined}
                 words={words}
@@ -513,7 +531,7 @@ function ReportModals({
                     setRevoking([]);
                 }}
                 onOpenChange={(next) => next || setRevoking([])}
-                open={revoking.length > 0}
+                open={revokingNow && !shareShown}
                 title={copy.sharing.revokeTitle}
                 tone="destructive"
             />

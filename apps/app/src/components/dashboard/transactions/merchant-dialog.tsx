@@ -5,6 +5,7 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import { merchantKey } from "@outlayr/money/merchant-key";
 import { MERCHANT_NAMES_KEY, merchantNamesOf, renamedMerchant } from "@outlayr/money/merchant-names";
+import { useOnChange } from "@outlayr/shared/lifecycle";
 import { useRouteContext } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
@@ -16,7 +17,6 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogFrame } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { hasAiConsent } from "@/lib/ai-consent";
@@ -28,6 +28,7 @@ import type { MerchantChange } from "@/lib/merchant-writes";
 import { logoUrl, photoSrc } from "@/lib/photo-src";
 import { photoTrouble } from "@/lib/photo-upload";
 import type { PhotoTrouble } from "@/lib/photo-upload";
+import { cn } from "@/lib/utils";
 
 import { useCategoryName } from "../home/format";
 import { entryNotices } from "./use-delete";
@@ -142,6 +143,10 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
     const upload = useUploadSquare();
     const formId = useId();
     const fileInput = useRef<HTMLInputElement>(null);
+    const saveRef = useRef<HTMLButtonElement>(null);
+    const cancelConfirmRef = useRef<HTMLButtonElement>(null);
+    const openerRef = useRef<HTMLElement | null>(null);
+    const sentConfirm = useRef(false);
     const [name, setName] = useState(doc.note.trim());
     const [everywhere, setEverywhere] = useState(true);
     const [website, setWebsite] = useState(() => startDomainOf(doc.imageKey) ?? "");
@@ -153,6 +158,20 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
     const [trouble, setTrouble] = useState<PhotoTrouble | null>(null);
     const [tried, setTried] = useState(false);
     const [confirming, setConfirming] = useState(false);
+    const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
+    useOnChange([confirming], () => {
+        if (confirming) {
+            cancelConfirmRef.current?.focus();
+            return;
+        }
+        const opener = openerRef.current?.isConnected ? openerRef.current : saveRef.current;
+        opener?.focus();
+    });
+    const back = () => {
+        setStepDir("prev");
+        sentConfirm.current = false;
+        setConfirming(false);
+    };
 
     const category = ledger.books.categories.find((each) => each.localId === doc.categoryId);
     const current = doc.note.trim();
@@ -241,23 +260,72 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
             : { text: copy.shared({ merchant: newName || shownName }), tone: "text-muted-foreground" };
     };
     const line = lookupLine();
+    const confirmTitle = renamedCount > 1 ? copy.confirm.title({ count: String(renamedCount) }) : copy.confirm.titleOne;
+    const confirmBody =
+        renamedCount > 1
+            ? copy.confirm.body({ count: String(renamedCount), from: current, to: newName })
+            : copy.confirm.bodyOne({ from: current, to: newName });
+    const confirmRename = () => {
+        if (sentConfirm.current) {
+            return;
+        }
+        sentConfirm.current = true;
+        save();
+    };
+
+    const step = confirming
+        ? {
+              bodyClassName: "hidden!",
+              description: (
+                  <span className="app-step-in block" data-step="next">
+                      {confirmBody}
+                  </span>
+              ),
+              role: "alertdialog" as const,
+              showCloseButton: false,
+              title: confirmTitle,
+          }
+        : { title: copy.edit };
 
     return (
-        <>
-            <DialogFrame
-                footer={
+        <DialogFrame
+            {...step}
+            footer={
+                confirming ? (
+                    <>
+                        <Button onClick={back} ref={cancelConfirmRef} type="button" variant="secondary">
+                            {copy.cancel}
+                        </Button>
+                        <Button onClick={confirmRename} type="button" variant="default">
+                            {copy.confirm.action}
+                        </Button>
+                    </>
+                ) : (
                     <>
                         <Button onClick={onDone} type="button" variant="secondary">
                             {copy.cancel}
                         </Button>
-                        <Button form={formId} type="submit">
+                        <Button form={formId} ref={saveRef} type="submit">
                             {copy.save}
                         </Button>
                     </>
+                )
+            }
+            onOpenChange={(next) => {
+                if (next) {
+                    return;
                 }
-                onOpenChange={(next) => (next ? null : onDone())}
-                open={open}
-                title={copy.edit}
+                if (confirming) {
+                    back();
+                    return;
+                }
+                onDone();
+            }}
+            open={open}
+        >
+            <div
+                className={cn("flex flex-col gap-4", !confirming && stepDir === "prev" && "app-step-in")}
+                data-step={stepDir}
             >
                 <form
                     className="flex flex-col gap-4"
@@ -270,6 +338,11 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
                             return;
                         }
                         if (renaming && spreads) {
+                            sentConfirm.current = false;
+                            const active = document.activeElement;
+                            openerRef.current =
+                                active instanceof HTMLElement && active !== document.body ? active : saveRef.current;
+                            setStepDir("next");
                             setConfirming(true);
                             return;
                         }
@@ -353,21 +426,8 @@ function MerchantForm({ doc, onDone, onSaved, open }: MerchantFormProps) {
                         </label>
                     ) : null}
                 </form>
-            </DialogFrame>
-            <ConfirmDialog
-                action={copy.confirm.action}
-                body={
-                    renamedCount > 1
-                        ? copy.confirm.body({ count: String(renamedCount), from: current, to: newName })
-                        : copy.confirm.bodyOne({ from: current, to: newName })
-                }
-                cancel={copy.cancel}
-                onAction={save}
-                onOpenChange={setConfirming}
-                open={confirming}
-                title={renamedCount > 1 ? copy.confirm.title({ count: String(renamedCount) }) : copy.confirm.titleOne}
-            />
-        </>
+            </div>
+        </DialogFrame>
     );
 }
 
