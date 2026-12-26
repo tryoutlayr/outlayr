@@ -17,6 +17,7 @@ import type {
     StageAction,
     StagePartContext as StagePartContextBase,
     TransactionStage as TransactionStageBase,
+    TransactionStageProps,
 } from "./stage";
 import { useKeyboardShown } from "./use-keyboard-shown";
 import { useStageBack } from "./use-stage-back";
@@ -99,6 +100,38 @@ function StageTitle({ title }: { title?: ReactNode }) {
     );
 }
 
+type StageHeaderProps = Pick<TransactionStageProps, "backLabel" | "onBack" | "right" | "rightAction" | "title">;
+
+function StageHeader({ backLabel, onBack, right, rightAction, title }: StageHeaderProps) {
+    const m3 = useMaterialColors();
+    const largeText = useAccessibilityTextSize();
+    if (!onBack && title == null && right == null && !rightAction) {
+        return null;
+    }
+    return (
+        // Centred on the panel, not after the back button, so it sits in the same place on every step.
+        <View className={cn(largeText ? "min-h-12" : "h-12", "flex-row items-center")}>
+            {onBack ? (
+                <Pressable
+                    accessibilityLabel={backLabel}
+                    accessibilityRole="button"
+                    android_ripple={{
+                        borderless: true,
+                        color: withAlpha(m3.onSurface, PRESSED_ALPHA),
+                        radius: ICON_SIZE - 4,
+                    }}
+                    className="-ml-3 size-12 items-center justify-center"
+                    onPress={onBack}
+                >
+                    <HugeiconsIcon color={m3.onSurfaceVariant} icon={ArrowLeft01Icon} size={ICON_SIZE} />
+                </Pressable>
+            ) : null}
+            <StageTitle title={title} />
+            <StageRightMeta action={rightAction} node={right} />
+        </View>
+    );
+}
+
 export const TransactionStage: typeof TransactionStageBase = ({
     backLabel,
     bare = false,
@@ -165,26 +198,15 @@ export const TransactionStage: typeof TransactionStageBase = ({
 
     const content = (
         <>
-            {/* Centred on the panel, not after the back button, so it sits in the same place on every step. */}
-            <View className={cn(largeText ? "min-h-12" : "h-12", "flex-row items-center", bare && "hidden")}>
-                {onBack ? (
-                    <Pressable
-                        accessibilityLabel={backLabel}
-                        accessibilityRole="button"
-                        android_ripple={{
-                            borderless: true,
-                            color: withAlpha(m3.onSurface, PRESSED_ALPHA),
-                            radius: ICON_SIZE - 4,
-                        }}
-                        className="-ml-3 size-12 items-center justify-center"
-                        onPress={onBack}
-                    >
-                        <HugeiconsIcon color={m3.onSurfaceVariant} icon={ArrowLeft01Icon} size={ICON_SIZE} />
-                    </Pressable>
-                ) : null}
-                <StageTitle title={title} />
-                <StageRightMeta action={rightAction} node={right} />
-            </View>
+            {bare ? null : (
+                <StageHeader
+                    backLabel={backLabel}
+                    onBack={onBack}
+                    right={right}
+                    rightAction={rightAction}
+                    title={title}
+                />
+            )}
 
             <Animated.View
                 className={cn(bare ? undefined : "pt-3", grow && "grow")}

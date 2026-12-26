@@ -26,6 +26,7 @@ export const AmountNumpad: typeof AmountNumpadBase = ({
     value,
     minorUnits,
     code,
+    compact = false,
     displayLabel,
     toneClass,
     mode: modeOverride,
@@ -43,6 +44,7 @@ export const AmountNumpad: typeof AmountNumpadBase = ({
     const amountColor = toneClass?.includes("income") ? colors.income : colors.foreground;
 
     const press = useNumpadPress(value, minorUnits, mode, onChange);
+    const fixedHeight = compact ? "h-11" : "h-14";
 
     return (
         // In `fill`, rows and the spacer start from zero and grow to their full size, so a scroll container's
@@ -69,7 +71,7 @@ export const AmountNumpad: typeof AmountNumpadBase = ({
             ) : null}
             {ROWS.map((row, index) => (
                 <View
-                    className={`flex-row gap-2 ${index > 0 ? "mt-2" : ""} ${fill ? "max-h-14 min-h-10 grow basis-0" : "h-14"}`}
+                    className={`flex-row gap-2 ${index > 0 ? "mt-2" : ""} ${fill ? "max-h-14 min-h-10 grow basis-0" : fixedHeight}`}
                     key={row.join(",")}
                 >
                     {row.map((key) => (

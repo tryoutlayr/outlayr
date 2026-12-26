@@ -23,6 +23,8 @@ const CLEAR_ACTION = "clear";
 
 interface AmountNumpadProps {
     code: string;
+    /** Android: 44dp keys instead of 56dp, for a window too short to show the form above them. */
+    compact?: boolean;
     /** Replaces the field label above the display. */
     displayLabel?: string;
     /** Android: keys size between 40dp and 56dp to the parent, a ScrollView whose content container grows. */

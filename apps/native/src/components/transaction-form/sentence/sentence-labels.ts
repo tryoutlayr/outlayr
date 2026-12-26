@@ -6,6 +6,7 @@ import type { TransactionSentenceLabels } from "./transaction-sentence";
 
 interface SentenceLabelFacts {
     accountDeclined: boolean;
+    alwaysNamesCurrency: boolean;
     currency: string;
     feeTitle: string;
     income: boolean;
@@ -14,7 +15,7 @@ interface SentenceLabelFacts {
 
 export function sentenceLabelsOf(
     t: TranslateFn,
-    { accountDeclined, currency, feeTitle, income, language }: SentenceLabelFacts
+    { accountDeclined, alwaysNamesCurrency, currency, feeTitle, income, language }: SentenceLabelFacts
 ): TransactionSentenceLabels {
     return {
         account: {
@@ -23,7 +24,10 @@ export function sentenceLabelsOf(
         },
         amount: { blank: formatAmount(0, currency, true, language), field: t("transaction.field.amount") },
         category: { blank: t("transaction.sentence.blank.category"), field: t("transaction.field.category") },
-        currency: { code: symbolIsShared(currency) ? currency : null, field: t("transaction.sentence.currency") },
+        currency: {
+            code: alwaysNamesCurrency || symbolIsShared(currency) ? currency : null,
+            field: t("transaction.sentence.currency"),
+        },
         fee: { field: feeTitle },
         kind: {
             switchLabel: t("transaction.sentence.kind.switch"),

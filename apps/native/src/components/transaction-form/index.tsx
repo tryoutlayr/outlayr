@@ -10,7 +10,7 @@ import type { Href } from "expo-router";
 import { PortalHost, PortalProvider } from "panelui-native/primitives/portal";
 import type { ComponentProps, RefObject } from "react";
 import { useRef, useState } from "react";
-import { Keyboard, KeyboardAvoidingView, Pressable, View, useWindowDimensions } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, View, useWindowDimensions } from "react-native";
 import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -224,6 +224,8 @@ export function TransactionForm(props: TransactionFormProps) {
     // Swift's `.padding(.horizontal, 20)` content box, narrowed to the pad layout's left column.
     const contentWidth = padColumns ? padLeftWidth(screenWidth) : screenWidth - 40;
     const phoneSize = windowHeight < SHORT_WINDOW && !largeText ? "compact" : "default";
+    // The smaller pad leaves the currency to the sentence, which then always has to name it.
+    const compactPad = Platform.OS === "android" && phoneSize === "compact" && !wide;
     const currencyListHeight = Math.round(screenHeight * CURRENCY_LIST_FRACTION);
     const globalCurrency = useGlobalCurrency(db);
     const zone = useLedgerZone(db);
@@ -1134,6 +1136,7 @@ export function TransactionForm(props: TransactionFormProps) {
             return (
                 <TransactionFormAmountPad
                     code={currency}
+                    compact={compactPad}
                     footer={stageFooter(amountNumber, merchant)}
                     forward={stage.forward}
                     label={t("transaction.field.amount")}
@@ -1326,6 +1329,7 @@ export function TransactionForm(props: TransactionFormProps) {
                 amountShake={flags.amount.shake}
                 fee={move.selection === null ? cardFee.label(amountNumber) : null}
                 labels={sentenceLabelsOf(t, {
+                    alwaysNamesCurrency: compactPad,
                     accountDeclined,
                     currency,
                     feeTitle: cardFee.title,

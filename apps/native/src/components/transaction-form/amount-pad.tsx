@@ -15,6 +15,8 @@ import type { StageFooter } from "./stage/stage";
 interface TransactionFormAmountPadProps {
     backLabel?: string;
     code: string;
+    /** Android only, smaller keys and no currency row: the sentence above shows the currency and changes it. */
+    compact?: boolean;
     /** Android only, the card grows to its parent's height and the keys shrink to fit. */
     fill?: boolean;
     footer?: StageFooter;
