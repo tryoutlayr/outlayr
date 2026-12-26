@@ -1,5 +1,5 @@
 diff --git a/android/build.gradle b/android/build.gradle
-index 00c83a5..2370882 100644
+index 0ac62de..5c70a82 100644
 --- a/android/build.gradle
 +++ b/android/build.gradle
 @@ -1,10 +1,21 @@
@@ -22,7 +22,7 @@ index 00c83a5..2370882 100644
 +apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 +
  group = 'expo.modules.widgets'
- version = '58.0.31'
+ version = '58.0.35'
  
 @@ -64,6 +75,7 @@ android {
  
@@ -63,12 +63,12 @@ index 2fa6c08..3dd3f51 100644
    </application>
  </manifest>
 diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
-index 3df9e4a..aed25c2 100644
+index 2122f9d..1479f49 100644
 --- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
 +++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
-@@ -66,6 +66,9 @@ import androidx.glance.ImageProvider
- import androidx.glance.TintColorFilterParams
+@@ -69,6 +69,9 @@ import androidx.glance.TintColorFilterParams
  import androidx.glance.GlanceModifier
+ import androidx.glance.action.ActionModifier
  import androidx.glance.action.clickable
 +import androidx.glance.appwidget.action.actionStartActivity
 +import android.content.Intent
@@ -76,7 +76,7 @@ index 3df9e4a..aed25c2 100644
  import androidx.glance.appwidget.CheckboxDefaults
  import androidx.glance.appwidget.cornerRadius
  import androidx.glance.appwidget.EmittableCheckBox
-@@ -102,6 +105,8 @@ import androidx.glance.text.TextDecoration
+@@ -105,6 +108,8 @@ import androidx.glance.text.TextDecoration
  import androidx.glance.text.TextDefaults
  import androidx.glance.text.TextStyle
  import androidx.glance.unit.ColorProvider
@@ -85,7 +85,7 @@ index 3df9e4a..aed25c2 100644
  import androidx.glance.appwidget.lazy.EmittableLazyColumn
  import androidx.glance.appwidget.lazy.EmittableLazyListItem
  import androidx.glance.appwidget.lazy.ReservedItemIdRangeEnd
-@@ -295,8 +300,14 @@ private fun ImageContentScale.toGlanceContentScale(): ContentScale {
+@@ -299,8 +304,14 @@ private fun ImageContentScale.toGlanceContentScale(): ContentScale {
  private fun ReadableMap.toPeekButton(converterContext: WidgetConverterContext, source: InteractionSource): Emittable {
    val props = props<WidgetButtonProps>(converterContext)
    val children = children()
@@ -99,10 +99,10 @@ index 3df9e4a..aed25c2 100644
 +      WidgetInteraction(source, target).toGlanceAction(converterContext.applicationContext)
 +    }
 +  }
-   val modifier = props.buttonModifier(converterContext)
-   val contentColor = props.contentColorProvider()
-   val textContent = children.textContent(converterContext) ?: props.label
-@@ -471,7 +482,9 @@ private fun ContentPaddingRecord.toPeekModifier(): GlanceModifier {
+   // Glance uses the last click action. The press action goes first, so a click modifier such as
+   // `openURL` replaces it.
+   val modifier = props.buttonModifier(converterContext).let {
+@@ -491,7 +502,9 @@ private fun ContentPaddingRecord.toPeekModifier(): GlanceModifier {
  }
  
  private fun AndroidColor?.toGlanceColorProvider(): ColorProvider? {
@@ -567,7 +567,7 @@ index 0000000..c76578d
 +  }
 +}
 diff --git a/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt b/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
-index b0b6479..d8e3846 100644
+index 7bb4cd5..be43eb5 100644
 --- a/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
 +++ b/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
 @@ -1,5 +1,6 @@
@@ -577,7 +577,7 @@ index b0b6479..d8e3846 100644
  import android.content.Context
  import android.content.Intent
  import android.net.Uri
-@@ -16,7 +17,7 @@ internal const val WIDGET_INTERACTION_NOTIFICATION_ID_EXTRA = "expo.modules.widg
+@@ -17,7 +18,7 @@ internal const val WIDGET_INTERACTION_NOTIFICATION_ID_EXTRA = "expo.modules.widg
  internal sealed interface InteractionSource {
    val name: String
  
@@ -586,7 +586,7 @@ index b0b6479..d8e3846 100644
  
    data class Notification(override val name: String, val notificationId: String) : InteractionSource
  }
-@@ -46,6 +47,9 @@ internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
+@@ -47,6 +48,9 @@ internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
        )
        .putExtra(WIDGET_INTERACTION_NOTIFICATION_ID_EXTRA, source.notificationId)
    }
@@ -596,7 +596,7 @@ index b0b6479..d8e3846 100644
    intent
      .putExtra(WIDGET_INTERACTION_SOURCE_EXTRA, source.name)
      .putExtra(WIDGET_INTERACTION_TARGET_EXTRA, target)
-@@ -53,13 +57,17 @@ internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
+@@ -60,13 +64,17 @@ internal fun openUrlAction(url: String): Action {
  }
  
  internal object WidgetsInteraction {
