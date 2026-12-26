@@ -10,7 +10,7 @@ export const EARLY_CONSENT = `try {
     const banner = script.previousElementSibling;
     const [navigation] = performance.getEntriesByType("navigation");
     const country = navigation?.serverTiming?.find(({ name }) => name === "geo")?.description;
-    const asks = !country || ${JSON.stringify([...ASK_FIRST])}.includes(country) || navigator.globalPrivacyControl === true;
+    const asks = !country || "${[...ASK_FIRST].join(" ")}".split(" ").includes(country) || navigator.globalPrivacyControl === true;
     const answered = document.cookie.includes("${LEGACY_CONSENT}") || Object.keys(localStorage).some((key) => key.startsWith("${LEGACY_CONSENT}"));
     if (asks && !answered) {
         banner.hidden = false;
@@ -21,7 +21,7 @@ export const EARLY_CONSENT = `try {
             }
             const key = "${LEGACY_CONSENT}" + script.dataset.token;
             if (choice === "granted") {
-                ${JSON.stringify(Object.values(BANNER_GRANTS))}.forEach((grant) => localStorage.setItem(grant, "true"));
+                "${Object.values(BANNER_GRANTS).join(" ")}".split(" ").forEach((grant) => localStorage.setItem(grant, "true"));
                 localStorage.setItem(key, "1");
             } else {
                 localStorage.setItem(key, "0");
