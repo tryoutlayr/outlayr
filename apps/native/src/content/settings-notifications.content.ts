@@ -89,13 +89,15 @@ const settingsNotifications = {
             "pt-PT": "Só nos dias sem nada registado. Deste dispositivo, nunca de um servidor.",
         }),
         "settings.notifications.installmentFooter": t({
-            en: "At your reminder time, the day before each installment you still owe, before a card's statement is due, and before the day you said you'd pay a debt.",
-            de: "Zur Uhrzeit deiner Erinnerung, am Tag vor jeder Rate, die du noch schuldest, vor der Fälligkeit einer Kartenabrechnung und vor dem Tag, an dem du eine Schuld zurückzahlen wolltest.",
-            es: "A la hora de tus recordatorios, el día antes de cada cuota que aún debes, antes de que venza el estado de cuenta de una tarjeta y del día en que dijiste que pagarías una deuda.",
-            fr: "À l'heure de vos rappels, la veille de chaque échéance restant due, avant l'échéance d'un relevé de carte et avant le jour où vous avez prévu de rembourser une dette.",
-            pt: "No horário dos seus lembretes, no dia anterior a cada parcela que você ainda deve, antes do vencimento da fatura de um cartão e antes do dia em que você disse que pagaria uma dívida.",
+            en: "A day before installments, card payments and debts are due. Also if you'll be short before payday.",
+            de: "Einen Tag vor fälligen Raten, Kartenabrechnungen und Schulden. Auch wenn das Geld vor dem Zahltag knapp wird.",
+            es: "Un día antes de que venzan tus cuotas, tarjetas y deudas. También si te faltará dinero antes de cobrar.",
+            "es-ES":
+                "Un día antes de que venzan tus cuotas, tarjetas y deudas. También si te va a faltar dinero antes de cobrar.",
+            fr: "La veille des échéances de carte, de prêt ou de dette. Aussi si vous risquez de manquer d'argent avant la paie.",
+            pt: "Um dia antes de vencerem parcelas, faturas e dívidas. Também se o saldo não for durar até o salário cair.",
             "pt-PT":
-                "À hora dos seus lembretes, no dia anterior a cada prestação que ainda deve, antes do vencimento da fatura de um cartão e antes do dia em que disse que pagaria uma dívida.",
+                "Um dia antes de vencerem prestações, faturas e dívidas. Também se o saldo não chegar até receber.",
         }),
         "settings.notifications.installmentSection": t({
             en: "Installments, cards and debts",

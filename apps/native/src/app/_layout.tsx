@@ -43,11 +43,13 @@ import { useMeta } from "@/data/app-meta";
 import { BackgroundWork } from "@/data/background-work";
 import { useAccountDeferred, useAccountOfferHeld, useOnboardingSettled } from "@/data/onboarding";
 import { useSeededClockPreference } from "@/data/settings";
+import { reminderTransitions } from "@/data/short-reminder-mount";
 import { DeferredDeleteProvider } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
 import { rootStackGroup } from "@/domain/auth-gate";
 import { isOriFromAdd } from "@/domain/ori-open";
 import { localShellReady, routeSettled } from "@/domain/splash-gate";
+import { useOriAvailability } from "@/hooks/use-open-ori";
 import { LanguageProvider, useTranslation } from "@/i18n/context";
 import { translateNow } from "@/i18n/runtime";
 import { AuthSessionProvider, useAuthSession } from "@/lib/auth-session";
@@ -62,7 +64,7 @@ import { GROUP_ENTRY, ROOT_STACK, SUGGEST_SCREEN } from "@/lib/root-stack";
 import type { RootScreen } from "@/lib/root-stack";
 import { heightDetent, identityPickerDetent, LARGE_ONLY } from "@/lib/sheet-detents";
 import { useAccountOffer } from "@/lib/use-account-offer";
-import { useSubscriptionReminderTaps } from "@/lib/use-subscription-reminder-taps";
+import { useColdReminderDeadline, useSubscriptionReminderTaps } from "@/lib/use-subscription-reminder-taps";
 import { useWalletPushTaps } from "@/lib/use-wallet-push-taps";
 import { useScreenTracking } from "@/navigation/analytics";
 import { screenFrameLayout } from "@/navigation/screen-frame";
@@ -140,7 +142,8 @@ function Analytics() {
 }
 
 function ActivatedCloudRuntime({ children }: { children: ReactNode }) {
-    const { accountId, billingId } = useAuthSession();
+    const { accountId, billingId, gate } = useAuthSession();
+    useColdReminderDeadline(gate === "restoring");
     const analyticsReady = useAnalyticsConsent();
     usePostHogIdentity(analyticsReady);
     if (cloudRuntime === null) {
@@ -351,7 +354,8 @@ function RootStack() {
     // until a handler clears it, so holding the hooks back delays it rather than dropping it.
     const tapsReady = group === "ledger" && lockOpen && !covered;
     useWalletPushTaps(db, tapsReady, group === "ledger");
-    useSubscriptionReminderTaps(db, tapsReady);
+    const oriAvailable = useOriAvailability();
+    useSubscriptionReminderTaps(db, tapsReady, oriAvailable);
 
     return (
         <>
@@ -362,7 +366,7 @@ function RootStack() {
             <ProTutorialOpener db={db} ready={tapsReady} />
             <PendingProfileJoin ready={tapsReady} />
             <PendingInviteLink ready={tapsReady} />
-            <Stack screenLayout={screenFrameLayout}>
+            <Stack screenLayout={screenFrameLayout} screenListeners={reminderTransitions}>
                 {ROOT_STACK.map(({ group: name, screens }) => (
                     <Stack.Protected guard={group === name} key={name} redirectTo={GROUP_ENTRY[group]}>
                         {screens.map((screen) => (

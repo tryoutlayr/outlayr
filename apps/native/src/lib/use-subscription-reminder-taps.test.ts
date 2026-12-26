@@ -2,7 +2,7 @@
 import { addDays } from "@outlayr/money/calendar";
 import { occurrenceId } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Database } from "@/db/client";
@@ -30,7 +30,7 @@ vi.mock("expo-notifications", () => ({
     getLastNotificationResponse: () => mockTaps.last,
 }));
 
-import { useSubscriptionReminderTaps } from "./use-subscription-reminder-taps";
+import { useColdReminderDeadline, useSubscriptionReminderTaps } from "./use-subscription-reminder-taps";
 
 const tap = (subscription: string, charge: string, date: number) => ({
     actionIdentifier: "expo.modules.notifications.actions.DEFAULT",
@@ -107,7 +107,7 @@ describe("useSubscriptionReminderTaps", () => {
         await seed(db, "prime");
         await seed(db, "landed", { recurringType: RECURRING_TYPE.monthly });
 
-        await renderHook(() => useSubscriptionReminderTaps(db, true));
+        await renderHook(() => useSubscriptionReminderTaps(db, true, true));
         mockTaps.listener?.(tap("prime", "landed", 3));
         await settle();
 
@@ -130,7 +130,7 @@ describe("useSubscriptionReminderTaps", () => {
         });
         const charge = occurrenceId("prime", addDays(lastCharge, 1));
 
-        await renderHook(() => useSubscriptionReminderTaps(db, true));
+        await renderHook(() => useSubscriptionReminderTaps(db, true, true));
         mockTaps.listener?.(tap("prime", charge, 4));
         await settle();
 
@@ -149,5 +149,106 @@ describe("useSubscriptionReminderTaps", () => {
         await settle();
 
         expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it("coalesces the cold response and the listener until Ori is available", async () => {
+        await seed(db, "music", { recurringType: RECURRING_TYPE.monthly });
+        const response = tap("music", "future", 10);
+        mockTaps.last = response;
+        let available: boolean | null = null;
+        const { rerender } = renderHook(() => useSubscriptionReminderTaps(db, true, available));
+        mockTaps.listener?.(response);
+        await settle();
+        expect(mockNavigate).not.toHaveBeenCalled();
+        available = true;
+        rerender();
+        await settle();
+        mockTaps.listener?.(response);
+        await settle();
+        expect(mockNavigate.mock.calls).toMatchObject([
+            [
+                {
+                    pathname: "/transactions/voice",
+                    params: {
+                        from: "notice",
+                        about: "charge",
+                        aboutId: "music",
+                    },
+                },
+            ],
+        ]);
+    });
+
+    it("commits the fallback after two seconds even if the lock opens later", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+            let ready = false;
+            mockTaps.last = {
+                notification: {
+                    date: 11,
+                    request: { content: { data: { open: "short" } }, identifier: "outlayr.short" },
+                },
+            };
+            const splash = renderHook(() => useColdReminderDeadline(true));
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(2000);
+            });
+            expect(mockNavigate).not.toHaveBeenCalled();
+            splash.unmount();
+            const { rerender } = renderHook(() => useSubscriptionReminderTaps(db, ready, true));
+            ready = true;
+            rerender();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(mockNavigate.mock.calls).toStrictEqual([["/runway"]]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("times out a live response once and ignores a late session", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+            let available: boolean | null = null;
+            const { rerender } = renderHook(() => useSubscriptionReminderTaps(db, true, available));
+            mockTaps.listener?.({
+                notification: {
+                    date: 14,
+                    request: { content: { data: { open: "short" } }, identifier: "outlayr.short" },
+                },
+            });
+            await vi.advanceTimersByTimeAsync(1999);
+            expect(mockNavigate).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(2);
+            available = true;
+            rerender();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(mockNavigate.mock.calls).toStrictEqual([["/runway"]]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("opens a future one-off expense in Ori and leaves income on the transaction", async () => {
+        const date = addDays(new Date(), 2);
+        for (const id of ["bill", "income"]) {
+            await db.insert(transactions).values({
+                amount: 50,
+                date,
+                day: date,
+                month: date,
+                updatedAt: date,
+                id,
+                income: id === "income",
+            });
+        }
+        renderHook(() => useSubscriptionReminderTaps(db, true, true));
+        mockTaps.listener?.(tap("bill", "bill", 12));
+        await settle();
+        mockTaps.listener?.(tap("income", "income", 13));
+        await settle();
+        expect(mockNavigate.mock.calls).toMatchObject([
+            [{ params: { about: "charge", aboutId: "bill" } }],
+            ["/transactions/income"],
+        ]);
     });
 });

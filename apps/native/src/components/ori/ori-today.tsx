@@ -15,7 +15,7 @@ import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import { useSetting } from "@/contexts/display-settings-context";
 import { daysLeftInWindow } from "@/domain/budget-math";
-import { formatSentenceDate, monthAbbrevTitle } from "@/domain/dates";
+import { formatSentenceDate, monthAbbrevTitle, paymentDay } from "@/domain/dates";
 import type { Dismissal, OriToday, TodayChange, TodayMatter } from "@/domain/ori-today";
 import {
     LARGEST_TITLE_FONT_SCALE,
@@ -86,8 +86,7 @@ function useWording(result: Opening, zone: LedgerZone) {
             : `${weekday(date)} ${formatSentenceDate(date, language, zone)}`;
     // A lone "25." on the last line reads as a mistake.
     const dated = (date: Date) => spelled(date).replace(/ (?=\S+$)/u, "\u00A0");
-    const when = (date: Date) =>
-        startOfDay(date).getTime() === today.getTime() ? t("today.today") : t("today.tomorrow");
+    const when = (date: Date) => paymentDay(date, now, language, zone).when;
     const nameOf = (name: string) => name || t("today.payment");
     const money = (amount: number) => shown(amount, currency);
 
@@ -151,8 +150,12 @@ function useWording(result: Opening, zone: LedgerZone) {
         const line = hidden
             ? undefined
             : t("today.left", { amount: shown(amount - spent, budget.currency), count: daysLeftInWindow(window, now) });
+        const hiddenTitle = percent < 80 ? "today.budgetName" : "today.paceHidden";
         return {
-            title: t(hidden ? "today.paceHidden" : "today.pace", { name, percent }),
+            title: t(hidden ? hiddenTitle : "today.pace", {
+                name,
+                percent,
+            }),
             line,
             leading: name,
             summary: line,
@@ -401,6 +404,7 @@ function Content({
     const { t } = words;
     const [selected, select] = useState<string | null>(null);
     const [expanded, expand] = useState(mathOpen);
+    const [tapped, setTapped] = useState(false);
     const [body, setBody] = useState(0);
     const [factHeight, setFactHeight] = useState(0);
     const [mathEnd, setMathEnd] = useState(0);
@@ -412,8 +416,8 @@ function Content({
     const sentence = current ? words.describe(current) : words.clear();
     const toggle = expanded ? t("today.lessMath") : t("today.math");
     const fact = words.lastWeek();
-    // Where the total would open under the fold, the sentence gives it its room.
-    const reveal = expanded && mathEnd > room ? Math.max(titleHeight + inset, mathEnd - room) : 0;
+    // Where the total would open under the fold, the sentence gives it its room. Math already open waits below it.
+    const reveal = tapped && expanded && mathEnd > room ? Math.max(titleHeight + inset, mathEnd - room) : 0;
     useMirror([reveal], ([y]) => {
         scroll.current?.scrollTo({ animated: true, y });
         return undefined;
@@ -450,7 +454,10 @@ function Content({
                                         accessibilityLabel={[sentence.line, toggle].join(" ")}
                                         accessibilityState={{ expanded }}
                                         className="min-h-11 justify-center active:opacity-60"
-                                        onPress={() => expand(!expanded)}
+                                        onPress={() => {
+                                            setTapped(true);
+                                            expand(!expanded);
+                                        }}
                                     >
                                         {/* Android drops the underline when only the nested label changes. */}
                                         <Detail className="text-muted text-center" key={toggle}>

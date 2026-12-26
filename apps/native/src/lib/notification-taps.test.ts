@@ -13,6 +13,7 @@ vi.mock("expo-core-spotlight", () => ({ __esModule: true, default: {} }));
 const activeProfile = vi.hoisted(() => ({ id: undefined as string | undefined }));
 vi.mock("@/lib/active-profile", () => ({ activeProfileId: () => activeProfile.id }));
 
+import type { ReminderTap } from "./notification-taps";
 import { resolveReminderTap } from "./notification-taps";
 
 test("a missed Apple Pay tap opens a new entry on the card's account and currency, at the tap's time", async () => {
@@ -76,4 +77,35 @@ test("a budget tap from another profile falls back to the list", async () => {
     await expect(
         Effect.runPromise(resolveReminderTap(db, { budget: "groceries", open: "budget", profile: "work" }))
     ).resolves.toBe("/balances/groceries");
+});
+
+test("card closing still opens the account while payment notices open the matching Ori matter", async () => {
+    const db = migratedDatabase();
+    const card = { account: "visa", open: "account" } satisfies ReminderTap;
+    await expect(Effect.runPromise(resolveReminderTap(db, card, "outlayr.card-close.visa@1"))).resolves.toBe(
+        "/accounts/visa"
+    );
+    await expect(Effect.runPromise(resolveReminderTap(db, card, "outlayr.card-due.visa@1"))).resolves.toMatchObject({
+        pathname: "/transactions/voice",
+        params: { from: "notice", about: "account", aboutId: "visa" },
+    });
+    await expect(
+        Effect.runPromise(resolveReminderTap(db, { open: "installment", plan: "p" }, "tap"))
+    ).resolves.toMatchObject({
+        params: { about: "installment", aboutId: "p" },
+    });
+    await expect(Effect.runPromise(resolveReminderTap(db, { open: "short" }))).resolves.toBe("/runway");
+});
+
+test("only this profile's live budget can be a notice target in Ori", async () => {
+    activeProfile.id = "work";
+    const db = migratedDatabase();
+    await db.insert(budgets).values({ amount: 100, id: "food", type: 0, updatedAt: new Date() });
+    const tap = { budget: "food", open: "budget", profile: "work" } satisfies ReminderTap;
+    await expect(Effect.runPromise(resolveReminderTap(db, tap, "tap"))).resolves.toMatchObject({
+        params: { about: "budget", aboutId: "food" },
+    });
+    await expect(Effect.runPromise(resolveReminderTap(db, { ...tap, profile: "home" }, "tap"))).resolves.toBe(
+        "/balances"
+    );
 });

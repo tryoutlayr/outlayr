@@ -3,6 +3,67 @@ import type { Dictionary } from "intlayer";
 
 const oriToday = {
     content: {
+        "today.noticeDue": t({
+            en: "{name} is due {when}",
+            de: "{name} ist {when} fällig",
+            es: "El pago de {name} vence {when}",
+            fr: "Le paiement de {name} est dû {when}",
+            pt: "O pagamento de {name} vence {when}",
+        }),
+        "today.noticePayments": t({
+            en: "{day}'s payments",
+            de: "Zahlungen am {day}",
+            es: "Pagos del {day}",
+            fr: "Paiements de {day}",
+            pt: "Pagamentos de {day}",
+        }),
+        "today.noticeTomorrow": t({
+            en: "Tomorrow's payments",
+            de: "Zahlungen morgen",
+            es: "Pagos de mañana",
+            fr: "Paiements de demain",
+            pt: "Pagamentos de amanhã",
+        }),
+        "today.noticeShort": t({
+            en: "You'll be {amount} short. Payday is {when}.",
+            de: "Dir fehlen {amount}. Zahltag ist {when}.",
+            es: "Te faltarán {amount}. Cobras {when}.",
+            fr: "Il vous manquera {amount}. Vous serez payé {when}.",
+            pt: "Vão faltar {amount}. O salário cai {when}.",
+            "pt-PT": "Vão faltar {amount}. Recebes {when}.",
+        }),
+        "today.noticeHidden": t({
+            en: "You won't have enough. Payday is {when}.",
+            de: "Dein Geld reicht nicht. Zahltag ist {when}.",
+            es: "No tendrás suficiente. Cobras {when}.",
+            fr: "Vous n'aurez pas assez d'argent. Vous serez payé {when}.",
+            pt: "O saldo não vai ser suficiente. O salário cai {when}.",
+            "pt-PT": "O saldo não vai chegar. Recebes {when}.",
+        }),
+        "today.onDay": t({
+            en: "on {day}",
+            de: "am {day}",
+            es: "el {day}",
+            fr: "{day}",
+            pt: "na {day}",
+        }),
+        "today.onDate": t({
+            en: "on {day}",
+            de: "am {day}",
+            es: "el {day}",
+            fr: "le {day}",
+            pt: "no dia {day}",
+            "pt-PT": "a {day}",
+        }),
+        "today.onWeekend": t({ en: "on {day}", de: "am {day}", es: "el {day}", fr: "{day}", pt: "no {day}" }),
+        "today.budgetName": t({
+            en: "Your {name} budget",
+            de: "Dein Budget für {name}",
+            es: "Tu presupuesto de {name}",
+            fr: "Votre budget {name}",
+            pt: "Seu orçamento de {name}",
+            "pt-PT": "O teu orçamento de {name}",
+        }),
         "today.short": t({
             en: "You'll be {amount} short when {name} is due {weekday}.",
             de: "Wenn {name} am {weekday} fällig ist, fehlen dir {amount}.",

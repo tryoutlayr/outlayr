@@ -13,7 +13,9 @@ import { backfillRecurring } from "@/data/recurrence-backfill";
 import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import { cardAccount, cardStillAsks, fileWaitingPurchases } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
+import { CARD_CLOSE_REMINDER_PREFIX } from "@/domain/installment-reminder";
 import type { NotificationDebt } from "@/domain/meta-values";
+import { oriNoticeHref } from "@/domain/ori-open";
 import { ProSetupStep } from "@/domain/pro-setup";
 import { activeProfileId } from "@/lib/active-profile";
 import { PRO_SETUP_ROUTE } from "@/lib/pro-setup-routes";
@@ -25,6 +27,7 @@ import { warnAndContinue } from "./warn-and-continue";
 const SubscriptionTap = Schema.Struct({ charge: Schema.String, subscription: Schema.String });
 const ReminderTap = Schema.Union([
     SubscriptionTap,
+    Schema.Struct({ open: Schema.Literal("short") }),
     Schema.Struct({ open: Schema.Literal("log") }),
     Schema.Struct({
         card: Schema.optional(Schema.String),
@@ -64,14 +67,24 @@ export function isBudgetPush(notification: Notification): boolean {
     return notification.request.content.data?.open === "budget";
 }
 
-function announcedRowId(db: Database, { charge, subscription }: typeof SubscriptionTap.Type): string | null {
+function chargeTarget(
+    db: Database,
+    { charge, subscription }: typeof SubscriptionTap.Type,
+    notice?: string
+): Href | null {
     const landed = getTransactionById(db, charge);
     if (landed !== null && landed.deletedAt === null) {
-        return charge;
+        return notice && !landed.income && landed.date > new Date()
+            ? oriNoticeHref({ kind: "charge", id: charge }, notice)
+            : `/transactions/${charge}`;
     }
     const carrier = getTransactionById(db, subscription);
-    const pending = carrier !== null && carrier.deletedAt === null && carrier.recurringType > RECURRING_TYPE.none;
-    return pending ? subscription : null;
+    if (!carrier || carrier.deletedAt !== null || carrier.recurringType === RECURRING_TYPE.none) {
+        return null;
+    }
+    return notice && !carrier.income
+        ? oriNoticeHref({ kind: "charge", id: subscription }, notice)
+        : `/transactions/${subscription}`;
 }
 
 function installmentTarget(db: Database, planId: string): Href | null {
@@ -85,9 +98,12 @@ function installmentTarget(db: Database, planId: string): Href | null {
 }
 
 /** A budget from another profile, or one deleted since the push, is not here: the list still has something to show. */
-function budgetTarget(db: Database, budgetId: string, profile: string | undefined): Href {
+function budgetTarget(db: Database, budgetId: string, profile: string | undefined, notice?: string): Href {
     if (profile !== activeProfileId() || !liveBudgetExists(db, budgetId)) {
         return "/balances";
+    }
+    if (notice) {
+        return oriNoticeHref({ kind: "budget", id: budgetId }, notice);
     }
     return budgetId === OVERALL_BUDGET_ID ? "/balances/overall" : `/balances/${budgetId}`;
 }
@@ -107,19 +123,26 @@ const createTarget = Effect.fn("NotificationTaps.createTarget")(function* create
 
 export const resolveReminderTap = Effect.fn("NotificationTaps.resolveReminder")(function* resolveReminderTap(
     db: Database,
-    tap: ReminderTap
+    tap: ReminderTap,
+    notice?: string
 ) {
     let target: Href | null = "/";
     if ("subscription" in tap) {
         yield* backfillRecurring(db, tap.subscription);
-        const id = announcedRowId(db, tap);
-        target = id === null ? null : `/transactions/${id}`;
+        target = chargeTarget(db, tap, notice);
+    } else if (tap.open === "short") {
+        target = notice ? oriNoticeHref({ kind: "short" }, notice) : "/runway";
     } else if (tap.open === "installment") {
-        target = installmentTarget(db, tap.plan);
+        target = notice
+            ? oriNoticeHref({ kind: "installment", id: tap.plan }, notice)
+            : installmentTarget(db, tap.plan);
     } else if (tap.open === "account") {
-        target = `/accounts/${tap.account}`;
+        target =
+            notice && !notice.startsWith(CARD_CLOSE_REMINDER_PREFIX)
+                ? oriNoticeHref({ kind: "account", id: tap.account }, notice)
+                : `/accounts/${tap.account}`;
     } else if (tap.open === "budget") {
-        target = budgetTarget(db, tap.budget, tap.profile);
+        target = budgetTarget(db, tap.budget, tap.profile, notice);
     } else if (tap.open === "recap") {
         target = { params: { month: tap.month }, pathname: "/recap" };
     } else if (tap.open === "week_recap") {

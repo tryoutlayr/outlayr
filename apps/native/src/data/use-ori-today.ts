@@ -9,6 +9,7 @@ import { useSetting } from "@/contexts/display-settings-context";
 import type { Database } from "@/db/client";
 import { budgets, mainBudget, transactions } from "@/db/schema";
 import { foldFees } from "@/domain/day-sections";
+import type { OriAbout } from "@/domain/ori-open";
 import { oriToday } from "@/domain/ori-today";
 import type { TodayCharge } from "@/domain/ori-today";
 import { previousWeek } from "@/domain/recap-week";
@@ -29,7 +30,7 @@ import { useDeferredDelete, usePendingDeletes } from "./use-deferred-delete";
 import { useValuationIn } from "./use-valuation";
 import { useWeekRecap } from "./use-week-recap";
 
-export function useOriToday(db: Database, nowMs: number) {
+export function useOriToday(db: Database, nowMs: number, about?: OriAbout) {
     const t = useTranslation();
     const now = new Date(nowMs);
     const { runway, zone, accounts, scheduled, dues: forecast } = useRunwayLedger(db, nowMs);
@@ -104,7 +105,10 @@ export function useOriToday(db: Database, nowMs: number) {
         const first =
             row.date.getTime() === row.first.getTime() &&
             (row.recurringType === RECURRING_TYPE.none || row.onceRecurring);
-        if (row.date <= now || (!first && row.date >= afterTomorrow)) {
+        if (
+            row.date <= now ||
+            (!first && row.date >= afterTomorrow && !(about?.kind === "charge" && row.id === about.id))
+        ) {
             return [];
         }
         const fee = row.fees?.[0] ?? feeOf.get(row.id);
@@ -136,6 +140,7 @@ export function useOriToday(db: Database, nowMs: number) {
         ];
     });
     return oriToday({
+        about,
         budgets: current,
         charges,
         dismissals,
