@@ -1,11 +1,11 @@
-import { FunctionSpec, GroupSpec } from "@confect/core";
+import { Cursor, FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 import { EntitlementHook } from "./mail.spec";
 import { PlanProperties, SubscriptionCapture, SubscriptionWebhook } from "./proAnalytics";
 
 const ReportPage = Schema.Struct({
-    continueCursor: Schema.String,
+    continueCursor: Cursor.Cursor,
     isDone: Schema.Boolean,
     userIds: Schema.Array(Schema.String),
 });
@@ -84,14 +84,14 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalQuery({
             name: "planReportUsers",
-            args: () => ({ cursor: Schema.NullOr(Schema.String) }),
+            args: () => ({ cursor: Schema.NullOr(Cursor.Cursor) }),
             returns: () => ReportPage,
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
             name: "backfillPlans",
-            args: () => ({ cursor: Schema.optional(Schema.String) }),
+            args: () => ({ cursor: Schema.optional(Cursor.Cursor) }),
             returns: () => Schema.Null,
         })
     )

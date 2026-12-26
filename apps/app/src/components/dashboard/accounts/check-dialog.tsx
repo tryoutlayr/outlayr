@@ -61,7 +61,6 @@ export function CheckDialog({
         if (different && amountDraft.held.current) {
             return;
         }
-        // oxlint-disable-next-line react/purity -- runs on a click, not during render.
         const at = Date.now();
         const adjustment =
             change === 0 ? null : { amount: change, id: crypto.randomUUID(), note: flows.checkNote.value };

@@ -1,3 +1,4 @@
+import { Cursor } from "@confect/core";
 import { EntryKind } from "@outlayr/money/ledger-view";
 import * as Schema from "effect/Schema";
 
@@ -36,7 +37,7 @@ export const RecentTransactions = Schema.mutable(Schema.Array(RecentTransaction)
 export const SearchTransactionsInput = {
     accountId: Schema.optional(Schema.String),
     categoryId: Schema.optional(Schema.String),
-    cursor: Schema.optional(Schema.String),
+    cursor: Schema.optional(Cursor.Cursor),
     from: Schema.optional(Schema.String),
     kind: Schema.optional(EntryKind),
     limit: Schema.optional(Schema.Number),
@@ -59,7 +60,7 @@ export const SearchTransaction = Schema.Struct({
 
 export const SearchTransactions = Schema.Struct({
     entries: Schema.mutable(Schema.Array(SearchTransaction)),
-    nextCursor: Schema.NullOr(Schema.String),
+    nextCursor: Schema.NullOr(Cursor.Cursor),
 });
 
 export const EXPORT_ROW_LIMIT = 2000;

@@ -197,13 +197,11 @@ export function transactionPolicyTieDecision(row: PushRow, existing: SyncedDoc |
     const incoming = row.fields;
     // SAFETY: `Object.keys` widens to string[]; the keys are this object's own.
     for (const field of Object.keys(transactionFields) as (keyof typeof transactionFields)[]) {
-        if (
-            !(
-                TRANSACTION_VALUATION_FIELDS.has(field) ||
-                TRANSACTION_STAMPED_FIELDS.has(field) ||
-                transactionFieldsEqual(field, stored[field], incoming[field])
-            )
-        ) {
+        if (!(
+            TRANSACTION_VALUATION_FIELDS.has(field) ||
+            TRANSACTION_STAMPED_FIELDS.has(field) ||
+            transactionFieldsEqual(field, stored[field], incoming[field])
+        )) {
             return null;
         }
     }

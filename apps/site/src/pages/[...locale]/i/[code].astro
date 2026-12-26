@@ -18,7 +18,9 @@ if (code === null) {
 }
 ---
 
-<Base meta={[...pageMeta(meta.title, meta.description, { kind: "page", locale }), { content: "noindex", name: "robots" }]}>
+<Base
+    meta={[...pageMeta(meta.title, meta.description, { kind: "page", locale }), { content: "noindex", name: "robots" }]}
+>
     <Page lead={lead} title={title}>
         <section class="border-border mt-16 max-w-[680px] border-y py-8 delay-300" data-reveal>
             <p class="text-muted font-mono text-xs">{label}</p>

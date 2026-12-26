@@ -1,4 +1,4 @@
-import { FunctionSpec, GroupSpec } from "@confect/core";
+import { Cursor, FunctionSpec, GroupSpec } from "@confect/core";
 import { MarketRateType } from "@outlayr/money/rates";
 import * as Schema from "effect/Schema";
 
@@ -23,15 +23,15 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             name: "pruneStaleBatch",
-            args: () => ({ cursor: Schema.NullOr(Schema.String), windowStart: Schema.String }),
-            returns: () => Schema.Struct({ cursor: Schema.String, deleted: Schema.Number, isDone: Schema.Boolean }),
+            args: () => ({ cursor: Schema.NullOr(Cursor.Cursor), windowStart: Schema.String }),
+            returns: () => Schema.Struct({ cursor: Cursor.Cursor, deleted: Schema.Number, isDone: Schema.Boolean }),
         })
     )
     .addFunction(
         FunctionSpec.internalAction({
             name: "pruneStale",
             args: () => ({
-                cursor: Schema.optional(Schema.NullOr(Schema.String)),
+                cursor: Schema.optional(Schema.NullOr(Cursor.Cursor)),
                 retries: Schema.optional(Schema.Number),
                 windowStart: Schema.optional(Schema.String),
             }),

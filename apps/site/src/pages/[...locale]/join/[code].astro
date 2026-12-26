@@ -17,7 +17,9 @@ if (code === null) {
 }
 ---
 
-<Base meta={[...pageMeta(meta.title, meta.description, { kind: "page", locale }), { content: "noindex", name: "robots" }]}>
+<Base
+    meta={[...pageMeta(meta.title, meta.description, { kind: "page", locale }), { content: "noindex", name: "robots" }]}
+>
     <Page lead={lead} title={title}>
         <JoinInfo code={code} />
     </Page>

@@ -23,7 +23,9 @@ const rows = pages.map(country);
 <Base
     meta={pageMeta(hub.meta.title, hub.meta.description, { kind: "country", locale })}
     scripts={[
-        ldJson(itemList(rows.map(({ country, slug }) => ({ name: country, url: pageUrl(`/countries/${slug}`, locale) })))),
+        ldJson(
+            itemList(rows.map(({ country, slug }) => ({ name: country, url: pageUrl(`/countries/${slug}`, locale) })))
+        ),
         ldJson(
             breadcrumbList([
                 { name: "Outlayr", url: pageUrl("/", locale) },

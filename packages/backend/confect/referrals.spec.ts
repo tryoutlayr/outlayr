@@ -1,4 +1,4 @@
-import { FunctionSpec, GroupSpec } from "@confect/core";
+import { Cursor, FunctionSpec, GroupSpec } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 import { EntitlementHook } from "./mail.spec";
@@ -96,14 +96,14 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             name: "sweepGrants",
-            args: () => ({ cursor: Schema.NullOr(Schema.String), since: Schema.optional(Schema.Number) }),
+            args: () => ({ cursor: Schema.NullOr(Cursor.Cursor), since: Schema.optional(Schema.Number) }),
             returns: () => Schema.Null,
         })
     )
     .addFunction(
         FunctionSpec.internalMutation({
             name: "rewardPaidFriends",
-            args: () => ({ cursor: Schema.NullOr(Schema.String) }),
+            args: () => ({ cursor: Schema.NullOr(Cursor.Cursor) }),
             returns: () => Schema.Null,
         })
     )

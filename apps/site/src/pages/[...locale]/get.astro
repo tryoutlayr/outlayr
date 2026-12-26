@@ -16,7 +16,7 @@ if (prefix !== Astro.params.locale) {
 }
 const { meta } = useCopy("get");
 const platform = storePlatform(Astro.request.headers.get("user-agent") ?? "");
-const {search} = Astro.url;
+const { search } = Astro.url;
 Astro.response.headers.set("cache-control", "no-store");
 Astro.response.headers.set("vary", "User-Agent");
 Astro.response.headers.set("x-robots-tag", "noindex");

@@ -11,18 +11,18 @@ const PRUNE_BATCH_INTERVAL_MS = 1000;
 export const PRUNE_MAX_RETRIES = 4;
 const PRUNE_RETRY_BASE_MS = 5000;
 
-type PruneBatchOutcome = { cursor: string; failed: false; isDone: boolean } | { failed: true };
+type PruneBatchOutcome<C extends string> = { cursor: C; failed: false; isDone: boolean } | { failed: true };
 
-interface PruneStep {
-    cursor: string | null;
+interface PruneStep<C extends string> {
+    cursor: C | null;
     delayMs: number;
     retries: number;
 }
 
-export function nextPruneStep(
-    outcome: PruneBatchOutcome,
-    current: { cursor: string | null; retries: number }
-): PruneStep | null {
+export function nextPruneStep<C extends string>(
+    outcome: PruneBatchOutcome<C>,
+    current: { cursor: C | null; retries: number }
+): PruneStep<C> | null {
     if (outcome.failed) {
         // A failed batch rolled its deletes back, so the retry resumes at the SAME cursor.
         if (current.retries >= PRUNE_MAX_RETRIES) {

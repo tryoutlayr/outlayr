@@ -1,4 +1,4 @@
-import { FunctionSpec, GroupSpec } from "@confect/core";
+import { Cursor, FunctionSpec, GroupSpec } from "@confect/core";
 import {
     BankAccount,
     BankAccountKind,
@@ -177,7 +177,7 @@ export const BankHolderRow = Schema.Struct({ holder: Schema.String, provider: Ba
 
 const AccountRef = { id: Id("bankAccounts") };
 
-const SweepPage = { cursor: Schema.NullOr(Schema.String) };
+const SweepPage = { cursor: Schema.NullOr(Cursor.Cursor) };
 
 export default GroupSpec.make()
     .addFunction(FunctionSpec.publicQuery({ args: () => ({}), name: "overview", returns: () => BankOverview }))
@@ -464,7 +464,7 @@ export default GroupSpec.make()
             args: () => SweepPage,
             name: "lapsed",
             returns: () =>
-                Schema.Struct({ cursor: Schema.NullOr(Schema.String), ids: Schema.Array(Id("bankAccounts")) }),
+                Schema.Struct({ cursor: Schema.NullOr(Cursor.Cursor), ids: Schema.Array(Id("bankAccounts")) }),
         })
     )
     .addFunction(FunctionSpec.internalAction({ args: () => SweepPage, name: "sweep", returns: () => Schema.Null }))
@@ -473,7 +473,7 @@ export default GroupSpec.make()
             args: () => SweepPage,
             name: "linkedUsers",
             returns: () =>
-                Schema.Struct({ cursor: Schema.NullOr(Schema.String), userIds: Schema.Array(Schema.String) }),
+                Schema.Struct({ cursor: Schema.NullOr(Cursor.Cursor), userIds: Schema.Array(Schema.String) }),
         })
     )
     .addFunction(
@@ -517,12 +517,12 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             args: () => ({
-                cursor: Schema.NullOr(Schema.String),
+                cursor: Schema.NullOr(Cursor.Cursor),
                 provider: BankingProviderName,
                 seenAt: Schema.Number,
             }),
             name: "retireInstitutions",
-            returns: () => Schema.NullOr(Schema.String),
+            returns: () => Schema.NullOr(Cursor.Cursor),
         })
     )
     .addFunction(

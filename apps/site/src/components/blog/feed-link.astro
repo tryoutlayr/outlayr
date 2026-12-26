@@ -9,4 +9,6 @@ const { locale } = useLocale();
 const target = href.startsWith("/") ? pageUrl(href, locale) : href;
 ---
 
-<a href={target}><slot /></a>
+<a href={target}>
+    <slot />
+</a>

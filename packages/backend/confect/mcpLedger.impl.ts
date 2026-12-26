@@ -1,3 +1,4 @@
+import type { Cursor } from "@confect/core";
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { isUsdValued } from "@outlayr/money/currency";
 import {
@@ -208,7 +209,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
     }: {
         readonly accountId?: string | undefined;
         readonly categoryId?: string | undefined;
-        readonly cursor?: string | undefined;
+        readonly cursor?: Cursor.Cursor | undefined;
         readonly from?: string | undefined;
         readonly kind?: "expense" | "income" | undefined;
         readonly limit?: number | undefined;

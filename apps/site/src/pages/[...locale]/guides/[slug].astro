@@ -68,36 +68,30 @@ const meta = pageMeta(page.metaTitle ?? branded(page.title), page.description, {
             : []),
     ]}
 >
-    {
-        screens ? (
-            <Fragment slot="head">
-                <script
-                    data-dark={screens.dark.srcSet}
-                    data-light={screens.light.srcSet}
-                    data-sizes={PLATE_SIZES}
-                    is:inline
-                    set:html={PRELOAD_SCREEN}
-                />
-            </Fragment>
-        ) : null
-    }
-    {
-        page.body?.length ? (
-            <DocGuide cards={cards} doc={page} updated={updated}>
-                <Body body={page.body} />
-            </DocGuide>
-        ) : null
-    }
-    {
-        guide ? (
-            <Guide
-                cards={cards}
-                cast={plateCast(locale)}
-                compared={new Map(compared.map((rival) => [rival.slug, rival.title]))}
-                guide={guide}
-                screens={screens}
-                updated={updated}
+    {screens ? (
+        <Fragment slot="head">
+            <script
+                data-dark={screens.dark.srcSet}
+                data-light={screens.light.srcSet}
+                data-sizes={PLATE_SIZES}
+                is:inline
+                set:html={PRELOAD_SCREEN}
             />
-        ) : null
-    }
+        </Fragment>
+    ) : null}
+    {page.body?.length ? (
+        <DocGuide cards={cards} doc={page} updated={updated}>
+            <Body body={page.body} />
+        </DocGuide>
+    ) : null}
+    {guide ? (
+        <Guide
+            cards={cards}
+            cast={plateCast(locale)}
+            compared={new Map(compared.map((rival) => [rival.slug, rival.title]))}
+            guide={guide}
+            screens={screens}
+            updated={updated}
+        />
+    ) : null}
 </Answer>

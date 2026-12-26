@@ -10,7 +10,7 @@ import { openUrl } from "./open-url";
 export const WALLET_SHORTCUT_URL: string | null = "https://www.icloud.com/shortcuts/8da78a0436dc4e94be4674ca6cb439db";
 
 /** iOS 27 keeps a shortcut's triggers inside it, so a shared link installs the whole automation. */
-export const TRIGGERS_IN_SHORTCUTS = Number.parseInt(String(Platform.Version), 10) >= 27;
+export const TRIGGERS_IN_SHORTCUTS = Number.parseFloat(String(Platform.Version)) >= 27;
 
 export const BANK_SHORTCUT_URL = "https://www.icloud.com/shortcuts/e0327cbcd7b34718ba42cae568f0dc12";
 

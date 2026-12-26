@@ -62,7 +62,6 @@ export function MoveDialog({
         if (!ready || !to) {
             return;
         }
-        // oxlint-disable-next-line react/purity -- runs on a click, not during render.
         const plan = planOf(committer.current(), to.localId, Date.now());
         // A sync or another tab may have changed what the preview counted; show the new counts before anything moves.
         if (plan.kind !== "ready" || plan.stamp !== ready.stamp) {

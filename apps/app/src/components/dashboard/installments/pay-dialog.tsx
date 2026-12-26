@@ -381,7 +381,6 @@ export function PayDialog({ all, draft, feeFirst, target, view, ...dialog }: Dia
                 noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
-                    // oxlint-disable-next-line react/purity -- runs on submit, not during render.
                     submit(Date.now());
                 }}
             >

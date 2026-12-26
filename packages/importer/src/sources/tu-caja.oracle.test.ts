@@ -1603,7 +1603,9 @@ describe("tu caja export oracle", () => {
                     const first = entries.find(({ note }) => note === "Row 0");
                     const second = entries.find(({ note }) => note === "Row 1");
                     if (first && second) {
-                        [first.createdAt, second.createdAt] = [second.createdAt, first.createdAt];
+                        const { createdAt } = first;
+                        first.createdAt = second.createdAt;
+                        second.createdAt = createdAt;
                     }
                     return entries.sort((a, b) => b.createdAt - a.createdAt);
                 }),

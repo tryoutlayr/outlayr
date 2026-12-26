@@ -26,7 +26,7 @@ const toc = headings(body).filter(({ style }) => style === "h2");
         kind: "legal",
         locale,
     })}
-    scripts={[ldJson(legalPage(locale, slug, title,day))]}
+    scripts={[ldJson(legalPage(locale, slug, title, day))]}
 >
     <LegalDocument day={day} intro={intro} slug={slug} title={title} toc={toc}>
         <Body body={body} />

@@ -14,25 +14,25 @@ allowBuilds:
     unrs-resolver: false
     workerd: true
 catalog:
-    "@better-auth/expo": 1.7.25
-    "@confect/cli": ^11.1.0
-    "@confect/core": ^11.1.0
-    "@confect/server": ^11.1.0
+    "@better-auth/expo": ~1.7.25
+    "@confect/cli": ^12.0.0
+    "@confect/core": ^12.0.0
+    "@confect/server": ^12.0.0
     "@convex-dev/better-auth": ^0.13.1
-    "@effect/atom-react": ~4.2.1
-    better-auth: 1.7.25
-    convex: ^1.51.1
+    "@effect/atom-react": ~4.2.2
+    better-auth: ~1.7.25
+    convex: ^1.52.0
     dotenv: ^18.0.10
-    effect: ~4.2.1
-    intlayer: ^9.11.0
-    react-intlayer: ^9.11.0
-    react-native-intlayer: ^9.11.0
-    vite-intlayer: ^9.11.0
+    effect: ~4.2.2
+    intlayer: ^9.13.0
+    react-intlayer: ^9.13.0
+    react-native-intlayer: ^9.13.0
+    vite-intlayer: ^9.13.0
     zod: ^4.6.7
     typescript: ~6.0.3
-    varlock: 1.25.0
-    vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-    vite-plus: 1.8.0
+    varlock: 1.26.0
+    vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+    vite-plus: 1.12.0
 packageExtensions:
     "@tanstack/react-router":
         peerDependencies:
@@ -63,10 +63,10 @@ packageExtensions:
             "@types/react":
                 optional: true
 patchedDependencies:
-    convex@1.51.1: patches/convex@1.51.1.patch
+    convex@1.52.0: patches/convex@1.52.0.patch
     "@convex-dev/better-auth@0.13.1": patches/@convex-dev__better-auth@0.13.1.patch
     "@expo/ui@58.2.1": patches/@expo__ui@58.2.1.patch
-    "@intlayer/engine@9.11.0": patches/@intlayer__engine@9.11.0.patch
+    "@intlayer/engine@9.13.0": patches/@intlayer__engine@9.13.0.patch
     "@tanstack/ai-mcp@1.0.0": patches/@tanstack__ai-mcp@1.0.0.patch
     expo-router@58.1.2: patches/expo-router@58.1.2.patch
     expo-widgets@58.0.35: patches/expo-widgets@58.0.35.patch

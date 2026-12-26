@@ -23,9 +23,7 @@ const description = meta.description(prices);
         monthly: prices.monthly,
         yearly: prices.yearly,
     })}
-    scripts={[
-        ldJson(webPage(locale, "/pricing", { mainEntity: { "@id": APP_ID }, name: meta.title })),
-    ]}
+    scripts={[ldJson(webPage(locale, "/pricing", { mainEntity: { "@id": APP_ID }, name: meta.title }))]}
 >
     <PricingPage visitor={visitor} />
 </Base>
