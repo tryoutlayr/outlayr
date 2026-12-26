@@ -17,7 +17,7 @@
         "@convex-dev/better-auth": "catalog:",
         "@convex-dev/mcp": "0.1.0",
         "@convex-dev/rate-limiter": "^0.5.0",
-        "@convex-dev/workpool": "^0.4.16",
+        "@convex-dev/workpool": "^0.5.1",
         "@opencoredev/email-sdk": "3.1.0",
         "@outlayr/ai": "workspace:*",
         "@outlayr/banking": "workspace:*",
