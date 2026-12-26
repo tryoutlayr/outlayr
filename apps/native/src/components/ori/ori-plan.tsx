@@ -12,8 +12,8 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useNow } from "@/data/use-now";
 import { formatRelativeDay } from "@/domain/dates";
 import { minorUnitsFor } from "@/domain/money";
-import { chosenWrites, isChosen } from "@/domain/ori-plan";
-import type { PlanProblem, PlanRow, ReadPlan } from "@/domain/ori-plan";
+import { chosenWrites, isChosen, lacksAnswer } from "@/domain/ori-plan";
+import type { PlanRow, ReadPlan } from "@/domain/ori-plan";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
@@ -43,16 +43,13 @@ const onlyRemoves = (rows: readonly PlanRow[]) =>
     rows.every(({ write }) => write === null || write.do === "removeBudget" || write.do === "removeGoal") &&
     rows.some(({ write }) => write !== null);
 
-/** What the person can still say or pick to make the row whole. */
-const LACKS: ReadonlySet<PlanProblem["kind"]> = new Set(["incomplete", "needsAccount", "needsCategory", "needsDate"]);
-
 export const planCount = (plan: ReadPlan) => chosenWrites(plan).length;
 
 export function planTitle(plan: ReadPlan, t: TranslateFn): string {
     const count = planCount(plan);
     if (count === 0) {
         const asks = plan.rows.some(({ choice }) => choice !== null);
-        const lacks = plan.rows.some(({ problem }) => problem !== null && LACKS.has(problem.kind));
+        const lacks = plan.rows.some(lacksAnswer);
         const empty = lacks ? "voice.plan.lacks" : "voice.plan.none";
         return t(asks ? "voice.plan.which" : empty);
     }

@@ -93,7 +93,7 @@ function makeTransport(overrides: Partial<VoiceThreadTransport> = {}): VoiceThre
     };
 }
 
-function mount(transport: VoiceThreadTransport, pool?: CapturePool) {
+function mount(transport: VoiceThreadTransport, pool?: CapturePool, waits = false) {
     return renderHook(() =>
         useVoiceEntry({
             context: { currency: "USD" },
@@ -101,6 +101,7 @@ function mount(transport: VoiceThreadTransport, pool?: CapturePool) {
             pool,
             request: REQUEST,
             transport,
+            waits,
         })
     );
 }
@@ -220,6 +221,23 @@ describe("useVoiceEntry", () => {
         expect(second?.captureId).toBe(first?.captureId);
         expect(transcript.open).toHaveBeenCalledOnce();
         expect(transport.openStream).toHaveBeenCalledOnce();
+    });
+
+    it("spends no capture when it opens waiting, until something is asked", async () => {
+        const transport = makeTransport();
+        const { result } = mount(transport, undefined, true);
+        // The way back from Android's camera is read before the mic would open.
+        await act(async () => {
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+        });
+        expect(result.current.phase.kind).toBe("idle");
+        expect(transport.openStream).not.toHaveBeenCalled();
+        await act(async () => {
+            result.current.listenAgain();
+        });
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
     });
 
     it("names a new capture once a request is answered, and keeps the name through a retry", async () => {

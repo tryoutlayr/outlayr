@@ -1,10 +1,12 @@
+import { PlanStep } from "@outlayr/backend/confect/lib/voiceDraft";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import type { RecurringType } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import { zonedCalendar, DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import * as Schema from "effect/Schema";
 
-import type { PlanStep, ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/cloud-ai";
+import type { ThreadTurn, VoiceDraft, VoiceQuote, VoiceRecurrence } from "@/lib/cloud-ai";
 
 import { pendingCategoryFor } from "./category-presets";
 import type { PendingCategory } from "./category-presets";
@@ -430,16 +432,7 @@ export function shouldPreview(text: string, probability: number | undefined, pre
     );
 }
 
-const STEPS: ReadonlySet<PlanStep["do"]> = new Set([
-    "add",
-    "budget",
-    "debt",
-    "delete",
-    "edit",
-    "goal",
-    "payday",
-    "payment",
-]);
+const canCarryOut = Schema.is(PlanStep);
 
 export function turnResult(turn: ThreadTurn | undefined) {
     if (!turn || turn.provisional) {
@@ -454,7 +447,7 @@ export function turnResult(turn: ThreadTurn | undefined) {
     if (turn.proposed.draft === null) {
         const { plan, question } = turn.proposed;
         // A newer server can send steps this build cannot carry out. The miss that comes along says so.
-        if (plan?.every((step) => STEPS.has(step.do))) {
+        if (plan?.every((step) => canCarryOut(step))) {
             const { changed } = turn.proposed;
             return { changed: changed ?? null, kind: "planned", order: turn.order, plan, text: turn.said } as const;
         }
@@ -466,6 +459,7 @@ export function turnResult(turn: ThreadTurn | undefined) {
                 handoff: turn.proposed.handoff ?? null,
                 kind: "missed",
                 miss: turn.proposed.miss,
+                open: turn.proposed.open ?? null,
                 order: turn.order,
                 text: turn.said,
             } as const;

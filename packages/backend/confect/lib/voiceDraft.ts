@@ -104,6 +104,9 @@ export type DebtVerb = (typeof DEBT_VERBS)[number];
 /** What a step can be about besides an entry. */
 export const MONEY_KINDS = ["budget", "goal", "payday", "payment", ...DEBT_VERBS] as const;
 
+/** What a step can be about in the app itself. */
+export const SETUP_KINDS = ["account", "category", "creditAccount", "incomeCategory", "screen", "setting"] as const;
+
 const NullableText = Schema.NullOr(Schema.String);
 
 /** Sets the limit of a category, or of everything, over the one there is. */
@@ -187,11 +190,94 @@ export const MoneyStep = Schema.Union([BudgetStep, DebtStep, GoalStep, PaydaySte
 
 export type MoneyStep = typeof MoneyStep.Type;
 
+export const AccountStep = Schema.Struct({
+    /** What a new one holds, or owes when it is credit. */
+    amount: Schema.NullOr(Schema.Number),
+    currency: NullableText,
+    do: Schema.Literal("account"),
+    how: Schema.Literals(["add", "archive", "rename"]),
+    /** Money owed, like a credit card. Only told apart for a new one. */
+    isCredit: Schema.Boolean,
+    /** Its name now. Null for a new one. */
+    matching: NullableText,
+    /** Null when it is only put away. */
+    name: NullableText,
+});
+
+export type AccountStep = typeof AccountStep.Type;
+
+export const CategoryStep = Schema.Struct({
+    do: Schema.Literal("category"),
+    how: Schema.Literals(["add", "rename"]),
+    income: Schema.Boolean,
+    matching: NullableText,
+    name: Schema.String,
+    /** The one a new one goes inside. */
+    parentName: NullableText,
+});
+
+export type CategoryStep = typeof CategoryStep.Type;
+
+export const ORI_SETTINGS = ["budgetAlerts", "currency", "hideAmounts", "reminders", "theme"] as const;
+
+export const SettingStep = Schema.Struct({
+    do: Schema.Literal("setting"),
+    setting: Schema.Literals(ORI_SETTINGS),
+    /** "on" or "off", a currency code, or "light", "dark" or "system". */
+    value: Schema.String,
+});
+
+export type SettingStep = typeof SettingStep.Type;
+
+export const SetupStep = Schema.Union([AccountStep, CategoryStep, SettingStep]);
+
+export type SetupStep = typeof SetupStep.Type;
+
+export const ORI_SCREENS = [
+    "account",
+    "accounts",
+    "banks",
+    "budgets",
+    "calculator",
+    "categories",
+    "debts",
+    "deleted",
+    "erase",
+    "exchange",
+    "export",
+    "goals",
+    "import",
+    "insights",
+    "installments",
+    "invite",
+    "newInstallments",
+    "notifications",
+    "plan",
+    "profile",
+    "recap",
+    "restore",
+    "search",
+    "settings",
+    "sync",
+    "upcoming",
+] as const;
+
+/** A part of the app to show. Older apps say what the `unsupported` miss that comes along says. */
+export const OpenScreen = Schema.Struct({
+    accountName: NullableText,
+    /** What they gave in an exchange, when said. */
+    given: Schema.optional(Schema.Struct({ amount: Schema.Finite, currency: Schema.String })),
+    screen: Schema.Literals(ORI_SCREENS),
+});
+
+export type OpenScreen = typeof OpenScreen.Type;
+
 export const PlanStep = Schema.Union([
     Schema.Struct({ do: Schema.Literal("add"), draft: VoiceDraft }),
     Schema.Struct({ do: Schema.Literal("edit"), find: EntryFind, set: EntryChange }),
     Schema.Struct({ do: Schema.Literal("delete"), find: EntryFind }),
     ...MoneyStep.members,
+    ...SetupStep.members,
 ]);
 
 export type PlanStep = typeof PlanStep.Type;
@@ -215,6 +301,7 @@ export const ProposedDraft = Schema.Struct({
     /** The image belongs to another screen, which reads it under the same capture. */
     handoff: Schema.optional(Schema.Literal("installments")),
     miss: Schema.optional(DraftMiss),
+    open: Schema.optional(OpenScreen),
     /** Several changes, or any to what is already saved. Comes with the `unsupported` miss, like `question`. */
     plan: Schema.optional(Schema.Array(PlanStep)),
     /** Comes with the `unsupported` miss, which is what an app that cannot answer questions shows. */

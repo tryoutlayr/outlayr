@@ -9,6 +9,7 @@ import { Meta } from "./app-meta-core";
 import { kept } from "./deletion-plan";
 import type { PendingDeletes } from "./deletion-plan";
 import { readOriMoney } from "./ori-money-ledger";
+import { readOriSettings } from "./ori-settings";
 import { livePartsQuery, partsByEntryIn } from "./splits-core";
 
 /** Two saved in the same instant come in the order they were written. */
@@ -107,10 +108,15 @@ export function readOriPlanLedger(db: Database, now: Date, pending: PendingDelet
             .all()
             .map((row) => [row.id, row])
     );
+    const presets = [...categoriesById.values()].flatMap(({ income, preset }) =>
+        preset === null ? [] : [{ income, name: preset }]
+    );
     return {
         ...readOriMoney(db, now),
         categoriesById,
         items: [...entries, ...moves].sort((a, b) => b.date.getTime() - a.date.getTime()),
         parts: partsByEntryIn(livePartsQuery(db).all(), categoriesById),
+        presets,
+        settings: readOriSettings(db),
     };
 }

@@ -4,7 +4,7 @@ import type { PartsByEntry } from "@outlayr/money/split";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import type { Language } from "@/i18n/languages";
-import type { EntryChange, EntryFind, MoneyStep, PlanStep } from "@/lib/cloud-ai";
+import type { EntryChange, EntryFind, MoneyStep, PlanStep, SetupStep } from "@/lib/cloud-ai";
 
 import type { InsightsCalendar } from "./insights";
 import { minorUnitsFor } from "./money";
@@ -12,6 +12,8 @@ import { categoryScope, foldOriText, matchesText, named, namedCategories, resolv
 import type { OriMeasureSubject } from "./ori-answer";
 import { broughtDown, clashes, MAX_CHOICES, moneyRows, moneyStillReads, pastFreePlan } from "./ori-money";
 import type { MoneyProblem, MoneyWrite, OriMoneyLedger } from "./ori-money";
+import { setupRows, setupStillReads } from "./ori-setup";
+import type { OriSetting, OriSettings, SettingWrite, SetupWrite } from "./ori-setup";
 import {
     foldName,
     resolveVoiceDraft,
@@ -70,7 +72,7 @@ export type EntryWrite =
     | { do: "delete"; item: SavedOriItem }
     | { do: "edit"; item: SavedOriItem; patch: OriPatch };
 
-export type PlanWrite = EntryWrite | MoneyWrite;
+export type PlanWrite = EntryWrite | MoneyWrite | SetupWrite;
 
 export type PlanProblem =
     | MoneyProblem
@@ -83,12 +85,18 @@ export type PlanRow = {
     choice: string | null;
     key: string;
     name: string;
+    /** Pay that has no name is still told apart from an entry when it cannot be saved. */
+    payday?: true;
+    /** A setting is named by the screen, in the words the settings use. */
+    setting?: OriSetting;
 } & ({ problem: null; write: PlanWrite } | { problem: PlanProblem; write: null });
 
 export interface OriPlanLedger extends OriMoneyLedger {
     /** Newest first. */
     items: readonly SavedOriItem[];
     parts: PartsByEntry;
+    presets: readonly { income: boolean; name: string }[];
+    settings: OriSettings;
 }
 
 export interface OriPlanInput {
@@ -351,9 +359,28 @@ function changedRows(step: Extract<PlanStep, { find: EntryFind }>, index: number
 export const isEntryWrite = (write: PlanWrite): write is EntryWrite =>
     write.do === "add" || write.do === "delete" || write.do === "edit";
 
-const moneyIn = (write: PlanWrite | null) => (write === null || isEntryWrite(write) ? null : write);
+const SETUP: ReadonlySet<PlanWrite["do"]> = new Set([
+    "addAccount",
+    "addCategory",
+    "archiveAccount",
+    "renameAccount",
+    "renameCategory",
+    "setting",
+] satisfies SetupWrite["do"][]);
 
-const isMoneyStep = (step: PlanStep): step is MoneyStep => !("find" in step || "draft" in step);
+export const isSetupWrite = (write: PlanWrite): write is SetupWrite => SETUP.has(write.do);
+
+export const isSettingWrite = (write: PlanWrite): write is SettingWrite => write.do === "setting";
+
+const beyondEntries = (write: PlanWrite | null) => (write === null || isEntryWrite(write) ? null : write);
+
+const moneyIn = (write: PlanWrite | null) =>
+    write === null || isEntryWrite(write) || isSetupWrite(write) ? null : write;
+
+const isSetupStep = (step: PlanStep): step is SetupStep =>
+    step.do === "account" || step.do === "category" || step.do === "setting";
+
+const isMoneyStep = (step: PlanStep): step is MoneyStep => !("find" in step || "draft" in step || isSetupStep(step));
 
 /** The accounts whose balance a change to a saved entry can move. */
 function movedAccounts(writes: readonly (PlanWrite | null)[]): Set<string> {
@@ -412,6 +439,9 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
     };
     const rows = merged(
         plan.flatMap((step, index): PlanRow[] => {
+            if (isSetupStep(step)) {
+                return setupRows(step, ledger);
+            }
             if (isMoneyStep(step)) {
                 return moneyRows(step, index, { calendar, ledger, now, nthKey: (key) => `${key}:${nthOf(key)}` });
             }
@@ -427,13 +457,13 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
     );
     const money = rows.map(({ choice, key, write }) => ({ choice, key, write: moneyIn(write) }));
     const problems = new Map<string, PlanProblem>(clashes(money, movedAccounts(rows.map(({ write }) => write))));
-    for (const key of locked ? pastFreePlan(money, ledger) : []) {
+    const beyond = rows.map(({ key, write }) => ({ key, write: beyondEntries(write) }));
+    for (const key of locked ? pastFreePlan(beyond, ledger) : []) {
         problems.set(key, { kind: "needsPro" });
     }
     return rows.map((row) => {
-        const { choice, key, name } = row;
-        const problem = problems.get(key);
-        return problem === undefined ? row : { choice, key, name, problem, write: null };
+        const problem = problems.get(row.key);
+        return problem === undefined ? row : { ...row, problem, write: null };
     });
 }
 
@@ -454,6 +484,14 @@ export const filedRows = (rows: readonly PlanRow[], filings: PlanFilings): PlanR
         const draft = { ...problem.draft, ...filing, categoryUnresolved: false };
         return { choice, key, name, problem: null, write: { do: "add", draft } };
     });
+
+/** What the person can still say or pick to make the row whole. */
+const LACKS: ReadonlySet<PlanProblem["kind"]> = new Set(["incomplete", "needsAccount", "needsCategory", "needsDate"]);
+
+export const lacksAnswer = ({ problem }: PlanRow) => problem !== null && LACKS.has(problem.kind);
+
+/** False for a plan that only says why nothing can be done, which is over once it is read. */
+export const canStillSave = (rows: readonly PlanRow[]) => rows.some((row) => row.write !== null || lacksAnswer(row));
 
 /** The person's own taps, over what each row starts as. */
 export type PlanChoices = ReadonlyMap<string, boolean>;
@@ -507,10 +545,11 @@ export function chosenWrites({ choices, rows }: ReadPlan): PlanWrite[] {
 
 /** Whether everything the plan reads is still as it was when the person read it. */
 export function stillReads(writes: readonly PlanWrite[], ledger: OriPlanLedger, locked: boolean) {
-    const money = writes.map((write, index) => ({ choice: null, key: String(index), write: moneyIn(write) }));
-    if (locked && pastFreePlan(money, ledger).size > 0) {
+    const beyond = writes.map((write, index) => ({ key: String(index), write: beyondEntries(write) }));
+    if (locked && pastFreePlan(beyond, ledger).size > 0) {
         return false;
     }
+    const money = writes.map((write, index) => ({ choice: null, key: String(index), write: moneyIn(write) }));
     if (clashes(money, movedAccounts(writes)).size > 0) {
         return false;
     }
@@ -520,6 +559,9 @@ export function stillReads(writes: readonly PlanWrite[], ledger: OriPlanLedger, 
     const accountLives = (id: string | null | undefined) => id == null || open.has(id);
     const categoryLives = (id: string | null | undefined) => id == null || categoriesById.has(id);
     return writes.every((write) => {
+        if (isSetupWrite(write)) {
+            return setupStillReads(write, ledger);
+        }
         if (!isEntryWrite(write)) {
             return moneyStillReads(write, ledger);
         }

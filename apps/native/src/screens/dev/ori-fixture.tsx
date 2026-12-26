@@ -102,7 +102,14 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     }
     if (state === "amount") {
         return {
-            phase: { handoff: null, kind: "missed", miss: "amount", order: 0, text: "Registra… en Farmatodo" },
+            phase: {
+                handoff: null,
+                kind: "missed",
+                miss: "amount",
+                open: null,
+                order: 0,
+                text: "Registra… en Farmatodo",
+            },
             quotes: null,
             raw: null,
             requestText: "Registra… en Farmatodo",
@@ -111,7 +118,14 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     }
     if (state === "offtopic") {
         return {
-            phase: { handoff: null, kind: "missed", miss: "offTopic", order: 0, text: "Escríbeme un código en Python" },
+            phase: {
+                handoff: null,
+                kind: "missed",
+                miss: "offTopic",
+                open: null,
+                order: 0,
+                text: "Escríbeme un código en Python",
+            },
             quotes: null,
             raw: null,
             requestText: "Escríbeme un código en Python",
@@ -120,7 +134,14 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
     }
     if (state === "unsupported") {
         return {
-            phase: { handoff: null, kind: "missed", miss: "unsupported", order: 0, text: "Cierra mi sesión" },
+            phase: {
+                handoff: null,
+                kind: "missed",
+                miss: "unsupported",
+                open: null,
+                order: 0,
+                text: "Cierra mi sesión",
+            },
             quotes: null,
             raw: null,
             requestText: "Cierra mi sesión",
@@ -133,6 +154,7 @@ function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
                 handoff: state === "installments" ? state : null,
                 kind: "missed",
                 miss: PHOTO_MISS[state],
+                open: null,
                 order: 0,
                 text: "",
             },
@@ -272,6 +294,7 @@ function OriFixtureScreen({
                 onListenAgain={NOOP}
                 onManual={NOOP}
                 onPlan={NOOP}
+                onOpenAgain={null}
                 onOpenUnsaved={NOOP}
                 onRetrySame={NOOP}
                 onSave={NOOP}
@@ -373,6 +396,21 @@ function planRows(nowMs: number): PlanRow[] {
                 read: [],
                 verb: "lent",
             },
+        },
+        {
+            choice: null,
+            key: "account",
+            name: "Visa",
+            problem: null,
+            write: { balance: -500, currency: "USD", do: "addAccount", kind: "liability", name: "Visa" },
+        },
+        {
+            choice: null,
+            key: "setting",
+            name: "",
+            problem: null,
+            setting: "theme",
+            write: { do: "setting", setting: "theme", value: "dark", was: "system" },
         },
         {
             choice: null,

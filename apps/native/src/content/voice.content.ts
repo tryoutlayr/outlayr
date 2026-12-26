@@ -731,13 +731,13 @@ const voice = {
             pt: "Só ajudo com o seu dinheiro.",
         }),
         "voice.miss.unsupported.body": t({
-            en: "For now I handle expenses, income, transfers, budgets, goals, debts and payments, and answer questions about your money.",
-            de: "Vorerst kümmere ich mich um Ausgaben, Einnahmen, Umbuchungen, Budgets, Ziele, Schulden und Zahlungen und beantworte Fragen zu deinem Geld.",
-            es: "Por ahora me encargo de gastos, ingresos, transferencias, presupuestos, metas, deudas y pagos, y respondo preguntas sobre tu dinero.",
-            fr: "Pour l'instant, je m'occupe des dépenses, des revenus, des virements, des budgets, des objectifs, des dettes et des paiements, et je réponds à vos questions sur votre argent.",
-            pt: "Por enquanto cuido de gastos, entradas, transferências, orçamentos, metas, dívidas e pagamentos, e respondo perguntas sobre o seu dinheiro.",
+            en: "I log and change your money, budgets, goals, debts, accounts and settings, answer questions about them, and open any part of the app.",
+            de: "Ich erfasse und ändere dein Geld, Budgets, Ziele, Schulden, Konten und Einstellungen, beantworte Fragen dazu und öffne jeden Bereich der App.",
+            es: "Registro y cambio tu dinero, presupuestos, metas, deudas, cuentas y ajustes, respondo preguntas sobre ellos y abro cualquier parte de la app.",
+            fr: "J'enregistre et je modifie votre argent, vos budgets, objectifs, dettes, comptes et réglages, je réponds à vos questions et j'ouvre n'importe quelle partie de l'app.",
+            pt: "Registro e mudo seu dinheiro, orçamentos, metas, dívidas, contas e ajustes, respondo perguntas sobre eles e abro qualquer parte do app.",
             "pt-PT":
-                "Para já, trato de despesas, rendimentos, transferências, orçamentos, objetivos, dívidas e pagamentos, e respondo a perguntas sobre o teu dinheiro.",
+                "Registo e altero o teu dinheiro, orçamentos, objetivos, dívidas, contas e definições, respondo a perguntas sobre eles e abro qualquer parte da app.",
         }),
         "voice.miss.unsupported.title": t({
             en: "I can't do that yet.",
@@ -745,6 +745,21 @@ const voice = {
             es: "Eso todavía no lo hago.",
             fr: "Je ne sais pas encore faire ça.",
             pt: "Ainda não faço isso.",
+        }),
+        "voice.open.again": t({
+            en: "Open Again",
+            de: "Noch einmal öffnen",
+            es: "Abrir de nuevo",
+            fr: "Ouvrir de nouveau",
+            pt: "Abrir de novo",
+        }),
+        "voice.open.title": t({
+            en: "I opened it for you.",
+            de: "Ich habe es für dich geöffnet.",
+            es: "Ya te lo abrí.",
+            fr: "Je vous l'ai ouvert.",
+            pt: "Já abri para você.",
+            "pt-PT": "Já o abri para ti.",
         }),
         "voice.plan.delete_one": t({
             en: "Delete 1 entry",
@@ -824,6 +839,13 @@ const voice = {
             pt: "Falta algo. Me diga o resto.",
             "pt-PT": "Falta algo. Diz-me o resto.",
         }),
+        "voice.plan.problem.nameTaken": t({
+            en: "That name is already taken.",
+            de: "Der Name ist schon vergeben.",
+            es: "Ya hay otra con ese nombre.",
+            fr: "Ce nom est déjà pris.",
+            pt: "Esse nome já está em uso.",
+        }),
         "voice.plan.problem.needsCategory": t({
             en: "Choose a category",
             de: "Kategorie wählen",
@@ -839,6 +861,14 @@ const voice = {
             fr: "Je ne le trouve pas.",
             pt: "Não encontrei.",
             "pt-PT": "Não o encontro.",
+        }),
+        "voice.plan.problem.notHere": t({
+            en: "Not available on this phone.",
+            de: "Auf diesem Handy nicht verfügbar.",
+            es: "No está disponible en este teléfono.",
+            fr: "Non disponible sur ce téléphone.",
+            pt: "Não disponível neste celular.",
+            "pt-PT": "Não disponível neste telemóvel.",
         }),
         "voice.plan.problem.same": t({
             en: "Already like that.",
