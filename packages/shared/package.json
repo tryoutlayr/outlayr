@@ -38,8 +38,8 @@
     },
     "devDependencies": {
         "@outlayr/config": "workspace:*",
-        "@types/node": "^26.6.5",
-        "@types/react": "^19.2.18",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.4",
         "typescript": "catalog:"
     }
 }

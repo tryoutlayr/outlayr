@@ -10,11 +10,11 @@
         "check-types": "effect-tsgo tsc --noEmit --checkers 1"
     },
     "dependencies": {
-        "@hugeicons-pro/core-solid-rounded": "^4.4.0"
+        "@hugeicons-pro/core-solid-rounded": "^4.5.1"
     },
     "devDependencies": {
         "@outlayr/config": "workspace:*",
-        "@types/node": "^26.6.5",
+        "@types/node": "^26.6.12",
         "typescript": "^6"
     }
 }

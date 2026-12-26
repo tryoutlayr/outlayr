@@ -777,9 +777,11 @@ function workbookBytes({ format, columns, duplicate }: Workbook) {
         return bytes.slice(0, bytes.length / 2);
     }
     if (format === "oversized") {
-        // Declare an oversized ZIP member without allocating the expanded workbook.
+        // Declare an oversized ZIP member without allocating the expanded workbook. It is marked as stored because
+        // fflate rejects a deflated member that claims more than 1032 times its compressed size.
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         const directory = view.getUint32(bytes.length - 6, true);
+        view.setUint16(directory + 10, 0, true);
         view.setUint32(directory + 24, 51 * 1024 * 1024, true);
     }
     return bytes;

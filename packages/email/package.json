@@ -15,18 +15,18 @@
         "test": "vp test run"
     },
     "dependencies": {
-        "@react-email/render": "2.2.0",
+        "@react-email/render": "2.3.2",
         "react": "19.3.1",
         "react-dom": "19.3.1"
     },
     "devDependencies": {
         "@outlayr/config": "workspace:*",
-        "@react-email/ui": "6.11.5",
-        "@types/node": "^26.6.5",
-        "@types/react": "^19.2.18",
-        "@types/react-dom": "^19.2.7",
+        "@react-email/ui": "6.11.23",
+        "@types/node": "^26.6.12",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
         "effect": "catalog:",
-        "react-email": "6.11.5",
+        "react-email": "6.11.23",
         "typescript": "catalog:"
     }
 }

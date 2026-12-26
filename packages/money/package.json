@@ -96,13 +96,13 @@
         "test:watch": "vp test"
     },
     "dependencies": {
-        "@noble/hashes": "^2.4.0",
+        "@noble/hashes": "^2.5.0",
         "dinero.js": "^2.0.2",
         "effect": "catalog:"
     },
     "devDependencies": {
         "@outlayr/config": "workspace:*",
-        "@types/node": "^26.6.5",
+        "@types/node": "^26.6.12",
         "cldr-core": "45.0.0",
         "cldr-numbers-modern": "45.0.0",
         "fast-check": "^4.10.3",

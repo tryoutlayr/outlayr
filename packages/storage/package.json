@@ -14,7 +14,7 @@
     },
     "dependencies": {
         "convex": "catalog:",
-        "files-sdk": "3.2.0"
+        "files-sdk": "3.3.0"
     },
     "devDependencies": {
         "typescript": "catalog:",
