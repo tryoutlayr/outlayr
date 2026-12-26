@@ -38,10 +38,12 @@ import {
 import { Stack } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { use } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccountTile } from "@/components/account-tile";
 import { HeroNumber } from "@/components/amount-text";
+import { EditorCta } from "@/components/editor-cta";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { toolbarIcon } from "@/components/toolbar-icons";
 import { BODY, ROW, rowLabel } from "@/components/transaction-form/style";
@@ -71,6 +73,7 @@ export function NewDebt(props: NewDebtProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const colors = useColors();
+    const insets = useSafeAreaInsets();
     const { showCents } = useDisplaySettings().state;
     const headerHeight = use(HeaderHeightContext) ?? 0;
     const form = useNewDebtForm(props);
@@ -89,8 +92,8 @@ export function NewDebt(props: NewDebtProps) {
 
     return (
         <View style={{ backgroundColor: colors.groupedBackground, flex: 1 }}>
-            <Stack.Toolbar placement="right">
-                {form.discard === null ? null : (
+            {form.discard === null ? null : (
+                <Stack.Toolbar placement="right">
                     <Stack.Toolbar.Button
                         accessibilityLabel={t("debts.pushed.discard")}
                         onPress={form.discard}
@@ -98,15 +101,8 @@ export function NewDebt(props: NewDebtProps) {
                     >
                         <Stack.Toolbar.Icon {...toolbarIcon("delete")} />
                     </Stack.Toolbar.Button>
-                )}
-                <Stack.Toolbar.Button
-                    accessibilityLabel={t("common.save")}
-                    disabled={!form.canSave}
-                    onPress={form.onSave}
-                >
-                    <Stack.Toolbar.Icon {...toolbarIcon("done")} />
-                </Stack.Toolbar.Button>
-            </Stack.Toolbar>
+                </Stack.Toolbar>
+            )}
 
             <View className="items-center gap-4 px-5 pb-2" style={{ paddingTop: headerHeight + 8 }}>
                 <Host style={{ alignSelf: "stretch", height: SEGMENT_HEIGHT }}>
@@ -140,113 +136,120 @@ export function NewDebt(props: NewDebtProps) {
                 </Pressable>
             </View>
 
-            <Host style={{ flex: 1 }}>
-                <ScrollView modifiers={[scrollDismissesKeyboard("immediately")]}>
-                    <VStack modifiers={[padding({ horizontal: 20, top: 8 })]} spacing={0}>
-                        <Divider modifiers={hairline} />
-                        <PayBackByField form={form} />
-                        <Divider modifiers={hairline} />
-                        <InterestRateField form={form} />
-                        <Divider modifiers={hairline} />
-                        <PersonField
-                            label={form.personLabel}
-                            lockedName={form.lockedPerson?.name ?? null}
-                            nameState={nameState}
-                            onName={form.setName}
-                        />
-                        {form.suggestions.map((row) => (
-                            <PersonSuggestion
-                                key={row.id}
-                                onPick={() => {
-                                    nameState.set(row.name);
-                                    form.setName(row.name);
-                                }}
-                                person={row}
+            {/* The card starts below the status bar, and the button already keeps clear of the home indicator. */}
+            <KeyboardAvoidingView
+                behavior="padding"
+                className="flex-1"
+                keyboardVerticalOffset={insets.top - insets.bottom}
+            >
+                <Host style={{ flex: 1 }}>
+                    <ScrollView modifiers={[scrollDismissesKeyboard("immediately")]}>
+                        <VStack modifiers={[padding({ horizontal: 20, top: 8 })]} spacing={0}>
+                            <Divider modifiers={hairline} />
+                            <PayBackByField form={form} />
+                            <Divider modifiers={hairline} />
+                            <InterestRateField form={form} />
+                            <Divider modifiers={hairline} />
+                            <PersonField
+                                label={form.personLabel}
+                                lockedName={form.lockedPerson?.name ?? null}
+                                nameState={nameState}
+                                onName={form.setName}
                             />
-                        ))}
-                        <Divider modifiers={hairline} />
-                        {soldOnCredit ? (
-                            <PickerField
-                                chevron
-                                label={t("transaction.field.category")}
-                                onPress={() => present(form.categorySheet)}
-                                value={form.category?.name ?? ""}
-                            />
-                        ) : (
-                            <PickerField
-                                chevron
-                                label={form.accountLabel}
-                                onPress={() => present(form.accountSheet)}
-                                value={form.accountValue}
-                            />
-                        )}
-                        {form.pickCurrency ? (
-                            <>
-                                <Divider modifiers={hairline} />
+                            {form.suggestions.map((row) => (
+                                <PersonSuggestion
+                                    key={row.id}
+                                    onPick={() => {
+                                        nameState.set(row.name);
+                                        form.setName(row.name);
+                                    }}
+                                    person={row}
+                                />
+                            ))}
+                            <Divider modifiers={hairline} />
+                            {soldOnCredit ? (
                                 <PickerField
                                     chevron
-                                    label={t("debts.field.currency")}
-                                    onPress={() => present(form.currencySheet)}
-                                    value={form.personCurrency}
+                                    label={t("transaction.field.category")}
+                                    onPress={() => present(form.categorySheet)}
+                                    value={form.category?.name ?? ""}
                                 />
-                            </>
-                        ) : null}
-                        {theirCurrency === null ? null : (
-                            <>
-                                <Divider modifiers={hairline} />
+                            ) : (
                                 <PickerField
-                                    caption={form.rateCaption}
-                                    label={t("debts.field.theirSide", { currency: theirCurrency })}
-                                    onPress={() => present(form.theirSheet)}
-                                    value={formatAmount(form.theirAmount, theirCurrency, true, language)}
+                                    chevron
+                                    label={form.accountLabel}
+                                    onPress={() => present(form.accountSheet)}
+                                    value={form.accountValue}
                                 />
-                            </>
-                        )}
-                        {form.before ? null : (
-                            <>
-                                <Divider modifiers={hairline} />
-                                <HStack modifiers={ROW}>
-                                    <SwiftText modifiers={[BODY, rowLabel]}>{t("debts.field.date")}</SwiftText>
-                                    <Spacer />
-                                    <ZonedDatePicker
-                                        zone={form.zone}
-                                        displayedComponents={["date", "hourAndMinute"]}
-                                        modifiers={[datePickerStyle("compact"), labelsHidden(), dateLocale]}
-                                        onDateChange={form.setDate}
-                                        range={{ end: new Date(form.nowMs) }}
-                                        selection={form.date}
+                            )}
+                            {form.pickCurrency ? (
+                                <>
+                                    <Divider modifiers={hairline} />
+                                    <PickerField
+                                        chevron
+                                        label={t("debts.field.currency")}
+                                        onPress={() => present(form.currencySheet)}
+                                        value={form.personCurrency}
                                     />
-                                </HStack>
-                            </>
-                        )}
-                        {form.before ? null : (
-                            <>
-                                <Divider modifiers={hairline} />
-                                <HStack modifiers={ROW}>
-                                    <SwiftText modifiers={[BODY, rowLabel]}>{t("debts.field.note")}</SwiftText>
-                                    <Spacer />
-                                    <TextField
-                                        modifiers={[
-                                            BODY,
-                                            foregroundStyle(colors.foreground),
-                                            multilineTextAlignment("trailing"),
-                                            submitLabel("done"),
-                                        ]}
-                                        onTextChange={form.setNote}
-                                        placeholder={t("debts.field.notePlaceholder")}
-                                        text={noteState}
+                                </>
+                            ) : null}
+                            {theirCurrency === null ? null : (
+                                <>
+                                    <Divider modifiers={hairline} />
+                                    <PickerField
+                                        caption={form.rateCaption}
+                                        label={t("debts.field.theirSide", { currency: theirCurrency })}
+                                        onPress={() => present(form.theirSheet)}
+                                        value={formatAmount(form.theirAmount, theirCurrency, true, language)}
                                     />
-                                </HStack>
-                            </>
-                        )}
-                        <Divider modifiers={hairline} />
-                    </VStack>
-                </ScrollView>
-            </Host>
-
-            <View className="px-5 pb-8">
-                <InlineFailure message={form.failure} />
-            </View>
+                                </>
+                            )}
+                            {form.before ? null : (
+                                <>
+                                    <Divider modifiers={hairline} />
+                                    <HStack modifiers={ROW}>
+                                        <SwiftText modifiers={[BODY, rowLabel]}>{t("debts.field.date")}</SwiftText>
+                                        <Spacer />
+                                        <ZonedDatePicker
+                                            zone={form.zone}
+                                            displayedComponents={["date", "hourAndMinute"]}
+                                            modifiers={[datePickerStyle("compact"), labelsHidden(), dateLocale]}
+                                            onDateChange={form.setDate}
+                                            range={{ end: new Date(form.nowMs) }}
+                                            selection={form.date}
+                                        />
+                                    </HStack>
+                                </>
+                            )}
+                            {form.before ? null : (
+                                <>
+                                    <Divider modifiers={hairline} />
+                                    <HStack modifiers={ROW}>
+                                        <SwiftText modifiers={[BODY, rowLabel]}>{t("debts.field.note")}</SwiftText>
+                                        <Spacer />
+                                        <TextField
+                                            modifiers={[
+                                                BODY,
+                                                foregroundStyle(colors.foreground),
+                                                multilineTextAlignment("trailing"),
+                                                submitLabel("done"),
+                                            ]}
+                                            onTextChange={form.setNote}
+                                            placeholder={t("debts.field.notePlaceholder")}
+                                            text={noteState}
+                                        />
+                                    </HStack>
+                                </>
+                            )}
+                            <Divider modifiers={hairline} />
+                        </VStack>
+                    </ScrollView>
+                </Host>
+                <View className="px-5 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
+                    <InlineFailure message={form.failure} />
+                    <EditorCta busy={form.busy} canSave={form.canSave} label={t("common.save")} onPress={form.onSave} />
+                </View>
+            </KeyboardAvoidingView>
 
             <NewDebtSheets form={form} />
         </View>

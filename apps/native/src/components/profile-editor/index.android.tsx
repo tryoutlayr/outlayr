@@ -1,16 +1,15 @@
 import { useAtomMount } from "@effect/atom-react/Hooks";
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import { ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { IdentityHero } from "@/components/identity-hero";
 import { OutlinedSelectField, OutlinedTextField } from "@/components/material/outlined-field";
-import { SheetHeader, SheetHeaderIconButton, SheetHeaderTextButton } from "@/components/sheet-header";
+import { SaveBar } from "@/components/save-bar";
+import { SheetHeader, SheetHeaderIconButton } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { identityPickerResetAtom } from "@/contexts/identity-draft-context";
-import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useTranslation } from "@/i18n/context";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
@@ -22,9 +21,8 @@ const HERO_TOP = 8;
 export default function ProfileEditor({ mode }: { mode: ProfileEditorMode }) {
     const t = useTranslation();
     const m3 = useMaterialColors();
-    const insets = useSafeAreaInsets();
-    const keyboardHeight = useKeyboardHeight();
     const {
+        busy,
         canSave,
         currencySheet,
         deleteProfile,
@@ -53,15 +51,10 @@ export default function ProfileEditor({ mode }: { mode: ProfileEditorMode }) {
                         onPress={deleteProfile}
                     />
                 )}
-                <SheetHeaderTextButton
-                    disabled={!canSave || pickerOpen}
-                    label={t(mode === "create" ? "profiles.create" : "common.save")}
-                    onPress={submit}
-                />
             </SheetHeader>
 
             <ScrollView
-                contentContainerStyle={{ paddingBottom: insets.bottom + 24 + keyboardHeight }}
+                contentContainerClassName="pb-6"
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
             >
@@ -107,6 +100,12 @@ export default function ProfileEditor({ mode }: { mode: ProfileEditorMode }) {
                     ) : null}
                 </View>
             </ScrollView>
+            <SaveBar
+                busy={busy}
+                disabled={!canSave || pickerOpen}
+                label={t(mode === "create" ? "profiles.create" : "common.save")}
+                onPress={submit}
+            />
 
             <CurrencyPickerSheet {...currencySheet} />
         </View>

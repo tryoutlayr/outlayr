@@ -9,7 +9,7 @@ import { useTranslation } from "@/i18n/context";
 import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
 
-import type { SheetHeaderIconButtonProps, SheetHeaderProps, SheetHeaderTextButtonProps } from "./sheet-header";
+import type { SheetHeaderIconButtonProps, SheetHeaderProps } from "./sheet-header";
 
 const ICON_SIZE = 24;
 const ICON_STROKE = 1.8;
@@ -17,7 +17,6 @@ const STATE_LAYER_RADIUS = 20;
 const PRESSED_ALPHA = 0.1;
 const HANDLE_ALPHA = 0.4;
 const DISABLED_ALPHA = 0.38;
-const TEXT_BUTTON_SLOP = { bottom: 4, top: 4 } as const;
 
 // The geometry is `SHEET_HEADER_HEIGHT` in `navigation/material-chrome.ts`; keep the two in step.
 export function SheetHeader({ title, onClose, children }: SheetHeaderProps) {
@@ -28,7 +27,7 @@ export function SheetHeader({ title, onClose, children }: SheetHeaderProps) {
     return (
         <View className="bg-m3-surface-container-low">
             {/* Decorative: the whole sheet drags, and TalkBack closes it with the button below. */}
-            <View className="h-12 items-center justify-center" importantForAccessibility="no-hide-descendants">
+            <View className="h-6 items-center justify-center" importantForAccessibility="no-hide-descendants">
                 <View
                     className="h-1 w-8 rounded-full"
                     style={{ backgroundColor: withAlpha(m3.onSurfaceVariant, HANDLE_ALPHA) }}
@@ -56,29 +55,6 @@ export function SheetHeader({ title, onClose, children }: SheetHeaderProps) {
                 {children}
             </View>
         </View>
-    );
-}
-
-export function SheetHeaderTextButton({ label, onPress, disabled = false }: SheetHeaderTextButtonProps) {
-    const m3 = useMaterialColors();
-    return (
-        <Pressable
-            accessibilityLabel={label}
-            accessibilityRole="button"
-            accessibilityState={{ disabled }}
-            android_ripple={{ color: withAlpha(m3.primary, PRESSED_ALPHA) }}
-            className="mx-2 h-10 justify-center overflow-hidden rounded-full px-3"
-            disabled={disabled}
-            hitSlop={TEXT_BUTTON_SLOP}
-            onPress={onPress}
-        >
-            <Text
-                className="font-sans-medium text-caption"
-                style={{ color: disabled ? withAlpha(m3.onSurface, DISABLED_ALPHA) : m3.primary }}
-            >
-                {label}
-            </Text>
-        </Pressable>
     );
 }
 

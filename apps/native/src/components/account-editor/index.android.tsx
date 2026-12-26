@@ -4,17 +4,16 @@ import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import { useRef } from "react";
 import { ScrollView, View } from "react-native";
 import type { ScrollViewInstance, TextInputInstance } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccountPickerSheet } from "@/components/account-picker-sheet";
 import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { CurrencyPickerSheet } from "@/components/currency-picker-sheet";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { IdentityHero } from "@/components/identity-hero";
-import { SheetHeader, SheetHeaderIconButton, SheetHeaderTextButton } from "@/components/sheet-header";
+import { SaveBar } from "@/components/save-bar";
+import { SheetHeader, SheetHeaderIconButton } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { identityPickerResetAtom } from "@/contexts/identity-draft-context";
-import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useTranslation } from "@/i18n/context";
 import { useOnChange } from "@/lib/lifecycle";
 
@@ -26,12 +25,11 @@ const HERO_TOP = 8;
 
 export default function AccountEditor(props: AccountEditorProps) {
     const t = useTranslation();
-    const insets = useSafeAreaInsets();
-    const keyboardHeight = useKeyboardHeight();
     const {
         archiveAccount,
         balanceSheet,
         canSave,
+        isSubmitting,
         currencySheet,
         deleteAccount,
         draft,
@@ -88,15 +86,10 @@ export default function AccountEditor(props: AccountEditorProps) {
                         onPress={deleteAccount}
                     />
                 )}
-                <SheetHeaderTextButton
-                    disabled={!canSave || pickerOpen}
-                    label={fields.loan === null ? t("common.save") : primaryLabel}
-                    onPress={primaryPress}
-                />
             </SheetHeader>
 
             <ScrollView
-                contentContainerStyle={{ paddingBottom: insets.bottom + 24 + keyboardHeight }}
+                contentContainerClassName="pb-6"
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 ref={scrollRef}
@@ -125,6 +118,12 @@ export default function AccountEditor(props: AccountEditorProps) {
                     ) : null}
                 </View>
             </ScrollView>
+            <SaveBar
+                busy={isSubmitting}
+                disabled={!canSave || pickerOpen}
+                label={primaryLabel}
+                onPress={primaryPress}
+            />
 
             <CurrencyPickerSheet {...currencySheet} />
 

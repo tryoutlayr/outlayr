@@ -1,11 +1,10 @@
 import { SegmentedButton, SingleChoiceSegmentedButtonRow, Text as ComposeText } from "@expo/ui/jetpack-compose";
-import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
+import { defaultMinSize, fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
 import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { Stack } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccountTile } from "@/components/account-tile";
 import { HeroNumber } from "@/components/amount-text";
@@ -13,13 +12,13 @@ import { InlineFailure } from "@/components/form/inline-failure";
 import { MaterialHost } from "@/components/material-host";
 import { OutlinedDateField } from "@/components/material/outlined-date-field";
 import { OutlinedSelectField, OutlinedTextField } from "@/components/material/outlined-field";
-import { SheetHeaderIconButton, SheetHeaderTextButton } from "@/components/sheet-header";
+import { SaveBar } from "@/components/save-bar";
+import { SheetHeaderIconButton } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { useDisplaySettings } from "@/contexts/display-settings-context";
 import type { Account } from "@/data/accounts-core";
 import { addLocalMonths, payDays, tomorrowLocal } from "@/domain/local-day";
 import { formatAmount } from "@/domain/money";
-import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { withAlpha } from "@/theme/shade";
 import { useMaterialColors } from "@/theme/use-material-colors";
@@ -29,7 +28,9 @@ import type { NewDebtProps } from "./new-debt-form";
 
 const SUGGESTION_TILE = 24;
 const PRESSED_ALPHA = 0.1;
-const LABEL_FONT = { fontFamily: "GoogleSansFlex_500Medium" } as const;
+const LABEL_FONT = { fontFamily: "GoogleSansFlex_500Medium", lineHeight: 16, textAlign: "center" } as const;
+// "Sold on credit" wraps on a narrow phone, and each segment sizes to its own label.
+const TWO_LINE_SEGMENT = [defaultMinSize({ minHeight: 50 })];
 
 function selectValue(value: string) {
     return (
@@ -71,54 +72,31 @@ function TheirSideField({ amount, caption, ground, label, onPress }: TheirSideFi
     );
 }
 
-interface SaveActionProps {
-    disabled: boolean;
-    discard: { label: string; onPress: () => void } | null;
-    label: string;
-    onPress: () => void;
-}
-
-function SaveAction({ disabled, discard, label, onPress }: SaveActionProps) {
-    return (
-        <Stack.Toolbar placement="right">
-            {discard === null ? null : (
-                <Stack.Toolbar.View>
-                    <SheetHeaderIconButton
-                        accessibilityLabel={discard.label}
-                        destructive
-                        icon={Delete02Icon}
-                        onPress={discard.onPress}
-                    />
-                </Stack.Toolbar.View>
-            )}
-            <Stack.Toolbar.View>
-                <SheetHeaderTextButton disabled={disabled} label={label} onPress={onPress} />
-            </Stack.Toolbar.View>
-        </Stack.Toolbar>
-    );
-}
-
 export function NewDebt(props: NewDebtProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const m3 = useMaterialColors();
-    const insets = useSafeAreaInsets();
-    const keyboardHeight = useKeyboardHeight();
     const { showCents } = useDisplaySettings().state;
     const form = useNewDebtForm(props);
     const { choice, currency, soldOnCredit, theirCurrency } = form;
 
     return (
         <View className="bg-m3-surface flex-1">
-            <SaveAction
-                disabled={!form.canSave}
-                discard={form.discard === null ? null : { label: t("debts.pushed.discard"), onPress: form.discard }}
-                label={t("common.save")}
-                onPress={form.onSave}
-            />
+            {form.discard === null ? null : (
+                <Stack.Toolbar placement="right">
+                    <Stack.Toolbar.View>
+                        <SheetHeaderIconButton
+                            accessibilityLabel={t("debts.pushed.discard")}
+                            destructive
+                            icon={Delete02Icon}
+                            onPress={form.discard}
+                        />
+                    </Stack.Toolbar.View>
+                </Stack.Toolbar>
+            )}
 
             <ScrollView
-                contentContainerStyle={{ paddingBottom: insets.bottom + 24 + keyboardHeight }}
+                contentContainerClassName="pb-6"
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
             >
@@ -128,6 +106,7 @@ export function NewDebt(props: NewDebtProps) {
                             {form.choices.map((option) => (
                                 <SegmentedButton
                                     key={option.verb}
+                                    modifiers={TWO_LINE_SEGMENT}
                                     onClick={() => {
                                         form.setSoldOnCredit(false);
                                         form.setVerb(option.verb);
@@ -135,15 +114,19 @@ export function NewDebt(props: NewDebtProps) {
                                     selected={!soldOnCredit && !form.verbUnset && option.verb === choice.verb}
                                 >
                                     <SegmentedButton.Label>
-                                        <ComposeText maxLines={1} style={LABEL_FONT}>
+                                        <ComposeText maxLines={2} style={LABEL_FONT}>
                                             {t(option.labelKey)}
                                         </ComposeText>
                                     </SegmentedButton.Label>
                                 </SegmentedButton>
                             ))}
-                            <SegmentedButton onClick={() => form.setSoldOnCredit(true)} selected={soldOnCredit}>
+                            <SegmentedButton
+                                modifiers={TWO_LINE_SEGMENT}
+                                onClick={() => form.setSoldOnCredit(true)}
+                                selected={soldOnCredit}
+                            >
                                 <SegmentedButton.Label>
-                                    <ComposeText maxLines={1} style={LABEL_FONT}>
+                                    <ComposeText maxLines={2} style={LABEL_FONT}>
                                         {t("debts.verb.soldOnCredit")}
                                     </ComposeText>
                                 </SegmentedButton.Label>
@@ -251,6 +234,7 @@ export function NewDebt(props: NewDebtProps) {
                     <InlineFailure message={form.failure} />
                 </View>
             </ScrollView>
+            <SaveBar busy={form.busy} disabled={!form.canSave} label={t("common.save")} onPress={form.onSave} />
 
             <NewDebtSheets form={form} />
         </View>

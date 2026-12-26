@@ -26,6 +26,7 @@ export type RootScreen =
     | Row<"bareModal" | "entrySheet" | "firstRunStep" | "headless" | "paywall" | "pushed">
     | Row<"contentSheet" | "fitSheet" | "modal" | "search" | "titled", { titleKey: TranslationKey }>
     | Row<"sheet", { detent: number | "guide"; titleKey: TranslationKey }>
+    | Row<"editor", { detent: number; titleKey: TranslationKey }>
     /** Sized from the window height when the stack renders. */
     | Row<"identityPicker" | "pickerSheet">;
 
@@ -172,21 +173,21 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "bareModal", name: "installments/scan" },
             { chrome: "pushed", name: "settings/categories/reorder" },
             { chrome: "pushed", name: "settings/licenses/[name]" },
-            { chrome: "sheet", detent: ACCOUNT_DETENT, name: "accounts/create", titleKey: "accounts.nav.new" },
+            { chrome: "editor", detent: ACCOUNT_DETENT, name: "accounts/create", titleKey: "accounts.nav.new" },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: ACCOUNT_DETENT,
                 name: "accounts/[accountId]/edit",
                 titleKey: "accounts.nav.edit",
             },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: ACCOUNT_DETENT,
                 name: "profiles/new",
                 titleKey: "profiles.new",
             },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: ACCOUNT_DETENT,
                 name: "profiles/edit",
                 titleKey: "profiles.edit",
@@ -217,25 +218,25 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
                 titleKey: "subscriptions.sheet.title",
             },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: CATEGORY_DETENT,
                 name: "settings/categories/create",
                 titleKey: "nav.newCategory",
             },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: CATEGORY_DETENT,
                 name: "settings/categories/[categoryId]/index",
                 titleKey: "nav.editCategory",
             },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: SUBCATEGORY_DETENT,
                 name: "settings/categories/[categoryId]/subcategories/create",
                 titleKey: "nav.newSubcategory",
             },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: SUBCATEGORY_DETENT,
                 name: "settings/categories/[categoryId]/subcategories/[subcategoryId]",
                 titleKey: "nav.subcategory",

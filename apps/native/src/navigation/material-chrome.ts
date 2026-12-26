@@ -15,8 +15,8 @@ export const NAV_LABEL_FONT = "GoogleSansFlex_500Medium";
 export const NAV_LABEL_SIZE = 12;
 
 export const SHEET_CORNER_RADIUS = 28;
-/** Drag handle (32x4) with Compose's 22dp above and below it. */
-export const SHEET_HANDLE_BAND = 48;
+/** Drag handle (32x4). Compose's 22dp around it leaves a blank band over a sheet that also has a title row. */
+export const SHEET_HANDLE_BAND = 24;
 export const SHEET_HEADER_ROW = 56;
 export const SHEET_HEADER_HEIGHT = SHEET_HANDLE_BAND + SHEET_HEADER_ROW;
 

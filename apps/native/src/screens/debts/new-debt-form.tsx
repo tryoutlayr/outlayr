@@ -425,6 +425,7 @@ export function useNewDebtForm({ onDirtyChange, onDone, personId, pushed, verb: 
         amountSheet,
         amountText: amountShown,
         choosePayBackBy: (target: Date) => payoffGate(person?.id ?? null, () => setPayBackBy(target)),
+        busy,
         canSave: !busy && !verbUnset && draft.complete && interest.canSave,
         category,
         categorySheet,

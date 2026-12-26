@@ -45,6 +45,7 @@ function stackChrome(m3: MaterialRoleColors): StackChrome {
             sheetResizeAnimationEnabled: false,
             title,
         }),
+        editor: ({ title }) => ({ ...sheet, sheetAllowedDetents: [1], title }),
         // Sized by its content, not by detents (`use-resting-sheet.android.ts`).
         entrySheet: { ...sheet, sheetAllowedDetents: "fitToContents", sheetResizeAnimationEnabled: false, title: "" },
         fitSheet: (title) => ({ ...dialog, title }),

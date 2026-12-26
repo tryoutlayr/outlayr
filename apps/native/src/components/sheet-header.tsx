@@ -8,12 +8,6 @@ export interface SheetHeaderProps {
     children?: ReactNode;
 }
 
-export interface SheetHeaderTextButtonProps {
-    label: string;
-    onPress: () => void;
-    disabled?: boolean;
-}
-
 export interface SheetHeaderIconButtonProps {
     icon: IconSvgElement;
     accessibilityLabel: string;
@@ -25,10 +19,6 @@ export interface SheetHeaderIconButtonProps {
 // Android only: react-native-screens builds no app bar for a form sheet there, so its title, close and
 // `Stack.Toolbar` items vanish. iOS keeps its native bar, so this renders nothing.
 export function SheetHeader(_props: SheetHeaderProps) {
-    return null;
-}
-
-export function SheetHeaderTextButton(_props: SheetHeaderTextButtonProps) {
     return null;
 }
 

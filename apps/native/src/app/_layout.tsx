@@ -317,6 +317,9 @@ function RootStack() {
             case "search": {
                 return chrome[screen.chrome](t(screen.titleKey));
             }
+            case "editor": {
+                return chrome.editor({ detent: screen.detent, title: t(screen.titleKey) });
+            }
             case "sheet": {
                 // Leave room for the native header and both action rows on short phones.
                 const detent =

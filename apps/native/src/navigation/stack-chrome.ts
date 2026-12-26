@@ -13,6 +13,8 @@ export interface StackChrome {
     titled: (title: string) => Options;
     pushed: Options;
     sheet: (sheet: { title: string; detent: number }) => Options;
+    /** A sheet with Save at its foot. Android lays a sheet out at its tallest, so there it opens at full height. */
+    editor: (sheet: { title: string; detent: number }) => Options;
     /** iOS sets the detents from inside the sheet (`useRestingSheet`); Android reads them only at creation. */
     entrySheet: Options;
     pickerSheet: (detent: number) => Options;
@@ -52,8 +54,18 @@ const fitSheet = (title: string): Options => ({
 
 const modal = (title: string): Options => ({ ...TRANSPARENT_HEADER, ...MINIMAL_BACK, presentation: "modal", title });
 
+const sheet: StackChrome["sheet"] = ({ title, detent }) => ({
+    ...TRANSPARENT_HEADER,
+    ...MINIMAL_BACK,
+    presentation: "formSheet",
+    sheetAllowedDetents: [detent, 1],
+    sheetGrabberVisible: true,
+    title,
+});
+
 const CHROME: StackChrome = {
     bareModal: { headerShown: false, presentation: "modal" },
+    editor: sheet,
     contentSheet: (title) => ({
         ...TRANSPARENT_HEADER,
         presentation: "formSheet",
@@ -82,14 +94,7 @@ const CHROME: StackChrome = {
     pickerSheet,
     pushed: MINIMAL_BACK,
     search: (title) => ({ ...TRANSPARENT_HEADER, presentation: "modal", sheetGrabberVisible: true, title }),
-    sheet: ({ title, detent }) => ({
-        ...TRANSPARENT_HEADER,
-        ...MINIMAL_BACK,
-        presentation: "formSheet",
-        sheetAllowedDetents: [detent, 1],
-        sheetGrabberVisible: true,
-        title,
-    }),
+    sheet,
     titled: (title) => ({ ...TRANSPARENT_HEADER, ...MINIMAL_BACK, title }),
 };
 

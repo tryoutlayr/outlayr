@@ -7,17 +7,16 @@ import { useRef } from "react";
 import { ScrollView, View } from "react-native";
 import type { TextInputInstance } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { categoryKindKey } from "@/components/category-editor/identity-seed";
 import { IdentityHero } from "@/components/identity-hero";
-import { SheetHeader, SheetHeaderIconButton, SheetHeaderTextButton } from "@/components/sheet-header";
+import { SaveBar } from "@/components/save-bar";
+import { SheetHeader, SheetHeaderIconButton } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { identityPickerResetAtom } from "@/contexts/identity-draft-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Category } from "@/data/categories-core";
 import { useDeferredDelete } from "@/data/use-deferred-delete";
-import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 import { countCategoryChildrenCommand } from "@/state/categories-commands";
@@ -45,12 +44,12 @@ export default function CategoryEditor(props: CategoryEditorProps) {
     const t = useTranslation();
     const m3 = useMaterialColors();
     const haptics = useHaptics();
-    const insets = useSafeAreaInsets();
-    const keyboardHeight = useKeyboardHeight();
     const { requestDelete } = useDeferredDelete("category");
     const nameRef = useRef<TextInputInstance>(null);
     const {
         canSave,
+        isSubmitting,
+        ctaLabel,
         draft,
         fields,
         income,
@@ -100,53 +99,57 @@ export default function CategoryEditor(props: CategoryEditorProps) {
                         onPress={() => deleteCategory(loaded)}
                     />
                 )}
-                <SheetHeaderTextButton disabled={!canSave || pickerOpen} label={t("common.save")} onPress={submit} />
             </SheetHeader>
 
-            <ScrollView
-                contentContainerStyle={{ paddingBottom: insets.bottom + 24 + keyboardHeight }}
-                keyboardDismissMode="on-drag"
-                keyboardShouldPersistTaps="handled"
-            >
-                <View
-                    className="items-center"
-                    style={{ paddingBottom: HERO_BOTTOM + (symbolEmpty ? CAPTION_CLEARANCE : 0), paddingTop: HERO_TOP }}
+            <View className="flex-1">
+                <ScrollView
+                    contentContainerClassName="pb-6"
+                    keyboardDismissMode="on-drag"
+                    keyboardShouldPersistTaps="handled"
                 >
-                    <IdentityHero
-                        color={tint}
-                        emoji={draft.emoji}
-                        icon={draft.icon}
-                        income={income}
-                        onPress={pressHero}
-                        onReset={resetIdentity}
-                        photoUri={null}
-                        variant="category"
-                    />
-                </View>
-
-                <View className="px-4">
-                    <CategoryDetailsFields {...fields} name={name} nameFieldRef={nameRef} />
-                </View>
-            </ScrollView>
-
-            {/* An M3 snackbar: the add landed and the sheet stays up for the next. */}
-            {showToast ? (
-                <Animated.View
-                    accessibilityLiveRegion="polite"
-                    className="absolute right-0 left-0 px-4"
-                    entering={FadeInDown.springify()}
-                    exiting={FadeOutDown}
-                    pointerEvents="none"
-                    style={{ bottom: insets.bottom + 16 + keyboardHeight }}
-                >
-                    <View className="bg-m3-inverse-surface min-h-12 flex-row items-center gap-3 rounded px-4 py-3">
-                        <HugeiconsIcon color={m3.inverseOnSurface} icon={CheckmarkCircle02Icon} size={18} />
-                        <Text className="text-caption flex-1 font-sans" style={{ color: m3.inverseOnSurface }}>
-                            {t("categories.toast.added")}
-                        </Text>
+                    <View
+                        className="items-center"
+                        style={{
+                            paddingBottom: HERO_BOTTOM + (symbolEmpty ? CAPTION_CLEARANCE : 0),
+                            paddingTop: HERO_TOP,
+                        }}
+                    >
+                        <IdentityHero
+                            color={tint}
+                            emoji={draft.emoji}
+                            icon={draft.icon}
+                            income={income}
+                            onPress={pressHero}
+                            onReset={resetIdentity}
+                            photoUri={null}
+                            variant="category"
+                        />
                     </View>
-                </Animated.View>
-            ) : null}
+
+                    <View className="px-4">
+                        <CategoryDetailsFields {...fields} name={name} nameFieldRef={nameRef} />
+                    </View>
+                </ScrollView>
+
+                {/* An M3 snackbar: the add landed and the sheet stays up for the next. */}
+                {showToast ? (
+                    <Animated.View
+                        accessibilityLiveRegion="polite"
+                        className="absolute right-0 bottom-1 left-0 px-4"
+                        entering={FadeInDown.springify()}
+                        exiting={FadeOutDown}
+                        pointerEvents="none"
+                    >
+                        <View className="bg-m3-inverse-surface min-h-12 flex-row items-center gap-3 rounded px-4 py-3">
+                            <HugeiconsIcon color={m3.inverseOnSurface} icon={CheckmarkCircle02Icon} size={18} />
+                            <Text className="text-caption flex-1 font-sans" style={{ color: m3.inverseOnSurface }}>
+                                {t("categories.toast.added")}
+                            </Text>
+                        </View>
+                    </Animated.View>
+                ) : null}
+            </View>
+            <SaveBar busy={isSubmitting} disabled={!canSave || pickerOpen} label={ctaLabel} onPress={submit} />
         </View>
     );
 }
