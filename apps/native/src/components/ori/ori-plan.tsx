@@ -17,7 +17,11 @@ import { minorUnitsFor } from "@/domain/money";
 import type { Brand } from "@/domain/ori-brand";
 import { addsAccount, chosenWrites, isChosen, lacksAnswer, onlyQuestion } from "@/domain/ori-plan";
 import type { PlanRow, ReadPlan } from "@/domain/ori-plan";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import {
+    LARGEST_TITLE_FONT_SCALE,
+    useAccessibilityTextSize,
+    useCappedLineHeight,
+} from "@/hooks/use-accessibility-text-size";
 import { useMerchantMark } from "@/hooks/use-merchant-mark";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
@@ -195,12 +199,15 @@ function PlanRowView({
                     </Text>
                 </View>
                 <Text
+                    // One amount never breaks in the middle, however large the text.
+                    adjustsFontSizeToFit={stacked && amounts.length === 1}
                     className={cn(
                         "text-body font-sans-semibold tabular-nums",
                         checked ? "text-foreground" : "text-muted",
                         // Two long amounts break at the arrow, and still leave the name its half.
                         stacked ? "self-end" : "max-w-[50%] text-right"
                     )}
+                    numberOfLines={stacked && amounts.length === 1 ? 1 : undefined}
                 >
                     {written(shown).join(" → ")}
                 </Text>
@@ -232,7 +239,7 @@ function AccountRowView({
                 checked={checked}
                 detail={newAccountDetail(write, mark === null ? null : (brand?.domain ?? null), t)}
                 leading={
-                    <Pressable className="active:opacity-60" hitSlop={TILE_SLOP} onPress={choose}>
+                    <Pressable accessible={false} className="active:opacity-60" hitSlop={TILE_SLOP} onPress={choose}>
                         <BrandTile mark={mark} name={row.name} write={write} />
                     </Pressable>
                 }
@@ -292,7 +299,14 @@ function BrandQuestion({
                 accessible
                 className="min-h-[60px] flex-row items-center gap-3 py-3"
             >
-                <BrandTile mark={mark} name={brand.name} write={write} />
+                <Pressable
+                    accessible={false}
+                    className="active:opacity-60"
+                    hitSlop={TILE_SLOP}
+                    onPress={() => onChoose(row.key)}
+                >
+                    <BrandTile mark={mark} name={brand.name} write={write} />
+                </Pressable>
                 <View className={cn("min-w-0 flex-1", stacked ? "gap-1" : "flex-row items-center gap-3")}>
                     <View className={cn(!stacked && "min-w-0 flex-1")}>
                         <Text className="text-body text-foreground font-sans-semibold" numberOfLines={2}>
@@ -358,11 +372,14 @@ export function OriPlan({
         AccessibilityInfo.announceForAccessibility(next);
         return undefined;
     });
+    const lineHeight = useCappedLineHeight(27, LARGEST_TITLE_FONT_SCALE);
     return (
         <View>
             <Text
                 accessibilityRole="header"
-                className="font-sans-bold text-foreground pb-2 text-[22px] leading-[27px] tracking-[-0.4px]"
+                className="font-sans-bold text-foreground pb-2 text-[22px] tracking-[-0.4px]"
+                maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                style={{ lineHeight }}
             >
                 {title}
             </Text>

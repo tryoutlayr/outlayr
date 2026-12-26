@@ -4,7 +4,7 @@ import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,10 +15,9 @@ import type { BrandHandlers } from "@/components/ori/ori-plan";
 import { OriScreenView } from "@/components/ori/ori-screen-view";
 import { useNow } from "@/data/use-now";
 import type { Brand } from "@/domain/ori-brand";
-import { addsAccount, brandedRows, brandPick, toggled } from "@/domain/ori-plan";
-import type { PlanBrands, PlanChoices, PlanRow } from "@/domain/ori-plan";
+import { addsAccount, brandedRows, toggled, withBrand, wornDomain } from "@/domain/ori-plan";
+import type { OriPlanLedger, PlanBrands, PlanChoices, PlanRow } from "@/domain/ori-plan";
 import { setupRows } from "@/domain/ori-setup";
-import type { OriSetupLedger } from "@/domain/ori-setup";
 import { localIsoDate, resolveVoiceDraft } from "@/domain/voice-entry";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import { suggestedVoiceFields } from "@/domain/voice-review";
@@ -263,7 +262,7 @@ function OriFixtureScreen({
     planBrands?: BrandHandlers;
 }) {
     const t = useTranslation();
-    // The real screen is a modal card, which already starts below the status bar.
+    // On iOS the real screen is a modal card, which already starts below the status bar.
     const { top } = useSafeAreaInsets();
     const inputRef = useRef<OriInputHandle | null>(null);
     const still = useSharedValue(0);
@@ -273,7 +272,7 @@ function OriFixtureScreen({
         t("voice.examples.transfer", { from: "Banesco", to: "Binance" }),
     ];
     return (
-        <View className="bg-background flex-1" style={{ paddingTop: top }}>
+        <View className="bg-background flex-1" style={{ paddingTop: Platform.OS === "ios" ? top : 0 }}>
             <OriScreenView
                 accountName={accountName}
                 answer={answer}
@@ -459,10 +458,15 @@ function ChangesFixture() {
 }
 
 const NEW_ACCOUNTS = { "Bank of America": 1200, "ugly clash": 50, Zinli: 200 };
-const NO_LEDGER: OriSetupLedger = {
+const NO_LEDGER: OriPlanLedger = {
     accounts: [],
+    budgets: [],
     categoriesById: new Map(),
     currency: "USD",
+    goals: [],
+    items: [],
+    owed: [],
+    parts: new Map(),
     presets: [],
     settings: { budgetAlerts: null, currency: null, hideAmounts: null, reminders: null, theme: null },
 };
@@ -481,14 +485,14 @@ function BrandsFixture({ alone }: { alone: boolean }) {
     const [choices, setChoices] = useState<PlanChoices>(() => new Map());
     const [picks, setPicks] = useState<PlanBrands>(() => new Map());
     const [choosing, setChoosing] = useState<string | null>(null);
-    const shown = brandedRows(rows, picks);
+    const reading = { ledger: NO_LEDGER, locked: false, rows };
+    const shown = brandedRows(reading, picks);
     const pick = (key: string | null, brand: Brand | null) => {
-        const row = shown.filter(addsAccount).find((candidate) => candidate.key === key);
-        if (row !== undefined) {
-            setPicks((before) => new Map(before).set(row.key, brandPick(row, brand, [])));
+        if (key !== null) {
+            setPicks((before) => withBrand(reading, before, key, brand));
         }
     };
-    const worn = shown.filter(addsAccount).find(({ key }) => key === choosing)?.write.brand ?? null;
+    const asked = shown.filter(addsAccount).find(({ key }) => key === choosing);
     const text = Object.entries(NEW_ACCOUNTS).flat().join(" ");
     const phase: VoicePhase = { changed: null, context: CONTEXT, kind: "planned", order: 0, plan: [], text };
     return (
@@ -506,7 +510,7 @@ function BrandsFixture({ alone }: { alone: boolean }) {
                 }}
             />
             <OriBrandSheet
-                current={worn?.domain ?? null}
+                current={asked === undefined ? undefined : wornDomain(asked)}
                 onDismiss={() => setChoosing(null)}
                 onPick={(brand) => pick(choosing, brand)}
                 ref={brandRef}

@@ -23,7 +23,7 @@ import { OriVoice } from "@/components/voice/ori-voice";
 import type { OriState } from "@/components/voice/ori-voice";
 import { quoteOrigin } from "@/domain/ori-words";
 import type { TextLine } from "@/domain/ori-words";
-import { LARGEST_STANDARD_FONT_SCALE } from "@/hooks/use-accessibility-text-size";
+import { LARGEST_STANDARD_FONT_SCALE, useCappedLineHeight } from "@/hooks/use-accessibility-text-size";
 import type { VoiceQuote } from "@/lib/cloud-ai";
 import { useLayoutMirror } from "@/lib/lifecycle";
 import { DISSOLVE_MS, EASE_DISSOLVE, SPRING } from "@/theme/motion";
@@ -333,14 +333,16 @@ export function OriSlot({ size }: { size: number }) {
 export function OriWords({ text }: { text: string }) {
     const stage = useStage();
     const [hold] = useState(() => stage.holdWords);
+    const lineHeight = useCappedLineHeight(27.5, LARGEST_STANDARD_FONT_SCALE);
     return (
         <Text
-            className="text-muted font-sans-medium text-title flex-1 leading-snug"
+            className="text-muted font-sans-medium text-title flex-1"
             // Their own words again; the answer under them needs the room.
             maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
             numberOfLines={2}
             onTextLayout={(event) => stage.layWords(event.nativeEvent.lines, text)}
             ref={hold}
+            style={{ lineHeight }}
         >
             {text}
         </Text>

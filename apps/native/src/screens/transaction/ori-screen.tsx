@@ -40,7 +40,7 @@ import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
 import type { Brand } from "@/domain/ori-brand";
 import { isOriFromAdd, openHref } from "@/domain/ori-open";
-import { addsAccount, brandedRows, brandPick, chosenWrites, isSettingWrite, onlyQuestion } from "@/domain/ori-plan";
+import { addsAccount, chosenWrites, isSettingWrite, onlyQuestion, wornDomain } from "@/domain/ori-plan";
 import type { PlanWrite } from "@/domain/ori-plan";
 import { needsNotifications } from "@/domain/ori-setup";
 import { paywallHref } from "@/domain/paywall-trigger";
@@ -163,12 +163,9 @@ export function OriVoiceScreen() {
     const createAccount = useCreateAccount();
     const entitled = useProEntitled();
     const fromAdd = isOriFromAdd(useLocalSearchParams<{ from?: string }>());
-    const { accountNames, accounts, currency, live, locked, proposal, readPlan, recording, rows } = useVoiceRecorder(
-        db,
-        {
-            waits: fromAdd,
-        }
-    );
+    const { accounts, currency, live, locked, proposal, reading, readPlan, recording } = useVoiceRecorder(db, {
+        waits: fromAdd,
+    });
     const {
         attach,
         cancel,
@@ -216,6 +213,7 @@ export function OriVoiceScreen() {
     const {
         advance,
         answered,
+        brandedWith,
         brandRow,
         editEntry,
         fileRow,
@@ -228,7 +226,7 @@ export function OriVoiceScreen() {
         toggleRow,
         unsaved,
         waiting,
-    } = useVoiceCorrections({ phase, proposal, reopen, reviewed, rows, sight, threadId });
+    } = useVoiceCorrections({ phase, proposal, reading, reopen, reviewed, sight, threadId });
     const resolved = shown?.kind === "card" ? shown.draft : null;
     const entry = resolved?.kind === "entry" ? resolved : null;
     const transfer = resolved?.kind === "transfer" ? resolved : null;
@@ -539,6 +537,10 @@ export function OriVoiceScreen() {
     };
 
     const pressRow = (key: string) => {
+        // A logo can take a moment to come, and what is being saved is what was read when the button was tapped.
+        if (saving) {
+            return;
+        }
         const row = shown?.kind === "plan" ? shown.rows.find((candidate) => candidate.key === key) : undefined;
         if (row?.problem?.kind === "needsCategory") {
             setUnfiled(row.problem.draft);
@@ -552,13 +554,9 @@ export function OriVoiceScreen() {
     const choosing = newAccounts.find(({ key }) => key === brandKey) ?? null;
 
     const pickBrand = (key: string, brand: Brand | null) => {
-        const row = newAccounts.find((candidate) => candidate.key === key);
-        if (row === undefined) {
-            return;
+        if (!saving) {
+            brandRow(key, brand);
         }
-        const others = newAccounts.filter((candidate) => candidate !== row);
-        const taken = [...accountNames(), ...others.map(({ name }) => name)];
-        brandRow(key, brandPick(row, brand, taken));
     };
 
     const file = (filing: Filing) => {
@@ -670,8 +668,8 @@ export function OriVoiceScreen() {
             const asked = onlyQuestion(shown);
             const { choices, rows: listed } = shown;
             // The button is the answer: it takes the brand and saves.
-            const answers = asked === null ? [] : [[asked.row.key, brandPick(asked.row, asked.brand, [])] as const];
-            savePlan(chosenWrites({ choices, rows: brandedRows(listed, new Map(answers)) }));
+            const rows = asked === null ? listed : brandedWith(asked.row.key, asked.brand);
+            savePlan(chosenWrites({ choices, rows }));
             return;
         }
         if (entry !== null) {
@@ -828,8 +826,10 @@ export function OriVoiceScreen() {
                 onPressPlanRow={pressRow}
                 planBrands={{
                     onChoose: (key) => {
-                        setBrandKey(key);
-                        brandRef.current?.present();
+                        if (!saving) {
+                            setBrandKey(key);
+                            brandRef.current?.present();
+                        }
                     },
                     onPick: pickBrand,
                 }}
@@ -922,7 +922,7 @@ export function OriVoiceScreen() {
                 target={textTarget?.target ?? null}
             />
             <OriBrandSheet
-                current={choosing?.write.brand?.domain ?? null}
+                current={choosing === null ? undefined : wornDomain(choosing)}
                 onDismiss={() => setBrandKey(null)}
                 onPick={(brand) => {
                     if (choosing !== null) {
