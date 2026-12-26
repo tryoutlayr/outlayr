@@ -97,6 +97,17 @@ describe("running net", () => {
         expect(flow.sinceDeposit?.entries.map((row) => row.id)).toEqual(["after", "refund", "today"]);
     });
 
+    it("keeps an income reversal in net without resetting the spending window", () => {
+        const ledger = ledgerOf([
+            entry("pay", "2026-11-28T09:00:00Z", 100, "salary", { income: true }),
+            entry("lunch", "2026-11-28T10:00:00Z", 12, "food"),
+            entry("correction", "2026-11-29T09:00:00Z", -10, "salary", { income: true }),
+        ]);
+        const flow = runningNetOf(ledger, NOVEMBER, ALL);
+        expect(flow.sinceDeposit).toMatchObject({ day: "2026-11-28", spent: 12, net: 78 });
+        expect(flow.days.at(-1)?.net).toBe(78);
+    });
+
     it("uses the entire deposit day when an expense and deposit have indistinguishable times", () => {
         const ledger = ledgerOf([
             entry("yesterday", "2026-11-29T12:00:00Z", 80, "travel"),

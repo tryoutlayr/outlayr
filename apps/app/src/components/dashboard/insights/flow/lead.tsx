@@ -39,7 +39,7 @@ export function FlowLead({ fact, span }: { fact: FlowHeadline; span: Period }) {
             const end = to === ledger.today ? deposits.today.value : fmt.date(to);
             support = (
                 <>
-                    {day === to ? end : `${fmt.date(day)} – ${end}`} · {between.income} {figure(fmt.amount(income))} ·{" "}
+                    {day === to ? end : `${fmt.date(day)} – ${end}`} · {deposits.marker} {figure(fmt.amount(income))} ·{" "}
                     {between.net} {figure(fmt.signed(net))}
                 </>
             );

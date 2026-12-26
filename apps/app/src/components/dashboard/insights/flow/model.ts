@@ -281,6 +281,7 @@ export interface FlowDay {
 }
 
 export interface SinceDeposit {
+    current: boolean;
     day: string;
     entries: FlowEntry[];
     fromDayStart: boolean;
@@ -296,8 +297,8 @@ function sinceDepositOf(
     deposits: readonly DepositGroup[],
     expenses: ReadonlyMap<string, readonly LedgerRow[]>
 ): SinceDeposit | null {
-    const deposit = deposits.at(-1);
-    const latest = deposit?.entries[0];
+    const deposit = deposits.findLast((group) => group.entries.some((row) => row.amount > 0));
+    const latest = deposit?.entries.find((row) => row.amount > 0);
     const end = days.at(-1);
     if (!deposit || !latest || !end) {
         return null;
@@ -305,20 +306,29 @@ function sinceDepositOf(
     const sameDay = expenses.get(deposit.day) ?? [];
     // Imports can give every entry the same timestamp. In that case label and count the entire deposit day.
     const fromDayStart = sameDay.some((entry) => entry.at === latest.at);
-    const income = fromDayStart
-        ? deposit.amount
-        : total(
-              ledger,
-              deposit.entries.filter((entry) => entry.at === latest.at)
-          );
     const first = fromDayStart ? sameDay : sameDay.filter((entry) => entry.at > latest.at);
     const later = days.filter((day) => day.day > deposit.day);
+    const income = total(
+        ledger,
+        deposits.flatMap((group) =>
+            group.entries.filter((row) => row.at >= latest.at || (fromDayStart && row.day === deposit.day))
+        )
+    );
     const entries = [...evidenceEntries(ledger, first), ...later.flatMap((day) => day.entries)];
     const spent = round(
         ledger,
         later.reduce((sum, day) => sum + day.spent, total(ledger, first))
     );
-    return { day: deposit.day, entries, fromDayStart, income, net: round(ledger, income - spent), spent, to: end.day };
+    return {
+        current: end.day === ledger.today,
+        day: deposit.day,
+        entries,
+        fromDayStart,
+        income,
+        net: round(ledger, income - spent),
+        spent,
+        to: end.day,
+    };
 }
 
 export interface RunningNet {
@@ -683,7 +693,7 @@ export function headlineOf(flow: RunningNet, { incomeTracking, view }: HeadlineO
     if (!incomeTracking) {
         return { amount: flow.spent, kind: "incomeOff", weekShare: flow.firstWeekShare };
     }
-    if (view === "net" && flow.sinceDeposit) {
+    if (view === "net" && flow.sinceDeposit?.current) {
         return { kind: "sinceDeposit", summary: flow.sinceDeposit };
     }
     if (flow.income <= 0) {

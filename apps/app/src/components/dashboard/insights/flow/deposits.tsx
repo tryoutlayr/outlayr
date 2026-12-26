@@ -138,8 +138,7 @@ export function ExpenseList({
                         .map((entry) => (
                             <li className="border-app-rule border-t" key={entry.id}>
                                 <Button
-                                    aria-pressed={selectedDay === entry.day}
-                                    className={cn(ROW, "min-h-11")}
+                                    className={cn(ROW, "min-h-11", selectedDay === entry.day && "bg-muted")}
                                     onClick={() => onSelect(entry.day)}
                                     type="button"
                                 >
