@@ -848,6 +848,14 @@ const settingsAccount = {
             pt: "Alertas do banco, voz e recibos",
             "pt-PT": "Alertas do banco, voz e talões",
         }),
+        "settings.usage.failed": t({
+            en: "Usage didn't load.",
+            de: "Die Nutzung wurde nicht geladen.",
+            es: "No se pudieron cargar los datos de uso.",
+            fr: "Impossible de charger les données d'utilisation.",
+            pt: "Não foi possível carregar os dados de uso.",
+            "pt-PT": "Não foi possível carregar os dados de utilização.",
+        }),
         "settings.usage.fullIn": t({
             en: "Full in {time}",
             de: "Voll in {time}",

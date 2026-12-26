@@ -72,6 +72,7 @@ export function EraseData() {
                 <LinkRow
                     destructive
                     icon="Delete02"
+                    noChevron
                     onPress={() =>
                         confirm(
                             "transactions",
@@ -84,6 +85,7 @@ export function EraseData() {
                 <LinkRow
                     destructive
                     icon="Delete02"
+                    noChevron
                     onPress={() =>
                         confirm(
                             "everything",

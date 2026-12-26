@@ -133,7 +133,7 @@ export function CardsSection({ db, showEmpty }: { db: Database; showEmpty: boole
 export function CheckRow({ title, detail }: { detail?: string; title: string }) {
     return (
         <View className="border-border flex-row items-center gap-3 border-b py-3">
-            <View className="bg-income h-5.5 w-5.5 items-center justify-center rounded-full">
+            <View className="bg-foreground h-5.5 w-5.5 items-center justify-center rounded-full">
                 <Text className="text-background text-eyebrow font-sans-semibold">✓</Text>
             </View>
             <Text className="text-body text-foreground flex-1" numberOfLines={1}>

@@ -83,22 +83,12 @@ function Disclosure({ external, value }: { external?: boolean; value?: string })
     );
 }
 
-function RowTrailing({
-    external,
-    interactive,
-    tone,
-    value,
-}: {
-    external?: boolean;
-    interactive: boolean;
-    tone?: "positive";
-    value?: string;
-}) {
+function RowTrailing({ external, interactive, value }: { external?: boolean; interactive: boolean; value?: string }) {
     if (interactive) {
         return <Disclosure external={external} value={value} />;
     }
     if (value) {
-        return <Text className={cn("text-body", tone === "positive" ? "text-income" : "text-muted")}>{value}</Text>;
+        return <Text className="text-body text-muted">{value}</Text>;
     }
     return null;
 }
@@ -115,7 +105,6 @@ interface LinkRowProps {
     selected?: boolean;
     title: string;
     value?: string;
-    valueTone?: "positive";
 }
 
 export function LinkRow({
@@ -123,7 +112,6 @@ export function LinkRow({
     leading,
     title,
     value,
-    valueTone,
     detail,
     destructive,
     external,
@@ -134,13 +122,7 @@ export function LinkRow({
     const stacked = useAccessibilityTextSize() && Boolean(value);
     const body = (
         <RowShell
-            below={
-                stacked ? (
-                    <Text className={cn("text-body", valueTone === "positive" ? "text-income" : "text-muted")}>
-                        {value}
-                    </Text>
-                ) : undefined
-            }
+            below={stacked ? <Text className="text-body text-muted">{value}</Text> : undefined}
             destructive={destructive}
             detail={detail}
             icon={icon}
@@ -150,7 +132,6 @@ export function LinkRow({
             <RowTrailing
                 external={external}
                 interactive={onPress != null && !noChevron}
-                tone={valueTone}
                 value={stacked ? undefined : value}
             />
         </RowShell>

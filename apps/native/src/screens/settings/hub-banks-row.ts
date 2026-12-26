@@ -29,7 +29,6 @@ export function useBanksRow(): HubAutologRow | null {
             },
             title: t("nav.settings.banks"),
             value: banks.accounts > 0 ? String(banks.accounts) : undefined,
-            valueTone: banks.accounts > 0 ? "positive" : undefined,
         },
     };
 }

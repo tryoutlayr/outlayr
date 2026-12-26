@@ -253,16 +253,20 @@ function BudgetSummary({
             </View>
             <Text className="text-footnote text-muted pt-0.5">{footnote}</Text>
 
-            {burndown && measured > 0 ? (
+            {burndown ? (
                 <View className="pt-4" style={{ marginHorizontal: -CHART_BLEED }}>
-                    <BudgetBurndownChart
-                        burndown={burndown}
-                        height={CHART_HEIGHT}
-                        limit={amount}
-                        onScrub={setScrubDay}
-                        scrubValue={`${formatAmount(Math.abs(balance), currency, showCents, language)} ${footnote}`}
-                        width={measured + CHART_BLEED * 2}
-                    />
+                    <View style={{ height: CHART_HEIGHT }}>
+                        {measured > 0 ? (
+                            <BudgetBurndownChart
+                                burndown={burndown}
+                                height={CHART_HEIGHT}
+                                limit={amount}
+                                onScrub={setScrubDay}
+                                scrubValue={`${formatAmount(Math.abs(balance), currency, showCents, language)} ${footnote}`}
+                                width={measured + CHART_BLEED * 2}
+                            />
+                        ) : null}
+                    </View>
                 </View>
             ) : null}
 

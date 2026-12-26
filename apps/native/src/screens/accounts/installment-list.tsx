@@ -36,6 +36,7 @@ import { installmentRow, installmentRows } from "./installment-rows";
 const SUBTITLE = font({ design: "rounded", textStyle: "subheadline" });
 const AMOUNT = font({ design: "rounded", textStyle: "subheadline", weight: "medium" });
 const PLAN_DATE = font({ design: "rounded", textStyle: "footnote" });
+const CHEVRON = font({ design: "rounded", textStyle: "footnote", weight: "semibold" });
 const ADD_GLYPH = font({ design: "rounded", textStyle: "body", weight: "semibold" });
 const TILE_RADIUS = 10;
 
@@ -112,6 +113,7 @@ export function InstallmentSection({
                                 {line.when}
                             </SwiftText>
                         </VStack>
+                        <Image color={colors.muted} modifiers={[CHEVRON]} systemName="chevron.right" />
                     </HStack>
                 );
             })}

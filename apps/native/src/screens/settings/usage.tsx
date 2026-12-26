@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 
+import { InlineFailure } from "@/components/form/inline-failure";
 import { LinkRow, SettingsSection } from "@/components/list/list-row";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
 import { SettingsScreen } from "@/components/settings/settings-screen";
@@ -13,7 +14,7 @@ import { paywallHref } from "@/domain/paywall-trigger";
 import { formatWait, projectLimit } from "@/domain/usage-limits";
 import type { LimitBucket } from "@/domain/usage-limits";
 import { proSellable, useProLocked } from "@/hooks/use-pro-locked";
-import { useTickingNow, useUsageLimits } from "@/hooks/use-usage-limits";
+import { useTickingNow, useUsageLimitsResult } from "@/hooks/use-usage-limits";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
@@ -27,10 +28,20 @@ function UsageLimitsView() {
     const t = useTranslation();
     const { language } = useLanguage();
     const router = useRouter();
-    const limits = useUsageLimits();
+    const limits = useUsageLimitsResult();
     const now = useTickingNow(true);
     const autolog = useAutologUsage(useDatabase());
     const locked = useProLocked();
+
+    if (limits instanceof Error) {
+        return (
+            <SettingsScreen>
+                <View className="pt-4">
+                    <InlineFailure message={t("settings.usage.failed")} />
+                </View>
+            </SettingsScreen>
+        );
+    }
 
     if (!limits) {
         return <SettingsScreen>{null}</SettingsScreen>;

@@ -185,6 +185,7 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
                 <LinkRow
                     destructive
                     icon="Logout01"
+                    noChevron
                     onPress={busy === null ? signOut : undefined}
                     title={t("settings.account.signOut")}
                     value={busy === "signOut" ? t("settings.account.signingOut") : undefined}
@@ -195,6 +196,7 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
                 <LinkRow
                     destructive
                     icon="UserRemove01"
+                    noChevron
                     onPress={busy === null ? confirmDelete : undefined}
                     title={t("settings.account.delete")}
                     value={busy === "deleteCloud" ? t("settings.account.deleting") : undefined}
@@ -205,6 +207,7 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
                 <LinkRow
                     destructive
                     icon="UserRemove01"
+                    noChevron
                     onPress={busy === null ? confirmDeleteDevice : undefined}
                     title={t("settings.account.eraseDevice")}
                     value={busy === "deleteAll" ? t("settings.account.deleting") : undefined}

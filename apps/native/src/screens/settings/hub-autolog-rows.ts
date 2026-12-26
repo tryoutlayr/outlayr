@@ -36,7 +36,6 @@ export function useHubAutologRows(db: Database): readonly HubAutologRow[] {
                 onPress: () => router.push("/settings/integrations/wallet"),
                 title: t("nav.settings.wallet"),
                 value: t(onOffLabel(applePayOn)),
-                valueTone: applePayOn ? "positive" : undefined,
             },
         },
     ];
@@ -50,7 +49,6 @@ export function useHubAutologRows(db: Database): readonly HubAutologRow[] {
                 onPress: () => router.push("/settings/integrations/bank"),
                 title: t("settings.wallet.bankSection"),
                 value: t(onOffLabel(lastNotification != null)),
-                valueTone: lastNotification == null ? undefined : "positive",
             },
         });
     }

@@ -21,7 +21,6 @@ export const useHubAutologRows: typeof useIosHubAutologRows = () => {
                 onPress: () => router.push("/settings/integrations/wallet"),
                 title: t("nav.settings.wallet"),
                 value: t(onOffLabel(walletOn)),
-                valueTone: walletOn ? "positive" : undefined,
             },
         },
     ];

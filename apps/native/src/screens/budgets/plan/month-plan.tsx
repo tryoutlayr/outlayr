@@ -345,14 +345,18 @@ function MonthPlanView({
                         <Text className={`text-footnote pt-0.5 ${assignTone}`}>{assignNote}</Text>
                     )}
 
-                    {burndown && measured > 0 && month.in > 0 ? (
+                    {burndown && month.in > 0 ? (
                         <View className="pt-4" style={{ marginHorizontal: -CHART_BLEED }}>
-                            <BudgetBurndownChart
-                                burndown={burndown}
-                                height={CHART_HEIGHT}
-                                limit={month.in}
-                                width={measured + CHART_BLEED * 2}
-                            />
+                            <View style={{ height: CHART_HEIGHT }}>
+                                {measured > 0 ? (
+                                    <BudgetBurndownChart
+                                        burndown={burndown}
+                                        height={CHART_HEIGHT}
+                                        limit={month.in}
+                                        width={measured + CHART_BLEED * 2}
+                                    />
+                                ) : null}
+                            </View>
                         </View>
                     ) : null}
 

@@ -174,12 +174,12 @@ export function SplitSheet({ db, income, total, code, minorUnits, allocations, o
                         className={`border-border flex-row items-center justify-between border-t px-5 py-3 ${balanced ? "" : "bg-surface"}`}
                     >
                         <Text
-                            className={`text-micro tracking-eyebrow font-mono uppercase ${balanced ? "text-income" : "text-expense"}`}
+                            className={`text-micro tracking-eyebrow font-mono uppercase ${balanced ? "text-muted" : "text-expense"}`}
                         >
                             {balanced ? t("transaction.split.balanced") : t("transaction.split.remaining")}
                         </Text>
                         <Text
-                            className={`text-body font-mono tabular-nums ${balanced ? "text-income" : "text-expense"}`}
+                            className={`text-body font-mono tabular-nums ${balanced ? "text-muted" : "text-expense"}`}
                         >
                             {formatAmount(Math.abs(left), code, true, language)}
                         </Text>

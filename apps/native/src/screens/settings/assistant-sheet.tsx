@@ -191,7 +191,7 @@ function AccountSection() {
         return (
             <View className="pt-2">
                 <RowShell detail={profile?.email} title={t("settings.assistants.account")}>
-                    <Text className="text-body text-income">{t("settings.assistants.signedIn")}</Text>
+                    <Text className="text-body text-muted">{t("settings.assistants.signedIn")}</Text>
                 </RowShell>
             </View>
         );

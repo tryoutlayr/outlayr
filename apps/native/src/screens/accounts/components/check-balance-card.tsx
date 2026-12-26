@@ -49,12 +49,7 @@ export function CheckBalanceCard({ account, nowMs, onCheck, bank = null, gap = n
     const zone = useLedgerZone(useDatabase());
     const { checkedAt, currency } = account;
     const { state } = checkedAge(checkedAt, nowMs, zone);
-    let tone = colors.income;
-    if (state === "never") {
-        tone = colors.muted;
-    } else if (state === "stale") {
-        tone = colors.tint;
-    }
+    const tone = state === "stale" ? colors.tint : colors.muted;
     const tile = (
         <View
             className="items-center justify-center rounded-lg"
@@ -114,7 +109,11 @@ export function CheckBalanceCard({ account, nowMs, onCheck, bank = null, gap = n
     }
 
     return (
-        <View className="bg-surface w-full flex-row items-center gap-3 rounded-2xl p-3.5">
+        <Pressable
+            accessibilityRole="button"
+            className="bg-surface w-full flex-row items-center gap-3 rounded-2xl p-3.5 active:opacity-70"
+            onPress={onCheck}
+        >
             {tile}
             <View className="flex-1">
                 <Text className="text-body text-foreground" numberOfLines={1}>
@@ -126,14 +125,10 @@ export function CheckBalanceCard({ account, nowMs, onCheck, bank = null, gap = n
                     </Text>
                 )}
             </View>
-            <Pressable
-                accessibilityRole="button"
-                className="bg-foreground h-9 items-center justify-center rounded-full px-4 active:opacity-70"
-                onPress={onCheck}
-            >
+            <View className="bg-foreground h-9 items-center justify-center rounded-full px-4">
                 <Text className="font-sans-semibold text-background text-subtitle">{t("accounts.check.action")}</Text>
-            </Pressable>
-        </View>
+            </View>
+        </Pressable>
     );
 }
 
