@@ -3,7 +3,6 @@ import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import BankIcon from "@hugeicons/core-free-icons/BankIcon";
 import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
-import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import PencilEdit02Icon from "@hugeicons/core-free-icons/PencilEdit02Icon";
 import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -30,8 +29,6 @@ import {
     ComboboxList,
     ComboboxTrigger,
 } from "@/components/ui/combobox";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -49,7 +46,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { cn } from "@/lib/utils";
 
-import { useOpener, usePhoneDialog } from "../budgets/dialogs/shell";
+import { ResponsiveDialog } from "../responsive-dialog";
 import { useCategoryOptions } from "../transactions/entry-form-parts";
 import {
     addMonths,
@@ -103,15 +100,7 @@ function payDays(today: string) {
     return { endOfMonth, friday, tomorrow };
 }
 
-function NewDebtShell({
-    children,
-    footer,
-    initialFocus,
-    onClose,
-    onExited,
-    open,
-    title,
-}: {
+function NewDebtShell(props: {
     children: ReactNode;
     footer: ReactNode;
     initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
@@ -120,83 +109,8 @@ function NewDebtShell({
     open: boolean;
     title: ReactNode;
 }) {
-    const { capture, restore } = useOpener("combobox-content");
-    const phone = usePhoneDialog();
     const closeLabel = useIntlayer("dashboard-debts-dialogs").actions.close.value;
-    const controls = {
-        onOpenChange: (next: boolean) => {
-            if (!next) {
-                onClose();
-            }
-        },
-        onOpenChangeComplete: (next: boolean) => {
-            if (!next) {
-                onExited?.();
-            }
-        },
-        open,
-    };
-    const focus = { finalFocus: restore, initialFocus, onFocusCapture: capture };
-    const Title = phone ? DrawerTitle : DialogTitle;
-    const stacked = (
-        <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex h-[54px] shrink-0 items-center gap-2 px-[17px] @min-[32rem]:h-[60px] @min-[32rem]:px-7">
-                <Title className="text-app-title text-app-ink min-w-0 flex-1 text-left leading-6 font-semibold tracking-[-0.01em]">
-                    {title}
-                </Title>
-                <Button
-                    aria-label={closeLabel}
-                    className="text-app-muted hover:text-app-ink -me-1.5 size-9 shrink-0 @min-[32rem]:size-8"
-                    onClick={onClose}
-                    size="icon-sm"
-                    type="button"
-                    variant="ghost"
-                >
-                    <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={1.8} />
-                </Button>
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">{children}</div>
-            <footer
-                className={cn(
-                    "border-app-rule bg-app-band flex shrink-0 items-center justify-end gap-2 border-t px-[17px]",
-                    "pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] @min-[32rem]:px-7 @min-[32rem]:pt-3.5 @min-[32rem]:pb-3.5",
-                    "[&_button]:h-11 [&_button]:min-w-0 [&_button]:rounded-[8px] [&_button]:px-4 [&_button]:text-[15px] [&_button]:font-[550]",
-                    "@min-[32rem]:[&_button]:text-app-body @min-[32rem]:[&_button]:h-[38px] @min-[32rem]:[&_button]:px-4"
-                )}
-            >
-                {footer}
-            </footer>
-        </div>
-    );
-    if (phone) {
-        return (
-            <Drawer {...controls} showSwipeHandle swipeDirection="down">
-                <DrawerContent
-                    {...focus}
-                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule @container rounded-t-[18px] border-0 [--spacing-app-control:44px]"
-                    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Base UI's drawer popup is a div and needs the dialog role.
-                    role="dialog"
-                    style={{ height: "calc(100dvh - 5.25rem)", maxHeight: "calc(100dvh - 5.25rem)" }}
-                >
-                    {stacked}
-                </DrawerContent>
-            </Drawer>
-        );
-    }
-    return (
-        <Dialog {...controls}>
-            <DialogContent
-                {...focus}
-                className={cn(
-                    "app-shell ph-no-capture bg-app-group text-app-ink border-app-rule @container fixed top-[68px] left-1/2 z-50 flex max-h-[calc(100dvh-5.5rem)] w-[636px] max-w-[calc(100%-2rem)] -translate-x-1/2 translate-y-0 flex-col gap-0 overflow-hidden rounded-[18px] border p-0 shadow-(--shadow-app-dialog) sm:max-w-[636px]",
-                    "transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 motion-reduce:transition-none"
-                )}
-                showCloseButton={false}
-            >
-                {stacked}
-            </DialogContent>
-        </Dialog>
-    );
+    return <ResponsiveDialog {...props} closeLabel={closeLabel} layout="tabbed" opener="combobox-content" />;
 }
 
 function HeroAmount({
