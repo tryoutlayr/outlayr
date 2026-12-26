@@ -10,5 +10,10 @@
     "USDC": { "name": "USD Coin", "symbol": "USDC", "decimals": 2 },
     "USDT": { "name": "Tether", "symbol": "USDT", "decimals": 2 },
     "VES": { "symbol": "Bs." },
-    "ZWG": { "name": "Zimbabwe Gold" }
+    "ZWG": { "name": "Zimbabwe Gold" },
+    "CHF": { "symbol": "CHF" },
+    "COP": { "decimals": 2 },
+    "HUF": { "decimals": 2 },
+    "IDR": { "decimals": 2 },
+    "RSD": { "decimals": 0 }
 }

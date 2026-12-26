@@ -103,8 +103,8 @@
     "devDependencies": {
         "@outlayr/config": "workspace:*",
         "@types/node": "^26.6.12",
-        "cldr-core": "45.0.0",
-        "cldr-numbers-modern": "45.0.0",
+        "cldr-core": "49.1.0",
+        "cldr-numbers-full": "49.1.0",
         "fast-check": "^4.10.3",
         "typescript": "^6"
     }
