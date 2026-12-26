@@ -67,7 +67,7 @@ patchedDependencies:
     "@convex-dev/better-auth@0.13.1": patches/@convex-dev__better-auth@0.13.1.patch
     "@expo/ui@58.2.1": patches/@expo__ui@58.2.1.patch
     "@intlayer/engine@9.13.0": patches/@intlayer__engine@9.13.0.patch
-    "@tanstack/ai-mcp@1.0.0": patches/@tanstack__ai-mcp@1.0.0.patch
+    "@tanstack/ai-mcp@1.5.2": patches/@tanstack__ai-mcp@1.5.2.patch
     expo-router@58.1.2: patches/expo-router@58.1.2.patch
     expo-widgets@58.0.35: patches/expo-widgets@58.0.35.patch
     number-flow-react-native@0.5.1: patches/number-flow-react-native@0.5.1.patch
