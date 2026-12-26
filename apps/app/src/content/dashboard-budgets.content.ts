@@ -923,19 +923,6 @@ const dashboardBudgets = {
                 ja: "予算を表示",
                 ko: "예산 보기",
             }),
-            spentAmount: insert(
-                t({
-                    en: "Spent {{amount}}",
-                    de: "{{amount}} ausgegeben",
-                    es: "Gastaste {{amount}}",
-                    fr: "{{amount}} dépensés",
-                    pt: "Gastou {{amount}}",
-                    it: "Speso {{amount}}",
-                    nl: "{{amount}} uitgegeven",
-                    ja: "支出 {{amount}}",
-                    ko: "지출 {{amount}}",
-                })
-            ),
             startWithLimit: t({
                 en: "Start with a limit",
                 de: "Mit einem Limit beginnen",

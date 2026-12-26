@@ -288,7 +288,7 @@ function ReminderChoice({
 }: {
     children?: ReactNode;
     field: string;
-    hint: ReactNode;
+    hint?: ReactNode;
     label: ReactNode;
     labelValue: string;
     value: Slot;
@@ -365,7 +365,7 @@ function ReminderBody({
                 >
                     <ReminderChoice
                         field={SETTING_FIELD_IDS.notificationsMorning}
-                        hint={copy.morningHint}
+
                         label={copy.morning}
                         labelValue={copy.morning.value}
                         value="morning"
@@ -374,7 +374,7 @@ function ReminderBody({
                     </ReminderChoice>
                     <ReminderChoice
                         field={SETTING_FIELD_IDS.notificationsEvening}
-                        hint={copy.eveningHint}
+
                         label={copy.evening}
                         labelValue={copy.evening.value}
                         value="evening"

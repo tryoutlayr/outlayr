@@ -133,12 +133,7 @@ function FilesInto({ account, onFile }: { account: Shown; onFile: (accountId: st
 function StatusText({ account }: { account: Shown }) {
     const copy = useIntlayer("dashboard-banks");
     if (account.status === "active") {
-        return (
-            <span className="inline-flex items-center gap-1.5">
-                <span className="bg-app-muted size-1.5 rounded-full" />
-                {copy.statuses.active}
-            </span>
-        );
+        return <span>{copy.statuses.active}</span>;
     }
     if (account.status === "relink") {
         return <span className="text-app-warn">{copy.statuses.relink}</span>;
@@ -877,7 +872,7 @@ export function Banks() {
                 {loading || accounts.length === 0 ? null : (
                     <span className="font-app-mono tabular-nums">{copy.accountsCount({ count: accounts.length })}</span>
                 )}
-                {canLink ? linkButton : null}
+                {canLink && accounts.length > 0 ? linkButton : null}
             </span>
         );
 

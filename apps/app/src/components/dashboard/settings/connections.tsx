@@ -93,10 +93,6 @@ function ConnectDialog({ onClose, open }: { onClose: () => void; open: boolean }
                     </InputGroupAddon>
                 </InputGroup>
             </Field>
-            <Button onClick={write} variant="outline">
-                <HugeiconsIcon icon={Copy01Icon} size={15} />
-                {copy.copyServer}
-            </Button>
         </SettingsDialogFrame>
     );
 }

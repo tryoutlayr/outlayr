@@ -20,10 +20,8 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useOnline } from "@/hooks/use-online";
 import { carriedId, monthEvents } from "@/lib/recurring";
 import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
 import {
@@ -231,36 +229,11 @@ function DetectedKpis({ data }: { data: RecurringData }) {
     );
 }
 
-function OfflineLine() {
-    const copy = useIntlayer("dashboard-recurring");
-    return (
-        <div className="border-app-rule text-app-label flex items-center gap-2.5 border-b py-2.5">
-            <span aria-hidden className="bg-muted-foreground size-1.5 rounded-full" />
-            {copy.offline}
-        </div>
-    );
-}
-
 function NothingYet({ add }: { add: ReactNode }) {
     const copy = useIntlayer("dashboard-recurring");
     const navigate = useNavigate();
     return (
         <div className="flex flex-1 flex-col items-center justify-center px-4 py-20 text-center">
-            <div
-                aria-hidden
-                className="border-app-rule mb-12 flex w-full max-w-[620px] flex-col gap-4 [mask-image:linear-gradient(to_bottom,black,transparent)] opacity-50"
-            >
-                {[0, 1, 2, 3].map((row) => (
-                    <div className="border-app-rule flex items-center gap-4 border-b pb-4" key={row}>
-                        <Skeleton className="bg-app-fill size-9 rounded-full" />
-                        <div className="flex flex-1 flex-col gap-2">
-                            <Skeleton className="bg-app-fill h-3.5 w-2/5" />
-                            <Skeleton className="bg-app-fill h-3 w-1/4" />
-                        </div>
-                        <Skeleton className="bg-app-fill h-3.5 w-16" />
-                    </div>
-                ))}
-            </div>
             <Empty className="gap-3 border-0 p-0">
                 <EmptyHeader className="gap-2">
                     <EmptyTitle className="text-app-heading font-semibold tracking-tight">
@@ -737,7 +710,6 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     const { ledger } = useDashboard();
     const navigate = useNavigate();
     const exportCsv = useExport(data);
-    const online = useOnline();
     const days = useDay();
     const [dialog, setDialog] = useState<Dialogs | null>(null);
     const addButton = useRef<HTMLButtonElement>(null);
@@ -915,7 +887,6 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
     return (
         <main className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 motion-safe:animate-[app-rise-in_var(--duration-app-reveal)_var(--ease-app-dissolve)_both] sm:px-6 [[skullet-loading]_&]:animate-none!">
             <ScreenHeader add={add} exportCsv={exportCsv} fresh={fresh} />
-            {online ? null : <OfflineLine />}
             {fresh ? (
                 <NothingYet add={add} />
             ) : (

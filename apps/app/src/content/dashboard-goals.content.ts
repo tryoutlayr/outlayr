@@ -1547,19 +1547,6 @@ const dashboardGoals = {
             ja: "新しい目標",
             ko: "새 목표",
         }),
-        offline: t({
-            en: "Offline · Saved balances",
-            de: "Offline · Gespeicherte Salden",
-            es: "Sin conexión · Saldos guardados",
-            "es-ES": "Sin conexión · Saldos guardados",
-            fr: "Hors ligne · Soldes enregistrés",
-            pt: "Offline · Saldos guardados",
-            "pt-PT": "Offline · Saldos guardados",
-            it: "Offline · Saldi salvati",
-            nl: "Offline · Opgeslagen saldi",
-            ja: "オフライン · 保存済みの残高",
-            ko: "오프라인 · 저장된 잔액",
-        }),
         pace: {
             expected: insert(
                 t({
