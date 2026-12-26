@@ -25,6 +25,7 @@ import { undoLedgerChange } from "./ledger-change";
 import { saveOriPlan } from "./ori-plan";
 
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
+vi.mock("./surfaces-commands", () => ({ rearmInstallmentReminders: () => undefined }));
 
 const NOW = new Date(Date.UTC(2026, 11, 24, 15));
 const day = (date: number) => new Date(Date.UTC(2026, 11, date, 12));
@@ -114,6 +115,7 @@ async function setUp() {
             },
             language: "en",
             ledger: readOriPlanLedger(db, NOW, NO_PENDING_DELETES),
+            locked: false,
             now: NOW,
             plan: steps,
         });
@@ -167,7 +169,7 @@ describe("a plan read against the ledger", () => {
         const one = toggled(rows, new Map(), `delete:0:${first}`);
         const other = toggled(rows, one, `delete:0:${second}`);
         expect(
-            chosenWrites({ choices: other, rows }).map((write) => (write.do === "add" ? null : write.item.id))
+            chosenWrites({ choices: other, rows }).map((write) => ("item" in write ? write.item.id : null))
         ).toStrictEqual([second]);
         expect(read(plan(remove({ matching: "coffee", pick: "last" })))).toStrictEqual([`delete:${second}`]);
     });
@@ -238,7 +240,7 @@ describe("a plan carried out", () => {
             edit({ matching: "taxi" }, { date: "2026-12-22" })
         );
         expect(read(rows)).toStrictEqual([`edit:${taxi}`]);
-        await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows })));
+        await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
         const after = getTransactionById(db, taxi);
         expect(after).toStrictEqual({
             ...before,
@@ -286,7 +288,7 @@ describe("a plan carried out", () => {
         const rows = plan(edit({ kind: "transfer", pick: "last" }, { details: "rent" }));
         expect(read(rows)).toStrictEqual([`edit:${id}`]);
         await run(transfersRepo.update(db, id, { ...transfer, fees: { source: { amount: 3 } } }));
-        const saved = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows })));
+        const saved = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
         expect(Exit.isFailure(saved)).toBe(true);
     });
 
@@ -295,7 +297,11 @@ describe("a plan carried out", () => {
         const fee = { amount: null, categoryId: null, currency: "USD", note: "Fee", rate: 0.1 } as const;
         const taxi = await entry("Taxi", 100, 20, { fee });
         await run(
-            saveOriPlan(db, chosenWrites({ choices: NONE, rows: plan(edit({ matching: "taxi" }, { amount: 50 })) }))
+            saveOriPlan(
+                db,
+                chosenWrites({ choices: NONE, rows: plan(edit({ matching: "taxi" }, { amount: 50 })) }),
+                false
+            )
         );
         expect(cardFeeFor(db, taxi)?.amount).toBe(5);
     });
@@ -309,7 +315,7 @@ describe("a plan carried out", () => {
         const filings = new Map([[filingKey(row.problem.draft), { categoryId: transport, pendingCategory: null }]]);
         const corrected = plan(add({ amount: 45, categoryName: null, merchant: "Workshop" }), add({}));
         const rows = filedRows(corrected, filings);
-        await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows })));
+        await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
         expect(
             db.all(sql`SELECT amount, categoryId FROM transactions WHERE note = 'Workshop' AND deletedAt IS NULL`)
         ).toStrictEqual([{ amount: 45, categoryId: transport }]);
@@ -325,7 +331,7 @@ describe("a plan carried out", () => {
             edit({ matching: "lunch" }, { amount: 15 })
         );
         const before = live(db);
-        const changes = await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows })));
+        const changes = await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
         expect(live(db)).toStrictEqual([
             { amount: 5, note: "Coffee" },
             { amount: 15, note: "Lunch" },
@@ -337,7 +343,9 @@ describe("a plan carried out", () => {
         const left = live(db);
         const lunchDeleted = plan(add({ merchant: "Coffee" }), remove({ matching: "taxi" }));
         for (const late of [rows, [...lunchDeleted, ...rows.slice(2)]]) {
-            const failed = await Effect.runPromiseExit(saveOriPlan(db, chosenWrites({ choices: NONE, rows: late })));
+            const failed = await Effect.runPromiseExit(
+                saveOriPlan(db, chosenWrites({ choices: NONE, rows: late }), false)
+            );
             expect(Exit.isFailure(failed)).toBe(true);
             expect(live(db)).toStrictEqual(left);
         }

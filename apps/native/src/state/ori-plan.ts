@@ -14,8 +14,8 @@ import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import { savedTransfer, transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
-import { stillReads } from "@/domain/ori-plan";
-import type { OriPatch, PlanWrite } from "@/domain/ori-plan";
+import { isEntryWrite, stillReads } from "@/domain/ori-plan";
+import type { EntryWrite, OriPatch, PlanWrite } from "@/domain/ori-plan";
 import { savableEntry, savableTransfer } from "@/domain/voice-entry";
 import { freshEntries } from "@/lib/fresh-entries";
 import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
@@ -25,7 +25,10 @@ import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
 import { noteSavedEntry, writeEntry } from "./entry-commit";
 import type { EntryCommit } from "./entry-commit";
 import { logged } from "./entry-save";
-import { recordLedgerChange } from "./ledger-change";
+import { recordLedgerChange, undoLedgerChange } from "./ledger-change";
+import type { RowChange } from "./ledger-change";
+import { carryOutMoney } from "./ori-money";
+import { rearmInstallmentReminders } from "./surfaces-commands";
 
 /** The ledger moved on after the plan was read, so it has to be read again before anything is written. */
 export class OriPlanStale extends Schema.TaggedError<OriPlanStale>()("OriPlanStale", {}) {}
@@ -115,7 +118,7 @@ const editTransfer = Effect.fn("OriPlan.editTransfer")(function* editTransfer(
 const nothing = Effect.void;
 
 /** Writes one change and returns what to do about it once every other one is in too. */
-const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, write: PlanWrite) {
+const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, write: EntryWrite) {
     if (write.do === "add") {
         const { draft } = write;
         if (draft.kind === "transfer") {
@@ -170,20 +173,37 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
 });
 
 /** All of it or none: a change that cannot be written takes the ones before it back out. */
-export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(db: Database, writes: readonly PlanWrite[]) {
+export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
+    db: Database,
+    writes: readonly PlanWrite[],
+    locked: boolean
+) {
     const { changes, value: after } = yield* recordLedgerChange(
         db,
         Effect.gen(function* write() {
             // Read again where nothing else can write: a fee or a split added since would be lost under the change.
             const ledger = readOriPlanLedger(db, yield* DateTime.nowAsDate, NO_PENDING_DELETES);
-            if (!stillReads(writes, ledger)) {
+            if (!stillReads(writes, ledger, locked)) {
                 return yield* new OriPlanStale();
             }
             // In order: two new entries may both need the same new category.
-            return yield* Effect.all(writes.map((change) => carryOut(db, change)));
+            return yield* Effect.all(
+                writes.map((change) => (isEntryWrite(change) ? carryOut(db, change) : carryOutMoney(db, change)))
+            );
         })
     );
     yield* logged("Failed to finish saving a plan")(Effect.all(after, { discard: true }));
     yield* Effect.forkDetach(logged("Subscription reminder sync failed")(syncSubscriptionReminders(db)));
     return changes;
+});
+
+export const undoOriPlan = Effect.fn("OriPlan.undo")(function* undoOriPlan(
+    db: Database,
+    changes: readonly RowChange[]
+) {
+    yield* undoLedgerChange(db, changes);
+    // A payment taken back is due again.
+    if (changes.some(({ table }) => table === "transfers")) {
+        yield* Effect.sync(() => rearmInstallmentReminders(db));
+    }
 });

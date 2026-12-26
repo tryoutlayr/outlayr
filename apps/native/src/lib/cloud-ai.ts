@@ -26,10 +26,16 @@ import type { CategoryBranch } from "./convex";
 
 export type { LabelSuggestion } from "@outlayr/backend/confect/csvImport.spec";
 export type {
+    BudgetStep,
+    DebtStep,
     DraftField,
     DraftMiss,
     EntryChange,
     EntryFind,
+    GoalStep,
+    MoneyStep,
+    PaydayStep,
+    PaymentStep,
     PlanStep,
     ProposedDraft,
     VoiceDraft,

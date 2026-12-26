@@ -1,3 +1,4 @@
+import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -338,6 +339,40 @@ function planRows(nowMs: number): PlanRow[] {
             name: "Almuerzo",
             problem: null,
             write: { do: "delete", item: { ...saved, amount: 8.5, id: "lunch", note: "Almuerzo" } },
+        },
+        {
+            choice: null,
+            key: "budget",
+            name: "",
+            problem: null,
+            write: {
+                amount: 300,
+                categoryId: null,
+                currency: "USD",
+                do: "budget",
+                read: [],
+                type: RECURRING_TYPE.monthly,
+                was: { amount: 250, categoryId: null, currency: "USD", id: "all", type: RECURRING_TYPE.monthly },
+            },
+        },
+        {
+            choice: null,
+            key: "debt",
+            name: "Ana",
+            problem: null,
+            write: {
+                accountId: null,
+                amount: 50,
+                categoryId: null,
+                currency: "USD",
+                date: now,
+                details: null,
+                do: "debt",
+                personId: null,
+                personName: "Ana",
+                read: [],
+                verb: "lent",
+            },
         },
         {
             choice: null,

@@ -1,14 +1,17 @@
+import { isPerson } from "@outlayr/money/account-kind";
 import { roundMoney } from "@outlayr/money/round";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
 import type { Language } from "@/i18n/languages";
-import type { EntryChange, EntryFind, PlanStep } from "@/lib/cloud-ai";
+import type { EntryChange, EntryFind, MoneyStep, PlanStep } from "@/lib/cloud-ai";
 
-import type { CategoryMeta, InsightsCalendar } from "./insights";
+import type { InsightsCalendar } from "./insights";
 import { minorUnitsFor } from "./money";
 import { categoryScope, foldOriText, matchesText, named, namedCategories, resolveOriWindow } from "./ori-answer";
 import type { OriMeasureSubject } from "./ori-answer";
+import { broughtDown, clashes, MAX_CHOICES, moneyRows, moneyStillReads, pastFreePlan } from "./ori-money";
+import type { MoneyProblem, MoneyWrite, OriMoneyLedger } from "./ori-money";
 import {
     foldName,
     resolveVoiceDraft,
@@ -62,16 +65,18 @@ export interface OriPatch {
     merchant?: string;
 }
 
-export type PlanWrite =
+export type EntryWrite =
     | { do: "add"; draft: ResolvedVoiceDraft }
     | { do: "delete"; item: SavedOriItem }
     | { do: "edit"; item: SavedOriItem; patch: OriPatch };
 
+export type PlanWrite = EntryWrite | MoneyWrite;
+
 export type PlanProblem =
-    | { kind: "byHand" | "incomplete" | "notFound" | "same" | "tooMany" }
+    | MoneyProblem
+    | { kind: "tooMany" }
     /** The one a tap can settle, so it keeps what it would add. */
-    | { draft: ResolvedVoiceEntry; kind: "needsCategory" }
-    | { kind: "unknownAccount" | "unknownCategory"; name: string };
+    | { draft: ResolvedVoiceEntry; kind: "needsCategory" };
 
 export type PlanRow = {
     /** Rows that share it all fit one thing that was said, so at most one of them is meant. */
@@ -80,10 +85,7 @@ export type PlanRow = {
     name: string;
 } & ({ problem: null; write: PlanWrite } | { problem: PlanProblem; write: null });
 
-export interface OriPlanLedger {
-    /** Archived ones too: what was paid from them can still be corrected. */
-    accounts: readonly { archivedAt: Date | null; currency: string; id: string; name: string }[];
-    categoriesById: ReadonlyMap<string, CategoryMeta>;
+export interface OriPlanLedger extends OriMoneyLedger {
     /** Newest first. */
     items: readonly SavedOriItem[];
     parts: PartsByEntry;
@@ -101,12 +103,12 @@ export interface OriPlanInput {
     };
     language: Language;
     ledger: OriPlanLedger;
+    /** On the free plan, which holds only so many budgets and people. */
+    locked: boolean;
     now: Date;
     plan: readonly PlanStep[];
 }
 
-/** Enough to recognize the right one; past it, the person can say more. */
-const MAX_CHOICES = 10;
 /** Every row is read before it is written, and nobody reads more than this. */
 const MAX_FOUND = 100;
 
@@ -264,7 +266,7 @@ function patchFor(set: EntryChange, item: SavedOriItem, input: OriPlanInput): Or
     ) {
         return { kind: "byHand" };
     }
-    const open = ledger.accounts.filter(({ archivedAt }) => archivedAt === null);
+    const open = ledger.accounts.filter((row) => row.archivedAt === null && !isPerson(row));
     const account = uniqueMatch(open, set.accountName, ({ name }) => name, { loose: true });
     if (set.accountName !== null && account === null) {
         return { kind: "unknownAccount", name: set.accountName };
@@ -324,7 +326,7 @@ function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[],
     return { ...base, problem: null, write: { do: "add", draft } };
 }
 
-function changedRows(step: Exclude<PlanStep, { do: "add" }>, index: number, input: OriPlanInput): PlanRow[] {
+function changedRows(step: Extract<PlanStep, { find: EntryFind }>, index: number, input: OriPlanInput): PlanRow[] {
     const { ledger } = input;
     const result = found(step.find, input);
     if (!("items" in result)) {
@@ -346,6 +348,25 @@ function changedRows(step: Exclude<PlanStep, { do: "add" }>, index: number, inpu
     return rows.some(({ write }) => write !== null) ? rows.filter(({ problem }) => problem?.kind !== "same") : rows;
 }
 
+export const isEntryWrite = (write: PlanWrite): write is EntryWrite =>
+    write.do === "add" || write.do === "delete" || write.do === "edit";
+
+const moneyIn = (write: PlanWrite | null) => (write === null || isEntryWrite(write) ? null : write);
+
+const isMoneyStep = (step: PlanStep): step is MoneyStep => !("find" in step || "draft" in step);
+
+/** The accounts whose balance a change to a saved entry can move. */
+function movedAccounts(writes: readonly (PlanWrite | null)[]): Set<string> {
+    const ids = writes.flatMap((write) => {
+        if (write?.do !== "delete" && write?.do !== "edit") {
+            return [];
+        }
+        const { item } = write;
+        return item.kind === "entry" ? [item.accountId] : [item.fromAccountId, item.toAccountId];
+    });
+    return new Set(ids.filter((id) => id !== null));
+}
+
 /** One row per entry: what is deleted is not edited too, and two edits to the same entry are one. */
 function merged(rows: readonly PlanRow[]): PlanRow[] {
     const deleted = new Set(
@@ -360,7 +381,11 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
         if (seen?.write?.do === "edit" && row.write?.do === "edit") {
             const patch = { ...seen.write.patch, ...row.write.patch };
             byKey.set(row.key, { ...row, problem: null, write: { ...row.write, patch } });
-        } else if (seen?.write == null) {
+        } else if (seen?.write?.do === "editGoal" && row.write?.do === "editGoal") {
+            const patch = { ...seen.write.patch, ...row.write.patch };
+            byKey.set(row.key, { ...row, problem: null, write: { ...row.write, patch } });
+        } else if (seen?.write == null || (row.write !== null && !isEntryWrite(row.write))) {
+            // Two limits for the same category: the last one said is the one they want.
             byKey.set(row.key, row);
         }
     }
@@ -378,22 +403,38 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
 
 /** Turns what was asked into rows to check. Nothing here is a guess: what does not fit exactly is a problem to read. */
 export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
-    const { calendar, context, now, plan } = input;
+    const { calendar, context, ledger, locked, now, plan } = input;
     const sameName = new Map<string, number>();
-    return merged(
-        plan.flatMap((step, index) => {
+    const nthOf = (name: string) => {
+        const nth = sameName.get(name) ?? 0;
+        sameName.set(name, nth + 1);
+        return nth;
+    };
+    const rows = merged(
+        plan.flatMap((step, index): PlanRow[] => {
+            if (isMoneyStep(step)) {
+                return moneyRows(step, index, { calendar, ledger, now, nthKey: (key) => `${key}:${nthOf(key)}` });
+            }
             if (step.do !== "add") {
                 return changedRows(step, index, input);
             }
             const { draft } = step;
             const spoken = draft.kind === "transfer" ? [draft.fromAccountName, draft.toAccountName] : [];
             const resolved = resolveVoiceDraft({ ...context, draft, now, zone: calendar.zone });
-            const name = `${foldName(addedName(resolved, spoken))}:${resolved.amount}`;
-            const nth = sameName.get(name) ?? 0;
-            sameName.set(name, nth + 1);
+            const nth = nthOf(`${foldName(addedName(resolved, spoken))}:${resolved.amount}`);
             return [addedRow(resolved, spoken, nth)];
         })
     );
+    const money = rows.map(({ choice, key, write }) => ({ choice, key, write: moneyIn(write) }));
+    const problems = new Map<string, PlanProblem>(clashes(money, movedAccounts(rows.map(({ write }) => write))));
+    for (const key of locked ? pastFreePlan(money, ledger) : []) {
+        problems.set(key, { kind: "needsPro" });
+    }
+    return rows.map((row) => {
+        const { choice, key, name } = row;
+        const problem = problems.get(key);
+        return problem === undefined ? row : { choice, key, name, problem, write: null };
+    });
 }
 
 export type Filing = NonNullable<VoiceEntryCorrections["category"]>;
@@ -432,14 +473,30 @@ export function toggled(rows: readonly PlanRow[], choices: PlanChoices, key: str
     }
     const next = new Map(choices);
     const chosen = !isChosen(row, choices);
-    if (chosen && row.choice !== null) {
-        for (const other of rows) {
-            if (other.write !== null && other.choice === row.choice) {
-                next.set(other.key, false);
-            }
+    const target = broughtDown(moneyIn(row.write));
+    for (const other of chosen ? rows : []) {
+        const isAlternative = row.choice !== null && other.choice === row.choice;
+        const paysTheSame = target !== null && broughtDown(moneyIn(other.write)) === target;
+        if (other.write !== null && (isAlternative || paysTheSame)) {
+            next.set(other.key, false);
         }
     }
     return next.set(key, chosen);
+}
+
+/** The taps that still stand once another sentence changed the rows: a row that is sure of what it pays wins. */
+export function standingChoices(rows: readonly PlanRow[], choices: PlanChoices): PlanChoices {
+    const paid = new Set(
+        rows.flatMap((row) => (row.choice === null && isChosen(row, choices) ? [broughtDown(moneyIn(row.write))] : []))
+    );
+    const next = new Map(choices);
+    for (const row of rows) {
+        const target = row.choice === null ? null : broughtDown(moneyIn(row.write));
+        if (target !== null && paid.has(target)) {
+            next.set(row.key, false);
+        }
+    }
+    return next;
 }
 
 export function chosenWrites({ choices, rows }: ReadPlan): PlanWrite[] {
@@ -449,12 +506,23 @@ export function chosenWrites({ choices, rows }: ReadPlan): PlanWrite[] {
 }
 
 /** Whether everything the plan reads is still as it was when the person read it. */
-export function stillReads(writes: readonly PlanWrite[], { accounts, categoriesById, items, parts }: OriPlanLedger) {
+export function stillReads(writes: readonly PlanWrite[], ledger: OriPlanLedger, locked: boolean) {
+    const money = writes.map((write, index) => ({ choice: null, key: String(index), write: moneyIn(write) }));
+    if (locked && pastFreePlan(money, ledger).size > 0) {
+        return false;
+    }
+    if (clashes(money, movedAccounts(writes)).size > 0) {
+        return false;
+    }
+    const { accounts, categoriesById, items, parts } = ledger;
     const byId = new Map(items.map((item) => [item.id, item]));
     const open = new Set(accounts.flatMap(({ archivedAt, id }) => (archivedAt === null ? [id] : [])));
     const accountLives = (id: string | null | undefined) => id == null || open.has(id);
     const categoryLives = (id: string | null | undefined) => id == null || categoriesById.has(id);
     return writes.every((write) => {
+        if (!isEntryWrite(write)) {
+            return moneyStillReads(write, ledger);
+        }
         if (write.do === "add") {
             const { draft } = write;
             return draft.kind === "transfer"
