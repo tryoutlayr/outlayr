@@ -109,6 +109,7 @@ export interface CreateMainBudgetInput {
 
 /** Omitted fields are left alone: each editor row commits only its own fact. */
 export interface PatchBudgetInput {
+    amountCurrency?: string;
     pickedStart?: Date;
     amount?: number;
     name?: string | null;
@@ -179,7 +180,7 @@ const budgetPatch = Effect.fn("Budgets.budgetPatch")(function* budgetPatch(
         patch.type = type;
     }
     if (input.amount !== undefined) {
-        Object.assign(patch, yield* budgetLimit(operation, db, input.amount, anchor));
+        Object.assign(patch, yield* budgetLimit(operation, db, input.amount, anchor, input.amountCurrency));
     } else if (reAnchored) {
         // Only the window moved: re-freeze the USD value against its opening day, in the row's own currency.
         Object.assign(patch, yield* budgetLimit(operation, db, row.amount, anchor, row.currency));

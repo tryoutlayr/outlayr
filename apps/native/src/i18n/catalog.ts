@@ -30,6 +30,7 @@ type Loans = typeof import("@/content/loans.content").default;
 type AppImport = typeof import("@/content/app-import.content").default;
 type Onboarding = typeof import("@/content/onboarding.content").default;
 type OriGuides = typeof import("@/content/ori-guides.content").default;
+type OriToday = typeof import("@/content/ori-today.content").default;
 type Payday = typeof import("@/content/payday.content").default;
 type PaywallReceipt = typeof import("@/content/paywall-receipt.content").default;
 type PolicyNotice = typeof import("@/content/policy-notice.content").default;
@@ -85,6 +86,7 @@ export const DICTIONARY_KEYS = [
     "app-import",
     "onboarding",
     "ori-guides",
+    "ori-today",
     "payday",
     "paywall-receipt",
     "policy-notice",
@@ -140,6 +142,7 @@ type Content =
     | AppImport["content"]
     | Onboarding["content"]
     | OriGuides["content"]
+    | OriToday["content"]
     | Payday["content"]
     | PaywallReceipt["content"]
     | PolicyNotice["content"]

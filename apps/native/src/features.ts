@@ -379,6 +379,30 @@ export const features = {
             { see: "Create an account called" },
         ],
     },
+    "ori-today": {
+        link: "/dev/sheets?sheet=ori-today",
+        proves: "Ori leads with the rent shortfall and keeps manual entry in reach.",
+        says: ["Ori today", "Ori rent shortfall"],
+        steps: [{ see: "$225.99" }, { see: "I'll pay it Friday" }, { see: "Log it by hand" }],
+    },
+    "ori-today-math": {
+        link: "/dev/sheets?sheet=ori-today-math",
+        proves: "The shortfall includes Netflix and rent before payday.",
+        says: ["Ori shortfall math"],
+        steps: [{ see: "You have today" }, { see: "Before payday" }],
+    },
+    "ori-today-quiet": {
+        link: "/dev/sheets?sheet=ori-today-quiet",
+        proves: "Ori shows the next subscription with last week's spending.",
+        says: ["Ori quiet day", "Ori Spotify"],
+        steps: [{ see: "Spotify" }, { see: "I canceled it" }, { see: "$312" }],
+    },
+    "ori-today-clear": {
+        link: "/dev/sheets?sheet=ori-today-clear",
+        proves: "Ori shows the next bill when nothing needs attention.",
+        says: ["Ori clear", "Ori nothing to do"],
+        steps: [{ see: "All good." }, { see: "Internet is next." }],
+    },
     "ori-opening": {
         link: "/dev/sheets?sheet=ori-opening",
         proves: "Ori opens with one example of each thing she does, and logging by hand stays one tap away.",
