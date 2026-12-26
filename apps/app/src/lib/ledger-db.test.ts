@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ledgerDependencies, serverDependencies, serverSeeds } from "./db";
-import { ledgerBooks, ledgerCollections, ledgerSeed, preloadLedger, rowStore } from "./ledger-db";
+import { ledgerBooks, ledgerCollections, ledgerSeed, openTable, preloadLedger, rowStore } from "./ledger-db";
 import type { PulledRow } from "./ledger-sync";
 import { fakeConvex, pulled } from "./test-convex";
 import { transactionSeed } from "./transaction-seed";
@@ -172,7 +172,7 @@ describe("server seed", () => {
         const rows = [entry("kept", 1), entry("deleted", 2)];
         const browser = open({ rows });
         browser.db.hydrate(seedOf(rows));
-        const store = rowStore(browser.db.collection(ledgerCollections.transactions));
+        const store = rowStore(openTable(browser.db, ledgerCollections.transactions));
         const stop = store.subscribe(() => undefined);
         await preloadLedger(browser.db);
 
@@ -210,7 +210,7 @@ describe("server seed", () => {
         const before = [entry("kept", 1), pulled("appMeta", "showCents", 2, { fields: { value: "true" } })];
         const browser = open({ rows: [...before, entry("added", 3)] });
 
-        void browser.db.collection(ledgerCollections.appMeta).preload();
+        void openTable(browser.db, ledgerCollections.appMeta).preload();
         await Promise.resolve();
         browser.db.hydrate(seedOf(before));
         await preloadLedger(browser.db);

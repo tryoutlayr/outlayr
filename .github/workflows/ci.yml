@@ -128,21 +128,21 @@ jobs:
               working-directory: apps/native
               run: npx uniwind generate-artifacts --css ./global.css --dts ./uniwind-types.d.ts
 
-            # Patched tsc reports the Effect plugin's diagnostics; the standalone CLI took 9x as long on native.
+            # `astro check` loads TypeScript 6, which reports the Effect plugin's diagnostics only when patched.
             # The patch writes in place and pnpm hardlinks these files from its store, so copy them first.
-            - name: Patch tsc with Effect diagnostics
+            - name: Patch the site's TypeScript with Effect diagnostics
+              if: contains(matrix.filters, '@outlayr/site')
+              working-directory: apps/site
               run: |
-                  lib="$(dirname "$(node -p "require.resolve('typescript/package.json')")")/lib"
-                  for file in "$lib/typescript.js" "$lib/_tsc.js"; do
+                  dir="$(dirname "$(node -p "require.resolve('typescript/package.json')")")"
+                  for file in "$dir/lib/typescript.js" "$dir/lib/_tsc.js"; do
                       cp "$file" "$file.tmp"
                       mv "$file.tmp" "$file"
                   done
-                  vp exec effect-language-service patch
+                  vp exec effect-language-service patch --dir "$dir"
 
-            # apps/app needs about 3.8 GB, so close to Node's 4 GB default that it ran out at random.
             - name: Typecheck
               env:
-                  NODE_OPTIONS: --max-old-space-size=6144
                   FILTERS: ${{ matrix.filters }}
               run: vp run $FILTERS check-types
 

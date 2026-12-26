@@ -7,7 +7,7 @@ import type { ToastSurface } from "@/components/dashboard/shell/ledger-committer
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import type { CommitRow } from "@/lib/ledger-committer";
-import { ledgerCollections } from "@/lib/ledger-db";
+import { ledgerCollections, openTable } from "@/lib/ledger-db";
 import { useMetaValue, writeSettings } from "@/lib/ledger-settings";
 import { RECURRING_KEY, kpisOf, recurringBookOf, recurringModel, reverted } from "@/lib/recurring";
 import type { RecurringBook, RecurringKpis, RecurringModel, Seed } from "@/lib/recurring";
@@ -68,7 +68,7 @@ export function useRecurringWrites(): RecurringWrites {
     const db = useLedgerDb();
     const committer = useLedgerCommitter(recurringNotices);
     const { toast } = useIntlayer("dashboard-recurring");
-    const readBook = () => recurringBookOf(db.collection(ledgerCollections.appMeta).get(RECURRING_KEY)?.value);
+    const readBook = () => recurringBookOf(openTable(db, ledgerCollections.appMeta).get(RECURRING_KEY)?.value);
     const writeBook = (book: RecurringBook) => {
         writeSettings(db, { [RECURRING_KEY]: JSON.stringify(book) }).catch(() => {
             committer.notify({ failed: true, text: toast.failed.value });

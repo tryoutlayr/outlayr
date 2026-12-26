@@ -28,7 +28,7 @@ catalog:
     react-native-intlayer: ^9.13.0
     vite-intlayer: ^9.13.0
     zod: ^4.6.7
-    typescript: ~6.0.3
+    typescript: ^7.1.2
     varlock: 1.26.0
     vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
     vite-plus: 1.12.0

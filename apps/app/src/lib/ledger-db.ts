@@ -106,10 +106,18 @@ const openers: ((db: DbClient) => Loadable)[] = [];
 const syncedSeededTables = (tables: readonly string[]) =>
     tables.filter((table): table is SyncedTable => syncedTables.some((known) => known === table));
 
+// Without explicit types, TypeScript 7 matches `collection()` to its schema overload and every row is `never`.
+export const openTable = <Row extends object, Key extends string | number, Utils extends UtilsRecord>(
+    db: DbClient,
+    options: CollectionOptions<Row, Key, never, Utils> & NonSingleResult
+) =>
+    // oxlint-disable-next-line no-restricted-properties -- the one call that spells out the types
+    db.collection<Row, Key, Utils>(options);
+
 const ledgerTable = <Row extends object, Key extends string | number, Utils extends UtilsRecord>(
     options: CollectionOptions<Row, Key, never, Utils> & NonSingleResult
 ) => {
-    openers.push((db) => db.collection(options));
+    openers.push((db) => openTable(db, options));
     return options;
 };
 
@@ -314,7 +322,7 @@ export const ledgerCollections = {
 } satisfies Record<keyof LedgerBooks | RecordTable | TagTable, { id: string }>;
 
 export function showMeta(db: DbClient, { key, updatedAt, value }: MetaRow) {
-    const meta = db.collection(ledgerCollections.appMeta);
+    const meta = openTable(db, ledgerCollections.appMeta);
     if (meta.has(key)) {
         meta.update(key, (draft) => {
             draft.value = value;
@@ -507,7 +515,7 @@ export function useLanded() {
 }
 
 export const preloadLedger = (db: DbClient) =>
-    Promise.all([load(db.collection(ledgerCollections.exchangeRates)), ...openers.map((open) => start(open(db)))]);
+    Promise.all([load(openTable(db, ledgerCollections.exchangeRates)), ...openers.map((open) => start(open(db)))]);
 
 const seedValues = new WeakMap<Seeded[], object[]>();
 
@@ -525,7 +533,7 @@ function serverRows<Row extends object>(db: DbClient, id: string) {
 const rowsOf = <Row extends object, Key extends string | number, Utils extends UtilsRecord>(
     db: DbClient,
     options: CollectionOptions<Row, Key, never, Utils> & NonSingleResult
-) => serverRows<Row>(db, options.id) ?? db.collection(options).toArray;
+) => serverRows<Row>(db, options.id) ?? openTable(db, options).toArray;
 
 interface Watched<Rows extends readonly unknown[]> {
     readonly toArray: Rows;
@@ -566,7 +574,7 @@ export function useRows<Row extends object, Key extends string | number, Utils e
 ) {
     const db = useDbClient();
     const rows = serverRows<Row>(db, options.id);
-    const store = rows ? { read: () => rows, subscribe: noChanges } : rowStore(db.collection(options));
+    const store = rows ? { read: () => rows, subscribe: noChanges } : rowStore(openTable(db, options));
     return useSyncExternalStore(store.subscribe, store.read, store.read);
 }
 

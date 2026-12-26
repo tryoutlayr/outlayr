@@ -2,7 +2,7 @@ import { DbClient } from "@tanstack/react-db";
 import { expect, it } from "vite-plus/test";
 
 import { ledgerDependencies } from "./db";
-import { ledgerCollections, preloadLedger } from "./ledger-db";
+import { ledgerCollections, openTable, preloadLedger } from "./ledger-db";
 import { claimHomeZone, writeSettings } from "./ledger-settings";
 import type { PulledRow } from "./ledger-sync";
 import type { LedgerPusher } from "./ledger-write";
@@ -13,7 +13,7 @@ const stored = pulled("appMeta", "showCents", 1, { fields: { value: "true" } });
 const ledgerWith = (push: LedgerPusher["mutation"]) =>
     new DbClient(ledgerDependencies(fakeConvex({ push, rows: [stored] })));
 
-const showCents = (db: DbClient) => db.collection(ledgerCollections.appMeta).get("showCents")?.value;
+const showCents = (db: DbClient) => openTable(db, ledgerCollections.appMeta).get("showCents")?.value;
 
 it("pushes a setting as the appMeta row native writes", async () => {
     const pushes: unknown[] = [];
@@ -86,7 +86,7 @@ it.each(["timeZone", "homeTimeZone"])("leaves a ledger whose %s is set on its zo
     await claimHomeZone(db, "Asia/Tokyo");
 
     expect(pushes).toStrictEqual([]);
-    expect(db.collection(ledgerCollections.appMeta).get(key)?.value).toBe("America/Caracas");
+    expect(openTable(db, ledgerCollections.appMeta).get(key)?.value).toBe("America/Caracas");
 });
 
 it("names the browser's zone as home on a ledger no device has named one for", async () => {
