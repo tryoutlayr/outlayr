@@ -57,7 +57,7 @@ import { cloudRuntime } from "@/lib/cloud-runtime";
 import { setCloudSession } from "@/lib/convex";
 import { LedgerAdoptionProvider, useLedgerAdoption } from "@/lib/ledger-adoption";
 import { useMirror, useWhen } from "@/lib/lifecycle";
-import { isBudgetPush } from "@/lib/notification-taps";
+import { showsWhileOpen } from "@/lib/notification-taps";
 import { useAnalyticsConsent } from "@/lib/posthog-consent";
 import { usePostHogIdentity } from "@/lib/posthog-identity";
 import { GROUP_ENTRY, ROOT_STACK, SUGGEST_SCREEN } from "@/lib/root-stack";
@@ -77,10 +77,9 @@ import { useApplyThemePreference } from "@/theme/use-theme-preference";
 
 preventAutoHideAsync();
 
-// A budget alert is marked sent server side, so dropping it while the app is open would lose it.
 setNotificationHandler({
     handleNotification: async (notification) => {
-        const show = isBudgetPush(notification);
+        const show = showsWhileOpen(notification);
         return { shouldPlaySound: show, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
     },
 });

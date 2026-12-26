@@ -64,8 +64,10 @@ export type WalletPushTap = typeof WalletPushTap.Type;
 export const decodeReminderTap = Schema.decodeUnknownOption(ReminderTap);
 export const decodeWalletPushTap = Schema.decodeUnknownOption(WalletPushTap);
 
-export function isBudgetPush(notification: Notification): boolean {
-    return notification.request.content.data?.open === "budget";
+/** Budget and shortage warnings count as sent once they fire, so hiding one while the app is open would lose it. */
+export function showsWhileOpen(notification: Notification): boolean {
+    const open = notification.request.content.data?.open;
+    return open === "budget" || open === "short";
 }
 
 function chargeTarget(
