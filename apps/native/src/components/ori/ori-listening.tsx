@@ -64,15 +64,18 @@ export function OriListening({ partial, phase }: { partial: string; phase: Voice
         <View className="flex-1 items-center justify-center gap-3 px-6 py-6" onLayout={measure}>
             <OriSlot size={56} />
             {partial.trim() === "" ? (
-                <Animated.View entering={QUICK_IN} exiting={QUICK_OUT} key={title}>
-                    <Text
-                        className="font-sans-bold text-foreground text-center text-[36px] tracking-[-0.8px]"
-                        maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
-                        style={{ lineHeight }}
-                    >
-                        {title}
-                    </Text>
-                </Animated.View>
+                // Suggestions move this mid-fade, and Android can leave a fading view where it began.
+                <View collapsable={false}>
+                    <Animated.View entering={QUICK_IN} exiting={QUICK_OUT} key={title}>
+                        <Text
+                            className="font-sans-bold text-foreground text-center text-[36px] tracking-[-0.8px]"
+                            maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                            style={{ lineHeight }}
+                        >
+                            {title}
+                        </Text>
+                    </Animated.View>
+                </View>
             ) : (
                 <OriLiveWords partial={partial} />
             )}
