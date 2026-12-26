@@ -66,7 +66,7 @@ type BankLink = ReturnType<typeof useBankLink>;
 
 const GATE_COPY: Record<
     BankGate,
-    { action: TranslationKey; body: TranslationKey; eyebrow: TranslationKey; title: TranslationKey }
+    { action: TranslationKey; body: TranslationKey; eyebrow?: TranslationKey; title: TranslationKey }
 > = {
     free: {
         action: "settings.banks.gate.free.action",
@@ -77,13 +77,11 @@ const GATE_COPY: Record<
     personal: {
         action: "settings.banks.gate.personal.action",
         body: "settings.banks.gate.personal.body",
-        eyebrow: "settings.banks.gate.personal.eyebrow",
         title: "settings.banks.gate.personal.title",
     },
     sync: {
         action: "settings.banks.gate.sync.action",
         body: "settings.banks.gate.sync.body",
-        eyebrow: "settings.banks.gate.sync.eyebrow",
         title: "settings.banks.gate.sync.title",
     },
 };
@@ -247,7 +245,7 @@ function BankGateView({ gate }: { gate: BankGate }) {
 
     return (
         <SettingsScreen>
-            <Intro body={t(copy.body)} eyebrow={t(copy.eyebrow)} title={t(copy.title)} />
+            <Intro body={t(copy.body)} eyebrow={copy.eyebrow && t(copy.eyebrow)} title={t(copy.title)} />
             <View className="pt-6">
                 <Button
                     className="rounded-full"

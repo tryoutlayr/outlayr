@@ -150,13 +150,6 @@ const settingsBanks = {
             fr: "Passer à Pro",
             pt: "Assinar o Pro",
         }),
-        "settings.banks.gate.sync.eyebrow": t({
-            en: "Sync is off",
-            de: "Sync ist aus",
-            es: "Sincronización apagada",
-            fr: "Synchronisation désactivée",
-            pt: "Sincronização desligada",
-        }),
         "settings.banks.gate.sync.title": t({
             en: "Turn on sync to link a bank",
             de: "Schalte Sync ein, um eine Bank zu verknüpfen",
@@ -178,13 +171,6 @@ const settingsBanks = {
             es: "Activar sincronización",
             fr: "Activer la synchronisation",
             pt: "Ativar sincronização",
-        }),
-        "settings.banks.gate.personal.eyebrow": t({
-            en: "Personal only",
-            de: "Nur persönlich",
-            es: "Solo Personal",
-            fr: "Personnel uniquement",
-            pt: "Só Pessoal",
         }),
         "settings.banks.gate.personal.title": t({
             en: "Switch to Personal to link a bank",

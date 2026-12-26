@@ -44,12 +44,10 @@ import { useAtomAction } from "@/state/use-atom-action";
 
 const OPTIONS = [
     {
-        detail: "settings.notifications.morningDetail",
         label: "settings.notifications.morning",
         value: REMINDER_MORNING,
     },
     {
-        detail: "settings.notifications.eveningDetail",
         label: "settings.notifications.evening",
         value: REMINDER_EVENING,
     },
@@ -57,7 +55,6 @@ const OPTIONS = [
 ] as const satisfies readonly {
     value: number;
     label: TranslationKey;
-    detail?: TranslationKey;
 }[];
 
 function reportReminderFailure(cause: Cause.Cause<unknown>): void {
@@ -115,7 +112,6 @@ export function Notifications() {
     const weeklyEnabled = settings.get("weeklyRecap");
     const option = settings.get("notificationOption");
     const custom = clampTimeOfDay(settings.get("notificationHour"), settings.get("notificationMinute"));
-    const scheduled = reminderTime(option, custom);
     const showReviewAlerts = Platform.OS === "ios" && bank.shown && bank.accounts > 0;
     const showBudgetAlerts = Platform.OS === "ios" && cloudAccount;
     // Every reminder that arms at this time reads it: daily, weekly, subscriptions and installments.
@@ -137,24 +133,19 @@ export function Notifications() {
             </SettingsSection>
 
             {usesTime ? (
-                <SettingsSection
-                    footer={t("settings.notifications.nextAt", {
-                        time: formatTimeOfDay(scheduled, use24Hour, language),
-                    })}
-                    title={t("settings.notifications.whenSection")}
-                >
+                <SettingsSection title={t("settings.notifications.whenSection")}>
                     {OPTIONS.map((choice) => (
                         <ChoiceRow
                             detail={
-                                "detail" in choice
-                                    ? t(choice.detail, {
+                                choice.value === REMINDER_CUSTOM
+                                    ? undefined
+                                    : t("settings.notifications.atTime", {
                                           time: formatTimeOfDay(
                                               reminderTime(choice.value, custom),
                                               use24Hour,
                                               language
                                           ),
                                       })
-                                    : undefined
                             }
                             key={choice.value}
                             label={t(choice.label)}

@@ -91,7 +91,7 @@ export function RestoreData() {
     );
 
     return (
-        <SettingsScreen footer={t("settings.restore.footer")}>
+        <SettingsScreen>
             <View className="gap-1 pt-6">
                 <MonoLabel>{t("settings.restore.eyebrow")}</MonoLabel>
                 <Text className="text-muted text-subtitle pb-4 leading-snug">{t("settings.restore.intro")}</Text>

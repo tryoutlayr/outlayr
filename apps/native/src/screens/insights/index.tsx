@@ -228,10 +228,9 @@ export function Insights() {
 
     const { answers, progress, limit, stayUnder } = answered;
     const names = periodNames(period, result.start, result.label, calendar, progress.closed, language, t);
-    const spent = money.exact(answers.spent);
-    const eyebrow = progress.closed
-        ? `${names.name} · ${spent}`
-        : `${t("insights.answers.eyebrow", { period: names.name })} · ${spent}`;
+    const span = progress.closed ? names.name : t("insights.answers.eyebrow", { period: names.name });
+    const headlineHasSpent = answers.headline === "past" || answers.headline === "soFar";
+    const eyebrow = headlineHasSpent ? span : `${span} · ${money.exact(answers.spent)}`;
     const sub = subSentence(answers, limit, money, t);
 
     const openBreakdown = () => router.push({ params: { offset: String(offset) }, pathname: "/insights/breakdown" });

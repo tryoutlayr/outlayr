@@ -357,14 +357,6 @@ const settingsAccount = {
             "pt-PT":
                 "Apaga a sua conta e tudo o que foi sincronizado com ela. Os registos deste dispositivo ficam e, se voltar a iniciar sessão, passam para a sua conta.",
         }),
-        "settings.account.deleteSection": t({
-            en: "Deleting your account",
-            de: "Konto löschen",
-            es: "Eliminar tu cuenta",
-            fr: "Suppression du compte",
-            pt: "Apagar sua conta",
-            "pt-PT": "Apagar a sua conta",
-        }),
         "settings.account.deleting": t({
             en: "Deleting…",
             de: "Wird gelöscht…",
@@ -410,13 +402,6 @@ const settingsAccount = {
             pt: "Apaga os dados do Outlayr deste dispositivo depois que sua conta na nuvem for apagada. As permissões do sistema e a posição dos widgets continuam sob controle do sistema operacional.",
             "pt-PT":
                 "Apaga os dados do Outlayr deste dispositivo depois de a sua conta na nuvem ser apagada. As permissões do sistema e a posição dos widgets continuam a ser controladas pelo sistema operativo.",
-        }),
-        "settings.account.eraseDeviceSection": t({
-            en: "Erase this device",
-            de: "Dieses Gerät leeren",
-            es: "Borrar este dispositivo",
-            fr: "Effacer cet appareil",
-            pt: "Apagar este dispositivo",
         }),
         "settings.account.eyebrow": t({
             en: "Account",
@@ -475,15 +460,6 @@ const settingsAccount = {
             fr: "Se connecter",
             pt: "Entrar",
             "pt-PT": "Iniciar sessão",
-        }),
-        "settings.account.signInFooter": t({
-            en: "Signing in does not change your ledger. It lets you choose whether to sync this device with your account.",
-            de: "Die Anmeldung ändert dein Haushaltsbuch nicht. Du kannst danach wählen, ob dieses Gerät mit deinem Konto synchronisiert wird.",
-            es: "Iniciar sesión no cambia tu registro. Te permite elegir si quieres sincronizar este dispositivo con tu cuenta.",
-            fr: "Se connecter ne modifie pas votre journal. Vous pourrez ensuite choisir de synchroniser cet appareil avec votre compte.",
-            pt: "Entrar não muda seus lançamentos. Só permite escolher se você quer sincronizar este dispositivo com sua conta.",
-            "pt-PT":
-                "Iniciar sessão não altera os seus registos. Só permite escolher se quer sincronizar este dispositivo com a sua conta.",
         }),
         "settings.account.signInSection": t({
             en: "Sign in",
@@ -642,13 +618,12 @@ const settingsAccount = {
             pt: "Sincronização",
         }),
         "settings.sync.needsAccount": t({
-            en: "Sync needs an account to replicate to. Until you sign in your ledger stays on this device, which is all Outlayr ever needed to work.",
-            de: "Die Synchronisierung braucht ein Konto, auf das sie abgleichen kann. Bis du dich anmeldest, bleibt dein Haushaltsbuch auf diesem Gerät, und das ist alles, was Outlayr zum Funktionieren braucht.",
-            es: "Para sincronizar necesitas una cuenta. Hasta que inicies sesión, tu registro se queda en este dispositivo, y eso es todo lo que Outlayr necesita para funcionar.",
-            fr: "La synchronisation a besoin d'un compte vers lequel répliquer. Tant que vous n'êtes pas connecté, votre journal reste sur cet appareil, et c'est tout ce dont Outlayr a besoin pour fonctionner.",
-            pt: "Para sincronizar, você precisa de uma conta. Até você entrar, seus lançamentos ficam neste dispositivo, e é só disso que o Outlayr precisa para funcionar.",
-            "pt-PT":
-                "Para sincronizar, precisa de uma conta. Até iniciar sessão, os seus registos ficam neste dispositivo, e é só disso que o Outlayr precisa para funcionar.",
+            en: "Sign in to sync. Until then your ledger stays on this device.",
+            de: "Melde dich an, um zu synchronisieren. Bis dahin bleibt dein Haushaltsbuch auf diesem Gerät.",
+            es: "Inicia sesión para sincronizar. Hasta entonces, tu registro se queda en este dispositivo.",
+            fr: "Connectez-vous pour synchroniser. D'ici là, votre journal reste sur cet appareil.",
+            pt: "Entre para sincronizar. Até lá, seus lançamentos ficam neste dispositivo.",
+            "pt-PT": "Inicie sessão para sincronizar. Até lá, os seus registos ficam neste dispositivo.",
         }),
         "settings.sync.never": t({
             en: "Not synced yet",

@@ -805,8 +805,8 @@ const insights = {
             pt: "Transporte",
         }),
         "insights.sample.verdict": t({
-            en: "{delta} less than February. {category} alone gave back {moved}.",
-            de: "{delta} weniger als im Februar. Allein bei {category} kamen {moved} zurück.",
+            en: "{delta} less than February. {category} alone dropped {moved}.",
+            de: "{delta} weniger als im Februar. Allein {category} ist um {moved} gesunken.",
             es: "{delta} menos que febrero. Solo {category} bajó {moved}.",
             fr: "{delta} de moins qu'en février, dont {moved} rien que sur {category}.",
             pt: "{delta} a menos que fevereiro. Só {category} caiu {moved}.",

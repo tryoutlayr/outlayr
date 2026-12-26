@@ -159,10 +159,7 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
                     title={t("settings.account.notSignedIn")}
                 />
 
-                <SettingsSection
-                    footer={t("settings.account.signInFooter")}
-                    title={t("settings.account.signInSection")}
-                >
+                <SettingsSection title={t("settings.account.signInSection")}>
                     <View className="py-4">
                         <ProviderSignInButtons busy={signingIn} emailRoute="/settings/email" start={start} />
                     </View>
@@ -194,7 +191,7 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
                 />
             </SettingsSection>
 
-            <SettingsSection footer={t("settings.account.deleteFooter")} title={t("settings.account.deleteSection")}>
+            <SettingsSection footer={t("settings.account.deleteFooter")}>
                 <LinkRow
                     destructive
                     icon="UserRemove01"
@@ -204,10 +201,7 @@ function AccountContent({ client, db }: { client: AuthClient; db: Database }) {
                 />
             </SettingsSection>
 
-            <SettingsSection
-                footer={t("settings.account.eraseDeviceFooter")}
-                title={t("settings.account.eraseDeviceSection")}
-            >
+            <SettingsSection footer={t("settings.account.eraseDeviceFooter")}>
                 <LinkRow
                     destructive
                     icon="UserRemove01"

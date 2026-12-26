@@ -11,13 +11,12 @@ const settingsData = {
             pt: "Apagado {date}",
         }),
         "settings.deleted.empty": t({
-            en: "Nothing has been deleted. Entries you delete arrive here and wait. Outlayr never throws one away.",
-            de: "Es wurde nichts gelöscht. Einträge, die du löschst, landen hier und warten. Outlayr wirft nie einen weg.",
-            es: "No has eliminado nada. Las entradas que elimines llegan aquí y te esperan. Outlayr nunca descarta ninguna.",
-            fr: "Rien n'a été supprimé. Les opérations que vous supprimez arrivent ici et y attendent. Outlayr n'en jette jamais aucune.",
-            pt: "Nada foi apagado. Os lançamentos que você apagar chegam aqui e ficam esperando. O Outlayr nunca joga nenhum fora.",
-            "pt-PT":
-                "Nada foi apagado. Os registos que apagar vêm parar aqui e ficam à espera. O Outlayr nunca deita nenhum fora.",
+            en: "Nothing has been deleted. Deleted entries stay here until you restore them.",
+            de: "Es wurde nichts gelöscht. Gelöschte Einträge bleiben hier, bis du sie wiederherstellst.",
+            es: "No has eliminado nada. Las entradas eliminadas se quedan aquí hasta que las restaures.",
+            fr: "Rien n'a été supprimé. Les opérations supprimées restent ici jusqu'à ce que vous les restauriez.",
+            pt: "Nada foi apagado. Os lançamentos apagados ficam aqui até você restaurá-los.",
+            "pt-PT": "Nada foi apagado. Os registos apagados ficam aqui até os restaurar.",
         }),
         "settings.deleted.failedBody": t({
             en: "It is still here and nothing was lost. Try restoring it again.",
@@ -131,15 +130,12 @@ const settingsData = {
             "pt-PT": "Não foi possível apagar tudo",
         }),
         "settings.erase.footer": t({
-            en: "Your categories are kept either way: they are the vocabulary you built, not the records you logged.",
-            de: "Deine Kategorien bleiben in beiden Fällen erhalten: Sie sind das Vokabular, das du aufgebaut hast, nicht die Einträge, die du erfasst hast.",
-            es: "Tus categorías se conservan en ambos casos: son el vocabulario que armaste, no los registros que anotaste.",
-            "es-ES":
-                "Tus categorías se conservan en ambos casos: son el vocabulario que creaste, no los registros que anotaste.",
-            fr: "Vos catégories sont conservées dans les deux cas : c'est le vocabulaire que vous avez construit, pas les opérations que vous avez saisies.",
-            pt: "Suas categorias são mantidas nos dois casos: são o vocabulário que você criou, não os registros que você fez.",
-            "pt-PT":
-                "As suas categorias são mantidas em ambos os casos: são o vocabulário que criou, não os registos que fez.",
+            en: "Your categories are kept either way.",
+            de: "Deine Kategorien bleiben in beiden Fällen erhalten.",
+            es: "Tus categorías se conservan en ambos casos.",
+            fr: "Vos catégories sont conservées dans les deux cas.",
+            pt: "Suas categorias são mantidas nos dois casos.",
+            "pt-PT": "As suas categorias são mantidas em ambos os casos.",
         }),
         "settings.erase.onThisDevice": t({
             en: "On this device",
@@ -485,24 +481,16 @@ const settingsData = {
             fr: "Échec de la restauration",
             pt: "Falha ao restaurar",
         }),
-        "settings.restore.footer": t({
-            en: "This replaces every transaction, category and budget on this device. It cannot be undone.",
-            de: "Dadurch werden alle Einträge, Kategorien und Budgets auf diesem Gerät ersetzt. Das lässt sich nicht rückgängig machen.",
-            es: "Esto reemplaza cada transacción, categoría y presupuesto de este dispositivo. No se puede deshacer.",
-            fr: "Cette action remplace toutes les opérations, catégories et budgets de cet appareil. Elle est irréversible.",
-            pt: "Isso substitui cada lançamento, categoria e orçamento deste dispositivo. Não pode ser desfeito.",
-            "pt-PT": "Isto substitui cada registo, categoria e orçamento deste dispositivo. Não pode ser desfeito.",
-        }),
         "settings.restore.intro": t({
-            en: "A full archive replaces this ledger with the one in the file. Use it to move to a new phone, not to add entries.",
-            de: "Ein vollständiges Archiv ersetzt dieses Haushaltsbuch durch das in der Datei. Nutze es für den Umzug auf ein neues Handy, nicht um Einträge hinzuzufügen.",
-            es: "Un archivo completo reemplaza este registro por el del archivo. Sirve para pasarte a un celular nuevo, no para agregar registros.",
+            en: "A full archive replaces every transaction, category and budget on this device. Use it to move to a new phone, not to add entries.",
+            de: "Ein vollständiges Archiv ersetzt alle Einträge, Kategorien und Budgets auf diesem Gerät. Nutze es für den Umzug auf ein neues Handy, nicht um Einträge hinzuzufügen.",
+            es: "Un archivo completo reemplaza cada transacción, categoría y presupuesto de este dispositivo. Sirve para pasarte a un celular nuevo, no para agregar registros.",
             "es-ES":
-                "Un archivo completo reemplaza este registro por el del archivo. Sirve para pasarte a un móvil nuevo, no para añadir registros.",
-            fr: "Une archive complète remplace ce journal par celui du fichier. Utilisez-la pour passer à un nouveau téléphone, pas pour ajouter des opérations.",
-            pt: "Um arquivo completo substitui estes lançamentos pelos do arquivo. Serve para passar para um celular novo, não para adicionar lançamentos.",
+                "Un archivo completo reemplaza cada transacción, categoría y presupuesto de este dispositivo. Sirve para pasarte a un móvil nuevo, no para añadir registros.",
+            fr: "Une archive complète remplace toutes les opérations, catégories et budgets de cet appareil. Utilisez-la pour passer à un nouveau téléphone, pas pour ajouter des opérations.",
+            pt: "Um arquivo completo substitui cada lançamento, categoria e orçamento deste dispositivo. Serve para passar para um celular novo, não para adicionar lançamentos.",
             "pt-PT":
-                "Um arquivo completo substitui estes registos pelos do ficheiro. Serve para mudar para um telemóvel novo, não para adicionar registos.",
+                "Um arquivo completo substitui cada registo, categoria e orçamento deste dispositivo. Serve para mudar para um telemóvel novo, não para adicionar registos.",
         }),
         "settings.restore.restoring_one": t({
             en: "Restoring {count} row\u2026",

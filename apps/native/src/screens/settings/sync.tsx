@@ -85,10 +85,7 @@ export function Sync() {
                 </Text>
             </View>
 
-            <SettingsSection
-                footer={t(owned ? "settings.sync.footer" : "settings.sync.needsAccount")}
-                title={t("settings.sync.section")}
-            >
+            <SettingsSection footer={owned ? t("settings.sync.footer") : undefined} title={t("settings.sync.section")}>
                 {enabled && signedOut ? (
                     <LinkRow
                         icon="UserCircle"
