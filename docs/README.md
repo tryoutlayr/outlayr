@@ -46,6 +46,7 @@ Start with the [README](../README.md). Internal notes keep decisions, constraint
 - [Stuck guest retirement](./operations/guest-retirement.md)
 - [Stuck account deletion](./operations/account-deletion-stuck.md)
 - [Duplicate recurring charges](./operations/occurrence-duplicates.md)
+- [Job queues](./operations/job-queues.md)
 - [Backend logs and errors](./operations/backend-logs.md)
 - [Auth signing key (JWKS)](./operations/auth-signing-key.md)
 - [Production origin lockdown](./operations/production-origin.md)
