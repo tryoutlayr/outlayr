@@ -152,7 +152,7 @@ export function DevSheets() {
             {oriState === undefined ? null : <OriFixture state={oriState} />}
             {sheet === "ori-answer" ? <OriAnswerFixture matching={matching} subject={state} /> : null}
             {sheet === "ori-flow" ? <OriFlowFixture /> : null}
-            {sheet === "ori-plan" ? <OriPlanFixture /> : null}
+            {sheet === "ori-plan" ? <OriPlanFixture state={state} /> : null}
             {sheet === "research-shortcut" ? <ResearchFixture kind="shortcut" /> : null}
             {sheet === "research-entry" ? <ResearchFixture kind="entry" /> : null}
             {sheet === "research-entry-sheet" ? <ResearchFixture kind="entry" startOpen /> : null}

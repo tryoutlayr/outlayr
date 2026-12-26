@@ -190,9 +190,13 @@ export const MoneyStep = Schema.Union([BudgetStep, DebtStep, GoalStep, PaydaySte
 
 export type MoneyStep = typeof MoneyStep.Type;
 
+export const AccountBrand = Schema.Struct({ domain: Schema.String, name: Schema.String });
+
 export const AccountStep = Schema.Struct({
     /** What a new one holds, or owes when it is credit. */
     amount: Schema.NullOr(Schema.Number),
+    /** The company a new one is with, for its logo. The model's guess, so the app decides what it is sure of. */
+    brand: Schema.optional(AccountBrand),
     currency: NullableText,
     do: Schema.Literal("account"),
     how: Schema.Literals(["add", "archive", "rename"]),

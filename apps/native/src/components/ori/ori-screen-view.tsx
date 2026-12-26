@@ -26,6 +26,7 @@ import type { OriPhoto } from "./ori-header";
 import { OriListening } from "./ori-listening";
 import { OriNotice } from "./ori-notice";
 import { OriPlan, planAction, planCount, planTitle } from "./ori-plan";
+import type { BrandHandlers } from "./ori-plan";
 import { OriStage, QUICK_IN } from "./ori-stage";
 import { useOriMoney } from "./use-ori-money";
 
@@ -350,6 +351,7 @@ export interface OriScreenViewProps {
     onStartListening: () => void;
     onStop: () => void;
     onPressPlanRow: (key: string) => void;
+    planBrands: BrandHandlers;
     overlay?: ReactNode;
     partial?: string;
     phase: VoicePhase;
@@ -512,6 +514,7 @@ export function OriScreenView({
     onStartListening,
     onStop,
     onPressPlanRow,
+    planBrands,
     overlay,
     partial = "",
     phase,
@@ -560,7 +563,7 @@ export function OriScreenView({
                     }}
                 >
                     {work.kind === "plan" ? (
-                        <OriPlan onPressRow={onPressPlanRow} plan={work} zone={zone} />
+                        <OriPlan brands={planBrands} onPressRow={onPressPlanRow} plan={work} zone={zone} />
                     ) : (
                         <OriDraftCard
                             accountName={accountName}

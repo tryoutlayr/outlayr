@@ -23,6 +23,9 @@ import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 import { trackUsage } from "@/lib/usage-events";
 import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
 
+import { pickLogoInTime } from "./brand-logo";
+import type { BrandLogo } from "./brand-logo";
+import { discardStoredPhoto } from "./entry-commands";
 import { noteSavedEntry, writeEntry } from "./entry-commit";
 import type { EntryCommit } from "./entry-commit";
 import { logged } from "./entry-save";
@@ -174,12 +177,29 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
     });
 });
 
-const carryOutAny = (db: Database, write: PlanWrite) => {
+const carryOutAny = (db: Database, write: PlanWrite, logo: BrandLogo) => {
     if (isEntryWrite(write)) {
         return carryOut(db, write);
     }
-    return isSetupWrite(write) ? carryOutSetup(db, write) : carryOutMoney(db, write);
+    return isSetupWrite(write) ? carryOutSetup(db, write, logo) : carryOutMoney(db, write);
 };
+
+type PlanLogos = ReadonlyMap<PlanWrite, NonNullable<BrandLogo>>;
+
+const NO_LOGOS: PlanLogos = new Map();
+
+/** The logos the new accounts take. Fetched ahead of the write, which nothing may hold up. */
+export const fetchPlanLogos = Effect.fn("OriPlan.fetchLogos")(function* fetchPlanLogos(writes: readonly PlanWrite[]) {
+    const found = yield* Effect.all(
+        writes.map((write) =>
+            write.do === "addAccount" && write.brand !== null
+                ? pickLogoInTime(write.brand.domain).pipe(Effect.map((logo) => [write, logo] as const))
+                : Effect.succeed([write, null] as const)
+        ),
+        { concurrency: "unbounded" }
+    );
+    return new Map(found.flatMap(([write, logo]) => (logo === null ? [] : [[write, logo] as const])));
+});
 
 /** What a plan did, for its Undo. */
 export interface SavedPlan {
@@ -191,7 +211,8 @@ export interface SavedPlan {
 export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
     db: Database,
     writes: readonly PlanWrite[],
-    locked: boolean
+    locked: boolean,
+    logos: PlanLogos = NO_LOGOS
 ) {
     // Last, so the rest is written in the currency it was read in.
     const settings = writes.filter(isSettingWrite);
@@ -205,8 +226,16 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
                 return yield* new OriPlanStale();
             }
             // In order: two new entries may both need the same new category.
-            return yield* Effect.all(ordered.map((change) => carryOutAny(db, change)));
+            return yield* Effect.all(ordered.map((change) => carryOutAny(db, change, logos.get(change) ?? null)));
         })
+    ).pipe(
+        Effect.tapCause(() =>
+            Effect.sync(() => {
+                for (const { imageUri } of logos.values()) {
+                    discardStoredPhoto(imageUri);
+                }
+            })
+        )
     );
     yield* logged("Failed to finish saving a plan")(Effect.all(after, { discard: true }));
     yield* Effect.forkDetach(logged("Subscription reminder sync failed")(syncSubscriptionReminders(db)));

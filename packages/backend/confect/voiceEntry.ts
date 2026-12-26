@@ -275,13 +275,22 @@ function stepDraft(step: EntryStepOutput, context: LedgerContext): VoiceDraft | 
           );
 }
 
+/** Without the brand, which the model may leave out or word another way when it repeats a step. */
+function asSaid(step: PlanStep): PlanStep {
+    if (step.do !== "account") {
+        return step;
+    }
+    const { brand: _, ...said } = step;
+    return said;
+}
+
 /** A new list with all of the unsaved one in it takes its place: kept apart, what they share would be saved twice. */
 function holdsAll(plan: readonly PlanStep[], planned: readonly PlanStep[]): boolean {
-    const left = [...plan];
+    const left = plan.map(asSaid);
     return (
         planned.length > 0 &&
         planned.every((shown) => {
-            const at = left.findIndex((step) => Equal.equals(step, shown));
+            const at = left.findIndex((step) => Equal.equals(step, asSaid(shown)));
             return at !== -1 && left.splice(at, 1).length > 0;
         })
     );

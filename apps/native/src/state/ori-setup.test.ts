@@ -12,8 +12,8 @@ import { readOriSettings } from "@/data/ori-settings";
 import type { Database } from "@/db/client";
 import { transactionalDatabase } from "@/db/test-database";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
-import { chosenWrites, resolveOriPlan } from "@/domain/ori-plan";
-import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
+import { addsAccount, brandedRows, brandPick, chosenWrites, resolveOriPlan } from "@/domain/ori-plan";
+import type { PlanBrands, PlanChoices, PlanRow } from "@/domain/ori-plan";
 import type { AccountStep, CategoryStep, PlanStep, SettingStep } from "@/lib/cloud-ai";
 
 import { saveOriPlan, undoOriPlan } from "./ori-plan";
@@ -113,6 +113,36 @@ describe("accounts, categories and settings Ori changes", () => {
         ]);
         await run(undoOriPlan(db, done));
         expect(state()).toStrictEqual(before);
+    });
+
+    it("keeps the brand picked by hand when the plan is read again, and never takes a name already in use", async () => {
+        const { plan, save, db } = await setUp();
+        const steps = [account({ name: "ugly clash" }), account({ name: "Velo" })];
+        const rows = plan(steps);
+        const [ugly, velo] = rows.filter(addsAccount);
+        if (ugly?.write.maybe == null || velo?.write.maybe == null) {
+            throw new Error("Both should ask");
+        }
+        const picks: PlanBrands = new Map([
+            [ugly.key, brandPick(ugly, ugly.write.maybe, ["Banesco"])],
+            [velo.key, brandPick(velo, velo.write.maybe, ["belo"])],
+        ]);
+        await run(save(brandedRows(plan([...steps, account({ name: "Cash" })]), picks)));
+        expect(accountsIn(db)).toMatchObject([
+            { name: "Banesco" },
+            { name: "Cash" },
+            { name: "UglyCash" },
+            { name: "Velo" },
+            { name: "Zinli" },
+        ]);
+    });
+
+    it("refuses a second account that only writes the same brand another way", async () => {
+        const { db, plan } = await setUp();
+        await run(accountsRepo.create(db, { currency: "USD", name: "UglyCash" }));
+        expect(problems(plan([account({ name: "ugly cash" })]))).toStrictEqual(["nameTaken"]);
+        // Asking about it would only lead to a name they cannot use.
+        expect(plan([account({ name: "ugly clash" })])).toMatchObject([{ write: { maybe: null } }]);
     });
 
     it("leaves a setting alone on Undo once it was changed again by hand", async () => {

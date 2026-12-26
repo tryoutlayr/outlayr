@@ -11,6 +11,7 @@ import { setBudgetAlerts, syncBudgetPush } from "@/lib/budget-push";
 import { posthog } from "@/lib/posthog";
 import { THEME_OPTIONS } from "@/theme/theme-preference";
 
+import type { BrandLogo } from "./brand-logo";
 import { rearmInstallmentReminders } from "./surfaces-commands";
 
 const nothing = Effect.void;
@@ -61,11 +62,15 @@ export const undoSettings = Effect.fn("OriSetup.undoSettings")(function* undoSet
 });
 
 /** Writes one change and returns what to do about it once every other one is in too. */
-export const carryOutSetup = Effect.fn("OriSetup.carryOut")(function* carryOutSetup(db: Database, write: SetupWrite) {
+export const carryOutSetup = Effect.fn("OriSetup.carryOut")(function* carryOutSetup(
+    db: Database,
+    write: SetupWrite,
+    logo: BrandLogo
+) {
     switch (write.do) {
         case "addAccount": {
             const { balance, currency, kind, name } = write;
-            yield* accountsRepo.create(db, { currency, initialBalance: balance, kind, name });
+            yield* accountsRepo.create(db, { currency, initialBalance: balance, kind, name, ...logo });
             return nothing;
         }
         case "archiveAccount": {

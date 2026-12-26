@@ -10,6 +10,7 @@ import type { InsightsCalendar } from "./insights";
 import { minorUnitsFor } from "./money";
 import { categoryScope, foldOriText, matchesText, named, namedCategories, resolveOriWindow } from "./ori-answer";
 import type { OriMeasureSubject } from "./ori-answer";
+import type { Brand } from "./ori-brand";
 import { broughtDown, clashes, MAX_CHOICES, moneyRows, moneyStillReads, pastFreePlan } from "./ori-money";
 import type { MoneyProblem, MoneyWrite, OriMoneyLedger } from "./ori-money";
 import { setupRows, setupStillReads } from "./ori-setup";
@@ -484,6 +485,44 @@ export const filedRows = (rows: readonly PlanRow[], filings: PlanFilings): PlanR
         const draft = { ...problem.draft, ...filing, categoryUnresolved: false };
         return { choice, key, name, problem: null, write: { do: "add", draft } };
     });
+
+type AccountRow = PlanRow & { write: Extract<PlanWrite, { do: "addAccount" }> };
+
+export const addsAccount = (row: PlanRow): row is AccountRow => row.write?.do === "addAccount";
+
+export interface BrandPick {
+    /** Null for none. */
+    brand: Brand | null;
+    name: string;
+}
+
+/** The brands picked by hand, by row: the next sentence reads the plan again and must not lose them. */
+export type PlanBrands = ReadonlyMap<string, BrandPick>;
+
+/** Whoever was asked had the name heard wrong, so it is corrected. Anyone else only changes the logo. */
+export function brandPick({ name, write }: AccountRow, brand: Brand | null, taken: readonly string[]): BrandPick {
+    const free = brand !== null && !taken.some((other) => foldName(other) === foldName(brand.name));
+    return { brand, name: write.maybe !== null && free ? brand.name : name };
+}
+
+export const brandedRows = (rows: readonly PlanRow[], brands: PlanBrands): PlanRow[] =>
+    rows.map((row): PlanRow => {
+        const pick = brands.get(row.key);
+        if (pick === undefined || !addsAccount(row)) {
+            return row;
+        }
+        const { choice, key, write } = row;
+        return { choice, key, name: pick.name, problem: null, write: { ...write, ...pick, maybe: null } };
+    });
+
+/** The brand a plan of one new account hangs on, which then is the whole question. */
+export function onlyQuestion({ choices, rows }: ReadPlan): { brand: Brand; row: AccountRow } | null {
+    const [row] = rows;
+    if (row === undefined || rows.length > 1 || !addsAccount(row) || !isChosen(row, choices)) {
+        return null;
+    }
+    return row.write.maybe === null ? null : { brand: row.write.maybe, row };
+}
 
 /** What the person can still say or pick to make the row whole. */
 const LACKS: ReadonlySet<PlanProblem["kind"]> = new Set(["incomplete", "needsAccount", "needsCategory", "needsDate"]);
