@@ -17,7 +17,11 @@ import type { OriBalance, OriBudget } from "@/data/use-ori-answer";
 import { formatDueDay, formatSentenceDate } from "@/domain/dates";
 import { coversNow, resolveOriWindow } from "@/domain/ori-answer";
 import type { OriMeasureRow, OriMeasureSubject, OriUnknownName } from "@/domain/ori-answer";
-import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
+import {
+    LARGEST_TITLE_FONT_SCALE,
+    useAccessibilityTextSize,
+    useCappedLineHeight,
+} from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
@@ -99,11 +103,14 @@ function Answer({
         AccessibilityInfo.announceForAccessibility(next);
         return undefined;
     });
+    const lineHeight = useCappedLineHeight(27, LARGEST_TITLE_FONT_SCALE);
     return (
         <View className="gap-4">
             <Text
                 accessibilityRole="header"
-                className="font-sans-bold text-foreground text-[22px] leading-[27px] tracking-[-0.4px]"
+                className="font-sans-bold text-foreground text-[22px] tracking-[-0.4px]"
+                maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                style={{ lineHeight }}
             >
                 {title}
             </Text>

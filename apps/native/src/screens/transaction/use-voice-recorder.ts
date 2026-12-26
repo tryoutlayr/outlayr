@@ -56,9 +56,7 @@ export function useVoiceRecorder(
         const ledger = readOriPlanLedger(db, now, pending);
         return resolveOriPlan({ calendar, context: sent, language, ledger, locked, now, plan });
     };
-    /** Archived ones too: a new account cannot take their name. */
-    const accountNames = () => readOriPlanLedger(db, new Date(), pending).accounts.map(({ name }) => name);
-    const rows = useResolvedPhase(phase, (next) => (next.kind === "planned" ? readPlan(next) : null));
+    const reading = useResolvedPhase(phase, (next) => (next.kind === "planned" ? readPlan(next) : null));
 
-    return { accountNames, accounts, context, currency, live, locked, proposal, readPlan, recording, rows };
+    return { accounts, context, currency, live, locked, proposal, reading, readPlan, recording };
 }

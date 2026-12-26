@@ -87,7 +87,8 @@ function normalizeSet(set: StepOutput["set"], context: LedgerContext): EntryChan
 
 /** What a new transaction says, in the values the checks for one said alone take. */
 export function addedFields({ set }: EntryStepOutput) {
-    const { amount, recurrence, ...said } = saidIn(set);
+    // Those two are for new accounts. Here they would tell a transaction apart from itself said again without them.
+    const { amount, brand: _brand, domain: _domain, recurrence, ...said } = saidIn(set);
     return { ...said, amount: amountOf(amount), recurrence: recurrenceOf(recurrence) };
 }
 

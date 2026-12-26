@@ -50,6 +50,18 @@ function listed(name: string): Brand | null {
     return entry === undefined ? null : { domain: entry.domain, name: entry.label };
 }
 
+/** Its words in a row, however they were joined. Letters inside a word do not count: "Savings" is not with ING. */
+function names(name: string, brand: string): boolean {
+    const words = merchantKey(name).split(" ");
+    return words.some((_, from) => {
+        let joined = "";
+        return words.slice(from).some((word) => {
+            joined += word;
+            return joined === brand;
+        });
+    });
+}
+
 /** `sure` is worn as it is. `maybe` only sounds like it, so it is asked: the wrong logo is worse than none. */
 export type HeardBrand = { maybe: Brand | null; sure: null } | { maybe: null; sure: Brand };
 
@@ -63,8 +75,10 @@ export function brandOf(name: string, guess: Brand | undefined): HeardBrand {
         return { maybe: null, sure: own };
     }
     const guessed = guess === undefined ? "" : compact(guess.name);
-    if (guess !== undefined && guessed !== "" && said.includes(guessed)) {
-        return { maybe: null, sure: guess };
+    if (guess !== undefined && guessed !== "" && names(name, guessed)) {
+        // One on the list that the list did not read there is another word, as in Belo Horizonte.
+        const isWord = said !== guessed && institutionNames.some(({ domain }) => domain === guess.domain);
+        return isWord ? { maybe: null, sure: null } : { maybe: null, sure: guess };
     }
     return { maybe: nearest(name) ?? guess ?? null, sure: null };
 }

@@ -33,6 +33,14 @@ describe("brandOf", () => {
         const guess = { domain: "example.com", name: "Zorro Bank" };
         expect(brandOf("zorrobank savings", guess)).toStrictEqual({ maybe: null, sure: guess });
         expect(brandOf("Soro bang", guess)).toStrictEqual({ maybe: guess, sure: null });
+        // The letters are in there, but it is another word.
+        const wearsGuess = (name: string, brand: string, domain: string) =>
+            brandOf(name, { domain, name: brand }).sure !== null;
+        expect([
+            wearsGuess("Revoluto", "Revolut", "revolut.com"),
+            wearsGuess("Savings", "ING", "ing.com"),
+            wearsGuess("Belo Horizonte", "Belo", "belo.app"),
+        ]).toStrictEqual([false, false, false]);
     });
 
     it("writes the name the company's way only when nothing else was said", () => {

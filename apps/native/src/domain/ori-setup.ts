@@ -58,7 +58,7 @@ const openBanks = ({ accounts }: OriSetupLedger) =>
     accounts.filter((account) => account.archivedAt === null && !isPerson(account));
 
 /** Archived ones too: bringing one back would leave two with the same name. */
-const accountsCalled = (name: string, { accounts }: OriSetupLedger) =>
+export const accountsCalled = (name: string, { accounts }: Pick<OriSetupLedger, "accounts">) =>
     named(
         name,
         accounts.filter((account) => !isPerson(account))
@@ -86,8 +86,7 @@ function accountChange(step: AccountStep, ledger: OriSetupLedger): MoneyProblem 
             currency,
             do: "addAccount",
             kind: step.isCredit ? "liability" : "asset",
-            // It cannot be renamed to one they already have.
-            maybe: maybe !== null && accountsCalled(maybe.name, ledger).length > 0 ? null : maybe,
+            maybe,
             name,
         };
     }

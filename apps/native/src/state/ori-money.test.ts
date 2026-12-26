@@ -100,7 +100,7 @@ async function setUp() {
             locked,
             now: NOW,
             plan: steps,
-        });
+        }).rows;
     const save = (rows: readonly PlanRow[], choices = NONE) =>
         run(saveOriPlan(db, chosenWrites({ choices, rows }), false));
     return { bank, db, euros, food, plan, save, transport, wallet };

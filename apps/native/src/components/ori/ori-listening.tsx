@@ -3,6 +3,7 @@ import Animated, { useReducedMotion, withSpring, withTiming } from "react-native
 
 import { Text } from "@/components/text";
 import { liveWords } from "@/domain/ori-words";
+import { LARGEST_TITLE_FONT_SCALE, useCappedLineHeight } from "@/hooks/use-accessibility-text-size";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
@@ -32,6 +33,7 @@ function riseIn() {
 /** Each new word rises into place; words already heard stay still. */
 export function OriLiveWords({ partial }: { partial: string }) {
     const reducedMotion = useReducedMotion();
+    const lineHeight = useCappedLineHeight(34, LARGEST_TITLE_FONT_SCALE);
     return (
         <View
             accessibilityLabel={partial}
@@ -40,7 +42,11 @@ export function OriLiveWords({ partial }: { partial: string }) {
         >
             {liveWords(partial, LIVE_WORDS).map(({ key, word }) => (
                 <Animated.View entering={reducedMotion ? QUICK_IN : riseIn} key={key}>
-                    <Text className="font-sans-bold text-foreground text-[26px] leading-[34px] tracking-[-0.5px]">
+                    <Text
+                        className="font-sans-bold text-foreground text-[26px] tracking-[-0.5px]"
+                        maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                        style={{ lineHeight }}
+                    >
                         {word}
                     </Text>
                 </Animated.View>
@@ -52,13 +58,18 @@ export function OriLiveWords({ partial }: { partial: string }) {
 export function OriListening({ partial, phase }: { partial: string; phase: VoicePhase["kind"] }) {
     const t = useTranslation();
     const measure = useOriMeasure();
+    const lineHeight = useCappedLineHeight(42, LARGEST_TITLE_FONT_SCALE);
     const title = t(TITLE_KEY[phase] ?? "voice.listening.title");
     return (
         <View className="flex-1 items-center justify-center gap-3 px-6 py-6" onLayout={measure}>
             <OriSlot size={56} />
             {partial.trim() === "" ? (
                 <Animated.View entering={QUICK_IN} exiting={QUICK_OUT} key={title}>
-                    <Text className="font-sans-bold text-foreground text-center text-[36px] leading-[42px] tracking-[-0.8px]">
+                    <Text
+                        className="font-sans-bold text-foreground text-center text-[36px] tracking-[-0.8px]"
+                        maxFontSizeMultiplier={LARGEST_TITLE_FONT_SCALE}
+                        style={{ lineHeight }}
+                    >
                         {title}
                     </Text>
                 </Animated.View>

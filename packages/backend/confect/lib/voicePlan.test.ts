@@ -106,6 +106,10 @@ describe("plan steps", () => {
         expect(proposeDraft({ ...NOTHING, plan }, CONTEXT, "", undefined, planned).changed).toStrictEqual([]);
         // A website that cannot be one costs the logo, never the account.
         expect(planOf([zinli({ brand: "Zinli", domain: "not a website" })])).toStrictEqual(planOf([zinli({})]));
+        // Said again it comes without the website, and must still read as the same transaction.
+        expect(planOf([{ ...TAXI, set: [...TAXI.set, { field: "domain", value: "uber.com" }] }])).toStrictEqual(
+            planOf([TAXI])
+        );
     });
 
     it("tells the days pay arrives, and refuses the ones it cannot", () => {

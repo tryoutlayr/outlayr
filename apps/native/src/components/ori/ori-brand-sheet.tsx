@@ -47,14 +47,14 @@ function WebsiteRow({ domain, onPick }: { domain: string; onPick: (brand: Brand)
     );
 }
 
-/** `current` is the domain worn now. Picking null takes the logo off. */
+/** `current` is the domain worn now, undefined when nothing is picked yet. Picking null takes the logo off. */
 export function OriBrandSheet({
     current,
     onDismiss,
     onPick,
     ref,
 }: {
-    current: string | null;
+    current: string | null | undefined;
     onDismiss: () => void;
     onPick: (brand: Brand | null) => void;
     ref: RefObject<BottomSheetModal | null>;

@@ -13,7 +13,7 @@ import type { OriMeasureSubject } from "./ori-answer";
 import type { Brand } from "./ori-brand";
 import { broughtDown, clashes, MAX_CHOICES, moneyRows, moneyStillReads, pastFreePlan } from "./ori-money";
 import type { MoneyProblem, MoneyWrite, OriMoneyLedger } from "./ori-money";
-import { setupRows, setupStillReads } from "./ori-setup";
+import { accountsCalled, setupRows, setupStillReads } from "./ori-setup";
 import type { OriSetting, OriSettings, SettingWrite, SetupWrite } from "./ori-setup";
 import {
     foldName,
@@ -429,8 +429,51 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
     });
 }
 
+/** The name an account ends up with. */
+const accountNamed = (write: PlanWrite | null) =>
+    write?.do === "addAccount" || write?.do === "renameAccount" ? [{ name: write.name }] : [];
+
+/** The rows that would leave two accounts with one name. */
+function twins(rows: readonly { key: string; write: PlanWrite | null }[]): Set<string> {
+    const seen: { name: string }[] = [];
+    return new Set(
+        rows.flatMap(({ key, write }) => {
+            const now = accountNamed(write);
+            const isTwin = now.some(({ name }) => named(name, seen).length > 0);
+            seen.push(...now);
+            return isTwin ? [key] : [];
+        })
+    );
+}
+
+type AccountRow = PlanRow & { write: Extract<PlanWrite, { do: "addAccount" }> };
+
+export const addsAccount = (row: PlanRow): row is AccountRow => row.write?.do === "addAccount";
+
+/** The rows of a plan, and what they were checked against. */
+export interface PlanReading {
+    ledger: OriPlanLedger;
+    /** A free plan, which only holds so many accounts. */
+    locked: boolean;
+    rows: readonly PlanRow[];
+}
+
+/** Whether a new account can take the name of the brand its own was heard for. */
+function canBeCalled(name: string, { key, write }: AccountRow, { ledger, locked, rows }: PlanReading): boolean {
+    const others = rows.flatMap((row) => (row.key === key ? [] : accountNamed(row.write)));
+    if (accountsCalled(name, ledger).length > 0 || named(name, others).length > 0) {
+        return false;
+    }
+    // The name decides what it counts as: an app that sells in installments has a limit of its own.
+    const renamed = rows.map((row) => ({
+        key: row.key,
+        write: row.key === key ? { ...write, name } : beyondEntries(row.write),
+    }));
+    return !locked || pastFreePlan(renamed, ledger).size === 0;
+}
+
 /** Turns what was asked into rows to check. Nothing here is a guess: what does not fit exactly is a problem to read. */
-export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
+export function resolveOriPlan(input: OriPlanInput): PlanReading {
     const { calendar, context, ledger, locked, now, plan } = input;
     const sameName = new Map<string, number>();
     const nthOf = (name: string) => {
@@ -458,14 +501,28 @@ export function resolveOriPlan(input: OriPlanInput): PlanRow[] {
     );
     const money = rows.map(({ choice, key, write }) => ({ choice, key, write: moneyIn(write) }));
     const problems = new Map<string, PlanProblem>(clashes(money, movedAccounts(rows.map(({ write }) => write))));
+    for (const key of twins(rows)) {
+        problems.set(key, { kind: "nameTaken" });
+    }
     const beyond = rows.map(({ key, write }) => ({ key, write: beyondEntries(write) }));
     for (const key of locked ? pastFreePlan(beyond, ledger) : []) {
         problems.set(key, { kind: "needsPro" });
     }
-    return rows.map((row) => {
+    const checked = rows.map((row): PlanRow => {
         const problem = problems.get(row.key);
         return problem === undefined ? row : { ...row, problem, write: null };
     });
+    const reading = { ledger, locked, rows: checked };
+    return {
+        ...reading,
+        // Asking about a brand is asking for its name too, so one it cannot take is not asked about.
+        rows: checked.map((row): PlanRow => {
+            if (!addsAccount(row) || row.write.maybe === null || canBeCalled(row.write.maybe.name, row, reading)) {
+                return row;
+            }
+            return { ...row, write: { ...row.write, maybe: null } };
+        }),
+    };
 }
 
 export type Filing = NonNullable<VoiceEntryCorrections["category"]>;
@@ -486,34 +543,43 @@ export const filedRows = (rows: readonly PlanRow[], filings: PlanFilings): PlanR
         return { choice, key, name, problem: null, write: { do: "add", draft } };
     });
 
-type AccountRow = PlanRow & { write: Extract<PlanWrite, { do: "addAccount" }> };
-
-export const addsAccount = (row: PlanRow): row is AccountRow => row.write?.do === "addAccount";
-
 export interface BrandPick {
     /** Null for none. */
     brand: Brand | null;
-    name: string;
+    /** Whoever was asked had the name heard wrong, so it is corrected too. Anyone else only changes the logo. */
+    corrects: boolean;
 }
 
 /** The brands picked by hand, by row: the next sentence reads the plan again and must not lose them. */
 export type PlanBrands = ReadonlyMap<string, BrandPick>;
 
-/** Whoever was asked had the name heard wrong, so it is corrected. Anyone else only changes the logo. */
-export function brandPick({ name, write }: AccountRow, brand: Brand | null, taken: readonly string[]): BrandPick {
-    const free = brand !== null && !taken.some((other) => foldName(other) === foldName(brand.name));
-    return { brand, name: write.maybe !== null && free ? brand.name : name };
+/** What was asked the first time stands: read again, the plan may come without the guess that asked it. */
+export function withBrand({ rows }: PlanReading, brands: PlanBrands, key: string, brand: Brand | null): PlanBrands {
+    const row = rows.filter(addsAccount).find((candidate) => candidate.key === key);
+    const corrects = brands.get(key)?.corrects ?? (row !== undefined && row.write.maybe !== null);
+    return new Map(brands).set(key, { brand, corrects });
 }
 
-export const brandedRows = (rows: readonly PlanRow[], brands: PlanBrands): PlanRow[] =>
-    rows.map((row): PlanRow => {
+export function brandedRows(reading: PlanReading, brands: PlanBrands): readonly PlanRow[] {
+    let { rows } = reading;
+    for (const row of rows) {
         const pick = brands.get(row.key);
         if (pick === undefined || !addsAccount(row)) {
-            return row;
+            continue;
         }
-        const { choice, key, write } = row;
-        return { choice, key, name: pick.name, problem: null, write: { ...write, ...pick, maybe: null } };
-    });
+        const { brand, corrects } = pick;
+        const { key, write } = row;
+        const takesName = corrects && brand !== null && canBeCalled(brand.name, row, { ...reading, rows });
+        const name = takesName ? brand.name : row.name;
+        const picked = { ...row, name, write: { ...write, brand, maybe: null, name } };
+        rows = rows.map((other) => (other.key === key ? picked : other));
+    }
+    return rows;
+}
+
+/** The website of the logo a new account wears, null for none. Undefined while its brand is still a question. */
+export const wornDomain = ({ write: { brand, maybe } }: AccountRow) =>
+    maybe === null ? (brand?.domain ?? null) : undefined;
 
 /** The brand a plan of one new account hangs on, which then is the whole question. */
 export function onlyQuestion({ choices, rows }: ReadPlan): { brand: Brand; row: AccountRow } | null {
@@ -586,6 +652,9 @@ export function chosenWrites({ choices, rows }: ReadPlan): PlanWrite[] {
 export function stillReads(writes: readonly PlanWrite[], ledger: OriPlanLedger, locked: boolean) {
     const beyond = writes.map((write, index) => ({ key: String(index), write: beyondEntries(write) }));
     if (locked && pastFreePlan(beyond, ledger).size > 0) {
+        return false;
+    }
+    if (twins(writes.map((write, index) => ({ key: String(index), write }))).size > 0) {
         return false;
     }
     const money = writes.map((write, index) => ({ choice: null, key: String(index), write: moneyIn(write) }));
