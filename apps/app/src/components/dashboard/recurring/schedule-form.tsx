@@ -5,7 +5,7 @@ import { roundMoney } from "@outlayr/money/round";
 import { monthlyChargeCount } from "@outlayr/money/subscription-cost";
 import { useOnChange } from "@outlayr/shared/lifecycle";
 import { useId, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -26,7 +26,8 @@ import type { DraftProblem, ScheduleDraft } from "@/lib/recurring-writes";
 import { cn } from "@/lib/utils";
 
 import { GoalMoneyField } from "../goals/goal-money-field";
-import { ScheduleAsk } from "./ask";
+import { ANSWER, ScheduleAskBody, useScheduleAsk } from "./ask";
+import type { ScheduleAskView } from "./ask";
 import { FormShell, usePhoneDialog } from "./dialog-shell";
 import { useDay, useRepeatText } from "./parts";
 import { AccountPick, CategoryPick } from "./picks";
@@ -591,6 +592,120 @@ function valuesOf(schedule: Schedule | null, today: string): Values {
     };
 }
 
+function scheduleTitle(
+    confirmView: ScheduleAskView | null,
+    custom: boolean,
+    schedule: Schedule | null,
+    copy: ReturnType<typeof useIntlayer<"dashboard-recurring-dialogs">>
+): ReactNode {
+    if (confirmView) {
+        const { title } = confirmView;
+        return title;
+    }
+    if (custom) {
+        return copy.form.customTitle;
+    }
+    if (schedule) {
+        return copy.form.editTitle({ name: schedule.name });
+    }
+    return copy.form.add;
+}
+
+function scheduleConfirmDescription(
+    confirmView: ScheduleAskView | null,
+    stepDir: "next" | "prev" | undefined
+): ReactNode {
+    if (!confirmView) {
+        return undefined;
+    }
+    return (
+        <span className="app-step-in block" data-step={stepDir ?? "next"}>
+            <ScheduleAskBody view={confirmView} />
+        </span>
+    );
+}
+
+function ScheduleFooter({
+    applyCustom,
+    backFromStop,
+    cancelStopRef,
+    confirmView,
+    custom,
+    customBadEnd,
+    customEndShownInvalid,
+    customStartShownInvalid,
+    endShownInvalid,
+    leaveCustom,
+    onClose,
+    problems,
+    save,
+    schedule,
+    startShownInvalid,
+}: {
+    applyCustom: () => void;
+    backFromStop: () => void;
+    cancelStopRef: RefObject<HTMLButtonElement | null>;
+    confirmView: ScheduleAskView | null;
+    custom: boolean;
+    customBadEnd: boolean;
+    customEndShownInvalid: boolean;
+    customStartShownInvalid: boolean;
+    endShownInvalid: boolean;
+    leaveCustom: () => void;
+    onClose: () => void;
+    problems: Set<DraftProblem>;
+    save: () => void;
+    schedule: Schedule | null;
+    startShownInvalid: boolean;
+}) {
+    const copy = useIntlayer("dashboard-recurring-dialogs");
+    if (confirmView) {
+        const { action, actionVariant, approve } = confirmView;
+        return (
+            <>
+                <Button className={ANSWER} onClick={backFromStop} ref={cancelStopRef} type="button" variant="outline">
+                    {copy.actions.cancel}
+                </Button>
+                <Button className={ANSWER} onClick={approve} type="button" variant={actionVariant}>
+                    {action}
+                </Button>
+            </>
+        );
+    }
+    if (custom) {
+        return (
+            <>
+                <Button onClick={leaveCustom} type="button" variant="outline">
+                    {copy.form.back}
+                </Button>
+                <Button
+                    disabled={customBadEnd || customStartShownInvalid || customEndShownInvalid}
+                    onClick={applyCustom}
+                    type="button"
+                    variant="default"
+                >
+                    {copy.form.done}
+                </Button>
+            </>
+        );
+    }
+    return (
+        <>
+            <Button onClick={onClose} type="button" variant="outline">
+                {copy.actions.cancel}
+            </Button>
+            <Button
+                disabled={problems.size > 0 || startShownInvalid || endShownInvalid}
+                onClick={save}
+                type="button"
+                variant="default"
+            >
+                {schedule ? copy.actions.save : copy.form.add}
+            </Button>
+        </>
+    );
+}
+
 function FormBody({
     finalFocus,
     onClose,
@@ -624,6 +739,9 @@ function FormBody({
         type: values.type,
     }));
     const [stopping, setStopping] = useState(false);
+    const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
+    const stopButtonRef = useRef<HTMLButtonElement>(null);
+    const cancelStopRef = useRef<HTMLButtonElement>(null);
     const [tried, setTried] = useState(false);
     const startInvalid = useRef(false);
     const [startShownInvalid, setStartShownInvalid] = useState(false);
@@ -636,6 +754,28 @@ function FormBody({
     const amountDraft = useAmountDraft();
     const nameId = useId();
     const currency = useCurrency(schedule, values.accountId);
+    const ask = useScheduleAsk({
+        kind: "stop",
+        onApprove: onStop,
+        onClose: () => setStopping(false),
+        open: stopping,
+        schedule,
+    });
+    const openStop = () => {
+        setStepDir("next");
+        setStopping(true);
+    };
+    const backFromStop = () => {
+        setStepDir("prev");
+        setStopping(false);
+    };
+    useOnChange([stopping], () => {
+        if (stopping) {
+            cancelStopRef.current?.focus();
+        } else {
+            stopButtonRef.current?.focus();
+        }
+    });
     // A figure entered in the old account's currency must match the new currency's precision as shown.
     useOnChange([currency], () => {
         setValues({
@@ -735,29 +875,25 @@ function FormBody({
             </span>
         );
     }
-    let footerLead: ReactNode = undefined;
-    if (!custom) {
-        if (showStop) {
-            if (!phone) {
-                footerLead = (
-                    <Button
-                        className="text-app-danger-text hover:text-app-danger-text px-0"
-                        onClick={() => setStopping(true)}
-                        type="button"
-                        variant="ghost"
-                    >
-                        {copy.actions.stop}
-                    </Button>
-                );
-            }
-        } else {
-            footerLead = additions;
+    const confirmView = stopping ? ask : null;
+    let footerLead: ReactNode = null;
+    if (!custom && !stopping) {
+        footerLead = showStop ? null : additions;
+        if (showStop && !phone) {
+            footerLead = (
+                <Button
+                    className="text-app-danger-text hover:text-app-danger-text px-0"
+                    onClick={openStop}
+                    ref={stopButtonRef}
+                    type="button"
+                    variant="ghost"
+                >
+                    {copy.actions.stop}
+                </Button>
+            );
         }
     }
-    let title: ReactNode = schedule ? copy.form.editTitle({ name: schedule.name }) : copy.form.add;
-    if (custom) {
-        title = copy.form.customTitle;
-    }
+    const title = scheduleTitle(confirmView, custom, schedule, copy);
     const mainBody = (
         <MainFields
             amount={amount}
@@ -794,69 +930,59 @@ function FormBody({
             shownAmount={shownAmount}
         />
     );
-    const footer = custom ? (
-        <>
-            <Button onClick={() => setCustom(false)} type="button" variant="outline">
-                {copy.form.back}
-            </Button>
-            <Button
-                disabled={customBadEnd || customStartShownInvalid || customEndShownInvalid}
-                onClick={applyCustom}
-                type="button"
-                variant="default"
-            >
-                {copy.form.done}
-            </Button>
-        </>
-    ) : (
-        <>
-            <Button onClick={onClose} type="button" variant="outline">
-                {copy.actions.cancel}
-            </Button>
-            <Button
-                disabled={problems.size > 0 || startShownInvalid || endShownInvalid}
-                onClick={save}
-                type="button"
-                variant="default"
-            >
-                {schedule ? copy.actions.save : copy.form.add}
-            </Button>
-        </>
+    const footer = (
+        <ScheduleFooter
+            applyCustom={applyCustom}
+            backFromStop={backFromStop}
+            cancelStopRef={cancelStopRef}
+            confirmView={confirmView}
+            custom={custom}
+            customBadEnd={customBadEnd}
+            customEndShownInvalid={customEndShownInvalid}
+            customStartShownInvalid={customStartShownInvalid}
+            endShownInvalid={endShownInvalid}
+            leaveCustom={() => setCustom(false)}
+            onClose={onClose}
+            problems={problems}
+            save={save}
+            schedule={schedule}
+            startShownInvalid={startShownInvalid}
+        />
     );
     return (
-        <>
-            <FormShell
-                finalFocus={finalFocus}
-                footer={footer}
-                footerLead={footerLead}
-                onClose={onClose}
-                onExited={onExited}
-                open={open}
-                title={title}
+        <FormShell
+            confirming={confirmView !== null}
+            description={scheduleConfirmDescription(confirmView, stepDir)}
+            finalFocus={finalFocus}
+            footer={footer}
+            footerLead={footerLead}
+            onClose={stopping ? backFromStop : onClose}
+            onExited={onExited}
+            open={open}
+            title={title}
+        >
+            <div
+                className={cn(
+                    stopping ? "hidden" : "flex min-w-0 flex-col gap-3.5",
+                    !stopping && stepDir === "prev" && "app-step-in"
+                )}
+                data-step={stepDir}
             >
                 <div className={custom ? "hidden" : "contents"}>{mainBody}</div>
                 {custom ? customBody : null}
                 {phone && !custom && showStop ? (
                     <Button
                         className="text-app-danger-text hover:text-app-danger-text h-11 w-full"
-                        onClick={() => setStopping(true)}
+                        onClick={openStop}
+                        ref={stopButtonRef}
                         type="button"
                         variant="ghost"
                     >
                         {copy.actions.stop}
                     </Button>
                 ) : null}
-            </FormShell>
-            {schedule ? (
-                <ScheduleAsk
-                    kind="stop"
-                    onApprove={onStop}
-                    onClose={() => setStopping(false)}
-                    open={stopping}
-                    schedule={schedule}
-                />
-            ) : null}
-        </>
+            </div>
+        </FormShell>
     );
 }
 

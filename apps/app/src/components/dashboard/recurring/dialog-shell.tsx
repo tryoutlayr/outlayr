@@ -10,7 +10,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,9 @@ export { usePhoneDialog } from "../budgets/dialogs/shell";
 
 interface ShellProps {
     children: ReactNode;
+    /** The form's own dialog is asking a question, so it reads as an alert and hides its close button. */
+    confirming?: boolean;
+    description?: ReactNode;
     finalFocus?: () => HTMLElement | null | boolean;
     footer: ReactNode;
     footerLead?: ReactNode;
@@ -33,6 +36,8 @@ interface ShellProps {
 function RecurringDialog({
     alert,
     children,
+    confirming = false,
+    description,
     finalFocus,
     footer,
     footerLead,
@@ -43,6 +48,8 @@ function RecurringDialog({
 }: ShellProps & { alert: boolean }) {
     const { capture, restore } = useOpener("alert-dialog-content");
     const phone = usePhoneDialog();
+    const asking = alert || confirming;
+    const role = asking ? "alertdialog" : "dialog";
     const copy = useIntlayer("dashboard-recurring-dialogs");
     const controls = {
         onOpenChange: (next: boolean) => {
@@ -60,14 +67,24 @@ function RecurringDialog({
     const focus = { finalFocus: finalFocus ?? restore, inert: !open, onFocusCapture: capture };
     const DesktopTitle = alert ? AlertDialogTitle : DialogTitle;
     const Title = phone ? DrawerTitle : DesktopTitle;
-    const Description = phone ? DrawerDescription : AlertDialogDescription;
+    let Description = DialogDescription;
+    if (phone) {
+        Description = DrawerDescription;
+    } else if (alert) {
+        Description = AlertDialogDescription;
+    }
     const body = (
         <>
             <div className={cn("flex shrink-0 items-start gap-2 pb-2", phone ? "px-4 pt-1" : "px-5 pt-5")}>
-                <Title className="text-app-title text-app-ink min-w-0 flex-1 text-left leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
-                    {title}
-                </Title>
-                {alert ? null : (
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <Title className="text-app-title text-app-ink min-w-0 text-left leading-6 font-semibold tracking-[-0.01em] wrap-anywhere whitespace-normal">
+                        {title}
+                    </Title>
+                    {description ? (
+                        <Description className="text-app-body text-app-ink text-wrap">{description}</Description>
+                    ) : null}
+                </div>
+                {asking ? null : (
                     <Button
                         aria-label={copy.actions.close.value}
                         className="text-muted-foreground hover:text-app-ink -me-1 shrink-0"
@@ -112,7 +129,7 @@ function RecurringDialog({
             <Drawer {...controls} showSwipeHandle swipeDirection="down">
                 <DrawerContent
                     {...focus}
-                    role={alert ? "alertdialog" : "dialog"}
+                    role={role}
                     className="app-shell ph-no-capture bg-app-float text-app-ink border-app-rule data-[swipe-direction=down]:rounded-t-app-2xl max-h-[90dvh] [--spacing-app-control:44px]"
                 >
                     {body}
@@ -133,7 +150,12 @@ function RecurringDialog({
     }
     return (
         <Dialog {...controls}>
-            <DialogContent {...focus} className={cn(desktop, "w-[512px] sm:max-w-[512px]")} showCloseButton={false}>
+            <DialogContent
+                {...focus}
+                className={cn(desktop, "w-[512px] sm:max-w-[512px]")}
+                role={role}
+                showCloseButton={false}
+            >
                 {body}
             </DialogContent>
         </Dialog>

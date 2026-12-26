@@ -11,7 +11,7 @@ import { ConfirmShell } from "./dialog-shell";
 import { useDay, useRepeatText } from "./parts";
 
 // Two equal answers share 288px at 320, so a long label like German Stop wraps instead of widening the dialog.
-const ANSWER = "h-auto min-h-11 py-2 leading-tight whitespace-normal";
+export const ANSWER = "h-auto min-h-11 py-2 leading-tight whitespace-normal";
 
 export type AskKind = "restart" | "skip" | "stop";
 
@@ -30,21 +30,26 @@ const askSeen = (kind: AskKind, schedule: Schedule, ledger: AskLedger) =>
         ? `${schedule.state}|${restartCharge(ledger, schedule)?.at ?? ""}`
         : `${schedule.state}|${schedule.due.map((each) => each.at).join(",")}|${schedule.next?.at ?? ""}|${schedule.carrier?.date ?? ""}`;
 
-/** Asks before a skip, stop or restart. `schedule` is the live one, null once it is gone. */
-export function ScheduleAsk({
-    finalFocus,
+export interface ScheduleAskView {
+    action: ReactNode;
+    actionVariant: "default" | "destructive";
+    approve: () => boolean;
+    lines: { key: string; text: ReactNode }[];
+    stale: boolean;
+    title: ReactNode;
+}
+
+/** The question and its write guard, so a form can show the same step inside its own dialog. */
+export function useScheduleAsk({
     kind,
     onApprove,
     onClose,
-    onExited,
     open,
     schedule,
 }: {
-    finalFocus?: () => HTMLElement | null;
     kind: AskKind;
     onApprove: (schedule: Schedule) => void;
     onClose: () => void;
-    onExited?: () => void;
     open: boolean;
     schedule: Schedule | null;
 }) {
@@ -163,23 +168,63 @@ export function ScheduleAsk({
     }
     const approve = () => {
         if (sent) {
-            return;
+            return false;
         }
         // Gone, or no longer in a state this applies to: the action just closes.
         if (!schedule || !askable(kind, schedule, ledger)) {
             onClose();
-            return;
+            return false;
         }
         const now = askSeen(kind, schedule, ledger);
         if (now !== seen) {
             setSeen(now);
             setChanged(true);
-            return;
+            return false;
         }
         setSent(true);
         onApprove(schedule);
-        onClose();
+        return true;
     };
+    return { action, actionVariant, approve, lines, stale, title };
+}
+
+export function ScheduleAskBody({ view }: { view: ScheduleAskView }) {
+    const copy = useIntlayer("dashboard-recurring-dialogs");
+    return (
+        <span className="grid gap-2">
+            {view.stale ? <span className="block">{copy.ask.staleChanged}</span> : null}
+            {view.lines.map((line) => (
+                <span className="block" key={line.key}>
+                    {line.text}
+                </span>
+            ))}
+        </span>
+    );
+}
+
+/** Asks before a skip, stop or restart. `schedule` is the live one, null once it is gone. */
+export function ScheduleAsk({
+    finalFocus,
+    kind,
+    onApprove,
+    onClose,
+    onExited,
+    open,
+    schedule,
+}: {
+    finalFocus?: () => HTMLElement | null;
+    kind: AskKind;
+    onApprove: (schedule: Schedule) => void;
+    onClose: () => void;
+    onExited?: () => void;
+    open: boolean;
+    schedule: Schedule | null;
+}) {
+    const copy = useIntlayer("dashboard-recurring-dialogs");
+    const view = useScheduleAsk({ kind, onApprove, onClose, open, schedule });
+    if (!view) {
+        return null;
+    }
     return (
         <ConfirmShell
             finalFocus={finalFocus}
@@ -188,22 +233,26 @@ export function ScheduleAsk({
                     <Button className={ANSWER} onClick={onClose} type="button" variant="outline">
                         {copy.actions.cancel}
                     </Button>
-                    <Button className={ANSWER} onClick={approve} type="button" variant={actionVariant}>
-                        {action}
+                    <Button
+                        className={ANSWER}
+                        onClick={() => {
+                            if (view.approve()) {
+                                onClose();
+                            }
+                        }}
+                        type="button"
+                        variant={view.actionVariant}
+                    >
+                        {view.action}
                     </Button>
                 </>
             }
             onClose={onClose}
             open={open}
             onExited={onExited}
-            title={title}
+            title={view.title}
         >
-            {stale ? <span className="block">{copy.ask.staleChanged}</span> : null}
-            {lines.map((line) => (
-                <span className="block" key={line.key}>
-                    {line.text}
-                </span>
-            ))}
+            <ScheduleAskBody view={view} />
         </ConfirmShell>
     );
 }
