@@ -5,7 +5,7 @@ import { Outlet, createFileRoute, notFound, redirect, rootRouteId } from "@tanst
 import { authClient } from "@/lib/auth-client";
 import { convexClient } from "@/lib/convex";
 import { followSession } from "@/lib/launch-analytics";
-import { currentToken, signedOut, userOf } from "@/lib/session";
+import { currentToken, primeSession, signedOut, userOf } from "@/lib/session";
 
 const ACCOUNT_PAGE = /^\/(?:login|connect|i)(?:\/|$)/u;
 const INVITE_PAGE = /^\/join(?:\/|$)/u;
@@ -30,8 +30,12 @@ export const Route = createFileRoute("/_account")({
 });
 
 function Account() {
-    const { token } = Route.useRouteContext();
-    useMirror([token], () => {
+    const { session, token } = Route.useRouteContext();
+    useMirror([session, token], () => {
+        // Hydration restores the route token without rerunning the app loader that primes the session.
+        if (token) {
+            primeSession(session, token);
+        }
         followSession(token === null ? undefined : userOf(token));
     });
     return (

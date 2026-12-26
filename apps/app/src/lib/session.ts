@@ -58,6 +58,12 @@ export const signedOut = createIsomorphicFn()
     .server(() => signedOutOf(new Headers(getRequestHeaders())))
     .client(() => false);
 
+export function primeSession(session: Session, token: string) {
+    if (!session.token || !isLive(session.token)) {
+        session.token = token;
+    }
+}
+
 export async function currentToken(session: Session) {
     if (session.token && isLive(session.token)) {
         return session.token;

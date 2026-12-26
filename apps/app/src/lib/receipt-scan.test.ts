@@ -29,7 +29,7 @@ const account = (localId: string, name: string, currency: string) =>
 
 const ledger = prepareLedger(
     ledgerBooks({
-        accounts: [account("chase", "Chase", "USD"), account("bdv", "Banco de Venezuela", "VES")],
+        accounts: [account("chase", "Chase", "USD"), { ...account("bdv", "Banco de Venezuela", "VES"), sortOrder: 1 }],
         appMeta: [
             { key: "timeZone", value: "America/Caracas" },
             { key: "currency", value: "USD" },

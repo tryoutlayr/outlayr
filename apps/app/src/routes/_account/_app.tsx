@@ -80,7 +80,7 @@ import { noteProfileLost, profileLossCode, takeDeletedProfile, takeProfileLost }
 import { activeProfileOf, profilesOf, profilesQuery } from "@/lib/profile-registry";
 import { removeProfileAndSwitch } from "@/lib/profile-switch";
 import { remember } from "@/lib/remember";
-import { currentToken, onSessionChange, userOf } from "@/lib/session";
+import { currentToken, onSessionChange, primeSession, userOf } from "@/lib/session";
 import { currentSidebarCollapsed } from "@/lib/sidebar-state";
 import { watchSync } from "@/lib/sync-status";
 import { forgetProfileUnsent, dropOldCopy, forgetLedger } from "@/lib/unsent";
@@ -115,7 +115,7 @@ export const Route = createFileRoute("/_account/_app")({
         if (!token) {
             throw redirect({ search: { redirect: location.href }, to: "/login" });
         }
-        context.session.token = token;
+        primeSession(context.session, token);
         const userId = userOf(token);
         const sidebarCollapsed = currentSidebarCollapsed();
         const viewportWidth = currentViewportWidth();
