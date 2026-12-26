@@ -3,6 +3,7 @@ import type { ToastHandle } from "panelui-native/components/toast";
 
 import { NoticeSlip } from "@/components/notice-slip";
 import type { NoticeSlipProps, NoticeTone } from "@/components/notice-slip";
+import { useOnUnmount } from "@/lib/lifecycle";
 
 /**
  * Questions keep their `Alert`: a toast can be swiped away, so it can't carry a destructive choice. So do failures
@@ -16,7 +17,14 @@ interface Notice {
     actionLabel?: string;
     body?: string;
     onActionPress?: (handle: ToastHandle) => void;
+    /** Runs once the toast is gone, however it went. Its countdown pauses in the background, so a timer can't tell. */
+    onClosed?: () => void;
     title: string;
+}
+
+function ClosingNotice({ onClosed, ...slip }: NoticeSlipProps & { onClosed: (() => void) | undefined }) {
+    useOnUnmount(() => onClosed?.());
+    return <NoticeSlip {...slip} />;
 }
 
 interface SavedEntry {
@@ -31,7 +39,7 @@ function show(
 ): string {
     return toast.show({
         component: (handle) => (
-            <NoticeSlip
+            <ClosingNotice
                 actionLabel={notice.actionLabel}
                 amount={notice.amount}
                 body={notice.body}
@@ -39,6 +47,7 @@ function show(
                     notice.onActionPress?.(handle);
                     handle.hide();
                 }}
+                onClosed={notice.onClosed}
                 onDismiss={handle.hide}
                 stamp={notice.stamp}
                 title={notice.title}

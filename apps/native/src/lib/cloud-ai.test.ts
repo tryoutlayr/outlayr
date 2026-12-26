@@ -37,7 +37,13 @@ const SCAN: ScanRequest = {
     today: "2026-10-29",
 };
 
-const SPEAK: SpeakRequest = { ...SCAN, audio: new ArrayBuffer(1), threadId: "thread-1" };
+const SPEAK: SpeakRequest = {
+    ...SCAN,
+    after: -1,
+    audio: new ArrayBuffer(1),
+    captureId: "capture-1",
+    threadId: "thread-1",
+};
 
 const scan = () => Effect.runPromise(receiptScanTransport()(SCAN));
 
@@ -70,7 +76,7 @@ describe("voiceThreadTransport", () => {
     it("keeps the counted take for clip fallback only when the failed open granted a credit", async () => {
         const refused = { session: null, status: "providerError", threadId: "thread", token: null };
         reply.mockResolvedValueOnce({ ...refused, takeId: "credit" }).mockResolvedValueOnce(refused);
-        const open = () => Effect.runPromise(voiceThreadTransport().openStream({}));
+        const open = () => Effect.runPromise(voiceThreadTransport().openStream({ captureId: "capture" }));
         await expect(open()).resolves.toMatchObject({
             ok: true,
             session: { kind: "clip" },
@@ -82,7 +88,9 @@ describe("voiceThreadTransport", () => {
 
     it("accepts an uncounted clip session without a take id", async () => {
         reply.mockResolvedValue({ session: { kind: "clip" }, status: "ok", threadId: "thread", token: null });
-        await expect(Effect.runPromise(voiceThreadTransport().openStream({}))).resolves.toMatchObject({
+        await expect(
+            Effect.runPromise(voiceThreadTransport().openStream({ captureId: "capture" }))
+        ).resolves.toMatchObject({
             ok: true,
             session: { kind: "clip" },
             takeId: null,

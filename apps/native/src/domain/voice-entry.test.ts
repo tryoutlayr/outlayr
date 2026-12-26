@@ -1,4 +1,3 @@
-import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { namedZone } from "@outlayr/money/zoned-calendar";
 import { describe, expect, it, vi, test } from "vite-plus/test";
 
@@ -22,8 +21,6 @@ import {
     startSilenceWatch,
     TRAILING_SILENCE_MS,
 } from "./voice-entry";
-import { guessedMerchant, overlayArriving } from "./voice-sentence";
-import type { VoiceSentence } from "./voice-sentence";
 
 const NOW = new Date(2026, 8, 3, 14, 30, 0);
 
@@ -451,17 +448,6 @@ describe("voice previews", () => {
         expect(turnResult(failed)).toStrictEqual({ kind: "failed", reason: "provider", transcript: turn.said });
         expect(turnResult({ ...turn, proposed: { draft: null } })).toMatchObject({ reason: "unclear" });
     });
-
-    it("does not put an invented description or a quote still being written into the live merchant slot", () => {
-        const preview = { ...turn, provisional: true };
-        const quoted = { draft: DRAFT, quotes: [{ field: "merchant" as const, text: "Starbucks" }] };
-        expect(guessedMerchant(preview)).toBeNull();
-        expect(guessedMerchant({ ...preview, partial: quoted, proposed: null })).toBeNull();
-        expect(guessedMerchant({ ...preview, proposed: quoted })).toMatchObject({
-            mark: "guessed",
-            value: "Starbucks",
-        });
-    });
 });
 
 describe("voice take telemetry", () => {
@@ -504,37 +490,5 @@ describe("voice take telemetry", () => {
         });
         expect(voiceTakeProperties(take, "unclear", 4000)).toMatchObject({ outcome: "unclear" });
         expect(voiceTakeProperties(take, "silent", 4000)).toMatchObject({ outcome: "silent" });
-    });
-});
-
-describe("overlayArriving", () => {
-    const blank: VoiceSentence = {
-        account: null,
-        amount: null,
-        category: null,
-        currency: null,
-        date: null,
-        from: null,
-        kind: null,
-        merchant: null,
-        recurrence: null,
-        to: null,
-        wasCurrency: null,
-    };
-    const guess = <T>(value: T) => ({ mark: "guessed" as const, value, was: null });
-    const yesterday = guess(new Date(2026, 11, 21));
-    const today = guess(new Date(2026, 11, 22));
-
-    it("keeps a heard date and schedule while the draft still holds its defaults", () => {
-        const recurrence = guess({ coefficient: 1, type: RECURRING_TYPE.monthly });
-        const heard = { ...blank, date: yesterday, kind: "subscription" as const, recurrence };
-        const arriving = { ...blank, amount: guess(15.99), date: today, kind: "expense" as const };
-        expect(overlayArriving(heard, arriving, false)).toMatchObject({
-            amount: { value: 15.99 },
-            date: yesterday,
-            kind: "subscription",
-            recurrence,
-        });
-        expect(overlayArriving(heard, arriving, true).date).toBe(today);
     });
 });

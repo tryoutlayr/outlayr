@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { MAX_AUDIO_BYTES } from "./lib/captureArgs";
 import { captureLimiter, FREE_CAPTURE_CONFIG } from "./lib/captures";
@@ -311,6 +311,40 @@ describe("normalizeDraft", () => {
         expect(normalizeDraft({ ...MODEL_ANSWER, amount: -3 }, BASE_ARGS)).toBeNull();
         expect(normalizeDraft({ ...MODEL_ANSWER, amount: 10_000_000_000_000 }, BASE_ARGS)).toBeNull();
         expect(normalizeDraft({ ...MODEL_ANSWER, amount: 9_999_999_999_999 }, BASE_ARGS)).not.toBeNull();
+    });
+});
+
+describe("proposeDraft", () => {
+    it("carries miss only without a draft and only when the model found nothing", () => {
+        const missing = proposeDraft(
+            {
+                ...MODEL_ANSWER,
+                amount: null,
+                fields: [],
+                found: false,
+                kind: null,
+                merchant: null,
+                miss: "amount",
+            },
+            BASE_ARGS,
+            "gasté en Farmatodo"
+        );
+        expect(missing).toStrictEqual({ draft: null, miss: "amount", quotes: [] });
+
+        const drafted = proposeDraft({ ...MODEL_ANSWER, miss: "offTopic" }, BASE_ARGS, "twelve fifty at Starbucks");
+        expect(drafted.draft).not.toBeNull();
+        expect(drafted).not.toHaveProperty("miss");
+
+        const rejected = proposeDraft(
+            { ...MODEL_ANSWER, currency: "RMB", miss: "amount" },
+            BASE_ARGS,
+            "twelve fifty in RMB"
+        );
+        expect(rejected).toStrictEqual({ draft: null, quotes: [] });
+
+        const silent = proposeDraft({ ...MODEL_ANSWER, fields: [], found: false, miss: null }, BASE_ARGS, "hello");
+        expect(silent).toStrictEqual({ draft: null, quotes: [] });
+        expect(silent).not.toHaveProperty("miss");
     });
 });
 
@@ -988,6 +1022,151 @@ describe("openStream + speakText credits", () => {
     });
 });
 
+describe("a named capture", () => {
+    const TYPED_ARGS = {
+        accounts: BASE_ARGS.accounts,
+        aiConsent: AI_CONSENT_VERSION,
+        categoryTree: BASE_ARGS.categoryTree,
+        currency: "USD",
+        language: "en-US",
+        today: "2026-09-03",
+        transcript: "twelve fifty at Starbucks",
+    };
+    const captureId = "capture-1";
+
+    async function signedIn() {
+        vi.stubEnv("ANTHROPIC_API_KEY", "test-anthropic-key");
+        const t = harness();
+        const identity = await seedAuthUser(t);
+        const asUser = authenticatedAs(t, identity);
+        const { threadId } = await asUser.mutation(api.voiceEntry.startThread, {});
+        if (threadId === null) {
+            throw new Error("Expected a thread for a signed-in caller");
+        }
+        const tokenIdentifier = await asUser.run(async (ctx) => (await ctx.auth.getUserIdentity())?.tokenIdentifier);
+        if (!tokenIdentifier) {
+            throw new Error("Expected an authenticated identity");
+        }
+        const captures = () =>
+            t.run(async (ctx) => (await captureLimiter.getValue(ctx, "capturesFree", { key: tokenIdentifier })).value);
+        return { asUser, captures, t, threadId, tokenIdentifier };
+    }
+
+    it("counts once across the stream, a retry and a fresh thread, and again for the next request", async () => {
+        const { asUser, captures, threadId } = await signedIn();
+        const before = await captures();
+        vi.stubEnv("ELEVENLABS_API_KEY", "test-elevenlabs-key");
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => Response.json({ token: "sut_test" }))
+        );
+        const opened = await asUser.action(api.voiceEntry.openStream, {
+            aiConsent: AI_CONSENT_VERSION,
+            captureId,
+            threadId,
+        });
+        const takeId = opened.takeId ?? "";
+        await expect(captures()).resolves.toBe(before - 1);
+
+        stubModel(answers(MODEL_ANSWER), answers(MODEL_ANSWER), answers(MODEL_ANSWER));
+        const spoken = { ...TYPED_ARGS, captureId };
+        await expect(asUser.action(api.voiceEntry.speakText, { ...spoken, takeId, threadId })).resolves.toMatchObject({
+            order: 0,
+            status: "ok",
+        });
+        // The phone sends the words again without the take, since a lost answer may have spent its credit.
+        const again = await asUser.mutation(api.voiceEntry.startThread, {});
+        await expect(
+            asUser.action(api.voiceEntry.speakText, { ...spoken, threadId: again.threadId ?? "" })
+        ).resolves.toMatchObject({ status: "ok" });
+        await expect(captures()).resolves.toBe(before - 1);
+
+        await asUser.action(api.voiceEntry.speakText, { ...spoken, captureId: "capture-2", threadId });
+        await expect(captures()).resolves.toBe(before - 2);
+    });
+
+    it("counts a reused name again once it has carried more than one request's worth", async () => {
+        const { asUser, captures } = await signedIn();
+        const before = await captures();
+        await asUser.mutation(internal.voiceEntry.admit, { captureId });
+        for (let use = 0; use < 6; use += 1) {
+            await asUser.mutation(internal.voiceEntry.admit, { captureId });
+        }
+        await expect(captures()).resolves.toBe(before - 1);
+        await asUser.mutation(internal.voiceEntry.admit, { captureId });
+        await expect(captures()).resolves.toBe(before - 2);
+    });
+
+    it("does not let someone reuse another person's capture", async () => {
+        const { asUser, t } = await signedIn();
+        await asUser.mutation(internal.voiceEntry.admit, { captureId });
+        const stranger = authenticatedAs(t, await seedAuthUser(t, { email: "other@example.com" }));
+        await stranger.mutation(internal.voiceEntry.admit, { captureId });
+        await expect(t.run((ctx) => ctx.db.query("voiceCaptures").collect())).resolves.toHaveLength(2);
+    });
+
+    it("spends one burst when the stream and typed words arrive together", async () => {
+        vi.stubEnv("VOICE_ENTRY_CAPACITY", "1");
+        const { asUser } = await signedIn();
+        const admit = () => asUser.mutation(internal.voiceEntry.admit, { captureId });
+        await expect(Promise.all([admit(), admit()])).resolves.toStrictEqual(["ok", "ok"]);
+        await expect(asUser.mutation(internal.voiceEntry.admit, { captureId: "capture-2" })).resolves.toBe(
+            "rateLimited"
+        );
+    });
+
+    it("keeps a capture counted afresh when the first one expires", async () => {
+        const { asUser, t } = await signedIn();
+        const captures = () => t.run((ctx) => ctx.db.query("voiceCaptures").collect());
+        const admit = () => asUser.mutation(internal.voiceEntry.admit, { captureId });
+        await admit();
+        const [first] = await captures();
+        for (let use = 0; use < 7; use += 1) {
+            await admit();
+        }
+        if (first === undefined) {
+            throw new Error("Expected a counted capture");
+        }
+        await t.mutation(internal.voiceEntry.expireCapture, { captureId: first._id });
+        await expect(captures()).resolves.toMatchObject([{ captureId, reuses: 0 }]);
+    });
+
+    it("counts no capture for a stranger's thread, empty text or an over-long transcript", async () => {
+        const { asUser, captures, t, threadId } = await signedIn();
+        const stranger = authenticatedAs(t, await seedAuthUser(t, { email: "other@example.com" }));
+        const before = await captures();
+        await expect(
+            stranger.action(api.voiceEntry.speakText, { ...TYPED_ARGS, captureId, threadId })
+        ).resolves.toMatchObject({
+            status: "invalid",
+        });
+        await expect(
+            asUser.action(api.voiceEntry.speakText, { ...TYPED_ARGS, captureId, threadId, transcript: "   " })
+        ).resolves.toMatchObject({ status: "unclear" });
+        await expect(
+            asUser.action(api.voiceEntry.speakText, {
+                ...TYPED_ARGS,
+                captureId,
+                threadId,
+                transcript: "a".repeat(1001),
+            })
+        ).resolves.toMatchObject({ status: "invalid" });
+        await expect(captures()).resolves.toBe(before);
+    });
+
+    it("refuses a spent free capture pool without counting another", async () => {
+        const { asUser, t, threadId, tokenIdentifier } = await signedIn();
+        await t.run((ctx) =>
+            captureLimiter.limit(ctx, "capturesFree", { count: FREE_CAPTURE_CONFIG.rate, key: tokenIdentifier })
+        );
+        await expect(
+            asUser.action(api.voiceEntry.speakText, { ...TYPED_ARGS, captureId, threadId })
+        ).resolves.toMatchObject({
+            status: "notEntitled",
+        });
+    });
+});
+
 describe("a voice turn", () => {
     const TURN_ARGS = {
         accounts: [...BASE_ARGS.accounts, "Ahorros privados"],
@@ -1016,6 +1195,23 @@ describe("a voice turn", () => {
         };
         return { asUser, say, t, threadId };
     }
+
+    it("corrects the answer the phone names, not an abandoned request that landed after it", async () => {
+        const requests = stubModel(answers(MODEL_ANSWER), answers(MODEL_ANSWER), answers(MODEL_ANSWER));
+        const { asUser, say, threadId } = await speaking();
+        await say("twelve fifty at Starbucks");
+        await say("ten for an abandoned lunch");
+        await asUser.action(api.voiceEntry.speakText, {
+            ...TURN_ARGS,
+            after: 0,
+            captureId: "capture-1",
+            threadId,
+            transcript: "actually fifteen",
+        });
+        const sent = JSON.stringify(requests[2]);
+        expect(sent).toContain("twelve fifty at Starbucks");
+        expect(sent).not.toContain("abandoned lunch");
+    });
 
     it("replays the normalized draft after noise and applies only the spoken correction across languages", async () => {
         const requests = stubModel(
@@ -1076,9 +1272,80 @@ describe("a voice turn", () => {
         });
         expect(noise?.proposed).toStrictEqual({ draft: null, quotes: [] });
         expect(corrected?.proposed).toStrictEqual({
+            changed: ["amount"],
             draft: { ...original?.proposed?.draft, amount: 15 },
             quotes: [{ field: "amount", text: "quince" }],
         });
+    });
+
+    it("completes a purchase described in the previous turn when the amount arrives alone", async () => {
+        const missing = {
+            ...MODEL_ANSWER,
+            accountName: null,
+            amount: null,
+            categoryName: null,
+            date: null,
+            details: null,
+            domain: null,
+            fields: [],
+            found: false,
+            kind: null,
+            merchant: null,
+            miss: "amount" as const,
+            quotes: [],
+            recurrence: null,
+            toAccountName: null,
+        };
+        stubModel(answers(missing), (call) =>
+            answers(
+                JSON.stringify(call.request.messages).includes("gasté en Farmatodo")
+                    ? {
+                          ...MODEL_ANSWER,
+                          amount: 15,
+                          categoryName: "Groceries",
+                          date: null,
+                          fields: ["amount", "categoryName", "merchant"],
+                          merchant: "Farmatodo",
+                          miss: null,
+                      }
+                    : missing
+            )
+        );
+        const { asUser, say, threadId } = await speaking();
+        await expect(say("gasté en Farmatodo")).resolves.toMatchObject({ status: "ok" });
+        await expect(say("fueron 15")).resolves.toMatchObject({ status: "ok" });
+        const [first, second] = await asUser.query(api.voiceEntry.turns, { threadId });
+        expect(first?.proposed).toMatchObject({ draft: null, miss: "amount" });
+        expect(second?.proposed?.draft).toMatchObject({ amount: 15, merchant: "Farmatodo", categoryName: "Groceries" });
+    });
+
+    it("never replays an off-topic transcript into the next turn", async () => {
+        const offTopic = {
+            ...MODEL_ANSWER,
+            accountName: null,
+            amount: null,
+            categoryName: null,
+            date: null,
+            details: null,
+            domain: null,
+            fields: [],
+            found: false,
+            kind: null,
+            merchant: null,
+            miss: "offTopic" as const,
+            quotes: [],
+            recurrence: null,
+            toAccountName: null,
+        };
+        const requests = stubModel(answers(offTopic), answers(MODEL_ANSWER));
+        const { say, threadId, asUser } = await speaking();
+        await say("cuéntame un chiste");
+        await say("twelve fifty at Starbucks");
+        expect(requests[1]?.messages).toHaveLength(1);
+        expect(JSON.stringify(requests[1]?.messages)).not.toContain("chiste");
+        const [first, second] = await asUser.query(api.voiceEntry.turns, { threadId });
+        expect(first?.proposed).toMatchObject({ draft: null, miss: "offTopic" });
+        expect(second?.proposed?.draft).toMatchObject({ amount: 12.5 });
     });
 
     it("discards copied fields when a new purchase follows a recurring foreign payment", async () => {

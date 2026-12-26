@@ -1,0 +1,264 @@
+import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
+import { useRef, useState } from "react";
+import { View } from "react-native";
+import { useSharedValue, withSequence, withTiming } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import type { OriInputHandle } from "@/components/ori/ori-dock";
+import { OriScreenView } from "@/components/ori/ori-screen-view";
+import { useNow } from "@/data/use-now";
+import { localIsoDate, resolveVoiceDraft } from "@/domain/voice-entry";
+import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
+import { suggestedVoiceFields } from "@/domain/voice-review";
+import type { SuggestedVoiceFields } from "@/domain/voice-review";
+import type { VoicePhase } from "@/hooks/use-voice-entry";
+import { useTranslation } from "@/i18n/context";
+import type { VoiceDraft, VoiceQuote } from "@/lib/cloud-ai";
+import { useOnMount, useTimers } from "@/lib/lifecycle";
+
+export type OriFixtureState = "review" | "amount" | "offtopic" | "unsupported" | "offline";
+
+const NO_SUGGESTIONS: SuggestedVoiceFields = {
+    account: false,
+    category: false,
+    date: false,
+    from: false,
+    to: false,
+};
+
+const NOOP = () => undefined;
+
+const ACCOUNTS = [{ currency: "USD", id: "acc-banesco", name: "Banesco" }];
+const CATEGORIES = [{ id: "cat-comida", income: false, name: "Comida" }];
+const CONTEXT = {
+    accounts: ACCOUNTS,
+    accountsOmitted: false,
+    categories: CATEGORIES,
+    categoriesOmitted: false,
+    currency: "USD",
+    zone: DEVICE_ZONE,
+};
+
+const accountName = (id: string) => ACCOUNTS.find((account) => account.id === id)?.name ?? null;
+const categoryName = (id: string) => CATEGORIES.find((category) => category.id === id)?.name ?? null;
+
+interface FixtureData {
+    phase: VoicePhase;
+    quotes: readonly VoiceQuote[] | null;
+    raw: VoiceDraft | null;
+    requestText: string | null;
+    resolved: ResolvedVoiceDraft | null;
+}
+
+function fixtureOf(state: OriFixtureState, nowMs: number): FixtureData {
+    if (state === "review") {
+        const now = new Date(nowMs);
+        const raw: VoiceDraft = {
+            accountName: "Banesco",
+            amount: 15,
+            categoryName: "Comida",
+            currency: "USD",
+            date: localIsoDate(now),
+            details: null,
+            domain: null,
+            income: false,
+            kind: "entry",
+            merchant: "Farmatodo",
+            recurrence: null,
+        };
+        const quotes: readonly VoiceQuote[] = [
+            { field: "amount", text: "15" },
+            { field: "category", text: "comida" },
+            { field: "merchant", text: "Farmatodo" },
+        ];
+        const resolved = resolveVoiceDraft({ ...CONTEXT, draft: raw, now });
+        return {
+            phase: { context: CONTEXT, changed: null, draft: raw, kind: "review", order: 0, quotes },
+            quotes,
+            raw,
+            requestText: "Registra $15 en comida en Farmatodo",
+            resolved,
+        };
+    }
+    if (state === "amount") {
+        return {
+            phase: { kind: "missed", miss: "amount", order: 0, text: "Registra… en Farmatodo" },
+            quotes: null,
+            raw: null,
+            requestText: "Registra… en Farmatodo",
+            resolved: null,
+        };
+    }
+    if (state === "offtopic") {
+        return {
+            phase: { kind: "missed", miss: "offTopic", order: 0, text: "Escríbeme un código en Python" },
+            quotes: null,
+            raw: null,
+            requestText: "Escríbeme un código en Python",
+            resolved: null,
+        };
+    }
+    if (state === "unsupported") {
+        return {
+            phase: { kind: "missed", miss: "unsupported", order: 0, text: "¿Cuánto gasté este mes?" },
+            quotes: null,
+            raw: null,
+            requestText: "¿Cuánto gasté este mes?",
+            resolved: null,
+        };
+    }
+    return {
+        phase: {
+            kind: "failed",
+            reason: "offline",
+            transcript: "Registra $15 en comida en Farmatodo",
+        },
+        quotes: null,
+        raw: null,
+        requestText: "Registra $15 en comida en Farmatodo",
+        resolved: null,
+    };
+}
+
+const SPOKEN = "Registra $15 en comida en Farmatodo";
+const FIXED = "No, fueron 18";
+const WORD_MS = 260;
+const THINK_MS = 1100;
+
+type FlowStep = "listening" | "thinking" | "review";
+
+/** The whole request without a session: words arrive, Ori thinks, the card fills in. The mic starts a correction. */
+function useOriFlow(nowMs: number) {
+    const timers = useTimers();
+    const level = useSharedValue(0);
+    const [flow, setFlow] = useState<{ partial: string; round: number; step: FlowStep }>({
+        partial: "",
+        round: 0,
+        step: "listening",
+    });
+    const listen = (round: number) => {
+        const words = (round === 0 ? SPOKEN : FIXED).split(" ");
+        setFlow({ partial: "", round, step: "listening" });
+        for (const [index] of words.entries()) {
+            timers.after(700 + index * WORD_MS, () => {
+                level.set(withSequence(withTiming(0.9, { duration: 90 }), withTiming(0.2, { duration: 150 })));
+                setFlow({ partial: words.slice(0, index + 1).join(" "), round, step: "listening" });
+            });
+        }
+        const said = 700 + words.length * WORD_MS + 300;
+        timers.after(said, () => setFlow({ partial: "", round, step: "thinking" }));
+        timers.after(said + THINK_MS, () => setFlow({ partial: "", round, step: "review" }));
+    };
+    useOnMount(() => {
+        listen(0);
+        return undefined;
+    });
+    const review = fixtureOf("review", nowMs);
+    const fixed = flow.round > 0;
+    const corrected = review.resolved?.kind === "entry" ? { ...review.resolved, amount: 18 } : null;
+    const quotes: readonly VoiceQuote[] | null = fixed ? [{ field: "amount", text: "18" }] : review.quotes;
+    const said = fixed ? FIXED : SPOKEN;
+    const answered: VoicePhase =
+        review.phase.kind === "review"
+            ? { ...review.phase, changed: fixed ? ["amount"] : null, order: flow.round, quotes }
+            : review.phase;
+    const phases = {
+        listening: { kind: "listening" },
+        review: answered,
+        thinking: { kind: "sending", text: said },
+    } as const satisfies Record<FlowStep, VoicePhase>;
+    return {
+        draft: fixed ? corrected : review.resolved,
+        level,
+        listen: () => listen(flow.round + 1),
+        partial: flow.partial,
+        phase: phases[flow.step],
+        requestText: flow.step === "listening" ? null : said,
+        waitingDraft: fixed ? review.resolved : null,
+    };
+}
+
+function OriFixtureScreen({
+    data,
+    flow,
+}: {
+    data: Omit<FixtureData, "raw" | "quotes"> & { suggestions: SuggestedVoiceFields };
+    flow?: ReturnType<typeof useOriFlow>;
+}) {
+    const t = useTranslation();
+    // The real screen is a modal card, which already starts below the status bar.
+    const { top } = useSafeAreaInsets();
+    const inputRef = useRef<OriInputHandle | null>(null);
+    const still = useSharedValue(0);
+    const examples = [
+        t("voice.hint.fallback"),
+        t("voice.examples.income"),
+        t("voice.examples.transfer", { from: "Banesco", to: "Binance" }),
+    ];
+    return (
+        <View className="bg-background flex-1" style={{ paddingTop: top }}>
+            <OriScreenView
+                accountName={accountName}
+                categoryName={categoryName}
+                draft={data.resolved}
+                entitled
+                examples={examples}
+                fromName={null}
+                inputRef={inputRef}
+                inputText=""
+                level={flow?.level ?? still}
+                merchantMark={null}
+                onClose={NOOP}
+                onEditAccount={NOOP}
+                onEditAmount={NOOP}
+                onEditCategory={NOOP}
+                onEditDate={NOOP}
+                onEditDetails={NOOP}
+                onEditFrom={NOOP}
+                onEditMerchant={NOOP}
+                onEditSchedule={NOOP}
+                onEditTo={NOOP}
+                onExample={NOOP}
+                onFixText={NOOP}
+                onInputChange={NOOP}
+                onInputFocus={NOOP}
+                onListenAgain={NOOP}
+                onManual={NOOP}
+                onRetrySame={NOOP}
+                onSave={NOOP}
+                onSeePro={NOOP}
+                onSend={NOOP}
+                onSettings={NOOP}
+                onStartListening={flow?.listen ?? NOOP}
+                onStop={NOOP}
+                partial={flow?.partial}
+                phase={data.phase}
+                requestText={data.requestText}
+                suggestions={data.suggestions}
+                toName={null}
+                waitingDraft={flow?.waitingDraft}
+                zone={DEVICE_ZONE}
+            />
+        </View>
+    );
+}
+
+export function OriFixture({ state }: { state: OriFixtureState }) {
+    const data = fixtureOf(state, useNow());
+    const suggestions =
+        data.raw === null || data.quotes === null ? NO_SUGGESTIONS : suggestedVoiceFields(data.raw, data.quotes);
+    return <OriFixtureScreen data={{ ...data, suggestions }} />;
+}
+
+export function OriFlowFixture() {
+    const nowMs = useNow();
+    const flow = useOriFlow(nowMs);
+    const { raw, quotes } = fixtureOf("review", nowMs);
+    const suggestions = raw === null || quotes === null ? NO_SUGGESTIONS : suggestedVoiceFields(raw, quotes);
+    return (
+        <OriFixtureScreen
+            data={{ phase: flow.phase, requestText: flow.requestText, resolved: flow.draft, suggestions }}
+            flow={flow}
+        />
+    );
+}

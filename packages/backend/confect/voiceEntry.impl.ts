@@ -27,11 +27,11 @@ import voiceStreamCreditsTable from "./_generated/tables/voiceStreamCredits";
 import voiceTurnsTable from "./_generated/tables/voiceTurns";
 import { openAiGate, refuse } from "./lib/aiGate";
 import { liveIdentity } from "./lib/auth";
-import { admitCapture, captureLimiter, withinCaptureAllowance } from "./lib/captures";
+import { admitCapture, settleAdmission, takeBurst } from "./lib/captures";
 import { outboundHttp } from "./lib/http";
 import { encodePromptData } from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
-import { fixedBurst, perUserBurst } from "./lib/limits";
+import { fixedBurst } from "./lib/limits";
 import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import type { ProposedDraft } from "./lib/voiceDraft";
@@ -42,6 +42,7 @@ import {
     deleteThreadBatch,
     ENDED_THREAD_GRACE_MS,
     failure,
+    forgetCaptures,
     listTurns,
     liveCredit,
     MAX_STREAM_CREDITS,
@@ -53,6 +54,8 @@ import {
     proposeDraft,
     rateLimiter,
     readTurns,
+    rememberCapture,
+    reuseCapture,
     THREAD_TTL_MS,
     threadOwner,
     transcribeClip,
@@ -62,6 +65,8 @@ import {
 import spec, { PreviewTextInput, SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
 
 const refs = refsTo({ voiceEntry: spec });
+
+const MAX_CAPTURE_ID_LENGTH = 64;
 
 const isPreviewTextInput = Schema.is(PreviewTextInput);
 const isVoiceEntryInput = Schema.is(VoiceEntryInput);
@@ -77,16 +82,18 @@ const ledgerContext = (args: Pick<LedgerContext, "accounts" | "categoryTree" | "
     }) satisfies LedgerContext;
 
 const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
+    readonly after: number | undefined;
     readonly context: LedgerContext;
-    readonly mode: "preview" | "final" | "clip";
+    readonly mode: "preview" | "final" | "paid";
     readonly model: TextModel;
     readonly takeId?: string | undefined;
     readonly text: string;
     readonly threadId: string;
 }) {
-    const { context, mode, model, takeId, text, threadId } = turn;
+    const { after, context, mode, model, takeId, text, threadId } = turn;
     const { runMutation } = yield* MutationRunner;
     const begun = yield* runMutation(refs.internal.voiceEntry.beginTurn, {
+        after,
         context: yield* sha256Hex(encodePromptData(context)),
         mode,
         said: text,
@@ -101,7 +108,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
         return success;
     }
 
-    const { attempt, previous, turnId } = begun;
+    const { attempt, previous, turnId, unfinished } = begun;
     // Only the newest draft matters while the preceding write is in flight.
     const partials = yield* Queue.sliding<ProposedDraft | null>(1);
     const writer = yield* Effect.forkChild(
@@ -120,7 +127,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     );
     const generate = (timeoutMs: number) =>
         generateObject(model, ModelOutput, {
-            messages: turnMessages(previous, text, context),
+            messages: turnMessages(previous, text, context, unfinished),
             onPartial(fields) {
                 const draft = partialDraft(fields, context, text, previous?.draft);
                 if (draft !== null) {
@@ -238,28 +245,66 @@ const endThread = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+/** One mutation reuses or counts, so a stream and typed words sent together cost one capture and one burst. */
 const admitVoiceCapture = Effect.fn("VoiceEntry.admitVoiceCapture")(function* admitVoiceCapture(
-    identity: UserIdentity
+    identity: UserIdentity,
+    captureId: string | undefined
 ) {
     const ctx = yield* MutationCtx;
-    return yield* admitCapture(
+    const userId = identity.tokenIdentifier;
+    if (captureId !== undefined && (yield* reuseCapture(ctx.db, userId, captureId))) {
+        return "ok" as const;
+    }
+    if (!(yield* takeBurst(ctx, identity, "voiceEntry")).ok) {
+        return "rateLimited" as const;
+    }
+    const admitted = yield* admitCapture(
         ctx,
         identity,
         Effect.promise(() => rateLimiter.limit(ctx, "voiceEntryGlobal"))
     );
+    if (admitted === "ok" && captureId !== undefined) {
+        const counted = yield* rememberCapture(ctx.db, userId, captureId);
+        const scheduler = yield* Scheduler;
+        yield* scheduler.runAfter(Duration.millis(THREAD_TTL_MS), refs.internal.voiceEntry.expireCapture, {
+            captureId: counted,
+        });
+    }
+    return admitted;
 });
 
 const admit = FunctionImpl.make(
     spec,
     "admit",
-    Effect.fn("VoiceEntry.admit")(function* admit() {
+    Effect.fn("VoiceEntry.admit")(function* admit({ captureId }) {
         const identity = yield* liveIdentity(yield* MutationCtx);
         if (identity === null) {
             return "notEntitled" as const;
         }
-        return yield* admitVoiceCapture(identity);
+        return yield* admitVoiceCapture(identity, captureId);
     }, Effect.orDie)
 );
+
+const expireCapture = FunctionImpl.make(
+    spec,
+    "expireCapture",
+    Effect.fn("VoiceEntry.expireCapture")(function* expireCapture({ captureId }) {
+        const { db } = yield* MutationCtx;
+        if ((yield* Effect.promise(() => db.get(captureId))) !== null) {
+            yield* Effect.promise(() => db.delete(captureId));
+        }
+        return null;
+    }, Effect.orDie)
+);
+
+const checkCaptureId = (captureId: string | undefined) =>
+    captureId !== undefined && captureId.length > MAX_CAPTURE_ID_LENGTH ? refuse("invalid") : Effect.void;
+
+const countCapture = Effect.fn("VoiceEntry.countCapture")(function* countCapture(captureId: string | undefined) {
+    const { runMutation } = yield* MutationRunner;
+    yield* checkCaptureId(captureId);
+    yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { captureId }));
+});
 
 const speak = FunctionImpl.make(
     spec,
@@ -271,7 +316,7 @@ const speak = FunctionImpl.make(
                 admitted: { speech },
                 model,
             } = yield* openAiGate(ctx, {
-                admit: Effect.fn("VoiceEntry.speakRungs")(function* speakRungs(caller: UserIdentity) {
+                admit: Effect.fn("VoiceEntry.speakRungs")(function* speakRungs() {
                     const resolved = yield* resolveSpeechModel();
                     if (Option.isNone(resolved)) {
                         return yield* refuse("notConfigured");
@@ -293,10 +338,7 @@ const speak = FunctionImpl.make(
                     if ((yield* ownsThread(ctx, args.threadId)) === null) {
                         return yield* refuse("invalid");
                     }
-                    yield* withinCaptureAllowance(ctx, caller, {
-                        admit: runMutation(refs.internal.voiceEntry.admit),
-                        burst: "voiceEntry",
-                    });
+                    yield* countCapture(args.captureId);
                     return { speech: resolved.value };
                 }),
                 args,
@@ -309,8 +351,9 @@ const speak = FunctionImpl.make(
             }
 
             return yield* parseTurn({
+                after: args.after,
                 context: ledgerContext(args),
-                mode: "clip",
+                mode: "paid",
                 model,
                 takeId: args.takeId,
                 text: heard.text,
@@ -359,7 +402,7 @@ const spendStream = FunctionImpl.make(
 const admitStream = FunctionImpl.make(
     spec,
     "admitStream",
-    Effect.fn("VoiceEntry.admitStream")(function* admitStream({ realtime, threadId }) {
+    Effect.fn("VoiceEntry.admitStream")(function* admitStream({ captureId, realtime, threadId }) {
         const ctx = yield* MutationCtx;
         const identity = yield* liveIdentity(ctx);
         if (identity === null) {
@@ -368,19 +411,11 @@ const admitStream = FunctionImpl.make(
         if (threadId !== undefined && (yield* threadOwner(ctx.db, threadId)) !== identity.tokenIdentifier) {
             return { status: "invalid" as const };
         }
-        const pro = (threadId === undefined || realtime) && (yield* isPro(ctx, identity.subject));
-        if (threadId === undefined && !(yield* threadAllowed(identity, pro))) {
+        if (threadId === undefined && !(yield* threadAllowed(identity, yield* isPro(ctx, identity.subject)))) {
             return { status: "rateLimited" as const };
         }
         if (realtime) {
-            const config = yield* perUserBurst("voiceEntry", pro);
-            const burst = yield* Effect.promise(() =>
-                captureLimiter.limit(ctx, "voiceEntryPerUser", { config, key: identity.tokenIdentifier })
-            );
-            if (!burst.ok) {
-                return { status: "rateLimited" as const };
-            }
-            const status = yield* admitVoiceCapture(identity);
+            const status = yield* admitVoiceCapture(identity, captureId);
             if (status !== "ok") {
                 return { status };
             }
@@ -399,6 +434,7 @@ const openStream = FunctionImpl.make(
             const ctx = yield* ActionCtx;
             const { admitted: realtime } = yield* openAiGate(ctx, {
                 admit: Effect.fn("VoiceEntry.openStreamRungs")(function* openStreamRungs() {
+                    yield* checkCaptureId(args.captureId);
                     const speech = yield* resolveSpeechModel();
                     return Option.isNone(speech) ? yield* refuse("notConfigured") : speech.value.realtime;
                 }),
@@ -409,6 +445,7 @@ const openStream = FunctionImpl.make(
             const { runMutation } = yield* MutationRunner;
             // Before the token, so a caller out of captures cannot keep asking the provider for tokens.
             const admitted = yield* runMutation(refs.internal.voiceEntry.admitStream, {
+                captureId: args.captureId,
                 realtime: Option.isSome(realtime),
                 threadId: args.threadId,
             }).pipe(
@@ -437,11 +474,20 @@ const openStream = FunctionImpl.make(
 const textTurn = Effect.fn("VoiceEntry.textTurn")(
     function* textTurn(args: typeof SpeakTextInput.Type, mode: "preview" | "final") {
         const ctx = yield* ActionCtx;
+        // Words without a take pay with the capture they name: typed ones, or a take sent again.
+        const named = args.takeId === undefined && args.captureId !== undefined;
         const { model } = yield* openAiGate(ctx, {
-            admit: () =>
-                (mode === "preview" ? isPreviewTextInput(args) : isSpeakTextInput(args))
-                    ? Effect.void
-                    : refuse("invalid"),
+            admit: Effect.fn("VoiceEntry.textTurnRungs")(function* textTurnRungs() {
+                if (!(mode === "preview" ? isPreviewTextInput(args) : isSpeakTextInput(args))) {
+                    return yield* refuse("invalid");
+                }
+                if (named && args.transcript.trim() !== "") {
+                    if ((yield* ownsThread(ctx, args.threadId)) === null) {
+                        return yield* refuse("invalid");
+                    }
+                    yield* countCapture(args.captureId);
+                }
+            }),
             args,
             route: route({ feature: "voice_entry" }),
             sessionId: args.threadId,
@@ -451,8 +497,9 @@ const textTurn = Effect.fn("VoiceEntry.textTurn")(
             return failure((yield* ownsThread(ctx, args.threadId)) === null ? "invalid" : "unclear");
         }
         return yield* parseTurn({
+            after: args.after,
             context: ledgerContext(args),
-            mode,
+            mode: named ? "paid" : mode,
             model,
             takeId: args.takeId,
             text,
@@ -513,16 +560,19 @@ const forgetUser = FunctionImpl.make(
     "forgetUser",
     Effect.fn("VoiceEntry.forgetUser")(function* forgetUser({ userId }) {
         const ctx = yield* MutationCtx;
+        const drained = yield* forgetCaptures(ctx.db, userId);
         const thread = yield* Effect.promise(() =>
             ctx.db
                 .query("voiceThreads")
                 .withIndex("by_userId", (q) => q.eq("userId", userId))
                 .first()
         );
-        if (thread === null) {
+        if (thread === null && drained) {
             return null;
         }
-        yield* deleteThreadBatch(ctx.db, thread._id);
+        if (thread !== null) {
+            yield* deleteThreadBatch(ctx.db, thread._id);
+        }
         const scheduler = yield* Scheduler;
         yield* scheduler.runAfter(Duration.zero, refs.internal.voiceEntry.forgetUser, { userId });
         return null;
@@ -535,6 +585,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(FunctionImpl.make(spec, "listTurns", listTurns)),
     Layer.provide(endThread),
     Layer.provide(admit),
+    Layer.provide(expireCapture),
     Layer.provide(speak),
     Layer.provide(admitStream),
     Layer.provide(openStream),

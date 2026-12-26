@@ -401,6 +401,13 @@ export type TransactionsDoc = Document.Document<typeof schemaDefinition, "transa
  */
 export type TransfersDoc = Document.Document<typeof schemaDefinition, "transfers">;
 /**
+ * Decoded document from `voiceCaptures`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type VoiceCapturesDoc = Document.Document<typeof schemaDefinition, "voiceCaptures">;
+/**
  * Decoded document from `voiceStreamCredits`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -521,6 +528,7 @@ export interface Docs {
   transactionTags: TransactionTagsDoc;
   transactions: TransactionsDoc;
   transfers: TransfersDoc;
+  voiceCaptures: VoiceCapturesDoc;
   voiceStreamCredits: VoiceStreamCreditsDoc;
   voiceThreads: VoiceThreadsDoc;
   voiceTurns: VoiceTurnsDoc;

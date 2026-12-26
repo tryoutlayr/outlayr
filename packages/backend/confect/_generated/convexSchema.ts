@@ -58,6 +58,7 @@ import transactionSplitsTable from "./tables/transactionSplits";
 import transactionTagsTable from "./tables/transactionTags";
 import transactionsTable from "./tables/transactions";
 import transfersTable from "./tables/transfers";
+import voiceCapturesTable from "./tables/voiceCaptures";
 import voiceStreamCreditsTable from "./tables/voiceStreamCredits";
 import voiceThreadsTable from "./tables/voiceThreads";
 import voiceTurnsTable from "./tables/voiceTurns";
@@ -136,6 +137,7 @@ export default defineSchema_({
   transactionTags: Table_.tableDefinition(transactionTagsTable),
   transactions: Table_.tableDefinition(transactionsTable),
   transfers: Table_.tableDefinition(transfersTable),
+  voiceCaptures: Table_.tableDefinition(voiceCapturesTable),
   voiceStreamCredits: Table_.tableDefinition(voiceStreamCreditsTable),
   voiceThreads: Table_.tableDefinition(voiceThreadsTable),
   voiceTurns: Table_.tableDefinition(voiceTurnsTable),
