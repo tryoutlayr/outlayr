@@ -23,7 +23,7 @@ type Row<Kind extends keyof StackChrome, Fields = unknown> = Fields & {
 };
 
 export type RootScreen =
-    | Row<"bareModal" | "entrySheet" | "firstRunStep" | "headless" | "paywall" | "pushed">
+    | Row<"bareModal" | "entrySheet" | "firstRunStep" | "fullModal" | "headless" | "paywall" | "pushed">
     | Row<"contentSheet" | "fitSheet" | "modal" | "search" | "titled", { titleKey: TranslationKey }>
     | Row<"sheet", { detent: number | "guide"; titleKey: TranslationKey }>
     /** Sized from the window height when the stack renders. */
@@ -257,7 +257,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "modal", name: "year", titleKey: "pro.year.title" },
             { chrome: "modal", name: "recap-offer", titleKey: "insights.recap.title" },
             { chrome: "modal", name: "heard-from", titleKey: "onboarding.heardFrom.title" },
-            { chrome: "bareModal", name: "pro-tutorial" },
+            { chrome: "fullModal", name: "pro-tutorial" },
             { chrome: "entrySheet", name: "transactions/[id]" },
             { chrome: "entrySheet", name: "transactions/transfers/[id]" },
             { chrome: "bareModal", name: "transactions/voice" },

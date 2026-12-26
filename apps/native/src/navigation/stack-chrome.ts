@@ -24,6 +24,8 @@ export interface StackChrome {
     /** A form sheet measured by its content on both platforms, so its screen writes no `flex-1` body. */
     contentSheet: (title: string) => Options;
     bareModal: Options;
+    /** Covers the status bar, for `FirstRun` screens that pad for it. An iPhone card would leave that room empty. */
+    fullModal: Options;
     search: (title: string) => Options;
     paywall: Options;
     /** `minimal` drops the back title, which would otherwise read the cover's title from behind it. */
@@ -74,6 +76,7 @@ const CHROME: StackChrome = {
         headerTransparent: true,
         title: "",
     },
+    fullModal: { headerShown: false, presentation: "fullScreenModal" },
     headless: { headerShown: false },
     identityPicker: (detent) => ({ ...pickerSheet(detent), sheetLargestUndimmedDetentIndex: 0 }),
     // iPad gives a modal a whole page; a form sheet is the smaller card.
