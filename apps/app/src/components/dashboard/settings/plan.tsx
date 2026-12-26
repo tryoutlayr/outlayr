@@ -1,6 +1,7 @@
 import AlertCircleIcon from "@hugeicons/core-free-icons/AlertCircleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { projectLimit } from "@outlayr/money/limit-projection";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLoaderData, useMatch, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -9,6 +10,7 @@ import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
 import { BuyPanel } from "@/components/dashboard/paywall/buy-panel";
+import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { StaleLine } from "@/components/ui/load-error";
 import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
@@ -25,13 +27,14 @@ import {
     usePurchaseBusy,
 } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
-import { FREE_LIMITS } from "@/lib/free-limits";
+import { FREE_AUTO_LOG, FREE_LIMITS } from "@/lib/free-limits";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import type { PaywallTrigger } from "@/lib/paywall-trigger";
 import { isRecoveryError } from "@/lib/recovery";
 import { cn } from "@/lib/utils";
 
 import { ConfirmCancel } from "./confirm-cancel";
+import { useMinute } from "./minute";
 import { SectionHead, SettingRow, SettingsSection } from "./parts";
 import { STORE_URL, Figure, isManagedStore, useFormat, usePortal } from "./plan-parts";
 import type { Held } from "./plan-parts";
@@ -65,35 +68,61 @@ function FreeUsage() {
     const copy = useIntlayer("plan");
     const settings = useIntlayer("dashboard-settings");
     const counts = planUsage(useLedgerBooks());
-    const limits = useQuery(limitsQuery).data;
-    const captures =
-        limits && !limits.pro ? Math.max(0, Math.round(limits.captures.capacity - limits.captures.value)) : 0;
+    const { ledger } = useDashboard();
+    const now = useMinute(ledger.now);
+    const limitsResult = useQuery(limitsQuery);
+    const limits = limitsResult.data;
+    const captures = limits && !limits.pro ? projectLimit(limits.captures, now) : null;
+    const used = captures === null ? null : Math.max(0, captures.capacity - captures.left);
+    let capturesValue: ReactNode;
+    if (limits === undefined) {
+        capturesValue = limitsResult.isError ? (
+            <span className="text-app-muted text-app-label">{settings.usage.loadFailed}</span>
+        ) : (
+            <Skeleton className="h-4 w-16" />
+        );
+    } else if (limits === null) {
+        capturesValue = <span className="text-app-muted text-app-label">{settings.usage.loadFailed}</span>;
+    } else if (used === null) {
+        capturesValue = <span className="text-app-body">{settings.usage.unlimited}</span>;
+    } else {
+        capturesValue = (
+            <span className="text-app-body">
+                {settings.account.of({
+                    count: <CountValue>{used}</CountValue>,
+                    total: <CountValue>{captures?.capacity ?? FREE_LIMITS.captures}</CountValue>,
+                })}
+            </span>
+        );
+    }
+    const ledgerRows = [
+        { label: copy.use.accounts, limit: FREE_LIMITS.accounts, value: counts.accounts },
+        { label: copy.use.currencies, limit: FREE_LIMITS.currencies, value: counts.currencies },
+        { label: copy.use.budgets, limit: FREE_LIMITS.budgets, value: counts.budgets },
+        { label: copy.use.installmentApps, limit: FREE_LIMITS.installmentApps, value: counts.installmentApps },
+        { label: copy.use.payoffPlans, limit: FREE_LIMITS.payoffPlans, value: counts.payoffPlans },
+    ] satisfies readonly { label: ReactNode; limit: number; value: number }[];
     return (
         <SettingsSection action={<UsageLink />} field={SETTING_FIELD_IDS.planUsage} title={copy.freeUsage}>
-            <SettingRow label={copy.use.accounts}>
-                <span className="text-app-body">
-                    {settings.account.of({
-                        count: <CountValue>{counts.accounts}</CountValue>,
-                        total: <CountValue>{FREE_LIMITS.accounts}</CountValue>,
-                    })}
+            {ledgerRows.map((row) => (
+                <SettingRow key={row.label.value} label={row.label}>
+                    <span className="text-app-body">
+                        {settings.account.of({
+                            count: <CountValue>{row.value}</CountValue>,
+                            total: <CountValue>{row.limit}</CountValue>,
+                        })}
+                    </span>
+                </SettingRow>
+            ))}
+            <SettingRow label={copy.use.extraProfiles}>
+                <span className="text-app-label font-medium">{settings.usage.pro}</span>
+            </SettingRow>
+            <SettingRow label={copy.use.autoLog}>
+                <span className="text-app-body font-mono tabular-nums">
+                    {settings.usage.autoLogCap({ count: FREE_AUTO_LOG })}
                 </span>
             </SettingRow>
-            <SettingRow label={copy.use.budgets}>
-                <span className="text-app-body">
-                    {settings.account.of({
-                        count: <CountValue>{counts.budgets}</CountValue>,
-                        total: <CountValue>{FREE_LIMITS.budgets}</CountValue>,
-                    })}
-                </span>
-            </SettingRow>
-            <SettingRow label={copy.use.captures}>
-                <span className="text-app-body">
-                    {settings.account.of({
-                        count: <CountValue>{captures}</CountValue>,
-                        total: <CountValue>{FREE_LIMITS.captures}</CountValue>,
-                    })}
-                </span>
-            </SettingRow>
+            <SettingRow label={copy.use.captures}>{capturesValue}</SettingRow>
         </SettingsSection>
     );
 }
@@ -520,7 +549,7 @@ function EndedOffer({ onRestored, reason }: { onRestored: () => void; reason?: P
         return <BuyPanel onRestored={onRestored} />;
     }
     return (
-        <div className="grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(0,1fr)_360px] @3xl:gap-8">
+        <div className="grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(240px,0.75fr)_minmax(0,1.5fr)] @3xl:gap-8">
             <div className="min-w-0">
                 <UsageTable reason={reason} />
             </div>
@@ -699,7 +728,7 @@ export function Plan() {
     }
     if (planData === null) {
         if (limits === undefined || limits === null) {
-            if (limits === null || limitsResult.isError) {
+            if (limits === null) {
                 return <PlanFailure error={plan.error ?? limitsResult.error} onRetry={retry} retrying={retrying} />;
             }
             return <PlanLoading reason={reason} />;
@@ -709,8 +738,19 @@ export function Plan() {
         }
         return <FreePlan checkout={checkout} personal={personal} reason={reason} />;
     }
-    if (planData.state === "none" && limits !== undefined && limits !== null && !limits.pro) {
-        return <FreePlan checkout={checkout} personal={personal} reason={reason} />;
+    if (planData.state === "none") {
+        if (limits === undefined) {
+            if (limitsResult.isError) {
+                return <PlanFailure error={plan.error ?? limitsResult.error} onRetry={retry} retrying={retrying} />;
+            }
+            return <PlanLoading reason={reason} />;
+        }
+        if (limits === null) {
+            return <PlanFailure error={plan.error ?? limitsResult.error} onRetry={retry} retrying={retrying} />;
+        }
+        if (!limits.pro) {
+            return <FreePlan checkout={checkout} personal={personal} reason={reason} />;
+        }
     }
     let staleError: Error | null = null;
     if (plan.isError) {
@@ -905,7 +945,7 @@ function FreePlan({
             {left === null ? (
                 offer
             ) : (
-                <div className="grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(0,1fr)_360px] @3xl:gap-8">
+                <div className="grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(240px,0.75fr)_minmax(0,1.5fr)] @3xl:gap-8">
                     <div className={cn("flex min-w-0 flex-col gap-6", leftOrder)}>{left}</div>
                     <div className={offerOrder}>{offer}</div>
                 </div>

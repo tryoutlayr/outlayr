@@ -40,6 +40,7 @@ import {
 } from "./paywall-parts";
 import { PaywallWide } from "./paywall-wide";
 import { PlanChoices } from "./plan-choices";
+import { PlanComparison, TrialTimeline } from "./plan-comparison";
 import { ProStatusBody, proActionOf, proSubline } from "./pro-status";
 import { PurchaseFailure, NoCloudNotice } from "./sale-notices";
 import { StoreTerms } from "./store-terms";
@@ -303,6 +304,89 @@ function bandCopyOf(flow: PaywallFlow, offer: PaywallPersonal | undefined, newYe
     };
 }
 
+function OfferHeader({ copy, flow }: { copy: BandCopy; flow: PaywallFlow }) {
+    const t = useTranslation();
+    const { top } = useSafeAreaInsets();
+    return (
+        <>
+            <View
+                className="flex-row items-center gap-2 px-5 pb-3"
+                style={{ backgroundColor: PAYWALL.orange, paddingTop: Platform.OS === "ios" ? top + 12 : 12 }}
+            >
+                <View className="flex-1 gap-1">
+                    <Text className="font-sans-bold text-subtitle" style={{ color: PAYWALL.ink }}>
+                        {copy.eyebrow}
+                    </Text>
+                    <Text
+                        accessibilityRole="header"
+                        className="font-sans-bold text-[28px] leading-8 tracking-tight"
+                        style={{ color: PAYWALL.ink }}
+                    >
+                        {copy.heading}
+                    </Text>
+                </View>
+                <Image contentFit="contain" source={oriWave} style={{ width: 94, height: 94 }} />
+            </View>
+            {flow.tiers.length > 0 ? (
+                <View
+                    accessibilityRole="radiogroup"
+                    className="mx-5 mt-3 flex-row rounded-xl p-1"
+                    style={{ backgroundColor: PAYWALL.line }}
+                >
+                    {flow.tiers.map((tier) => {
+                        const current = flow.mode === "upgrade" && tier === "pro";
+                        const selected = flow.tier === tier;
+                        return (
+                            <Pressable
+                                key={tier}
+                                accessibilityRole="radio"
+                                accessibilityState={{ checked: selected, disabled: current }}
+                                disabled={current}
+                                onPress={() => flow.selectTier(tier)}
+                                testID={`paywall-tile-${tier}`}
+                                className="min-h-11 flex-1 items-center justify-center rounded-lg p-1"
+                                style={{ backgroundColor: selected ? PAYWALL.surface : undefined }}
+                            >
+                                <Text
+                                    className="text-subtitle font-sans-bold text-center"
+                                    style={{ color: selected ? PAYWALL.ink : PAYWALL.muted }}
+                                >
+                                    {t(tier === "pro" ? "pro.v2.tile.pro" : "pro.v2.tile.proBanking")}
+                                </Text>
+                                {current ? (
+                                    <Text className="text-caption" style={{ color: PAYWALL.muted }}>
+                                        {t("pro.v2.tile.current")}
+                                    </Text>
+                                ) : null}
+                            </Pressable>
+                        );
+                    })}
+                </View>
+            ) : null}
+        </>
+    );
+}
+
+function OfferBody({ flow, keep, original }: { flow: PaywallFlow; keep: PaywallPersonal["keep"]; original: boolean }) {
+    const rows = rowsOf(flow.tier).filter((row) => row.title !== "pro.v2.row.accounts" || keep === undefined);
+    const { plan } = flow;
+    return flow.mode === "pro" ? (
+        <ProStatusBody flow={flow} />
+    ) : (
+        <View style={{ gap: 14 }}>
+            {keep === undefined ? null : <KeepRow detail={keep.detail} domains={keep.domains} title={keep.title} />}
+            {flow.mode === "buy" && plan?.period === "annual" && plan.trial !== null && !original ? (
+                <TrialTimeline days={plan.trial.days} price={plan.priceString} />
+            ) : null}
+            {original || flow.mode === "upgrade" || keep !== undefined ? (
+                rows.map((row) => <FeatureRow detail={row.detail} icon={row.icon} key={row.title} title={row.title} />)
+            ) : (
+                <PlanComparison tier={flow.tier} />
+            )}
+        </View>
+    );
+}
+
 export function PaywallView({
     band: bandOverride,
     flow,
@@ -361,21 +445,15 @@ export function PaywallView({
             )}
         />
     ));
-    const hero = <Hero band={band} overlap={overlap} tiles={tiles} />;
+    const original = flow.trigger === "onboarding" || bandOverride !== undefined;
+    const compact = buys && !original && !wide && !newYear && !offer;
+    const hero = compact ? (
+        <OfferHeader copy={copy} flow={flow} />
+    ) : (
+        <Hero band={band} overlap={overlap} tiles={tiles} />
+    );
 
-    const keep = offer?.keep;
-    const rows = rowsOf(flow.tier).filter((row) => row.title !== "pro.v2.row.accounts" || keep === undefined);
-    const body =
-        flow.mode === "pro" ? (
-            <ProStatusBody flow={flow} />
-        ) : (
-            <View style={{ gap: 14 }}>
-                {keep === undefined ? null : <KeepRow detail={keep.detail} domains={keep.domains} title={keep.title} />}
-                {rows.map((row) => (
-                    <FeatureRow detail={row.detail} icon={row.icon} key={row.title} title={row.title} />
-                ))}
-            </View>
-        );
+    const body = <OfferBody flow={flow} keep={offer?.keep} original={original} />;
 
     const dock =
         flow.mode === "pro" ? (
@@ -386,6 +464,7 @@ export function PaywallView({
                 {flow.canBuy ? (
                     <>
                         <PlanChoices
+                            compact={compact && !largeText}
                             disabled={flow.busy !== null}
                             empty={flow.empty}
                             onRetry={flow.retry}
@@ -460,7 +539,7 @@ export function PaywallView({
         content = (
             <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
                 {hero}
-                <View style={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 26 }}>{body}</View>
+                <View style={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: compact ? 12 : 26 }}>{body}</View>
                 <Dock>{dock}</Dock>
             </ScrollView>
         );
@@ -471,7 +550,7 @@ export function PaywallView({
                     which pushed the dock under the nav bar. */}
                 <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 16 }}>
                     {hero}
-                    <View style={{ paddingHorizontal: 20, paddingTop: 26 }}>{body}</View>
+                    <View style={{ paddingHorizontal: 20, paddingTop: compact ? 12 : 26 }}>{body}</View>
                 </ScrollView>
                 <Dock>{dock}</Dock>
             </>

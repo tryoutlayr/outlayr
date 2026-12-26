@@ -118,6 +118,50 @@ export const features = {
         says: ["email settings", "which emails do I get", "product news emails"],
         steps: [{ see: "Address" }, { see: "Always sent" }, { see: "Sign-in codes" }],
     },
+    usage: {
+        link: "/settings/usage",
+        proves: "Usage leads with captures left over a thin bar, keeps phone automatic entries separate from 30-day server captures, shows ledger counts and opens hourly refill details.",
+        says: ["usage", "captures left", "my limits", "automatic entries"],
+        steps: [
+            { see: "You have 10 captures left." },
+            { see: "Automatic entries on your phone" },
+            { see: "Accounts and people" },
+            { see: "Hourly refills" },
+            { press: 'text="View details"' },
+            { see: "Full in" },
+        ],
+    },
+    plan: {
+        link: "/settings/plan",
+        proves: "Plan shows real free caps against Pro and Pro + Banking, selects the tier and billing period, and shows the runtime web price and renewal line.",
+        says: ["plan", "upgrade", "choose a plan", "pricing"],
+        steps: [
+            { see: "Choose a plan" },
+            { see: "Automatic entries / month on phone" },
+            { see: "Personal sync and web access" },
+            { see: "Bank sync" },
+            { press: 'label="Pro + Banking"' },
+            { see: "Continue with Pro + Banking" },
+            { press: 'label="Yearly"' },
+            { see: "Renews yearly at" },
+        ],
+    },
+    paywall: {
+        link: "/pro",
+        proves: "The paywall chooses a plan with real comparisons, runtime web prices, monthly and yearly options and no trial timeline.",
+        says: ["paywall", "pro", "subscribe", "pro and banking"],
+        steps: [
+            { see: "Choose a plan" },
+            { see: "Automatic entries / month on phone" },
+            { see: "Personal sync and web access" },
+            { see: "Bank sync" },
+            { see: "Typing is free. Short waits still apply to voice and scans on every plan." },
+            { press: 'label="Pro + Banking"' },
+            { see: "Continue with Pro + Banking" },
+            { press: 'label="Monthly"' },
+            { see: "Renews monthly at" },
+        ],
+    },
 } as const satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof features;

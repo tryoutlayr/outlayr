@@ -1,54 +1,179 @@
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
+import oriWave from "@/assets/images/ori/wave.webp";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { LinkRow, SettingsSection } from "@/components/list/list-row";
+import { FreePlanRows } from "@/components/settings/free-plan-section";
 import type { SettingsIconName } from "@/components/settings/settings-icons";
 import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
+import { useRevenueCat } from "@/contexts/revenuecat-context";
 import { useAutologUsage } from "@/data/autolog-cap";
+import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import { monthlyResetDate } from "@/domain/free-plan";
-import { paywallHref } from "@/domain/paywall-trigger";
-import { formatWait, projectLimit } from "@/domain/usage-limits";
-import type { LimitBucket } from "@/domain/usage-limits";
-import { proSellable, useProLocked } from "@/hooks/use-pro-locked";
+import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
+import { captureAllowance, formatWait, projectLimit } from "@/domain/usage-limits";
+import type { LimitBucket, UsageLimits } from "@/domain/usage-limits";
+import { useAiGate } from "@/hooks/use-ai-gate";
+import { useProLocked } from "@/hooks/use-pro-locked";
 import { useTickingNow, useUsageLimitsResult } from "@/hooks/use-usage-limits";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
+import { useCloudAccount } from "@/lib/convex";
 
 export function Usage() {
     const { accountId } = useAuthSession();
-    return accountId === null ? <SettingsScreen>{null}</SettingsScreen> : <UsageLimitsView />;
+    const { used } = useAutologUsage(useDatabase());
+    const locked = useProLocked();
+    const { kind } = useRevenueCat();
+    const canUseAI = useAiGate() === "signed-in";
+    const plan = { used, locked, pro: kind === "pro", canUseAI };
+    return accountId === null ? <UsageView signedOut {...plan} /> : <AccountUsage {...plan} />;
 }
 
-function UsageLimitsView() {
+interface UsagePlan {
+    canUseAI?: boolean;
+    used: number;
+    locked: boolean;
+    pro: boolean;
+}
+
+function AccountUsage(plan: UsagePlan) {
+    const connected = useCloudAccount();
+    const limits = useUsageLimitsResult();
+    return <UsageView limits={connected ? limits : undefined} {...plan} />;
+}
+
+function Meter({
+    used,
+    capacity,
+    label,
+    reset,
+}: {
+    used: number;
+    capacity: number;
+    label: string;
+    reset: Date | null;
+}) {
     const t = useTranslation();
     const { language } = useLanguage();
+    return (
+        <View className="gap-2">
+            <View className="bg-border h-1.5 overflow-hidden rounded-full">
+                <View
+                    className="bg-tint h-full rounded-full"
+                    style={{ width: `${Math.min(100, (100 * used) / capacity)}%` }}
+                />
+            </View>
+            <View className="flex-row flex-wrap justify-between gap-x-2">
+                <Text className="text-foreground text-subtitle font-sans-semibold tabular-nums">{label}</Text>
+                {reset ? (
+                    <Text className="text-muted text-subtitle">
+                        {t("settings.usage.resets", { date: formatSentenceDate(reset, language) })}
+                    </Text>
+                ) : null}
+            </View>
+        </View>
+    );
+}
+
+export function UsageView({
+    limits,
+    signedOut = false,
+    canUseAI = false,
+    used,
+    locked,
+    pro,
+}: UsagePlan & { limits?: UsageLimits | Error | null; signedOut?: boolean }) {
     const router = useRouter();
-    const limits = useUsageLimitsResult();
-    const now = useTickingNow(true);
-    const autolog = useAutologUsage(useDatabase());
-    const locked = useProLocked();
-
-    if (limits instanceof Error) {
-        return (
-            <SettingsScreen>
-                <View className="pt-4">
-                    <InlineFailure message={t("settings.usage.failed")} />
+    const t = useTranslation();
+    const now = useNow();
+    const cap = FREE_FILLED_PER_MONTH;
+    const remaining = Math.max(0, cap - used);
+    const available = limits && !(limits instanceof Error) ? limits : null;
+    const bucket = available && captureAllowance(available);
+    const captures = bucket && projectLimit(bucket, now);
+    const canScan =
+        canUseAI &&
+        (signedOut ||
+            (available &&
+                (captures === null || captures.left > 0) &&
+                projectLimit(available.receiptScan, now).left > 0));
+    const scan = canScan && (!locked || remaining > 0);
+    let headline = t(pro ? "settings.usage.noCap" : "settings.freePlan.pool");
+    if (locked) {
+        headline =
+            remaining === 0
+                ? t("settings.usage.empty", { count: cap })
+                : t("log.autolog.left", { count: remaining, cap });
+    }
+    return (
+        <SettingsScreen>
+            <View className="gap-2 pt-4">
+                <View className="flex-row items-center">
+                    <Text
+                        accessibilityRole="header"
+                        className="text-foreground font-sans-bold flex-1 text-[26px] leading-8 tracking-tight"
+                    >
+                        {headline}
+                    </Text>
+                    <Image contentFit="contain" source={oriWave} style={{ width: 86, height: 86 }} />
                 </View>
-            </SettingsScreen>
-        );
-    }
+                {locked ? (
+                    <Meter
+                        capacity={cap}
+                        used={used}
+                        label={t("settings.usage.captures", { used, count: cap })}
+                        reset={monthlyResetDate(now)}
+                    />
+                ) : null}
+                <Text className="text-muted text-subtitle">{t("settings.usage.capturesKinds")}</Text>
+                <Pressable
+                    accessibilityRole="button"
+                    className="min-h-11 justify-center self-start active:opacity-60"
+                    onPress={() => router.push(scan ? "/transactions/scan" : "/transactions/create")}
+                >
+                    <Text className="text-tint font-sans-semibold text-body">
+                        {t(scan ? "log.add.scan" : "settings.usage.byHand")}
+                    </Text>
+                </Pressable>
+                <Text className="text-muted text-subtitle">{t("settings.usage.typing")}</Text>
+            </View>
+            {signedOut && !canUseAI && (locked || pro) ? (
+                <LinkRow title={t("settings.usage.signIn")} onPress={() => router.push("/auth/sign-in")} />
+            ) : null}
+            {limits instanceof Error || (limits === null && canUseAI) ? (
+                <InlineFailure message={t("settings.usage.failed")} />
+            ) : null}
+            {captures ? (
+                <View className="gap-2 pt-6">
+                    <Text className="text-title text-foreground font-sans-bold">{t("settings.usage.account")}</Text>
+                    <Meter
+                        capacity={captures.capacity}
+                        used={captures.capacity - captures.left}
+                        label={t("settings.usage.used", {
+                            used: captures.capacity - captures.left,
+                            count: captures.capacity,
+                        })}
+                        reset={captures.fullAt === null ? null : new Date(captures.fullAt)}
+                    />
+                    <Text className="text-muted text-subtitle">{t("settings.usage.both")}</Text>
+                </View>
+            ) : null}
+            {locked ? <FreePlanRows detailed /> : null}
+            {available ? <HourlyRefills limits={available} /> : null}
+        </SettingsScreen>
+    );
+}
 
-    if (!limits) {
-        return <SettingsScreen>{null}</SettingsScreen>;
-    }
-
-    const poolLeft = Math.max(0, autolog.cap - autolog.used);
-    const reset = monthlyResetDate(now);
+function HourlyRefills({ limits }: { limits: UsageLimits }) {
+    const t = useTranslation();
+    const now = useTickingNow(true);
     const rows: { bucket: LimitBucket; icon: SettingsIconName; title: TranslationKey }[] = [
         { bucket: limits.receiptScan, icon: "Camera01", title: "settings.usage.receipts" },
         { bucket: limits.voiceEntry, icon: "Mic01", title: "settings.usage.voice" },
@@ -57,63 +182,27 @@ function UsageLimitsView() {
     if (limits.csvImport) {
         rows.push({ bucket: limits.csvImport, icon: "FileImport", title: "settings.usage.imports" });
     }
-
     return (
-        <SettingsScreen>
-            <View className="gap-2 pt-6">
-                <Text className="text-foreground tracking-hero text-hero font-sans tabular-nums">
-                    {locked ? (
-                        <>
-                            {poolLeft}
-                            <Text className="text-muted text-title font-sans">
-                                {` ${t("settings.usage.captures", { count: autolog.cap })}`}
-                            </Text>
-                        </>
-                    ) : (
-                        t("pro.value.unlimited")
-                    )}
-                </Text>
-                <View className="flex-row justify-between gap-4">
-                    <Text className="text-muted text-subtitle">{t("settings.usage.capturesKinds")}</Text>
-                    {locked ? (
-                        <Text className="text-muted text-subtitle tabular-nums">
-                            {t("settings.usage.resets", {
-                                date: formatSentenceDate(reset, language),
-                            })}
-                        </Text>
-                    ) : null}
-                </View>
-            </View>
-
-            {!limits.pro && proSellable() ? (
-                <View className="border-border mt-4 border-t">
+        <SettingsSection title={t("settings.usage.thisHour")}>
+            {rows.map((row) => {
+                const { left, capacity, fullAt, nextAt } = projectLimit(row.bucket, now);
+                const refill = left === 0 ? nextAt : fullAt;
+                return (
                     <LinkRow
-                        icon="Sparkles"
-                        onPress={() => router.push(paywallHref("usage"))}
-                        title={t("pro.entry.title")}
-                        value={t("pro.entry.value")}
+                        detail={
+                            refill === null
+                                ? undefined
+                                : t(left === 0 ? "settings.usage.next" : "settings.usage.fullIn", {
+                                      time: formatWait(refill - now),
+                                  })
+                        }
+                        icon={row.icon}
+                        key={row.title}
+                        title={t(row.title)}
+                        value={`${left} / ${capacity}`}
                     />
-                </View>
-            ) : null}
-
-            <SettingsSection title={t("settings.usage.thisHour")}>
-                {rows.map((row) => {
-                    const projection = projectLimit(row.bucket, now);
-                    return (
-                        <LinkRow
-                            detail={
-                                projection.fullAt === null
-                                    ? undefined
-                                    : t("settings.usage.fullIn", { time: formatWait(projection.fullAt - now) })
-                            }
-                            icon={row.icon}
-                            key={row.title}
-                            title={t(row.title)}
-                            value={`${projection.left} / ${projection.capacity}`}
-                        />
-                    );
-                })}
-            </SettingsSection>
-        </SettingsScreen>
+                );
+            })}
+        </SettingsSection>
     );
 }

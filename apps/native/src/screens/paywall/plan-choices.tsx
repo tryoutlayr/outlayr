@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { BusyText } from "@/components/busy-text";
-import { MonoLabel } from "@/components/mono-label";
+import { MONO_LABEL_CLASS } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import type { Plan } from "@/domain/pro-plans";
 import { useLongWait } from "@/hooks/use-long-wait";
@@ -15,6 +15,7 @@ import { PAYWALL } from "./paywall-palette";
 import { splitAroundPrice } from "./trial-copy";
 
 export interface PlanChoicesProps {
+    compact?: boolean;
     disabled: boolean;
     empty: boolean;
     onRetry: () => void;
@@ -49,12 +50,14 @@ function noteOf(plan: Plan, t: TranslateFn): string | null {
 }
 
 function PlanRow({
+    compact,
     disabled,
     onSelect,
     plan,
     selected,
     trialPerMonth,
 }: {
+    compact: boolean;
     disabled: boolean;
     onSelect: () => void;
     plan: Plan;
@@ -70,6 +73,47 @@ function PlanRow({
     const savings = plan.savingsPercent === null ? null : t("pro.plan.save", { percent: plan.savingsPercent });
     const label =
         trialLine === null ? [name, note, plan.priceString, unit] : [name, trialLine, trialPerMonth ? note : savings];
+    if (compact) {
+        return (
+            <Pressable
+                accessibilityLabel={label.filter(Boolean).join(", ")}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected, disabled }}
+                disabled={disabled}
+                onPress={onSelect}
+                style={{
+                    flex: 1,
+                    borderRadius: 14,
+                    borderWidth: 2,
+                    borderColor: selected ? PAYWALL.redLo : PAYWALL.ring,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                }}
+                testID={`paywall-plan-${plan.period}`}
+            >
+                <View className="flex-row items-center gap-2">
+                    <View
+                        style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: 8,
+                            borderColor: selected ? PAYWALL.redLo : PAYWALL.radio,
+                            borderWidth: selected ? 5 : 1,
+                        }}
+                    />
+                    <Text className="text-subtitle font-sans-bold shrink" style={{ color: PAYWALL.ink }}>
+                        {name}
+                    </Text>
+                </View>
+                <Text className="text-title font-sans-bold tabular-nums" style={{ color: PAYWALL.ink }}>
+                    {plan.priceString}
+                </Text>
+                <Text className="text-caption" style={{ color: PAYWALL.muted }}>
+                    {trial ? t("pro.v2.tile.trial", { days: trial.days }) : (note ?? unit)}
+                </Text>
+            </Pressable>
+        );
+    }
     const split = trialLine === null ? null : splitAroundPrice(trialLine, plan.priceString);
     let detail: ReactNode = null;
     if (trialLine === null) {
@@ -175,7 +219,16 @@ function PlanRow({
 }
 
 /** The plans as radio rows; the wait and the retry stay inside the dock so the pinned CTA never leaves the screen. */
-export function PlanChoices({ disabled, empty, onRetry, onSelect, plans, selected, trialPerMonth }: PlanChoicesProps) {
+export function PlanChoices({
+    compact = false,
+    disabled,
+    empty,
+    onRetry,
+    onSelect,
+    plans,
+    selected,
+    trialPerMonth,
+}: PlanChoicesProps) {
     const t = useTranslation();
     const slow = useLongWait(plans === null && !empty);
 
@@ -186,7 +239,9 @@ export function PlanChoices({ disabled, empty, onRetry, onSelect, plans, selecte
                     {t("pro.unavailable")}
                 </Text>
                 <Pressable accessibilityRole="button" onPress={onRetry} testID="paywall-retry">
-                    <MonoLabel className="text-foreground">{t("pro.retry")}</MonoLabel>
+                    <Text className={MONO_LABEL_CLASS} style={{ color: PAYWALL.ink }}>
+                        {t("pro.retry")}
+                    </Text>
                 </Pressable>
             </View>
         );
@@ -203,9 +258,10 @@ export function PlanChoices({ disabled, empty, onRetry, onSelect, plans, selecte
         );
     }
     return (
-        <View accessibilityRole="radiogroup">
+        <View accessibilityRole="radiogroup" style={compact ? { flexDirection: "row", gap: 10 } : undefined}>
             {plans.map((plan) => (
                 <PlanRow
+                    compact={compact}
                     disabled={disabled}
                     key={plan.period}
                     onSelect={() => onSelect(plan.period)}

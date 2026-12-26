@@ -5,6 +5,7 @@ import {
     FREE_CURRENCIES,
     FREE_INSTALLMENT_APPS,
     FREE_PAYOFF_PLANS,
+    FREE_PROFILES,
 } from "@outlayr/money/free-limits";
 
 export { FREE_FILLED_PER_MONTH as FREE_AUTO_LOG } from "@outlayr/money/free-limits";
@@ -17,6 +18,7 @@ export const FREE_LIMITS = {
     currencies: FREE_CURRENCIES,
     installmentApps: FREE_INSTALLMENT_APPS,
     payoffPlans: FREE_PAYOFF_PLANS,
+    profiles: FREE_PROFILES,
 } as const;
 
 export type FreeLimits = { readonly [Key in keyof typeof FREE_LIMITS]: number };

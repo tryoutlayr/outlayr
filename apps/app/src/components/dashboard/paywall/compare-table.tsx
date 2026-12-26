@@ -1,5 +1,4 @@
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
-import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { RollingNumber } from "panelui-web/rolling-number";
@@ -11,24 +10,19 @@ import type { FreeLimits } from "@/lib/free-limits";
 import type { PaywallFigure } from "@/lib/paywall-prices";
 import { cn } from "@/lib/utils";
 
-type Prices = ReturnType<typeof import("@/lib/paywall-prices").paywallPrices>;
-
-export type CompareCell =
-    | { kind: "limit"; value: number; unit?: "mo" | "30d" }
-    | { kind: "pair"; values: readonly [number, number] }
-    | "unlimited"
-    | "none"
-    | "tick";
+export type CompareCell = { kind: "limit"; value: number } | "noCap" | "all" | "yes" | "no";
 
 export type CompareRowKey =
-    | "webSync"
     | "autoLog"
     | "captures"
     | "accounts"
     | "currencies"
     | "budgets"
-    | "installments"
+    | "installmentApps"
+    | "payoffPlans"
+    | "profiles"
     | "aiMatching"
+    | "webSync"
     | "bankSync";
 
 export interface CompareRow {
@@ -40,45 +34,57 @@ export interface CompareRow {
 
 export function compareRows(limits: FreeLimits): readonly CompareRow[] {
     return [
-        { banking: "tick", free: "tick", key: "webSync", pro: "tick" },
         {
-            banking: "unlimited",
-            free: { kind: "limit", unit: "mo", value: FREE_AUTO_LOG },
+            banking: "noCap",
+            free: { kind: "limit", value: FREE_AUTO_LOG },
             key: "autoLog",
-            pro: "unlimited",
+            pro: "noCap",
         },
         {
-            banking: "unlimited",
-            free: { kind: "limit", unit: "30d", value: limits.captures },
+            banking: "noCap",
+            free: { kind: "limit", value: limits.captures },
             key: "captures",
-            pro: "unlimited",
+            pro: "noCap",
         },
         {
-            banking: "unlimited",
+            banking: "noCap",
             free: { kind: "limit", value: limits.accounts },
             key: "accounts",
-            pro: "unlimited",
+            pro: "noCap",
         },
         {
-            banking: "unlimited",
+            banking: "all",
             free: { kind: "limit", value: limits.currencies },
             key: "currencies",
-            pro: "unlimited",
+            pro: "all",
         },
         {
-            banking: "unlimited",
+            banking: "noCap",
             free: { kind: "limit", value: limits.budgets },
             key: "budgets",
-            pro: "unlimited",
+            pro: "noCap",
         },
         {
-            banking: "unlimited",
-            free: { kind: "pair", values: [limits.installmentApps, limits.payoffPlans] },
-            key: "installments",
-            pro: "unlimited",
+            banking: "noCap",
+            free: { kind: "limit", value: limits.installmentApps },
+            key: "installmentApps",
+            pro: "noCap",
         },
-        { banking: "tick", free: "none", key: "aiMatching", pro: "tick" },
-        { banking: "tick", free: "none", key: "bankSync", pro: "none" },
+        {
+            banking: "noCap",
+            free: { kind: "limit", value: limits.payoffPlans },
+            key: "payoffPlans",
+            pro: "noCap",
+        },
+        {
+            banking: "noCap",
+            free: { kind: "limit", value: limits.profiles },
+            key: "profiles",
+            pro: "noCap",
+        },
+        { banking: "yes", free: "no", key: "aiMatching", pro: "yes" },
+        { banking: "yes", free: "yes", key: "webSync", pro: "yes" },
+        { banking: "yes", free: "no", key: "bankSync", pro: "no" },
     ];
 }
 
@@ -93,14 +99,14 @@ function stagger(index: number): CSSProperties & { "--i": number } {
     return { "--i": index };
 }
 
-function PriceFigure({ figure }: { figure: PaywallFigure }) {
+export function PriceFigure({ className, figure }: { className?: string; figure: PaywallFigure }) {
     const format = { ...FIGURE_FORMAT, currency: figure.currency };
     return (
         <>
             {/* The rolling digit strips would be read as every digit at once. */}
             <span aria-hidden="true">
                 <RollingNumber
-                    className="text-app-title font-mono font-medium tabular-nums"
+                    className={cn("text-app-title font-mono font-medium tabular-nums", className)}
                     format={format}
                     locales={figure.locale}
                     value={figure.amount}
@@ -108,24 +114,6 @@ function PriceFigure({ figure }: { figure: PaywallFigure }) {
             </span>
             <span className="sr-only">{new Intl.NumberFormat(figure.locale, format).format(figure.amount)}</span>
         </>
-    );
-}
-
-export function PriceBlock({ period, price }: { period: Period; price: Prices["pro"] }) {
-    const copy = useIntlayer("paywall");
-    const figure = period === "monthly" ? price.figures.monthly : price.figures.annual;
-    return (
-        <span className="ml-auto flex min-w-0 flex-col items-end gap-0.5">
-            <span className="flex items-baseline gap-1">
-                <PriceFigure figure={figure} />
-                <span className="text-app-caption text-muted-foreground">
-                    {period === "monthly" ? copy.perMonth : copy.perYear}
-                </span>
-            </span>
-            <span className="text-app-caption text-muted-foreground font-mono tabular-nums">
-                {period === "monthly" ? copy.compare.billedMonthly : `${price.annualPerMonth} ${copy.perMo.value}`}
-            </span>
-        </span>
     );
 }
 
@@ -149,42 +137,17 @@ function HeldPriceBlock({ amount, currency, period }: { amount: number; currency
 
 function Cell({ cell }: { cell: CompareCell }) {
     const copy = useIntlayer("paywall");
-    if (cell === "tick") {
-        return (
-            <>
-                <span aria-hidden="true" className="text-app-tint inline-flex items-center justify-center">
-                    <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={2.2} />
-                </span>
-                <span className="sr-only">{copy.compare.included}</span>
-            </>
-        );
+    if (cell === "noCap") {
+        return <span className="text-app-label">{copy.compare.noCap}</span>;
     }
-    if (cell === "none") {
-        return (
-            <>
-                <span aria-hidden="true" className="text-muted-foreground">
-                    –
-                </span>
-                <span className="sr-only">{copy.compare.notIncluded}</span>
-            </>
-        );
+    if (cell === "all") {
+        return <span className="text-app-label">{copy.compare.all}</span>;
     }
-    if (cell === "unlimited") {
-        return <span className="text-app-label">{copy.compare.unlimited}</span>;
+    if (cell === "yes") {
+        return <span className="text-app-label">{copy.compare.yes}</span>;
     }
-    if (cell.kind === "pair") {
-        const [first, second] = cell.values;
-        return (
-            <span className="font-mono tabular-nums">
-                {first === second ? copy.compare.each({ n: first }) : `${first} / ${second}`}
-            </span>
-        );
-    }
-    if (cell.unit === "mo") {
-        return <span className="font-mono tabular-nums">{copy.compare.perMonth({ n: cell.value })}</span>;
-    }
-    if (cell.unit === "30d") {
-        return <span className="font-mono tabular-nums">{copy.compare.per30Days({ n: cell.value })}</span>;
+    if (cell === "no") {
+        return <span className="text-app-label">{copy.compare.no}</span>;
     }
     return <span className="font-mono tabular-nums">{cell.value}</span>;
 }
@@ -272,7 +235,7 @@ export function CompareTable({
     const labels = { pro: copy.compare.header.pro, pro_banking: copy.compare.header.banking };
     const secondary = (key: SoldTier) => key !== (tier ?? "pro_banking");
     return (
-        <div className="@container">
+        <div className="@container min-w-0">
             {heldPrice || onSwitch ? (
                 <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
                     {heldPrice ? (
@@ -284,11 +247,8 @@ export function CompareTable({
             <table className={TABLE}>
                 <thead>
                     <tr>
-                        <th aria-hidden="true" className={HEAD_CELL} scope="col" />
-                        <th
-                            className={cn(HEAD_CELL, "text-app-label w-[24%] font-semibold @[440px]:w-1/5")}
-                            scope="col"
-                        >
+                        <th aria-hidden="true" className={cn(HEAD_CELL, "w-[42%]")} scope="col" />
+                        <th className={cn(HEAD_CELL, "text-app-label w-[18%] font-semibold")} scope="col">
                             {mode === "held" ? copy.compare.header.before : copy.compare.header.free}
                         </th>
                         {tiers.map((key) => (
@@ -296,7 +256,7 @@ export function CompareTable({
                                 key={key}
                                 className={cn(
                                     HEAD_CELL,
-                                    "text-app-label w-[34%] font-semibold @[440px]:w-[23%]",
+                                    "text-app-label w-[40%] font-semibold @[440px]:w-[20%]",
                                     secondary(key) && "hidden @[440px]:table-cell",
                                     key === tier && SELECTED_TOP,
                                     key === tier && "rounded-t-app-lg"

@@ -4,18 +4,17 @@ import { api } from "@outlayr/backend/convex/_generated/api";
 import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLoaderData } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { toast } from "sonner";
 
 import { SiteLink } from "@/components/site-link";
 import { Button } from "@/components/ui/button";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
+import type { RecoveryFailure } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { limitsQuery, planQuery } from "@/lib/account-state";
 import { purchaseMutationKey, usePurchaseBusy } from "@/lib/billing";
 import { convexClient } from "@/lib/convex";
@@ -25,9 +24,60 @@ import { isRecoveryError } from "@/lib/recovery";
 
 import { SettingsSection } from "../settings/parts";
 import { SETTING_FIELD_IDS } from "../settings/registry";
-import { offerOf, useOfferCheckout } from "./pro-offer";
+import { CompareTable } from "./compare-table";
+import { offerOf, PeriodTiles, TierSwitch, TypingLine, useOfferCheckout } from "./pro-offer";
 
-const SKELETON_ROWS = [0, 1, 2];
+const SKELETON_ROWS = [0, 1, 2, 3, 4, 5];
+
+function BuyFooter({
+    disabled,
+    failure,
+    onRestore,
+    onRetry,
+    restoreLabel,
+    restoreMessage,
+    restoring,
+}: {
+    disabled: boolean;
+    failure: RecoveryFailure | null;
+    onRestore: () => void;
+    onRetry?: () => void;
+    restoreLabel: ReactNode;
+    restoreMessage: ReactNode;
+    restoring: boolean;
+}) {
+    const copy = useIntlayer("paywall");
+    return (
+        <>
+            <div className="border-app-rule flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t pt-3">
+                <span className="flex flex-wrap items-center gap-2" data-setting-field={SETTING_FIELD_IDS.planRestore}>
+                    <button
+                        className="text-app-label text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs font-medium outline-none hover:underline focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
+                        data-setting-control=""
+                        disabled={disabled}
+                        onClick={onRestore}
+                        type="button"
+                    >
+                        {restoring ? copy.restoring : restoreLabel}
+                    </button>
+                    <RecoveryStatus failure={failure} onRetry={onRetry} provider="billing" />
+                </span>
+                <span className="text-app-muted text-app-label flex items-center gap-1.5">
+                    <SiteLink className="hover:text-app-ink" to="/terms">
+                        {copy.terms}
+                    </SiteLink>
+                    <span aria-hidden="true">·</span>
+                    <SiteLink className="hover:text-app-ink" to="/privacy">
+                        {copy.privacy}
+                    </SiteLink>
+                </span>
+            </div>
+            {restoreMessage ? (
+                <output className="text-destructive text-app-label block">{restoreMessage}</output>
+            ) : null}
+        </>
+    );
+}
 
 /** Tier, period, price and the Stripe handoff, shared by the plan page's Free state and the refusal dialog. */
 export function BuyPanel({
@@ -44,7 +94,6 @@ export function BuyPanel({
     const { locale } = useLocale();
     const { country } = useLoaderData({ from: "__root__" });
     const client = useQueryClient();
-    const radioName = useId();
     const [tier, setTier] = useState<SoldTier>("pro");
     const [period, setPeriod] = useState<Period>("annual");
     const prices = paywallPrices(country, locale);
@@ -79,7 +128,6 @@ export function BuyPanel({
     const unavailable = buy.data?.kind === "unavailable" || (buy.isError && !isRecoveryError(buy.error));
     const busy = buy.isPending || buy.data?.kind === "redirect";
     const purchaseBusy = usePurchaseBusy() || busy || confirming || restoring;
-    const periodText = period === "annual" ? copy.perYear : copy.perMonth;
     let restoreMessage: ReactNode = null;
     if (restore.data === "nothing") {
         restoreMessage = planCopy.noPurchases;
@@ -98,24 +146,44 @@ export function BuyPanel({
         }
     };
     const pickedPrice = tier === "pro_banking" ? prices.proBanking : prices.pro;
-    const cta =
-        period === "monthly"
-            ? copy.ctaSubscribeMonth({ price: pickedPrice.monthly })
-            : copy.ctaSubscribeYear({ price: pickedPrice.annual });
+    let ctaLabel: ReactNode = copy.ctaContinue({
+        plan: tier === "pro_banking" ? copy.compare.header.banking.value : copy.compare.header.pro.value,
+    });
+    if (confirming) {
+        ctaLabel = copy.confirmingPurchase;
+    } else if (busy) {
+        ctaLabel = copy.openingCheckout;
+    }
+    let ctaKey = `${period}-${tier}`;
+    if (confirming) {
+        ctaKey = "confirming";
+    } else if (busy) {
+        ctaKey = "busy";
+    }
     if (loading) {
         return (
             <SettingsSection title={copy.title}>
-                <div className="border-app-rule flex min-h-11 items-center gap-3 py-2">
-                    <span className="text-app-body text-app-ink min-w-0 flex-1 font-medium">{copy.proName}</span>
-                    <span className="text-app-muted text-app-label shrink-0">{copy.loadingPlans}</span>
-                </div>
-                <div className="flex flex-col gap-3 py-3">
-                    {SKELETON_ROWS.map((row) => (
-                        <div className="flex items-center gap-6" key={row}>
-                            <Skeleton className="h-4 flex-1" />
-                            <Skeleton className="h-4 w-20" />
-                        </div>
-                    ))}
+                <div className="flex min-w-0 flex-col gap-4 pt-4">
+                    <div className="flex items-center justify-between gap-3">
+                        <Skeleton className="h-5 w-16" />
+                        <Skeleton className="h-4 w-24" />
+                    </div>
+                    <div className="flex flex-col">
+                        {SKELETON_ROWS.map((row) => (
+                            <div className="border-app-rule flex min-h-10 items-center gap-3 border-t" key={row}>
+                                <Skeleton className="h-4 flex-1" />
+                                <Skeleton className="h-4 w-10" />
+                                <Skeleton className="h-4 w-14" />
+                                <Skeleton className="h-4 w-14" />
+                            </div>
+                        ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Skeleton className="rounded-app-lg h-15" />
+                        <Skeleton className="rounded-app-lg h-15" />
+                    </div>
+                    <Skeleton className="h-4 w-72 max-w-full" />
+                    <Skeleton className="rounded-app-lg h-11 w-full" />
                 </div>
             </SettingsSection>
         );
@@ -139,96 +207,30 @@ export function BuyPanel({
             </SettingsSection>
         );
     }
-    let ctaLabel: ReactNode = cta;
-    let ctaKey = `${period}-${tier}`;
-    if (confirming) {
-        ctaLabel = copy.confirmingPurchase;
-        ctaKey = "confirming";
-    } else if (busy) {
-        ctaLabel = copy.openingCheckout;
-        ctaKey = "busy";
-    }
-    const tiers = [
-        {
-            desc: copy.heldSub,
-            key: "pro" as const,
-            title: copy.compare.header.pro,
-        },
-        {
-            desc: planCopy.bankSync.addBody,
-            key: "pro_banking" as const,
-            title: copy.compare.header.banking,
-        },
-    ];
     return (
-        <SettingsSection title={copy.title}>
-            <div className="flex min-w-0 flex-col gap-3 pt-3">
-                <ToggleGroup
-                    variant="segmented"
-                    aria-label={copy.periodsLabel.value}
-                    className="w-full"
-                    data-setting-control=""
-                    onValueChange={(next) => {
-                        const [value] = next;
-                        if (value === "monthly" || value === "annual") {
-                            setPeriod(value);
-                        }
-                    }}
-                    value={[period]}
-                >
-                    <ToggleGroupItem className="h-8 max-sm:h-11" value="monthly">
-                        {copy.plans.monthly}
-                    </ToggleGroupItem>
-                    <ToggleGroupItem className="h-8 max-sm:h-11" value="annual">
-                        {copy.plans.annual}
-                    </ToggleGroupItem>
-                </ToggleGroup>
-                <RadioGroup
-                    aria-label={copy.plans.label.value}
-                    className="gap-0"
-                    onValueChange={(next) => {
-                        if (next === "pro" || next === "pro_banking") {
-                            setTier(next);
-                        }
-                    }}
-                    value={tier}
-                >
-                    {tiers.map((row) => {
-                        const id = `${radioName}-${row.key}`;
-                        const rowPrice = row.key === "pro_banking" ? prices.proBanking : prices.pro;
-                        const rowPriceText = period === "annual" ? rowPrice.annual : rowPrice.monthly;
-                        return (
-                            <div
-                                className="border-app-rule flex items-start gap-3 border-b py-3 last:border-b-0"
-                                key={row.key}
-                            >
-                                <RadioGroupItem
-                                    aria-label={row.title.value}
-                                    className="mt-0.5"
-                                    id={id}
-                                    value={row.key}
-                                />
-                                <label
-                                    className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-start gap-x-3 gap-y-1"
-                                    htmlFor={id}
-                                >
-                                    <span className="min-w-0 flex-1 basis-32">
-                                        <span className="text-app-body text-app-ink block font-medium">
-                                            {row.title}
-                                        </span>
-                                        <span className="text-app-muted text-app-label block leading-[1.45]">
-                                            {row.desc}
-                                        </span>
-                                    </span>
-                                    <span className="text-app-label ms-auto shrink-0 text-right whitespace-nowrap">
-                                        <span className="font-mono tabular-nums">{rowPriceText}</span>{" "}
-                                        <span className="text-app-muted">{periodText}</span>
-                                    </span>
-                                </label>
-                            </div>
-                        );
-                    })}
-                </RadioGroup>
+        <SettingsSection
+            action={
+                <span data-setting-control="">
+                    <TierSwitch mode={mode} />
+                </span>
+            }
+            title={copy.title}
+        >
+            <div className="flex min-w-0 flex-col gap-4 pt-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3 className="text-app-title font-semibold">
+                        {tier === "pro_banking" ? copy.compare.header.banking : copy.compare.header.pro}
+                    </h3>
+                    <span className="text-app-muted text-app-caption">{copy.webPrices}</span>
+                </div>
+                <CompareTable mode="offer" tier={tier} />
+                <PeriodTiles onPeriod={setPeriod} period={period} prices={prices} tier={tier} />
+                <TypingLine />
+                <p className="text-app-muted text-app-caption">
+                    {period === "monthly"
+                        ? copy.renewsMonthly({ price: pickedPrice.monthly })
+                        : copy.renewsYearly({ price: pickedPrice.annual })}
+                </p>
                 <div className="flex min-w-0 flex-col gap-2.5">
                     <Button
                         aria-busy={busy || confirming}
@@ -238,6 +240,7 @@ export function BuyPanel({
                         onClick={buyNow}
                         size="lg"
                         type="button"
+                        variant="default"
                     >
                         <SwapText swapKey={ctaKey}>{ctaLabel}</SwapText>
                     </Button>
@@ -248,39 +251,15 @@ export function BuyPanel({
                     />
                     <p className="text-app-muted text-app-caption">{copy.checkoutBy}</p>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <span
-                        className="flex flex-wrap items-center gap-2"
-                        data-setting-field={SETTING_FIELD_IDS.planRestore}
-                    >
-                        <button
-                            className="text-app-label text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs font-medium outline-none hover:underline focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
-                            data-setting-control=""
-                            disabled={purchaseBusy || restoreRecovery.blocked}
-                            onClick={startRestore}
-                            type="button"
-                        >
-                            {restoring ? copy.restoring : restoreLabel}
-                        </button>
-                        <RecoveryStatus
-                            failure={restoreRecovery.failure}
-                            onRetry={purchaseBusy ? undefined : startRestore}
-                            provider="billing"
-                        />
-                    </span>
-                    <span className="text-app-muted text-app-label flex items-center gap-1.5">
-                        <SiteLink className="hover:text-app-ink" to="/terms">
-                            {copy.terms}
-                        </SiteLink>
-                        <span aria-hidden="true">·</span>
-                        <SiteLink className="hover:text-app-ink" to="/privacy">
-                            {copy.privacy}
-                        </SiteLink>
-                    </span>
-                </div>
-                {restoreMessage ? (
-                    <output className="text-destructive text-app-label block">{restoreMessage}</output>
-                ) : null}
+                <BuyFooter
+                    disabled={purchaseBusy || restoreRecovery.blocked}
+                    failure={restoreRecovery.failure}
+                    onRestore={startRestore}
+                    onRetry={purchaseBusy ? undefined : startRestore}
+                    restoreLabel={restoreLabel}
+                    restoreMessage={restoreMessage}
+                    restoring={restoring}
+                />
             </div>
         </SettingsSection>
     );

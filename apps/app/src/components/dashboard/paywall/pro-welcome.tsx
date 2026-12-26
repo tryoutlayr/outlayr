@@ -1,9 +1,9 @@
 import { APP_STORE_URL, PLAY_STORE_URL, SITE_URL } from "@outlayr/shared/urls";
 import type { DeclaredLocales } from "intlayer";
-import { Button } from "panelui-web/button";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { usePortal } from "@/components/dashboard/settings/plan-parts";
+import { Button } from "@/components/ui/button";
 import { RecoveryStatus } from "@/components/ui/recovery";
 import { authClient } from "@/lib/auth-client";
 
@@ -91,7 +91,12 @@ export function ProWelcome() {
                 <p className="text-app-caption text-muted-foreground min-w-0">{copy.welcomeScan}</p>
             </div>
             <div className="border-app-rule mt-6 border-t pt-4">
-                <Button className="w-full" render={<a aria-label={copy.openWeb.value} href="/" />} size="lg">
+                <Button
+                    className="w-full"
+                    render={<a aria-label={copy.openWeb.value} href="/" />}
+                    size="lg"
+                    variant="default"
+                >
                     {copy.openWeb}
                 </Button>
                 <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-center">

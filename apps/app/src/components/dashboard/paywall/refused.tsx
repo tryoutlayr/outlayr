@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "panelui-web/button";
 import { Dialog } from "panelui-web/dialog";
 import { useIntlayer } from "react-intlayer";
 
 import { Meter } from "@/components/dashboard/accounts/parts";
 import { capOf, countOf } from "@/components/dashboard/settings/plan-reason";
 import { planCounts } from "@/components/dashboard/settings/plan-usage";
+import { Button } from "@/components/ui/button";
 import { DialogContent } from "@/components/ui/dialog-content";
 import { limitsQuery } from "@/lib/account-state";
 import { useLedgerBooks } from "@/lib/ledger-db";

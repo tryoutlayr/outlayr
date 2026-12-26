@@ -18,7 +18,6 @@ import { useMcpConnections } from "@/hooks/use-mcp-connections";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
-import { useAuthSession } from "@/lib/auth-session";
 
 import { useHubAutologRows } from "./hub-autolog-rows";
 import { CardsSection } from "./wallet-parts";
@@ -49,7 +48,6 @@ export function Integrations() {
     const router = useRouter();
     const t = useTranslation();
     const { language } = useLanguage();
-    const { accountId } = useAuthSession();
     const rows = useHubAutologRows(db);
     const connections = useMcpConnections();
     const locked = useProLocked();
@@ -67,7 +65,7 @@ export function Integrations() {
             detail={t("settings.usage.resets", { date: formatSentenceDate(monthlyResetDate(now), language) })}
             label={t("settings.freePlan.pool")}
             limit={FREE_FILLED_PER_MONTH}
-            onPress={accountId === null ? undefined : () => router.push("/settings/usage")}
+            onPress={() => router.push("/settings/usage")}
             segments={10}
             used={usage.used}
         />

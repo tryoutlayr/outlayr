@@ -1168,11 +1168,23 @@ export const features = {
         says: ["export my data", "make a backup", "download a CSV"],
         steps: [{ see: "Ready to export" }],
     },
+    "plan-usage": {
+        link: "/settings/usage",
+        proves: "Usage keeps local automatic entries visible even when signed out.",
+        says: ["automatic entries", "monthly allowance", "free plan limits"],
+        steps: [{ see: "Manual entries are always free." }],
+    },
     paywall: {
         link: "/paywall",
         proves: "The Pro paywall opens and identifies itself.",
         says: ["what Pro gives me", "the paywall", "upgrade to Pro"],
         steps: [{ see: "Outlayr Pro" }],
+    },
+    "trial-offer": {
+        link: "/dev/sheets?sheet=offer&state=trial",
+        proves: "An eligible annual offer shows the trial timeline and a switch to monthly changes the billing terms.",
+        says: ["trial timeline", "first charge", "switch billing period"],
+        steps: [{ see: "Free trial starts" }, { press: 'id="paywall-plan-monthly"' }, { see: "What’s included" }],
     },
     "pro-status": {
         link: "/dev/sheets?sheet=pro&state=annual",

@@ -34,7 +34,7 @@ interface BurstNotice {
 }
 
 export type LimitNotice =
-    | (CapturesNotice & { kind: "capturesEmpty" })
+    | (CapturesNotice & { kind: "capturesEmpty"; source: "phone" | "account" })
     | (CapturesNotice & { kind: "capturesLast" })
     | (BurstNotice & { kind: "last" })
     | (BurstNotice & { kind: "paused" });
@@ -125,10 +125,19 @@ export function useLimitNotice(feature: CaptureFeature, refusal: LimitRefusal | 
         refused = {
             capacity: FREE_FILLED_PER_MONTH,
             kind: "capturesEmpty",
-            resetsAt: monthlyResetDate(nowMs).getTime(),
+            source: "phone",
+            resetsAt: Math.max(
+                monthlyResetDate(nowMs).getTime(),
+                captures && projectLimit(captures, nowMs).left === 0 ? (atWrite(captures).nextAt ?? 0) : 0
+            ),
         };
     } else if (refusal !== null && captures !== null) {
-        refused = { capacity: captures.capacity, kind: "capturesEmpty", resetsAt: atWrite(captures).nextAt };
+        refused = {
+            capacity: captures.capacity,
+            kind: "capturesEmpty",
+            source: "account",
+            resetsAt: atWrite(captures).nextAt,
+        };
     }
 
     const candidate = refused ?? last;

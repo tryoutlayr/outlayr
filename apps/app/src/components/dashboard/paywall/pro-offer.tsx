@@ -10,22 +10,26 @@ import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
 import { useMutation } from "@tanstack/react-query";
 import { useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { Alert } from "panelui-web/alert";
-import { Button } from "panelui-web/button";
 import { useId } from "react";
 import type { ReactNode } from "react";
-import { useIntlayer, useLocale } from "react-intlayer";
+import { useIntlayer } from "react-intlayer";
 
 import { SiteLink } from "@/components/site-link";
+import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useRecovery } from "@/components/ui/recovery";
 import { SwapText } from "@/components/ui/swap-text";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { purchaseMutationKey, startCheckout } from "@/lib/billing";
 import { useNumberLocale } from "@/lib/exchange-locale";
-import { paywallPrices } from "@/lib/paywall-prices";
+import type { paywallPrices } from "@/lib/paywall-prices";
 import { wholePercentFormat } from "@/lib/percent-format";
 import { bindSale, finishSale, purchaseSale, startSale } from "@/lib/purchase-analytics";
 import type { PurchaseTrigger } from "@/lib/purchase-analytics";
 import { currentToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
+
+import { PriceFigure } from "./compare-table";
 
 export interface ProOfferMode {
     onTier: (tier: SoldTier) => void;
@@ -90,11 +94,13 @@ export function useOfferCheckout(sale: CheckoutSale, options?: CheckoutOptions) 
 }
 
 export function OfferCard({
+    action,
     children,
     className,
     sub,
     title,
 }: {
+    action?: ReactNode;
     children: ReactNode;
     className?: string;
     sub?: ReactNode;
@@ -102,59 +108,46 @@ export function OfferCard({
 }) {
     return (
         <section className={cn("app-rise-in w-full", className)}>
-            <h1 className="text-app-figure font-semibold tracking-tight">{title}</h1>
-            {sub ? <p className="text-muted-foreground text-app-body mt-2">{sub}</p> : null}
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">
+                <div className="min-w-0 flex-1">
+                    <h1 className="text-app-figure font-semibold tracking-tight">{title}</h1>
+                    {sub ? <p className="text-muted-foreground text-app-body mt-2">{sub}</p> : null}
+                </div>
+                {action}
+            </div>
             {children}
         </section>
     );
 }
 
-export function SegmentedControl<T extends string>({
-    label,
-    onChange,
-    options,
-    value,
-}: {
-    label: string;
-    onChange: (value: T) => void;
-    options: readonly { label: ReactNode; note?: ReactNode; value: T }[];
-    value: T;
-}) {
-    const radioName = useId();
+export function TierSwitch({ className, mode }: { className?: string; mode: ProOfferMode }) {
+    const copy = useIntlayer("paywall");
     return (
-        <div aria-label={label} className="bg-app-fill rounded-app-sm inline-flex max-w-full p-0.5" role="radiogroup">
-            {options.map((option) => {
-                const active = value === option.value;
+        <ToggleGroup
+            aria-label={copy.plans.label.value}
+            className={cn("w-fit shrink-0", className)}
+            onValueChange={(next) => {
+                const [value] = next;
+                if (value === "pro" || value === "pro_banking") {
+                    mode.onTier(value);
+                }
+            }}
+            value={[mode.tier]}
+            variant="segmented"
+        >
+            {(["pro", "pro_banking"] as const).map((key) => {
+                const label = key === "pro" ? copy.compare.header.pro : copy.compare.header.banking;
                 return (
-                    <label
-                        className={cn(
-                            "text-app-label rounded-app-xs has-[:focus-visible]:ring-app-tint relative flex min-h-8 cursor-pointer flex-wrap items-center gap-x-1.5 px-3 py-1 font-medium has-[:focus-visible]:ring-2",
-                            active
-                                ? "bg-app-group text-foreground shadow-app-segment app-segment-in"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                        key={option.value}
-                    >
-                        <input
-                            checked={active}
-                            className="sr-only"
-                            name={radioName}
-                            onChange={() => onChange(option.value)}
-                            type="radio"
-                            value={option.value}
-                        />
-                        {option.label}
-                        {option.note ? (
-                            <span className="text-app-tint text-app-caption font-mono tabular-nums">{option.note}</span>
-                        ) : null}
-                    </label>
+                    <ToggleGroupItem className="max-sm:h-11" aria-label={label.value} key={key} value={key}>
+                        {label}
+                    </ToggleGroupItem>
                 );
             })}
-        </div>
+        </ToggleGroup>
     );
 }
 
-export function OfferPeriods({
+export function PeriodTiles({
     onPeriod,
     period,
     prices,
@@ -168,21 +161,62 @@ export function OfferPeriods({
     const copy = useIntlayer("paywall");
     const percent = wholePercentFormat(useNumberLocale());
     const price = tier === "pro_banking" ? prices.proBanking : prices.pro;
+    const radioName = useId();
+    const options = [
+        { figure: price.figures.monthly, key: "monthly" as const, label: copy.plans.monthly },
+        {
+            figure: price.figures.annual,
+            key: "annual" as const,
+            label: copy.plans.annual,
+            note: copy.compare.save({ percent: percent(price.saving / 100) }),
+        },
+    ];
     return (
-        <SegmentedControl
-            label={copy.periodsLabel.value}
-            onChange={onPeriod}
-            options={[
-                {
-                    label: copy.plans.annual,
-                    note: copy.compare.save({ percent: percent(price.saving / 100) }),
-                    value: "annual",
-                },
-                { label: copy.plans.monthly, value: "monthly" },
-            ]}
+        <RadioGroup
+            aria-label={copy.periodsLabel.value}
+            className="grid grid-cols-2 gap-3"
+            onValueChange={(next) => {
+                if (next === "monthly" || next === "annual") {
+                    onPeriod(next);
+                }
+            }}
             value={period}
-        />
+        >
+            {options.map((option) => {
+                const id = `${radioName}-${option.key}`;
+                const selected = period === option.key;
+                return (
+                    <div
+                        className={cn(
+                            "rounded-app-lg flex min-w-0 items-center gap-2.5 border px-3 py-3 transition-[border-color,background-color] duration-(--duration-app-press) ease-(--ease-app-dissolve)",
+                            selected
+                                ? "border-app-tint bg-app-selected"
+                                : "border-app-rule bg-app-group hover:border-app-edge"
+                        )}
+                        key={option.key}
+                    >
+                        <RadioGroupItem aria-label={option.label.value} id={id} value={option.key} />
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5" htmlFor={id}>
+                            <span className="min-w-0 flex-1">
+                                <span className="text-app-body text-app-ink block font-medium">{option.label}</span>
+                                {"note" in option && option.note ? (
+                                    <span className="text-app-muted text-app-caption block">{option.note}</span>
+                                ) : null}
+                            </span>
+                            <span className="shrink-0 text-right">
+                                <PriceFigure className="text-app-body" figure={option.figure} />
+                            </span>
+                        </label>
+                    </div>
+                );
+            })}
+        </RadioGroup>
     );
+}
+
+export function TypingLine() {
+    const copy = useIntlayer("paywall");
+    return <p className="text-app-muted text-app-caption">{copy.typingFree}</p>;
 }
 
 export function KeepLine() {
@@ -302,22 +336,10 @@ export function OfferCta({
     period: Period;
 }) {
     const copy = useIntlayer("paywall");
-    const { locale } = useLocale();
-    const { country } = useLoaderData({ from: "__root__" });
-    const prices = paywallPrices(country, locale);
-    let label: ReactNode;
+    const plan = mode.tier === "pro_banking" ? copy.compare.header.banking.value : copy.compare.header.pro.value;
+    let label: ReactNode = copy.ctaContinue({ plan });
     if (failed) {
         label = copy.tryAgain;
-    } else if (period === "monthly") {
-        label =
-            mode.tier === "pro_banking"
-                ? copy.ctaSubscribeMonth({ price: prices.proBanking.monthly })
-                : copy.ctaSubscribeMonth({ price: prices.pro.monthly });
-    } else {
-        label =
-            mode.tier === "pro_banking"
-                ? copy.ctaSubscribeYear({ price: prices.proBanking.annual })
-                : copy.ctaSubscribeYear({ price: prices.pro.annual });
     }
     return (
         <Button
@@ -326,6 +348,8 @@ export function OfferCta({
             disabled={disabled || busy}
             onClick={onClick}
             size="lg"
+            type="button"
+            variant="default"
         >
             <SwapText swapKey={busy ? "busy" : `${failed}-${period}-${mode.tier}`}>
                 {busy ? (

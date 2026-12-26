@@ -114,13 +114,10 @@ export function ConfirmCancel({
     const cancel = useRef<HTMLButtonElement>(null);
     const { leaving, recovery } = portal;
     const blocked = leaving || recovery.blocked;
-    const combined = FREE_AUTO_LOG === FREE_CAPTURES;
-    const allowances = combined
-        ? [{ free: FREE_AUTO_LOG, label: confirm.autoLog }]
-        : [
-              { free: FREE_AUTO_LOG, label: use.autoLog },
-              { free: FREE_CAPTURES, label: use.captures },
-          ];
+    const allowances = [
+        { free: FREE_AUTO_LOG, label: use.autoLog },
+        { free: FREE_CAPTURES, label: use.captures },
+    ];
     const close = () => {
         portal.drop();
         onClose();
@@ -193,7 +190,6 @@ export function ConfirmCancel({
                     </tr>
                 </thead>
                 <tbody>
-                    <CompareRow free={confirm.off} label={confirm.sync} now={confirm.on} />
                     {allowances.map(({ free, label }) => (
                         <CompareRow
                             free={<Figure>{free}</Figure>}

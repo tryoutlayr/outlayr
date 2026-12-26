@@ -8,8 +8,8 @@ import { useTranslation } from "@/i18n/context";
 import { managementUrlAtom } from "@/lib/management-url";
 import { openWebLink } from "@/lib/web-link";
 import { withAlpha } from "@/theme/shade";
-import { useMaterialColors } from "@/theme/use-material-colors";
 
+import { PAYWALL } from "./paywall-palette";
 import type { StoreTermsProps } from "./store-terms";
 
 export type { StoreTermsProps } from "./store-terms";
@@ -22,7 +22,6 @@ function useManagementUrl(): string | null {
 
 export function StoreTerms({ plan }: StoreTermsProps) {
     const t = useTranslation();
-    const m3 = useMaterialColors();
     const manage = useManagementUrl();
     const terms = plan === null || plan.trial !== null ? null : t("pro.play.renews");
 
@@ -32,17 +31,21 @@ export function StoreTerms({ plan }: StoreTermsProps) {
     return (
         <View className="items-center gap-1 px-5 pt-3">
             {terms === null ? null : (
-                <Text className="text-caption text-m3-on-surface-variant text-center leading-5">{terms}</Text>
+                <Text className="text-caption text-center leading-5" style={{ color: PAYWALL.muted }}>
+                    {terms}
+                </Text>
             )}
             {manage === null ? null : (
                 <Pressable
                     accessibilityRole="link"
-                    android_ripple={{ color: withAlpha(m3.primary, 0.12) }}
+                    android_ripple={{ color: withAlpha(PAYWALL.ink, 0.12) }}
                     className="min-h-12 justify-center overflow-hidden rounded-full px-3"
                     onPress={() => openWebLink(manage)}
                     testID="paywall-manage"
                 >
-                    <Text className="font-sans-medium text-caption text-m3-primary">{t("pro.play.manage")}</Text>
+                    <Text className="font-sans-medium text-caption" style={{ color: PAYWALL.ink }}>
+                        {t("pro.play.manage")}
+                    </Text>
                 </Pressable>
             )}
         </View>

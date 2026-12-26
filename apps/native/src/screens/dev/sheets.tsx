@@ -26,6 +26,7 @@ import { FirstWeekCard } from "@/screens/log/components/log-first-week";
 import { NewYearCard } from "@/screens/log/components/log-new-year";
 import { LogSuggestPrompt } from "@/screens/log/components/log-suggest-prompt";
 import { ProductNewsSignupView } from "@/screens/product-news/signup";
+import { UsageView } from "@/screens/settings/usage";
 
 const SHEETS = [
     "terms",
@@ -38,6 +39,8 @@ const SHEETS = [
     "log-suggest",
     "session-ended",
     "pro",
+    "offer",
+    "usage",
     "held-autolog",
     "autolog-nudge",
     "autolog-paused",
@@ -96,6 +99,12 @@ export function DevSheets() {
                 </ScrollView>
             ) : null}
             {sheet === "session-ended" ? <SessionEndedFixture /> : null}
+            {sheet === "usage" ? (
+                <UsageView locked pro={false} signedOut used={state === "full" ? FREE_FILLED_PER_MONTH : 5} />
+            ) : null}
+            {sheet === "offer" ? (
+                <ProStatusFixture onLeave={close} state="annual" sale={state === "trial" ? "trial" : "paid"} />
+            ) : null}
             {sheet === "pro" ? <ProStatusFixture onLeave={close} state={proState} /> : null}
             {sheet === "held-autolog" ? <HeldAutologFixture /> : null}
             {sheet === "autolog-nudge" ? <FreeAutologFixture state="nudge" /> : null}

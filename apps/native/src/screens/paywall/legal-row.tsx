@@ -1,16 +1,21 @@
 import { Pressable, View } from "react-native";
 
 import { BusyText } from "@/components/busy-text";
-import { MONO_LABEL_CLASS, MonoLabel } from "@/components/mono-label";
+import { MONO_LABEL_CLASS } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { useAuthSession } from "@/lib/auth-session";
 import { legalUrl } from "@/lib/legal-url";
-import { useColors } from "@/theme/use-colors";
+
+import { PAYWALL } from "./paywall-palette";
 
 function LegalDot() {
-    return <Text className="text-muted text-micro">·</Text>;
+    return (
+        <Text className="text-micro" style={{ color: PAYWALL.muted }}>
+            ·
+        </Text>
+    );
 }
 
 export function LegalRow({
@@ -29,7 +34,6 @@ export function LegalRow({
 }) {
     const t = useTranslation();
     const { language } = useLanguage();
-    const colors = useColors();
     const { accountId } = useAuthSession();
     return (
         <View className="items-center gap-2 px-5 pt-4">
@@ -42,24 +46,32 @@ export function LegalRow({
             >
                 <Pressable accessibilityRole="button" disabled={disabled} onPress={onRestore} testID="paywall-restore">
                     {restoring ? (
-                        <BusyText className={MONO_LABEL_CLASS} color={colors.foreground}>
+                        <BusyText className={MONO_LABEL_CLASS} color={PAYWALL.ink}>
                             {t("pro.legal.restoring")}
                         </BusyText>
                     ) : (
-                        <MonoLabel>{t("pro.legal.restore")}</MonoLabel>
+                        <Text className={MONO_LABEL_CLASS} style={{ color: PAYWALL.ink }}>
+                            {t("pro.legal.restore")}
+                        </Text>
                     )}
                 </Pressable>
                 <LegalDot />
                 <Pressable accessibilityRole="link" onPress={() => openInAppBrowser(legalUrl("terms", language))}>
-                    <MonoLabel>{t("pro.legal.terms")}</MonoLabel>
+                    <Text className={MONO_LABEL_CLASS} style={{ color: PAYWALL.ink }}>
+                        {t("pro.legal.terms")}
+                    </Text>
                 </Pressable>
                 <LegalDot />
                 <Pressable accessibilityRole="link" onPress={() => openInAppBrowser(legalUrl("privacy", language))}>
-                    <MonoLabel>{t("pro.legal.privacy")}</MonoLabel>
+                    <Text className={MONO_LABEL_CLASS} style={{ color: PAYWALL.ink }}>
+                        {t("pro.legal.privacy")}
+                    </Text>
                 </Pressable>
             </View>
             {accountId === null && !noCloud ? (
-                <Text className="text-micro text-muted text-center">{t("pro.legal.guest")}</Text>
+                <Text className="text-micro text-center" style={{ color: PAYWALL.muted }}>
+                    {t("pro.legal.guest")}
+                </Text>
             ) : null}
         </View>
     );

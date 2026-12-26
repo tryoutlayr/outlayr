@@ -1,6 +1,7 @@
 import ArrowUpRight01Icon from "@hugeicons-pro/core-stroke-rounded/ArrowUpRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { SettingsSection } from "@/components/list/list-row";
@@ -15,16 +16,20 @@ import { formatSentenceDate } from "@/domain/dates";
 import { meterFill, monthlyResetDate } from "@/domain/free-plan";
 import { paywallHref } from "@/domain/paywall-trigger";
 import {
-    countedCurrenciesUsed,
+    freeLimitUsage,
+    FREE_INSTALLMENT_APPS,
+    FREE_PAYOFF_PLANS,
     FREE_ACCOUNTS,
     FREE_BUDGETS,
     FREE_CURRENCIES,
     FREE_FILLED_PER_MONTH,
 } from "@/domain/pro-limits";
-import { useFreeAccountsUsed } from "@/hooks/use-pro-gate";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useLanguage, useTranslation } from "@/i18n/context";
-import { useAuthSession } from "@/lib/auth-session";
+import { useOnMount } from "@/lib/lifecycle";
+import { SILENT } from "@/state/atom-command";
+import { livePayoffPlanCountCommand } from "@/state/planning-commands";
+import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
 export function LimitRow({
@@ -69,28 +74,39 @@ export function LimitRow({
     );
 }
 
+function PayoffLimit() {
+    const db = useDatabase();
+    const t = useTranslation();
+    const [used, setUsed] = useState<number | null>(null);
+    const read = useAtomAction(livePayoffPlanCountCommand, { onSuccess: setUsed }, SILENT);
+    useOnMount(() => {
+        read({ db, exceptAccountId: null });
+    });
+    return used === null ? null : (
+        <LimitRow label={t("pro.compare.payoffs")} limit={FREE_PAYOFF_PLANS} segments={FREE_PAYOFF_PLANS} used={used} />
+    );
+}
+
 export function FreePlanSection() {
+    return useProLocked() ? <FreePlanRows /> : null;
+}
+
+export function FreePlanRows({ detailed = false }: { detailed?: boolean }) {
     const db = useDatabase();
     const t = useTranslation();
     const { language } = useLanguage();
     const router = useRouter();
     const colors = useColors();
-    const locked = useProLocked();
-    const { accountId } = useAuthSession();
-    const accountsUsed = useFreeAccountsUsed() ?? 0;
+    const usage = freeLimitUsage(useAccounts(db));
     const pool = useAutologUsage(db);
-    const currencyUsed = countedCurrenciesUsed(useAccounts(db));
     const budgetUsed = useCategoryBudgetCount(db);
     const now = useNow();
-    if (!locked) {
-        return null;
-    }
     const reset = formatSentenceDate(monthlyResetDate(now), language);
     const cta = (
         <Pressable
             accessibilityRole="link"
             className="flex-row items-center gap-1 active:opacity-60"
-            onPress={() => router.push(paywallHref("free_plan"))}
+            onPress={() => router.push(paywallHref(detailed ? "usage" : "free_plan"))}
         >
             <Text className="text-tint text-subtitle font-sans-semibold">{t("settings.freePlan.cta")}</Text>
             <HugeiconsIcon color={colors.tint} icon={ArrowUpRight01Icon} size={14} strokeWidth={2.2} />
@@ -102,21 +118,23 @@ export function FreePlanSection() {
                 label={t("settings.freePlan.accounts")}
                 limit={FREE_ACCOUNTS}
                 segments={FREE_ACCOUNTS}
-                used={accountsUsed}
+                used={usage.accounts}
             />
-            <LimitRow
-                detail={t("settings.usage.resets", { date: reset })}
-                label={t("settings.freePlan.pool")}
-                limit={FREE_FILLED_PER_MONTH}
-                onPress={accountId === null ? undefined : () => router.push("/settings/usage")}
-                segments={10}
-                used={pool.used}
-            />
+            {detailed ? null : (
+                <LimitRow
+                    detail={t("settings.usage.resets", { date: reset })}
+                    label={t("settings.freePlan.pool")}
+                    limit={FREE_FILLED_PER_MONTH}
+                    onPress={() => router.push("/settings/usage")}
+                    segments={FREE_FILLED_PER_MONTH}
+                    used={pool.used}
+                />
+            )}
             <LimitRow
                 label={t("settings.freePlan.currencies")}
                 limit={FREE_CURRENCIES}
                 segments={FREE_CURRENCIES}
-                used={currencyUsed}
+                used={usage.currencies}
             />
             <LimitRow
                 label={t("settings.freePlan.budgets")}
@@ -124,6 +142,21 @@ export function FreePlanSection() {
                 segments={FREE_BUDGETS}
                 used={budgetUsed}
             />
+            {detailed ? (
+                <>
+                    <LimitRow
+                        label={t("pro.row.installmentApps")}
+                        limit={FREE_INSTALLMENT_APPS}
+                        segments={FREE_INSTALLMENT_APPS}
+                        used={usage.installmentApps}
+                    />
+                    <PayoffLimit />
+                    <View className="border-border flex-row items-center justify-between gap-3 border-b py-3">
+                        <Text className="text-body text-foreground flex-1">{t("pro.compare.profiles")}</Text>
+                        <Text className="text-foreground font-sans-semibold">{t("pro.col.pro")}</Text>
+                    </View>
+                </>
+            ) : null}
         </SettingsSection>
     );
 }

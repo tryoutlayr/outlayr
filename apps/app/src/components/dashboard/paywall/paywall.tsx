@@ -6,7 +6,6 @@ import { useOnMount } from "@outlayr/shared/lifecycle";
 import { SUPPORT_EMAIL } from "@outlayr/shared/urls";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLoaderData, useLocation, useMatch } from "@tanstack/react-router";
-import { Button } from "panelui-web/button";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
@@ -19,6 +18,7 @@ import { Row, SettingsCard } from "@/components/dashboard/settings/parts";
 import { usePortal } from "@/components/dashboard/settings/plan-parts";
 import { signOut } from "@/components/dashboard/shell/account-menu";
 import { SiteLink } from "@/components/site-link";
+import { Button } from "@/components/ui/button";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
 import type { RecoveryFailure } from "@/components/ui/recovery";
@@ -33,7 +33,7 @@ import { switchToProfile } from "@/lib/profile-switch";
 import { isRecoveryError } from "@/lib/recovery";
 import { cn } from "@/lib/utils";
 
-import { CompareTable, PriceBlock } from "./compare-table";
+import { CompareTable } from "./compare-table";
 import {
     KeepLine,
     Notice,
@@ -41,8 +41,10 @@ import {
     OfferCta,
     OfferFooter,
     OfferLinks,
-    OfferPeriods,
+    PeriodTiles,
     PurchaseFailed,
+    TierSwitch,
+    TypingLine,
     offerOf,
     useOfferCheckout,
 } from "./pro-offer";
@@ -203,7 +205,7 @@ function PlanUnbilled({
             <div className="mt-5">
                 <Notice text={restoreMessage ?? planCopy.unbilled.footer} />
             </div>
-            <Button className="mt-4 w-full" onClick={() => window.location.reload()} size="lg">
+            <Button className="mt-4 w-full" onClick={() => window.location.reload()} size="lg" variant="default">
                 {copy.tryAgain}
             </Button>
             <div className="border-app-rule mt-4 border-t pt-4">
@@ -386,6 +388,7 @@ function LifetimePro({
                                     disabled={refresh.isPending || refreshRecovery.blocked}
                                     onClick={() => refresh.mutate()}
                                     size="lg"
+                                    variant="default"
                                 >
                                     {unconfirmed ? copy.checkAgain : copy.openDashboard}
                                 </Button>
@@ -487,6 +490,7 @@ function AlreadyPro({
                                         disabled={manage.isPending || manage.recovery.blocked}
                                         onClick={() => manage.mutate()}
                                         size="lg"
+                                        variant="default"
                                     >
                                         {copy.managePlan}
                                     </Button>
@@ -626,39 +630,31 @@ function BuyOffer({
     }
     const redirect = back.pathname + back.search;
     const prices = paywallPrices(country, locale);
+    const pickedPrice = tier === "pro_banking" ? prices.proBanking : prices.pro;
     return (
         <PaywallFrame
             actions={needsAccount ? <GuestActions /> : <AccountActions />}
             card={
                 <>
-                    <OfferCard sub={endedSub ?? copy.sub} title={endedHeading ?? copy.title}>
-                        <div className="mt-6">
-                            <OfferPeriods onPeriod={onPeriod} period={period} prices={prices} tier={tier} />
-                            <fieldset className="border-app-rule mt-4 min-w-0 border-y">
-                                <legend className="sr-only">{copy.plans.label}</legend>
-                                {(["pro", "pro_banking"] as const).map((key) => (
-                                    <label
-                                        key={key}
-                                        className="border-app-rule flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 border-b py-4 last:border-0"
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="tier"
-                                            value={key}
-                                            checked={tier === key}
-                                            onChange={() => mode.onTier(key)}
-                                            className="accent-app-tint size-4 shrink-0"
-                                        />
-                                        <span className="text-app-body flex-1 font-medium">
-                                            {key === "pro" ? copy.compare.header.pro : copy.compare.header.banking}
-                                        </span>
-                                        <PriceBlock
-                                            period={period}
-                                            price={key === "pro" ? prices.pro : prices.proBanking}
-                                        />
-                                    </label>
-                                ))}
-                            </fieldset>
+                    <OfferCard
+                        action={<TierSwitch mode={mode} />}
+                        sub={endedSub ?? copy.sub}
+                        title={endedHeading ?? copy.title}
+                    >
+                        <div className="mt-6 flex min-w-0 flex-col gap-4">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                <h2 className="text-app-title font-semibold">
+                                    {tier === "pro_banking" ? copy.compare.header.banking : copy.compare.header.pro}
+                                </h2>
+                                <span className="text-app-muted text-app-caption">{copy.webPrices}</span>
+                            </div>
+                            <PeriodTiles onPeriod={onPeriod} period={period} prices={prices} tier={tier} />
+                            <TypingLine />
+                            <p className="text-app-muted text-app-caption">
+                                {period === "monthly"
+                                    ? copy.renewsMonthly({ price: pickedPrice.monthly })
+                                    : copy.renewsYearly({ price: pickedPrice.annual })}
+                            </p>
                         </div>
                         <KeepLine />
                         {needsAccount ? (
@@ -672,6 +668,7 @@ function BuyOffer({
                                             href={`/login?${new URLSearchParams({ redirect })}`}
                                         />
                                     }
+                                    variant="default"
                                 >
                                     {copy.signIn}
                                 </Button>
@@ -868,6 +865,7 @@ function ConfirmingOffer({
                 disabled={confirm.isFetching || restoring || confirmRecovery.limited}
                 onClick={() => confirm.refetch()}
                 size="lg"
+                variant="default"
             >
                 {copy.tryAgain}
             </Button>
@@ -976,7 +974,7 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
                     <Notice text={restoreMessage ?? copy.didNotUnlock} />
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <Button disabled={disabledRestore} onClick={onRestore} size="lg">
+                    <Button disabled={disabledRestore} onClick={onRestore} size="lg" variant="default">
                         {restoring ? copy.restoring : copy.restore}
                     </Button>
                     <Button
@@ -1054,7 +1052,13 @@ export function Paywall({ checkout, entry, restore: restored }: PaywallProps) {
                         text={restoreMessage ?? copy.restoreNotConfirmed}
                     />
                 </div>
-                <Button className="mt-4 w-full" disabled={restoring} onClick={() => window.location.reload()} size="lg">
+                <Button
+                    className="mt-4 w-full"
+                    disabled={restoring}
+                    onClick={() => window.location.reload()}
+                    size="lg"
+                    variant="default"
+                >
                     {copy.tryAgain}
                 </Button>
                 <div className="border-app-rule mt-4 border-t pt-4">

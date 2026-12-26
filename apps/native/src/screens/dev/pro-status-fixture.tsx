@@ -1,9 +1,11 @@
-import type { HeldPlan, SoldTier } from "@outlayr/money/pro-catalog";
+import type { HeldPlan, Period, SoldTier } from "@outlayr/money/pro-catalog";
 import { useState } from "react";
 import type { Store } from "react-native-purchases";
 
 import { useNow } from "@/data/use-now";
+import type { Plan } from "@/domain/pro-plans";
 import type { ProStatus } from "@/domain/pro-status";
+import { purchasesPackage } from "@/lib/test-revenuecat";
 import { PaywallView } from "@/screens/paywall";
 import { DEVICE_STORE } from "@/screens/paywall/use-paywall-flow";
 import type { PaywallFlow } from "@/screens/paywall/use-paywall-flow";
@@ -131,7 +133,41 @@ const FIXTURES = {
 
 const noop = () => undefined;
 
-export function ProStatusFixture({ onLeave, state }: { onLeave: () => void; state: ProStatusState }) {
+function examplePlans(tier: SoldTier, trial: boolean): Plan[] {
+    const bank = tier === "pro_banking";
+    return [
+        {
+            offer: purchasesPackage(),
+            period: "monthly",
+            perMonth: null,
+            priceString: bank ? "$9.99" : "$4.99",
+            savingsPercent: null,
+            tier,
+            trial: null,
+        },
+        {
+            offer: purchasesPackage(),
+            period: "annual",
+            perMonth: bank ? "$5.00" : "$2.92",
+            priceString: bank ? "$59.99" : "$34.99",
+            savingsPercent: bank ? 50 : 42,
+            tier,
+            trial: trial ? { days: 14, option: null } : null,
+        },
+    ];
+}
+
+export function ProStatusFixture({
+    onLeave,
+    state,
+    sale,
+}: {
+    onLeave: () => void;
+    state: ProStatusState;
+    sale?: "trial" | "paid";
+}) {
+    const [tier, setTier] = useState<SoldTier>("pro");
+    const [period, setPeriod] = useState<Period>("annual");
     const now = useNow();
     const [offerOpen, setOfferOpen] = useState(false);
     const fixture = FIXTURES[state](now);
@@ -178,5 +214,30 @@ export function ProStatusFixture({ onLeave, state }: { onLeave: () => void; stat
         tiers,
         trigger: "unknown",
     } satisfies PaywallFlow;
+    if (sale) {
+        const plans = { pro: examplePlans("pro", sale === "trial"), pro_banking: examplePlans("pro_banking", false) };
+        const choices = plans[tier];
+        return (
+            <PaywallView
+                flow={{
+                    ...flow,
+                    canBuy: true,
+                    choices,
+                    empty: false,
+                    held: null,
+                    mode: "buy",
+                    offer: null,
+                    period,
+                    plan: choices.find((choice) => choice.period === period) ?? null,
+                    plans,
+                    select: setPeriod,
+                    selectTier: setTier,
+                    status: null,
+                    tier,
+                    tiers: ["pro", "pro_banking"],
+                }}
+            />
+        );
+    }
     return <PaywallView flow={flow} />;
 }
