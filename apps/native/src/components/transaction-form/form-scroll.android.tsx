@@ -1,3 +1,4 @@
+import { cn } from "panelui-native/utils/cn";
 import { createContext, use, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -75,7 +76,14 @@ function useKeyboardOverlap(
 
 // No identity curtain: below Android's opaque app bar it is a band with a hard top edge. No blur behind the picker
 // either: a Material sheet brings its own scrim.
-export const FormScroll: typeof FormScrollBase = ({ bottomInset, children, failure, followsStage, sheet }) => {
+export const FormScroll: typeof FormScrollBase = ({
+    bottomInset,
+    children,
+    covered = false,
+    failure,
+    followsStage,
+    sheet,
+}) => {
     const m3 = useMaterialColors();
     const sheetSurface = useSheetSurface();
     const stripFill = sheet ? sheetSurface : m3.surface;
@@ -99,8 +107,9 @@ export const FormScroll: typeof FormScrollBase = ({ bottomInset, children, failu
 
     return (
         <FormScrollContext value={control}>
-            <View className="flex-1" onLayout={revealFocused} ref={frame}>
+            <View className={covered ? undefined : "flex-1"} onLayout={revealFocused} ref={frame}>
                 <ScrollView
+                    className={covered ? "hidden" : undefined}
                     contentContainerStyle={{
                         gap: 16,
                         paddingBottom: bottomInset + overlap,
@@ -125,7 +134,10 @@ export const FormScroll: typeof FormScrollBase = ({ bottomInset, children, failu
 
                 {/* The save's own line, pinned under the app bar or the sheet's header. */}
                 <View
-                    className="absolute top-0 right-0 left-0 px-5 pt-2"
+                    className={cn(
+                        "px-5 pt-2",
+                        covered ? failure === null && "hidden" : "absolute top-0 right-0 left-0"
+                    )}
                     onLayout={(e) => setFailureHeight(e.nativeEvent.layout.height)}
                     pointerEvents="none"
                     style={{

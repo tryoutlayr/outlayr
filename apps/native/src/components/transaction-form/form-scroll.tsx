@@ -29,6 +29,8 @@ export interface FormScrollProps {
     failure: string | null;
     /** Large text: the stage scrolls inline, and the form follows it to each new step. */
     followsStage: boolean;
+    /** Android only: the stage has the whole form's room. */
+    covered?: boolean;
     /** Android only: pins the failure strip on the sheet's surface. */
     sheet?: boolean;
 }

@@ -1,6 +1,7 @@
 import { Host } from "@expo/ui/swift-ui";
 import { datePickerStyle, labelsHidden } from "@expo/ui/swift-ui/modifiers";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import type { EdgeInsets } from "react-native-safe-area-context";
 
 import { ZonedDatePicker } from "@/components/zoned-date-picker";
 
@@ -14,6 +15,11 @@ interface StepDateProps {
     onChange: (next: Date) => void;
     range?: { start?: Date; end?: Date };
     withTime?: boolean;
+}
+
+/** Whether the step needs the form's room for its button to stay on screen. The wheel always fits. */
+export function dateOutgrowsStage(_windowHeight: number, _insets: EdgeInsets): boolean {
+    return false;
 }
 
 // Not `compact`: that opens a popover of its own, the presentation the stage exists to remove.

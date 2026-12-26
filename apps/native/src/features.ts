@@ -167,6 +167,17 @@ export const features = {
         says: ["uncleared entry", "mark an entry as pending", "a check that hasn't cleared yet"],
         steps: [{ press: 'label="Add Uncleared"' }, { see: "Mark cleared" }],
     },
+    "backdate-expense": {
+        link: "/transactions/create",
+        proves: "Earlier opens the calendar, and Next stays on screen below it to carry on with the entry.",
+        says: ["log an expense from last month", "pick an older date", "backdate a transaction"],
+        steps: [
+            { press: 'label="Date, today"' },
+            { press: 'label="Earlier"' },
+            { press: 'label="Next"' },
+            { see: "Change currency, USD" },
+        ],
+    },
     "add-expense": {
         link: "/transactions/create",
         proves: "An amount can be entered, filed under Groceries, saved, and the new entry appears in the log.",
