@@ -14,10 +14,6 @@ export type ProfileMembersView = NonNullable<FunctionReturnType<typeof api.profi
 
 export type ProfileMember = ProfileMembersView["members"][number];
 
-export type ClaimResult = FunctionReturnType<typeof api.profileSharing.claim>;
-
-export type ClaimStatus = ClaimResult["status"];
-
 interface SharedLook {
     customColor: string | null;
     emoji: string | null;

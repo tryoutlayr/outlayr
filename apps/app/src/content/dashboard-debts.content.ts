@@ -614,17 +614,6 @@ const dashboardDebts = {
                 ja: "返す日",
                 ko: "갚을 날",
             }),
-            people: t({
-                en: "People",
-                de: "Personen",
-                es: "Personas",
-                fr: "Personnes",
-                pt: "Pessoas",
-                it: "Persone",
-                nl: "Mensen",
-                ja: "人",
-                ko: "사람",
-            }),
             save: t({
                 en: "Save",
                 de: "Speichern",

@@ -1,20 +1,8 @@
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
-import { HugeiconsIcon } from "@hugeicons/react";
-import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import type { AccountRow } from "@/components/dashboard/accounts/model";
-import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Toggle } from "@/components/ui/toggle";
 
 const NONE = "none";
 
@@ -93,116 +81,9 @@ export function AccountPick({
     );
 }
 
-export function Chips({ children }: { children: ReactNode }) {
-    return <div className="flex flex-wrap gap-1.5">{children}</div>;
-}
-
-export function Pick({
-    children,
-    onPress,
-    pressed,
-    size = "lg",
-}: {
-    children: ReactNode;
-    onPress: () => void;
-    pressed: boolean;
-    size?: "lg" | "md" | "sm";
-}) {
-    let toggleSize: "lg" | "default" | "sm" = "sm";
-    if (size === "lg") {
-        toggleSize = "lg";
-    } else if (size === "md") {
-        toggleSize = "default";
-    }
-    return (
-        <Toggle
-            className="dash-figure h-auto max-w-full min-w-0 px-3 py-1.5 font-sans whitespace-normal"
-            onPressedChange={onPress}
-            pressed={pressed}
-            size={toggleSize}
-            variant="outline"
-        >
-            {children}
-        </Toggle>
-    );
-}
-
 export interface PersonChoice {
     id: string;
     name: string;
-}
-
-const NO_PEOPLE: readonly PersonChoice[] = [];
-
-/** Typed like a name: a match picks that person, anything else becomes a new one on save. */
-export function PersonField({
-    invalid,
-    label,
-    onText,
-    people,
-    placeholder,
-    quick = NO_PEOPLE,
-    text,
-}: {
-    invalid: boolean;
-    label: string;
-    onText: (text: string) => void;
-    people: readonly PersonChoice[];
-    placeholder: string;
-    quick?: readonly PersonChoice[];
-    text: string;
-}) {
-    const { form } = useIntlayer("dashboard-debts");
-    const picked = matchPerson(people, text);
-    return (
-        <>
-            <InputGroup className="has-[[data-slot][aria-invalid=true]]:ring-3">
-                <InputGroupInput
-                    aria-invalid={invalid || undefined}
-                    aria-label={label}
-                    autoComplete="off"
-                    onChange={(event) => onText(event.target.value)}
-                    placeholder={placeholder}
-                    value={text}
-                />
-                {people.length > 0 ? (
-                    <InputGroupAddon align="inline-end" className="pe-1!">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger
-                                render={
-                                    <Button
-                                        aria-label={form.people.value}
-                                        className="text-app-muted size-7"
-                                        size="icon-sm"
-                                        type="button"
-                                        variant="ghost"
-                                    />
-                                }
-                            >
-                                <HugeiconsIcon icon={ArrowDown01Icon} size={16} />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="z-60 max-h-70 w-60 overflow-y-auto">
-                                {people.map((person) => (
-                                    <DropdownMenuItem key={person.id} onClick={() => onText(person.name)}>
-                                        <span className="truncate">{person.name}</span>
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </InputGroupAddon>
-                ) : null}
-            </InputGroup>
-            {quick.length > 0 ? (
-                <Chips>
-                    {quick.map((person) => (
-                        <Pick key={person.id} onPress={() => onText(person.name)} pressed={picked?.id === person.id}>
-                            <span className="min-w-0 truncate">{person.name}</span>
-                        </Pick>
-                    ))}
-                </Chips>
-            ) : null}
-        </>
-    );
 }
 
 export const matchPerson = (people: readonly PersonChoice[], text: string) => {

@@ -14,20 +14,6 @@ const exchange = {
             ja: "通貨",
             ko: "통화",
         }),
-        amountIn: insert(
-            t({
-                en: "Amount in {{name}}",
-                de: "Betrag in {{name}}",
-                es: "Monto en {{name}}",
-                "es-ES": "Importe en {{name}}",
-                fr: "Montant en {{name}}",
-                pt: "Valor em {{name}}",
-                it: "Importo in {{name}}",
-                nl: "Bedrag in {{name}}",
-                ja: "{{name}}での金額",
-                ko: "{{name}} 금액",
-            })
-        ),
         legAmount: insert(
             t({
                 en: "{{leg}} in {{name}}",

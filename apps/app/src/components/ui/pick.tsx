@@ -32,7 +32,7 @@ const FOOTER =
     "border-app-rule text-app-label text-app-muted -mx-1 -mb-1 mt-1 flex h-app-control shrink-0 items-center gap-2 border-t px-2";
 const LIST = "max-h-[min(18rem,var(--available-height))] min-h-0 overflow-y-auto overscroll-contain";
 
-export const SUB_OPTION = "ps-7";
+const SUB_OPTION = "ps-7";
 
 export interface PickOption {
     icon?: ReactNode;

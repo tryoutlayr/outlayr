@@ -52,7 +52,7 @@ export function Slot({
     );
 }
 
-export { Pick, SUB_OPTION } from "@/components/ui/pick";
+export { Pick } from "@/components/ui/pick";
 export type { PickOption } from "@/components/ui/pick";
 
 /** What a repeat setting reads as. */

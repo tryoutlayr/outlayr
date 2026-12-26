@@ -1,49 +1,17 @@
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useLayoutMirror, useMirror } from "@outlayr/shared/lifecycle";
-import { useContext, useRef } from "react";
+import { useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { LedgerSettingsContext, useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
-import { FIGURE, stepStyle } from "../parts";
 import { useDocked } from "../use-wide";
-
-export interface KpiFigure {
-    detail?: ReactNode;
-    id?: "entries" | "income" | "kept" | "spent";
-    label: ReactNode;
-    value: ReactNode;
-}
-
-/** The four headline figures under the page header, two by two on phones and four lanes above. */
-export function KpiBand({ className = "", figures }: { className?: string; figures: readonly KpiFigure[] }) {
-    const { incomeTracking } = useContext(LedgerSettingsContext);
-    const shown = figures.filter((figure) => incomeTracking || (figure.id !== "income" && figure.id !== "kept"));
-    return (
-        <div className={cn("grid grid-cols-2 gap-x-4 gap-y-5 @3xl:grid-cols-4", className)}>
-            {shown.map((figure, index) => (
-                <div className="app-rise-in min-w-0" key={index} style={stepStyle(index)}>
-                    <div className="text-muted-foreground text-app-label font-medium">{figure.label}</div>
-                    <div
-                        className={`${FIGURE} text-app-ink text-app-compact @3xl:text-app-figure mt-1 min-w-0 font-medium whitespace-nowrap`}
-                    >
-                        {figure.value}
-                    </div>
-                    {figure.detail === undefined ? null : (
-                        <div className="text-muted-foreground text-app-caption mt-1 leading-4">{figure.detail}</div>
-                    )}
-                </div>
-            ))}
-        </div>
-    );
-}
 
 /** A panel or section heading with an optional action aligned to its end. */
 export function SectionHeader({
@@ -60,20 +28,6 @@ export function SectionHeader({
             <h2 className="text-app-title min-w-0 font-semibold">{title}</h2>
             {action === undefined ? null : <div className="ml-auto shrink-0">{action}</div>}
         </div>
-    );
-}
-
-/** A signed money change. Spending up reads as spend, down as income, with the sign kept in the text. */
-export function Delta({ className = "", currency, value }: { className?: string; currency: string; value: number }) {
-    const { money } = useDisplayFormat();
-    let tone = "text-muted-foreground";
-    if (value > 0) {
-        tone = "text-app-spend";
-    } else if (value < 0) {
-        tone = "text-app-income";
-    }
-    return (
-        <span className={cn(`${FIGURE} whitespace-nowrap`, tone, className)}>{money(value, currency, "always")}</span>
     );
 }
 

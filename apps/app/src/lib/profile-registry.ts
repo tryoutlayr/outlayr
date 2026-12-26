@@ -45,13 +45,6 @@ export interface ProfileLook {
     imageKey: string | null;
 }
 
-export const profileLook = (profile: LedgerProfile): ProfileLook => ({
-    color: profile.imageColor ?? profile.customColor,
-    emoji: profile.emoji,
-    icon: profile.icon,
-    imageKey: profile.imageKey,
-});
-
 const byOrder = (left: LedgerProfile, right: LedgerProfile) =>
     left.sortOrder - right.sortOrder || left.name.localeCompare(right.name);
 

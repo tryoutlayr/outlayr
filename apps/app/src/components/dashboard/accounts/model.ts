@@ -4,7 +4,6 @@ import { toAccountKind } from "@outlayr/money/account-kind";
 import type { AccountKind } from "@outlayr/money/account-kind";
 import { restate } from "@outlayr/money/account-overview";
 import { cardStatement, statementCycle, yearMonth } from "@outlayr/money/card-statement";
-import type { StatementCycle } from "@outlayr/money/card-statement";
 import { decimalsFor } from "@outlayr/money/currency";
 import { utcDateString } from "@outlayr/money/dates";
 import { planStandings } from "@outlayr/money/installment-books";
@@ -441,12 +440,6 @@ export function openCycle(statementDay: number, paymentDay: number, today: strin
     };
 }
 
-/** A plan with no purchase day stays whole in the statement, so none of it is apart. */
-export const billedApart = (
-    plan: Pick<PlanRow, "purchaseDay" | "rows">,
-    { closedOn, dueOn }: Pick<StatementCycle, "closedOn" | "dueOn">
-) => plan.rows.filter((each) => plan.purchaseDay !== null && (plan.purchaseDay > closedOn || each.day > dueOn));
-
 export function statementOf(
     ledger: Ledger,
     row: Pick<AccountRow, "currency" | "id" | "openedDay" | "paymentDay" | "statementDay">
@@ -632,95 +625,6 @@ export function accountsCovered(ledger: Ledger) {
         }) &&
         (ledger.transfers.length >= TRANSFER_ROWS || opening.noEarlierTransfers === true)
     );
-}
-
-export type UpcomingSource =
-    | { accountName: string; kind: "statement" }
-    | { count: number; kind: "installment"; name: string; sequence: number }
-    | { charge: Overview["upcoming"]["charges"][number]; kind: "charge" };
-
-export interface UpcomingRow {
-    /** What the row shows, in `currency`. */
-    amount: number;
-    currency: string;
-    day: string;
-    id: string;
-    income: boolean;
-    source: UpcomingSource;
-    /** In the main currency; null when no rate covers it. */
-    value: number | null;
-}
-
-/**
- * Recurring charges, card payments and installments due by `through`, soonest first; a missed one stays listed.
- * The list skips installments of a card with a statement, and a card's own view skips those its payment bills.
- */
-export function upcomingRows(ledger: Ledger, overview: Overview, through: string, accountId?: string): UpcomingRow[] {
-    const open = accountRows(ledger, overview);
-    const cards = open.filter((row) => row.kind === "liability" && (!accountId || row.id === accountId));
-    const openIds = new Set(open.map((row) => row.id));
-    const statements = cards.flatMap((row): UpcomingRow[] => {
-        const statement = statementOf(ledger, row);
-        if (!statement?.due || statement.cycle.dueOn > through) {
-            return [];
-        }
-        const main = inMain(ledger, statement.due, row.currency);
-        return [
-            {
-                amount: statement.due,
-                currency: row.currency,
-                day: statement.cycle.dueOn,
-                id: `statement-${row.id}`,
-                income: false,
-                source: { accountName: row.name, kind: "statement" },
-                value: main.exact ? main.value : null,
-            },
-        ];
-    });
-    const withStatement = new Set(cards.filter((row) => row.statementDay !== null).map((row) => row.id));
-    const [card] = cards;
-    const cycle =
-        accountId && card?.statementDay != null && card.paymentDay != null
-            ? statementCycle(card.statementDay, card.paymentDay, ledger.today)
-            : null;
-    const installments = planRows(ledger)
-        .filter(
-            (plan) =>
-                openIds.has(plan.accountId) &&
-                (accountId ? plan.accountId === accountId : !withStatement.has(plan.accountId))
-        )
-        .flatMap((plan) =>
-            (cycle ? billedApart(plan, cycle) : plan.rows)
-                .filter((each) => each.remaining > 0 && each.day <= through)
-                .map((each): UpcomingRow => {
-                    const main = inMain(ledger, each.remaining, plan.currency);
-                    return {
-                        amount: each.remaining,
-                        currency: plan.currency,
-                        day: each.day,
-                        id: `installment-${plan.id}-${each.sequence}`,
-                        income: false,
-                        source: { count: plan.count, kind: "installment", name: plan.name, sequence: each.sequence },
-                        value: main.exact ? main.value : null,
-                    };
-                })
-        );
-    const { charges, currency } = overview.upcoming;
-    const scheduled = charges
-        .filter((charge) => charge.nextCharge <= through && (!accountId || charge.accountId === accountId))
-        .map((charge): UpcomingRow => {
-            const same = charge.currency === currency;
-            return {
-                amount: charge.valued ?? charge.amount,
-                currency: charge.valued === null ? charge.currency : currency,
-                day: charge.nextCharge,
-                id: charge.id,
-                income: charge.kind === "income",
-                source: { charge, kind: "charge" },
-                value: charge.valued ?? (same ? charge.amount : null),
-            };
-        });
-    return [...statements, ...installments, ...scheduled].toSorted((a, b) => a.day.localeCompare(b.day));
 }
 
 /** An amount in another currency restated at today's rate, flagged when no rate covers today. */
