@@ -149,7 +149,7 @@ function EmptyYearPlan({ db, nowMs, currency }: { db: Database; nowMs: number; c
                     </Pressable>
                 }
                 body={t("budgets.plan.empty.body")}
-                mark={<ExpenseDrawing preset="Bank" size={96} />}
+                mark={<ExpenseDrawing preset="Calendar" size={96} />}
                 tier="takeover"
                 title={t("budgets.plan.empty.title")}
             />

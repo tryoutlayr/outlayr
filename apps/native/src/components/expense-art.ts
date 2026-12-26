@@ -29,7 +29,16 @@ export const printColors = {
 
 type Layer = readonly [color: keyof typeof printColors.light, path: string, strokeWidth?: number];
 
-export const accountArt = {
+export const toolArt = {
+    Calendar: [
+        ["yellow", "M17 29H94L89 92H17Z"],
+        ["paper", "M10 29H87L83 85H10Z"],
+        ["ink", "M10 29V85H83L87 29", 3],
+        ["red", "M8 17H89L88 37H8Z"],
+        ["ink", "M27 9V24M69 9V24", 6],
+        ["ink", "M34 48h4m12 0h4m12 0h4M18 61h4m12 0h4m12 0h4m12 0h4M18 74h4m12 0h4m12 0h4", 4],
+        ["red", "M58 55C47 50 38 64 50 68C61 71 64 56 54 54", 3],
+    ],
     Cash: [
         ["green", "M8 27H92V76H8Z"],
         ["paper", "M15 36H85V68H15Z", 2],

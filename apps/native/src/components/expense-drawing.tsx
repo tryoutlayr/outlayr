@@ -7,10 +7,10 @@ import { glyphShade } from "@/theme/shade";
 import { useIsDark } from "@/theme/use-is-dark";
 
 import { CategoryIcon } from "./category-icon";
-import { accountArt, expenseArt, printColors } from "./expense-art";
+import { expenseArt, printColors, toolArt } from "./expense-art";
 
-const drawings = { ...expenseArt, ...accountArt };
-type Expense = keyof typeof accountArt | (typeof CANONICAL_CATEGORY_NAMES.expense)[number];
+const drawings = { ...expenseArt, ...toolArt };
+type Expense = keyof typeof toolArt | (typeof CANONICAL_CATEGORY_NAMES.expense)[number];
 
 export function ExpenseDrawing({
     preset,
