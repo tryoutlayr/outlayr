@@ -1,3 +1,4 @@
+import { MAX_DICTATION_PREVIEWS } from "@outlayr/backend/confect/lib/voiceDraft";
 import type { StreamSession } from "@outlayr/backend/confect/voiceEntry.spec";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
@@ -17,6 +18,7 @@ import { countCaptureFill } from "@/data/autolog-cap-core";
 import { newId } from "@/domain/ids";
 import {
     judgeSilence,
+    sameWords,
     localIsoDate,
     startSilenceWatch,
     shouldPreview,
@@ -156,6 +158,7 @@ export interface UseVoiceEntryResult<Context> {
     listenAgain: () => void;
     /** The words heard so far while listening. */
     partial: string;
+    preview: ThreadTurn | null;
     phase: VoicePhase<Context>;
     picking: boolean;
     /** Shows an earlier card or plan again, which the next sentence may then correct. */
@@ -229,13 +232,14 @@ function heardIn(phase: VoicePhase, turns: readonly ThreadTurn[]): string | null
 /** One request, from its first microphone or sentence until its answer. The server counts its name once. */
 interface Capture {
     readonly id: string;
+    previews: number;
     /** The turn the server took the words on. A later request needs another name once its answer shows. */
     landed: number | null;
     /** Set once a call has carried the name: its answer can be lost after the server counted it. */
     sent: boolean;
 }
 
-const newCapture = (): Capture => ({ id: newId(), landed: null, sent: false });
+const newCapture = (): Capture => ({ id: newId(), landed: null, previews: 0, sent: false });
 
 type Attempt = {
     readonly capture: Capture;
@@ -302,6 +306,9 @@ function speakAttempt(
 
 interface ActiveTake extends VoiceTakeMetrics {
     lastPreview: string | null;
+    words: string;
+    previewing: boolean;
+    previewAt: number | null;
     previews: number;
     /** False for typed words and for a take sent again, whose own event has already gone out. */
     spoken: boolean;
@@ -318,6 +325,9 @@ const activeTake = (startedAt: number, spoken: boolean): ActiveTake => ({
     connectionDropped: false,
     previews: 0,
     lastPreview: null,
+    words: "",
+    previewing: false,
+    previewAt: null,
     spoken,
     takeId: null,
 });
@@ -373,6 +383,7 @@ interface VoicePorts<Context> {
     pool: CapturePool | undefined;
     retryRef: RefObject<Attempt | null>;
     setPhase: (phase: VoicePhase<Context>) => void;
+    setPreviewTake: (id: string | null) => void;
     /** The photo being sent, null for words. */
     setSending: (sight: Sight | null) => void;
     setSpoke: (spoke: boolean) => void;
@@ -420,6 +431,14 @@ function fail<Context>(
         endTake(ports.activeRef, reason);
         ports.setPhase({ kind: "failed", reason, transcript });
     }
+}
+
+function failInterruptedTake<Context>(ports: VoicePorts<Context>, reason: VoiceFailure) {
+    const words = ports.activeRef.current?.words;
+    if (words) {
+        ports.retryRef.current = { kind: "typed", capture: ports.captureRef.current, takeId: null, text: words };
+    }
+    fail(ports, ports.takeRef.current, reason, words || null);
 }
 
 /** A request already sent may finish on a full pool; a new one goes to the paywall. */
@@ -478,9 +497,14 @@ const openTakeStream: <Context>(ports: VoicePorts<Context>, take: number) => Eff
             speakAbortRef.current = controller;
         }
         const sentBefore = capture.sent;
+        const { dictate } = ports.latest.current.request;
         capture.sent = true;
         const result = yield* fromCommand(streamCommand, {
-            call: api.openStream(id === null ? { captureId: capture.id } : { captureId: capture.id, threadId: id }),
+            call: api.openStream({
+                captureId: capture.id,
+                ...(dictate && { dictate }),
+                ...(id !== null && { threadId: id }),
+            }),
             signal: controller.signal,
         }).pipe(Effect.exit);
         const answer = Exit.isSuccess(result) ? Option.getOrNull(result.value) : null;
@@ -508,6 +532,9 @@ const openTakeStream: <Context>(ports: VoicePorts<Context>, take: number) => Eff
             threadRef.current = answer.threadId;
             ports.setThreadId(answer.threadId);
             ports.activeRef.current.takeId = answer.takeId;
+            if (dictate) {
+                ports.setPreviewTake(answer.takeId);
+            }
             return answer.session;
         }
         if (answer.reason === "invalid" && id !== null) {
@@ -608,7 +635,7 @@ const sendAttempt: <Context>(
         }
     }
     // Asked again, words are said again, but a photo is already in hand.
-    retryRef.current = attempt.kind === "photo" ? again : null;
+    retryRef.current = attempt.kind === "photo" || sentRequest.dictate ? again : null;
     const reason = FAILURE_FOR[settled.reason];
     yield* trackCapturesWall(reason, ports.pool?.db);
     fail(ports, take, reason, settled.transcript ?? text);
@@ -651,12 +678,12 @@ const finishTake = Effect.fn("VoiceEntry.finishTake")(function* finishTake<Conte
         return;
     }
     if (!finished.ok) {
-        fail(ports, take, finished.reason);
+        failInterruptedTake(ports, finished.reason);
         return;
     }
     const { said } = finished;
     if (said.kind === "transcript" && said.text === "") {
-        fail(ports, take, "silent");
+        failInterruptedTake(ports, "silent");
         return;
     }
     if (said.kind === "transcript") {
@@ -747,6 +774,13 @@ function hearLevel<Context>(ports: VoicePorts<Context>, sample: number, at: numb
         setSpoke(true);
     }
     watchRef.current = judged.watch;
+    if (ports.latest.current.request.dictate && judged.verdict !== "tooLong" && judged.verdict !== "nothingSaid") {
+        const last = judged.watch.lastSpeechAt;
+        if (last !== null && at - last >= 700) {
+            previewPause(ports, last);
+        }
+        return;
+    }
     if (judged.verdict !== "keep") {
         start(
             finishTake(
@@ -759,6 +793,29 @@ function hearLevel<Context>(ports: VoicePorts<Context>, sample: number, at: numb
     }
 }
 
+function previewPause<Context>(ports: VoicePorts<Context>, lastSpeech: number) {
+    const active = ports.activeRef.current;
+    const capture = ports.captureRef.current;
+    const threadId = ports.threadRef.current;
+    if (
+        !active?.takeId ||
+        !threadId ||
+        active.previewing ||
+        active.previewAt === lastSpeech ||
+        !active.words ||
+        capture.previews >= MAX_DICTATION_PREVIEWS
+    ) {
+        return;
+    }
+    if (active.lastPreview !== null && sameWords(active.lastPreview, active.words)) {
+        return;
+    }
+    capture.previews += 1;
+    active.previewing = true;
+    active.previewAt = lastSpeech;
+    sendPreview(ports, active, threadId, active.takeId, active.words);
+}
+
 function hearPartial<Context>(ports: VoicePorts<Context>, text: string, probability?: number) {
     const active = ports.activeRef.current;
     const threadId = ports.threadRef.current;
@@ -766,6 +823,10 @@ function hearPartial<Context>(ports: VoicePorts<Context>, text: string, probabil
         return;
     }
     active.firstWordsAt ??= Date.now();
+    if (ports.latest.current.request.dictate) {
+        active.words = text.trim();
+        return;
+    }
     if (
         // Scribe can write a word into silence, so nothing is read before the microphone hears a voice.
         ports.watchRef.current?.lastSpeechAt == null ||
@@ -775,6 +836,16 @@ function hearPartial<Context>(ports: VoicePorts<Context>, text: string, probabil
     ) {
         return;
     }
+    sendPreview(ports, active, threadId, active.takeId, text);
+}
+
+function sendPreview<Context>(
+    ports: VoicePorts<Context>,
+    active: ActiveTake,
+    threadId: string,
+    takeId: string,
+    text: string
+) {
     active.lastPreview = text;
     active.previews += 1;
     const { answered, request, reviewed, zone } = ports.latest.current;
@@ -783,11 +854,20 @@ function hearPartial<Context>(ports: VoicePorts<Context>, text: string, probabil
         after: answeredOrder(answered, threadId),
         card: answeredOrder(reviewed, threadId),
         threadId,
-        takeId: active.takeId,
+        takeId,
         today: localIsoDate(new Date(), zone),
         transcript: text,
     };
-    ports.start(ports.api.previewText(args).pipe(Effect.catchCause(() => Effect.void)));
+    ports.start(
+        ports.api.previewText(args).pipe(
+            Effect.catchCause(() => Effect.void),
+            Effect.ensuring(
+                Effect.sync(() => {
+                    active.previewing = false;
+                })
+            )
+        )
+    );
 }
 
 function streamFailed<Context>(ports: VoicePorts<Context>, error: TranscriptStreamError) {
@@ -797,8 +877,11 @@ function streamFailed<Context>(ports: VoicePorts<Context>, error: TranscriptStre
     }
     if (error.reason === "offline") {
         active.connectionDropped = true;
+        if (ports.latest.current.request.dictate && ports.watchRef.current) {
+            ports.start(finishTake(ports, ports.takeRef.current, "limit"));
+        }
     } else if (error.reason === "silent" && ports.watchRef.current) {
-        fail(ports, ports.takeRef.current, "silent");
+        failInterruptedTake(ports, "silent");
         supersedeTake(ports);
     }
 }
@@ -808,6 +891,7 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
     const startedAt = yield* Clock.currentTimeMillis;
     supersedeTake(ports);
     ports.retryRef.current = null;
+    ports.setPreviewTake(null);
     ports.setSending(null);
     ports.activeRef.current = activeTake(startedAt, true);
     if (stopAtPool(ports, ports.captureRef.current, null)) {
@@ -894,6 +978,7 @@ export function useVoiceEntry<Context>({
     const [picking, setPicking] = useState(false);
     const [sights, setSights] = useState<ReadonlyMap<string, Sight>>(() => new Map());
     const [spoke, setSpoke] = useState(false);
+    const [previewTake, setPreviewTake] = useState<string | null>(null);
     /** Bumped by every cancel/listenAgain so a stop racing a start cannot land on the wrong take. */
     const takeRef = useRef(0);
     const watchRef = useRef<SilenceWatch | null>(null);
@@ -914,7 +999,7 @@ export function useVoiceEntry<Context>({
         language,
         onMicError: () => {
             const { current } = portsRef;
-            fail(current, current.takeRef.current, "provider");
+            failInterruptedTake(current, "provider");
             supersedeTake(current);
         },
         onPartial: (text, probability) => hearPartial(portsRef.current, text, probability),
@@ -941,6 +1026,7 @@ export function useVoiceEntry<Context>({
         pool,
         retryRef,
         setPhase,
+        setPreviewTake,
         setSending,
         setSpoke,
         setThreadId,
@@ -957,6 +1043,10 @@ export function useVoiceEntry<Context>({
         let disposed = false;
         queueMicrotask(() => {
             if (!disposed) {
+                if (request.dictate) {
+                    start(startTake(portsRef.current));
+                    return;
+                }
                 const take = takeRef.current;
                 // Android can tear the app down under the camera, and the photo is handed over on the way back. Asked
                 // before the mic opens, which would count another capture.
@@ -1012,7 +1102,9 @@ export function useVoiceEntry<Context>({
             ? settledPhase.order === landed
             : landed !== null && settledPhase.kind === "failed" && settledPhase.reason === "unclear";
         if (answeredNow) {
-            captureRef.current = newCapture();
+            if (!request.dictate) {
+                captureRef.current = newCapture();
+            }
             retryRef.current = null;
         }
         if (settledPhase.kind === "failed") {
@@ -1090,6 +1182,11 @@ export function useVoiceEntry<Context>({
         level: transcript.level,
         listenAgain,
         partial: transcript.partial,
+        preview:
+            previewTake === null || settledPhase.kind !== "listening"
+                ? null
+                : (thread.find((turn) => turn.provisional && turn.takeId === previewTake && turn.proposed !== null) ??
+                  null),
         phase: settledPhase,
         picking,
         reopen,

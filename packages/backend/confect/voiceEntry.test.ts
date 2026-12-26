@@ -19,11 +19,13 @@ import { captureLimiter, FREE_CAPTURE_CONFIG } from "./lib/captures";
 import { namesWithinBudget } from "./lib/ledgerPrompt";
 import { fixedBurst, perUserBurst } from "./lib/limits";
 import { runEdge } from "./lib/runEdge";
+import { MAX_DICTATION_PREVIEWS } from "./lib/voiceDraft";
 import { authenticatedAs, seedAuthUser } from "./test.helpers";
 import {
     CONTEXT_TURNS,
     DELETE_BATCH,
     ENDED_THREAD_GRACE_MS,
+    MAX_DICTATION_TAKES,
     normalizeDraft,
     proposeDraft,
     normalizeQuotes,
@@ -1097,6 +1099,62 @@ describe("a named capture", () => {
 
         await asUser.action(api.voiceEntry.speakText, { ...spoken, captureId: "capture-2", threadId });
         await expect(captures()).resolves.toBe(before - 2);
+    });
+
+    it("shares one allowance and one live draft limit across takes, keeping Finish after the last preview", async () => {
+        const { asUser, captures, threadId } = await signedIn();
+        const before = await captures();
+        const open = () =>
+            asUser.mutation(internal.voiceEntry.admitStream, {
+                captureId,
+                dictate: true,
+                realtime: true,
+                threadId,
+            });
+        const take = async () => {
+            const opened = await open();
+            if (opened.status !== "ok" || !opened.takeId) {
+                throw new Error("Expected an admitted take");
+            }
+            return opened.takeId;
+        };
+        let takeId = await take();
+        const parse = (mode: "preview" | "final", said: string) =>
+            asUser.mutation(internal.voiceEntry.beginTurn, { context: "ledger", mode, said, takeId, threadId });
+        for (let i = 0; i < MAX_DICTATION_PREVIEWS; i += 1) {
+            if (i === 4) {
+                await expect(parse("final", "coffee and lunch")).resolves.toMatchObject({ reuse: false });
+                takeId = await take();
+            }
+            await expect(parse("preview", `coffee ${i}`)).resolves.toMatchObject({ reuse: false });
+        }
+        await expect(parse("preview", "coffee and taxi")).resolves.toBeNull();
+        await expect(parse("final", "taxi 12")).resolves.toMatchObject({ reuse: false });
+        takeId = await take();
+        await expect(parse("preview", "cash")).resolves.toBeNull();
+        await expect(parse("final", "cash too")).resolves.toMatchObject({ reuse: false });
+        await expect(captures()).resolves.toBe(before - 1);
+    });
+
+    it("refuses excess dictation takes and retries instead of using another free capture", async () => {
+        vi.stubEnv("VOICE_ENTRY_CAPACITY", "30");
+        const { asUser, captures } = await signedIn();
+        const before = await captures();
+        const admit = () => asUser.mutation(internal.voiceEntry.admit, { captureId, dictate: true });
+        for (let i = 0; i < MAX_DICTATION_TAKES; i += 1) {
+            await expect(admit()).resolves.toBe("ok");
+        }
+        await expect(admit()).resolves.toBe("rateLimited");
+        await expect(asUser.mutation(internal.voiceEntry.admit, { captureId })).resolves.toBe("rateLimited");
+        await expect(captures()).resolves.toBe(before - 1);
+    });
+
+    it("applies the hourly voice bucket to Say more even on an existing capture", async () => {
+        vi.stubEnv("VOICE_ENTRY_CAPACITY", "1");
+        const { asUser } = await signedIn();
+        const admit = () => asUser.mutation(internal.voiceEntry.admit, { captureId, dictate: true });
+        await expect(admit()).resolves.toBe("ok");
+        await expect(admit()).resolves.toBe("rateLimited");
     });
 
     it("counts a reused name again once it has carried more than one request's worth", async () => {

@@ -5,7 +5,7 @@ import { useVoiceAvailability } from "@/hooks/use-ori-availability";
 import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
 
-export const DICTATE = "/transactions/voice";
+export const DICTATE = "/transactions/dictate";
 
 export function useLogAddButton() {
     const t = useTranslation();

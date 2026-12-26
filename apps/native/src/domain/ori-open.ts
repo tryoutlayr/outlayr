@@ -4,6 +4,7 @@ import type { Href } from "expo-router";
 import type { OpenScreen } from "@/lib/cloud-ai";
 
 import { BALANCES_ACCOUNTS, BALANCES_CATEGORIES } from "./balances";
+import { newId } from "./ids";
 import { paywallHref } from "./paywall-trigger";
 import { uniqueMatch } from "./voice-entry";
 
@@ -41,7 +42,25 @@ export const ORI_FROM_ADD = { params: { from: "add" }, pathname: "/transactions/
 
 export type OriAbout = { kind: "short" } | { kind: "charge" | "installment" | "account" | "budget"; id: string };
 
-export type OriParams = Partial<Record<"from" | "about" | "aboutId" | "notice", string>>;
+let handoff: { token: string; text: string } | null = null;
+
+export function oriFromDictation(text: string) {
+    const token = newId();
+    handoff = { token, text };
+    return { pathname: "/transactions/voice", params: { from: "dictate", token } } as const satisfies Href;
+}
+
+export function handedOffWords(token?: string) {
+    return handoff && token === handoff.token ? handoff.text : "";
+}
+
+export function clearHandedOffWords(token?: string) {
+    if (handoff?.token === token) {
+        handoff = null;
+    }
+}
+
+export type OriParams = Partial<Record<"token" | "from" | "about" | "aboutId" | "notice", string>>;
 
 export function oriNoticeHref(about: OriAbout, notice: string) {
     return {
@@ -74,7 +93,7 @@ export function noticeAbout({ from, about, aboutId }: OriParams): OriAbout | und
 }
 
 export function oriWaits(params?: OriParams) {
-    return params?.from === ORI_FROM_ADD.params.from || params?.from === "notice";
+    return params?.from === ORI_FROM_ADD.params.from || params?.from === "notice" || params?.from === "dictate";
 }
 
 /** Null for a screen a newer server knows and this build does not. */

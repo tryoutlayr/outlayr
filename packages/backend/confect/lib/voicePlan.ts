@@ -1,5 +1,6 @@
 import { clampDate, draftCurrency, pickKnown, trimTo } from "./ledgerPrompt";
 import type { LedgerContext } from "./ledgerPrompt";
+import { MAX_STEPS } from "./voiceDraft";
 import type { EntryChange, EntryFind, PlanStep, VoiceDraft } from "./voiceDraft";
 import { MONEY_RULES, moneyFields, normalizeMoneyStep } from "./voiceMoneySteps";
 import type { QuestionPeriod } from "./voiceQuestion";
@@ -20,7 +21,7 @@ import {
 } from "./voiceStep";
 import type { EntryStepOutput, SetField, StepOutput } from "./voiceStep";
 
-export const MAX_STEPS = 20;
+export { MAX_STEPS } from "./voiceDraft";
 
 export const PLAN_RULES = [
     'plan is set, with found false and miss null, when the latest transcript asks for two or more things at once, for any of the things listed below that are always a plan, or to change or delete something already saved in the ledger ("change yesterday\'s taxi to 12", "delete my last expense", "move every Uber to Transport"); otherwise leave it out. One new transaction alone is never a plan, and changing the unsaved draft is a correction, not a plan. Questions are never part of a plan.',

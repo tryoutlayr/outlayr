@@ -3,6 +3,9 @@ import * as Schema from "effect/Schema";
 import { ReceiptDraft } from "../receiptScan.spec";
 import { QuestionPeriod, VoiceQuestion } from "./voiceQuestion";
 
+export const MAX_DICTATION_PREVIEWS = 8;
+export const MAX_STEPS = 20;
+
 export const RecurrenceUnit = Schema.Literals(["day", "week", "month", "year"]);
 
 export type RecurrenceUnit = typeof RecurrenceUnit.Type;

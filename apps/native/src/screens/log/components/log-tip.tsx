@@ -10,6 +10,7 @@ import { useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
+import { DICTATE } from "@/components/use-log-add-button";
 import { useAccountBalance, useBankAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
 import { useMeta } from "@/data/app-meta";
@@ -124,7 +125,7 @@ function ShortArmTip({ db }: { db: Database }) {
         posthog?.capture("tip_tapped", { tip: next });
         markDone({ db, tip: next });
         if (next === "voice") {
-            router.push("/transactions/voice");
+            router.push(DICTATE);
             return;
         }
         if (next === "autolog") {

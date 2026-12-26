@@ -4,7 +4,6 @@ import { useBankAccounts } from "@/data/accounts";
 import { useCategoriesByNamespace } from "@/data/categories";
 import { useLedgerZone } from "@/data/ledger-zone";
 import type { Database } from "@/db/client";
-import type { CategoryCandidate } from "@/domain/voice-entry";
 
 export function usePromptLedger(db: Database, currency: string) {
     const accounts = useBankAccounts(db);
@@ -18,10 +17,8 @@ export function usePromptLedger(db: Database, currency: string) {
             // SAFETY: filtered to a non-null name just above.
             name: parent.name as string,
         }));
-    const candidates: CategoryCandidate[] = parents.flatMap((parent) => [
-        { id: parent.id, income: parent.income, name: parent.name },
-        ...parent.children.map((child) => ({ id: child.id, income: child.income, name: child.name })),
-    ]);
+    const categories = parents.flatMap((parent) => [parent, ...parent.children]);
+    const candidates = categories.map(({ id, income, name }) => ({ id, income, name }));
     const bounded = boundedPromptNames({ accounts: accounts.map((account) => account.name), categoryTree });
     const live = {
         accountIds: new Set(accounts.map((account) => account.id)),
@@ -40,5 +37,5 @@ export function usePromptLedger(db: Database, currency: string) {
         zone: useLedgerZone(db),
         currency,
     };
-    return { accounts, bounded, context, live };
+    return { accounts, categories, bounded, context, live };
 }

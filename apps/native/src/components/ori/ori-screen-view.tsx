@@ -57,7 +57,7 @@ const ORI_HEIGHT = 48;
 /** Her greeting, which wraps to a second line once the text is large. */
 const GREETING_HEIGHT = 126;
 
-const FAILURE_KEY = {
+export const FAILURE_KEY = {
     cameraDenied: "receipt.failed.denied",
     denied: "voice.failed.denied",
     noCamera: "receipt.failed.noCamera",

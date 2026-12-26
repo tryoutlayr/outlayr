@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { readAutologUsage, writeAutologAccess } from "@/data/autolog-cap-core";
 import { migratedDatabase } from "@/db/test-database";
 import type { CapturePool } from "@/hooks/use-capture-pool";
 import type { RealtimeStart, Take } from "@/hooks/use-realtime-transcript";
@@ -93,13 +94,13 @@ function makeTransport(overrides: Partial<VoiceThreadTransport> = {}): VoiceThre
     };
 }
 
-function mount(transport: VoiceThreadTransport, pool?: CapturePool, waits = false) {
+function mount(transport: VoiceThreadTransport, pool?: CapturePool, waits = false, dictate = false) {
     return renderHook(() =>
         useVoiceEntry({
             context: { currency: "USD" },
             language: "en",
             pool,
-            request: REQUEST,
+            request: dictate ? { ...REQUEST, dictate } : REQUEST,
             transport,
             waits,
         })
@@ -120,6 +121,33 @@ beforeEach(() => {
 });
 
 describe("useVoiceEntry", () => {
+    it("charges the device pool only once when Say more finishes a second take", async () => {
+        const db = migratedDatabase();
+        await Effect.runPromise(writeAutologAccess(db, "free"));
+        const pool = { db, full: false, openPaywall: vi.fn() };
+        const transport = makeTransport({ speakText: () => Effect.succeed({ ...OK, order: turns.length + 1 }) });
+        transcript.finish.mockResolvedValue({ kind: "transcript", text: "coffee" });
+        const { result, rerender } = mount(transport, pool, false, true);
+        for (const order of [1, 2]) {
+            await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+            await act(async () => {
+                result.current.finish();
+            });
+            await waitFor(() => expect(result.current.phase.kind).toBe("thinking"));
+            turns = [...turns, { ...ANSWERED, order }];
+            rerender();
+            await waitFor(() => expect(result.current.phase.kind).toBe("missed"));
+            if (order === 1) {
+                pool.full = true;
+                await act(async () => {
+                    result.current.listenAgain();
+                });
+            }
+        }
+        const usage = await Effect.runPromise(readAutologUsage(db));
+        expect(Object.values(usage).map(({ used }) => used)).toStrictEqual([1]);
+    });
+
     it("cancels an open spoken take when typed text is sent and ignores the old take's late answer", async () => {
         const oldSpeak = deferred<SpeakOutcome>();
         const transport = makeTransport({

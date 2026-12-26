@@ -2,6 +2,7 @@ import { installmentAppsIn, installmentRegion } from "@outlayr/money/institution
 import { useRouter } from "expo-router";
 
 import type { ActionMenuItem } from "@/components/action-menu";
+import { DICTATE } from "@/components/use-log-add-button";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useBankAccounts } from "@/data/accounts";
 import { useCanExchange } from "@/hooks/use-can-exchange";
@@ -78,7 +79,7 @@ export function useLogAddMenu(): LogAddMenu {
         {
             id: "voice",
             label: t("log.add.voice"),
-            onPress: () => router.push("/transactions/voice"),
+            onPress: () => router.push(DICTATE),
             icon: "mic",
         },
         ...(canTransfer

@@ -238,6 +238,7 @@ export const pdfImport = Effect.fn("Cloud.pdfImport")(function* pdfImport({ byte
 export const VOICE_TURNS_QUERY = api.voiceEntry.turns;
 
 export interface SpeakRequest {
+    dictate?: boolean;
     accounts: string[];
     /** The turn whose answer is on screen, -1 for none. */
     after: number;
@@ -291,7 +292,11 @@ export type PreviewTextRequest = Omit<SpeakTextRequest, "captureId"> & { takeId:
 export interface VoiceThreadTransport {
     end: (threadId: string) => Effect.Effect<null, CloudError>;
     look: (args: LookRequest) => Effect.Effect<SpeakOutcome, CloudError>;
-    openStream: (args: { captureId: string; threadId?: string }) => Effect.Effect<OpenStreamOutcome, CloudError>;
+    openStream: (args: {
+        captureId: string;
+        dictate?: boolean;
+        threadId?: string;
+    }) => Effect.Effect<OpenStreamOutcome, CloudError>;
     previewText: (args: PreviewTextRequest) => Effect.Effect<void, CloudError>;
     speak: (args: SpeakRequest) => Effect.Effect<SpeakOutcome, CloudError>;
     speakText: (args: SpeakTextRequest) => Effect.Effect<SpeakOutcome, CloudError>;

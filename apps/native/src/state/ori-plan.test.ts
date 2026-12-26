@@ -16,13 +16,14 @@ import type { TransactionInput } from "@/data/transactions-core";
 import { transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
 import { transactionalDatabase } from "@/db/test-database";
+import { dictationWrites } from "@/domain/dictation";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
 import { chosenWrites, filedRows, filingKey, resolveOriPlan, toggled } from "@/domain/ori-plan";
 import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
 import type { EntryChange, EntryFind, PlanStep, VoiceDraft } from "@/lib/cloud-ai";
 
 import { undoLedgerChange } from "./ledger-change";
-import { saveOriPlan } from "./ori-plan";
+import { saveOriPlan, undoOriPlan } from "./ori-plan";
 
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
 vi.mock("./surfaces-commands", () => ({ rearmInstallmentReminders: () => undefined }));
@@ -319,6 +320,26 @@ describe("a plan carried out", () => {
         expect(
             db.all(sql`SELECT amount, categoryId FROM transactions WHERE note = 'Workshop' AND deletedAt IS NULL`)
         ).toStrictEqual([{ amount: 45, categoryId: transport }]);
+    });
+
+    it("rolls back the first dictated expense if the next insert fails, then undoes a retry as one change", async () => {
+        const { db, plan } = await setUp();
+        const drafts = plan(add({ accountName: "Zinli" }), add({ accountName: "Banesco", merchant: "Taxi" })).flatMap(
+            ({ write }) => (write?.do === "add" && write.draft.kind === "entry" ? [{ original: write.draft }] : [])
+        );
+        const writes = dictationWrites(drafts);
+        if (!writes) {
+            throw new Error("Expected a complete dictation");
+        }
+        db.run(sql`CREATE TRIGGER fail_taxi BEFORE INSERT ON transactions WHEN NEW.note = 'Taxi'
+            BEGIN SELECT RAISE(ABORT, 'full'); END`);
+        expect(Exit.isFailure(await Effect.runPromiseExit(saveOriPlan(db, writes, false)))).toBe(true);
+        expect(live(db)).toStrictEqual([]);
+        db.run(sql`DROP TRIGGER fail_taxi`);
+        const saved = await run(saveOriPlan(db, writes, false));
+        expect(live(db)).toHaveLength(2);
+        await run(undoOriPlan(db, saved));
+        expect(live(db)).toStrictEqual([]);
     });
 
     it("writes nothing when one change can no longer be made, and undoes the whole of one that was", async () => {

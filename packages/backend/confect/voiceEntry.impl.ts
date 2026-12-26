@@ -84,10 +84,17 @@ const ledgerContext = (args: Pick<LedgerContext, "accounts" | "categoryTree" | "
         today: args.today,
     }) satisfies LedgerContext;
 
+const DICTATION_INSTRUCTIONS = [
+    VOICE_INSTRUCTIONS,
+    "In dictation the transcript is one continuous list, including corrections. Return all complete expenses and income in original spoken order. Omit an incomplete trailing item until its amount is clear. A correction replaces its item in place. Never infer an account that was not said for that item.",
+    "Include the previous draft or planned items in that list when adding more. Preserve repeated purchases. Use an add plan for multiple entries, never edits to the ledger. For other requests return unsupported.",
+].join("\n");
+
 const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     readonly after: number | undefined;
     readonly card: number | undefined;
     readonly context: LedgerContext;
+    readonly dictate?: boolean | undefined;
     readonly mode: "preview" | "final" | "paid";
     readonly model: TextModel;
     readonly takeId?: string | undefined;
@@ -139,7 +146,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
                     Queue.offerUnsafe(partials, draft);
                 }
             },
-            system: VOICE_INSTRUCTIONS,
+            system: turn.dictate ? DICTATION_INSTRUCTIONS : VOICE_INSTRUCTIONS,
             timeout: Duration.millis(timeoutMs),
         }).pipe(Effect.option);
     let answered = yield* generate(mode === "preview" ? PREVIEW_TIMEOUT_MS : PARSE_TIMEOUT_MS);
@@ -253,14 +260,28 @@ const endThread = FunctionImpl.make(
 /** One mutation reuses or counts, so a stream and typed words sent together cost one capture and one burst. */
 const admitVoiceCapture = Effect.fn("VoiceEntry.admitVoiceCapture")(function* admitVoiceCapture(
     identity: UserIdentity,
-    captureId: string | undefined
+    captureId: string | undefined,
+    dictate = false
 ) {
     const ctx = yield* MutationCtx;
     const userId = identity.tokenIdentifier;
-    if (captureId !== undefined && (yield* reuseCapture(ctx.db, userId, captureId))) {
-        return "ok" as const;
+    if (dictate && !(yield* takeBurst(ctx, identity, "voiceEntry")).ok) {
+        return "rateLimited" as const;
     }
-    if (!(yield* takeBurst(ctx, identity, "voiceEntry")).ok) {
+    if (captureId !== undefined) {
+        const reuse = yield* reuseCapture(ctx.db, userId, captureId, dictate);
+        if (reuse !== "new") {
+            if (
+                reuse === "ok" &&
+                dictate &&
+                !(yield* Effect.promise(() => rateLimiter.limit(ctx, "voiceEntryGlobal"))).ok
+            ) {
+                return "rateLimited" as const;
+            }
+            return reuse;
+        }
+    }
+    if (!dictate && !(yield* takeBurst(ctx, identity, "voiceEntry")).ok) {
         return "rateLimited" as const;
     }
     const admitted = yield* admitCapture(
@@ -269,7 +290,7 @@ const admitVoiceCapture = Effect.fn("VoiceEntry.admitVoiceCapture")(function* ad
         Effect.promise(() => rateLimiter.limit(ctx, "voiceEntryGlobal"))
     );
     if (admitted === "ok" && captureId !== undefined) {
-        const counted = yield* rememberCapture(ctx.db, userId, captureId);
+        const counted = yield* rememberCapture(ctx.db, userId, captureId, dictate);
         const scheduler = yield* Scheduler;
         yield* scheduler.runAfter(Duration.millis(THREAD_TTL_MS), refs.internal.voiceEntry.expireCapture, {
             captureId: counted,
@@ -281,12 +302,12 @@ const admitVoiceCapture = Effect.fn("VoiceEntry.admitVoiceCapture")(function* ad
 const admit = FunctionImpl.make(
     spec,
     "admit",
-    Effect.fn("VoiceEntry.admit")(function* admit({ captureId }) {
+    Effect.fn("VoiceEntry.admit")(function* admit({ captureId, dictate }) {
         const identity = yield* liveIdentity(yield* MutationCtx);
         if (identity === null) {
             return "notEntitled" as const;
         }
-        return yield* admitVoiceCapture(identity, captureId);
+        return yield* admitVoiceCapture(identity, captureId, dictate);
     }, Effect.orDie)
 );
 
@@ -334,7 +355,7 @@ const speak = FunctionImpl.make(
                     if ((yield* ownsThread(ctx, args.threadId)) === null) {
                         return yield* refuse("invalid");
                     }
-                    yield* countCapture(args.captureId);
+                    yield* countCapture(args.captureId, args.dictate);
                     return { speech: resolved.value };
                 }),
                 args,
@@ -350,6 +371,7 @@ const speak = FunctionImpl.make(
                 after: args.after,
                 card: args.card,
                 context: ledgerContext(args),
+                dictate: args.dictate,
                 mode: "paid",
                 model,
                 takeId: args.takeId,
@@ -362,7 +384,7 @@ const speak = FunctionImpl.make(
     )
 );
 
-const issueCredit = Effect.fn("VoiceEntry.issueCredit")(function* issueCredit(threadId: string) {
+const issueCredit = Effect.fn("VoiceEntry.issueCredit")(function* issueCredit(threadId: string, dictation?: string) {
     const reader = yield* DatabaseReader;
     const writer = yield* DatabaseWriter;
     const now = yield* Clock.currentTimeMillis;
@@ -376,7 +398,7 @@ const issueCredit = Effect.fn("VoiceEntry.issueCredit")(function* issueCredit(th
             yield* writer.table(voiceStreamCreditsTable).delete(credit._id);
         }
     }
-    return yield* writer.table(voiceStreamCreditsTable).insert({ threadId });
+    return yield* writer.table(voiceStreamCreditsTable).insert({ threadId, dictation });
 });
 
 const spendStream = FunctionImpl.make(
@@ -399,7 +421,7 @@ const spendStream = FunctionImpl.make(
 const admitStream = FunctionImpl.make(
     spec,
     "admitStream",
-    Effect.fn("VoiceEntry.admitStream")(function* admitStream({ captureId, realtime, threadId }) {
+    Effect.fn("VoiceEntry.admitStream")(function* admitStream({ captureId, dictate, realtime, threadId }) {
         const ctx = yield* MutationCtx;
         const identity = yield* liveIdentity(ctx);
         if (identity === null) {
@@ -412,13 +434,13 @@ const admitStream = FunctionImpl.make(
             return { status: "rateLimited" as const };
         }
         if (realtime) {
-            const status = yield* admitVoiceCapture(identity, captureId);
+            const status = yield* admitVoiceCapture(identity, captureId, dictate);
             if (status !== "ok") {
                 return { status };
             }
         }
         const id = threadId ?? (yield* createThread(identity));
-        const takeId = realtime ? yield* issueCredit(id) : null;
+        const takeId = realtime ? yield* issueCredit(id, dictate ? captureId : undefined) : null;
         return { status: "ok" as const, takeId, threadId: id };
     }, Effect.orDie)
 );
@@ -443,6 +465,7 @@ const openStream = FunctionImpl.make(
             // Before the token, so a caller out of captures cannot keep asking the provider for tokens.
             const admitted = yield* runMutation(refs.internal.voiceEntry.admitStream, {
                 captureId: args.captureId,
+                dictate: args.dictate,
                 realtime: Option.isSome(realtime),
                 threadId: args.threadId,
             }).pipe(
@@ -482,7 +505,7 @@ const textTurn = Effect.fn("VoiceEntry.textTurn")(
                     if ((yield* ownsThread(ctx, args.threadId)) === null) {
                         return yield* refuse("invalid");
                     }
-                    yield* countCapture(args.captureId);
+                    yield* countCapture(args.captureId, args.dictate);
                 }
             }),
             args,
@@ -497,6 +520,7 @@ const textTurn = Effect.fn("VoiceEntry.textTurn")(
             after: args.after,
             card: args.card,
             context: ledgerContext(args),
+            dictate: args.dictate,
             mode: named ? "paid" : mode,
             model,
             takeId: args.takeId,

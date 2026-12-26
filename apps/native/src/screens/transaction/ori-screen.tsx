@@ -41,7 +41,7 @@ import { pendingCategoryFor } from "@/domain/category-presets";
 import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
 import type { Brand } from "@/domain/ori-brand";
-import { noticeAbout, openHref, oriWaits } from "@/domain/ori-open";
+import { clearHandedOffWords, handedOffWords, noticeAbout, openHref, oriWaits } from "@/domain/ori-open";
 import type { OriAbout, OriParams } from "@/domain/ori-open";
 import { addsAccount, chosenWrites, isSettingWrite, onlyQuestion, wornDomain } from "@/domain/ori-plan";
 import type { PlanWrite } from "@/domain/ori-plan";
@@ -220,7 +220,10 @@ function OriSession({
     const latch = useCommitLatch();
     const [saving, setSaving] = useState(false);
     const [slip, setSlip] = useState<{ key: number; notice: SavedNotice } | null>(null);
-    const [inputText, setInputText] = useState("");
+    const [inputText, setInputText] = useState(() => handedOffWords(origin.token));
+    useLayoutMirror([origin.token], ([token]) => {
+        clearHandedOffWords(token);
+    });
     const inputRef = useRef<OriInputHandle | null>(null);
     const timers = useTimers();
     const [reader, setReader] = useState<ReactNode>(null);

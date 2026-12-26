@@ -18,6 +18,7 @@ import { autologMonthKey } from "@/domain/autolog-cap";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
+import { DictateFixture } from "@/screens/dev/dictate-fixture";
 import {
     OriAnswerFixture,
     OriFixture,
@@ -56,6 +57,7 @@ const SHEETS = [
     "product-news",
     "product-news-signup",
     "voice-account",
+    "dictate",
     "ori-flow",
     "ori-guide",
     "ori-opening",
@@ -98,6 +100,7 @@ const ORI_STATES: Partial<Record<(typeof SHEETS)[number], OriFixtureState>> = {
 
 const ORI_FIXTURES: Partial<Record<(typeof SHEETS)[number], ComponentType<{ matching?: string; state?: string }>>> = {
     "ori-answer": OriAnswerFixture,
+    dictate: DictateFixture,
     "ori-flow": OriFlowFixture,
     "ori-guide": OriGuideFixture,
     "ori-opening": OriOpeningFixture,

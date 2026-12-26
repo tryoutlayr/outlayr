@@ -20,12 +20,17 @@ type Planned = Extract<VoicePhase<ReturnType<typeof usePromptLedger>["context"]>
 
 export function useVoiceRecorder(
     db: Database,
-    { onboarding = false, waits = false }: { onboarding?: boolean; waits?: boolean } = {}
+    {
+        dictate = false,
+        onboarding = false,
+        waits = false,
+    }: { dictate?: boolean; onboarding?: boolean; waits?: boolean } = {}
 ) {
     const { language } = useLanguage();
     const currency = useGlobalCurrency(db);
-    const { accounts, bounded, context, live } = usePromptLedger(db, currency);
+    const { accounts, categories, bounded, context, live } = usePromptLedger(db, currency);
     const request = {
+        ...(dictate && { dictate }),
         accounts: bounded.accounts,
         categoryTree: bounded.categoryTree,
         currency,
@@ -46,7 +51,9 @@ export function useVoiceRecorder(
     });
     const { phase } = recording;
     const proposal = useResolvedPhase(phase, (next) =>
-        next.kind === "review" ? resolveVoiceDraft({ ...next.context, draft: next.draft, now: new Date() }) : null
+        !dictate && next.kind === "review"
+            ? resolveVoiceDraft({ ...next.context, draft: next.draft, now: new Date() })
+            : null
     );
     const calendar = useInsightsCalendar(db);
     const pending = usePendingDeletes();
@@ -56,7 +63,7 @@ export function useVoiceRecorder(
         const ledger = readOriPlanLedger(db, now, pending);
         return resolveOriPlan({ calendar, context: sent, language, ledger, locked, now, plan });
     };
-    const reading = useResolvedPhase(phase, (next) => (next.kind === "planned" ? readPlan(next) : null));
+    const reading = useResolvedPhase(phase, (next) => (!dictate && next.kind === "planned" ? readPlan(next) : null));
 
-    return { accounts, context, currency, live, locked, proposal, reading, readPlan, recording };
+    return { accounts, categories, context, currency, live, locked, proposal, reading, readPlan, recording };
 }

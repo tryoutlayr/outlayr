@@ -35,11 +35,8 @@ export function OriLiveWords({ partial }: { partial: string }) {
     const reducedMotion = useReducedMotion();
     const lineHeight = useCappedLineHeight(34, LARGEST_TITLE_FONT_SCALE);
     return (
-        <View
-            accessibilityLabel={partial}
-            accessible
-            className="flex-row flex-wrap items-baseline justify-center gap-x-1.5"
-        >
+        // Not items-baseline: iOS can crash measuring it while words change, and one text size lines up anyway.
+        <View accessibilityLabel={partial} accessible className="flex-row flex-wrap items-start gap-x-1.5">
             {liveWords(partial, LIVE_WORDS).map(({ key, word }) => (
                 <Animated.View entering={reducedMotion ? QUICK_IN : riseIn} key={key}>
                     <Text

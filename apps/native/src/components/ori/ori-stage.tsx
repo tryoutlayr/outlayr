@@ -321,8 +321,8 @@ export function OriWords({ text }: { text: string }) {
 
 /** A value on the card that a spoken word can land on. */
 export function OriTarget({ children, field }: { children: ReactNode; field: OriField }) {
-    const stage = useStage();
-    const [hold] = useState(() => stage.holdField(field));
+    const stage = useContext(StageContext);
+    const [hold] = useState(() => stage?.holdField(field));
     const flying = use(FlyingContext);
     const landing = flying?.list.some((flight) => flight.field === field) === true ? flying.arrival : null;
     const style = useAnimatedStyle(() => ({ opacity: landing === null ? 1 : landing.get() }));

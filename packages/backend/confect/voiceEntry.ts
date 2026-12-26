@@ -36,7 +36,7 @@ import type { LedgerContext } from "./lib/ledgerPrompt";
 import { refsTo } from "./lib/refsTo";
 import { runTransactionEdge } from "./lib/runEdge";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
-import { DRAFT_FIELDS, QUOTE_FIELDS, RecurrenceUnit } from "./lib/voiceDraft";
+import { MAX_DICTATION_PREVIEWS, DRAFT_FIELDS, QUOTE_FIELDS, RecurrenceUnit } from "./lib/voiceDraft";
 import type { PlanStep, ProposedDraft, VoiceDraft, VoiceQuote, VoiceRecurrence } from "./lib/voiceDraft";
 import { addedFields, normalizePlan, PLAN_RULES, planFields } from "./lib/voicePlan";
 import { askedFields, normalizeQuestion, QuestionOutput } from "./lib/voiceQuestion";
@@ -602,9 +602,6 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         return null;
     }
     const previews = credit?.previews ?? 0;
-    if (provisional && previews >= 4) {
-        return null;
-    }
     const takeId = turn.takeId ?? (previews > 0 ? credit?._id : undefined);
     const existing =
         takeId === undefined
@@ -625,6 +622,9 @@ export const beginTurn = Effect.fn("VoiceEntry.beginTurn")(function* beginTurn(
         if (!provisional) {
             yield* Effect.promise(() => db.delete(credit._id));
         } else if (!reuse) {
+            if (!(yield* reservePreview(db, thread.userId, credit))) {
+                return null;
+            }
             yield* Effect.promise(() => db.patch(credit._id, { previews: previews + 1 }));
         }
     }
@@ -671,30 +671,63 @@ const captureOf = (db: QueryCtx["db"], userId: string, captureId: string) =>
             .first()
     );
 
+// Shared by every take. Each accepted take separately reserves its final parse, even after the last preview.
+export const MAX_DICTATION_TAKES = 12;
+
+const reservePreview = Effect.fn("VoiceEntry.reservePreview")(function* reservePreview(
+    db: MutationCtx["db"],
+    userId: string,
+    credit: Doc<"voiceStreamCredits">
+) {
+    if (credit.dictation === undefined) {
+        return (credit.previews ?? 0) < 4;
+    }
+    const capture = yield* captureOf(db, userId, credit.dictation);
+    if (capture?.dictationPreviews === undefined || capture.dictationPreviews >= MAX_DICTATION_PREVIEWS) {
+        return false;
+    }
+    const dictationPreviews = capture.dictationPreviews + 1;
+    yield* Effect.promise(() => db.patch(capture._id, { dictationPreviews }));
+    return true;
+});
+
 export const reuseCapture = Effect.fn("VoiceEntry.reuseCapture")(function* reuseCapture(
     db: MutationCtx["db"],
     userId: string,
-    captureId: string
+    captureId: string,
+    dictate: boolean
 ) {
     const capture = yield* captureOf(db, userId, captureId);
-    if (capture === null || capture.reuses >= MAX_CAPTURE_REUSES) {
-        return false;
+    if (capture === null) {
+        return "new" as const;
+    }
+    if (
+        (capture.dictationPreviews !== undefined) !== dictate ||
+        (dictate && capture.reuses + 1 >= MAX_DICTATION_TAKES)
+    ) {
+        return "rateLimited" as const;
+    }
+    if (!dictate && capture.reuses >= MAX_CAPTURE_REUSES) {
+        return "new" as const;
     }
     yield* Effect.promise(() => db.patch(capture._id, { reuses: capture.reuses + 1 }));
-    return true;
+    return "ok" as const;
 });
 
 /** A used-up capture is counted afresh in a new row, so the first one's expiry doesn't take it. */
 export const rememberCapture = Effect.fn("VoiceEntry.rememberCapture")(function* rememberCapture(
     db: MutationCtx["db"],
     userId: string,
-    captureId: string
+    captureId: string,
+    dictate: boolean
 ) {
     const capture = yield* captureOf(db, userId, captureId);
     if (capture !== null) {
         yield* Effect.promise(() => db.delete(capture._id));
     }
-    return yield* Effect.promise(() => db.insert("voiceCaptures", { captureId, reuses: 0, userId }));
+    return yield* Effect.promise(() =>
+        db.insert("voiceCaptures", { captureId, reuses: 0, userId, ...(dictate && { dictationPreviews: 0 }) })
+    );
 });
 
 const MAX_CAPTURE_ID_LENGTH = 64;
@@ -702,10 +735,13 @@ const MAX_CAPTURE_ID_LENGTH = 64;
 export const checkCaptureId = (captureId: string | undefined) =>
     captureId !== undefined && captureId.length > MAX_CAPTURE_ID_LENGTH ? refuse("invalid") : Effect.void;
 
-export const countCapture = Effect.fn("VoiceEntry.countCapture")(function* countCapture(captureId: string | undefined) {
+export const countCapture = Effect.fn("VoiceEntry.countCapture")(function* countCapture(
+    captureId: string | undefined,
+    dictate?: boolean
+) {
     const { runMutation } = yield* MutationRunner;
     yield* checkCaptureId(captureId);
-    yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { captureId }));
+    yield* settleAdmission(runMutation(refs.internal.voiceEntry.admit, { captureId, dictate }));
 });
 
 export const forgetCaptures = Effect.fn("VoiceEntry.forgetCaptures")(function* forgetCaptures(

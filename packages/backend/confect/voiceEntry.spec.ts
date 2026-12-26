@@ -48,6 +48,7 @@ const ledgerArgs = {
 };
 
 export const voiceEntryArgs = {
+    dictate: Schema.optional(Schema.Boolean),
     ...ledgerArgs,
     /** AAC in an MP4 container, as the client records it. */
     audio: Schema.instanceOf(ArrayBuffer),
@@ -60,6 +61,7 @@ export const voiceEntryArgs = {
 export const MAX_TRANSCRIPT_LENGTH = 1000;
 
 export const speakTextArgs = {
+    dictate: Schema.optional(Schema.Boolean),
     ...ledgerArgs,
     /** Names the capture words without a take spend: typed ones, or a take sent again. */
     captureId: Schema.optional(Schema.String),
@@ -76,7 +78,12 @@ export const lookArgs = {
     regionCode: Schema.optional(Schema.String),
 };
 
-export const previewTextArgs = { ...ledgerArgs, takeId: Schema.String, transcript: Schema.String };
+export const previewTextArgs = {
+    ...ledgerArgs,
+    dictate: Schema.optional(Schema.Boolean),
+    takeId: Schema.String,
+    transcript: Schema.String,
+};
 
 const checkedLedgerFields = {
     currency: CurrencyCode,
@@ -110,6 +117,7 @@ export const PreviewTextInput = Schema.Struct({
 }).check(withinNameBudget);
 
 export const openStreamArgs = {
+    dictate: Schema.optional(Schema.Boolean),
     aiConsent: Schema.optional(Schema.Number),
     /** Names the capture this counts, so typing over the take or sending it again is not counted twice. */
     captureId: Schema.optional(Schema.String),
@@ -261,7 +269,7 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ captureId: Schema.optional(Schema.String) }),
+            args: () => ({ captureId: Schema.optional(Schema.String), dictate: Schema.optional(Schema.Boolean) }),
             name: "admit",
             returns: () => Schema.Union([CaptureAdmission, Schema.Literal("rateLimited")]),
         })
@@ -295,6 +303,7 @@ export default GroupSpec.make()
         FunctionSpec.internalMutation({
             args: () => ({
                 captureId: Schema.optional(Schema.String),
+                dictate: Schema.optional(Schema.Boolean),
                 realtime: Schema.Boolean,
                 threadId: Schema.optional(Schema.String),
             }),

@@ -270,14 +270,18 @@ function OnboardingRecorder({ onEntry }: OnboardingVoiceProps) {
 }
 
 /** The recorder and thread need a cloud session, an account's or a Pro guest's; consent comes first. */
-export function VoiceEntryScreen({ onEntry }: Partial<OnboardingVoiceProps>) {
+export function VoiceGate({ children }: { children: React.ReactNode }) {
     const gate = useAiGate();
     const consent = useAiConsent(useDatabase());
     if (gate === "signed-in") {
         if (consent !== "allowed") {
             return <AiConsentGate ask="voice" />;
         }
-        return onEntry ? <OnboardingRecorder onEntry={onEntry} /> : <OriVoiceScreen />;
+        return children;
     }
     return <VoiceGateScreen gate={gate} />;
+}
+
+export function VoiceEntryScreen({ onEntry }: Partial<OnboardingVoiceProps>) {
+    return <VoiceGate>{onEntry ? <OnboardingRecorder onEntry={onEntry} /> : <OriVoiceScreen />}</VoiceGate>;
 }

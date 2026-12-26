@@ -11,6 +11,7 @@ import { Sentence } from "@/components/sentence/sentence";
 import { SentenceValue } from "@/components/sentence/sentence-value";
 import { Text } from "@/components/text";
 import { StepCategory } from "@/components/transaction-form/stage/step-category";
+import { DICTATE } from "@/components/use-log-add-button";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useCategoriesByNamespace } from "@/data/categories";
@@ -107,7 +108,7 @@ export function LogEmptyState() {
                             accessibilityLabel={t("log.add.voice")}
                             accessibilityRole="button"
                             className="bg-surface border-border h-[50px] w-[50px] items-center justify-center rounded-full border active:opacity-60"
-                            onPress={() => router.push("/transactions/voice")}
+                            onPress={() => router.push(DICTATE)}
                         >
                             <HugeiconsIcon color={colors.foreground} icon={Mic01Icon} size={22} />
                         </Pressable>

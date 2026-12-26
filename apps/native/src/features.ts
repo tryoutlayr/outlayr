@@ -294,6 +294,19 @@ export const features = {
             { see: "Sign in to import a screenshot." },
         ],
     },
+    dictate: {
+        link: "/dev/sheets?sheet=dictate",
+        proves: "Replay two live expenses, a correction and a third expense before saving.",
+        says: ["dictate several expenses", "voice list", "say more"],
+        steps: [
+            { see: "2 expenses" },
+            { see: "Which account?" },
+            { press: 'label="Finish" role="button"' },
+            { see: "Taxi" },
+            { see: "Say more" },
+            { see: "Save 3 expenses" },
+        ],
+    },
     "voice-entry": {
         link: "/dev/sheets?sheet=ori-flow",
         proves: "Replay a spoken expense and tap the mic to correct it while the entry stays visible.",
