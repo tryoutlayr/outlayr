@@ -1,6 +1,7 @@
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { transcribe } from "@outlayr/ai/speech";
 import type { SpeechModel } from "@outlayr/ai/speech";
+import { isPickableCurrency } from "@outlayr/money/currency";
 import { SYMBOL_CURRENCY, WORD_CURRENCY } from "@outlayr/money/voice-currency";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
@@ -228,7 +229,20 @@ function draftFields(draft?: VoiceDraft) {
     } as const;
 }
 
-function mentionsCurrency(sentence: string, code: string): boolean {
+// Names that several countries share or the word tables leave out: they prove a currency was said, not which one.
+const UNRESOLVED_CURRENCY =
+    /\p{Sc}|\b(?:pesos?|coronas|coroas|couronnes|crowns|kr(?:on(?:a|e|en|er|or|ur))?|francs?|francos|franken|dinar(?:e|es|s)?|dirhams?|rup(?:ee|ees|ia|iah|ias)|roupies?|yuan(?:es|s)?|renminbi|yen(?:es|s)?|liras?|rand|rubles?|rublos?|z[lł]oty|forints?|soles|colones|quetzales|lempiras|guaranies|esterlinas?|sterling)\b/iu;
+
+function mentionsAnyCurrency(sentence: string): boolean {
+    // Only capitals count as a code, because "all", "top" and "try" are codes too.
+    const codes = sentence.match(/\b[A-Z]{3,4}\b/gu) ?? [];
+    const folded = sentence.normalize("NFD").replaceAll(/[\u0300-\u036F]/gu, "");
+    return codes.some(isPickableCurrency) || UNRESOLVED_CURRENCY.test(folded) || mentionsCurrency(sentence);
+}
+
+/** Without a `code`, whether the sentence names any currency in the word tables. */
+function mentionsCurrency(sentence: string, code?: string): boolean {
+    const names = (named: string | undefined) => named !== undefined && (code === undefined || named === code);
     const folded = sentence
         .toLowerCase()
         .normalize("NFD")
@@ -236,7 +250,7 @@ function mentionsCurrency(sentence: string, code: string): boolean {
         .normalize("NFC");
     // A currency can run into the next word in Japanese and Korean, as in 20円払った.
     for (const [, unit] of folded.matchAll(/\d\s*(円|ドル|ユーロ|ウォン|원|엔|달러|유로)/gu)) {
-        if (unit && WORD_CURRENCY.get(unit) === code) {
+        if (unit && names(WORD_CURRENCY.get(unit))) {
             return true;
         }
     }
@@ -246,7 +260,7 @@ function mentionsCurrency(sentence: string, code: string): boolean {
         if (word === "real" && !/(?:\d|\b(?:um|un|one))\s*$/u.test(folded.slice(0, match.index))) {
             continue;
         }
-        if (word.toUpperCase() === code || SYMBOL_CURRENCY.get(word) === code || WORD_CURRENCY.get(word) === code) {
+        if (word.toUpperCase() === code || names(SYMBOL_CURRENCY.get(word)) || names(WORD_CURRENCY.get(word))) {
             return true;
         }
     }
@@ -263,9 +277,10 @@ export function proposeDraft(
     if (!output.found || (correction && (!previous || fields.length === 0))) {
         return { draft: null, quotes: [] };
     }
-    // A contradictory currency answer must never turn into a ledger-denominated amount.
+    // A contradictory currency answer must never turn into a ledger-denominated amount. A new purchase can list
+    // every field, so there it only contradicts a sentence that names a currency.
     if (
-        (fields.includes("currency") && output.currency === null) ||
+        (fields.includes("currency") && output.currency === null && (correction || mentionsAnyCurrency(sentence))) ||
         draftCurrency(output.currency, context.currency).unresolved
     ) {
         return { draft: null, quotes: [] };
