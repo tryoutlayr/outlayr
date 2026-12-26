@@ -35,6 +35,7 @@ export type {
     EntryChange,
     EntryFind,
     GoalStep,
+    Guide,
     MoneyStep,
     OpenScreen,
     PaydayStep,

@@ -26,6 +26,7 @@ const SET_FIELDS = [
     "screen",
     "setting",
     "toAccountName",
+    "topic",
     "value",
 ] as const;
 

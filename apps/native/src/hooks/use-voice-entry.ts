@@ -36,6 +36,7 @@ import { VOICE_TURNS_QUERY, voiceThreadTransport } from "@/lib/cloud-ai";
 import type {
     DraftField,
     DraftMiss,
+    Guide,
     OpenScreen,
     PlanStep,
     ReceiptDraft,
@@ -106,6 +107,8 @@ export type VoicePhase<Context = unknown> =
           text: string;
       }
     | {
+          /** How to do what they asked about. */
+          guide: Guide | null;
           /** The screen that can finish what this one cannot. */
           handoff: "installments" | null;
           kind: "missed";
