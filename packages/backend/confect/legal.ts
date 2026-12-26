@@ -27,6 +27,7 @@ const INSTALL_CAMPAIGN_NOTICE_AT_MS = Date.UTC(2026, 11, 17, 23, 59, 59, 999);
 const VOICE_TAKES_NOTICE_AT_MS = Date.UTC(2026, 11, 22, 23, 59, 59, 999);
 const AD_PIXEL_NOTICE_AT_MS = Date.UTC(2026, 11, 23, 23, 59, 59, 999);
 const PRODUCT_NEWS_NOTICE_AT_MS = Date.UTC(2026, 11, 24, 23, 59, 59, 999);
+const SHARED_ALLOWANCE_NOTICE_AT_MS = Date.UTC(2026, 11, 27, 23, 59, 59, 999);
 
 export const POLICY_NOTICES: readonly PolicyNotice[] = [
     {
@@ -2431,5 +2432,79 @@ export const POLICY_NOTICES: readonly PolicyNotice[] = [
         document: "privacy",
         effectiveAtMs: PRODUCT_NEWS_NOTICE_AT_MS,
         postedAtMs: PRODUCT_NEWS_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Wir speichern für jeden automatischen Eintrag eine Kennung und die Uhrzeit bis sieben Tage nach Monatsende, damit er nicht doppelt zählt. Nie Händler, Betrag, Audio oder Bild.",
+                    label: "Aufzeichnungen über automatische Einträge",
+                },
+            ],
+            en: [
+                {
+                    detail: "We keep an ID and time for each automatic entry through seven days after the month ends, to avoid counting it twice. Never the merchant, amount, audio or image.",
+                    label: "Records of automatic entries",
+                },
+            ],
+            es: [
+                {
+                    detail: "Guardamos un identificador y la hora de cada registro automático hasta siete días después de que termina el mes, para no contarlo dos veces. Nunca el comercio, el monto, el audio ni la imagen.",
+                    label: "Datos de los registros automáticos",
+                },
+            ],
+            fr: [
+                {
+                    detail: "Nous conservons un identifiant et l’heure de chaque saisie automatique jusqu’à sept jours après la fin du mois, pour ne pas la compter deux fois. Jamais le commerçant, le montant, l’audio ni l’image.",
+                    label: "Suivi des saisies automatiques",
+                },
+            ],
+            pt: [
+                {
+                    detail: "Guardamos um identificador e o horário de cada registro automático até sete dias depois do fim do mês, para não contá-lo duas vezes. Nunca o estabelecimento, o valor, o áudio nem a imagem.",
+                    label: "Dados dos registros automáticos",
+                },
+            ],
+        },
+        document: "privacy",
+        effectiveAtMs: SHARED_ALLOWANCE_NOTICE_AT_MS,
+        postedAtMs: SHARED_ALLOWANCE_NOTICE_AT_MS,
+    },
+    {
+        changes: {
+            de: [
+                {
+                    detail: "Kostenlos sind jetzt 10 automatische Einträge im Monat, die sich deine Geräte teilen und die am Ersten zurückgesetzt werden. Eine Nachricht an Ori, ein Diktat oder ein Scan zählt einmal, sobald ein Entwurf oder eine Antwort zurückkommt.",
+                    label: "Ein Kontingent für alle deine Geräte",
+                },
+            ],
+            en: [
+                {
+                    detail: "Free now includes one allowance of 10 automatic entries a month, shared across your devices. It resets on the first. A message to Ori, a dictation or a scan counts once when it returns a draft or an answer.",
+                    label: "One allowance across your devices",
+                },
+            ],
+            es: [
+                {
+                    detail: "El plan gratis ahora incluye un solo cupo de 10 registros automáticos al mes, compartido entre tus dispositivos. Se renueva el primero de cada mes. Un mensaje a Ori, un dictado o un escaneo cuenta una vez cuando devuelve un borrador o una respuesta.",
+                    label: "Un solo cupo para todos tus dispositivos",
+                },
+            ],
+            fr: [
+                {
+                    detail: "La formule gratuite comprend désormais un seul quota de 10 saisies automatiques par mois, partagé entre vos appareils. Il se renouvelle le premier du mois. Un message à Ori, une dictée ou un scan compte une fois lorsqu’il renvoie un brouillon ou une réponse.",
+                    label: "Un seul quota pour tous vos appareils",
+                },
+            ],
+            pt: [
+                {
+                    detail: "O plano grátis agora inclui uma única cota de 10 registros automáticos por mês, compartilhada entre seus dispositivos. Ela é renovada no dia primeiro. Uma mensagem para o Ori, um ditado ou um escaneamento conta uma vez quando devolve um rascunho ou uma resposta.",
+                    label: "Uma única cota para todos os seus dispositivos",
+                },
+            ],
+        },
+        document: "terms",
+        effectiveAtMs: SHARED_ALLOWANCE_NOTICE_AT_MS,
+        postedAtMs: SHARED_ALLOWANCE_NOTICE_AT_MS,
     },
 ];
