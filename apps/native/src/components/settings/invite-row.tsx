@@ -1,17 +1,15 @@
 import type { ReferralOverview } from "@outlayr/backend/confect/referrals.spec";
 import { REFERRAL_DAYS_TO_EARN, REFERRAL_YEARLY_CAP, referralsEarnOnPayment } from "@outlayr/money/contract";
 import { useIsFocused, useRouter } from "expo-router";
-import { BottomSheet } from "panelui-native/components/bottom-sheet";
 import { Button } from "panelui-native/components/button";
 import { useState } from "react";
 import { View } from "react-native";
-import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { LinkRow } from "@/components/list/list-row";
+import { PromptSheet } from "@/components/prompt-sheet";
 import { Text } from "@/components/text";
-import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import { formatSentenceDate } from "@/domain/dates";
@@ -23,7 +21,6 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { markRewardsSeenCommand } from "@/lib/referrals";
 import { useAtomAction } from "@/state/use-atom-action";
-import { useColors } from "@/theme/use-colors";
 
 export function InviteFriendsRow() {
     const { accountId } = useAuthSession();
@@ -84,8 +81,6 @@ function LandedSheet({
     const t = useTranslation();
     const router = useRouter();
     const { language } = useLanguage();
-    const colors = useColors();
-    const sheetInsets = useSheetInsets();
     const now = useTickingNow(false);
     const count = friends.length;
     const [first] = friends;
@@ -103,62 +98,49 @@ function LandedSheet({
     const banked = overview.bankedMonths > 0 || until === null;
 
     return (
-        <BottomSheet
-            native
-            nativeBackground={colors.background}
-            onOpenChange={(next) => {
-                if (!next && open) {
+        <PromptSheet onDismiss={onDismiss} open={open}>
+            <View accessible className="items-center">
+                <View className="flex-row items-baseline gap-2">
+                    <Text className="text-income font-sans text-[64px] leading-[68px] tracking-tight">{`+${count}`}</Text>
+                    <Text className="text-muted font-sans text-[24px] leading-[30px]">
+                        {count === 1 ? t("referrals.landed.month") : t("referrals.landed.months")}
+                    </Text>
+                </View>
+                <Text className="text-muted text-subtitle pt-1">{who}</Text>
+            </View>
+            <View className="border-foreground mt-5 border-t">
+                <Line
+                    label={banked ? t("referrals.landed.starts") : t("referrals.landed.until")}
+                    value={
+                        banked || until === null
+                            ? t("referrals.landed.after")
+                            : formatSentenceDate(new Date(until), language)
+                    }
+                />
+                <Line label={t("referrals.landed.renews")} value={t("common.never")} />
+                <Line
+                    label={t("referrals.landed.fromFriends")}
+                    value={t("referrals.landed.ofCap", {
+                        cap: REFERRAL_YEARLY_CAP,
+                        count: earnedThisYear(overview.friends, now),
+                    })}
+                />
+            </View>
+            <Button className="mt-6 rounded-full" fullWidth onPress={onDismiss} variant="primary">
+                {t("common.done")}
+            </Button>
+            <Button
+                className="mt-2 rounded-full"
+                fullWidth
+                onPress={() => {
                     onDismiss();
-                }
-            }}
-            open={open}
-        >
-            <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content size="auto">
-                    <View accessible className="items-center">
-                        <View className="flex-row items-baseline gap-2">
-                            <Text className="text-income font-sans text-[64px] leading-[68px] tracking-tight">{`+${count}`}</Text>
-                            <Text className="text-muted font-sans text-[24px] leading-[30px]">
-                                {count === 1 ? t("referrals.landed.month") : t("referrals.landed.months")}
-                            </Text>
-                        </View>
-                        <Text className="text-muted text-subtitle pt-1">{who}</Text>
-                    </View>
-                    <View className="border-foreground mt-5 border-t">
-                        <Line
-                            label={banked ? t("referrals.landed.starts") : t("referrals.landed.until")}
-                            value={
-                                banked || until === null
-                                    ? t("referrals.landed.after")
-                                    : formatSentenceDate(new Date(until), language)
-                            }
-                        />
-                        <Line label={t("referrals.landed.renews")} value={t("common.never")} />
-                        <Line
-                            label={t("referrals.landed.fromFriends")}
-                            value={t("referrals.landed.ofCap", {
-                                cap: REFERRAL_YEARLY_CAP,
-                                count: earnedThisYear(overview.friends, now),
-                            })}
-                        />
-                    </View>
-                    <Button className="mt-6 rounded-full" fullWidth onPress={onDismiss} variant="primary">
-                        {t("common.done")}
-                    </Button>
-                    <Button
-                        className="mt-2 rounded-full"
-                        fullWidth
-                        onPress={() => {
-                            onDismiss();
-                            router.push("/settings/invite");
-                        }}
-                        variant="ghost"
-                    >
-                        {t("referrals.landed.another")}
-                    </Button>
-                </BottomSheet.Content>
-            </SafeAreaInsetsContext.Provider>
-        </BottomSheet>
+                    router.push("/settings/invite");
+                }}
+                variant="ghost"
+            >
+                {t("referrals.landed.another")}
+            </Button>
+        </PromptSheet>
     );
 }
 

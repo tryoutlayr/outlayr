@@ -1,15 +1,13 @@
 import { useAtomValue } from "@effect/atom-react/Hooks";
 import { useRouter, useSegments } from "expo-router";
-import { BottomSheet } from "panelui-native/components/bottom-sheet";
 import { Button } from "panelui-native/components/button";
 import { View } from "react-native";
-import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
+import { PromptSheet } from "@/components/prompt-sheet";
 import { Text } from "@/components/text";
 import { useUpdateWaiting } from "@/components/update-sheet";
-import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import { pendingNotices, policyNoticeDue } from "@/domain/policy-notice";
@@ -32,7 +30,6 @@ import { paymentAlertsOpenAtom } from "@/state/payment-alerts";
 import { productNewsShownForAtom } from "@/state/product-news";
 import { setProductNewsCommand } from "@/state/product-news-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { useColors } from "@/theme/use-colors";
 
 /** Opens the account-ready step for a new account, and asks an existing one once. */
 export function ProductNewsSheet() {
@@ -92,48 +89,21 @@ export function ProductNewsSheetView({
     readonly open: boolean;
 }) {
     const t = useTranslation();
-    const colors = useColors();
-    const sheetInsets = useSheetInsets();
 
     return (
-        <BottomSheet
-            native
-            nativeBackground={colors.background}
-            onOpenChange={(next) => {
-                if (!next && open) {
-                    onAnswer("dismiss");
-                }
-            }}
-            open={open}
-        >
-            <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content size="auto">
-                    <View className="pb-4">
-                        <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
-                            {t("productNews.sheet.title")}
-                        </Text>
-                    </View>
-                    <Text className="text-muted text-subtitle pb-5 leading-snug">{t("productNews.hint")}</Text>
-                    <Button
-                        className="rounded-full"
-                        fullWidth
-                        onPress={() => onAnswer("yes")}
-                        size="md"
-                        variant="primary"
-                    >
-                        {t("productNews.sheet.yes")}
-                    </Button>
-                    <Button
-                        className="mt-2.5 rounded-full"
-                        fullWidth
-                        onPress={() => onAnswer("no")}
-                        size="md"
-                        variant="ghost"
-                    >
-                        {t("productNews.sheet.no")}
-                    </Button>
-                </BottomSheet.Content>
-            </SafeAreaInsetsContext.Provider>
-        </BottomSheet>
+        <PromptSheet onDismiss={() => onAnswer("dismiss")} open={open}>
+            <View className="pb-4">
+                <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
+                    {t("productNews.sheet.title")}
+                </Text>
+            </View>
+            <Text className="text-muted text-subtitle pb-5 leading-snug">{t("productNews.hint")}</Text>
+            <Button className="rounded-full" fullWidth onPress={() => onAnswer("yes")} size="md" variant="primary">
+                {t("productNews.sheet.yes")}
+            </Button>
+            <Button className="mt-2.5 rounded-full" fullWidth onPress={() => onAnswer("no")} size="md" variant="ghost">
+                {t("productNews.sheet.no")}
+            </Button>
+        </PromptSheet>
     );
 }

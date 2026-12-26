@@ -10,13 +10,13 @@ import { Button } from "panelui-native/components/button";
 import { cn } from "panelui-native/utils/cn";
 import { useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
-import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { Ori } from "@/components/ori";
+import { PromptSheet } from "@/components/prompt-sheet";
 import { Text } from "@/components/text";
-import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useAiConsent } from "@/data/settings";
 import type { Database } from "@/db/client";
@@ -238,8 +238,6 @@ export function AiConsentPromptSheet({
     onAnswer: (allowed: boolean) => void;
     open: boolean;
 }) {
-    const colors = useColors();
-    const sheetInsets = useSheetInsets();
     const { height: screenHeight } = useWindowDimensions();
     const paddingLeft = useSheetShift();
     // A native sheet draws above the app lock, so it would stay answerable while locked.
@@ -249,29 +247,15 @@ export function AiConsentPromptSheet({
     const focused = useIsFocused();
     const shown = open && lockOpen && !covered && focused;
     return (
-        <BottomSheet
-            native
-            nativeBackground={colors.background}
-            onOpenChange={(next) => {
-                // Only a swipe the person made is a Not now, not a close this render asked for (an answer, a lock).
-                if (!next && shown) {
-                    onAnswer(false);
-                }
-            }}
-            open={shown}
-        >
-            <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content className={SHEET_FIT} size="auto">
-                    <BottomSheet.Body style={{ maxHeight: screenHeight * INTRO_MAX_SCREEN_SHARE }}>
-                        <View style={{ paddingLeft }}>
-                            <AiConsentPromptBody ask={ask} />
-                        </View>
-                    </BottomSheet.Body>
-                    <View className="pt-5" style={{ paddingLeft }}>
-                        <AiConsentActions ask={ask} onAnswer={onAnswer} />
-                    </View>
-                </BottomSheet.Content>
-            </SafeAreaInsetsContext.Provider>
-        </BottomSheet>
+        <PromptSheet className={SHEET_FIT} onDismiss={() => onAnswer(false)} open={shown}>
+            <BottomSheet.Body style={{ maxHeight: screenHeight * INTRO_MAX_SCREEN_SHARE }}>
+                <View style={{ paddingLeft }}>
+                    <AiConsentPromptBody ask={ask} />
+                </View>
+            </BottomSheet.Body>
+            <View className="pt-5" style={{ paddingLeft }}>
+                <AiConsentActions ask={ask} onAnswer={onAnswer} />
+            </View>
+        </PromptSheet>
     );
 }

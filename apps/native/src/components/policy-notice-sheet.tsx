@@ -8,14 +8,13 @@ import { Button } from "panelui-native/components/button";
 import { cn } from "panelui-native/utils/cn";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
-import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { useAppLockOpen } from "@/components/app-lock-gate";
 import { useAuthCovered } from "@/components/auth-cover";
 import { MonoLabel } from "@/components/mono-label";
+import { PromptSheet } from "@/components/prompt-sheet";
 import { Text } from "@/components/text";
 import { useUpdateWaiting } from "@/components/update-sheet";
-import { useSheetInsets } from "@/components/use-sheet-insets";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import { formatTargetDate } from "@/domain/dates";
@@ -29,7 +28,6 @@ import { policyNoticesAtom } from "@/lib/policy-notices";
 import { SILENT } from "@/state/atom-command";
 import { setNumberSettingCommand } from "@/state/settings-commands";
 import { useAtomAction } from "@/state/use-atom-action";
-import { useColors } from "@/theme/use-colors";
 
 const noticeLanguage = (language: Language) => {
     const subtag = languageSubtag(language);
@@ -94,9 +92,7 @@ export function PolicyNoticeSheetView({
 }) {
     const t = useTranslation();
     const { language } = useLanguage();
-    const colors = useColors();
     const { height: screenHeight } = useWindowDimensions();
-    const sheetInsets = useSheetInsets();
     const [only] = notices;
     if (!only) {
         return null;
@@ -106,86 +102,71 @@ export function PolicyNoticeSheetView({
         t(document === "privacy" ? "policyNotice.privacyName" : "policyNotice.termsName");
 
     return (
-        <BottomSheet
-            native
-            nativeBackground={colors.background}
-            onOpenChange={(next) => {
-                if (!next && open) {
-                    onAcknowledge();
-                }
-            }}
-            open={open}
-        >
-            <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                <BottomSheet.Content size="auto">
-                    <View className="gap-1 pb-4">
-                        <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
-                            {single
-                                ? t(only.document === "privacy" ? "policyNotice.privacy" : "policyNotice.terms")
-                                : t("policyNotice.both")}
-                        </Text>
-                        <MonoLabel>
-                            {t("policyNotice.meta", {
-                                date: formatTargetDate(
-                                    new Date(
-                                        `${utcDateString(Math.max(...notices.map((notice) => notice.postedAtMs)))}T12:00:00`
-                                    ),
-                                    language
-                                ),
-                            })}
-                        </MonoLabel>
-                    </View>
-                    <BottomSheet.Body style={{ maxHeight: screenHeight * LIST_MAX_SCREEN_SHARE }}>
-                        {notices.map(({ changes: byLanguage, document }, section) => {
-                            const changes = byLanguage[noticeLanguage(language)];
-                            return (
-                                <View className={cn(section > 0 && "pt-4")} key={document}>
-                                    {single ? null : (
-                                        <MonoLabel accessibilityRole="header" className="pb-1.5">
-                                            {documentName(document)}
-                                        </MonoLabel>
+        <PromptSheet onDismiss={onAcknowledge} open={open}>
+            <View className="gap-1 pb-4">
+                <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
+                    {single
+                        ? t(only.document === "privacy" ? "policyNotice.privacy" : "policyNotice.terms")
+                        : t("policyNotice.both")}
+                </Text>
+                <MonoLabel>
+                    {t("policyNotice.meta", {
+                        date: formatTargetDate(
+                            new Date(
+                                `${utcDateString(Math.max(...notices.map((notice) => notice.postedAtMs)))}T12:00:00`
+                            ),
+                            language
+                        ),
+                    })}
+                </MonoLabel>
+            </View>
+            <BottomSheet.Body style={{ maxHeight: screenHeight * LIST_MAX_SCREEN_SHARE }}>
+                {notices.map(({ changes: byLanguage, document }, section) => {
+                    const changes = byLanguage[noticeLanguage(language)];
+                    return (
+                        <View className={cn(section > 0 && "pt-4")} key={document}>
+                            {single ? null : (
+                                <MonoLabel accessibilityRole="header" className="pb-1.5">
+                                    {documentName(document)}
+                                </MonoLabel>
+                            )}
+                            {changes.map((change, index) => (
+                                <View
+                                    className={cn(
+                                        "border-border border-t py-2.5",
+                                        index === changes.length - 1 && "border-b"
                                     )}
-                                    {changes.map((change, index) => (
-                                        <View
-                                            className={cn(
-                                                "border-border border-t py-2.5",
-                                                index === changes.length - 1 && "border-b"
-                                            )}
-                                            key={change.label}
-                                        >
-                                            <Text className="text-body text-foreground">{change.label}</Text>
-                                            {change.detail ? (
-                                                <Text className="text-footnote text-muted pt-0.5 leading-snug">
-                                                    {change.detail}
-                                                </Text>
-                                            ) : null}
-                                        </View>
-                                    ))}
+                                    key={change.label}
+                                >
+                                    <Text className="text-body text-foreground">{change.label}</Text>
+                                    {change.detail ? (
+                                        <Text className="text-footnote text-muted pt-0.5 leading-snug">
+                                            {change.detail}
+                                        </Text>
+                                    ) : null}
                                 </View>
-                            );
-                        })}
-                    </BottomSheet.Body>
-                    <Text className="text-footnote text-muted pt-3 pb-5 leading-snug">
-                        {t("policyNotice.inEffect")}
-                    </Text>
-                    <View className="flex-row gap-2.5">
-                        {notices.map(({ document }) => (
-                            <Button
-                                className="flex-1 rounded-full"
-                                key={document}
-                                onPress={() => openInAppBrowser(legalUrl(document, language))}
-                                size="md"
-                                variant="primary"
-                            >
-                                {single ? t("policyNotice.read") : documentName(document)}
-                            </Button>
-                        ))}
-                    </View>
-                    <Button className="mt-2.5 rounded-full" fullWidth onPress={onAcknowledge} size="md" variant="ghost">
-                        {t("policyNotice.ok")}
+                            ))}
+                        </View>
+                    );
+                })}
+            </BottomSheet.Body>
+            <Text className="text-footnote text-muted pt-3 pb-5 leading-snug">{t("policyNotice.inEffect")}</Text>
+            <View className="flex-row gap-2.5">
+                {notices.map(({ document }) => (
+                    <Button
+                        className="flex-1 rounded-full"
+                        key={document}
+                        onPress={() => openInAppBrowser(legalUrl(document, language))}
+                        size="md"
+                        variant="primary"
+                    >
+                        {single ? t("policyNotice.read") : documentName(document)}
                     </Button>
-                </BottomSheet.Content>
-            </SafeAreaInsetsContext.Provider>
-        </BottomSheet>
+                ))}
+            </View>
+            <Button className="mt-2.5 rounded-full" fullWidth onPress={onAcknowledge} size="md" variant="ghost">
+                {t("policyNotice.ok")}
+            </Button>
+        </PromptSheet>
     );
 }

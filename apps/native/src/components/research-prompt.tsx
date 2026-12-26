@@ -4,11 +4,10 @@ import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import { BottomSheet } from "panelui-native/components/bottom-sheet";
 import { Pressable, useWindowDimensions, View } from "react-native";
-import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
 import { AppSymbol } from "@/components/app-symbol";
+import { PromptSheet } from "@/components/prompt-sheet";
 import { Text } from "@/components/text";
-import { useSheetInsets } from "@/components/use-sheet-insets";
 import { RESEARCH_CHOICES } from "@/domain/research";
 import type { ResearchSurvey } from "@/domain/research";
 import type { TranslationKey } from "@/i18n/catalog";
@@ -85,7 +84,6 @@ function ShortcutPrompt({ onAdd, onClose }: Omit<ShortcutProps, "kind">) {
 function SurveyPrompt({ kind, onAnswer, onClose, onOpen, open }: SurveyProps) {
     const t = useTranslation();
     const colors = useColors();
-    const sheetInsets = useSheetInsets();
     const { height: screenHeight } = useWindowDimensions();
     const headline = t(HEADLINES[kind]);
     const question = t(QUESTIONS[kind]);
@@ -116,54 +114,41 @@ function SurveyPrompt({ kind, onAnswer, onClose, onOpen, open }: SurveyProps) {
                     <HugeiconsIcon color={colors.tint} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />
                 </Pressable>
             </View>
-            <BottomSheet
-                native
-                nativeBackground={colors.background}
-                onOpenChange={(next) => {
-                    if (!next && open) {
-                        onClose();
-                    }
-                }}
-                open={open}
-            >
-                <SafeAreaInsetsContext.Provider value={sheetInsets}>
-                    <BottomSheet.Content size="auto">
-                        <View className="pb-2">
-                            <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
-                                {question}
-                            </Text>
-                        </View>
-                        <BottomSheet.Body style={{ maxHeight: screenHeight * LIST_MAX_SCREEN_SHARE }}>
-                            <View accessibilityRole="radiogroup" className="border-border border-t">
-                                {options.map(({ label: key }, index) => {
-                                    const label = t(key);
-                                    return (
-                                        <Pressable
-                                            accessibilityLabel={label}
-                                            accessibilityRole="radio"
-                                            accessibilityState={{ checked: false }}
-                                            className="border-border min-h-12 flex-row items-center gap-3 border-b py-3 active:opacity-60"
-                                            key={key}
-                                            onPress={() => onAnswer(index)}
-                                        >
-                                            <AppSymbol name="circle" size={21} tintColor={colors.muted} />
-                                            <Text className="text-foreground text-body flex-1">{label}</Text>
-                                        </Pressable>
-                                    );
-                                })}
-                            </View>
-                        </BottomSheet.Body>
-                        <Pressable
-                            accessibilityLabel={skip}
-                            accessibilityRole="button"
-                            className="min-h-11 items-center justify-center active:opacity-60"
-                            onPress={onClose}
-                        >
-                            <Text className="text-muted text-subtitle font-sans-semibold">{skip}</Text>
-                        </Pressable>
-                    </BottomSheet.Content>
-                </SafeAreaInsetsContext.Provider>
-            </BottomSheet>
+            <PromptSheet onDismiss={onClose} open={open}>
+                <View className="pb-2">
+                    <Text accessibilityRole="header" className="text-foreground font-sans-semibold text-title">
+                        {question}
+                    </Text>
+                </View>
+                <BottomSheet.Body style={{ maxHeight: screenHeight * LIST_MAX_SCREEN_SHARE }}>
+                    <View accessibilityRole="radiogroup" className="border-border border-t">
+                        {options.map(({ label: key }, index) => {
+                            const label = t(key);
+                            return (
+                                <Pressable
+                                    accessibilityLabel={label}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ checked: false }}
+                                    className="border-border min-h-12 flex-row items-center gap-3 border-b py-3 active:opacity-60"
+                                    key={key}
+                                    onPress={() => onAnswer(index)}
+                                >
+                                    <AppSymbol name="circle" size={21} tintColor={colors.muted} />
+                                    <Text className="text-foreground text-body flex-1">{label}</Text>
+                                </Pressable>
+                            );
+                        })}
+                    </View>
+                </BottomSheet.Body>
+                <Pressable
+                    accessibilityLabel={skip}
+                    accessibilityRole="button"
+                    className="min-h-11 items-center justify-center active:opacity-60"
+                    onPress={onClose}
+                >
+                    <Text className="text-muted text-subtitle font-sans-semibold">{skip}</Text>
+                </Pressable>
+            </PromptSheet>
         </>
     );
 }
