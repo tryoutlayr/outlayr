@@ -533,25 +533,45 @@ export const features = {
     },
     "log-empty-first-entry": {
         link: "/",
-        proves: "With nothing logged, the Log opens on the first-expense composer: typed amount with caret, category and date row, numpad, Save expense and Not now.",
-        says: ["the empty log", "first entry from the log", "first expense composer"],
-        steps: [
-            { see: "How much was the last thing you paid for?" },
-            { press: 'label="1"' },
-            { press: 'label="2"' },
-            { see: "$12.00" },
-            { press: 'label="Save expense"' },
-        ],
+        proves: "An empty Log opens the regular entry form from Type an amount.",
+        says: ["the empty log", "first entry from the log", "type an amount"],
+        steps: [{ see: "Add your first expense" }, { press: 'id="entry-type"' }, { see: "New" }],
     },
-    "log-empty-deferred": {
+    "log-empty-dictate": {
         link: "/",
-        proves: "With nothing logged, Not now dismisses the first-expense composer and shows the old empty Log with voice, auto-log and import.",
-        says: ["dismiss the first expense", "not now on the empty log", "the old empty log"],
-        steps: [
-            { see: "How much was the last thing you paid for?" },
-            { press: 'label="Not now"' },
-            { see: "Nothing logged yet" },
-        ],
+        proves: "An eligible ledger with no expenses can open Dictate from Log.",
+        says: ["dictate my first expense", "dictate from empty Log"],
+        steps: [{ press: 'id="entry-dictate"' }, { see: "Done speaking" }],
+    },
+    "log-empty-auto-log": {
+        link: "/",
+        proves: "Set up auto-log opens integrations from Log.",
+        says: ["set up auto-log from Log", "automatic entries from an empty Log"],
+        steps: [{ press: 'id="entry-auto-log"' }, { see: "Connect an assistant" }],
+    },
+    "log-more-ways": {
+        link: "/",
+        proves: "With one expense, the import option stays below the transaction.",
+        says: ["more ways to log", "import from Log"],
+        steps: [{ see: "More ways to log" }, { press: 'id="entry-import"' }, { see: "Bring data in" }],
+    },
+    "insights-empty": {
+        link: "/insights",
+        proves: "A ledger without expenses can add one directly from Insights.",
+        says: ["empty insights", "no expenses logged"],
+        steps: [{ see: "No expenses logged" }, { press: 'id="entry-type"' }, { see: "New" }],
+    },
+    "balances-empty": {
+        link: "/balances?view=accounts",
+        proves: "The first cash account opens with its name filled in.",
+        says: ["empty balances", "first cash account"],
+        steps: [{ press: 'id="accounts-empty-cash"' }, { see: "New Account" }, { see: "Cash" }],
+    },
+    "balances-empty-owe": {
+        link: "/balances?view=accounts",
+        proves: "I owe someone opens the form for recording money owed.",
+        says: ["first debt from balances", "I owe someone from balances"],
+        steps: [{ press: 'id="accounts-empty-owe"' }, { see: "Something I Owe" }],
     },
     "first-expense-reminder": {
         link: "/transactions/first",

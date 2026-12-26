@@ -30,9 +30,10 @@ export function LogHeroNumber({ magnitude, code, positive, showCents }: LogHeroN
     const largeText = useAccessibilityTextSize();
     const [width, setWidth] = useState(0);
     const parts = amountParts(magnitude, code, showCents, language);
-    const sign = positive ? "+" : "-";
+    const direction = positive ? "+" : "-";
+    const sign = magnitude === 0 ? "" : direction;
     const figureLength = hidden ? AMOUNT_MASK.length : amountHeroLength(magnitude, parts.minorUnits);
-    const characters = figureLength + 1 + parts.symbol.length;
+    const characters = figureLength + sign.length + parts.symbol.length;
     const floor = largeText ? FONT_FLOOR / fontScale : FONT_FLOOR;
     const size =
         width === 0 || (hidden && !largeText)
@@ -52,6 +53,7 @@ export function LogHeroNumber({ magnitude, code, positive, showCents }: LogHeroN
                 fontFamily={HERO_TYPE.face.fontFamily}
                 magnitude={magnitude}
                 positive={positive}
+                sign={sign}
                 showCents={showCents}
                 size={size}
                 toneClass="text-foreground"

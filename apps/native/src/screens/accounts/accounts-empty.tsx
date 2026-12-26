@@ -1,70 +1,77 @@
+import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
+import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
+import BanknoteIcon from "@hugeicons-pro/core-stroke-rounded/BanknoteIcon";
+import CreditCardIcon from "@hugeicons-pro/core-stroke-rounded/CreditCardIcon";
+import UserMultipleIcon from "@hugeicons-pro/core-stroke-rounded/UserMultipleIcon";
 import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { EmptyState } from "@/components/empty-state";
-import { Tile } from "@/components/empty-state-parts";
-import { Text } from "@/components/text";
+import { ActionRows } from "@/components/action-rows";
 import { BANK_LINK_ROUTE, bankLinkRegion } from "@/domain/linked-banks";
 import { useBankConnectEntry } from "@/hooks/use-bank-connect-entry";
 import { useBankEntry } from "@/hooks/use-bank-overview";
-import { useOpenPaywall } from "@/hooks/use-pro-gate";
+import { useCreateAccount, useCreateLiability } from "@/hooks/use-pro-gate";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { useTranslation } from "@/i18n/context";
 
-/** Banks link only in the US and Canada, so there an empty wallet offers a bank before a manual account. */
-export function AccountsEmpty() {
+import { NetAmount } from "./components/net-header";
+
+export function AccountsEmpty({ currency }: { currency: string }) {
     const t = useTranslation();
     const router = useRouter();
+    const createAccount = useCreateAccount();
+    const createLiability = useCreateLiability();
     const banks = useBankEntry();
-    const openPaywall = useOpenPaywall();
-    const offersBank = bankLinkRegion(useRegionCode()) && banks.shown;
-    const needsPlan = banks.access === "plan";
-
+    const offersBank = bankLinkRegion(useRegionCode()) && banks.shown && banks.access !== "plan";
     const trackBankClick = useBankConnectEntry("accounts_empty", offersBank);
 
     const linkBank = () => {
-        trackBankClick(needsPlan);
-        if (needsPlan) {
-            openPaywall("banks");
-        } else {
-            router.push(BANK_LINK_ROUTE);
-        }
+        trackBankClick(false);
+        router.push(BANK_LINK_ROUTE);
     };
 
-    const action = offersBank ? (
-        <View className="items-center gap-3">
-            <Pressable
-                accessibilityHint={needsPlan ? t("accounts.emptyBankPlan") : undefined}
-                accessibilityRole="button"
-                className="bg-accent rounded-full px-7 py-3.5 active:opacity-80"
-                onPress={linkBank}
-                testID="accounts-empty-link-bank"
-            >
-                <Text className="font-sans-semibold text-accent-foreground text-body">
-                    {t("accounts.add.connectBank")}
-                </Text>
-            </Pressable>
-            {needsPlan ? (
-                <Text className="text-muted-foreground text-subtitle text-center">{t("accounts.emptyBankPlan")}</Text>
-            ) : null}
-        </View>
-    ) : undefined;
+    const accountRows = [
+        {
+            icon: BanknoteIcon,
+            label: t("onboarding.accounts.cash"),
+            onPress: () => router.push({ params: { kind: "cash" }, pathname: "/accounts/create" }),
+            testID: "accounts-empty-cash",
+        },
+        {
+            icon: BankIcon,
+            label: t("accounts.empty.bankAccount"),
+            onPress: offersBank ? linkBank : createAccount,
+            testID: "accounts-empty-bank",
+        },
+        {
+            icon: CreditCardIcon,
+            label: t("accounts.empty.cardOrLoan"),
+            onPress: createLiability,
+            testID: "accounts-empty-liability",
+        },
+    ];
+    const peopleRows = [
+        {
+            icon: ArrowDataTransferHorizontalIcon,
+            label: t("debts.add.owe"),
+            onPress: () => router.push("/debts/owe"),
+            testID: "accounts-empty-owe",
+        },
+        {
+            icon: UserMultipleIcon,
+            label: t("debts.add.person"),
+            onPress: () => router.push({ params: { verb: "lent" }, pathname: "/debts/new" }),
+            testID: "accounts-empty-lent",
+        },
+    ];
 
     return (
-        <EmptyState
-            action={action}
-            body={t("accounts.empty")}
-            mark={
-                <View className="flex-row items-center" style={{ gap: MARK_GAP }}>
-                    <Tile opacity={1} size={MARK_TILE} />
-                    <Tile opacity={0.6} size={MARK_TILE} />
-                    <Tile opacity={0.28} size={MARK_TILE} />
-                </View>
-            }
-            tier="takeover"
-        />
+        <View className="px-5 pt-6">
+            <NetAmount amount={0} currency={currency} exact eyebrow={t("accounts.net.eyebrow")} />
+            <View className="gap-8 pt-8">
+                <ActionRows rows={accountRows} title={t("accounts.title")} />
+                <ActionRows rows={peopleRows} title={t("debts.people")} />
+            </View>
+        </View>
     );
 }
-
-const MARK_TILE = 34;
-const MARK_GAP = 11;

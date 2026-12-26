@@ -95,11 +95,13 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
                 {sortMenu}
                 {addMenu}
             </Stack.Toolbar>
-            <View className="px-4 pt-2 pb-2">
+            <View className={empty ? "px-5 pt-2 pb-2" : "px-4 pt-2 pb-2"}>
                 <BalancesViewToggle {...toggle} />
             </View>
             {empty ? (
-                <AccountsEmpty />
+                <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+                    <AccountsEmpty currency={currency} />
+                </ScrollView>
             ) : (
                 <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
                     <NetHeader currency={currency} db={db} debts={debts} />

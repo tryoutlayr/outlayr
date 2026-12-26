@@ -21,6 +21,7 @@ import { WIDGET_SIZE } from "@/components/widget-card";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
 import { DUE_WINDOW_DAYS } from "@/data/debts-due";
+import type { DueWindow } from "@/data/debts-due";
 import type { DuePayment } from "@/data/due-payments";
 import { dueBetween } from "@/data/due-payments";
 import { usePurchaseIdentities } from "@/data/purchase-identities";
@@ -39,8 +40,6 @@ import { useScreenSize } from "@/navigation/screen-frame";
 import { useNewDebtItems } from "@/screens/debts/use-new-debt-items";
 import { useColors } from "@/theme/use-colors";
 import { useTourTarget } from "@/tour/use-tour-target";
-
-import type { DebtsSummary } from "./accounts-block";
 
 const GAP = 10;
 const GUTTER = 20;
@@ -489,7 +488,18 @@ function DebtsCard({
     );
 }
 
+interface DebtsSummary {
+    /** The ledger's own currency, not necessarily the one shown. */
+    currency: string;
+    /** Due in the next 14 days plus overdue, in `currency`; null with none. */
+    due: Pick<DueWindow, "exact" | "total"> | null;
+    /** Both positive, in `currency`. */
+    owedToYou: number;
+    youOwe: number;
+}
+
 interface LogShelfProps {
+    hideEmpty: boolean;
     zone: LedgerZone;
     accounts: readonly Account[];
     currency: string;
@@ -512,6 +522,7 @@ interface LogShelfProps {
 }
 
 export function LogShelf({
+    hideEmpty,
     zone,
     upcoming,
     accounts,
@@ -536,6 +547,9 @@ export function LogShelf({
     const today = zonedCalendar(zone).startOfDay(new Date(nowMs));
     const dueInWeek = dueBetween(dues, today, upcomingBoundary(today, WEEK_AHEAD_DAYS, zone));
     const hasUpcoming = upcoming.length > 0 || (showUpcoming && dueInWeek.length > 0);
+    if (hideEmpty && !overview && !debts && !hasUpcoming && subscriptions.length === 0) {
+        return null;
+    }
     // Accounts and Debts always render, so only a third card needs the row to scroll.
     const cardCount = 2 + (subscriptions.length > 0 ? 1 : 0) + (hasUpcoming ? 1 : 0);
     const scrolls = !vertical && cardCount > 2;

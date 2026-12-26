@@ -137,12 +137,14 @@ export function Accounts({ addMenu, onAddGoal, onSelect, selectedId, toggle }: A
             {empty ? (
                 <ScrollView
                     className="bg-background"
-                    contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20 }}
+                    contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
                     contentInset={barInset}
                     contentInsetAdjustmentBehavior="automatic"
                 >
-                    <BalancesViewToggle {...toggle} />
-                    <AccountsEmpty />
+                    <View className="px-5">
+                        <BalancesViewToggle {...toggle} />
+                    </View>
+                    <AccountsEmpty currency={currency} />
                 </ScrollView>
             ) : (
                 <Host style={{ flex: 1 }} useViewportSizeMeasurement>

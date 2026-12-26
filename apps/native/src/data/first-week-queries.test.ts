@@ -3,14 +3,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { transactions } from "@/db/schema";
 import { migratedSqlite, testSpendDb } from "@/db/test-database";
 
-import { entryDatesQuery, firstEntryQuery } from "./transactions-core";
+import { entryDatesQuery, firstEntryQuery, initialExpensesQuery } from "./transactions-core";
 
 const DAY = 86_400_000;
 const START = new Date(2026, 11, 1, 12).getTime();
 
-function ledger() {
-    const db = testSpendDb(migratedSqlite({ foreignKeys: false }));
-    const row = (id: string, at: number, extra: Partial<typeof transactions.$inferInsert> = {}) => ({
+function entryRow(id: string, at: number, extra: Partial<typeof transactions.$inferInsert> = {}) {
+    return {
         amount: 1,
         date: new Date(at),
         day: new Date(at),
@@ -19,21 +18,40 @@ function ledger() {
         month: new Date(at),
         updatedAt: new Date(at),
         ...extra,
-    });
+    };
+}
+
+function ledger() {
+    const db = testSpendDb(migratedSqlite({ foreignKeys: false }));
     db.insert(transactions)
         .values([
-            row("owner-old", START - 30 * DAY, { createdBy: "owner" }),
-            row("fee", START - 20 * DAY, { createdBy: "me", feeForId: "x" }),
-            row("installment", START - 10 * DAY, { installmentId: "plan" }),
-            row("mine", START, { createdBy: "me" }),
-            row("unsent", START + DAY),
-            row("owner-new", START + 2 * DAY, { createdBy: "owner" }),
+            entryRow("owner-old", START - 30 * DAY, { createdBy: "owner" }),
+            entryRow("fee", START - 20 * DAY, { createdBy: "me", feeForId: "x" }),
+            entryRow("installment", START - 10 * DAY, { installmentId: "plan" }),
+            entryRow("mine", START, { createdBy: "me" }),
+            entryRow("unsent", START + DAY),
+            entryRow("owner-new", START + 2 * DAY, { createdBy: "owner" }),
         ])
         .run();
     return db;
 }
 
 describe("first-week reads", () => {
+    it("does not retire the first expense shortcuts for a transfer, fee, deposit or future or deleted charge", () => {
+        const db = testSpendDb(migratedSqlite({ foreignKeys: false }));
+        db.insert(transactions)
+            .values([
+                entryRow("deposit", START, { income: true }),
+                entryRow("transfer", START, { transferId: "move" }),
+                entryRow("fee", START, { feeForId: "purchase" }),
+                entryRow("deleted", START, { deletedAt: new Date(START) }),
+                entryRow("future", START + DAY),
+                entryRow("purchase", START),
+            ])
+            .run();
+        expect(initialExpensesQuery(db, START).all()).toStrictEqual([{ id: "purchase" }]);
+    });
+
     it("start at the viewer's own first entry, not a member's, a fee's or an installment's", () => {
         expect(firstEntryQuery(ledger(), "me").all()[0]?.first?.getTime()).toBe(START);
     });

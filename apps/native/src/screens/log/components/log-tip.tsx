@@ -7,7 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react-native";
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { DICTATE } from "@/components/use-log-add-button";
@@ -18,11 +18,11 @@ import type { LogTip } from "@/data/app-meta-registry";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useFirstWeek } from "@/data/transactions";
 import { useNow } from "@/data/use-now";
-import { useWalletState } from "@/data/use-wallet-state";
 import type { Database } from "@/db/client";
 import { dueAutologNudge } from "@/domain/autolog-cap";
 import { BALANCES_ACCOUNTS } from "@/domain/balances";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
+import { useAutologOn } from "@/hooks/use-autolog-on";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
 import { useVoiceAvailability } from "@/hooks/use-ori-availability";
 import { useProLocked } from "@/hooks/use-pro-locked";
@@ -31,9 +31,7 @@ import { useTranslation } from "@/i18n/context";
 import { useAuthSession } from "@/lib/auth-session";
 import { useMirror, useOnMount } from "@/lib/lifecycle";
 import { posthog } from "@/lib/posthog";
-import { autologOnFrom } from "@/lib/pro-setup-reminder-sync";
 import { PRO_SETUP_ROUTE } from "@/lib/pro-setup-routes";
-import { usePurchaseListener } from "@/lib/use-purchase-listener";
 import { CheckBalanceSheet } from "@/screens/accounts/components/check-balance-sheet";
 import { SILENT } from "@/state/atom-command";
 import { markTipDoneCommand } from "@/state/short-flow-commands";
@@ -61,19 +59,6 @@ const BODY = {
     balance_check: "log.tip.balance_check.body",
     voice: "log.tip.voice.body",
 } as const satisfies Record<LogTip, TranslationKey>;
-
-function useAutologOn(db: Database): boolean {
-    const { lastEntry, lastRunAt } = useWalletState(db);
-    const notificationTexts = useMeta(db, "notificationTexts");
-    const [listener] = usePurchaseListener();
-    return autologOnFrom({
-        android: Platform.OS === "android",
-        lastEntry,
-        lastRunAt,
-        listener: listener.enabled && listener.allowed.size > 0,
-        notificationTexts,
-    });
-}
 
 // The outer check keeps the tip's reads off the Log for every install outside the short arm.
 export function LogTip({ db }: { db: Database }) {

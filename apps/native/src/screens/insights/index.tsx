@@ -11,6 +11,7 @@ import { useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useNetWorth } from "@/data/accounts";
 import { useGlobalCurrency } from "@/data/app-meta";
+import { useInitialExpenseCount } from "@/data/transactions";
 import { useInsights } from "@/data/use-insights";
 import { useInsightsAnswers } from "@/data/use-insights-answers";
 import { useNow } from "@/data/use-now";
@@ -38,9 +39,9 @@ import { AnswerCards } from "./components/answer-cards";
 import { AnswersPaceChart } from "./components/answers-pace-chart";
 import { EverythingElse } from "./components/everything-else";
 import type { EverythingRow } from "./components/everything-else";
+import { InsightsEmpty } from "./components/insights-empty";
 import { InsightsPad, PAD_CHART_HEIGHT } from "./components/insights-pad";
 import { InsightsPeriodMenu } from "./components/insights-period-menu";
-import { InsightsSample } from "./components/insights-sample";
 import { InsightsWide } from "./components/insights-wide";
 import type { StayUnderLine } from "./components/insights-wide";
 import { InsightsWindow } from "./components/insights-window";
@@ -211,15 +212,12 @@ export function Insights() {
     const { onScroll, reveal, scrollRef } = useTourScrollReveal();
     const tabScroll = useTabScroll("insights", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     const everything = useTourTarget("insights.everything", 22, reveal);
-    // The sample sheet renders without `EverythingElse`, so the spotlight waits for a real ledger.
-    useTourAutoStart("insights", result.hasHistory);
+    // The empty state renders without `EverythingElse`, so the spotlight waits for a real ledger.
+    const expenses = useInitialExpenseCount(db, nowMs);
+    const empty = expenses === 0 && offset === 0;
+    useTourAutoStart("insights", !empty);
     const docked = useGlassTabBar();
-    // The sample has its own button for the first entry.
-    useAddMenu(result.hasHistory ? "log" : null);
-
-    if (!result.hasHistory) {
-        return <InsightsSample onAddTransaction={() => router.push("/transactions/create")} title={padTitle} />;
-    }
+    useAddMenu("log");
 
     const selectPeriod = (value: number) => {
         setOffset(0);
@@ -228,6 +226,7 @@ export function Insights() {
 
     const { answers, progress, limit, stayUnder } = answered;
     const names = periodNames(period, result.start, result.label, calendar, progress.closed, language, t);
+
     const span = progress.closed ? names.name : t("insights.answers.eyebrow", { period: names.name });
     const headlineHasSpent = answers.headline === "past" || answers.headline === "soFar";
     const eyebrow = headlineHasSpent ? span : `${span} · ${money.exact(answers.spent)}`;
@@ -384,6 +383,24 @@ export function Insights() {
         </>
     );
 
+    const populated = pad ? (
+        <InsightsPad
+            cards={cards}
+            chart={chart}
+            everythingRef={everything}
+            eyebrow={eyebrow}
+            headline={headline}
+            nowMs={nowMs}
+            recapVisible={showRecap}
+            rows={rows}
+            stayUnder={stayUnderLine}
+            sub={subLine}
+            title={padTitle}
+            window={windowStepper}
+        />
+    ) : (
+        smallerScreen
+    );
     return (
         <>
             <InsightsPeriodMenu
@@ -407,23 +424,10 @@ export function Insights() {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
             >
-                {pad ? (
-                    <InsightsPad
-                        cards={cards}
-                        chart={chart}
-                        everythingRef={everything}
-                        eyebrow={eyebrow}
-                        headline={headline}
-                        nowMs={nowMs}
-                        recapVisible={showRecap}
-                        rows={rows}
-                        stayUnder={stayUnderLine}
-                        sub={subLine}
-                        title={padTitle}
-                        window={windowStepper}
-                    />
+                {empty ? (
+                    <InsightsEmpty eyebrow={span} period={period} title={padTitle} window={windowStepper} />
                 ) : (
-                    smallerScreen
+                    populated
                 )}
             </ScrollView>
         </>

@@ -16,6 +16,7 @@ import {
     arrivedSinceQuery,
     entryDatesQuery,
     firstEntryQuery,
+    initialExpensesQuery,
     ledgerSizeQuery,
     logSplitMs,
     logTailRowsQuery,
@@ -160,6 +161,15 @@ export function useLoggedTransactions(db: Database, nowMs: number, days: number,
     const tail = useDecoratedRows(db, tailRead.rows);
 
     return { head, reachedEnd, splitMs, tail };
+}
+
+export function useInitialExpenseCount(db: Database, nowMs: number) {
+    return useLiveValue(
+        transactions,
+        () => initialExpensesQuery(db, nowMs),
+        (rows) => rows.length,
+        [nowMs]
+    );
 }
 
 /** Epoch ms of the owner's earliest entry; reads nothing while `enabled` is off. */

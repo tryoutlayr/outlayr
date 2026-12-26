@@ -120,6 +120,22 @@ export function logWindowDaysQuery(db: SpendDb, nowMs: number, days: number) {
         .limit(days);
 }
 
+// Four rows are enough to tell when the first three expenses have given way to the regular Log.
+export function initialExpensesQuery(db: SpendDb, nowMs: number) {
+    return db
+        .select({ id: transactions.id })
+        .from(transactions)
+        .where(
+            and(
+                visibleAt(nowMs),
+                eq(transactions.income, false),
+                isNull(transactions.transferId),
+                isNull(transactions.feeForId)
+            )
+        )
+        .limit(4);
+}
+
 /** COUNT in SQLite: the settings screens only read the number, so moving all the ledger's ids across the
  * bridge buys nothing.
  */

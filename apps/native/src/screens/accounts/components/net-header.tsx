@@ -195,6 +195,40 @@ function summarize({
     };
 }
 
+interface NetAmountProps {
+    amount: number;
+    currency: string;
+    exact: boolean;
+    eyebrow: string;
+}
+
+export function NetAmount({ amount, currency, exact, eyebrow }: NetAmountProps) {
+    const { showCents } = useDisplaySettings().state;
+    const hidden = use(AmountsHiddenContext);
+    return (
+        <>
+            <MonoLabel>{eyebrow}</MonoLabel>
+            <View className="flex-row items-baseline gap-2 pt-1">
+                {hidden ? (
+                    <Text className="text-muted tracking-hero text-hero font-sans tabular-nums">
+                        {maskedAmount(currency)}
+                    </Text>
+                ) : (
+                    <HeroNumber
+                        amount={amount}
+                        code={currency}
+                        showCents={showCents}
+                        sign={amount < 0 ? "-" : ""}
+                        still={amount === 0}
+                        toneClass="text-foreground"
+                    />
+                )}
+                {exact ? null : <Text className="text-subtle text-label font-sans-semibold">{`${currency}?`}</Text>}
+            </View>
+        </>
+    );
+}
+
 export function NetHeader({ currency, db, debts, tapToExpand = false }: NetHeaderProps) {
     const t = useTranslation();
     const colors = useColors();
@@ -360,23 +394,7 @@ export function NetHeader({ currency, db, debts, tapToExpand = false }: NetHeade
                 accessible
                 onAccessibilityAction={scrubbable ? onAction : undefined}
             >
-                <MonoLabel>{eyebrow}</MonoLabel>
-                <View className="flex-row items-baseline gap-2 pt-1">
-                    {hidden ? (
-                        <Text className="text-muted tracking-hero text-hero font-sans tabular-nums">
-                            {maskedAmount(currency)}
-                        </Text>
-                    ) : (
-                        <HeroNumber
-                            amount={amount}
-                            code={currency}
-                            showCents={showCents}
-                            sign={amount < 0 ? "-" : ""}
-                            toneClass="text-foreground"
-                        />
-                    )}
-                    {exact ? null : <Text className="text-subtle text-label font-sans-semibold">{`${currency}?`}</Text>}
-                </View>
+                <NetAmount amount={amount} currency={currency} exact={exact} eyebrow={eyebrow} />
                 {scrubbed ? (
                     <View className="flex-row flex-wrap items-baseline gap-1 pt-1">
                         <Text className={`text-label font-sans-medium tabular-nums ${changeTone}`}>

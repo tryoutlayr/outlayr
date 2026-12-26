@@ -69,7 +69,6 @@ import { InsightsBarChart } from "./components/insights-bar-chart";
 import { InsightsNetChart } from "./components/insights-net-chart";
 import { InsightsPeriodMenu } from "./components/insights-period-menu";
 import { InsightsQuiet } from "./components/insights-quiet";
-import { InsightsSample } from "./components/insights-sample";
 import { InsightsTransactionList } from "./components/insights-transaction-list";
 import { MeasureWidget, NetWorthWidget } from "./components/insights-widgets";
 import { InsightsWindow } from "./components/insights-window";
@@ -339,10 +338,6 @@ export function InsightsBreakdown() {
     const listGrouped = !(lockedBucket && period !== "year");
     const openTransaction = (id: string) => router.push(`/transactions/${id}`);
     const openCashFlow = () => router.push(`/insights/cash-flow?offset=${offset}`);
-
-    if (!result.hasHistory) {
-        return <InsightsSample onAddTransaction={() => router.push("/transactions/create")} />;
-    }
 
     const chart = (
         <ChartSlot

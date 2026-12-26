@@ -55,7 +55,9 @@ import { readLoanTerm } from "./loan-term";
 import { useLoanTermPrompt } from "./loan-term-prompt";
 import { useYieldRatePrompt } from "./yield-rate-prompt";
 
-export type AccountEditorProps = { mode: "create"; liability?: boolean } | { mode: "edit"; id: string };
+export type AccountEditorProps =
+    | { mode: "create"; initialName?: string; liability?: boolean }
+    | { mode: "edit"; id: string };
 
 export interface CardFields {
     dayLabel: (day: number) => string;
@@ -224,7 +226,7 @@ export function useAccountForm(props: AccountEditorProps) {
                     : numberToNumpad(loaded.loanPrincipal, minorUnitsFor(startingCurrency)),
             loanTermText: loaded === null || loaded.loanTermMonths === null ? "12" : String(loaded.loanTermMonths),
             maturityDate: loaded?.maturityDate ?? null,
-            name: loaded?.name ?? "",
+            name: loaded?.name ?? (props.mode === "create" ? (props.initialName ?? "") : ""),
             negative: startingBalance < 0 || newLiability,
             paymentDay: loaded?.paymentDay ?? null,
             statementDay: loaded?.statementDay ?? null,

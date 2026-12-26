@@ -11,6 +11,7 @@ export default function AccountCreateScreen() {
     const t = useTranslation();
     const [caps] = useState(useAccountCaps());
     const { kind } = useLocalSearchParams<{ kind?: string }>();
+    const initialName = kind === "cash" ? t("onboarding.accounts.cash") : undefined;
 
     // The URL scheme can open this route, so the cap cannot live only in its callers. A liability that turns out
     // to be an installment app is capped by the editor once it is named.
@@ -24,7 +25,7 @@ export default function AccountCreateScreen() {
 
             <CloseToolbar placement="right" />
 
-            <AccountEditor liability={kind === "liability"} mode="create" />
+            <AccountEditor initialName={initialName} liability={kind === "liability"} mode="create" />
         </>
     );
 }

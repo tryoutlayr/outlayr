@@ -8,9 +8,8 @@ import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import type { ReactElement, ReactNode, RefObject } from "react";
-import { ScrollView, View } from "react-native";
-import type { ScrollViewInstance } from "react-native";
+import type { ReactElement, ReactNode } from "react";
+import { Platform, useWindowDimensions, View } from "react-native";
 
 import type { ActionMenuItem } from "@/components/action-menu";
 import { useRecordAiConsent } from "@/components/ai-consent";
@@ -44,7 +43,7 @@ import { useReviewQueue } from "@/data/review-queue";
 import { useAiConsent } from "@/data/settings";
 import type { AiConsent } from "@/data/settings-core";
 import { useSubscriptionSuggestions } from "@/data/subscription-suggestions";
-import { useLoggedTransactions } from "@/data/transactions";
+import { useInitialExpenseCount, useLoggedTransactions } from "@/data/transactions";
 import type { LoggedTransactions, TransactionWithCategory } from "@/data/transactions";
 import { LOG_PAGE_DAYS } from "@/data/transactions-core";
 import { logTransferBounds, useLogTransfers } from "@/data/transfer-log";
@@ -88,16 +87,13 @@ import { useAtomCommand } from "@/state/use-atom-command";
 import { useColors } from "@/theme/use-colors";
 import { useTourAutoStart } from "@/tour/use-tour-auto-start";
 
-import { AccountsBlock } from "./components/accounts-block";
-import { AmountsEyeButton } from "./components/amounts-eye-button";
 import { EntryDetail } from "./components/entry-detail";
 import { LogAutologBacklog } from "./components/log-autolog-backlog";
 import { LogAutologNudge } from "./components/log-autolog-nudge";
 import { LogAutologPaused } from "./components/log-autolog-paused";
 import { LogBankRelink } from "./components/log-bank-relink";
-import { LogEmptyState } from "./components/log-empty-state";
+import { LogEntryActions } from "./components/log-entry-actions";
 import { LogFilterChip } from "./components/log-filter-chip";
-import { LogFirstExpense, useFirstExpenseDue } from "./components/log-first-expense";
 import { LogFirstWeek } from "./components/log-first-week";
 import type { SparklineData } from "./components/log-insights";
 import { LogInsights } from "./components/log-insights";
@@ -122,8 +118,6 @@ import { useEntryAuthors } from "./use-entry-authors";
 /** An iPad with room for the read-only detail beside the list. */
 const THREE_COLUMN_MIN_WIDTH = 1100;
 const LIST_BOTTOM_PADDING = 24;
-const FAB_SCROLL_CONTENT = { flexGrow: 1, paddingBottom: FAB_CLEARANCE, paddingHorizontal: 20 };
-const PANE_SCROLL_CONTENT = { flexGrow: 1, paddingHorizontal: 20 };
 
 function useSparkline(
     db: Database,
@@ -249,57 +243,12 @@ function listScope(filter: LogMenuFilter, narrowed: NarrowedMeasure | null) {
     return { headMeasure, income: narrowed === "in", listFilter, monthly: narrowed !== null };
 }
 
-/** A Log with nothing to list: the empty state takes the list's place. */
-function LogEmptyScreen({
-    amountsHidden,
-    paneChip,
-    scrollRef,
-    separator,
-    summary,
-    tabScroll,
-    wide,
-}: {
-    amountsHidden: boolean;
-    /** The profile chip is in the summary pane, so the native title must stay empty. */
-    paneChip: boolean;
-    scrollRef: RefObject<ScrollViewInstance | null>;
-    separator: string;
-    summary: ReactNode;
-    tabScroll: ReturnType<typeof useTabScroll>;
-    wide: boolean;
-}) {
-    if (wide) {
-        return (
-            <AmountsHiddenContext value={amountsHidden}>
-                <LogPanes separator={separator} summary={summary}>
-                    <ScrollView
-                        className="bg-background"
-                        contentContainerStyle={PANE_SCROLL_CONTENT}
-                        contentInsetAdjustmentBehavior="automatic"
-                    >
-                        <LogEmptyState />
-                    </ScrollView>
-                </LogPanes>
-                <ProfileTitle inPane={paneChip} />
-            </AmountsHiddenContext>
-        );
-    }
-    return (
-        <AmountsHiddenContext value={amountsHidden}>
-            <ScrollView
-                {...tabScroll}
-                ref={scrollRef}
-                className="bg-background"
-                contentContainerStyle={FAB_SCROLL_CONTENT}
-                contentInsetAdjustmentBehavior="automatic"
-            >
-                {summary}
-                <LogEmptyState />
-            </ScrollView>
-            <FloatingAddButton />
-            <ProfileTitle inPane={paneChip} />
-        </AmountsHiddenContext>
-    );
+function useLogButtonClearance(early: boolean) {
+    const { height } = useWindowDimensions();
+    // The tabs already consume the system inset. Clear the button on arrival as well as at the end of a scroll.
+    return early && Platform.OS === "android" && height < 700
+        ? { marginBottom: 80, paddingBottom: 8 }
+        : { marginBottom: 0, paddingBottom: FAB_CLEARANCE };
 }
 
 // A hook result lets the compiler cache the list sections even though the detail pane also reads threeColumn.
@@ -420,9 +369,8 @@ export function Log() {
     const { access, waiting } = useAutologUsage(db);
     const router = useRouter();
     const listRef = useRef<SectionListRef>(null);
-    const emptyRef = useRef<ScrollViewInstance>(null);
     const tabScroll = useTabScroll("(transactions)", (y) =>
-        (emptyRef.current ?? listRef.current?.getNativeScrollRef())?.scrollTo({ animated: true, y })
+        listRef.current?.getNativeScrollRef()?.scrollTo({ animated: true, y })
     );
     const { padWide, paneChip, threeColumn, wide } = useLogLayout();
     const { separator } = useColors();
@@ -524,7 +472,6 @@ export function Log() {
         global: globalCurrency,
         produced: insights.perCurrency.map((figures) => figures.currencyCode),
     });
-    const sparkline = useSparkline(db, nowMs, logViewLineGraph, headMeasure, period, currency, rates, zone);
     const pendingPurchase = usePendingPurchaseRows(db);
     const transferIds = new Set(transferRows.map((transfer) => transfer.id));
     const { pendingCuotas, pendingId, requestDelete } = usePendingRowDelete(db);
@@ -545,14 +492,9 @@ export function Log() {
         zone
     );
     const noRows = listFilter === "all" && !hasRows;
-    const firstExpense = useFirstExpenseDue(db, {
-        banks: accountsOverview,
-        empty: noRows,
-        hasDebts: debts !== null,
-        waiting,
-        wide,
-    });
-    // Counted directly, since a day filter with no rows is not the empty state but still has nothing to point at.
+    const expenses = useInitialExpenseCount(db, nowMs);
+    const clearance = useLogButtonClearance(readingHead && expenses <= 3);
+    const sparkline = useSparkline(db, nowMs, logViewLineGraph && !noRows, headMeasure, period, currency, rates, zone);
     useTourAutoStart("log", hasRows);
     useTourAutoStart(
         "subscriptions",
@@ -583,7 +525,7 @@ export function Log() {
         today,
         view,
     }));
-    const emptyResult = nothingToList(sections.length, filter, upcomingRows.length);
+    const emptyResult = !noRows && nothingToList(sections.length, filter, upcomingRows.length);
     // Over the unwindowed filtered read and the sections' own rows, so the day subtotals agree to the cent.
     const scopeFigures =
         filter === "all" || !scopeHasFigures(visibleRows) ? null : scopeTotals(visibleRows, currency, rates);
@@ -601,8 +543,6 @@ export function Log() {
         upcomingOnly: filter === "upcoming",
     });
 
-    const openAccount = (accountId: string) =>
-        router.push({ params: { accountId }, pathname: "/accounts/[accountId]" });
     // Transfer ids route to their own screen; `transactions/[id]` would open empty.
     const openEditor = (rowId: string) =>
         router.push(transferIds.has(rowId) ? `/transactions/transfers/${rowId}` : `/transactions/${rowId}`);
@@ -627,17 +567,6 @@ export function Log() {
     // The promoted figure under a filter chip; the Log's own head shows all three.
     const onMeasure = (next: LogMeasure) => {
         setNumberSetting({ db, key: "logInsightsType", value: storedLogMeasure(next) });
-    };
-
-    const accountsProps = {
-        accounts: accountRows,
-        currency,
-        debts,
-        onOpen: openAccount,
-        onOpenAll: () => router.navigate(BALANCES_ACCOUNTS),
-        onOpenDebts: () => router.navigate(BALANCES_ACCOUNTS),
-        overview: accountsOverview,
-        showCents,
     };
 
     const toolbar = (
@@ -739,6 +668,7 @@ export function Log() {
             ) : null}
             {listFilter === "all" ? (
                 <LogShelf
+                    hideEmpty={expenses <= 3}
                     zone={zone}
                     upcoming={upcomingRows}
                     accounts={accountRows}
@@ -762,17 +692,6 @@ export function Log() {
         </>
     );
 
-    const emptySummary = (
-        <>
-            <PadProfileChip show={paneChip} />
-            <LogPaymentFailed />
-            <LogBankRelink />
-            <LogTravelZone db={db} />
-            {accountsOverview || debts ? <AccountsBlock {...accountsProps} trailing={<AmountsEyeButton />} /> : null}
-            {autologBanner}
-        </>
-    );
-
     const listHeaderTail = (
         <>
             {filter === "upcoming" ? (
@@ -788,14 +707,28 @@ export function Log() {
                 />
             ) : null}
             {emptyResult ? <LogNoResults /> : null}
+            {readingHead && expenses === 0 ? <LogEntryActions first /> : null}
         </>
     );
+
+    function listFooter() {
+        if (listFilter !== "all" || waiting > 0) {
+            return null;
+        }
+        return (
+            <>
+                {expenses > 0 && expenses < 3 ? <LogEntryActions first={false} /> : null}
+                {visibleRows.length === 1 && visibleTail.length === 0 && !suggestId ? <LogShortcut db={db} /> : null}
+            </>
+        );
+    }
 
     const list = (listHeader: ReactElement, bottomPadding: number) => (
         <SectionList
             {...tabScroll}
             ref={listRef}
             className="bg-background"
+            style={{ marginBottom: clearance.marginBottom }}
             contentInsetAdjustmentBehavior="automatic"
             sections={filter === "upcoming" ? [] : listSections}
             keyExtractor={(item) => item.id}
@@ -811,15 +744,7 @@ export function Log() {
             }}
             contentContainerStyle={{ flexGrow: 1, paddingBottom: bottomPadding, paddingHorizontal: 20 }}
             ListHeaderComponent={listHeader}
-            ListFooterComponent={
-                listFilter === "all" &&
-                visibleRows.length === 1 &&
-                visibleTail.length === 0 &&
-                waiting === 0 &&
-                !suggestId ? (
-                    <LogShortcut db={db} />
-                ) : null
-            }
+            ListFooterComponent={listFooter()}
             renderSectionHeader={({ section }) => (
                 <DaySectionHeader
                     zone={zone}
@@ -850,28 +775,6 @@ export function Log() {
             )}
         />
     );
-
-    if (noRows) {
-        if (firstExpense.due) {
-            return (
-                <>
-                    <LogFirstExpense onLater={firstExpense.defer} />
-                    <ProfileTitle inPane={paneChip} />
-                </>
-            );
-        }
-        return (
-            <LogEmptyScreen
-                amountsHidden={amountsHidden}
-                paneChip={paneChip}
-                scrollRef={emptyRef}
-                separator={separator}
-                summary={emptySummary}
-                tabScroll={tabScroll}
-                wide={wide}
-            />
-        );
-    }
 
     const detailPane = (
         <LogDetailPane
@@ -904,7 +807,7 @@ export function Log() {
                                 {summaryHeader}
                                 {listHeaderTail}
                             </>,
-                            FAB_CLEARANCE
+                            clearance.paddingBottom
                         )}
                         <FloatingAddButton />
                     </>
