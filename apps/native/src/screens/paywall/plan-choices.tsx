@@ -85,7 +85,8 @@ function PlanRow({
                     flex: 1,
                     borderRadius: 14,
                     borderWidth: 2,
-                    borderColor: selected ? PAYWALL.redLo : PAYWALL.ring,
+                    borderColor: selected ? PAYWALL.red : PAYWALL.line,
+                    backgroundColor: selected ? PAYWALL.cream : PAYWALL.ground,
                     paddingHorizontal: 10,
                     paddingVertical: 8,
                 }}
@@ -183,7 +184,7 @@ function PlanRow({
             onPress={onSelect}
             style={{
                 alignItems: "center",
-                backgroundColor: selected ? PAYWALL.indigoWash : undefined,
+                backgroundColor: selected ? PAYWALL.creamDeep : undefined,
                 borderRadius: 14,
                 flexDirection: "row",
                 gap: 12,
@@ -195,7 +196,7 @@ function PlanRow({
             <View
                 style={{
                     alignItems: "center",
-                    borderColor: selected ? PAYWALL.indigo : PAYWALL.radio,
+                    borderColor: selected ? PAYWALL.redLo : PAYWALL.radio,
                     borderRadius: 11,
                     borderWidth: 2,
                     height: 22,
@@ -204,7 +205,7 @@ function PlanRow({
                 }}
             >
                 {selected ? (
-                    <View style={{ backgroundColor: PAYWALL.indigo, borderRadius: 5, height: 10, width: 10 }} />
+                    <View style={{ backgroundColor: PAYWALL.redLo, borderRadius: 5, height: 10, width: 10 }} />
                 ) : null}
             </View>
             <View style={{ flex: 1, gap: 1 }}>

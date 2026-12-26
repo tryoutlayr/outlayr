@@ -345,7 +345,7 @@ function OfferHeader({ copy, flow }: { copy: BandCopy; flow: PaywallFlow }) {
                                 onPress={() => flow.selectTier(tier)}
                                 testID={`paywall-tile-${tier}`}
                                 className="min-h-11 flex-1 items-center justify-center rounded-lg p-1"
-                                style={{ backgroundColor: selected ? PAYWALL.surface : undefined }}
+                                style={{ backgroundColor: selected ? PAYWALL.cream : undefined }}
                             >
                                 <Text
                                     className="text-subtitle font-sans-bold text-center"

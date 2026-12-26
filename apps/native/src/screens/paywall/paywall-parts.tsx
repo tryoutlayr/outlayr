@@ -95,7 +95,7 @@ export function TierTile({
 }) {
     const t = useTranslation();
     const name = tier === "pro" ? t("pro.v2.tile.pro") : t("pro.v2.tile.proBanking");
-    const ink = selected ? PAYWALL.surface : PAYWALL.ink;
+    const ink = selected ? PAYWALL.cream : PAYWALL.ink;
     const quiet = selected ? PAYWALL.creamDeep : PAYWALL.faint;
     const fromLine = price === null ? null : t("pro.v2.tile.from", { price });
     const priceLine = trialDays === null ? fromLine : t("pro.v2.tile.trial", { days: trialDays });
@@ -152,8 +152,8 @@ export function TierTile({
             disabled={current}
             onPress={onPress}
             style={{
-                backgroundColor: selected ? PAYWALL.ink : PAYWALL.surface,
-                borderColor: selected ? PAYWALL.ink : PAYWALL.ring,
+                backgroundColor: selected ? PAYWALL.ink : PAYWALL.cream,
+                borderColor: selected ? PAYWALL.ink : PAYWALL.line,
                 borderRadius: 22,
                 borderWidth: 1.5,
                 // The modal's narrower panel wraps the tier copy, so a wide tile grows instead of clipping.
@@ -238,14 +238,14 @@ export function Cta({
             testID={testID}
         >
             {/* Animated style owns opacity and transform, so the fill sits on an inner layer. */}
-            <View className="absolute inset-0 rounded-[26px]" style={{ backgroundColor: PAYWALL.indigo }} />
+            <View className="absolute inset-0 rounded-[26px]" style={{ backgroundColor: PAYWALL.ink }} />
             <SwapLabel swapKey={busy ? "busy" : label}>
                 {busy ? (
-                    <BusyText className="font-sans-bold text-[16.5px]" color={PAYWALL.surface}>
+                    <BusyText className="font-sans-bold text-[16.5px]" color={PAYWALL.cream}>
                         {busyLabel}
                     </BusyText>
                 ) : (
-                    <Text className="font-sans-bold text-[16.5px]" style={{ color: PAYWALL.surface }}>
+                    <Text className="font-sans-bold text-[16.5px]" style={{ color: PAYWALL.cream }}>
                         {label}
                     </Text>
                 )}
@@ -259,7 +259,7 @@ export function Dock({ children }: { children: ReactNode }) {
     return (
         <View
             style={{
-                backgroundColor: PAYWALL.surface,
+                backgroundColor: PAYWALL.cream,
                 borderColor: PAYWALL.line,
                 borderTopLeftRadius: 26,
                 borderTopRightRadius: 26,

@@ -157,7 +157,7 @@ function TrialBar({ date, language, progress }: { date: Date; language: Language
         <View style={{ paddingTop: 10 }}>
             <View
                 style={{
-                    backgroundColor: PAYWALL.ring,
+                    backgroundColor: PAYWALL.line,
                     borderRadius: 2,
                     flexDirection: "row",
                     height: 3,
@@ -202,7 +202,7 @@ function OfferRow({ flow }: { flow: PaywallFlow }) {
                     {detail}
                 </Text>
             </View>
-            <Text className="font-sans-semibold text-[14px]" style={{ color: PAYWALL.indigo }}>
+            <Text className="font-sans-semibold text-[14px]" style={{ color: PAYWALL.redLo }}>
                 {action}
             </Text>
         </Pressable>

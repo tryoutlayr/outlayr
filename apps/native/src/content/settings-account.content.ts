@@ -3,6 +3,21 @@ import type { Dictionary } from "intlayer";
 
 const settingsAccount = {
     content: {
+        "settings.usage.thisMonth": t({
+            en: "This month · {count}",
+            de: "Diesen Monat · {count}",
+            es: "Este mes · {count}",
+            fr: "Ce mois-ci · {count}",
+            pt: "Este mês · {count}",
+        }),
+        "settings.usage.local": t({
+            en: "On this phone",
+            de: "Auf diesem Gerät",
+            es: "En este teléfono",
+            fr: "Sur ce téléphone",
+            pt: "Neste celular",
+            "pt-PT": "Neste telemóvel",
+        }),
         "settings.usage.used": t({
             en: "{used} of {count} used",
             de: "{used} von {count} genutzt",

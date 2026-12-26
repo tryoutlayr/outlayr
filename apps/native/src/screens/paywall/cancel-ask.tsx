@@ -46,8 +46,8 @@ function Answer({
             disabled={disabled}
             onPress={() => onAnswer(reason)}
             style={{
-                backgroundColor: PAYWALL.surface,
-                borderColor: PAYWALL.ring,
+                backgroundColor: PAYWALL.cream,
+                borderColor: PAYWALL.line,
                 borderRadius: 12,
                 borderWidth: 1,
                 flex: 1,

@@ -11,11 +11,13 @@ import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useRevenueCat } from "@/contexts/revenuecat-context";
+import { useAccounts } from "@/data/accounts";
 import { useAutologUsage } from "@/data/autolog-cap";
+import { useCategoryBudgetCount } from "@/data/budgets";
 import { useNow } from "@/data/use-now";
 import { formatSentenceDate } from "@/domain/dates";
 import { monthlyResetDate } from "@/domain/free-plan";
-import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
+import { freeLimitUsage, FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { captureAllowance, formatWait, projectLimit } from "@/domain/usage-limits";
 import type { LimitBucket, UsageLimits } from "@/domain/usage-limits";
 import { useAiGate } from "@/hooks/use-ai-gate";
@@ -49,6 +51,21 @@ function AccountUsage(plan: UsagePlan) {
     return <UsageView limits={connected ? limits : undefined} {...plan} />;
 }
 
+function LocalCounts() {
+    const db = useDatabase();
+    const t = useTranslation();
+    const usage = freeLimitUsage(useAccounts(db));
+    const budgets = useCategoryBudgetCount(db);
+    return (
+        <SettingsSection title={t("settings.usage.local")}>
+            <LinkRow title={t("settings.freePlan.accounts")} value={String(usage.accounts)} />
+            <LinkRow title={t("settings.freePlan.currencies")} value={String(usage.currencies)} />
+            <LinkRow title={t("settings.freePlan.budgets")} value={String(budgets)} />
+            <LinkRow title={t("pro.row.installmentApps")} value={String(usage.installmentApps)} />
+        </SettingsSection>
+    );
+}
+
 function Meter({
     used,
     capacity,
@@ -56,7 +73,7 @@ function Meter({
     reset,
 }: {
     used: number;
-    capacity: number;
+    capacity?: number;
     label: string;
     reset: Date | null;
 }) {
@@ -64,12 +81,14 @@ function Meter({
     const { language } = useLanguage();
     return (
         <View className="gap-2">
-            <View className="bg-border h-1.5 overflow-hidden rounded-full">
-                <View
-                    className="bg-tint h-full rounded-full"
-                    style={{ width: `${Math.min(100, (100 * used) / capacity)}%` }}
-                />
-            </View>
+            {capacity === undefined ? null : (
+                <View className="bg-border h-1.5 overflow-hidden rounded-full">
+                    <View
+                        className="bg-tint h-full rounded-full"
+                        style={{ width: `${Math.min(100, (100 * used) / capacity)}%` }}
+                    />
+                </View>
+            )}
             <View className="flex-row flex-wrap justify-between gap-x-2">
                 <Text className="text-foreground text-subtitle font-sans-semibold tabular-nums">{label}</Text>
                 {reset ? (
@@ -124,14 +143,18 @@ export function UsageView({
                     </Text>
                     <Image contentFit="contain" source={oriWave} style={{ width: 86, height: 86 }} />
                 </View>
-                {locked ? (
+                {pro ? null : (
                     <Meter
-                        capacity={cap}
+                        capacity={locked ? cap : undefined}
                         used={used}
-                        label={t("settings.usage.captures", { used, count: cap })}
+                        label={
+                            locked
+                                ? t("settings.usage.captures", { used, count: cap })
+                                : t("settings.usage.thisMonth", { count: used })
+                        }
                         reset={monthlyResetDate(now)}
                     />
-                ) : null}
+                )}
                 <Text className="text-muted text-subtitle">{t("settings.usage.capturesKinds")}</Text>
                 <Pressable
                     accessibilityRole="button"
@@ -166,6 +189,7 @@ export function UsageView({
                 </View>
             ) : null}
             {locked ? <FreePlanRows detailed /> : null}
+            {!locked && !pro ? <LocalCounts /> : null}
             {available ? <HourlyRefills limits={available} /> : null}
         </SettingsScreen>
     );
