@@ -34,11 +34,12 @@ function readJson(relativePath: string) {
 /**
  * Pure over the committed inputs (provider codes, pinned CLDR, `overrides.json`), so the drift
  * test and the generator agree byte-for-byte. Per field: override, then CLDR, then the bare code.
+ * COP, HUF, IDR and RSD override CLDR 49's decimals, which would re-round amounts already saved.
  */
 export function buildCatalog(): BuiltCatalog {
     const codes: string[] = readJson("../provider-codes.json");
     const overrides: Record<string, CatalogOverride> = readJson("../overrides.json");
-    const cldrCurrencies = require("cldr-numbers-modern/main/en/currencies.json").main.en.numbers.currencies;
+    const cldrCurrencies = require("cldr-numbers-full/main/en/currencies.json").main.en.numbers.currencies;
     const cldrFractions = require("cldr-core/supplemental/currencyData.json").supplemental.currencyData.fractions;
     const defaultDigits = Number(cldrFractions.DEFAULT._digits);
 
@@ -56,7 +57,7 @@ export function buildCatalog(): BuiltCatalog {
         decimals[code] = digits as CatalogDecimals;
         meta[code] = {
             name: override.name ?? cldr.displayName ?? code,
-            symbol: override.symbol ?? cldr.symbol ?? cldr["symbol-alt-narrow"] ?? code,
+            symbol: override.symbol ?? (cldr.symbol === code ? cldr["symbol-alt-narrow"] : cldr.symbol) ?? code,
         };
     }
     return { codes, decimals, meta };

@@ -1,7 +1,7 @@
 // GENERATED FILE — DO NOT EDIT BY HAND.
 // Run `vp run --filter @outlayr/money generate:catalog` to regenerate.
 // Source: scripts/provider-codes.json (Frankfurter USD-base blend + cotizave
-// VES) overlaid with CLDR (cldr-numbers-modern names/symbols, cldr-core
+// VES) overlaid with CLDR (cldr-numbers-full names/symbols, cldr-core
 // fraction digits) and scripts/overrides.json; pegged stablecoins come from
 // the overrides too. A drift test in src/catalog.generated.test.ts fails if
 // this file diverges from the generator.
@@ -427,7 +427,7 @@ export const CURRENCY_META: Record<
   JOD: { name: "Jordanian Dinar", symbol: "JOD" },
   JPY: { name: "Japanese Yen", symbol: "¥" },
   KES: { name: "Kenyan Shilling", symbol: "KES" },
-  KGS: { name: "Kyrgystani Som", symbol: "⃀" },
+  KGS: { name: "Kyrgyz Som", symbol: "⃀" },
   KHR: { name: "Cambodian Riel", symbol: "៛" },
   KMF: { name: "Comorian Franc", symbol: "CF" },
   KPW: { name: "North Korean Won", symbol: "₩" },
