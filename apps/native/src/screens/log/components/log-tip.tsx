@@ -22,8 +22,8 @@ import type { Database } from "@/db/client";
 import { dueAutologNudge } from "@/domain/autolog-cap";
 import { BALANCES_ACCOUNTS } from "@/domain/balances";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
-import { useAiGate } from "@/hooks/use-ai-gate";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
+import { useVoiceAvailability } from "@/hooks/use-ori-availability";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
@@ -83,7 +83,7 @@ function ShortArmTip({ db }: { db: Database }) {
     const router = useRouter();
     const nowMs = useNow();
     const zone = useLedgerZone(db);
-    const canDictate = useAiGate() === "signed-in";
+    const canDictate = useVoiceAvailability() === true;
     const locked = useProLocked();
     const startedAt = useMeta(db, "tipsStartedAt");
     const firstDictated = useMeta(db, "tipsFirstDictated");

@@ -1,11 +1,3 @@
-import ArrowDataTransferHorizontalIcon from "@hugeicons-pro/core-stroke-rounded/ArrowDataTransferHorizontalIcon";
-import BankIcon from "@hugeicons-pro/core-stroke-rounded/BankIcon";
-import ExchangeDollarIcon from "@hugeicons-pro/core-stroke-rounded/ExchangeDollarIcon";
-import Mic01Icon from "@hugeicons-pro/core-stroke-rounded/Mic01Icon";
-import ReceiptDollarIcon from "@hugeicons-pro/core-stroke-rounded/ReceiptDollarIcon";
-import ScanIcon from "@hugeicons-pro/core-stroke-rounded/ScanIcon";
-import Wallet01Icon from "@hugeicons-pro/core-stroke-rounded/Wallet01Icon";
-import type { IconSvgElement } from "@hugeicons/react-native";
 import { installmentAppsIn, installmentRegion } from "@outlayr/money/institution-map";
 import { useRouter } from "expo-router";
 
@@ -28,21 +20,16 @@ export interface AddRow {
     onPress: () => void;
 }
 
-export interface AddMenuRow extends AddRow {
-    glyph: IconSvgElement;
-}
-
 export interface AddMenuGroup {
     description: string;
-    glyph: IconSvgElement;
     label: string;
     icon: MenuSymbol;
-    rows: readonly AddMenuRow[];
+    rows: readonly AddRow[];
 }
 
 export interface LogAddMenu {
     /** Nearest the + first: the menu is read from the button outward. */
-    rows: readonly AddMenuRow[];
+    rows: readonly AddRow[];
     /** The farthest row, opening a submenu. */
     more: AddMenuGroup;
 }
@@ -64,9 +51,8 @@ export function useLogAddMenu(): LogAddMenu {
     const installments = debtRow("installments");
     const people = ["liability", "lent", "owe"].flatMap((id) => debtRow(id) ?? []);
 
-    const rows: AddMenuRow[] = [
+    const rows: AddRow[] = [
         {
-            glyph: ReceiptDollarIcon,
             id: "transaction",
             label: t("log.add.transaction"),
             onPress: () => router.push("/transactions/create"),
@@ -84,14 +70,12 @@ export function useLogAddMenu(): LogAddMenu {
               ]
             : []),
         {
-            glyph: ScanIcon,
             id: "scan",
             label: t("log.add.scan"),
             onPress: () => router.push("/transactions/scan"),
             icon: "doc.text.viewfinder",
         },
         {
-            glyph: Mic01Icon,
             id: "voice",
             label: t("log.add.voice"),
             onPress: () => router.push("/transactions/voice"),
@@ -101,7 +85,6 @@ export function useLogAddMenu(): LogAddMenu {
             ? [
                   {
                       description: t("log.add.transferHint"),
-                      glyph: ArrowDataTransferHorizontalIcon,
                       id: "transfer",
                       label: t("log.add.transfer"),
                       onPress: () => router.push("/transactions/transfers/create"),
@@ -113,7 +96,6 @@ export function useLogAddMenu(): LogAddMenu {
             ? [
                   {
                       description: t("log.add.exchangeHint"),
-                      glyph: ExchangeDollarIcon,
                       id: "exchange",
                       label: t("log.add.exchange"),
                       onPress: () =>
@@ -127,11 +109,9 @@ export function useLogAddMenu(): LogAddMenu {
     return {
         more: {
             description: t("log.add.moreHint"),
-            glyph: Wallet01Icon,
             label: t("log.add.more"),
             rows: [
                 {
-                    glyph: BankIcon,
                     id: "account",
                     label: t("log.add.account"),
                     onPress: createAccount,
@@ -143,4 +123,14 @@ export function useLogAddMenu(): LogAddMenu {
         },
         rows,
     };
+}
+
+export function useKeypadMenu(expand: () => void): ActionMenuItem[] {
+    const { rows, more } = useLogAddMenu();
+    const t = useTranslation();
+    return [
+        { icon: "square.and.pencil", id: "transaction", label: t("log.add.fullForm"), onPress: expand },
+        ...rows.filter(({ id }) => id !== "transaction" && id !== "voice" && id !== "scan"),
+        ...more.rows,
+    ];
 }

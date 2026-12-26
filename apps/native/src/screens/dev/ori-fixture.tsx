@@ -361,7 +361,7 @@ function OriFixtureScreen({
     );
 }
 
-/** As she waits when the + button opens her. */
+/** As she waits after Ask Ori. */
 export function OriOpeningFixture() {
     const phase: VoicePhase = { kind: "idle" };
     return (

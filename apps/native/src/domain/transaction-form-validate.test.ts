@@ -48,6 +48,17 @@ describe("transactionFormErrors", () => {
         });
     });
 
+    it("lets the keypad save before the first category exists, but still refuses a zero amount", () => {
+        const first = { ...VALID_VALUES, category: null, keypadCategoryCount: 0 };
+        expect(transactionFormErrors(first)).toBeNull();
+        expect(transactionFormErrors({ ...first, amount: "0.00" })).toStrictEqual({
+            fields: { amount: TRANSACTION_FORM_ERROR.amountRequired },
+        });
+        expect(transactionFormErrors({ ...first, keypadCategoryCount: 1 })).toStrictEqual({
+            fields: { category: TRANSACTION_FORM_ERROR.categoryRequired },
+        });
+    });
+
     it("lets a missing category through when the queue will look it up", () => {
         expect(
             transactionFormErrors({

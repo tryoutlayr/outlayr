@@ -1,5 +1,5 @@
 import { SymbolView } from "expo-symbols";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import type { AccessibilityActionEvent } from "react-native";
 
 import { useSetting } from "@/contexts/display-settings-context";
@@ -103,6 +103,9 @@ function NumpadKeyTile({
 }) {
     const t = useTranslation();
     const m3 = useMaterialColors();
+    const { fontScale } = useWindowDimensions();
+    // The backspace is a font glyph too, in a box that does not grow with the text size.
+    const glyphScale = Math.min(fontScale, GLYPH_MAX_SCALE);
     // Holds the separator's cell open so "0" stays centred under "8".
     if (hidden) {
         return <View className="flex-1" />;
@@ -138,7 +141,8 @@ function NumpadKeyTile({
                 // draws from loads on mount, behind the stage body's fade-in.
                 <SymbolView
                     name={{ android: "backspace", ios: "delete.left" }}
-                    size={BACKSPACE_GLYPH}
+                    size={(BACKSPACE_GLYPH * glyphScale) / fontScale}
+                    style={{ height: BACKSPACE_GLYPH * glyphScale, width: BACKSPACE_GLYPH * glyphScale }}
                     tintColor={ink}
                 />
             ) : (

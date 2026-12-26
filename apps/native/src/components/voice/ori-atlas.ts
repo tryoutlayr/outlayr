@@ -44,10 +44,7 @@ async function load(source: Source) {
     }
 }
 
-/**
- * Ori's frames, still encoded, and null until they are read. Kept for the next screen that shows her, since reading
- * them again takes longer than her trip out of the + button. When the theme changes, the old ones stay up until then.
- */
+/** Keep the previous atlas visible until the new theme's frames are ready. */
 export function useOriAtlas(): SkImage | null {
     const [source, other] = useIsDark() ? [oriDark, oriLight] : [oriLight, oriDark];
     useMirror([source], () => {

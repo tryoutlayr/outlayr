@@ -250,6 +250,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "modal", name: "recap/week", titleKey: "insights.recap.title" },
             { chrome: "fitSheet", name: "installments/new", titleKey: "accounts.add.installments" },
             { chrome: "fitSheet", name: "payday", titleKey: "payday.title" },
+            { chrome: "entrySheet", name: "transactions/keypad" },
             { chrome: "modal", name: "transactions/create", titleKey: "nav.newTransaction" },
             { chrome: "modal", name: "transactions/first", titleKey: "common.today" },
             { chrome: "modal", name: "transactions/transfers/create", titleKey: "transfers.title" },

@@ -47,7 +47,9 @@ const step = (key: TranslatableKey, labels?: GuideStep["labels"]): GuideStep => 
 
 const tap = (item: TranslatableKey) => step("guide.step.tap", { item });
 
-const holdAdd = (item: TranslatableKey) => step("guide.step.hold", { item, tab: "nav.tab.log" });
+const keypad = step("guide.step.keypad", { tab: "nav.tab.log" });
+
+const more = (item: TranslatableKey) => [keypad, tap("log.add.keypadMore"), tap(item)];
 
 const inSettings = (item: TranslatableKey) => step("guide.step.settings", { item, tab: "nav.tab.runway" });
 
@@ -180,7 +182,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
                         }
                       : TRANSFER,
                   steps: [
-                      holdAdd(canExchange ? "log.add.exchange" : "log.add.transfer"),
+                      ...more(canExchange ? "log.add.exchange" : "log.add.transfer"),
                       step("guide.step.exchange"),
                       tap("transfers.save"),
                   ],
@@ -188,7 +190,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
               },
     expense: () => ({
         open: LOG,
-        steps: [holdAdd("log.add.transaction"), step("guide.step.expense"), tap("transaction.cta.add")],
+        steps: [keypad, step("guide.step.expense"), tap("log.firstExpense.save")],
         tell: tells("voice.hint.fallback", "guide.start.expense"),
     }),
     export: () => ({
@@ -217,19 +219,19 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     income: () => ({
         open: LOG,
         steps: [
-            holdAdd("log.add.transaction"),
+            keypad,
             step("guide.step.income", {
-                received: "transaction.sentence.kind.income",
-                spent: "transaction.sentence.kind.expense",
+                received: "common.income",
+                spent: "common.expense",
             }),
-            tap("transaction.cta.add"),
+            tap("log.add.saveIncome"),
         ],
         tell: tells("voice.examples.income", "guide.start.income"),
     }),
     installments: () => ({
         open: { href: "/installments/new", place: "accounts.add.installments" },
         steps: [
-            holdAdd("accounts.add.installments"),
+            ...more("accounts.add.installments"),
             step("guide.step.installmentsWhere"),
             step("guide.step.installmentsPlan", { item: "common.save" }),
         ],
@@ -266,7 +268,8 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     receipt: () => ({
         open: LOG,
         steps: [
-            holdAdd("log.add.scan"),
+            keypad,
+            tap("log.add.receipt"),
             step("guide.step.receiptPhoto"),
             step("guide.step.receiptCheck", { item: "receipt.action.save" }),
         ],
@@ -275,7 +278,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
     recurring: () => ({
         open: LOG,
         steps: [
-            holdAdd("log.add.transaction"),
+            ...more("log.add.fullForm"),
             step("guide.step.recurring", { item: "transaction.sentence.add.repeat" }),
             tap("transaction.cta.addSubscription"),
         ],
@@ -316,7 +319,7 @@ const GUIDES: Record<GuideTopic, (context: GuideContext) => Omit<OriGuide, "titl
             ? SECOND_ACCOUNT
             : {
                   open: TRANSFER,
-                  steps: [holdAdd("log.add.transfer"), step("guide.step.transfer"), tap("transfers.save")],
+                  steps: [...more("log.add.transfer"), step("guide.step.transfer"), tap("transfers.save")],
                   tell: {
                       creates: false,
                       example: { key: "voice.examples.transfer", params: { from: from.name, to: to.name } },

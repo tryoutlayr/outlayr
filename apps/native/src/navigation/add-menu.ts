@@ -13,8 +13,8 @@ export interface AddSection {
     title?: string;
 }
 
-/** What the button beside the tab bar adds: an entry, as on the Log, or the screen's own things. */
-export type AddMenu = "log" | { label: string; sections: readonly AddSection[] };
+/** What the button beside the tab bar adds: the Log keypad, the entry menu, or the screen's own things. */
+export type AddMenu = "keypad" | "log" | { label: string; sections: readonly AddSection[] };
 
 const addMenusAtom = Atom.make<ReadonlyMap<string, AddMenu>>(new Map()).pipe(
     Atom.keepAlive,

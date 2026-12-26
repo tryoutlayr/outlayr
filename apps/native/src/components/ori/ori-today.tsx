@@ -28,7 +28,7 @@ import { useMirror } from "@/lib/lifecycle";
 import { useColors } from "@/theme/use-colors";
 
 import { FittingExamples } from "./ori-examples";
-import { AFTER_SLIDE, OriSlot, QUICK_IN, useOriLanded, useOriMeasure } from "./ori-stage";
+import { AFTER_SLIDE, OriSlot, QUICK_IN, useOriMeasure } from "./ori-stage";
 import { useOriMoney } from "./use-ori-money";
 
 const ORI_SIZE = 56;
@@ -559,7 +559,6 @@ export function OriTodayView({
 }: Omit<ContentProps, "inset" | "keyboard" | "result" | "room"> &
     Pick<TodayProps, "noticeShown"> & { result: Opening | null }) {
     const measure = useOriMeasure();
-    const landed = useOriLanded();
     const large = useAccessibilityTextSize();
     const [height, setHeight] = useState(0);
     const arriving = useArrivingKeyboardHeight();
@@ -581,7 +580,9 @@ export function OriTodayView({
                     <OriSlot size={ORI_SIZE} />
                 </Pressable>
             )}
-            {result !== null && landed ? (
+            {result === null ? (
+                <Pressable accessible={false} className="flex-1" onPress={Keyboard.dismiss} />
+            ) : (
                 <Content
                     {...content}
                     inset={noticeShown && !roomy ? UNDER_NOTICE : 8}
@@ -589,8 +590,6 @@ export function OriTodayView({
                     result={result}
                     room={height - top - ORI_SIZE}
                 />
-            ) : (
-                <Pressable accessible={false} className="flex-1" onPress={Keyboard.dismiss} />
             )}
         </View>
     );

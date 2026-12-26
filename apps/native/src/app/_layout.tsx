@@ -47,9 +47,8 @@ import { reminderTransitions } from "@/data/short-reminder-mount";
 import { DeferredDeleteProvider } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
 import { rootStackGroup } from "@/domain/auth-gate";
-import { isOriFromAdd } from "@/domain/ori-open";
 import { localShellReady, routeSettled } from "@/domain/splash-gate";
-import { useOriAvailability } from "@/hooks/use-open-ori";
+import { useOriAvailability } from "@/hooks/use-ori-availability";
 import { LanguageProvider, useTranslation } from "@/i18n/context";
 import { translateNow } from "@/i18n/runtime";
 import { AuthSessionProvider, useAuthSession } from "@/lib/auth-session";
@@ -369,18 +368,7 @@ function RootStack() {
                 {ROOT_STACK.map(({ group: name, screens }) => (
                     <Stack.Protected guard={group === name} key={name} redirectTo={GROUP_ENTRY[group]}>
                         {screens.map((screen) => (
-                            <Stack.Screen
-                                key={screen.name}
-                                name={screen.name}
-                                options={
-                                    screen.name === "transactions/voice"
-                                        ? ({ route }) => ({
-                                              ...screenOptions(screen),
-                                              ...(isOriFromAdd(route.params) && { animation: "fade" }),
-                                          })
-                                        : screenOptions(screen)
-                                }
-                            />
+                            <Stack.Screen key={screen.name} name={screen.name} options={screenOptions(screen)} />
                         ))}
                     </Stack.Protected>
                 ))}

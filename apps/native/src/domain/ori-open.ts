@@ -36,12 +36,8 @@ const HREF = {
     upcoming: "/settings/upcoming",
 } as const satisfies Record<OpenScreen["screen"], Href>;
 
-/** Ori waits for a request here: listening spends a capture, and this button is tapped by mistake too. */
+/** Ask Ori starts quietly. Only Dictate opens the microphone. */
 export const ORI_FROM_ADD = { params: { from: "add" }, pathname: "/transactions/voice" } as const satisfies Href;
-
-/** Ori leaves the button that opened her, which a screen sliding up would hide. */
-export const isOriFromAdd = (params: Readonly<{ from?: string }> | undefined) =>
-    params?.from === ORI_FROM_ADD.params.from;
 
 export type OriAbout = { kind: "short" } | { kind: "charge" | "installment" | "account" | "budget"; id: string };
 
@@ -78,7 +74,7 @@ export function noticeAbout({ from, about, aboutId }: OriParams): OriAbout | und
 }
 
 export function oriWaits(params?: OriParams) {
-    return isOriFromAdd(params) || params?.from === "notice";
+    return params?.from === ORI_FROM_ADD.params.from || params?.from === "notice";
 }
 
 /** Null for a screen a newer server knows and this build does not. */

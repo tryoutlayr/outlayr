@@ -21,7 +21,7 @@ import { ModalClose } from "@/components/modal-close";
 import { useKeyboardShown } from "@/components/transaction-form/stage/use-keyboard-shown";
 import type { OriState } from "@/components/voice/ori-voice";
 import type { GuideAnswer, OriGuide as Guide } from "@/domain/ori-guide";
-import { isOriFromAdd, oriWaits } from "@/domain/ori-open";
+import { oriWaits } from "@/domain/ori-open";
 import type { OriParams } from "@/domain/ori-open";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import type { SuggestedVoiceFields, UnsavedWork } from "@/domain/voice-review";
@@ -359,7 +359,6 @@ function OriWaiting({
     inputText,
     photo,
 }: Pick<OriScreenViewProps, "examples" | "onExample" | "onOpen" | "today" | "zone" | "inputText" | "photo"> & {
-    /** The + is still the way to write an entry in, so from there it stays one tap away. */
     onManual: (() => void) | null;
     partial: string;
     phase: VoicePhase["kind"];
@@ -790,7 +789,7 @@ export function OriScreenView({
     const headerText = headerTextOf({ correcting, listening: waiting, partial, requestText, t });
     return (
         <View className="bg-background flex-1">
-            <OriStage arrival={arrivalOf(phase)} fromAdd={isOriFromAdd(origin)} level={level} state={state}>
+            <OriStage arrival={arrivalOf(phase)} level={level} state={state}>
                 <ModalClose
                     accessibilityLabel={t("voice.close")}
                     disabled={closeDisabled}

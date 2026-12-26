@@ -16,7 +16,6 @@ import Animated, {
 } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 
-import { useAddButtonSpot } from "@/components/floating-add-button";
 import { Text } from "@/components/text";
 import { useOriAtlas } from "@/components/voice/ori-atlas";
 import { OriVoice } from "@/components/voice/ori-voice";
@@ -25,7 +24,7 @@ import { quoteOrigin } from "@/domain/ori-words";
 import type { TextLine } from "@/domain/ori-words";
 import { LARGEST_STANDARD_FONT_SCALE, useCappedLineHeight } from "@/hooks/use-accessibility-text-size";
 import type { VoiceQuote } from "@/lib/cloud-ai";
-import { useLayoutMirror, useTimers } from "@/lib/lifecycle";
+import { useLayoutMirror } from "@/lib/lifecycle";
 import { DISSOLVE_MS, EASE_DISSOLVE, SPRING } from "@/theme/motion";
 
 type Node = ComponentRef<typeof View>;
@@ -36,12 +35,6 @@ export type OriField = VoiceQuote["field"];
 const ORI_SIZE = 56;
 /** The words are most of the way there before the value they became shows. */
 const ARRIVE_MS = 240;
-
-const ADD_BUTTON_SCALE = 0.45;
-/** She is seen on the button before she leaves it, while the screen fades in around her. */
-const LEAVE_MS = 220;
-/** From leaving the button until she is close enough to her place that words under her no longer cross her. */
-const LAND_MS = 340;
 
 interface Spot {
     height: number;
@@ -55,20 +48,8 @@ interface LaidWords {
     text: string;
 }
 
-/** The + button, from the right and the bottom edge, since a sheet's top is not the window's. */
-type Entrance = ReturnType<typeof useAddButtonSpot>;
-
 /** Where Ori stands, and the measured ends of each word's trip. Plain object: none of it renders. */
-function createStage({
-    entrance,
-    onLeave,
-    scale,
-    x,
-    y,
-}: Record<"scale" | "x" | "y", SharedValue<number>> & {
-    entrance: Entrance | null;
-    onLeave: () => void;
-}) {
+function createStage({ scale, x, y }: Record<"scale" | "x" | "y", SharedValue<number>>) {
     const fields = new Map<OriField, Node>();
     let root: Node | null = null;
     let slot: { node: Node; size: number } | null = null;
@@ -85,28 +66,15 @@ function createStage({
         const { node, size } = slot;
         node.measureLayout(root, (left, top) => {
             const next = { scale: size / ORI_SIZE, x: left - (ORI_SIZE - size) / 2, y: top - (ORI_SIZE - size) / 2 };
-            // Every layout around her asks again, which would cut her wait on the button short.
             if (placed !== null && placed.x === next.x && placed.y === next.y && placed.scale === next.scale) {
                 return;
             }
             const first = placed === null;
             placed = next;
             if (first) {
-                if (entrance === null) {
-                    x.set(next.x);
-                    y.set(next.y);
-                    scale.set(next.scale);
-                    return;
-                }
-                root?.measure((_left, _top, width, height) => {
-                    x.set(width - entrance.right - ORI_SIZE / 2);
-                    y.set(height - entrance.up() - ORI_SIZE / 2);
-                    scale.set(ADD_BUTTON_SCALE);
-                    onLeave();
-                    x.set(withDelay(LEAVE_MS, withSpring(next.x, SPRING.gentle)));
-                    y.set(withDelay(LEAVE_MS, withSpring(next.y, SPRING.gentle)));
-                    scale.set(withDelay(LEAVE_MS, withSpring(next.scale, SPRING.gentle)));
-                });
+                x.set(next.x);
+                y.set(next.y);
+                scale.set(next.scale);
                 return;
             }
             x.set(withSpring(next.x, SPRING.gentle));
@@ -175,7 +143,7 @@ function createStage({
             words = { lines, text };
         },
         measure,
-        /** Her trip starts once she can be seen making it. */
+        /** Placed once her frames are read: on Android, the render that brings them loses a place set before it. */
         start: () => {
             drawn = true;
             measure();
@@ -186,7 +154,6 @@ function createStage({
 type Stage = ReturnType<typeof createStage>;
 
 const StageContext = createContext<Stage | null>(null);
-const LandedContext = createContext(true);
 
 interface Flying {
     /** 0 while spoken words are on their way to their fields, 1 once the fields own them. */
@@ -206,9 +173,6 @@ function useStage(): Stage {
     }
     return stage;
 }
-
-/** False while she is still on her way from the button. */
-export const useOriLanded = () => useContext(LandedContext);
 
 interface Flight {
     field: OriField;
@@ -246,32 +210,23 @@ export interface OriArrival {
 export function OriStage({
     arrival: arriving,
     children,
-    fromAdd = false,
     level,
     state,
 }: {
     /** The answer whose spoken words should fly into the card, or null while there is none. */
     arrival: OriArrival | null;
     children: ReactNode;
-    /** She comes out of the + button that opened her. */
-    fromAdd?: boolean;
     level: SharedValue<number>;
     state: OriState;
 }) {
     const reducedMotion = useReducedMotion();
-    const addButton = useAddButtonSpot();
-    const [entrance] = useState((): Entrance | null => (fromAdd && !reducedMotion ? addButton : null));
     const arrival = useSharedValue(1);
     const progress = useSharedValue(0);
     const x = useSharedValue(0);
     const y = useSharedValue(0);
     // No size until she is placed. As an opacity set once, a render at that moment can lose it on Android and hide her.
     const scale = useSharedValue(0);
-    const timers = useTimers();
-    const [landed, setLanded] = useState(entrance === null);
-    const [stage] = useState(() =>
-        createStage({ entrance, onLeave: () => timers.after(LEAVE_MS + LAND_MS, () => setLanded(true)), scale, x, y })
-    );
+    const [stage] = useState(() => createStage({ scale, x, y }));
     const [holdRoot] = useState(() => stage.holdRoot);
     const [flying, setFlying] = useState<Flying>({ arrival, list: [], order: null, quotes: null });
 
@@ -311,9 +266,7 @@ export function OriStage({
             <FlyingContext value={flying}>
                 <View className="flex-1" collapsable={false} onLayout={stage.measure} ref={holdRoot}>
                     {/* The screen brings its first content in. A render during both can leave Android's half faded. */}
-                    <LayoutAnimationConfig skipEntering>
-                        <LandedContext value={landed || !canDraw}>{children}</LandedContext>
-                    </LayoutAnimationConfig>
+                    <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
                     <Animated.View pointerEvents="none" style={[{ left: 0, position: "absolute", top: 0 }, oriStyle]}>
                         <OriVoice level={level} size={ORI_SIZE} state={state} />
                     </Animated.View>
