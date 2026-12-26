@@ -43,6 +43,7 @@ import type { ScheduleDraft } from "@/lib/recurring-writes";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
+import { KpiBand, KpiCell } from "../kpi-band";
 import { csvOf } from "../transactions/model";
 import { useHandler } from "../transactions/use-handler";
 import { useRowsEnter } from "../use-rows-enter";
@@ -132,38 +133,15 @@ const focusFor = (item: string, key: string | null) =>
 const isUpcomingTab = (tab: RecurringTab, candidates: number) =>
     tab === "upcoming" || tab === "calendar" || (tab === "detected" && candidates === 0);
 
-function KpiCell({
-    className,
-    label,
-    muted,
-    sub,
-    value,
-}: {
-    className?: string;
-    label: ReactNode;
-    muted: boolean;
-    sub?: ReactNode;
-    value: ReactNode;
-}) {
-    return (
-        <div className={cn("flex min-w-0 flex-col py-3 pe-4", className)}>
-            <dt className="text-app-label text-muted-foreground truncate font-medium">{label}</dt>
-            <dd
-                className={cn(
-                    "dash-figure text-app-figure max-sm:text-app-heading block font-medium tracking-tight whitespace-nowrap",
-                    muted && "text-muted-foreground"
-                )}
-            >
-                {value}
-            </dd>
-            <dd className="text-muted-foreground text-app-label flex min-h-5 min-w-0 flex-wrap items-center gap-1">
-                {sub}
-            </dd>
-        </div>
-    );
+function recurringCell(muted: boolean) {
+    return {
+        labelClassName: "truncate",
+        noteClassName: "text-app-label flex min-h-5 flex-wrap items-center gap-1",
+        valueClassName: cn("max-sm:text-app-heading tracking-tight", muted && "text-muted-foreground"),
+    };
 }
 
-function KpiBand({
+function DueKpis({
     data,
     onPickDay,
     selectedDay,
@@ -180,23 +158,25 @@ function KpiBand({
     const missed = kpis.missed > 0 ? copy.kpi.missed({ count: String(kpis.missed) }).value : null;
     const today = kpis.today > 0 ? copy.kpi.today({ count: String(kpis.today) }).value : null;
     const dueSub = [missed, today].filter((part) => part !== null).join(" · ") || copy.kpi.nothingDue.value;
+    const cell = recurringCell(muted);
     return (
         <section className="border-app-rule grid border-b @min-[48rem]:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
-            <dl className="grid min-w-0 grid-cols-2">
+            <KpiBand className="grid-cols-2 border-b-0">
                 <KpiCell
+                    {...cell}
+                    className="pe-4"
                     label={copy.kpi.dueNow}
-                    muted={muted}
-                    sub={dueSub}
+                    note={dueSub}
                     value={<RollingMoney currency={ledger.currency} value={kpis.due} />}
                 />
                 <KpiCell
-                    className="border-app-rule border-s ps-4"
+                    {...cell}
+                    className="border-app-rule border-s ps-4 pe-4"
                     label={copy.kpi.perMonth}
-                    muted={muted}
-                    sub={copy.kpi.active({ count: String(active) }).value}
+                    note={copy.kpi.active({ count: String(active) }).value}
                     value={<RollingMoney currency={ledger.currency} value={kpis.perMonth} />}
                 />
-            </dl>
+            </KpiBand>
             <DateStrip model={model} onPick={onPickDay} selectedDay={selectedDay} />
         </section>
     );
@@ -208,23 +188,25 @@ function DetectedKpis({ data }: { data: RecurringData }) {
     const { ledger } = useDashboard();
     const { kpis, model } = data;
     const muted = model.schedules.length === 0 && model.candidates.length === 0;
+    const cell = recurringCell(muted);
     return (
         <section className="border-app-rule border-b">
-            <dl className="grid min-w-0 grid-cols-2">
+            <KpiBand className="grid-cols-2 border-b-0">
                 <KpiCell
+                    {...cell}
+                    className="pe-4"
                     label={copy.kpi.detected}
-                    muted={muted}
-                    sub={words.review.toConfirm({ count: String(model.candidates.length) })}
+                    note={words.review.toConfirm({ count: String(model.candidates.length) })}
                     value={<RollingMoney currency={ledger.currency} value={kpis.detected} />}
                 />
                 <KpiCell
-                    className="border-app-rule border-s ps-4"
+                    {...cell}
+                    className="border-app-rule border-s ps-4 pe-4"
                     label={copy.kpi.ifConfirmed}
-                    muted={muted}
-                    sub={copy.kpi.perMonth}
+                    note={copy.kpi.perMonth}
                     value={<RollingMoney currency={ledger.currency} value={kpis.perMonth + kpis.detected} />}
                 />
-            </dl>
+            </KpiBand>
         </section>
     );
 }
@@ -310,7 +292,7 @@ function ScreenKpis({
     if (tab === "detected" && reviewing) {
         return <DetectedKpis data={data} />;
     }
-    return <KpiBand data={data} onPickDay={onPickDay} selectedDay={selectedDay} />;
+    return <DueKpis data={data} onPickDay={onPickDay} selectedDay={selectedDay} />;
 }
 
 function ScreenTabs({

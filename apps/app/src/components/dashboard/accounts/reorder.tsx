@@ -25,6 +25,7 @@ import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
+import { DetailRow } from "../detail-row";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
 import { accountRows, checkTextOf, groupRows, sortRows } from "./model";
@@ -548,15 +549,12 @@ export function ReorderAccounts() {
                         <section className="min-w-0">
                             <SectionHead title={flows.otherBooks} />
                             {otherBooks.map((book) => (
-                                <div
-                                    className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5"
-                                    key={book.code}
-                                >
+                                <DetailRow key={book.code}>
                                     <span className="text-app-ink min-w-0 wrap-anywhere">{book.name}</span>
                                     <span className="shrink-0 font-mono font-medium whitespace-nowrap tabular-nums">
                                         <AccountMoney amount={book.total} currency={book.code} />
                                     </span>
-                                </div>
+                                </DetailRow>
                             ))}
                         </section>
                     )}

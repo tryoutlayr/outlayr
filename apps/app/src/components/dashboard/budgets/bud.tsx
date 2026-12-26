@@ -23,6 +23,7 @@ import { daysBetween, money } from "@/lib/ledger";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
+import { KpiBand, KpiCell } from "../kpi-band";
 import { MONTHS_AHEAD } from "./model";
 import type { LineStatus } from "./model";
 import type { PaceChartProps } from "./pace-chart";
@@ -309,65 +310,43 @@ export function ForecastCell({
     );
 }
 
-export function KpiBand({
-    children,
-    className,
-    plan = false,
-}: {
-    children: ReactNode;
-    className?: string;
-    plan?: boolean;
-}) {
+export function PlanFigures({ children }: { children: ReactNode }) {
     return (
-        <dl
-            className={cn(
-                "rounded-app-2xl border-app-rule bg-app-group @container grid min-w-0 grid-cols-1 gap-3 border p-4 @[36rem]:grid-cols-3",
-                plan && "@[48rem]:grid-cols-4",
-                className
-            )}
-        >
+        <KpiBand className="border-app-rule @[48rem]:[&>div+div]:border-app-rule @container grid-cols-2 gap-y-4 pb-4 @[36rem]:grid-cols-3 @[48rem]:grid-cols-4 @[48rem]:gap-y-0 @[48rem]:[&>div]:px-4 @[48rem]:[&>div+div]:border-s @[48rem]:[&>div:first-child]:ps-0">
             {children}
-        </dl>
+        </KpiBand>
     );
 }
 
-export function KpiCell({
-    children,
+export function PlanFigure({
     color,
     icon,
     label,
-    secondary = false,
-    tone = "",
+    tone,
     value,
 }: {
-    children?: ReactNode;
     color: string;
     icon: IconSvgElement;
     label: ReactNode;
-    secondary?: boolean;
     tone?: string;
     value: ReactNode;
 }) {
     return (
-        <div className={cn("min-w-0 px-1", secondary && "hidden @[36rem]:block")}>
-            <dt className="text-app-label flex min-w-0 items-center gap-1.5 font-medium [overflow-wrap:anywhere]">
-                <HugeiconsIcon className="shrink-0" icon={icon} size={15} strokeWidth={1.7} style={{ color }} />
-                {label}
-            </dt>
-            <dd
-                className={cn(
-                    "dash-figure text-app-title @[44rem]:text-app-heading mt-1 font-semibold [overflow-wrap:anywhere] whitespace-normal",
-                    tone
-                )}
-            >
-                {value}
-            </dd>
-            {children ? (
-                <dd className="text-muted-foreground text-app-caption mt-1 hidden min-w-0 @[36rem]:block [&_span]:[overflow-wrap:anywhere] [&_span]:whitespace-normal">
-                    {children}
-                </dd>
-            ) : null}
-        </div>
+        <KpiCell
+            className="px-1 py-0"
+            label={
+                <>
+                    <HugeiconsIcon className="shrink-0" icon={icon} size={15} strokeWidth={1.7} style={{ color }} />
+                    {label}
+                </>
+            }
+            labelClassName="flex items-center gap-1.5 text-inherit [overflow-wrap:anywhere]"
+            value={value}
+            valueClassName={cn(
+                "text-app-title @[44rem]:text-app-heading mt-1 font-semibold [overflow-wrap:anywhere] whitespace-normal",
+                tone
+            )}
+        />
     );
 }
 

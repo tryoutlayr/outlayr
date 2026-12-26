@@ -63,6 +63,7 @@ import { viewTransition } from "@/lib/motion";
 import { newTransferValues } from "@/lib/transfer-create";
 import { cn } from "@/lib/utils";
 
+import { DetailRow } from "../detail-row";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
 import {
@@ -131,7 +132,7 @@ function Line({
     value: ReactNode;
 }) {
     return (
-        <div className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5">
+        <DetailRow>
             <span
                 className={cn("min-w-0 wrap-anywhere", strong ? "text-app-ink font-semibold" : "text-muted-foreground")}
             >
@@ -146,7 +147,7 @@ function Line({
             >
                 {value}
             </span>
-        </div>
+        </DetailRow>
     );
 }
 
@@ -806,10 +807,7 @@ function SpendingSection({ className, row }: { className?: string; row: AccountR
                 <p className="text-muted-foreground text-app-label border-b py-4">{detail.nothingSpent}</p>
             ) : (
                 shares.map((share) => (
-                    <div
-                        className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5"
-                        key={share.id}
-                    >
+                    <DetailRow key={share.id}>
                         <span className="flex min-w-0 items-center gap-2">
                             <i className="size-2 shrink-0 rounded-full" style={{ background: share.color }} />
                             <span className="min-w-0 wrap-anywhere">{share.name}</span>
@@ -817,7 +815,7 @@ function SpendingSection({ className, row }: { className?: string; row: AccountR
                         <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
                             {money(share.value, row.currency)}
                         </span>
-                    </div>
+                    </DetailRow>
                 ))
             )}
             <Line strong label={detail.totalSpent} value={money(total, row.currency)} />
@@ -1095,15 +1093,12 @@ function SpentSection({ className, row }: { className?: string; row: AccountRow 
             title={detail.spentFrom({ name: row.name })}
         >
             {shares.map((share) => (
-                <div
-                    className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5"
-                    key={share.id}
-                >
+                <DetailRow key={share.id}>
                     <span className="min-w-0 wrap-anywhere">{share.name}</span>
                     <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
                         {money(share.value, row.currency)}
                     </span>
-                </div>
+                </DetailRow>
             ))}
         </Section>
     );

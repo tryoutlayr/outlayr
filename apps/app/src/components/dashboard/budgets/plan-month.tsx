@@ -22,7 +22,7 @@ import { addDays, daysBetween } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-import { Dot, KpiBand, KpiCell, PaceChart, RowMenu, useBudgetMonth, useMoney } from "./bud";
+import { Dot, PlanFigures, PlanFigure, PaceChart, RowMenu, useBudgetMonth, useMoney } from "./bud";
 import { BudgetFlowsProvider } from "./budget-flows";
 import { useBudgetFlows } from "./flow-context";
 import { monthKeyOf, monthOverPlan, useYearPlan } from "./plan-model";
@@ -134,21 +134,23 @@ function MonthKpis({ view }: { view: MonthView }) {
     const leftValue = shortLabel ? -month.left : month.left;
     const leftTone = shortLabel || (closed && leftValue < 0) ? "text-app-danger-text" : "";
     return (
-        <KpiBand
-            className="border-app-rule @[48rem]:[&>div+div]:border-app-rule grid-cols-2 gap-x-0 gap-y-4 rounded-none border-x-0 border-t-0 border-b bg-transparent p-0 pb-4 shadow-none @[48rem]:gap-y-0 @[48rem]:[&>div]:px-4 @[48rem]:[&>div+div]:border-s @[48rem]:[&>div:first-child]:ps-0"
-            plan
-        >
-            <KpiCell color={INCOME_COLOR} icon={Coins01Icon} label={kpi.income} value={money(month.in)} />
-            <KpiCell color={SPENDING_COLOR} icon={ArrowUpRight01Icon} label={spendingLabel} value={money(month.out)} />
-            <KpiCell color={SAVED_COLOR} icon={Flag02Icon} label={kpi.setAside} value={money(month.setAside)} />
-            <KpiCell
+        <PlanFigures>
+            <PlanFigure color={INCOME_COLOR} icon={Coins01Icon} label={kpi.income} value={money(month.in)} />
+            <PlanFigure
+                color={SPENDING_COLOR}
+                icon={ArrowUpRight01Icon}
+                label={spendingLabel}
+                value={money(month.out)}
+            />
+            <PlanFigure color={SAVED_COLOR} icon={Flag02Icon} label={kpi.setAside} value={money(month.setAside)} />
+            <PlanFigure
                 color={LEFT_COLOR}
                 icon={Wallet01Icon}
                 label={leftLabel}
                 tone={leftTone}
                 value={money(leftValue)}
             />
-        </KpiBand>
+        </PlanFigures>
     );
 }
 

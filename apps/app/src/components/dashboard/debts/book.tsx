@@ -27,6 +27,7 @@ import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
+import { KpiBand as SharedKpiBand, KpiCell } from "../kpi-band";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "../recurring/row-style";
 import { useDebtFlows } from "./flow-context";
 import { askOf, debtSchedule, dueBucket, rowSections } from "./model";
@@ -67,34 +68,6 @@ function peopleText(
     return extra === undefined ? base : `${base} · ${extra}`;
 }
 
-function KpiCell({
-    index,
-    label,
-    note,
-    value,
-}: {
-    index: number;
-    label: ReactNode;
-    note: ReactNode;
-    value: ReactNode;
-}) {
-    return (
-        <div
-            className={cn(
-                "flex min-w-0 flex-col py-3 @min-[44rem]:py-[19px]",
-                index > 0 && "@min-[44rem]:border-app-rule @min-[44rem]:border-s @min-[44rem]:ps-6",
-                index < 3 && "@min-[44rem]:pe-6"
-            )}
-        >
-            <dt className="text-app-label text-muted-foreground truncate">{label}</dt>
-            <dd className="dash-figure text-app-figure @max-[40rem]:text-app-heading my-0.5 block font-semibold tracking-[-0.04em] whitespace-nowrap tabular-nums">
-                {value}
-            </dd>
-            <dd className="text-muted-foreground text-app-caption hidden @min-[40rem]:block">{note}</dd>
-        </div>
-    );
-}
-
 export function KpiBand({ model }: { model: DebtsModel }) {
     const { book, kpi, v2 } = useIntlayer("dashboard-debts");
     const { ledger } = useDashboard();
@@ -129,10 +102,18 @@ export function KpiBand({ model }: { model: DebtsModel }) {
         ) : (
             <span className="text-muted-foreground">{book.incomplete}</span>
         );
+    const edge = "@min-[44rem]:border-app-rule @min-[44rem]:border-s @min-[44rem]:ps-6";
+    const gap = "@min-[44rem]:pe-6";
+    const cell = {
+        labelClassName: "truncate font-normal",
+        noteClassName: "hidden @min-[40rem]:block",
+        valueClassName: "@max-[40rem]:text-app-heading my-0.5 font-semibold tracking-[-0.04em] tabular-nums",
+    };
     return (
-        <dl className="border-app-rule grid grid-cols-2 border-b @min-[44rem]:grid-cols-4">
+        <SharedKpiBand className="border-app-rule grid-cols-2 @min-[44rem]:grid-cols-4 @min-[44rem]:[&>div]:py-[19px]">
             <KpiCell
-                index={0}
+                {...cell}
+                className={gap}
                 label={kpi.owesYou}
                 note={peopleText(
                     model.owesYou.length,
@@ -142,19 +123,27 @@ export function KpiBand({ model }: { model: DebtsModel }) {
                 value={figure(model.totals.owesYou, owesExact)}
             />
             <KpiCell
-                index={1}
+                {...cell}
+                className={cn(edge, gap)}
                 label={kpi.youOwe}
                 note={peopleText(model.youOwe.length, labels)}
                 value={figure(model.totals.youOwe, oweExact)}
             />
             <KpiCell
-                index={2}
+                {...cell}
+                className={cn(edge, gap)}
                 label={kpi.net}
                 note={peopleText(model.owesYou.length + model.youOwe.length, labels)}
                 value={figure(net, netExact)}
             />
-            <KpiCell index={3} label={kpi.cards} note={cardsNote} value={figure(model.totals.cards, cardsExact)} />
-        </dl>
+            <KpiCell
+                {...cell}
+                className={edge}
+                label={kpi.cards}
+                note={cardsNote}
+                value={figure(model.totals.cards, cardsExact)}
+            />
+        </SharedKpiBand>
     );
 }
 

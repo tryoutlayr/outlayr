@@ -17,6 +17,8 @@ import { wholePercentFormat } from "@/lib/percent-format";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
+import { DetailRow } from "../detail-row";
+import { KpiBand, KpiCell } from "../kpi-band";
 import { BalanceChart } from "./chart";
 import { ContributionHistory } from "./contributions";
 import { netAdditions } from "./detail-model";
@@ -212,35 +214,14 @@ function DetailHeader({ phone, view }: { phone: boolean; view: GoalView }) {
     );
 }
 
-function KpiBand({ cells }: { cells: readonly KpiItem[] }) {
-    return (
-        <div className="grid min-w-0 grid-cols-2 gap-x-6 gap-y-4 border-b py-5 @min-[40rem]:flex @min-[40rem]:items-stretch @min-[40rem]:gap-0">
-            {cells.map((cell, index) => (
-                <div
-                    className={cn(
-                        "min-w-0 @min-[40rem]:flex-1",
-                        index > 0 && "@min-[40rem]:border-app-rule @min-[40rem]:border-l @min-[40rem]:pl-6"
-                    )}
-                    key={cell.key}
-                >
-                    <div className="text-app-label text-muted-foreground font-medium">{cell.label}</div>
-                    <div className="dash-figure text-app-figure mt-1.5 max-w-full overflow-x-auto overflow-y-hidden font-medium tracking-[-0.02em] whitespace-nowrap">
-                        {cell.value}
-                    </div>
-                </div>
-            ))}
-        </div>
-    );
-}
-
 function FactRow({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
-        <div className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5">
+        <DetailRow>
             <dt className="text-muted-foreground min-w-0 wrap-anywhere">{label}</dt>
             <dd className="dash-figure flex min-w-0 shrink-0 items-center justify-end gap-2 font-medium whitespace-nowrap">
                 {children}
             </dd>
-        </div>
+        </DetailRow>
     );
 }
 
@@ -331,17 +312,14 @@ function SharedBalance({ others }: { others: readonly GoalView[] }) {
             <SectionHead title={copy.detail.sharedBalance} />
             <dl className="mt-1 flex flex-col">
                 {others.map((other) => (
-                    <div
-                        className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5"
-                        key={other.id}
-                    >
+                    <DetailRow key={other.id}>
                         <dt className="min-w-0 truncate">{other.name}</dt>
                         <dd className="dash-figure shrink-0 font-medium whitespace-nowrap">
                             {other.progress.reached
                                 ? copy.pace.reached
                                 : `${format(other.saved, other.savedCurrency)} ${copy.detail.ofTarget({ amount: format(other.target, other.targetCurrency) }).value}`}
                         </dd>
-                    </div>
+                    </DetailRow>
                 ))}
             </dl>
         </section>
@@ -574,13 +552,10 @@ function DetailPage({ goalId }: { goalId: string }) {
                         <GoalSummary view={view} savedLabel={cells[0]?.label}>
                             <div className="mt-3">
                                 {phoneCells.map((cell) => (
-                                    <div
-                                        className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5"
-                                        key={cell.key}
-                                    >
+                                    <DetailRow key={cell.key}>
                                         <span className="text-muted-foreground">{cell.label}</span>
                                         <span className="dash-figure font-medium whitespace-nowrap">{cell.value}</span>
-                                    </div>
+                                    </DetailRow>
                                 ))}
                             </div>
                         </GoalSummary>
@@ -613,7 +588,20 @@ function DetailPage({ goalId }: { goalId: string }) {
                 </div>
             ) : (
                 <>
-                    <KpiBand cells={cells} />
+                    <KpiBand className="grid-cols-2 gap-x-6 gap-y-4 py-5 @min-[40rem]:flex @min-[40rem]:items-stretch @min-[40rem]:gap-0">
+                        {cells.map((cell, index) => (
+                            <KpiCell
+                                className={cn(
+                                    "py-0 @min-[40rem]:flex-1",
+                                    index > 0 && "@min-[40rem]:border-app-rule @min-[40rem]:border-l @min-[40rem]:pl-6"
+                                )}
+                                key={cell.key}
+                                label={cell.label}
+                                value={cell.value}
+                                valueClassName="mt-1.5 max-w-full overflow-x-auto overflow-y-hidden tracking-[-0.02em]"
+                            />
+                        ))}
+                    </KpiBand>
                     <div className="grid min-w-0 gap-x-[30px] pb-8 @min-[52rem]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
                         <div className="flex min-w-0 flex-col">
                             {balance}

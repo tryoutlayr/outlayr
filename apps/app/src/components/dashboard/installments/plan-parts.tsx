@@ -9,6 +9,8 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
+import { DetailRow } from "../detail-row";
+import { KpiBand as SharedKpiBand, KpiCell as SharedKpiCell } from "../kpi-band";
 import type { InstallmentView, PlanView } from "./model";
 import { RowMenu, useCadenceUnit, usePaidFrom, usePlanAmountLabel, usePlanTerms } from "./parts";
 import { ROW_HEAD, ROW_WRAP } from "./row-style";
@@ -138,22 +140,22 @@ export function usePlanKpis(view: PlanView): KpiCell[] {
 
 export function KpiBand({ cells }: { cells: readonly KpiCell[] }) {
     return (
-        <dl className="border-app-rule grid min-w-0 grid-cols-2 gap-x-6 gap-y-4 border-b py-5 @min-[40rem]:flex @min-[40rem]:items-stretch @min-[40rem]:gap-0 @min-[40rem]:[&>*+*]:border-s @min-[40rem]:[&>*+*]:ps-6">
+        <SharedKpiBand className="border-app-rule grid-cols-2 gap-x-6 gap-y-4 py-5 @min-[40rem]:flex @min-[40rem]:items-stretch @min-[40rem]:gap-0 @min-[40rem]:[&>*+*]:border-s @min-[40rem]:[&>*+*]:ps-6">
             {cells.map((cell) => (
-                <div className="flex min-w-0 flex-1 flex-col" key={cell.key}>
-                    <dt className="text-app-label text-muted-foreground font-medium">{cell.label}</dt>
-                    <dd
-                        className={cn(
-                            "dash-figure text-app-figure mt-1 max-w-full overflow-x-auto overflow-y-hidden font-medium tracking-[-0.02em] whitespace-nowrap",
-                            cell.tone
-                        )}
-                    >
-                        {cell.value}
-                    </dd>
-                    <dd className="text-muted-foreground text-app-label mt-0.5 min-h-4 truncate">{cell.note}</dd>
-                </div>
+                <SharedKpiCell
+                    className="flex-1 py-0"
+                    key={cell.key}
+                    label={cell.label}
+                    note={cell.note}
+                    noteClassName="text-app-label mt-0.5 min-h-4 truncate"
+                    valueClassName={cn(
+                        "mt-1 max-w-full overflow-x-auto overflow-y-hidden tracking-[-0.02em]",
+                        cell.tone
+                    )}
+                    value={cell.value}
+                />
             ))}
-        </dl>
+        </SharedKpiBand>
     );
 }
 
@@ -185,12 +187,12 @@ export function TrackHero({ view }: { view: PlanView }) {
 
 export function FactRow({ children, label }: { children: ReactNode; label: ReactNode }) {
     return (
-        <div className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5">
+        <DetailRow>
             <dt className="text-muted-foreground min-w-0 wrap-anywhere">{label}</dt>
             <dd className="flex min-w-0 shrink-0 items-center justify-end gap-2 font-medium whitespace-nowrap">
                 {children}
             </dd>
-        </div>
+        </DetailRow>
     );
 }
 

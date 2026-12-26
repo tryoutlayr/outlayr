@@ -15,6 +15,8 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
+import { DetailRow } from "../detail-row";
+import { KpiBand, KpiCell } from "../kpi-band";
 import { EmptyAccounts } from "./accounts-screen";
 import { Glyph } from "./glyph";
 import { accountRows, groupRows, monthlyChanges, rangeDays, rateNumber, ratesFor, worthSeries } from "./model";
@@ -122,39 +124,7 @@ function Count({ count, text }: { count: number; text: string }) {
     );
 }
 
-function KpiCell({
-    caption,
-    figure,
-    label,
-    size,
-    tone = "",
-}: {
-    caption: ReactNode;
-    figure: ReactNode;
-    label: ReactNode;
-    size: string;
-    tone?: string;
-}) {
-    return (
-        <div className="grid min-w-0 gap-1">
-            <span className="text-app-label font-medium">{label}</span>
-            <span
-                className={cn(
-                    "overflow-x-clip font-mono font-[550] tracking-tight whitespace-nowrap tabular-nums",
-                    size,
-                    tone
-                )}
-            >
-                {figure}
-            </span>
-            <span className="text-muted-foreground text-app-caption flex min-h-4 flex-wrap items-center gap-1.5">
-                {caption}
-            </span>
-        </div>
-    );
-}
-
-function KpiBand({ model }: { model: NetWorthModel }) {
+function NetWorthKpis({ model }: { model: NetWorthModel }) {
     const { ledger } = useDashboard();
     const { columns, kpi, list, net, purchase } = useIntlayer("dashboard-accounts");
     const date = useDateFormat();
@@ -183,47 +153,49 @@ function KpiBand({ model }: { model: NetWorthModel }) {
         ],
         "figure"
     );
+    const cell = {
+        labelClassName: "text-inherit",
+        noteClassName: "flex min-h-4 flex-wrap items-center gap-1.5",
+    };
+    const size = cn("overflow-x-clip font-mono font-[550] tracking-tight tabular-nums", fit.className);
     return (
-        <div
-            className="@container grid grid-cols-2 border-b [--fit-cols:2] @[48rem]:grid-cols-4 @[48rem]:[--fit-cols:4]"
+        <KpiBand
+            className="@container grid-cols-2 [--fit-cols:2] @[48rem]:grid-cols-4 @[48rem]:[--fit-cols:4]"
             style={fit.style}
         >
-            <div className="min-w-0 py-4 pr-4 @[48rem]:py-5.5 @[48rem]:pr-0">
-                <KpiCell
-                    size={fit.className}
-                    caption={<span className="font-mono tabular-nums">{date.day(ledger.today)}</span>}
-                    figure={<AccountMoney amount={now?.net ?? 0} currency={ledger.currency} />}
-                    label={kpi.netWorth}
-                    tone="text-app-worth"
-                />
-            </div>
-            <div className="@[48rem]:pl-app-gutter min-w-0 border-l py-4 pl-4 @[48rem]:py-5.5">
-                <KpiCell
-                    size={fit.className}
-                    caption={<span className="font-mono tabular-nums">{range}</span>}
-                    figure={<AccountMoney amount={change} currency={ledger.currency} sign="always" />}
-                    label={columns.change}
-                    tone={tone}
-                />
-            </div>
-            <div className="@[48rem]:pl-app-gutter min-w-0 border-t py-4 pr-4 @[48rem]:border-t-0 @[48rem]:border-l @[48rem]:py-5.5 @[48rem]:pr-0">
-                <KpiCell
-                    size={fit.className}
-                    caption={<Count count={assets.length} text={assetsText} />}
-                    figure={<AccountMoney amount={now?.own ?? 0} currency={ledger.currency} />}
-                    label={net.assets}
-                />
-            </div>
-            <div className="@[48rem]:pl-app-gutter min-w-0 border-t border-l py-4 pl-4 @[48rem]:border-t-0 @[48rem]:py-5.5">
-                <KpiCell
-                    size={fit.className}
-                    caption={<Count count={cards.length} text={cardsText} />}
-                    figure={<AccountMoney amount={liabilities} currency={ledger.currency} />}
-                    label={net.liabilities}
-                    tone={liabilities < 0 ? "text-app-spend" : ""}
-                />
-            </div>
-        </div>
+            <KpiCell
+                {...cell}
+                className="gap-1 py-4 pr-4 @[48rem]:py-5.5 @[48rem]:pr-0"
+                label={kpi.netWorth}
+                note={<span className="font-mono tabular-nums">{date.day(ledger.today)}</span>}
+                value={<AccountMoney amount={now?.net ?? 0} currency={ledger.currency} />}
+                valueClassName={cn(size, "text-app-worth")}
+            />
+            <KpiCell
+                {...cell}
+                className="@[48rem]:pl-app-gutter gap-1 border-l py-4 pl-4 @[48rem]:py-5.5"
+                label={columns.change}
+                note={<span className="font-mono tabular-nums">{range}</span>}
+                value={<AccountMoney amount={change} currency={ledger.currency} sign="always" />}
+                valueClassName={cn(size, tone)}
+            />
+            <KpiCell
+                {...cell}
+                className="@[48rem]:pl-app-gutter gap-1 border-t py-4 pr-4 @[48rem]:border-t-0 @[48rem]:border-l @[48rem]:py-5.5 @[48rem]:pr-0"
+                label={net.assets}
+                note={<Count count={assets.length} text={assetsText} />}
+                value={<AccountMoney amount={now?.own ?? 0} currency={ledger.currency} />}
+                valueClassName={size}
+            />
+            <KpiCell
+                {...cell}
+                className="@[48rem]:pl-app-gutter gap-1 border-t border-l py-4 pl-4 @[48rem]:border-t-0 @[48rem]:py-5.5"
+                label={net.liabilities}
+                note={<Count count={cards.length} text={cardsText} />}
+                value={<AccountMoney amount={liabilities} currency={ledger.currency} />}
+                valueClassName={cn(size, liabilities < 0 ? "text-app-spend" : "")}
+            />
+        </KpiBand>
     );
 }
 
@@ -260,7 +232,7 @@ function RangeTabs({ onPick, value }: { onPick: (range: WorthRange) => void; val
 
 function Row({ label, strong = false, value }: { label: ReactNode; strong?: boolean; value: ReactNode }) {
     return (
-        <div className="text-app-label flex min-h-11 items-center justify-between gap-3 border-b py-2.5">
+        <DetailRow>
             <span className={cn("text-app-ink min-w-0 wrap-anywhere", strong && "font-semibold")}>{label}</span>
             <span
                 className={cn(
@@ -270,7 +242,7 @@ function Row({ label, strong = false, value }: { label: ReactNode; strong?: bool
             >
                 {value}
             </span>
-        </div>
+        </DetailRow>
     );
 }
 
@@ -455,14 +427,14 @@ export function NetWorthScreen() {
             </div>
             {model.rows.length === 0 ? (
                 <>
-                    <KpiBand model={model} />
+                    <NetWorthKpis model={model} />
                     <div className="mt-4">
                         <EmptyAccounts />
                     </div>
                 </>
             ) : (
                 <>
-                    <KpiBand model={model} />
+                    <NetWorthKpis model={model} />
                     <div className="grid min-w-0 flex-1 grid-cols-1 gap-y-7 pt-5 @[48rem]:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] @[48rem]:gap-y-0 @[48rem]:pt-0">
                         <div className="flex min-w-0 flex-col gap-7 @[48rem]:py-5 @[48rem]:pr-7">
                             <WorthChartSection model={model} range={range} />
