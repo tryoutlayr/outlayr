@@ -35,7 +35,7 @@ it("serves the main content as markdown to a client that prefers it, even on a n
     expect(markdown).not.toMatch(/<\/?d[dlt]\b/u);
     expect(markdown).toContain("### [Split expenses calculator](https://tryoutlayr.com/tools/split)");
     expect(markdown).not.toContain("Calculators");
-    expect(markdown).toContain("- Accounts 3");
+    expect(markdown).toMatch(/^[-*] Accounts 3$/mu);
     expect(markdown).toContain("Spent $42.00.");
     expect(markdown).toContain("[Terms](https://tryoutlayr.com/terms)");
     expect(markdown).toContain("`vp check`");
