@@ -175,6 +175,7 @@ function Hero({ model }: { model: BudgetsOverview }) {
         const diff = pace.forecast - limit;
         verdict = (
             <span className={diff > 0 ? "text-app-warn" : ""}>
+                {copy.month.projected} ·{" "}
                 {diff > 0
                     ? copy.month.overBy({ amount: money(diff), date: date.day(window.to) })
                     : copy.month.leftBy({ amount: money(Math.abs(diff)), date: date.day(window.to) })}

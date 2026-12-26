@@ -127,6 +127,10 @@ const entryKind = (income: boolean): typeof EntryKind.Type => (income ? "income"
 
 const MAX_ENTRIES = 50;
 
+// SSR and the synced ledger can deliver tied accounts in different orders.
+export const byAccountOrder = (a: Account, b: Account) =>
+    a.sortOrder - b.sortOrder || a.localId.localeCompare(b.localId, "en");
+
 // Valuation rounds per cell in input order, so rows read by date go back into the seq order a full scan gave.
 export const bySeq = (a: { seq: number }, b: { seq: number }) => a.seq - b.seq;
 
@@ -431,7 +435,7 @@ export function accountBalances(
     const prior = opening?.history && homeBalances(opening.history, now);
     const accounts = live(books.accounts)
         .filter((account) => (account.archivedAt ?? null) === null)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .sort(byAccountOrder)
         .map((account) =>
             prior ? { ...account, initialBalance: account.initialBalance + (prior.get(account.localId) ?? 0) } : account
         );

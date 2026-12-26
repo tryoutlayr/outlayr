@@ -41,7 +41,8 @@ function geometryOf(flow: RunningNet, incomeTracking: boolean, width: number): N
     const plotTop = compact ? PLOT_TOP_COMPACT : PLOT_TOP;
     const plotBottom = height - PLOT_BOTTOM_GAP;
     const values = flow.days.map((day) => valueOf(day, incomeTracking));
-    const scale = niceScale(Math.min(...values, 0), Math.max(...values, 0));
+    // The axis uses whole currency units, so fractional steps would repeat labels.
+    const scale = niceScale(Math.min(...values, 0), Math.max(...values, 0), 1);
     const count = flow.days.length;
     const xOf = (index: number) => (count <= 1 ? plotLeft : plotLeft + (index / (count - 1)) * (plotRight - plotLeft));
     const yOf = (value: number) =>
@@ -133,6 +134,34 @@ function spendDaysOf(flow: RunningNet) {
     return flow.days.filter((day) => day.entries.length > 0);
 }
 
+function depositMarkers(
+    flow: RunningNet,
+    days: FlowDay[],
+    activeDay: string | null,
+    { plotRight, xOf }: NetGeometry,
+    format: (value: number) => string
+) {
+    let nextLeft = 0;
+    return days.flatMap((day) => {
+        if (day.deposit === null) {
+            return [];
+        }
+        const x = xOf(day.index);
+        const source = flow.salary && day.deposit.sources.length === 1 ? day.deposit.sources[0]?.name : "";
+        const amount = format(day.deposit.amount);
+        const full = source ? `${source} ${amount}` : amount;
+        // Reserve a monospace label and a gap. Long payee names yield to the amount on small screens.
+        const label = full.length * LABEL_FONT > plotRight ? amount : full;
+        const width = label.length * LABEL_FONT * 0.7;
+        const labelX = Math.max(0, Math.min(x, plotRight - width));
+        const showLabel = activeDay === null ? labelX >= nextLeft : activeDay === day.day;
+        if (showLabel) {
+            nextLeft = labelX + width + 12;
+        }
+        return [{ day, x, label, labelX, showLabel }];
+    });
+}
+
 function depositDaysOf(flow: RunningNet) {
     return flow.days.filter((day) => day.deposit !== null);
 }
@@ -166,6 +195,7 @@ export interface RunningNetChartProps {
     categoryColor: (categoryId: string | null) => string;
     entriesLabel: (count: number) => string;
     flow: RunningNet;
+    formatExact: (value: number) => string;
     formatAmount: (value: number) => string;
     formatDate: (day: string) => string;
     formatSigned: (value: number) => string;
@@ -183,6 +213,7 @@ export function RunningNetChart({
     entriesLabel,
     flow,
     formatAmount,
+    formatExact,
     formatDate,
     formatSigned,
     hint,
@@ -210,6 +241,8 @@ export function RunningNetChart({
     const ticksToShow = tickIndicesOf(flow, selectedValid, geometry, incomeTracking);
     const spendDays = spendDaysOf(flow);
     const depositDays = incomeTracking ? depositDaysOf(flow) : [];
+
+    const markers = depositMarkers(flow, depositDays, activeDay, geometry, formatSigned);
 
     const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
         const index = nearestDayIndex(flow, event.clientX, event.currentTarget.getBoundingClientRect(), geometry);
@@ -409,31 +442,26 @@ export function RunningNetChart({
                             strokeWidth={2.5}
                         />
                     )}
-                    {flow.days.map((day) => {
-                        if (!incomeTracking || day.deposit === null) {
-                            return null;
-                        }
-                        const x = xOf(day.index);
+                    {markers.map(({ day, x, label, labelX, showLabel }) => {
                         const markerY = yOf(valueOf(day, incomeTracking));
-                        const sourceName =
-                            flow.salary && day.deposit.sources.length === 1 ? (day.deposit.sources[0]?.name ?? "") : "";
-                        const label = `${sourceName === "" ? "" : `${sourceName} `}${formatSigned(day.deposit.amount)}`;
-                        const nearRight = x > plotRight - 70;
                         return (
                             <g key={`deposit-${day.day}`}>
-                                <text
-                                    fill="var(--color-app-ink)"
-                                    style={{
-                                        fontFamily: "var(--font-mono)",
-                                        fontSize: LABEL_FONT,
-                                        fontWeight: 500,
-                                    }}
-                                    textAnchor={nearRight ? "end" : "start"}
-                                    x={nearRight ? plotRight : x}
-                                    y={plotTop - 16}
-                                >
-                                    {label}
-                                </text>
+                                {showLabel ? (
+                                    <text
+                                        fill="var(--color-app-ink)"
+                                        style={{
+                                            fontFamily: "var(--font-mono)",
+                                            fontSize: LABEL_FONT,
+                                            fontWeight: 500,
+                                        }}
+                                        x={labelX}
+                                        y={plotTop - 16}
+                                    >
+                                        {label}
+                                    </text>
+                                ) : (
+                                    <circle cx={x} cy={plotTop - 8} r={3.5} fill="var(--color-app-income)" />
+                                )}
                                 <path
                                     d={`M${x} ${plotTop - 2}V${Math.max(plotTop, markerY - 9)}`}
                                     fill="none"
@@ -529,8 +557,8 @@ export function RunningNetChart({
                     {flow.days.map((day) => (
                         <tr key={day.day}>
                             <th scope="row">{formatDate(day.day)}</th>
-                            <td>{formatAmount(valueOf(day, incomeTracking))}</td>
-                            <td>{formatAmount(day.spent)}</td>
+                            <td>{formatExact(valueOf(day, incomeTracking))}</td>
+                            <td>{formatExact(day.spent)}</td>
                         </tr>
                     ))}
                 </tbody>

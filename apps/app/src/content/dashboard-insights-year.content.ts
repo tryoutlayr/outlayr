@@ -393,6 +393,20 @@ const dashboardInsightsYear = {
                     ko: "{{month}}까지 수입의 {{percent}}가 남았어요.",
                 })
             ),
+            partialDeficit: insert(
+                t({
+                    en: "You spent {{amount}} more than you earned in {{count}} months.",
+                    de: "Du hast in {{count}} Monaten {{amount}} mehr ausgegeben als eingenommen.",
+                    es: "En {{count}} meses gastaste {{amount}} más de lo que ganaste.",
+                    fr: "En {{count}} mois, vous avez dépensé {{amount}} de plus que vos revenus.",
+                    pt: "Em {{count}} meses, você gastou {{amount}} a mais do que ganhou.",
+                    "pt-PT": "Em {{count}} meses, gastou {{amount}} a mais do que ganhou.",
+                    it: "In {{count}} mesi hai speso {{amount}} in più di quanto hai guadagnato.",
+                    nl: "In {{count}} maanden gaf je {{amount}} meer uit dan je verdiende.",
+                    ja: "{{count}}か月で支出が収入を{{amount}}上回りました。",
+                    ko: "{{count}}개월 동안 수입보다 {{amount}} 더 썼어요.",
+                })
+            ),
             partialIncomeMany: insert(
                 t({
                     en: "You earned {{amount}} in {{count}} months.",

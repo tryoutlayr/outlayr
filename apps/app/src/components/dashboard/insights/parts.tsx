@@ -31,7 +31,7 @@ export const onwardSearch =
 
 const STEPS = [1, 2, 2.5, 5, 10];
 
-export function niceScale(minValue: number, maxValue: number) {
+export function niceScale(minValue: number, maxValue: number, minimumStep = 0) {
     const min = Math.min(0, minValue);
     const max = Math.max(0, maxValue);
     if (max === min) {
@@ -39,7 +39,7 @@ export function niceScale(minValue: number, maxValue: number) {
     }
     const rough = (max - min) / 4;
     const magnitude = 10 ** Math.floor(Math.log10(rough));
-    const step = (STEPS.find((each) => each * magnitude >= rough) ?? 10) * magnitude;
+    const step = Math.max(minimumStep, (STEPS.find((each) => each * magnitude >= rough) ?? 10) * magnitude);
     const low = Math.floor(min / step) * step;
     const high = Math.ceil(max / step) * step;
     const ticks = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, index) =>

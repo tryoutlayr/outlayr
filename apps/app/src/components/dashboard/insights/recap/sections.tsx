@@ -1,4 +1,5 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -6,6 +7,7 @@ import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { periodKeyOf, periodOf } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { cn } from "@/lib/utils";
 
@@ -253,12 +255,50 @@ export function RecapChanges({
 }
 
 /** An empty month keeps the period stepper usable and points back to the latest recap. */
-export function EmptyMonth({ latest, month }: { latest: { key: string; name: string } | null; month: Period }) {
+export function EmptyMonth({
+    hasCurrentEntries,
+    latest,
+    month,
+}: {
+    hasCurrentEntries: boolean;
+    latest: { key: string; name: string } | null;
+    month: Period;
+}) {
     const { ledger, setFilters } = useDashboard();
     const { open } = useAccountFlows();
     const fmt = useInsightsFormat(ledger);
     const copy = useIntlayer("dashboard-insights-recap").empty;
+    const overview = useIntlayer("dashboard-insights-overview").empty;
     const monthName = fmt.spanShort(month);
+    let body: string = copy.firstBody.value;
+    let action = (
+        <Button onClick={() => open({ kind: "entry" })} size="sm" type="button" variant="outline">
+            <Glyph icon={Add01Icon} size={16} />
+            {copy.add}
+        </Button>
+    );
+    if (latest !== null) {
+        body = copy.latest({ month: latest.name }).value;
+        action = (
+            <Button onClick={() => setFilters({ period: latest.key })} size="sm" type="button" variant="outline">
+                {copy.back({ month: latest.name })}
+            </Button>
+        );
+    } else if (hasCurrentEntries) {
+        const period = periodKeyOf(ledger.today, ledger.firstDayOfMonth);
+        const current = fmt.spanShort(periodOf(period, ledger.firstDayOfMonth));
+        body = overview.periodBody({ period: current }).value;
+        action = (
+            <Button
+                nativeButton={false}
+                render={<Link to="/insights" search={(prev) => ({ accounts: prev.accounts, period })} />}
+                size="sm"
+                variant="outline"
+            >
+                {overview.periodBack({ period: current })}
+            </Button>
+        );
+    }
     return (
         <div className="relative mt-8 min-w-0 @[900px]:mt-14">
             <div
@@ -277,26 +317,8 @@ export function EmptyMonth({ latest, month }: { latest: { key: string; name: str
                 <h2 className="text-app-display text-app-ink font-semibold text-balance">
                     {copy.title({ month: monthName }).value}
                 </h2>
-                <p className="text-app-body text-muted-foreground max-w-96 text-balance">
-                    {latest === null ? copy.firstBody.value : copy.latest({ month: latest.name }).value}
-                </p>
-                <div className="mt-2">
-                    {latest === null ? (
-                        <Button onClick={() => open({ kind: "entry" })} size="sm" type="button" variant="outline">
-                            <Glyph icon={Add01Icon} size={16} />
-                            {copy.add}
-                        </Button>
-                    ) : (
-                        <Button
-                            onClick={() => setFilters({ period: latest.key })}
-                            size="sm"
-                            type="button"
-                            variant="outline"
-                        >
-                            {copy.back({ month: latest.name }).value}
-                        </Button>
-                    )}
-                </div>
+                <p className="text-app-body text-muted-foreground max-w-96 text-balance">{body}</p>
+                <div className="mt-2">{action}</div>
             </div>
         </div>
     );

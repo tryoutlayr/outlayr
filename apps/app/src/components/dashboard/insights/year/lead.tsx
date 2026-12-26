@@ -45,6 +45,7 @@ export function YearLead({
     const { locale } = useLocale();
     const copy = useIntlayer("dashboard-insights-year");
     const words = copy.headline;
+    const { deficit } = useIntlayer("dashboard-insights-flow").headline;
     const fmt = useInsightsFormat(ledger);
     const monthName = (key: string) => fmt.longMonth(`${key}-15`);
     const monthStart = (key: string) => titled(monthName(key), locale);
@@ -57,12 +58,22 @@ export function YearLead({
         support = words.emptyBody.value;
     } else if (fact.kind === "partial") {
         const amount = token("amount");
-        title = marked(partialTitle(words, fact.measure, fact.months, amount), {
-            [amount]: figure(fmt.whole(fact.total)),
-        });
+        const shortfall = fact.measure === "kept" && fact.total < 0;
+        let message: string;
+        if (shortfall) {
+            message =
+                fact.months === 1
+                    ? deficit({ amount }).value
+                    : words.partialDeficit({ amount, count: String(fact.months) }).value;
+        } else {
+            message = partialTitle(words, fact.measure, fact.months, amount);
+        }
+        title = marked(message, { [amount]: figure(fmt.whole(shortfall ? -fact.total : fact.total)) });
         const last = monthName(fact.lastMonth);
         let second: ReactNode;
-        if (fact.measure === "kept") {
+        if (shortfall || (fact.months === 1 && (fact.measure !== "kept" || fact.rate === null))) {
+            second = null;
+        } else if (fact.measure === "kept") {
             if (fact.rate === null) {
                 const average = token("average");
                 second = marked(words.keptAverage({ average, month: last }).value, {

@@ -366,7 +366,7 @@ function PhoneGoalRow({ onOpen, selected, view }: { onOpen: () => void; selected
                     )}
                 </span>
                 <span className="dash-figure text-muted-foreground text-app-caption whitespace-nowrap">
-                    {due ?? copy.panel.noDate}
+                    {due === null ? copy.panel.noDate : copy.detail.targetDate({ date: due })}
                 </span>
             </div>
         </div>

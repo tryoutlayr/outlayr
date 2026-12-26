@@ -1,6 +1,6 @@
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { decimalsFor } from "@outlayr/money/currency";
-import { rateTableOf, settingsOf, zoneOf, bySeq } from "@outlayr/money/ledger-view";
+import { rateTableOf, settingsOf, zoneOf, byAccountOrder, bySeq } from "@outlayr/money/ledger-view";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
 import { DAY_MS, dayStart, isoDay, wall, wallMidnight } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
@@ -84,7 +84,7 @@ export interface Ledger {
 export const openAccounts = (books: Pick<LedgerBooks, "accounts">) =>
     books.accounts
         .filter((row) => row.deletedAt === null && (row.archivedAt ?? null) === null)
-        .toSorted((a, b) => a.sortOrder - b.sortOrder);
+        .toSorted(byAccountOrder);
 
 export const startOfDay = (ledger: Pick<Ledger, "offsetAt">, day: string) =>
     dayStart(wallMidnight(day), ledger.offsetAt);

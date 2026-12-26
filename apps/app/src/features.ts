@@ -56,6 +56,18 @@ export const features = {
         says: ["accounts", "my balances", "what I have in each account"],
         steps: [{ see: "Checking" }, { press: 'text="Net worth"' }, { see: "Monthly change" }],
     },
+    currency: {
+        link: "/settings/currency",
+        proves: "Currency opens on the hydrated account list, including accounts with the same sort order.",
+        says: ["accounts by currency", "currency settings"],
+        steps: [{ see: "Casa Norte" }, { see: "Cashea" }],
+    },
+    netChart: {
+        link: "/insights/cash-flow",
+        proves: "Cash flow opens with the running net and deposit history.",
+        says: ["deposit markers", "running net chart"],
+        steps: [{ see: "Running net" }],
+    },
     insights: {
         link: "/insights",
         proves: "Insights opens on the overview, Breakdown shows where spending goes, and a category opens its evidence in the inspector.",
