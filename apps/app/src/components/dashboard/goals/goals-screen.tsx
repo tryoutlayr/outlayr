@@ -17,7 +17,6 @@ import { RollingMoney } from "@/components/dashboard/transactions/rolling-money"
 import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { useOnline } from "@/hooks/use-online";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { wholePercentFormat } from "@/lib/percent-format";
 import { cn } from "@/lib/utils";
@@ -653,7 +652,6 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
     const { ledger } = useDashboard();
     const date = useDateFormat();
     const phone = useViewport({ below: 40 });
-    const online = useOnline();
     const docked = useDocked();
     const [expanded, setExpanded] = useState<boolean | null>(null);
     const [step, setStep] = useState<{ dir: "next" | "prev"; id: string } | undefined>(undefined);
@@ -722,11 +720,6 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
                         {empty ? null : <NewGoal variant={selected === null ? "default" : "outline"} />}
                     </PageBar>
                 </div>
-                {online ? null : (
-                    <KpiLine>
-                        <span>{copy.offline}</span>
-                    </KpiLine>
-                )}
                 {empty ? (
                     <EmptyGoals kept={last.kept} month={last.month} />
                 ) : (

@@ -257,12 +257,7 @@ function TestButton({
 function StateCell({ state }: { state: EndpointState }) {
     const copy = useIntlayer("dashboard-webhooks");
     if (state === "active") {
-        return (
-            <span className="flex items-center gap-2">
-                <span className="bg-app-muted size-1.5 rounded-full" />
-                <span className="text-app-ink">{copy.state.active}</span>
-            </span>
-        );
+        return <span className="text-app-ink">{copy.state.active}</span>;
     }
     if (state === "failing") {
         return <span className="text-app-warn">{copy.state.failing}</span>;

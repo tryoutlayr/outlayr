@@ -165,7 +165,6 @@ function Hero({ model }: { model: BudgetsOverview }) {
         label = copy.month.overLimit;
         value = money(-left);
         tone = "text-app-danger-text";
-        sub = copy.month.spentAmount({ amount: money(spent) });
     } else if (pace?.leftPerDay !== null && pace?.leftPerDay !== undefined) {
         sub =
             pace.daysLeft === 1
@@ -886,27 +885,35 @@ function NoBudgets({ model }: { model: BudgetsOverview }) {
                     <h2 className="text-app-title font-[550] tracking-tight">{copy.month.mostSpent}</h2>
                     <ul className="mt-2 min-w-0">
                         {spent.map((line) => (
-                            <li
-                                className="border-app-rule flex min-w-0 items-center gap-3 border-b py-3"
-                                key={line.categoryId}
-                            >
-                                <span className="flex min-w-0 flex-1 items-center gap-2.25">
-                                    <Dot color={line.color} />
-                                    <span className="text-app-body min-w-0 font-medium [overflow-wrap:anywhere]">
-                                        {categoryName({ id: line.categoryId, name: line.name })}
-                                    </span>
-                                </span>
-                                <span className="dash-figure text-app-body shrink-0 whitespace-nowrap">
-                                    {money(line.spent)}
-                                </span>
-                                <Button
-                                    onClick={() => open({ categoryId: line.categoryId, kind: "new" })}
-                                    size="sm"
+                            <li className="border-app-rule border-b" key={line.categoryId}>
+                                <button
+                                    className="hover:bg-app-hover focus-visible:ring-app-tint/25 flex w-full min-w-0 items-center gap-3 py-3 text-start outline-none select-text focus-visible:ring-2"
+                                    onClick={(event) => {
+                                        const selection = window.getSelection();
+                                        // Dragging over the row to copy its text ends in a click too.
+                                        if (
+                                            selection?.type === "Range" &&
+                                            selection.containsNode(event.currentTarget, true)
+                                        ) {
+                                            return;
+                                        }
+                                        open({ categoryId: line.categoryId, kind: "new" });
+                                    }}
                                     type="button"
-                                    variant="outline"
                                 >
-                                    {copy.month.setLimit}
-                                </Button>
+                                    <span className="flex min-w-0 flex-1 items-center gap-2.25">
+                                        <Dot color={line.color} />
+                                        <span className="text-app-body min-w-0 font-medium [overflow-wrap:anywhere]">
+                                            {categoryName({ id: line.categoryId, name: line.name })}
+                                        </span>
+                                    </span>
+                                    <span className="dash-figure text-app-body shrink-0 whitespace-nowrap">
+                                        {money(line.spent)}
+                                    </span>
+                                    <span className="text-app-tint text-app-label shrink-0 font-medium">
+                                        {copy.month.setLimit}
+                                    </span>
+                                </button>
                             </li>
                         ))}
                     </ul>

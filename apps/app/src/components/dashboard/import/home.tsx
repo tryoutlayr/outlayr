@@ -432,7 +432,6 @@ export function ImportHome({
                             ) : (
                                 <div className="flex min-h-[300px] flex-1 flex-col items-center justify-center gap-1.5 px-4 py-10 text-center">
                                     <b className="text-app-body text-app-ink font-medium">{history.noImports}</b>
-                                    <span className="text-app-label text-muted-foreground">{home.recentEmpty}</span>
                                 </div>
                             )}
                         </section>

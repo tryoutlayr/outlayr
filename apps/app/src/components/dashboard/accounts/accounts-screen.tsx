@@ -631,6 +631,8 @@ function BookView({
         rateText = copy.noRateBook({ currency: ledger.currency }).value;
     }
     const missing = !book.isMain && !book.priced;
+    // The page's own figures are in the main currency, so only a lone main book repeats them.
+    const inFigures = single && book.isMain;
     return (
         <article className={cn("app-rise-in min-w-0", classes.book, phone && "mb-6")}>
             {single ? null : (
@@ -684,9 +686,11 @@ function BookView({
                                     )}
                                 >
                                     <span>{kpi.inAccounts}</span>
-                                    <span className="font-mono font-medium tabular-nums">
-                                        <AccountMoney amount={assetSum} currency={book.code} />
-                                    </span>
+                                    {inFigures ? null : (
+                                        <span className="font-mono font-medium tabular-nums">
+                                            <AccountMoney amount={assetSum} currency={book.code} />
+                                        </span>
+                                    )}
                                 </div>
                                 <div>
                                     {book.assets.map((row) => (
@@ -709,9 +713,11 @@ function BookView({
                                 )}
                             >
                                 <span>{list.cards}</span>
-                                <span className="text-app-spend font-mono font-medium tabular-nums">
-                                    <AccountMoney amount={cardSum} currency={book.code} />
-                                </span>
+                                {inFigures ? null : (
+                                    <span className="text-app-spend font-mono font-medium tabular-nums">
+                                        <AccountMoney amount={cardSum} currency={book.code} />
+                                    </span>
+                                )}
                             </div>
                             <div>
                                 {book.cards.map((row) => (
@@ -832,7 +838,11 @@ function ArchivedList({ phone, rows }: { phone: boolean; rows: readonly Archived
                         className="hover:bg-app-hover flex min-h-18 items-center gap-6 border-b max-sm:min-h-16 max-sm:gap-3"
                         key={row.id}
                     >
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <Link
+                            className="focus-visible:ring-app-tint/25 flex min-w-0 flex-1 items-center gap-2.5 self-stretch outline-none focus-visible:ring-2"
+                            search={{ accounts: row.id, span: "all" }}
+                            to="/transactions"
+                        >
                             <span className="shrink-0 opacity-60">
                                 <AccountTile account={row.look} size="lg" />
                             </span>
@@ -849,25 +859,16 @@ function ArchivedList({ phone, rows }: { phone: boolean; rows: readonly Archived
                                     })}
                                 </span>
                             </div>
-                        </div>
-                        <span className="text-muted-foreground text-app-label shrink-0 font-mono font-medium whitespace-nowrap tabular-nums">
-                            <AccountMoney amount={row.balance} currency={row.currency} />
-                        </span>
+                            <span className="text-muted-foreground text-app-label ms-auto shrink-0 font-mono font-medium whitespace-nowrap tabular-nums">
+                                <AccountMoney amount={row.balance} currency={row.currency} />
+                            </span>
+                            <span className="sr-only">{flows.seeTransactions}</span>
+                            <Glyph className="text-app-muted shrink-0" icon={ArrowRight01Icon} size={16} />
+                        </Link>
                         {phone ? null : (
-                            <div className="flex shrink-0 items-center gap-3">
-                                <Button
-                                    nativeButton={false}
-                                    render={<Link search={{ accounts: row.id, span: "all" }} to="/transactions" />}
-                                    size="sm"
-                                    variant="ghost"
-                                >
-                                    <Glyph icon={Invoice01Icon} size={16} />
-                                    {flows.seeTransactions}
-                                </Button>
-                                <Button onClick={() => restore(row)} size="sm" variant="outline">
-                                    {flows.restore}
-                                </Button>
-                            </div>
+                            <Button onClick={() => restore(row)} size="sm" variant="outline">
+                                {flows.restore}
+                            </Button>
                         )}
                         <ArchivedMenu onRestore={restore} row={row} />
                     </div>

@@ -916,7 +916,6 @@ export function EmptyTab({ counts, onTab, tab }: { counts: Record<Tab, number>; 
         <Empty className="gap-3 border-0 p-0 py-16">
             <EmptyHeader className="max-w-[420px] gap-2">
                 <EmptyTitle className="text-app-title font-semibold tracking-tight">{empty.tabTitle}</EmptyTitle>
-                <EmptyDescription className="text-muted-foreground text-app-label">{empty.tabLine}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="w-auto max-w-none">
                 <Button onClick={() => onTab(fallback)} type="button" variant="outline">
