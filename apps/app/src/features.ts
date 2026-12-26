@@ -36,6 +36,12 @@ export const features = {
         says: ["budgets", "my limits", "how much I have left this month"],
         steps: [{ see: "Category 1" }, { press: 'label="Annual plan"' }, { see: "Left by month" }],
     },
+    palette: {
+        link: "/",
+        proves: "Search previews a parsed expense and waits for confirmation.",
+        says: ["command palette", "quick add from search", "jump to a page"],
+        steps: [{ press: 'text="Search"' }, { type: "Coffee 4.50" }, { see: "Amount · USD" }],
+    },
     transactions: {
         link: "/transactions",
         proves: "Transactions reviews a typed expense, shows it in the ledger after Save, and opens a previous month’s entry beside the list.",

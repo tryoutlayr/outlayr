@@ -40,6 +40,7 @@ export function useQuickExpense(text: string) {
 type Draft = NonNullable<ReturnType<typeof useQuickExpense>>;
 
 interface ReviewProps {
+    focusName?: boolean;
     draft: Draft;
     onSaved: () => void;
     onCancel: () => void;
@@ -47,7 +48,7 @@ interface ReviewProps {
 
 const FIELD = "text-app-label flex min-w-0 flex-col gap-1.5";
 
-export function QuickExpenseReview({ draft, onSaved, onCancel }: ReviewProps) {
+export function QuickExpenseReview({ draft, onSaved, onCancel, focusName = true }: ReviewProps) {
     const { filters, ledger } = useDashboard();
     const { form, record, quick } = useIntlayer("dashboard-transactions");
     const locale = useNumberLocale();
@@ -81,7 +82,9 @@ export function QuickExpenseReview({ draft, onSaved, onCancel }: ReviewProps) {
     });
     const review = useRef<HTMLFieldSetElement>(null);
     useOnMount(() => {
-        nameInput.current?.focus();
+        if (focusName) {
+            nameInput.current?.focus();
+        }
     });
     useEventListener(
         (listener: (event: KeyboardEvent) => void) => {

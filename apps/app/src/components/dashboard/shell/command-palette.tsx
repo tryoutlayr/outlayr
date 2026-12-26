@@ -1,29 +1,40 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowDataTransferHorizontalIcon from "@hugeicons/core-free-icons/ArrowDataTransferHorizontalIcon";
-import BankIcon from "@hugeicons/core-free-icons/BankIcon";
-import DashboardSquare01Icon from "@hugeicons/core-free-icons/DashboardSquare01Icon";
-import PieChartIcon from "@hugeicons/core-free-icons/PieChartIcon";
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import Settings02Icon from "@hugeicons/core-free-icons/Settings02Icon";
 import SidebarLeftIcon from "@hugeicons/core-free-icons/SidebarLeftIcon";
 import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
-import TransactionHistoryIcon from "@hugeicons/core-free-icons/TransactionHistoryIcon";
-import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { accountLook } from "@outlayr/money/ledger-log";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useNavigate } from "@tanstack/react-router";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
+import {
+    DashboardIcon,
+    TransactionsIcon,
+    AccountsIcon,
+    InsightsIcon,
+    BudgetsIcon,
+    GoalsIcon,
+    RecurringIcon,
+    DebtsIcon,
+    InstallmentsIcon,
+    ImportIcon,
+    RulesIcon,
+} from "#nav-icons";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { catalogOf } from "@/components/dashboard/home/catalog";
 import { categoryTone, titled, useDateFormat } from "@/components/dashboard/home/format";
 import { accountBalances } from "@/components/dashboard/home/model";
+import { SECTIONS } from "@/components/dashboard/insights/shell/sections";
+import { SECTION_IDS, SECTION_META } from "@/components/dashboard/settings/directory";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { useQuickExpense, QuickExpenseReview } from "@/components/dashboard/transactions/quick-expense";
 import { AccountTile, MerchantTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
 import {
@@ -203,6 +214,9 @@ export function CommandPalette() {
     const open = wanted && mounted;
     const claim = usePaletteClaim();
     const [search, setSearch] = useState("");
+    const draft = useQuickExpense(search);
+    const input = useRef<HTMLInputElement>(null);
+    const review = useRef<HTMLDivElement>(null);
     const [firstRows, setFirstRows] = useState<string[] | null>(null);
     const query = useDeferredValue(search);
     const { ledger } = useDashboard();
@@ -215,7 +229,31 @@ export function CommandPalette() {
     const { add, account, nav } = useIntlayer("dashboard");
     const { palette: copy } = useIntlayer("dashboard-shell");
     const needle = query.trim().toLocaleLowerCase();
-    const found = needle === "" ? null : paletteSearch(ledger, needle, locale);
+    const { tabs } = useIntlayer("dashboard-insights-bar");
+    const { sections } = useIntlayer("dashboard-settings");
+    const pages = [
+        { icon: DashboardIcon, label: nav.dashboard.value, to: "/" },
+        { icon: TransactionsIcon, label: nav.transactions.value, to: "/transactions" },
+        { icon: AccountsIcon, label: nav.accounts.value, to: "/accounts" },
+        { icon: InsightsIcon, label: nav.insights.value, to: "/insights" },
+        { icon: BudgetsIcon, label: nav.budgets.value, to: "/budgets" },
+        { icon: GoalsIcon, label: nav.goals.value, to: "/goals" },
+        { icon: RecurringIcon, label: nav.recurring.value, to: "/recurring" },
+        { icon: DebtsIcon, label: nav.debts.value, to: "/debts" },
+        { icon: InstallmentsIcon, label: nav.installments.value, to: "/installments" },
+        { icon: ImportIcon, label: nav.import.value, to: "/import" },
+        { icon: RulesIcon, label: nav.rules.value, to: "/rules" },
+        { icon: Settings02Icon, label: account.settings.value, to: "/settings" },
+    ] as const;
+    const destinations =
+        needle === ""
+            ? pages
+            : [
+                  ...pages,
+                  ...SECTIONS.map(({ id, to }) => ({ icon: InsightsIcon, label: tabs[id].value, to })),
+                  ...SECTION_IDS.map((id) => ({ ...SECTION_META[id], label: sections[id].value })),
+              ].filter(({ label }) => label.toLocaleLowerCase().includes(needle));
+    const found = needle === "" || draft ? null : paletteSearch(ledger, needle, locale);
     if (open && found !== null && firstRows === null) {
         setFirstRows(
             [
@@ -244,19 +282,15 @@ export function CommandPalette() {
         setFirstRows(null);
         setPaletteOpen(true);
     };
-    const seeAll = () => {
+    const seeAll = (text: string) => {
         close();
-        void navigate({ search: (prev) => ({ accounts: prev.accounts, q: query.trim() }), to: "/transactions" });
+        void navigate({ search: (prev) => ({ accounts: prev.accounts, q: text.trim() }), to: "/transactions" });
     };
     const addEntry = (note?: string) => {
         close();
         flows.open({ kind: "entry", note });
     };
-    const go = (
-        icon: IconSvgElement,
-        label: string,
-        to: "/" | "/accounts" | "/budgets" | "/import" | "/settings" | "/transactions"
-    ) =>
+    const jump = ({ icon, label, to }: (typeof destinations)[number]) =>
         action(
             icon,
             label,
@@ -269,7 +303,7 @@ export function CommandPalette() {
     const defaultAccounts = needle === "" ? paletteAccounts(ledger) : [];
     return (
         <CommandDialog
-            className="app-shell ph-no-capture"
+            className="app-shell ph-no-capture top-[min(8.5rem,12dvh)] max-h-[84dvh] overflow-y-auto"
             description={copy.placeholder.value}
             onOpenChange={(next) => {
                 if (!next) {
@@ -282,12 +316,27 @@ export function CommandPalette() {
             title={copy.label.value}
         >
             <CloseKey onClose={close} />
-            <Command label={copy.label.value} shouldFilter={false}>
-                <CommandInput onValueChange={setSearch} placeholder={copy.label.value} value={search}>
+            <Command className="h-auto" label={copy.label.value} shouldFilter={false}>
+                <CommandInput
+                    ref={input}
+                    onKeyDown={(event) => {
+                        if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                            return;
+                        }
+                        if (draft || query !== search) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            review.current?.querySelector<HTMLElement>("button:enabled, input:enabled")?.focus();
+                        }
+                    }}
+                    onValueChange={setSearch}
+                    placeholder={copy.placeholder.value}
+                    value={search}
+                >
                     <Kbd className="pointer-coarse:hidden">Esc</Kbd>
                 </CommandInput>
-                <CommandList key={found === null ? "idle" : "results"}>
-                    {found === null ? (
+                <CommandList className={draft ? "hidden" : undefined} key={found === null ? "idle" : "results"}>
+                    {!draft && found === null ? (
                         <>
                             {claim.entry ? (
                                 <CommandGroup heading={claim.entry.title}>
@@ -341,14 +390,12 @@ export function CommandPalette() {
                                           { shortcut: "⌘B", value: "action-toggle-sidebar" }
                                       )
                                     : null}
-                                {go(Upload04Icon, nav.import.value, "/import")}
                             </CommandGroup>
-                            <CommandGroup heading={copy.goTo}>
-                                {go(BankIcon, nav.accounts.value, "/accounts")}
-                                {go(DashboardSquare01Icon, nav.dashboard.value, "/")}
-                                {go(TransactionHistoryIcon, nav.transactions.value, "/transactions")}
-                                {go(PieChartIcon, nav.budgets.value, "/budgets")}
-                                {go(Settings02Icon, account.settings.value, "/settings")}
+                            <CommandGroup
+                                className="**:[[cmdk-group-items]]:grid **:[[cmdk-group-items]]:grid-cols-2"
+                                heading={copy.goTo}
+                            >
+                                {destinations.map(jump)}
                             </CommandGroup>
                             {defaultAccounts.length > 0 ? (
                                 <CommandGroup heading={nav.accounts}>
@@ -377,8 +424,12 @@ export function CommandPalette() {
                                 </CommandGroup>
                             ) : null}
                         </>
-                    ) : (
+                    ) : null}
+                    {found === null ? null : (
                         <>
+                            {destinations.length > 0 ? (
+                                <CommandGroup heading={copy.goTo}>{destinations.map(jump)}</CommandGroup>
+                            ) : null}
                             {found.entries.length > 0 ? (
                                 <CommandGroup heading={copy.entries}>
                                     {found.entries.map(({ details, name, row }) => (
@@ -525,7 +576,7 @@ export function CommandPalette() {
                                     })}
                                 </CommandGroup>
                             ) : null}
-                            {count === 0 ? (
+                            {count === 0 && destinations.length === 0 ? (
                                 <div
                                     className="flex flex-col items-center gap-1 py-10 text-center"
                                     data-slot="command-empty"
@@ -554,30 +605,58 @@ export function CommandPalette() {
                     )}
                 </CommandList>
             </Command>
-            <div className="border-app-rule text-muted-foreground text-app-caption flex h-11 shrink-0 items-center gap-3 border-t px-4">
-                <span className="flex items-center gap-3 pointer-coarse:hidden">
-                    <span className="flex items-center gap-1.5">
-                        <KbdGroup>
-                            <Kbd className="px-1">↑</Kbd>
-                            <Kbd className="px-1">↓</Kbd>
-                        </KbdGroup>
-                        {copy.move}
+            {draft ? (
+                <div ref={review} className="app-row-in motion-reduce:animate-none">
+                    <div className="p-4">
+                        <QuickExpenseReview
+                            key={search}
+                            focusName={false}
+                            draft={draft}
+                            onSaved={close}
+                            onCancel={() => {
+                                setSearch("");
+                                input.current?.focus();
+                            }}
+                        />
+                    </div>
+                    <div className="border-app-rule border-t p-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className="w-full justify-start"
+                            onClick={() => seeAll(draft.note)}
+                        >
+                            <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} />
+                            <span className="truncate">{copy.findIn({ name: draft.note })}</span>
+                        </Button>
+                    </div>
+                </div>
+            ) : (
+                <div className="border-app-rule text-muted-foreground text-app-caption flex h-11 shrink-0 items-center gap-3 border-t px-4">
+                    <span className="flex items-center gap-3 pointer-coarse:hidden">
+                        <span className="flex items-center gap-1.5">
+                            <KbdGroup>
+                                <Kbd className="px-1">↑</Kbd>
+                                <Kbd className="px-1">↓</Kbd>
+                            </KbdGroup>
+                            {copy.move}
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                            <Kbd className="px-1">↵</Kbd>
+                            {copy.open}
+                        </span>
                     </span>
-                    <span className="flex items-center gap-1.5">
-                        <Kbd className="px-1">↵</Kbd>
-                        {copy.open}
-                    </span>
-                </span>
-                {count > 0 ? (
-                    <button
-                        className="text-muted-foreground hover:text-app-ink text-app-caption ms-auto cursor-pointer transition-colors"
-                        onClick={seeAll}
-                        type="button"
-                    >
-                        {copy.seeAllIn({ count })}
-                    </button>
-                ) : null}
-            </div>
+                    {count > 0 ? (
+                        <button
+                            className="text-muted-foreground hover:text-app-ink text-app-caption ms-auto cursor-pointer transition-colors"
+                            onClick={() => seeAll(query)}
+                            type="button"
+                        >
+                            {copy.seeAllIn({ count })}
+                        </button>
+                    ) : null}
+                </div>
+            )}
         </CommandDialog>
     );
 }
