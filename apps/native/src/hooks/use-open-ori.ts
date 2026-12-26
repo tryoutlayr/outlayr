@@ -8,14 +8,19 @@ import { ORI_FROM_ADD } from "@/domain/ori-open";
 import { useAiGate } from "./use-ai-gate";
 import { useCapturePool } from "./use-capture-pool";
 
+export function useOriAvailability() {
+    const db = useDatabase();
+    const allowed = useAiConsent(db) === "allowed";
+    const gate = useAiGate();
+    const { full } = useCapturePool();
+    return gate === "restoring" ? null : allowed && gate === "signed-in" && !full;
+}
+
 /** Null while Ori could not help yet: signed out, not allowed, or out of captures. The + opens its menu then. */
 export function useOpenOri(): (() => void) | null {
     const router = useRouter();
-    const db = useDatabase();
-    const allowed = useAiConsent(db) === "allowed";
-    const signedIn = useAiGate() === "signed-in";
-    const { full } = useCapturePool();
+    const available = useOriAvailability();
     // Read while the button is on screen, so she is there to come out of it.
     useOriAtlas();
-    return allowed && signedIn && !full ? () => router.push(ORI_FROM_ADD) : null;
+    return available ? () => router.push(ORI_FROM_ADD) : null;
 }

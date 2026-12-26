@@ -157,6 +157,7 @@ export interface UseVoiceEntryResult<Context> {
     /** The words heard so far while listening. */
     partial: string;
     phase: VoicePhase<Context>;
+    picking: boolean;
     /** Shows an earlier card or plan again, which the next sentence may then correct. */
     reopen: (reviewed: Reviewed<Context>) => void;
     retry: () => void;
@@ -890,6 +891,7 @@ export function useVoiceEntry<Context>({
     const [reviewed, setReviewed] = useState<Reviewed<Context> | null>(null);
     const [threadId, setThreadId] = useState<string | null>(null);
     const [sending, setSending] = useState<Sight | null>(null);
+    const [picking, setPicking] = useState(false);
     const [sights, setSights] = useState<ReadonlyMap<string, Sight>>(() => new Map());
     const [spoke, setSpoke] = useState(false);
     /** Bumped by every cancel/listenAgain so a stop racing a start cannot land on the wrong take. */
@@ -1051,7 +1053,8 @@ export function useVoiceEntry<Context>({
 
     const attach = (source: PhotoSource) => {
         hush();
-        start(attachPhoto(ports, source));
+        setPicking(true);
+        start(attachPhoto(ports, source).pipe(Effect.ensuring(Effect.sync(() => setPicking(false)))));
     };
 
     const sight = sightIn(settledPhase, threadId, sights, sending);
@@ -1088,6 +1091,7 @@ export function useVoiceEntry<Context>({
         listenAgain,
         partial: transcript.partial,
         phase: settledPhase,
+        picking,
         reopen,
         retry,
         reviewed,

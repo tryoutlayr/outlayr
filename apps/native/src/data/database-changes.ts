@@ -10,7 +10,7 @@ import { appAtomRegistry } from "@/state/atom-registry";
 import { fireAtomCommand } from "@/state/use-atom-action";
 
 import { SETTING_NAMES } from "./app-meta-registry";
-import type { SettingName } from "./app-meta-registry";
+import type { MetaName } from "./app-meta-registry";
 import { invalidateAll, subscribeToTable } from "./table-invalidation";
 
 const pending = new Set<string>();
@@ -23,7 +23,7 @@ let subscriberCount = 0;
 const SETTINGS: ReadonlySet<string> = new Set(SETTING_NAMES);
 
 interface SettingListener {
-    keys: readonly SettingName[] | undefined;
+    keys: readonly MetaName[] | undefined;
     run: () => void;
 }
 
@@ -66,7 +66,7 @@ const changedSettings = Effect.fn("DatabaseChanges.changedSettings")(function* c
     if (rows.length < rowIds.length) {
         return null;
     }
-    return new Set(rows.map((row) => row.key).filter((key) => SETTINGS.has(key)));
+    return new Set(rows.map((row) => row.key));
 });
 
 export const wakeSettingListeners = Effect.fn("DatabaseChanges.wakeSettingListeners")(
@@ -91,7 +91,7 @@ export function settingChangeReaches(changed: ReadonlySet<string> | null, keys?:
     if (changed === null) {
         return true;
     }
-    return keys === undefined ? changed.size > 0 : keys.some((key) => changed.has(key));
+    return keys === undefined ? [...changed].some((key) => SETTINGS.has(key)) : keys.some((key) => changed.has(key));
 }
 
 function startNativeListener(): void {
@@ -141,11 +141,7 @@ export function subscribeToTableChanges(tableName: string, listener: () => void)
 
 // `appMeta` also holds bookkeeping every sync cycle rewrites; events name a rowid, not a key, so the burst's keys are
 // looked up once to wake only setting listeners.
-export function subscribeToSettingChanges(
-    db: Database,
-    listener: () => void,
-    keys?: readonly SettingName[]
-): () => void {
+export function subscribeToSettingChanges(db: Database, listener: () => void, keys?: readonly MetaName[]): () => void {
     const release = retainNativeListener();
     const listeners = settingListeners.get(db) ?? new Set<SettingListener>();
     const entry: SettingListener = { keys, run: listener };

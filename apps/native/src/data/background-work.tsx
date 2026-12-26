@@ -23,6 +23,8 @@ import {
     JoinedProfilesMount,
     PhotoSyncMount,
 } from "./background-work-mount";
+import { useOnboardingSettled } from "./onboarding";
+import { ShortReminderMount } from "./short-reminder-mount";
 
 const IDLE_TIMEOUT_MS = 1000;
 
@@ -69,6 +71,7 @@ function SyncLimitReleaseMount({ db }: { db: Database }) {
 
 export function BackgroundWork() {
     const db = useDatabase();
+    const onboarded = useOnboardingSettled(db);
     const started = AsyncResult.isSuccess(useAtomValue(idleStartAtom));
     const proEntitled = useProEntitled();
     const cloudAuthenticated = useCloudAuthenticated();
@@ -85,6 +88,7 @@ export function BackgroundWork() {
     return (
         <>
             <BackgroundProgramMount db={db} />
+            {onboarded ? <ShortReminderMount db={db} /> : null}
             {enrichmentOn ? <EnrichmentSyncMount db={db} /> : null}
             {cloudAuthenticated && accountId !== null ? <JoinedProfilesMount /> : null}
             {cloudAuthenticated && accountId !== null ? <BankBalanceRefreshMount /> : null}

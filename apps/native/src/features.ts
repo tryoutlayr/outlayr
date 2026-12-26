@@ -385,6 +385,12 @@ export const features = {
         says: ["Ori today", "Ori rent shortfall"],
         steps: [{ see: "$225.99" }, { see: "I'll pay it Friday" }, { see: "Log it by hand" }],
     },
+    "ori-today-notice": {
+        link: "/dev/sheets?sheet=ori-today-notice",
+        proves: "The shortage notice opens Ori in place with the math already visible.",
+        says: ["Ori shortage notice"],
+        steps: [{ see: "You have today" }, { see: "Before payday" }, { see: "Log it by hand" }],
+    },
     "ori-today-math": {
         link: "/dev/sheets?sheet=ori-today-math",
         proves: "The shortfall includes Netflix and rent before payday.",

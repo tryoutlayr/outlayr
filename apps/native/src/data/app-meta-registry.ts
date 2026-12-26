@@ -131,6 +131,10 @@ const SETTINGS = defineMeta({
 });
 
 const BOOKKEEPING = defineMeta({
+    shortReminders: {
+        elements: Schema.Struct({ bill: Schema.String, day: Schema.String, fireAt: Schema.Finite }),
+        scope: "device",
+    },
     oriTodayDismissed: { elements: Schema.Struct({ key: Schema.String, until: Schema.Finite }), scope: "device" },
     exploreDismissed: { elements: ToolId, scope: "device" },
     explorePins: { default: null, schema: Schema.fromJsonString(Schema.Array(ToolId)), scope: "device" },
