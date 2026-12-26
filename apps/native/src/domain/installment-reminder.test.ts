@@ -100,7 +100,8 @@ describe("installmentReminderCap", () => {
     it("takes what the other reminders leave of iOS's 64, never more than its own share", () => {
         const others = (count: number) => Array.from({ length: count }, (_, index) => `outlayr.sub-due.${index}`);
         expect(installmentReminderCap(others(7))).toBe(8);
-        expect(installmentReminderCap(others(60))).toBe(4);
+        expect(installmentReminderCap(others(60))).toBe(3);
+        expect(installmentReminderCap([...others(60), "outlayr.short"])).toBe(3);
         expect(installmentReminderCap([...others(64), installmentReminderId("a")])).toBe(0);
     });
 });

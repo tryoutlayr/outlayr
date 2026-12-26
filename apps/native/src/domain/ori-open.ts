@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import type { Href } from "expo-router";
 
 import type { OpenScreen } from "@/lib/cloud-ai";
@@ -41,6 +42,44 @@ export const ORI_FROM_ADD = { params: { from: "add" }, pathname: "/transactions/
 /** Ori leaves the button that opened her, which a screen sliding up would hide. */
 export const isOriFromAdd = (params: Readonly<{ from?: string }> | undefined) =>
     params?.from === ORI_FROM_ADD.params.from;
+
+export type OriAbout = { kind: "short" } | { kind: "charge" | "installment" | "account" | "budget"; id: string };
+
+export type OriParams = Partial<Record<"from" | "about" | "aboutId" | "notice", string>>;
+
+export function oriNoticeHref(about: OriAbout, notice: string) {
+    return {
+        pathname: "/transactions/voice",
+        params: {
+            from: "notice",
+            about: about.kind,
+            ...("id" in about && { aboutId: about.id }),
+            notice,
+        },
+    } satisfies Href;
+}
+
+const isId = Schema.is(Schema.NonEmptyString);
+
+export function noticeAbout({ from, about, aboutId }: OriParams): OriAbout | undefined {
+    if (from !== "notice") {
+        return undefined;
+    }
+    if (about === "short" && aboutId === undefined) {
+        return { kind: "short" };
+    }
+    if (!isId(aboutId) || aboutId !== aboutId.trim()) {
+        return undefined;
+    }
+    if (about === "charge" || about === "installment" || about === "account" || about === "budget") {
+        return { kind: about, id: aboutId };
+    }
+    return undefined;
+}
+
+export function oriWaits(params?: OriParams) {
+    return isOriFromAdd(params) || params?.from === "notice";
+}
 
 /** Null for a screen a newer server knows and this build does not. */
 export function openHref(

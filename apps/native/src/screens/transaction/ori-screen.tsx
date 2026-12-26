@@ -41,7 +41,8 @@ import { pendingCategoryFor } from "@/domain/category-presets";
 import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
 import type { Brand } from "@/domain/ori-brand";
-import { isOriFromAdd, openHref } from "@/domain/ori-open";
+import { noticeAbout, openHref, oriWaits } from "@/domain/ori-open";
+import type { OriAbout, OriParams } from "@/domain/ori-open";
 import { addsAccount, chosenWrites, isSettingWrite, onlyQuestion, wornDomain } from "@/domain/ori-plan";
 import type { PlanWrite } from "@/domain/ori-plan";
 import { needsNotifications } from "@/domain/ori-setup";
@@ -155,8 +156,8 @@ function requestTextOf(phase: VoicePhase, heard: string | null, lastSaid: string
 }
 
 // The queries read synchronously on mount. Publish their first complete snapshot without remounting the stage.
-function TodayReader({ publish }: { publish: (result: OriToday) => void }) {
-    const result = useOriToday(useDatabase(), useNow());
+function TodayReader({ about, publish }: { about?: OriAbout; publish: (result: OriToday) => void }) {
+    const result = useOriToday(useDatabase(), useNow(), about);
     useLayoutMirror([result], ([read]) => {
         publish(read);
         return undefined;
@@ -164,8 +165,22 @@ function TodayReader({ publish }: { publish: (result: OriToday) => void }) {
     return null;
 }
 
-// oxlint-disable-next-line complexity -- one screen composes the review, its pickers and the one save path; the sub-hooks own their state.
 export function OriVoiceScreen() {
+    const params = useLocalSearchParams<OriParams>();
+    const [origin, restart] = useState(params);
+    return <OriSession key={origin.notice} origin={origin} params={params} restart={restart} />;
+}
+
+// oxlint-disable-next-line complexity -- one screen composes the review, its pickers and the one save path; the sub-hooks own their state.
+function OriSession({
+    origin,
+    params,
+    restart,
+}: {
+    origin: OriParams;
+    params: OriParams;
+    restart: (params: OriParams) => void;
+}) {
     const router = useRouter();
     const navigation = useNavigation();
     const db = useDatabase();
@@ -177,9 +192,10 @@ export function OriVoiceScreen() {
     const runAppFlow = useAtomCommand(voidAppFlowCommand);
     const createAccount = useCreateAccount();
     const entitled = useProEntitled();
-    const fromAdd = isOriFromAdd(useLocalSearchParams<{ from?: string }>());
+    const waitsForRequest = oriWaits(origin);
+    const [about, setAbout] = useState(() => noticeAbout(origin));
     const { accounts, currency, live, locked, proposal, reading, readPlan, recording } = useVoiceRecorder(db, {
-        waits: fromAdd,
+        waits: waitsForRequest,
     });
     const {
         attach,
@@ -191,6 +207,7 @@ export function OriVoiceScreen() {
         listenAgain,
         partial,
         phase,
+        picking,
         reopen,
         retry,
         reviewed,
@@ -209,17 +226,30 @@ export function OriVoiceScreen() {
     const [reader, setReader] = useState<ReactNode>(null);
     const [today, setToday] = useState<OriToday | null>(null);
     const [revision, refresh] = useState(0);
-    const opening = fromAdd && phase.kind === "idle" && inputText === "" && sight === null;
-    useMirror([opening, revision], ([active, key]) => {
+    const opening = waitsForRequest && phase.kind === "idle" && inputText === "" && sight === null;
+    useMirror([opening, revision, about], ([active, key]) => {
         if (!active) {
             setReader(null);
             setToday(null);
             return undefined;
         }
-        return timers.frame(() => setReader(<TodayReader key={key} publish={setToday} />));
+        return timers.frame(() => setReader(<TodayReader key={key} about={about} publish={setToday} />));
     });
-    const changeToday = (write: Effect.Effect<unknown, Error>) => {
+    const holdSave = () => {
         if (!latch.hold()) {
+            return false;
+        }
+        setSaving(true);
+        return true;
+    };
+
+    const releaseSave = () => {
+        latch.release();
+        setSaving(false);
+    };
+
+    const changeToday = (write: Effect.Effect<unknown, Error>) => {
+        if (!holdSave()) {
             return;
         }
         void runFlow(
@@ -235,7 +265,7 @@ export function OriVoiceScreen() {
                         Alert.alert(t("voice.plan.failed.title"), t("voice.plan.failed.body"));
                     })
                 ),
-                Effect.ensuring(Effect.sync(latch.release))
+                Effect.ensuring(Effect.sync(releaseSave))
             )
         );
     };
@@ -370,19 +400,6 @@ export function OriVoiceScreen() {
             },
             pathname: "/transactions/transfers/create",
         });
-    };
-
-    const holdSave = () => {
-        if (!latch.hold()) {
-            return false;
-        }
-        setSaving(true);
-        return true;
-    };
-
-    const releaseSave = () => {
-        latch.release();
-        setSaving(false);
     };
 
     const undo = (saved: Saved) => {
@@ -787,6 +804,19 @@ export function OriVoiceScreen() {
     };
 
     const waits = unsaved.next !== null;
+    // navigate can reuse this route. Only a new tap can replace a settled session, never a later save or reply.
+    useOnChange([params.notice], () => {
+        const settled =
+            phase.kind === "idle" ||
+            phase.kind === "answered" ||
+            phase.kind === "missed" ||
+            (phase.kind === "failed" && !phase.transcript);
+        if (params.from === "notice" && settled && !picking && !saving && !waits && !sight && !inputText && !slip) {
+            Keyboard.dismiss();
+            restart(params);
+        }
+        return undefined;
+    });
 
     // Leaving this screen discards a card that is not saved yet, so it stays underneath.
     const leaveFor = (href: Href) => (waits ? router.push(href) : router.dismissTo(href));
@@ -820,8 +850,20 @@ export function OriVoiceScreen() {
             <OriScreenView
                 today={{
                     result: today,
+                    mathOpen: about?.kind === "short",
                     noticeShown: slip !== null,
-                    onDismiss: (dismiss) => changeToday(dismissToday(db, dismiss)),
+                    onDismiss: (dismiss) =>
+                        changeToday(
+                            dismissToday(db, dismiss).pipe(
+                                Effect.tap(() =>
+                                    Effect.sync(() => {
+                                        if (today?.kind === "matters" && today.matters[0].dismiss.key === dismiss.key) {
+                                            setAbout(undefined);
+                                        }
+                                    })
+                                )
+                            )
+                        ),
                     onChange: (change, title) =>
                         changeToday(
                             saveToday(db, change).pipe(
@@ -850,7 +892,7 @@ export function OriVoiceScreen() {
                 closeDisabled={saving}
                 entitled={entitled}
                 examples={examples}
-                fromAdd={fromAdd}
+                origin={origin}
                 fromName={fromName}
                 guide={guide}
                 inputRef={inputRef}

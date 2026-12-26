@@ -21,6 +21,8 @@ import { ModalClose } from "@/components/modal-close";
 import { useKeyboardShown } from "@/components/transaction-form/stage/use-keyboard-shown";
 import type { OriState } from "@/components/voice/ori-voice";
 import type { GuideAnswer, OriGuide as Guide } from "@/domain/ori-guide";
+import { isOriFromAdd, oriWaits } from "@/domain/ori-open";
+import type { OriParams } from "@/domain/ori-open";
 import type { ResolvedVoiceDraft } from "@/domain/voice-entry";
 import type { SuggestedVoiceFields, UnsavedWork } from "@/domain/voice-review";
 import { LARGEST_TITLE_FONT_SCALE, useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
@@ -409,8 +411,7 @@ export interface OriScreenViewProps {
     closeDisabled?: boolean;
     entitled: boolean;
     examples: readonly string[];
-    /** Opened with the + button, which they may have tapped to write it in themselves. */
-    fromAdd?: boolean;
+    origin?: OriParams;
     fromName: string | null;
     /** The answer to "how do I", when that is what was asked. */
     guide: GuideAnswer | null;
@@ -582,7 +583,7 @@ export function OriScreenView({
     closeDisabled = false,
     entitled,
     examples,
-    fromAdd = false,
+    origin,
     fromName,
     guide,
     inputRef,
@@ -711,7 +712,7 @@ export function OriScreenView({
             <OriWaiting
                 examples={examples}
                 onExample={onExample}
-                onManual={fromAdd ? onManual : null}
+                onManual={oriWaits(origin) ? onManual : null}
                 onOpen={onOpen}
                 today={today}
                 inputText={inputText}
@@ -789,7 +790,7 @@ export function OriScreenView({
     const headerText = headerTextOf({ correcting, listening: waiting, partial, requestText, t });
     return (
         <View className="bg-background flex-1">
-            <OriStage arrival={arrivalOf(phase)} fromAdd={fromAdd} level={level} state={state}>
+            <OriStage arrival={arrivalOf(phase)} fromAdd={isOriFromAdd(origin)} level={level} state={state}>
                 <ModalClose
                     accessibilityLabel={t("voice.close")}
                     disabled={closeDisabled}

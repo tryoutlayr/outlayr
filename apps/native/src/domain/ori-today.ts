@@ -8,6 +8,7 @@ import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import type { DuePayment } from "@/data/due-payments";
 
 import { budgetPace } from "./budget-math";
+import type { OriAbout } from "./ori-open";
 import type { Runway, RunwayRow, RunwaySource } from "./runway";
 import type { WeekRecap } from "./week-recap";
 
@@ -73,6 +74,7 @@ export interface Dismissal {
 
 type Recap = Pick<WeekRecap, "entries" | "spent" | "priorSpent" | "priorEntries" | "topCategory">;
 export interface TodayInput {
+    about?: OriAbout;
     runway: Runway;
     dues: readonly DuePayment[];
     charges: readonly TodayCharge[];
@@ -158,7 +160,7 @@ function coveredAfterMove(rows: readonly RunwayRow[], bill: RunwayRow, charge: T
     return roundMoney(balance + debit, decimals) >= 0;
 }
 
-function shortfall({ runway, now, zone, charges }: TodayInput) {
+export function shortfall({ runway, now, zone, charges }: Pick<TodayInput, "runway" | "now" | "zone" | "charges">) {
     const { startOfDay } = zonedCalendar(zone);
     const today = startOfDay(now);
     const payday = runway.paydays.find((day) => day > today);
@@ -224,7 +226,11 @@ export type OriToday =
               | { kind: "matters"; matters: readonly [TodayMatter, ...TodayMatter[]] }
           ));
 
-function budgetMatters(budgets: readonly TodayBudget[], now: Date) {
+function matchesBudget(budget: TodayBudget, about?: OriAbout) {
+    return about?.kind === "budget" && (budget.id === about.id || (budget.main && about.id === "overall"));
+}
+
+function budgetMatters(budgets: readonly TodayBudget[], now: Date, about?: OriAbout) {
     const over: BudgetMatter[] = [];
     const near: BudgetMatter[] = [];
     for (const budget of budgets) {
@@ -233,7 +239,11 @@ function budgetMatters(budgets: readonly TodayBudget[], now: Date) {
         const until = window.end.getTime();
         if (spent > amount) {
             over.push({ budget, kind: "overBudget", dismiss: { key: `overBudget:${key}`, until } });
-        } else if (amount > 0 && spent >= amount * 0.8 && spent / amount > budgetPace(window, now).elapsed) {
+        } else if (
+            amount > 0 &&
+            (matchesBudget(budget, about) ||
+                (spent >= amount * 0.8 && spent / amount > budgetPace(window, now).elapsed))
+        ) {
             near.push({
                 budget,
                 kind: "budget",
@@ -245,6 +255,82 @@ function budgetMatters(budgets: readonly TodayBudget[], now: Date) {
     return { over, near };
 }
 
+function matchesDue(due: DuePayment, about?: OriAbout) {
+    return due.kind === "cuota"
+        ? about?.kind === "installment" && due.planId === about.id
+        : about?.kind === "account" && due.accountId === about.id;
+}
+
+function requestedCharge(charges: readonly TodayCharge[], now: Date, about?: OriAbout) {
+    if (about?.kind !== "charge") {
+        return undefined;
+    }
+    return charges
+        .filter((item) => item.bill.id === about.id && item.date > now)
+        .sort((a, b) => a.date.getTime() - b.date.getTime())[0];
+}
+
+function todayMatters(input: TodayInput, until: number, after: Date) {
+    const { about, now, zone, charges, dues, budgets } = input;
+    const { startOfDay, addDays } = zonedCalendar(zone);
+    const matters: TodayMatter[] = [];
+    const short = shortfall(input);
+    const sortedDues = [...dues].sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
+    const askedDue = sortedDues.find((due) => matchesDue(due, about));
+    const askedCharge = requestedCharge(charges, now, about);
+    let requested: TodayMatter | undefined;
+    const sameBill =
+        short &&
+        ((askedDue && sameDue(short.row.source, askedDue)) ||
+            (askedCharge && short.charge?.bill.id === askedCharge.bill.id));
+    if (short && !sameBill) {
+        matters.push({ ...short, kind: "short", dismiss: { key: "short", until } });
+    }
+    if (about?.kind === "short") {
+        [requested] = matters;
+    }
+    for (const due of sortedDues) {
+        if (due === askedDue || (due.dueOn < after && !(short && sameDue(short.row.source, due)))) {
+            const matter: TodayMatter = { kind: "due", due, dismiss: { key: `due:${due.id}`, until } };
+            matters.push(matter);
+            if (due === askedDue) {
+                requested = matter;
+            }
+        }
+    }
+    const { over, near } = budgetMatters(budgets, now, about);
+    if (about?.kind === "budget") {
+        requested = [...over, ...near].find((item) => matchesBudget(item.budget, about));
+    }
+    matters.push(...over);
+    const seen = new Set<string>();
+    for (const charge of [...charges].sort((a, b) => b.amount - a.amount || a.date.getTime() - b.date.getTime())) {
+        if (
+            charge.date <= now ||
+            (charge !== askedCharge &&
+                (charge.date >= after ||
+                    charge.bill.id === short?.charge?.bill.id ||
+                    charge.bill.id === askedCharge?.bill.id)) ||
+            seen.has(charge.bill.id)
+        ) {
+            continue;
+        }
+        seen.add(charge.bill.id);
+        const key = `charge:${charge.bill.id}:${charge.date.getTime()}`;
+        const matter: TodayMatter = {
+            kind: "charge",
+            charge,
+            dismiss: { key, until: startOfDay(addDays(charge.date, 1)).getTime() },
+        };
+        matters.push(matter);
+        if (charge === askedCharge) {
+            requested = matter;
+        }
+    }
+    matters.push(...near);
+    return { matters, requested };
+}
+
 export function oriToday(input: TodayInput): OriToday {
     const { now, zone, charges, dues, budgets, runway, recap, firstWeekday } = input;
     const { startOfDay, addDays, startOfWeek } = zonedCalendar(zone);
@@ -253,38 +339,12 @@ export function oriToday(input: TodayInput): OriToday {
     const after = startOfDay(addDays(today, 2));
     const until = tomorrow.getTime();
     const dismissed = new Set(activeDismissals(input.dismissals, now).map((item) => item.key));
-    const matters: TodayMatter[] = [];
-    const short = shortfall(input);
-    if (short) {
-        matters.push({ ...short, kind: "short", dismiss: { key: "short", until } });
+    const { matters, requested } = todayMatters(input, until, after);
+    const visible = matters.filter((item) => item !== requested && !dismissed.has(item.dismiss.key));
+    if (requested) {
+        visible.unshift(requested);
     }
-    for (const due of [...dues].sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime())) {
-        if (due.dueOn < after && !(short && sameDue(short.row.source, due))) {
-            matters.push({ kind: "due", due, dismiss: { key: `due:${due.id}`, until } });
-        }
-    }
-    const { over, near } = budgetMatters(budgets, now);
-    matters.push(...over);
-    const seen = new Set<string>();
-    for (const charge of [...charges].sort((a, b) => b.amount - a.amount || a.date.getTime() - b.date.getTime())) {
-        if (
-            charge.date <= now ||
-            charge.date >= after ||
-            charge.bill.id === short?.charge?.bill.id ||
-            seen.has(charge.bill.id)
-        ) {
-            continue;
-        }
-        seen.add(charge.bill.id);
-        const key = `charge:${charge.bill.id}:${charge.date.getTime()}`;
-        matters.push({
-            kind: "charge",
-            charge,
-            dismiss: { key, until: startOfDay(addDays(charge.date, 1)).getTime() },
-        });
-    }
-    matters.push(...near);
-    const [first, ...rest] = matters.filter((item) => !dismissed.has(item.dismiss.key)).slice(0, 3);
+    const [first, ...rest] = visible.slice(0, 3);
     const weekStart = startOfWeek(now, firstWeekday);
     const fact = rest.length === 0 && recap?.entries && today < startOfDay(addDays(weekStart, 4)) ? recap : null;
     const base = { fact, now, currency: runway.currency };

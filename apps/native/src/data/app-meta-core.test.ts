@@ -83,6 +83,7 @@ const STORED_TODAY = {
     ],
     enrichmentOutbox: [JSON.stringify(["tx-1", "tx-2"]), "[]"],
     favouriteCurrencies: ["EUR,GBP", ""],
+    shortReminders: [JSON.stringify([{ bill: "transaction:rent", day: "2027-01-14", fireAt: 1_762_650_000_000 }])],
     oriTodayDismissed: [JSON.stringify([{ key: "short", until: 1_762_650_000_000 }])],
     exploreDismissed: ['["budgets"]'],
     explorePins: ['["accounts","wallet"]', "[]"],

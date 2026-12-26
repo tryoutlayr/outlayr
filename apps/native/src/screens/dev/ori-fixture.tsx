@@ -264,7 +264,7 @@ function OriFixtureScreen({
     answer = null,
     data,
     flow,
-    fromAdd,
+    from,
     guide = null,
     onToggle = NOOP,
     plan = null,
@@ -275,7 +275,7 @@ function OriFixtureScreen({
     answer?: ReactNode;
     data: Omit<FixtureData, "raw" | "quotes"> & { suggestions: SuggestedVoiceFields };
     flow?: ReturnType<typeof useOriFlow>;
-    fromAdd?: boolean;
+    from?: "add" | "notice";
     guide?: GuideAnswer | null;
     onToggle?: (key: string) => void;
     plan?: UnsavedWork | null;
@@ -304,7 +304,7 @@ function OriFixtureScreen({
                 categoryName={categoryName}
                 entitled
                 examples={examples}
-                fromAdd={fromAdd}
+                origin={{ from }}
                 fromName={null}
                 guide={guide}
                 inputRef={inputRef}
@@ -365,19 +365,19 @@ function OriFixtureScreen({
 export function OriOpeningFixture() {
     const phase: VoicePhase = { kind: "idle" };
     return (
-        <OriFixtureScreen data={{ phase, requestText: null, resolved: null, suggestions: NO_SUGGESTIONS }} fromAdd />
+        <OriFixtureScreen data={{ phase, requestText: null, resolved: null, suggestions: NO_SUGGESTIONS }} from="add" />
     );
 }
 
 const january = (day: number) => new Date(2027, 0, day);
 
-export function OriTodayFixture({ mode }: { mode: "short" | "math" | "quiet" | "clear" }) {
+export function OriTodayFixture({ mode }: { mode: "short" | "math" | "notice" | "quiet" | "clear" }) {
     const [dismissals, setDismissals] = useState<Dismissal[]>([]);
     const [slip, setSlip] = useState<SavedNotice | null>(null);
     const now = january(12);
     const currency = "USD";
     const account = "Everyday";
-    const urgent = mode === "short" || mode === "math";
+    const urgent = mode === "short" || mode === "math" || mode === "notice";
     const charge = (name: string, amount: number, day: number): TodayCharge => ({
         account,
         amount,
@@ -424,6 +424,7 @@ export function OriTodayFixture({ mode }: { mode: "short" | "math" | "quiet" | "
         })),
     });
     const result = oriToday({
+        about: mode === "notice" && !dismissals.length ? { kind: "short" } : undefined,
         budgets: urgent
             ? [
                   {
@@ -462,7 +463,7 @@ export function OriTodayFixture({ mode }: { mode: "short" | "math" | "quiet" | "
     return (
         <OriFixtureScreen
             data={{ phase: { kind: "idle" }, requestText: null, resolved: null, suggestions: NO_SUGGESTIONS }}
-            fromAdd
+            from={mode === "notice" ? "notice" : "add"}
             overlay={
                 slip ? (
                     <OriSavedSlip
@@ -474,7 +475,7 @@ export function OriTodayFixture({ mode }: { mode: "short" | "math" | "quiet" | "
                 ) : null
             }
             today={{
-                mathOpen: mode === "math",
+                mathOpen: mode === "math" || mode === "notice",
                 noticeShown: slip !== null,
                 onChange: (change, title) => {
                     if (result.kind !== "matters") {

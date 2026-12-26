@@ -83,6 +83,8 @@ export function enableReminderStep(permission: ReminderPermission): EnableRemind
     }
 }
 
+export const SHORT_REMINDER_ID = "outlayr.short";
+
 export type ReminderReconcile = "schedule" | "disable" | "none";
 
 // iOS permission can change behind the app's back, so anything short of `granted` writes the setting back off.

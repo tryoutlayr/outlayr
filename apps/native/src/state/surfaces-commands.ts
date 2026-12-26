@@ -45,7 +45,8 @@ export const claimOverBudgetMomentCommand = surfacesCommand("claim-over-budget-m
 
 export const resolveReminderTapCommand = surfacesCommand(
     "resolve-reminder-tap",
-    (input: { db: Database; tap: ReminderTap }) => resolveReminderTap(input.db, input.tap)
+    (input: { db: Database; tap: ReminderTap; notice?: string }) =>
+        resolveReminderTap(input.db, input.tap, input.notice)
 );
 
 export const resolveWalletPushTapCommand = surfacesCommand(

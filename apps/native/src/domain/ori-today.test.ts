@@ -3,6 +3,8 @@ import { buildRateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { expect, test } from "vite-plus/test";
 
+import { paymentDay } from "./dates";
+import { noticeAbout, oriNoticeHref } from "./ori-open";
 import { oriToday, roundRaise } from "./ori-today";
 import type { TodayInput, TodayCharge, TodayBudget } from "./ori-today";
 import { projectRunway } from "./runway";
@@ -203,4 +205,70 @@ test("a charge dismissal sticks to the occurrence and does not hide next month's
     expect(matters({ ...dismissed, charges: [again], now: new Date(2027, 1, 12) })[0]).toMatchObject({
         charge: { name: "Gym" },
     });
+});
+
+test("the tapped bill takes one spot even if put off, behind other matters or also the shortfall", () => {
+    const input = { ...ledger([netflix, rent]), budgets: [budget, { ...budget, id: "other", spent: 450 }] };
+    const [short] = matters(input);
+    const putOff = { ...input, dismissals: [short.dismiss] };
+    expect(matters({ ...putOff, about: { kind: "short" } }).map((item) => item.kind)).toStrictEqual([
+        "short",
+        "overBudget",
+        "charge",
+    ]);
+    const about = { kind: "charge", id: rent.bill.id } satisfies TodayInput["about"];
+    const items = matters({ ...input, about });
+    expect(items.map((item) => item.kind)).toStrictEqual(["charge", "overBudget", "charge"]);
+    expect(items[0]).toMatchObject({ charge: rent });
+    const dismissed = { ...input, dismissals: [items[0].dismiss] };
+    expect(matters({ ...dismissed, about })[0]).toMatchObject({ charge: rent });
+    expect(matters(dismissed)[0].kind).toBe("short");
+});
+
+test("a notice can show a later charge or a quiet budget, but cannot revive a settled charge", () => {
+    const later = charge("Gym", 20, day(23));
+    const input = { ...ledger([netflix, later]), budgets: [{ ...budget, spent: 10 }] };
+    const about = { kind: "charge", id: "Gym" } satisfies TodayInput["about"];
+    expect(matters({ ...input, about })[0]).toMatchObject({ charge: later });
+    expect(paymentDay(later.date, now, "en").when).toContain("23");
+    expect(paymentDay(day(15), now, "en").when).toBe("on Friday");
+    expect(matters({ ...input, about, charges: [netflix, charge("Gym", 20, day(11))] })).toMatchObject([
+        { charge: netflix },
+    ]);
+    expect(matters({ ...input, about: { kind: "budget", id: "food" } })[0]).toMatchObject({ budget: { spent: 10 } });
+    expect(
+        matters({
+            ...input,
+            budgets: [{ ...budget, main: true, id: "local-id", spent: 10 }],
+            about: { kind: "budget", id: "overall" },
+        })[0]
+    ).toMatchObject({ budget: { main: true } });
+});
+
+test("an account notice shows its later due once and falls back when it has been paid", () => {
+    const due = {
+        accountId: "visa",
+        amount: 700,
+        closedOn: day(5),
+        currency,
+        date: day(14),
+        dueOn: day(14),
+        id: "card:visa",
+        name: "Visa",
+        income: false,
+        kind: "card",
+    } satisfies TodayInput["dues"][number];
+    const about = { kind: "account", id: "visa" } satisfies TodayInput["about"];
+    expect(matters({ ...ledger([netflix], 1000, [due]), about })).toMatchObject([{ due }, { charge: netflix }]);
+    expect(matters({ ...ledger([netflix]), about })).toMatchObject([{ charge: netflix }]);
+});
+
+test("a malformed or unrelated URL never overrides the normal opening", () => {
+    const about = { kind: "charge", id: "txn:13" } satisfies TodayInput["about"];
+    expect(noticeAbout(oriNoticeHref(about, "tap").params)).toStrictEqual(about);
+    expect(noticeAbout({ from: "notice", about: "charge" })).toBeUndefined();
+    expect(noticeAbout({ from: "notice", about: "charge", aboutId: " " })).toBeUndefined();
+    expect(noticeAbout({ from: "notice", about: "other", aboutId: "1" })).toBeUndefined();
+    expect(noticeAbout({ from: "notice", about: "short", aboutId: "1" })).toBeUndefined();
+    expect(noticeAbout({ from: "add", about: "short" })).toBeUndefined();
 });

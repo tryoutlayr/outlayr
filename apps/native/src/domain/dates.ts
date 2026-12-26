@@ -144,6 +144,22 @@ export function dueDay(date: Date, from: Date, language: Language = runtimeLangu
     return { days, name };
 }
 
+export function paymentDay(date: Date, from: Date, language: Language, zone = DEVICE_ZONE) {
+    const { days, name } = dueDay(date, from, language, zone);
+    if (days === 0 || days === 1) {
+        const when = dateName(days === 0 ? "today.today" : "today.tomorrow", language);
+        return { days, day: when, when };
+    }
+    const { date: dayNumber, weekday } = zonedCalendar(zone).parts(date.getTime());
+    const dated =
+        language === "en"
+            ? `${monthAbbrevTitle(date, language, zone)} ${dayNumber}`
+            : formatSentenceDate(date, language, zone);
+    const day = days < 7 ? name : dated;
+    const key = weekday === 0 || weekday === 6 ? "today.onWeekend" : "today.onDay";
+    return { days, day, when: dateName(days < 7 ? key : "today.onDate", language, { day }) };
+}
+
 export function formatDueDay(
     date: Date,
     from: Date,

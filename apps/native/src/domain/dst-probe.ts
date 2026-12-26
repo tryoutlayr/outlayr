@@ -15,6 +15,7 @@ import { cumulativeByDay, periodProgress } from "./insights-answers";
 import { daysBetween, localDayKey } from "./local-day";
 import { loggedDays } from "./month-days";
 import { previousPeriodWindow } from "./period-window";
+import { shortFireAt } from "./short-reminder";
 import { reminderFireAt } from "./subscription-reminder";
 import { weekRecap } from "./week-recap";
 
@@ -140,6 +141,10 @@ function answer(argv: string[], input: string): string {
                 return { arrival: wallTime(new Date(nowMs + tick)), offset: new Date(nowMs).getTimezoneOffset(), tick };
             });
             return JSON.stringify(ticks);
+        }
+        case "short": {
+            const fire = shortFireAt(localDate(0), localDate(5), { hour: 8, minute: 30 });
+            return fire?.toISOString() ?? "none";
         }
         case "reminder": {
             const [[ly, lm, ld], [ey, em, ed]]: [[number, number, number], [number, number, number]] = JSON.parse(

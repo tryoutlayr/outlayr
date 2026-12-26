@@ -11,6 +11,7 @@ import type { DatedReminder } from "@/lib/reminders";
 import { nextStatementCloseOn, statementCloseAfter } from "./card-statement";
 import { formatSentenceDate } from "./dates";
 import { formatAmount } from "./money";
+import { SHORT_REMINDER_ID } from "./reminder";
 import type { TimeOfDay } from "./reminder";
 import { reminderFireAt } from "./subscription-reminder";
 
@@ -46,7 +47,8 @@ const IOS_PENDING_LIMIT = 64;
 const MAX_PENDING_INSTALLMENT_REMINDERS = 8;
 
 export function installmentReminderCap(pendingIds: readonly string[]): number {
-    const others = pendingIds.filter((id) => !isOwn(id)).length;
+    // Runway reads after launch, so reserve its slot even when it has not armed yet.
+    const others = 1 + pendingIds.filter((id) => !isOwn(id) && id !== SHORT_REMINDER_ID).length;
     return Math.max(0, Math.min(MAX_PENDING_INSTALLMENT_REMINDERS, IOS_PENDING_LIMIT - others));
 }
 
