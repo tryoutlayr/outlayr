@@ -154,7 +154,7 @@ export function BuyPanel({
     } else if (busy) {
         ctaLabel = copy.openingCheckout;
     }
-    let ctaKey = `${period}-${tier}`;
+    let ctaKey: string = tier;
     if (confirming) {
         ctaKey = "confirming";
     } else if (busy) {

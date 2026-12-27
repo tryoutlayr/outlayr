@@ -326,14 +326,12 @@ export function OfferCta({
     failed = false,
     mode,
     onClick,
-    period,
 }: {
     busy?: boolean;
     disabled: boolean;
     failed?: boolean;
     mode: ProOfferMode;
     onClick: () => void;
-    period: Period;
 }) {
     const copy = useIntlayer("paywall");
     const plan = mode.tier === "pro_banking" ? copy.compare.header.banking.value : copy.compare.header.pro.value;
@@ -351,7 +349,7 @@ export function OfferCta({
             type="button"
             variant="default"
         >
-            <SwapText swapKey={busy ? "busy" : `${failed}-${period}-${mode.tier}`}>
+            <SwapText swapKey={busy ? "busy" : `${failed}-${mode.tier}`}>
                 {busy ? (
                     copy.unlocking
                 ) : (

@@ -169,14 +169,7 @@ function PlanPending({
             </div>
             <KeepLine />
             <OfferFooter
-                cta={
-                    <OfferCta
-                        disabled
-                        mode={{ onTier: () => undefined, tier: "pro" }}
-                        onClick={() => undefined}
-                        period="annual"
-                    />
-                }
+                cta={<OfferCta disabled mode={{ onTier: () => undefined, tier: "pro" }} onClick={() => undefined} />}
                 disabledRestore={disabledRestore}
                 onRestore={onRestore}
                 recovery={recovery}
@@ -692,7 +685,6 @@ function BuyOffer({
                                                 failed={failed}
                                                 mode={mode}
                                                 onClick={onBuy}
-                                                period={period}
                                             />
                                             <RecoveryStatus
                                                 className="mt-2"
