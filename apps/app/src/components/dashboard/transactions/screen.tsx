@@ -824,7 +824,7 @@ function SelectionBar({
                         aria-haspopup="dialog"
                         aria-label={label}
                         // A 320 px screen has no room for the total beside five buttons, and More also adds tags.
-                        className={cn(SELECTION_BUTTON, step === "tag" && "max-[21.4rem]:hidden")}
+                        className={cn(SELECTION_BUTTON, step === "tag" && "max-[21.9rem]:hidden")}
                         key={step}
                         onClick={(event) =>
                             onAction(action?.step === step ? null : { step, anchor: event.currentTarget })
@@ -1029,11 +1029,12 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         const target = openers.find((each) => each.dataset.entryOpener === focusRequest.id);
         if (focusRequest.still) {
             // The last checked row can be scrolled away, on another page, deleted, or replaced by the finished queue.
+            const headerEnd = document.querySelector(".dash-mobile-bar")?.getBoundingClientRect().bottom ?? 0;
             const inView = openers.filter((each) => {
                 const { bottom, top } = each.getBoundingClientRect();
                 const rowsBox = each.closest("[data-ledger-rows]")?.getBoundingClientRect();
                 return (
-                    top >= Math.max(0, rowsBox?.top ?? 0) &&
+                    top >= Math.max(headerEnd, rowsBox?.top ?? 0) &&
                     bottom <= Math.min(window.innerHeight, rowsBox?.bottom ?? window.innerHeight)
                 );
             });
