@@ -8,10 +8,11 @@ import PauseIcon from "@hugeicons/core-free-icons/PauseIcon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
 import TestTubeIcon from "@hugeicons/core-free-icons/TestTubeIcon";
+import { useWhen } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
 import { Table } from "panelui-web/table";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -122,6 +123,7 @@ export function RuleList({
 }) {
     const { columns, menu, tabs } = useIntlayer("dashboard-rules");
     const [drag, setDrag] = useState<Drag | null>(null);
+    const stopDrag = useRef<(() => void) | null>(null);
     const [menuFor, setMenuFor] = useState<string | null>(null);
     const conflicted = new Set(data.conflicts.map((conflict) => conflict.first.id));
     const positions = new Map(data.book.rules.map((rule, index) => [rule.id, index + 1]));
@@ -192,6 +194,7 @@ export function RuleList({
                 stop();
             }
         }
+        stopDrag.current = stop;
         // On the window: the row moves in the page while it is held, and the browser drops the capture then.
         globalThis.addEventListener("pointermove", onMove);
         globalThis.addEventListener("pointerup", onUp);
@@ -214,6 +217,11 @@ export function RuleList({
 
     const from = drag ? rules.findIndex((rule) => rule.id === drag.id) : -1;
     const [held] = rules.slice(from, from + 1);
+    // Another device can delete the held rule, and then no event of the pointer has to follow.
+    useWhen(drag !== null && !held, () => {
+        stopDrag.current?.();
+        return undefined;
+    });
     // The rows make room while the rule is held, and dropping it only saves what is already on screen.
     const order = drag && held ? rules.toSpliced(from, 1).toSpliced(slotOf(from, drag.gap), 0, held) : rules;
     return (

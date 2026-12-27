@@ -33,6 +33,7 @@ export interface LedgerDraft {
 }
 
 export interface SavedDraft extends LedgerDraft {
+    currency: string;
     id: string;
 }
 

@@ -194,8 +194,12 @@ export function still(copy: HTMLElement) {
         named.removeAttribute("name");
         delete named.dataset.flowIn;
     }
-    for (const secret of copy.querySelectorAll<HTMLInputElement>("input[type='password']")) {
+    // By its autocomplete too: a password someone chose to see sits in a text field.
+    for (const secret of copy.querySelectorAll<HTMLInputElement>(
+        "input[type='password'], input[autocomplete$='password']"
+    )) {
         const { length } = secret.value;
+        secret.type = "password";
         secret.removeAttribute("value");
         // As many dots as before, and nothing behind them.
         secret.value = "x".repeat(length);
@@ -319,6 +323,19 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         items.set(node, item);
     };
 
+    /** The box of something still on its way, where it is drawn. */
+    const drawnBox = (item: Item): Box => {
+        const around = item.group?.closest<HTMLElement>("[data-flow-item]");
+        const outer = around ? items.get(around) : undefined;
+        const { left, top } = outer ? drawnBox(outer) : { left: 0, top: 0 };
+        return {
+            height: item.height,
+            left: item.left + item.painted.x - item.at.x + left - (outer?.left ?? 0),
+            top: item.top + item.painted.y - item.at.y + top - (outer?.top ?? 0),
+            width: item.width,
+        };
+    };
+
     // What CSS hides measures nothing, and must not grow out of nothing when it comes back.
     let visible = isDrawn(region);
     const settle = (changed: boolean) => {
@@ -340,13 +357,14 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         const above = region.getBoundingClientRect().top - origin.top;
         const inView = (top: number, tall: number) => top + above < window.innerHeight && top + above + tall > 0;
 
+        const lastDrawn = new Map(gone.map(([node, item]) => [node, drawnBox(item)]));
         for (const [node, item] of gone) {
             items.delete(node);
             item.spring.stop();
             node.style.translate = "";
             const inside = gone.some(([other]) => other !== node && other.contains(node));
             if (glide && !inside && !node.isConnected && inView(item.top, item.height)) {
-                leave(region, copyOf(node, item.group), item, { group: item.group });
+                leave(region, copyOf(node, item.group), lastDrawn.get(node) ?? item, { group: item.group });
             }
         }
         const fresh: HTMLElement[] = [];

@@ -75,7 +75,7 @@ export function FirstEntry({
                 }
             });
             setSavedId(id);
-            onSaved({ amount, categoryId, id }, saving);
+            onSaved({ amount, categoryId, currency, id }, saving);
         }
     };
 

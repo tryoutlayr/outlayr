@@ -65,7 +65,7 @@ function SortMenu({ byMerchant, query, setSearch }: Pick<ListToolbarProps, "byMe
             <DropdownMenuTrigger className={SORT_TRIGGER} type="button">
                 <SwapText
                     className={byMerchant === null ? "" : "max-sm:sr-only"}
-                    swapKey={byMerchant === null ? query.sort : "merchant"}
+                    swapKey={byMerchant === null ? query.sort : "by-merchant"}
                 >
                     {label}
                 </SwapText>

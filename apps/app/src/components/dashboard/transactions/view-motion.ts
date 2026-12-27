@@ -1,4 +1,5 @@
 import { arrive, copyShown, depart, still } from "@/components/ui/flow-motion";
+import { forget } from "@/lib/dissolve";
 
 interface View {
     copy: HTMLElement;
@@ -32,7 +33,10 @@ export function viewMotion(region: HTMLElement | null) {
         list.after(before.copy);
         before.copy.scrollTop = before.scroll;
         depart(before.copy, [before.region]);
-        if (week && !both) {
+        if (week && !week.offsetHeight) {
+            // A fade left running out of sight would be half over when the chart comes back.
+            forget(week);
+        } else if (week && !before.week) {
             arrive(week);
         }
         arrive(region);
