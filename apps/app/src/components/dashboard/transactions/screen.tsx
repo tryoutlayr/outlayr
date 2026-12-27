@@ -755,7 +755,7 @@ function DeskSheet({
 }
 
 const SELECTION_BUTTON =
-    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2 max-[22.5rem]:min-w-9 max-[22.5rem]:px-0";
+    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2 max-[22.51rem]:min-w-9 max-[22.51rem]:px-0";
 
 function SelectionBar({
     count,
@@ -1010,8 +1010,16 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         }
         const openers = [...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]") ?? [])];
         const target = openers.find((each) => each.dataset.entryOpener === focusRequest.id);
-        // The last checked row can be on another page or deleted by the time the selection clears.
-        (target ?? (focusRequest.still ? openers[0] : undefined))?.focus({ preventScroll: focusRequest.still });
+        if (target === undefined && focusRequest.still) {
+            // The last checked row can be on another page, deleted, or replaced by the finished queue.
+            const inView = openers.find((each) => {
+                const { bottom, top } = each.getBoundingClientRect();
+                return top >= 0 && bottom <= window.innerHeight;
+            });
+            (inView ?? surface.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+            return undefined;
+        }
+        target?.focus({ preventScroll: focusRequest.still });
         return undefined;
     });
 
@@ -1740,7 +1748,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     );
 
     const keys = () => {
-        if (queuing && docked) {
+        if (queuing && docked && !queue.done) {
             return <QueueKeys enabled queue={picked.length > 0 ? { ...queue, leave: clearPicked } : queue} />;
         }
         if (queuing || drafting) {
