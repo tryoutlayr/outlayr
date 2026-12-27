@@ -199,7 +199,7 @@ function DeadlineTabs({ onPick, value }: { onPick: (next: "none" | "date") => vo
             }}
             value={value}
         >
-            <TabsList aria-label={dialog.deadline.value} className="bg-app-fill w-full p-1" size="input">
+            <TabsList glass aria-label={dialog.deadline.value} className="bg-app-fill w-full p-1" size="input">
                 <TabsTrigger
                     className="flex-1 duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)"
                     value="none"

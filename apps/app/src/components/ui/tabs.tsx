@@ -6,6 +6,8 @@ import type { VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+import { GlassTabLens } from "./glass";
+
 function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) {
     return (
         <TabsPrimitive.Root
@@ -75,6 +77,7 @@ const tabsIndicatorVariants = cva(
 function TabsList({
     children,
     className,
+    glass = false,
     indicatorClassName,
     underline = "below",
     variant = "default",
@@ -82,6 +85,7 @@ function TabsList({
     ...props
 }: TabsPrimitive.List.Props &
     VariantProps<typeof tabsListVariants> & {
+        glass?: boolean;
         /** Styles the travelling active background (or underline, for `line`), not the tab itself. */
         indicatorClassName?: string;
         size?: "default" | "input";
@@ -97,11 +101,15 @@ function TabsList({
             {...props}
         >
             {children}
-            <TabsPrimitive.Indicator
-                data-slot="tabs-indicator"
-                className={cn(tabsIndicatorVariants({ underline, variant }), indicatorClassName)}
-                renderBeforeHydration
-            />
+            {glass ? (
+                <GlassTabLens className={indicatorClassName} />
+            ) : (
+                <TabsPrimitive.Indicator
+                    data-slot="tabs-indicator"
+                    className={cn(tabsIndicatorVariants({ underline, variant }), indicatorClassName)}
+                    renderBeforeHydration
+                />
+            )}
         </TabsPrimitive.List>
     );
 }
