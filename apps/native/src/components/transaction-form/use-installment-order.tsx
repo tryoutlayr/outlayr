@@ -10,11 +10,12 @@ import { useRef, useState } from "react";
 
 import type { Account } from "@/data/accounts-core";
 import { paymentRate } from "@/data/installment-reads";
-import { planIdForPurchase } from "@/data/installments-core";
+import { planIdForPurchase, readPlans } from "@/data/installments-core";
 import type { PaymentSource } from "@/data/installments-core";
 import { useLedgerZone } from "@/data/ledger-zone";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
+import { planProblemText, previewEdit } from "@/domain/installment-edit";
 import { paymentSource, paymentSources } from "@/domain/installment-payment";
 import type { InstallmentSeed } from "@/domain/installment-scan";
 import { formatAmount } from "@/domain/money";
@@ -22,6 +23,7 @@ import { transactionRateError } from "@/domain/transaction-entry-rate";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
+import type { TagPicks } from "@/state/entry-commit";
 import { placeOrder } from "@/state/installment-orders";
 import { askForPaymentAlerts } from "@/state/surfaces-commands";
 
@@ -48,6 +50,7 @@ interface InstallmentOrderArgs {
     /** Read on open, not selected: the form's values would re-render the screen on every keystroke. */
     readMerchant: () => string;
     seeded: InstallmentSeed | undefined;
+    tags: TagPicks;
     turn: number;
 }
 
@@ -69,6 +72,7 @@ export function useInstallmentOrder({
     mode,
     readMerchant,
     seeded,
+    tags,
     turn,
 }: InstallmentOrderArgs) {
     const router = useRouter();
@@ -118,6 +122,8 @@ export function useInstallmentOrder({
                     currency: liability ? account.currency : currency,
                     day: String(date.getTime()),
                     name: merchant === "" ? undefined : merchant,
+                    tagIds: tags.tagIds.length === 0 ? undefined : tags.tagIds.join("\n"),
+                    tagNames: tags.pendingNames.length === 0 ? undefined : tags.pendingNames.join("\n"),
                 },
                 pathname: "/installments/new",
             };
@@ -203,6 +209,17 @@ export function useInstallmentOrder({
 
     /** Opens the sheet on the answer. */
     const problem = (price: number): string | null => {
+        if (planId !== null && initial !== undefined) {
+            const entry = readPlans(db, new Date(), undefined, zone).find((each) => each.plan.id === planId);
+            // A purchase moved to another currency is only priced when it saves.
+            if (entry === undefined || price === initial.amount || currency !== entry.purchase?.currency) {
+                return null;
+            }
+            const preview = previewEdit(entry, price, zone);
+            return "problem" in preview
+                ? planProblemText(t, preview.problem, { currency: entry.plan.currency, language, zone })
+                : null;
+        }
         if (!offered || draft === null) {
             return null;
         }
@@ -251,7 +268,8 @@ export function useInstallmentOrder({
                 onOrdered: () => {
                     ordered.current = true;
                 },
-            }
+            },
+            "entry"
         );
     };
 

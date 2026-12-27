@@ -1,3 +1,4 @@
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { installmentAppsIn, installmentRegion } from "@outlayr/money/institution-map";
@@ -5,6 +6,7 @@ import type { InstallmentApp } from "@outlayr/money/institution-map";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { TagMenu } from "@/components/dashboard/transactions/tag-picker";
 import { FieldError } from "@/components/ui/field";
 import {
     Select,
@@ -16,6 +18,9 @@ import {
     SelectTrigger,
 } from "@/components/ui/select";
 import type { LedgerBooks } from "@/lib/ledger-books";
+import { useTagBooks } from "@/lib/ledger-db";
+import { liveTags, tagUseCounts } from "@/lib/rule-writes";
+import type { DraftTag } from "@/lib/tag-draft";
 import { cn } from "@/lib/utils";
 
 const OTHER_APP = "other";
@@ -153,7 +158,8 @@ export function CategoryChip({ onPick, value }: { onPick: (id: string | null) =>
     const categories = ledger.books.categories
         .filter((row) => row.deletedAt === null && !row.income && row.parentId === null)
         .toSorted((a, b) => a.sortOrder - b.sortOrder);
-    const chosen = categories.find((row) => row.localId === value);
+    // An edited purchase can sit in a subcategory, which the list leaves out.
+    const chosen = ledger.books.categories.find((row) => row.localId === value);
     return (
         <Select
             items={categories.map((row) => ({ label: row.name, value: row.localId }))}
@@ -179,5 +185,38 @@ export function CategoryChip({ onPick, value }: { onPick: (id: string | null) =>
                 ))}
             </SelectContent>
         </Select>
+    );
+}
+
+export function TagsChip({ onTags, tags }: { onTags: (tags: DraftTag[]) => void; tags: readonly DraftTag[] }) {
+    const { ledger } = useDashboard();
+    const books = useTagBooks();
+    const { purchase } = useIntlayer("dashboard-accounts");
+    const live = liveTags(books);
+    const names = tags.map((tag) => `#${tag.name}`).join(" ");
+    return (
+        <TagMenu
+            counts={tagUseCounts(books, ledger.books.transactions)}
+            onCreate={(name) => onTags([...tags, { created: true, localId: crypto.randomUUID(), name }])}
+            onToggle={(tag) => {
+                const rest = tags.filter((each) => each.localId !== tag.localId);
+                onTags(rest.length === tags.length ? [...tags, { localId: tag.localId, name: tag.name }] : rest);
+            }}
+            selected={tags}
+            tags={[...live, ...tags.filter((tag) => tag.created && !live.some((row) => row.localId === tag.localId))]}
+            trigger={
+                <>
+                    <span className={cn("min-w-0 truncate", names === "" && "text-app-muted")}>
+                        {names === "" ? purchase.tags : names}
+                    </span>
+                    <HugeiconsIcon className="text-app-muted flex-none" icon={ArrowDown01Icon} strokeWidth={2} />
+                </>
+            }
+            triggerClassName={cn(
+                CHIP,
+                "h-app-control focus-visible:ring-ring/30 inline-flex max-w-40 items-center outline-none"
+            )}
+            triggerLabel={names === "" ? purchase.tags.value : `${purchase.tags.value}: ${names}`}
+        />
     );
 }

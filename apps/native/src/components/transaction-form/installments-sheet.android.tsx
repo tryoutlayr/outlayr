@@ -48,7 +48,7 @@ function fieldValue(value: string) {
 }
 
 export function InstallmentsSheet(props: InstallmentsSheetProps) {
-    const { accounts, currency, draft, onChange, purchaseDay, ref, schedule } = props;
+    const { accounts, currency, draft, editing, onChange, purchaseDay, ref, schedule } = props;
     const t = useTranslation();
     const insets = useSafeAreaInsets();
     const sheetSurface = useSheetSurface();
@@ -69,6 +69,9 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
         upfront,
         zone,
     } = form;
+    // Paid installments can differ from the rest, so a count times one amount would not add up.
+    const count = editing ? String(draft.count) : `${draft.count} ×`;
+    const dueLabel = t(editing ? "installments.edit.nextDue" : "installments.firstDue");
     const noneLabel = `${t("installments.from.none")} · ${t("installments.notFromAccount")}`;
 
     return (
@@ -91,33 +94,37 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                         <Text className="text-body text-m3-on-surface-variant">{form.summary}</Text>
                     </View>
                     <View className="gap-4">
-                        <OutlinedSelectField
-                            accessibilityValue={money(upfront)}
-                            dropdown={false}
-                            ground={sheetSurface}
-                            label={t("installments.paidNow")}
-                            onPress={() => openPad("upfront", upfront)}
-                            value={fieldValue(money(upfront))}
-                        />
-                        <MaterialHost matchContents={{ vertical: true }}>
-                            <SingleChoiceSegmentedButtonRow modifiers={[fillMaxWidth()]}>
-                                {form.shares.map((share) => (
-                                    <SegmentedButton
-                                        key={share.label}
-                                        onClick={share.onPress}
-                                        selected={share.selected}
-                                    >
-                                        <SegmentedButton.Label>
-                                            <ComposeText maxLines={1} style={LABEL_FONT}>
-                                                {share.label}
-                                            </ComposeText>
-                                        </SegmentedButton.Label>
-                                    </SegmentedButton>
-                                ))}
-                            </SingleChoiceSegmentedButtonRow>
-                        </MaterialHost>
+                        {editing ? null : (
+                            <>
+                                <OutlinedSelectField
+                                    accessibilityValue={money(upfront)}
+                                    dropdown={false}
+                                    ground={sheetSurface}
+                                    label={t("installments.paidNow")}
+                                    onPress={() => openPad("upfront", upfront)}
+                                    value={fieldValue(money(upfront))}
+                                />
+                                <MaterialHost matchContents={{ vertical: true }}>
+                                    <SingleChoiceSegmentedButtonRow modifiers={[fillMaxWidth()]}>
+                                        {form.shares.map((share) => (
+                                            <SegmentedButton
+                                                key={share.label}
+                                                onClick={share.onPress}
+                                                selected={share.selected}
+                                            >
+                                                <SegmentedButton.Label>
+                                                    <ComposeText maxLines={1} style={LABEL_FONT}>
+                                                        {share.label}
+                                                    </ComposeText>
+                                                </SegmentedButton.Label>
+                                            </SegmentedButton>
+                                        ))}
+                                    </SingleChoiceSegmentedButtonRow>
+                                </MaterialHost>
+                            </>
+                        )}
 
-                        {upfront > 0 ? (
+                        {upfront > 0 && !editing ? (
                             <OutlinedDropdownField
                                 ground={sheetSurface}
                                 label={t("installments.from")}
@@ -131,10 +138,10 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                         ) : null}
 
                         <OutlinedSelectField
-                            accessibilityValue={`${draft.count} × ${money(each)}`}
+                            accessibilityValue={editing ? count : `${count} ${money(each)}`}
                             dropdown={false}
                             ground={sheetSurface}
-                            label={t("installments.then")}
+                            label={t(editing ? "installments.chip" : "installments.then")}
                             leading={
                                 <View className="flex-row items-center pr-2">
                                     <StepButton
@@ -143,7 +150,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                         label="−"
                                         onPress={() => step(-1)}
                                     />
-                                    <Text className="text-body text-m3-on-surface tabular-nums">{`${draft.count} ×`}</Text>
+                                    <Text className="text-body text-m3-on-surface tabular-nums">{count}</Text>
                                     <StepButton
                                         disabled={draft.count >= MAX_INSTALLMENT_COUNT}
                                         icon={PlusSignIcon}
@@ -152,8 +159,8 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                     />
                                 </View>
                             }
-                            onPress={() => openPad("each", each)}
-                            value={fieldValue(money(each))}
+                            onPress={editing ? undefined : () => openPad("each", each)}
+                            value={editing ? null : fieldValue(money(each))}
                         />
 
                         <View>
@@ -173,10 +180,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                           }
                                           key={key}
                                           label={t(`installments.every.${key}`)}
-                                          onPress={() => {
-                                              setOpen(null);
-                                              onChange(rescheduled(draft, { every: key, firstDue: null }));
-                                          }}
+                                          onPress={() => form.pickEvery(key)}
                                           selected={draft.every === key}
                                       />
                                   ))
@@ -187,7 +191,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                             <OutlinedDateField
                                 zone={zone}
                                 ground={sheetSurface}
-                                label={t("installments.firstDue")}
+                                label={dueLabel}
                                 onChange={(next) => onChange(rescheduled(draft, { firstDue: next }))}
                                 range={{ start: purchaseDay }}
                                 value={firstDue}
@@ -197,7 +201,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                 accessibilityValue=""
                                 dropdown={false}
                                 ground={sheetSurface}
-                                label={t("installments.firstDue")}
+                                label={dueLabel}
                                 value={null}
                             />
                         )}
@@ -214,6 +218,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                     editing={open === row.sequence}
                                     fee={form.feeLine(row)}
                                     key={row.sequence}
+                                    locked={editing !== undefined}
                                     money={money}
                                     onAmount={() => openPad({ sequence: row.sequence }, row.amount)}
                                     onClose={() => setOpen(null)}
@@ -290,6 +295,8 @@ interface ScheduleRowProps {
     detail: string | null;
     editing: boolean;
     fee: string | null;
+    /** A saved installment is edited on its own, from the order. */
+    locked: boolean;
     money: (value: number) => string;
     onAmount: () => void;
     onClose: () => void;
@@ -307,6 +314,7 @@ function ScheduleRow({
     detail,
     editing,
     fee,
+    locked,
     money,
     onAmount,
     onClose,
@@ -330,14 +338,14 @@ function ScheduleRow({
                 <Pressable
                     accessibilityLabel={date}
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: paid, disabled: isUpfront }}
+                    accessibilityState={{ checked: paid, disabled: isUpfront || locked }}
                     android_ripple={{
                         borderless: true,
                         color: withAlpha(m3.onSurface, PRESSED_ALPHA),
                         radius: STATE_LAYER_RADIUS,
                     }}
                     className="size-12 items-center justify-center"
-                    disabled={isUpfront}
+                    disabled={isUpfront || locked}
                     onPress={onToggle}
                 >
                     <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
@@ -348,9 +356,10 @@ function ScheduleRow({
                 </Pressable>
                 <Pressable
                     accessibilityRole="button"
-                    accessibilityState={isUpfront ? undefined : { expanded: editing }}
+                    accessibilityState={isUpfront || locked ? undefined : { expanded: editing }}
                     android_ripple={{ color: withAlpha(m3.onSurface, PRESSED_ALPHA) }}
                     className="flex-1 flex-row items-center gap-4 self-stretch py-2 pl-2"
+                    disabled={locked}
                     onPress={onPress}
                 >
                     <View className="flex-1">

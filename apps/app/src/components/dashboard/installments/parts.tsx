@@ -2,6 +2,7 @@ import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon";
 import { useNavigate } from "@tanstack/react-router";
 import { useIntlayer } from "react-intlayer";
 
+import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { inMain } from "@/components/dashboard/accounts/model";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -110,6 +111,7 @@ function MenuButton({ ariaLabel, className }: { ariaLabel: string; className?: s
 
 export function PlanMenu({ className = "", view }: { className?: string; view: PlanView }) {
     const { fee, menu, ui } = useIntlayer("dashboard-installments");
+    const { open: editPurchase } = useAccountFlows();
     const { open } = useInstallmentFlows();
     const { money: format } = useDisplayFormat();
     const navigate = useNavigate();
@@ -131,9 +133,14 @@ export function PlanMenu({ className = "", view }: { className?: string; view: P
             <MenuButton ariaLabel={menu.more({ name: view.name }).value} className={className} />
             <DropdownMenuContent align="end" className="w-52 transition-none" sideOffset={4}>
                 {view.finished ? (
-                    <DropdownMenuItem onClick={openAccount}>
-                        {menu.openAccount({ name: view.account.name })}
-                    </DropdownMenuItem>
+                    <>
+                        <DropdownMenuItem onClick={openAccount}>
+                            {menu.openAccount({ name: view.account.name })}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => editPurchase({ kind: "editPurchase", planId: view.id })}>
+                            {menu.editPurchase}
+                        </DropdownMenuItem>
+                    </>
                 ) : (
                     <>
                         {next ? (
@@ -166,6 +173,9 @@ export function PlanMenu({ className = "", view }: { className?: string; view: P
                                 {menu.edit}
                             </DropdownMenuItem>
                         ) : null}
+                        <DropdownMenuItem onClick={() => editPurchase({ kind: "editPurchase", planId: view.id })}>
+                            {menu.editPurchase}
+                        </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             className={DANGER_ITEM}
@@ -183,6 +193,7 @@ export function PlanMenu({ className = "", view }: { className?: string; view: P
 
 export function DetailMenu({ className = "", view }: { className?: string; view: PlanView }) {
     const { menu } = useIntlayer("dashboard-installments");
+    const { open: editPurchase } = useAccountFlows();
     const { open } = useInstallmentFlows();
     const { money: format } = useDisplayFormat();
     const navigate = useNavigate();
@@ -198,9 +209,14 @@ export function DetailMenu({ className = "", view }: { className?: string; view:
             <MenuButton ariaLabel={menu.more({ name: view.name }).value} className={className} />
             <DropdownMenuContent align="end" className="w-52 transition-none" sideOffset={4}>
                 {view.finished ? (
-                    <DropdownMenuItem onClick={openAccount}>
-                        {menu.openAccount({ name: view.account.name })}
-                    </DropdownMenuItem>
+                    <>
+                        <DropdownMenuItem onClick={openAccount}>
+                            {menu.openAccount({ name: view.account.name })}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => editPurchase({ kind: "editPurchase", planId: view.id })}>
+                            {menu.editPurchase}
+                        </DropdownMenuItem>
+                    </>
                 ) : (
                     <>
                         {next && view.left > next.remaining ? (
@@ -213,6 +229,9 @@ export function DetailMenu({ className = "", view }: { className?: string; view:
                         ) : null}
                         <DropdownMenuItem onClick={openAccount}>
                             {menu.openAccount({ name: view.account.name })}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => editPurchase({ kind: "editPurchase", planId: view.id })}>
+                            {menu.editPurchase}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem

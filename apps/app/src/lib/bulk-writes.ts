@@ -1,3 +1,5 @@
+import type { PlanLayout } from "@outlayr/money/installment-edit";
+
 import type { Ledger } from "./dashboard-series-ledger";
 import { baseOf, draftOf, editedEntry, entryProblem, isFinanced } from "./entry-writes";
 import type { Doc, EditLedger, EntryProblem, EntryValues } from "./entry-writes";
@@ -39,7 +41,7 @@ function editable(doc: Doc | undefined) {
 
 /**
  * The live entry the drawer's rules let a change rewrite: not a transfer leg, a card fee or a plan's charge.
- * A plan's purchase is editable as on the phone, and its plan keeps the schedule it already has.
+ * A plan's purchase is editable as on the phone, and its plan follows the new price.
  */
 export function editableDoc(books: Ledger["books"], id: string) {
     return editable(books.transactions.find((row) => row.localId === id && row.deletedAt === null));
@@ -47,7 +49,8 @@ export function editableDoc(books: Ledger["books"], id: string) {
 
 /**
  * The rows that apply one change to one entry through the single-entry rules, so a fee, frozen USD and a schedule
- * move as they do in the drawer. Transfers, card fees and plan charges are locked.
+ * move as they do in the drawer. Transfers, card fees and plan charges are locked. `layout` lays a purchase's plan out
+ * again in the same rows.
  */
 export function entryEdit(
     ledger: Ledger,
@@ -55,10 +58,11 @@ export function entryEdit(
     id: string,
     change: BulkChange,
     feeNoteOf: (values: EntryValues) => string,
-    at = Date.now()
+    at = Date.now(),
+    layout?: PlanLayout
 ): EditResult {
     const doc = editableDoc(ledger.books, id);
-    return doc ? docEdit(ledger, records, doc, change, feeNoteOf, at) : { refusal: "locked" };
+    return doc ? docEdit(ledger, records, doc, change, feeNoteOf, at, layout) : { refusal: "locked" };
 }
 
 type EditResult = { refusal: EditRefusal } | { rows: CommitRow[] };
@@ -69,7 +73,8 @@ function docEdit(
     doc: Doc,
     change: BulkChange,
     feeNoteOf: (values: EntryValues) => string,
-    at: number
+    at: number,
+    layout?: PlanLayout
 ): EditResult {
     const base = baseOf(ledger, doc);
     const patch = change(base.start);
@@ -82,13 +87,13 @@ function docEdit(
     const moved = values.dateText === base.start.dateText ? 0 : doc.date % MINUTE_MS;
     const draft = { ...planned, date: planned.date + moved, feeNote: feeNoteOf(values) };
     const problem =
-        entryProblem(ledger, draft, doc, at) ??
+        entryProblem(ledger, draft, doc, at, layout) ??
         splitProblem(
             records,
             { amount: doc.amount, currency: doc.currency ?? ledger.currency, id: doc.localId },
             draft
         );
-    return problem === null ? { rows: editedEntry(ledger, doc, draft, at) } : { refusal: problem };
+    return problem === null ? { rows: editedEntry(ledger, doc, draft, at, layout) } : { refusal: problem };
 }
 
 function indexedForEdit(ledger: Ledger) {

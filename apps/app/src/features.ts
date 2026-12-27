@@ -118,6 +118,27 @@ export const features = {
         says: ["installments", "my purchases in installments", "what payments are due"],
         steps: [{ see: "MacBook Air" }, { press: 'text="MacBook Air"' }, { see: "Open plan" }],
     },
+    "installment-edit": {
+        link: "/installments",
+        proves: "Edit purchase changes the price, the number of installments and the tags together: what is paid stays, a price below it is refused, and the plan adds up to the new price.",
+        says: ["edit a purchase in installments", "change the number of installments", "change the price of my plan"],
+        steps: [
+            { see: "MacBook Air" },
+            { press: 'label="More for MacBook Air"' },
+            { press: 'text="Edit purchase"' },
+            { see: "Next due" },
+            { see: "$520.00" },
+            { press: 'text="Tags"' },
+            { type: "work" },
+            { press: 'text="Add "work""' },
+            { see: "#work" },
+            { press: 'text="4"' },
+            // The dialog is still shrinking to four rows, and this press waits that out before Save.
+            { press: 'text="Next due"' },
+            { press: 'text="Save"' },
+            { see: "Ends Dec 15" },
+        ],
+    },
     goals: {
         link: "/goals",
         proves: "Goals lists each goal against its account balance, and a row opens its finish date and history beside the list.",

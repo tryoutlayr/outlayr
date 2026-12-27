@@ -3231,6 +3231,18 @@ const dashboardAccounts = {
                 ja: "期日",
                 ko: "납부일",
             }),
+            tags: t({
+                en: "Tags",
+                de: "Tags",
+                es: "Etiquetas",
+                fr: "Tags",
+                pt: "Tags",
+                "pt-PT": "Etiquetas",
+                it: "Tag",
+                nl: "Tags",
+                ja: "タグ",
+                ko: "태그",
+            }),
             title: t({
                 en: "New purchase",
                 de: "Neuer Kauf",

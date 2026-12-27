@@ -25,7 +25,7 @@ import { parseAmount } from "@/lib/account-writes";
 import { categoryPush, newCategory } from "@/lib/category-writes";
 import { draftAmount } from "@/lib/currency-amount";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
-import { blankValues } from "@/lib/entry-writes";
+import { blankValues, isPlanProblem } from "@/lib/entry-writes";
 import type { EntryProblem, EntryValues } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { currencyPerUsd, newTransferValues, transferAccounts } from "@/lib/transfer-create";
@@ -84,6 +84,9 @@ function messageOf(
     }
     if (problem === "split") {
         return form.splitOff.value;
+    }
+    if (isPlanProblem(problem)) {
+        return form[problem].value;
     }
     return null;
 }

@@ -1226,6 +1226,17 @@ const dashboardInstallments = {
                 ja: "未払いを削除",
                 ko: "미결제 삭제",
             }),
+            editPurchase: t({
+                en: "Edit purchase",
+                de: "Kauf bearbeiten",
+                es: "Editar compra",
+                fr: "Modifier l'achat",
+                pt: "Editar compra",
+                it: "Modifica acquisto",
+                nl: "Aankoop bewerken",
+                ja: "購入を編集",
+                ko: "구매 수정",
+            }),
             edit: t({
                 en: "Edit installment",
                 de: "Rate bearbeiten",

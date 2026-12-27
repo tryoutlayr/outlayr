@@ -1,6 +1,6 @@
 import type { CardFeeInput } from "@outlayr/money/card-fee";
-import { transactionSavedProperties } from "@outlayr/money/entry-analytics";
-import type { TransactionSaved } from "@outlayr/money/entry-analytics";
+import { installmentPlanSavedProperties, transactionSavedProperties } from "@outlayr/money/entry-analytics";
+import type { InstallmentPlanSaved, TransactionSaved } from "@outlayr/money/entry-analytics";
 
 import type { Database } from "@/db/client";
 import { posthog } from "@/lib/posthog";
@@ -33,5 +33,12 @@ export function captureEntrySaved(saved: SavedEntry): void {
     });
     if (properties !== null) {
         posthog?.capture("transaction_saved", properties);
+    }
+}
+
+export function captureInstallmentPlanSaved(saved: InstallmentPlanSaved): void {
+    const properties = installmentPlanSavedProperties(saved);
+    if (properties !== null) {
+        posthog?.capture("installment_plan_saved", properties);
     }
 }

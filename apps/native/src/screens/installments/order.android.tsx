@@ -56,10 +56,8 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
     const account = useAccounts(db).find((row) => row.id === plan.accountId);
     const money = (value: number) => formatAmount(value, plan.currency, showCents, language);
     const planLine = orderPlanPhrase(t, standing.rows, zone);
-    const { cuotaSheetRef, deleteEverything, deletePending, edit, editing, pay, setEditing } = useOrderActions(
-        entry,
-        leave
-    );
+    const { cuotaSheetRef, deleteEverything, deletePending, edit, editing, editPurchase, pay, setEditing } =
+        useOrderActions(entry, leave);
     const feeSuggestion = lateFeeSuggestion(standing);
 
     return (
@@ -69,6 +67,11 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
             <Stack.Toolbar placement="right">
                 <Stack.Toolbar.Menu accessibilityLabel={t("installments.order")}>
                     <Stack.Toolbar.Icon {...toolbarIcon("more")} />
+                    {purchase ? (
+                        <Stack.Toolbar.MenuAction onPress={editPurchase}>
+                            {t("installments.edit")}
+                        </Stack.Toolbar.MenuAction>
+                    ) : null}
                     {standing.finished ? null : (
                         <Stack.Toolbar.MenuAction destructive onPress={deletePending}>
                             {t("installments.deletePending")}

@@ -1,9 +1,10 @@
 import type { Campaign } from "@outlayr/backend/confect/checkout";
-import { webTransactionSavedProperties } from "@outlayr/money/entry-analytics";
-import type { WebTransactionSaved } from "@outlayr/money/entry-analytics";
+import { installmentPlanSavedProperties, webTransactionSavedProperties } from "@outlayr/money/entry-analytics";
+import type { InstallmentPlanSaved, WebTransactionSaved } from "@outlayr/money/entry-analytics";
 import type { SoldPeriod, SoldTier } from "@outlayr/money/pro-catalog";
 import { analyticsStarted, captureConsented, identify, resetIdentity } from "@outlayr/shared/analytics";
 
+import type { CommitRow } from "./ledger-committer";
 import type { LinkResult } from "./linked-banks";
 import type { PaywallTrigger, PaywallVia } from "./paywall-trigger";
 import type { PurchaseOutcome, PurchaseSale } from "./purchase-analytics";
@@ -16,6 +17,7 @@ type LaunchEvent =
           event: "bank_link_finished";
           properties: LinkResult & { relink: boolean };
       }
+    | { event: "installment_plan_saved"; properties: InstallmentPlanSaved }
     | { event: "limit_hit"; properties: { limit: PaywallTrigger; via: PaywallVia } }
     | { event: "monthly_recap_dismissed"; properties: { month: string; via: "close" | "not_now" } }
     | {
@@ -33,6 +35,13 @@ type LaunchEvent =
     | { event: "transaction_saved"; properties: WebTransactionSaved }
     | { event: "voice_take_ended"; properties: VoiceTakeProperties };
 
+/** Counts an entry edit that moved its installment plan too. */
+export function trackPlanMove(rows: readonly CommitRow[]) {
+    if (rows.some((row) => row.table === "installments")) {
+        track({ event: "installment_plan_saved", properties: { mode: "edit", source: "entry" } });
+    }
+}
+
 const PENDING = "outlayr:pending-sign-in";
 
 let account: string | undefined;
@@ -49,6 +58,13 @@ export function track(launch: LaunchEvent) {
         }
         if (launch.event === "transaction_saved") {
             const properties = webTransactionSavedProperties(launch.properties);
+            if (properties !== null) {
+                captureConsented(launch.event, properties);
+            }
+            return;
+        }
+        if (launch.event === "installment_plan_saved") {
+            const properties = installmentPlanSavedProperties(launch.properties);
             if (properties !== null) {
                 captureConsented(launch.event, properties);
             }

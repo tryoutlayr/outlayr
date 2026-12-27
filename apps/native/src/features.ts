@@ -330,6 +330,20 @@ export const features = {
             { see: "Samsung A16" },
         ],
     },
+    "installment-purchase-edit": {
+        link: "/installments",
+        proves: "Edit purchase opens the new purchase sheet on a saved plan: what is paid is marked, the price and the count change what is pending, and Save writes both. Needs the purchase from installment-purchase.",
+        says: ["edit a purchase in installments", "change the price of my plan", "change the number of installments"],
+        steps: [
+            { press: 'label="Samsung A16"' },
+            { see: "Left to pay" },
+            { press: 'label="Order"' },
+            { press: 'label="Edit purchase"' },
+            { see: "Total price" },
+            { press: 'label="Save" role="button"' },
+            { see: "Left to pay" },
+        ],
+    },
     "installment-purchase-scan": {
         link: "/installments/new",
         proves: "The installments sheet opens the screenshot import in its place (signed out, it asks to sign in).",

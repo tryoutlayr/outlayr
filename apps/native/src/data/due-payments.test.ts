@@ -29,6 +29,8 @@ function planWith(
         },
         purchase: {
             amount: 100,
+            categoryId: null,
+            currency: "USD",
             date: overrides.purchaseDate ?? day(2026, 12, 1),
             id: `${planId}-purchase`,
             note: overrides.note ?? "Shoes",

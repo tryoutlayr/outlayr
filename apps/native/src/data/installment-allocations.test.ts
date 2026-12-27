@@ -27,7 +27,16 @@ function planWith({
         outsidePayments: [],
         plan: { accountId: "card", currency: "USD", dateCreated: AT, id, transactionId },
         purchase:
-            purchase === null ? null : { amount: 300, date: purchase, id: transactionId, note: `Purchase ${serial}` },
+            purchase === null
+                ? null
+                : {
+                      amount: 300,
+                      categoryId: null,
+                      currency: "USD",
+                      date: purchase,
+                      id: transactionId,
+                      note: `Purchase ${serial}`,
+                  },
         standing: planStanding(
             rows.map((row) => ({ ...row, fee: 0, id: `${id}-${row.sequence}`, planId: id })),
             paid,

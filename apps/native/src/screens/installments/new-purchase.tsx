@@ -6,9 +6,7 @@ import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { Href } from "expo-router";
 import { useRef, useState } from "react";
-import { Platform, ScrollView } from "react-native";
 
-import { TransactionFormAmountPad } from "@/components/transaction-form/amount-pad";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useBankAccounts } from "@/data/accounts";
 import type { Account } from "@/data/accounts-core";
@@ -24,13 +22,15 @@ import { useTranslation } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
 import { notifyFailure } from "@/lib/notify";
 import { voidAppFlowCommand } from "@/state/entry-commands";
-import { rememberSavedEntry } from "@/state/entry-commit";
+import { rememberSavedEntry, writeTagPicks } from "@/state/entry-commit";
+import type { TagPicks } from "@/state/entry-commit";
 import { placeOrder } from "@/state/installment-orders";
 import { askForPaymentAlerts } from "@/state/surfaces-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 import { NewPurchasePlan } from "./new-purchase-plan";
 import { PurchaseToolbar } from "./new-purchase-toolbar";
+import { PurchaseTotal } from "./new-purchase-total";
 import { NewPurchaseWhere } from "./new-purchase-where";
 import { useScreenshotImport } from "./use-screenshot-import";
 
@@ -46,7 +46,10 @@ interface NewInstallmentPurchaseProps {
     onDirtyChange: (dirty: boolean) => void;
     onDone: () => void;
     onHandOff: (href: Href) => void;
+    tags?: TagPicks;
 }
+
+const NO_TAGS: TagPicks = { pendingNames: [], tagIds: [] };
 
 export function NewInstallmentPurchase({
     accountId,
@@ -58,6 +61,7 @@ export function NewInstallmentPurchase({
     onDirtyChange,
     onDone,
     onHandOff,
+    tags: initialTags = NO_TAGS,
 }: NewInstallmentPurchaseProps) {
     const db = useDatabase();
     const zone = useLedgerZone(db);
@@ -98,6 +102,7 @@ export function NewInstallmentPurchase({
         return row !== null && !row.income ? row : null;
     });
     const [name, setName] = useState(initialName ?? "");
+    const [tags, setTags] = useState(initialTags);
     const [problem, setProblem] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [touched, setTouched] = useState(false);
@@ -181,6 +186,7 @@ export function NewInstallmentPurchase({
             db,
             {
                 draft,
+                inSameTransaction: (id) => writeTagPicks(db, id, tags),
                 price: total,
                 purchase: {
                     accountId: account.id,
@@ -199,7 +205,8 @@ export function NewInstallmentPurchase({
                 onFeesFailed: () =>
                     notifyFailure({ body: t("installments.failedBody"), title: t("installments.failedTitle") }),
                 onOrdered: () => undefined,
-            }
+            },
+            "form"
         ).pipe(
             Effect.tap((id) => rememberSavedEntry(db, account.id, { id, merchant: name.trim() })),
             Effect.tapCause((cause) => Effect.logError("Failed to place the installment purchase", cause)),
@@ -236,31 +243,19 @@ export function NewInstallmentPurchase({
         return (
             <>
                 <PurchaseToolbar contentHeight={contentHeight} onBack={back} title={t("installments.new.total")} />
-                {/* The Android card pads the navigation bar itself, so the scroll view must not. */}
-                <ScrollView
-                    className="bg-background flex-1"
-                    contentContainerClassName={Platform.OS === "android" ? "grow px-5" : "px-5 pb-safe-offset-10"}
-                    contentInsetAdjustmentBehavior="automatic"
-                    keyboardShouldPersistTaps="handled"
-                    onContentSizeChange={(_, height) => setContentHeight(height)}
-                >
-                    <TransactionFormAmountPad
-                        code={account.currency}
-                        fill={Platform.OS === "android"}
-                        footer={{ label: t("common.next"), onPress: next, tone: total > 0 ? "primary" : "muted" }}
-                        forward={forward}
-                        label={t("transaction.field.amount")}
-                        minorUnits={minorUnitsFor(account.currency)}
-                        onChange={(nextText) => {
-                            setTouched(true);
-                            setProblem(null);
-                            setAmountText(nextText);
-                        }}
-                        showDisplay
-                        stepKey="installments-new-total"
-                        value={amountText}
-                    />
-                </ScrollView>
+                <PurchaseTotal
+                    currency={account.currency}
+                    forward={forward}
+                    onChange={(nextText) => {
+                        setTouched(true);
+                        setProblem(null);
+                        setAmountText(nextText);
+                    }}
+                    onContentHeight={setContentHeight}
+                    onNext={next}
+                    ready={total > 0}
+                    value={amountText}
+                />
             </>
         );
     }
@@ -291,9 +286,14 @@ export function NewInstallmentPurchase({
                     setName(nextName);
                 }}
                 onSave={save}
+                onTags={(nextTags) => {
+                    setTouched(true);
+                    setTags(nextTags);
+                }}
                 problem={problem}
                 purchaseDay={purchaseDay}
                 saving={saving}
+                tags={tags}
             />
         </>
     );

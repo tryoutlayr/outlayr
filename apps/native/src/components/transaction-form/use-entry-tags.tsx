@@ -90,5 +90,7 @@ export function useEntryTags({
     const commitOf = (value: { pendingTagNames: readonly string[]; tagIds: string[] }) =>
         source === "initial" ? undefined : { pendingNames: value.pendingTagNames, tagIds: value.tagIds };
 
-    return { commitOf, sheet, verb };
+    const picks = { pendingNames: pendingTagNames, tagIds: effectiveTagIdsOf(tagIds) };
+
+    return { commitOf, picks, sheet, verb };
 }

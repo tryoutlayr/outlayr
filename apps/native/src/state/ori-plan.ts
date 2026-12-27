@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 
 import { cardFeeFor } from "@/data/card-fees-core";
 import { NO_PENDING_DELETES } from "@/data/deletion-plan";
-import { captureEntrySaved } from "@/data/entry-filed-core";
+import { captureEntrySaved, captureInstallmentPlanSaved } from "@/data/entry-filed-core";
 import { expenseSharesOf, writeShares } from "@/data/expense-shares-core";
 import { installmentsRepo } from "@/data/installments-core";
 import { readOriPlanLedger } from "@/data/ori-plan-ledger";
@@ -52,7 +52,7 @@ function rateFor(row: Transaction, patch: OriPatch): Pick<TransactionInput, "exc
 }
 
 /** The row as it stands with only the patch on top: whatever a sentence cannot say has to survive it. */
-function editedInput(db: Database, row: Transaction, patch: OriPatch): TransactionInput {
+export function editedInput(db: Database, row: Transaction, patch: OriPatch): TransactionInput {
     const fee = cardFeeFor(db, row.id);
     const input: TransactionInput = {
         accountId: patch.accountId ?? row.accountId,
@@ -92,13 +92,16 @@ export const editEntry = Effect.fn("OriPlan.editEntry")(function* editEntry(
         return yield* new OriPlanStale();
     }
     const shares = expenseSharesOf(db, id);
-    yield* installmentsRepo.updatePurchase(
+    const planMoved = yield* installmentsRepo.updatePurchase(
         db,
         id,
         { ...editedInput(db, row, patch), ...(anchorDay !== undefined && { recurringAnchorDay: anchorDay }) },
         // The loans carry the entry's own date, account and name.
         shares.length === 0 ? {} : { inSameTransaction: () => writeShares(db, id, shares) }
     );
+    if (planMoved) {
+        captureInstallmentPlanSaved({ mode: "edit", source: "entry" });
+    }
     return row.income;
 });
 

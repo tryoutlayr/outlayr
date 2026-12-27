@@ -3,6 +3,7 @@ import { useLocalSearchParams } from "expo-router";
 
 import { MAX_NAME_LENGTH } from "@/components/transaction-form/stage/step-merchant";
 import { useDiscardGuard } from "@/hooks/use-discard-guard";
+import { EditInstallmentPurchase } from "@/screens/installments/edit-purchase";
 import { NewInstallmentPurchase } from "@/screens/installments/new-purchase";
 
 const PLAIN_DECIMAL = /^\d+(?:\.\d+)?$/;
@@ -40,6 +41,11 @@ function dayParam(value: string | undefined) {
     return Math.abs(ms - Date.now()) <= PURCHASE_SPAN_MS ? new Date(ms) : undefined;
 }
 
+// Ids are uuids and a tag's name is a single line, so a line break separates either.
+function listParam(value: string | undefined) {
+    return value === undefined || value === "" ? [] : value.split("\n");
+}
+
 export default function NewInstallmentPurchaseRoute() {
     const { handOff, leave, setDirty } = useDiscardGuard();
     const params = useLocalSearchParams<{
@@ -49,7 +55,15 @@ export default function NewInstallmentPurchaseRoute() {
         currency?: string | string[];
         day?: string | string[];
         name?: string | string[];
+        planId?: string | string[];
+        tagIds?: string | string[];
+        tagNames?: string | string[];
     }>();
+    const planId = single(params.planId);
+
+    if (planId !== undefined) {
+        return <EditInstallmentPurchase onDirtyChange={setDirty} onDone={leave} planId={planId} />;
+    }
 
     return (
         <NewInstallmentPurchase
@@ -62,6 +76,7 @@ export default function NewInstallmentPurchaseRoute() {
             onDirtyChange={setDirty}
             onDone={leave}
             onHandOff={handOff}
+            tags={{ pendingNames: listParam(single(params.tagNames)), tagIds: listParam(single(params.tagIds)) }}
         />
     );
 }

@@ -1,6 +1,7 @@
 import { cardFeeValues, keptFeeValue } from "@outlayr/money/card-fee";
 import { decimalsFor, isUsdValued } from "@outlayr/money/currency";
 import { entryRow, keptCanonical } from "@outlayr/money/entry-row";
+import type { PlanEditProblem, PlanLayout } from "@outlayr/money/installment-edit";
 import { fromWall, zoneCalendar } from "@outlayr/money/ledger-zone";
 import type { EntryRateType } from "@outlayr/money/rates";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
@@ -16,6 +17,7 @@ import { RATE_DECIMALS, rateDraft } from "./exchange-quote";
 import { carriesLabel, labelledFigure } from "./labelled-amount";
 import { money } from "./ledger";
 import type { CommitRow } from "./ledger-committer";
+import { planRows } from "./plan-edits";
 import { readTyped } from "./typed-amount";
 
 export type Doc = Ledger["books"]["transactions"][number];
@@ -306,10 +308,40 @@ export function draftOf(
 }
 
 /** `split` comes from `splitProblem`, which reads the synced split rows this ledger does not carry. */
-export type EntryProblem = "amount" | "category" | "date" | "fee" | "rate" | "rateMissing" | "split" | "time";
+export type EntryProblem =
+    | "amount"
+    | "category"
+    | "date"
+    | "fee"
+    | "planBelowPaid"
+    | "planPaid"
+    | "planTooSmall"
+    | "rate"
+    | "rateMissing"
+    | "split"
+    | "time";
+
+const PLAN_PROBLEM = {
+    "all-paid": "planPaid",
+    "count-below-paid": "planBelowPaid",
+    "due-before-paid": "date",
+    "nothing-left": "planTooSmall",
+    "price-below-paid": "planBelowPaid",
+} as const satisfies Record<PlanEditProblem["kind"], EntryProblem>;
+
+export const isPlanProblem = (
+    problem: string | null
+): problem is Exclude<(typeof PLAN_PROBLEM)[keyof typeof PLAN_PROBLEM], "date"> =>
+    problem === "planBelowPaid" || problem === "planPaid" || problem === "planTooSmall";
 
 /** Why this draft cannot be saved. An entry that never had a category may stay without one. */
-export function entryProblem(ledger: Ledger, draft: EntryDraft, doc: Doc | null, at: number): EntryProblem | null {
+export function entryProblem(
+    ledger: Ledger,
+    draft: EntryDraft,
+    doc: Doc | null,
+    at: number,
+    layout?: PlanLayout
+): EntryProblem | null {
     if (!(draft.amount > 0)) {
         return "amount";
     }
@@ -324,7 +356,11 @@ export function entryProblem(ledger: Ledger, draft: EntryDraft, doc: Doc | null,
     }
     const { frozen, kept } = frozenOf(ledger, doc?.localId ?? "", draft, doc, at);
     // Only a phone retries an unresolved rate, so saving one from here could leave the entry worth nothing for good.
-    return frozen.amountUsd === null && kept === null ? "rateMissing" : null;
+    if (frozen.amountUsd === null && kept === null) {
+        return "rateMissing";
+    }
+    const plan = doc === null ? null : planRows(ledger, doc, { amount: draft.amount, layout }, at);
+    return plan !== null && "problem" in plan ? PLAN_PROBLEM[plan.problem.kind] : null;
 }
 
 function entryOf(ledger: Ledger, id: string, draft: EntryDraft, at: number) {
@@ -436,9 +472,22 @@ export function createdEntry(ledger: Ledger, id: string, draft: EntryDraft, at: 
 
 /**
  * The rows that rewrite an entry. Only what the form owns moves, so a logo, a photo or a payment method set on the
- * phone survives, and the frozen USD stays unless amount, currency, date or rate did change.
+ * phone survives, and the frozen USD stays unless amount, currency, date or rate did change. The plan it was bought on
+ * follows its price in the same commit; `layout` lays that plan out again too.
  */
-export function editedEntry(ledger: EditLedger, doc: Doc, draft: EntryDraft, at: number): CommitRow[] {
+export function editedEntry(
+    ledger: EditLedger,
+    doc: Doc,
+    draft: EntryDraft,
+    at: number,
+    layout?: PlanLayout
+): CommitRow[] {
+    const plan = planRows(ledger, doc, { amount: draft.amount, layout }, at);
+    // `entryProblem` refuses these first; one that gets here must not save a price its plan cannot follow.
+    return "problem" in plan ? [] : [...entryRows(ledger, doc, draft, at), ...plan.rows];
+}
+
+function entryRows(ledger: EditLedger, doc: Doc, draft: EntryDraft, at: number): CommitRow[] {
     const { frozen: row, kept } = frozenOf(ledger, doc.localId, draft, doc, at);
     const existing = liveFeeOf(ledger, doc.localId);
     const fee = feeValuesOf(ledger, row, draft, existing);

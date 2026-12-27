@@ -10,6 +10,7 @@ import { ArchiveDialog, DeleteDialog } from "./confirm-dialogs";
 import { useAccountFlows } from "./flows";
 import type { AccountFlow } from "./flows";
 import { MoveDialog } from "./move-dialog";
+import { PurchaseEditForm } from "./purchase-edit-form";
 import { PurchaseForm } from "./purchase-form";
 import { ScanDialog } from "./scan-dialog";
 
@@ -87,6 +88,17 @@ export default function FlowDialogs({
                 onSwitch={onSwitch}
                 open={open}
                 seed={flow.seed}
+            />
+        );
+    }
+    if (flow.kind === "editPurchase") {
+        return (
+            <PurchaseEditForm
+                draft={flow.draft}
+                onClose={onClose}
+                onExited={onExited}
+                open={open}
+                planId={flow.planId}
             />
         );
     }

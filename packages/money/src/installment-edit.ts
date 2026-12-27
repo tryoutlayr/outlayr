@@ -58,6 +58,18 @@ const minorOf = (amount: number, currency: string) => Math.round(amount * 10 ** 
 const sumMinor = (rows: readonly Standing[], currency: string) =>
     rows.reduce((sum, { row }) => sum + minorOf(row.amount, currency), 0);
 
+/** Numbers a schedule as its reader counts it: a deleted installment leaves a gap in the stored sequences. */
+export function numbered<Row extends ScheduledInstallment>(rows: readonly Row[]): Row[] {
+    let position = 0;
+    return rows.map((row) => {
+        if (row.sequence === 0) {
+            return row;
+        }
+        position += 1;
+        return { ...row, sequence: position };
+    });
+}
+
 const DAY_MS = 86_400_000;
 
 /** The layout a plan already has, for an editor to start from. */

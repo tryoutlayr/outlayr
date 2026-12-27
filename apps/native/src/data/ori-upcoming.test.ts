@@ -70,7 +70,14 @@ function cuotaDue(id: string, dueOn: Date, purchaseId: string, amount = 40): Due
         name: "Shoes",
         overdue: false,
         planId: "plan",
-        purchase: { amount: 80, date: at(2026, 12, 1), id: purchaseId, note: "Shoes" },
+        purchase: {
+            amount: 80,
+            categoryId: null,
+            currency: "USD",
+            date: at(2026, 12, 1),
+            id: purchaseId,
+            note: "Shoes",
+        },
     };
 }
 

@@ -9,18 +9,25 @@ import { useRef } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 
 import { CategoryPickerSheet } from "@/components/category-picker-sheet";
+import { TagPickerSheet } from "@/components/tag-picker-sheet";
 import { ROUNDED, Text, TextInput } from "@/components/text";
+import { createTagEntry } from "@/components/transaction-form/entry-flows";
 import { InstallmentsSheet } from "@/components/transaction-form/installments-sheet";
 import { MAX_NAME_LENGTH } from "@/components/transaction-form/stage/step-merchant";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { Account } from "@/data/accounts-core";
 import type { Category } from "@/data/categories-core";
 import { useLedgerZone } from "@/data/ledger-zone";
+import { useTags } from "@/data/tags";
 import type { Database } from "@/db/client";
 import { formatChargeDate } from "@/domain/dates";
+import type { InstallmentSeed } from "@/domain/installment-scan";
 import { formatAmount } from "@/domain/money";
+import { normalizeTagName } from "@/domain/tags";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
+import { useLatest } from "@/lib/lifecycle";
+import type { TagPicks } from "@/state/entry-commit";
 import { useColors } from "@/theme/use-colors";
 
 interface NewPurchasePlanProps {
@@ -29,6 +36,8 @@ interface NewPurchasePlanProps {
     category: Category | null;
     db: Database;
     draft: InstallmentDraft;
+    /** Set while changing a saved purchase, whose payments stay as they are. */
+    editing?: PlanEditing;
     funding: readonly Account[];
     name: string;
     onCategory: (category: Category) => void;
@@ -36,9 +45,23 @@ interface NewPurchasePlanProps {
     onDraft: (draft: InstallmentDraft) => void;
     onName: (name: string) => void;
     onSave: () => void;
+    onTags: (tags: TagPicks) => void;
     problem: string | null;
     purchaseDay: Date;
     saving: boolean;
+    tags: TagPicks;
+}
+
+export interface PlanEditing {
+    /** The day of the last payment that stays; the next one cannot come before it. */
+    earliest: Date;
+    fees: InstallmentSeed["fees"];
+    onPrice: () => void;
+    /** Installments already paid, the upfront left out. */
+    paid: number;
+    price: string;
+    problem: string | null;
+    schedule: readonly ScheduledInstallment[] | null;
 }
 
 interface PlanSummary {
@@ -68,6 +91,7 @@ export function NewPurchasePlan({
     category,
     db,
     draft,
+    editing,
     funding,
     name,
     onCategory,
@@ -75,27 +99,37 @@ export function NewPurchasePlan({
     onDraft,
     onName,
     onSave,
+    onTags,
     problem,
     purchaseDay,
     saving,
+    tags,
 }: NewPurchasePlanProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const colors = useColors();
     const sheetRef = useRef<BottomSheetModal>(null);
     const categoryRef = useRef<BottomSheetModal>(null);
+    const tagsRef = useRef<BottomSheetModal>(null);
+    const allTags = useTags(db);
+    const tagNames = [
+        ...allTags.filter((tag) => tags.tagIds.includes(tag.id)).map((tag) => tag.name),
+        ...tags.pendingNames,
+    ];
+    // Creating a tag takes a write, and another may be picked before it lands.
+    const latestTags = useLatest(tags);
     const { currency } = account;
     const zone = useLedgerZone(useDatabase());
-    const schedule = draftSchedule(draft, amount, purchaseDay, currency, zone);
-    const upfront = upfrontOf(draft, amount, currency);
-    const installments = schedule?.filter((row) => row.sequence > 0) ?? [];
+    const schedule = editing ? editing.schedule : draftSchedule(draft, amount, purchaseDay, currency, zone);
+    const upfront = editing ? 0 : upfrontOf(draft, amount, currency);
+    const installments = schedule?.filter((row) => row.sequence > (editing?.paid ?? 0)) ?? [];
     const [first] = installments;
     const each = draft.each ?? first?.amount ?? 0;
     const sameEach = first !== undefined && installments.every((row) => row.amount === first.amount);
     const from = funding.find((row) => row.id === draft.upfrontAccountId) ?? null;
     const money = (value: number) => formatAmount(value, currency, true, language);
     const summary = planSummary({
-        count: draft.count,
+        count: editing ? installments.length : draft.count,
         each: money(each),
         every: t(`installments.every.${draft.every}`),
         mixed: !sameEach,
@@ -104,7 +138,8 @@ export function NewPurchasePlan({
     });
     const present = () => sheetRef.current?.present();
     const submit = () => {
-        if (category === null) {
+        // A saved purchase can have no category, and changing its plan is no reason to ask for one.
+        if (category === null && !editing) {
             categoryRef.current?.present();
             return;
         }
@@ -130,17 +165,22 @@ export function NewPurchasePlan({
                     onPress={present}
                 >
                     <Text className={`text-body ${schedule === null ? "text-expense" : "text-foreground"}`}>
-                        {schedule === null ? t("installments.nothingLeft") : summary}
+                        {schedule === null ? (editing?.problem ?? t("installments.nothingLeft")) : summary}
                     </Text>
                 </Pressable>
+                {editing ? (
+                    <FieldRow label={t("installments.new.total")} onPress={editing.onPrice} value={editing.price} />
+                ) : null}
 
                 {schedule?.map((row) => (
                     <PlanRow
                         zone={zone}
+                        editing={editing !== undefined}
                         from={from}
                         key={row.sequence}
                         money={money}
                         onPress={present}
+                        paid={editing !== undefined && row.sequence <= editing.paid}
                         purchaseDay={purchaseDay}
                         row={row}
                     />
@@ -175,6 +215,11 @@ export function NewPurchasePlan({
                         onPress={() => categoryRef.current?.present()}
                         value={category?.name ?? null}
                     />
+                    <FieldRow
+                        label={t("transaction.tags.title")}
+                        onPress={() => tagsRef.current?.present()}
+                        value={tagNames.length === 0 ? null : tagNames.join(", ")}
+                    />
                 </View>
 
                 {problem === null ? null : <Text className="text-expense text-subtitle pt-4">{problem}</Text>}
@@ -197,11 +242,12 @@ export function NewPurchasePlan({
                 accounts={funding}
                 currency={currency}
                 draft={draft}
+                editing={editing && { paid: editing.paid, problem: editing.problem }}
                 entryRateMissing={false}
-                fees={[]}
+                fees={editing?.fees ?? []}
                 onChange={onDraft}
                 price={amount}
-                purchaseDay={purchaseDay}
+                purchaseDay={editing?.earliest ?? purchaseDay}
                 ref={sheetRef}
                 schedule={schedule}
             />
@@ -215,21 +261,48 @@ export function NewPurchasePlan({
                 ref={categoryRef}
                 selectedId={category?.id ?? null}
             />
+            <TagPickerSheet
+                onCreate={(created) =>
+                    createTagEntry(db, created, (id) => {
+                        const { pendingNames, tagIds } = latestTags.current;
+                        onTags({
+                            pendingNames: pendingNames.filter((pending) => normalizeTagName(pending) !== created),
+                            tagIds: [...tagIds, id],
+                        });
+                    })
+                }
+                onToggle={(id) =>
+                    onTags({
+                        ...tags,
+                        tagIds: tags.tagIds.includes(id)
+                            ? tags.tagIds.filter((tagId) => tagId !== id)
+                            : [...tags.tagIds, id],
+                    })
+                }
+                pendingTagNames={tags.pendingNames}
+                ref={tagsRef}
+                selected={tags.tagIds}
+                tags={allTags}
+            />
         </KeyboardAvoidingView>
     );
 }
 
 function PlanRow({
     zone,
+    editing,
     from,
     money,
     onPress,
+    paid,
     purchaseDay,
     row,
 }: {
+    editing: boolean;
     from: Account | null;
     money: (value: number) => string;
     onPress: () => void;
+    paid: boolean;
     purchaseDay: Date;
     zone: LedgerZone;
     row: ScheduledInstallment;
@@ -237,7 +310,11 @@ function PlanRow({
     const t = useTranslation();
     const { language } = useLanguage();
     const date = formatChargeDate(row.dueDate, purchaseDay, language, zone);
-    const paidToday = row.sequence === 0;
+    const paidToday = row.sequence === 0 && !editing;
+    let title = t("installments.new.payment", { n: row.sequence });
+    if (row.sequence === 0) {
+        title = t(editing ? "installments.upfront" : "installments.new.paidToday");
+    }
     const source =
         from === null ? t("installments.notFromAccount") : t("installments.new.fromAccount", { account: from.name });
     return (
@@ -247,11 +324,11 @@ function PlanRow({
             onPress={onPress}
         >
             <View className="flex-1 gap-0.5">
-                <Text className="text-body text-foreground">
-                    {paidToday ? t("installments.new.paidToday") : t("installments.new.payment", { n: row.sequence })}
-                </Text>
+                <Text className="text-body text-foreground">{title}</Text>
                 <Text className="text-muted text-subtitle leading-snug">
-                    {paidToday ? `${date} · ${source}` : date}
+                    {[date, paidToday ? source : null, paid ? t("installments.paid") : null]
+                        .filter(Boolean)
+                        .join(" · ")}
                 </Text>
             </View>
             <Text className="text-body text-foreground tabular-nums">{money(row.amount)}</Text>

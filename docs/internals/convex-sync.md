@@ -257,6 +257,25 @@ a table that becomes restorable needs the column, the stamp and an entry in
 copies the account's `restoredAt` onto the lifted local row, or the lift would lose on
 era.
 
+**Editing a whole installment plan.** Changing a purchase's price, count or dates
+(`installmentsRepo.updatePurchase`, and `planRows` on the web) also writes `restoredAt`,
+on every installment the plan keeps, the paid ones included. The rows only add up
+together, and row-level R2 would let an edit or delete of one installment, made on another
+device without seeing the new plan, land among them. A new era makes the plan edit win
+over those as a set. Payments are never written: they are their own rows and cover
+whatever schedule wins, oldest first, so one made meanwhile on another device still
+counts. An installment the edit adds takes its id from `(planId, sequence)`, so two
+devices adding the fourth one write one row.
+
+Two gaps stay open, both of them needing two offline devices to edit the same purchase:
+
+- Two whole-plan edits with different counts merge row by row. The later one wins the
+  rows both kept, but one it did not know about, added by the other, stays live and the
+  plan adds up to more than the price until it is edited again.
+- The purchase is one row under R2, with no new era. A later edit of it on the other
+  device, even of its category, brings back the old price while the plan keeps the new
+  total. Saving the price again brings both back in step.
+
 **Split loans.** A loan's id is derived from `(expenseId, personId)`, so two devices
 splitting the same expense offline write one row, and re-adding a removed person revives
 its tombstone instead of minting a second loan. A pull also tombstones every live loan

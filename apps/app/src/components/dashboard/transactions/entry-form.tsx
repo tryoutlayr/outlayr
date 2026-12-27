@@ -43,6 +43,7 @@ import {
     editedEntry,
     entryProblem,
     entryRateTypes,
+    isPlanProblem,
     isPlanPurchase,
     logAgainValues,
     previewUsd,
@@ -52,6 +53,7 @@ import type { Doc, EntryBase, EntryProblem, EntryValues } from "@/lib/entry-writ
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { customPairOf, quoteDirection, RATE_DECIMALS, rateDraft as draftRate } from "@/lib/exchange-quote";
 import type { TypedRate } from "@/lib/exchange-quote";
+import { trackPlanMove } from "@/lib/launch-analytics";
 import { money, wallTimeExists } from "@/lib/ledger";
 import { recordBooks } from "@/lib/ledger-db";
 import { isReceiptFile } from "@/lib/receipt-scan";
@@ -110,6 +112,16 @@ const officialAmountOf = (pending: boolean, amount: number | null, pair: number 
         return null;
     }
     return amount * pair;
+};
+
+const amountErrorOf = (problem: EntryProblem | null) => {
+    if (problem === "amount") {
+        return "amountRequired";
+    }
+    if (problem === "split") {
+        return "splitOff";
+    }
+    return isPlanProblem(problem) ? problem : null;
 };
 
 function EntryExchange({
@@ -207,13 +219,8 @@ function EntryExchange({
             onPick({ rateType });
         }
     };
-    let generalError: ReactNode = null;
-    if (problem === "amount") {
-        generalError = form.amountRequired;
-    }
-    if (problem === "split") {
-        generalError = form.splitOff;
-    }
+    const amountError = amountErrorOf(problem);
+    const generalError = amountError === null ? null : form[amountError];
     let rateError: ReactNode = null;
     if (problem === "rate") {
         rateError = form.rateRequired;
@@ -228,7 +235,7 @@ function EntryExchange({
                 amount={{
                     autoFocus,
                     code: values.currency,
-                    invalid: problem === "amount" || problem === "split",
+                    invalid: amountError !== null,
                     label: form.price.value,
                     onChange: (text) => onChange({ amountText: text }),
                     onDraft: onAmountDraft,
@@ -1196,6 +1203,9 @@ export function EntryEditor({
                 category: form.categoryRequired,
                 date: form.dateRequired,
                 fee: form.amountRequired,
+                planBelowPaid: form.planBelowPaid,
+                planPaid: form.planPaid,
+                planTooSmall: form.planTooSmall,
                 rate: form.rateRequired,
                 rateMissing: form.rateMissing,
                 split: form.splitOff,
@@ -1226,6 +1236,9 @@ export function EntryEditor({
             if (!kept && saved.current === key) {
                 saved.current = "";
                 typed.current = "";
+            }
+            if (kept) {
+                trackPlanMove(rows);
             }
         });
     };

@@ -20,7 +20,14 @@ function plan(id: string, accountId: string, dueDate: string, paid = 0, total = 
             id,
             transactionId: `${id}-purchase`,
         },
-        purchase: { amount: total * 100, date: new Date("2026-01-01"), id: `${id}-purchase`, note: id },
+        purchase: {
+            amount: total * 100,
+            categoryId: null,
+            currency: "USD",
+            date: new Date("2026-01-01"),
+            id: `${id}-purchase`,
+            note: id,
+        },
         standing: {
             finished: paid === total,
             installmentsPaid: paid,

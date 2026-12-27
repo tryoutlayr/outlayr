@@ -63,28 +63,10 @@ export function TagPicker({
     const books = useLedgerBooks();
     const tagBooks = useTagBooks();
     const { form } = useIntlayer("dashboard-transactions");
-    const { bulk, inline } = useIntlayer("dashboard-ledger");
-    const [needle, setNeedle] = useState("");
-    const [cursor, setCursor] = useState(0);
-    const list = useRef<HTMLDivElement>(null);
+    const { inline } = useIntlayer("dashboard-ledger");
     const wrapper = useRef<HTMLDivElement>(null);
-    const tags = liveTags(tagBooks);
     const selected = entryTags(tagBooks, entryId);
-    const counts = tagUseCounts(tagBooks, books.transactions);
-    const selectedIds = new Set(selected.map((tag) => tag.localId));
-    const typed = needle.replace(/^#+/u, "").trim().replaceAll(/\s+/gu, " ");
-    const tooLong = typed.length > TAG_NAME_LIMIT;
-    const name = normalizeTagName(typed);
-    const needleKey = name.toLocaleLowerCase();
-    const shown = tags.filter((tag) => tag.name.toLocaleLowerCase().includes(needleKey));
-    const fresh = name !== "" && !tooLong && findTag(tags, name) === undefined;
-    const last = shown.length + (fresh ? 1 : 0) - 1;
-    const active = Math.min(cursor, Math.max(last, 0));
     const save = (rows: readonly CommitRow[]) => {
-        setNeedle("");
-        if (needle !== "") {
-            setCursor(0);
-        }
         if (rows.length === 0) {
             return;
         }
@@ -105,8 +87,8 @@ export function TagPicker({
         holds.add(hold);
         void hold.commit.settled.then(() => holds.delete(hold));
     };
-    const toggle = (tag: Tag) => save(toggledTag(tagBooks, entryId, tag.localId, Date.now()));
-    const create = () => {
+    const toggle = (tag: PickedTag) => save(toggledTag(tagBooks, entryId, tag.localId, Date.now()));
+    const create = (name: string) => {
         const known = findTag(liveTags(tagBooks), name);
         if (known) {
             save(toggledTag(tagBooks, entryId, known.localId, Date.now()));
@@ -115,19 +97,6 @@ export function TagPicker({
         const at = Date.now();
         const id = crypto.randomUUID();
         save([createdTag(id, name, at), newLink(entryId, id, at)]);
-    };
-    const pick = () => {
-        if (tooLong) {
-            return;
-        }
-        const tag = shown[active];
-        if (tag) {
-            toggle(tag);
-            return;
-        }
-        if (fresh) {
-            create();
-        }
     };
     return (
         <div className="relative z-1 flex max-w-full flex-wrap items-center gap-1.5" ref={wrapper}>
@@ -159,128 +128,209 @@ export function TagPicker({
                   )
                 : null}
             {editable ? (
-                <Menu
+                <TagMenu
+                    counts={tagUseCounts(tagBooks, books.transactions)}
                     defaultOpen={defaultOpen}
-                    modal={false}
-                    onOpenChange={(open, details) => {
-                        if (open) {
-                            return;
-                        }
-                        if (details.reason === "escape-key") {
-                            if (onEscape) {
-                                onEscape();
-                            } else {
-                                onDismiss?.();
-                            }
-                            return;
-                        }
-                        if (details.reason === "outside-press" || details.reason === "focus-out") {
-                            const { event } = details;
-                            const target =
-                                details.reason === "focus-out" && event instanceof FocusEvent
-                                    ? event.relatedTarget
-                                    : event.target;
-                            if (target instanceof Node && wrapper.current?.contains(target)) {
-                                details.cancel();
-                                return;
-                            }
-                        }
-                        onDismiss?.();
-                    }}
-                >
-                    <Menu.Trigger
-                        aria-label={triggerLabel ?? bulk.addTag.value}
-                        className={trigger === undefined ? ADD : triggerClassName}
-                    >
-                        {trigger ?? <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />}
-                    </Menu.Trigger>
-                    <MenuContent
-                        align="start"
-                        className="w-64 max-w-[var(--available-width)] p-2"
-                        side="bottom"
-                        sideOffset={4}
-                    >
-                        <Input.Group size="sm">
-                            <Input.Addon>
-                                <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} />
-                            </Input.Addon>
-                            <Input
-                                aria-label={bulk.searchTags.value}
-                                autoFocus
-                                onChange={(event) => {
-                                    setNeedle(event.target.value);
-                                    setCursor(0);
-                                }}
-                                onKeyDown={(event) => {
-                                    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === IME_KEY_CODE) {
-                                        return;
-                                    }
-                                    if (event.key === "Enter") {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        pick();
-                                    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        if (last >= 0) {
-                                            const next = Math.min(
-                                                Math.max(active + (event.key === "ArrowDown" ? 1 : -1), 0),
-                                                last
-                                            );
-                                            setCursor(next);
-                                            list.current
-                                                ?.querySelector(`[data-tag-index="${next}"]`)
-                                                ?.scrollIntoView({ block: "nearest" });
-                                        }
-                                    } else if (event.key !== "Escape") {
-                                        event.stopPropagation();
-                                    }
-                                }}
-                                placeholder={bulk.searchTags.value}
-                                value={needle}
-                            />
-                        </Input.Group>
-                        {tooLong ? (
-                            <p className="text-destructive text-app-label px-1 pt-1.5">
-                                {inline.tagTooLong({ limit: String(TAG_NAME_LIMIT) })}
-                            </p>
-                        ) : null}
-                        <div className="mt-1 max-h-60 overflow-y-auto" ref={list}>
-                            {shown.map((tag, index) => (
-                                <Menu.CheckboxItem
-                                    checked={selectedIds.has(tag.localId)}
-                                    className={index === active ? ACTIVE : undefined}
-                                    closeOnClick={false}
-                                    data-tag-index={index}
-                                    key={tag.localId}
-                                    onCheckedChange={() => toggle(tag)}
-                                    onFocus={() => setCursor(index)}
-                                    onMouseEnter={() => setCursor(index)}
-                                >
-                                    <span className="text-muted-foreground font-mono">#</span>
-                                    <span className="min-w-0 wrap-anywhere whitespace-normal">{tag.name}</span>
-                                    <span className={COUNT}>{counts.get(tag.localId) ?? 0}</span>
-                                </Menu.CheckboxItem>
-                            ))}
-                            {fresh ? (
-                                <Menu.Item
-                                    className={shown.length === active ? ACTIVE : undefined}
-                                    closeOnClick={false}
-                                    data-tag-index={shown.length}
-                                    onClick={create}
-                                    onFocus={() => setCursor(shown.length)}
-                                    onMouseEnter={() => setCursor(shown.length)}
-                                >
-                                    {inline.createNamed({ name })}
-                                </Menu.Item>
-                            ) : null}
-                            {shown.length === 0 && !fresh && !tooLong ? (
-                                <p className="text-muted-foreground text-app-label px-1 py-2">{inline.noTagsFound}</p>
-                            ) : null}
-                        </div>
-                    </MenuContent>
-                </Menu>
+                    inside={(target) => wrapper.current?.contains(target) ?? false}
+                    onCreate={create}
+                    onDismiss={onDismiss}
+                    onEscape={onEscape}
+                    onToggle={toggle}
+                    selected={selected}
+                    tags={liveTags(tagBooks)}
+                    trigger={trigger}
+                    triggerClassName={triggerClassName}
+                    triggerLabel={triggerLabel}
+                />
             ) : null}
         </div>
+    );
+}
+
+type PickedTag = Pick<Tag, "localId" | "name">;
+
+interface TagMenuProps extends Pick<
+    TagPickerProps,
+    "defaultOpen" | "onDismiss" | "onEscape" | "trigger" | "triggerClassName" | "triggerLabel"
+> {
+    counts: ReadonlyMap<string, number>;
+    /** A press or focus on these leaves the menu open. */
+    inside?: (target: Node) => boolean;
+    onCreate: (name: string) => void;
+    onToggle: (tag: PickedTag) => void;
+    selected: readonly PickedTag[];
+    tags: readonly PickedTag[];
+}
+
+/** Searches, picks and creates tags. The caller decides what a pick writes, and when. */
+export function TagMenu({
+    counts,
+    defaultOpen = false,
+    inside,
+    onCreate,
+    onDismiss,
+    onEscape,
+    onToggle,
+    selected,
+    tags,
+    trigger,
+    triggerClassName,
+    triggerLabel,
+}: TagMenuProps) {
+    const { bulk, inline } = useIntlayer("dashboard-ledger");
+    const [needle, setNeedle] = useState("");
+    const [cursor, setCursor] = useState(0);
+    const list = useRef<HTMLDivElement>(null);
+    const selectedIds = new Set(selected.map((tag) => tag.localId));
+    const typed = needle.replace(/^#+/u, "").trim().replaceAll(/\s+/gu, " ");
+    const tooLong = typed.length > TAG_NAME_LIMIT;
+    const name = normalizeTagName(typed);
+    const needleKey = name.toLocaleLowerCase();
+    const shown = tags.filter((tag) => tag.name.toLocaleLowerCase().includes(needleKey));
+    const fresh = name !== "" && !tooLong && !tags.some((tag) => tag.name.toLocaleLowerCase() === needleKey);
+    const last = shown.length + (fresh ? 1 : 0) - 1;
+    const active = Math.min(cursor, Math.max(last, 0));
+    const cleared = () => {
+        setNeedle("");
+        if (needle !== "") {
+            setCursor(0);
+        }
+    };
+    const pickTag = (tag: PickedTag) => {
+        cleared();
+        onToggle(tag);
+    };
+    const pickFresh = () => {
+        cleared();
+        onCreate(name);
+    };
+    const pick = () => {
+        if (tooLong) {
+            return;
+        }
+        const tag = shown[active];
+        if (tag) {
+            pickTag(tag);
+        } else if (fresh) {
+            pickFresh();
+        }
+    };
+    return (
+        <Menu
+            defaultOpen={defaultOpen}
+            modal={false}
+            onOpenChange={(open, details) => {
+                if (open) {
+                    return;
+                }
+                if (details.reason === "escape-key") {
+                    if (onEscape) {
+                        onEscape();
+                    } else {
+                        onDismiss?.();
+                    }
+                    return;
+                }
+                if (details.reason === "outside-press" || details.reason === "focus-out") {
+                    const { event } = details;
+                    const target =
+                        details.reason === "focus-out" && event instanceof FocusEvent
+                            ? event.relatedTarget
+                            : event.target;
+                    if (target instanceof Node && inside?.(target)) {
+                        details.cancel();
+                        return;
+                    }
+                }
+                onDismiss?.();
+            }}
+        >
+            <Menu.Trigger
+                aria-label={triggerLabel ?? bulk.addTag.value}
+                className={trigger === undefined ? ADD : triggerClassName}
+            >
+                {trigger ?? <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={2} />}
+            </Menu.Trigger>
+            <MenuContent align="start" className="w-64 max-w-[var(--available-width)] p-2" side="bottom" sideOffset={4}>
+                <Input.Group size="sm">
+                    <Input.Addon>
+                        <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={2} />
+                    </Input.Addon>
+                    <Input
+                        aria-label={bulk.searchTags.value}
+                        autoFocus
+                        onChange={(event) => {
+                            setNeedle(event.target.value);
+                            setCursor(0);
+                        }}
+                        onKeyDown={(event) => {
+                            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === IME_KEY_CODE) {
+                                return;
+                            }
+                            if (event.key === "Enter") {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                pick();
+                            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (last >= 0) {
+                                    const next = Math.min(
+                                        Math.max(active + (event.key === "ArrowDown" ? 1 : -1), 0),
+                                        last
+                                    );
+                                    setCursor(next);
+                                    list.current
+                                        ?.querySelector(`[data-tag-index="${next}"]`)
+                                        ?.scrollIntoView({ block: "nearest" });
+                                }
+                            } else if (event.key !== "Escape") {
+                                event.stopPropagation();
+                            }
+                        }}
+                        placeholder={bulk.searchTags.value}
+                        value={needle}
+                    />
+                </Input.Group>
+                {tooLong ? (
+                    <p className="text-destructive text-app-label px-1 pt-1.5">
+                        {inline.tagTooLong({ limit: String(TAG_NAME_LIMIT) })}
+                    </p>
+                ) : null}
+                <div className="mt-1 max-h-60 overflow-y-auto" ref={list}>
+                    {shown.map((tag, index) => (
+                        <Menu.CheckboxItem
+                            checked={selectedIds.has(tag.localId)}
+                            className={index === active ? ACTIVE : undefined}
+                            closeOnClick={false}
+                            data-tag-index={index}
+                            key={tag.localId}
+                            onCheckedChange={() => pickTag(tag)}
+                            onFocus={() => setCursor(index)}
+                            onMouseEnter={() => setCursor(index)}
+                        >
+                            <span className="text-muted-foreground font-mono">#</span>
+                            <span className="min-w-0 wrap-anywhere whitespace-normal">{tag.name}</span>
+                            <span className={COUNT}>{counts.get(tag.localId) ?? 0}</span>
+                        </Menu.CheckboxItem>
+                    ))}
+                    {fresh ? (
+                        <Menu.Item
+                            className={shown.length === active ? ACTIVE : undefined}
+                            closeOnClick={false}
+                            data-tag-index={shown.length}
+                            onClick={pickFresh}
+                            onFocus={() => setCursor(shown.length)}
+                            onMouseEnter={() => setCursor(shown.length)}
+                        >
+                            {inline.createNamed({ name })}
+                        </Menu.Item>
+                    ) : null}
+                    {shown.length === 0 && !fresh && !tooLong ? (
+                        <p className="text-muted-foreground text-app-label px-1 py-2">{inline.noTagsFound}</p>
+                    ) : null}
+                </div>
+            </MenuContent>
+        </Menu>
     );
 }

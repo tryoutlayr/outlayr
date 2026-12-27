@@ -669,6 +669,7 @@ export function TransactionForm(props: TransactionFormProps) {
         mode,
         readMerchant: () => form.state.values.merchant,
         seeded: seed?.installmentDraft,
+        tags: tags.picks,
         turn: stageTurn,
     });
     const installmentPrice = useSelector(form.store, (s) => (compact ? 0 : numpadToNumber(s.values.amount)));

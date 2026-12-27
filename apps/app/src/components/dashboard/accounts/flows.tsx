@@ -16,6 +16,7 @@ import type { NewTransferValues } from "@/lib/transfer-create";
 
 import type { AccountValues } from "./account-form";
 import type { AccountSort } from "./model";
+import type { PurchaseEditValues } from "./purchase-edit-form";
 import type { PurchaseValues } from "./purchase-form";
 
 export type AccountType = "bank" | "card" | "cash";
@@ -25,6 +26,7 @@ export type AccountFlow =
     | { accountId: string; draft?: AccountValues; kind: "edit" }
     | { draft?: AccountValues; kind: "create"; type: AccountType }
     | { accountId?: string; draft?: PurchaseValues; kind: "purchase"; seed?: PurchaseSeed }
+    | { draft?: PurchaseEditValues; kind: "editPurchase"; planId: string }
     | { accountId?: string; kind: "scan" }
     | { accountId?: string; file?: File; kind: "receipt" }
     | { accountId?: string; kind: "transfer"; kinds?: boolean; seed?: NewTransferValues }

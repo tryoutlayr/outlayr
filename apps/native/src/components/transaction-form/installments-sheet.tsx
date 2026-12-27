@@ -27,7 +27,7 @@ import { InstallmentsPad, NONE, useInstallmentsSheetForm } from "./installments-
 import type { InstallmentsSheetProps } from "./installments-sheet-form";
 
 export function InstallmentsSheet(props: InstallmentsSheetProps) {
-    const { accounts, currency, draft, onChange, purchaseDay, ref, schedule } = props;
+    const { accounts, currency, draft, editing, onChange, purchaseDay, ref, schedule } = props;
     const t = useTranslation();
     const { language } = useLanguage();
     const colors = useColors();
@@ -51,6 +51,9 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
         upfront,
         zone,
     } = form;
+    // Paid installments can differ from the rest, so a count times one amount would not add up.
+    const count = editing ? String(draft.count) : `${draft.count} ×`;
+    const dueLabel = t(editing ? "installments.edit.nextDue" : "installments.firstDue");
 
     return (
         <BottomSheetModal
@@ -73,23 +76,27 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                     </Text>
                     <Text className="text-muted text-subtitle pb-3 text-center">{form.summary}</Text>
                     <View className="border-border border-t">
-                        <View className="border-border border-b py-3">
-                            <Pressable
-                                accessibilityRole="button"
-                                className="flex-row items-center gap-3 active:opacity-60"
-                                onPress={() => openPad("upfront", upfront)}
-                            >
-                                <Text className="text-body text-foreground flex-1">{t("installments.paidNow")}</Text>
-                                <Text className="text-body text-muted tabular-nums">{money(upfront)}</Text>
-                            </Pressable>
-                            <View className="flex-row gap-1.5 pt-2">
-                                {form.shares.map((share) => (
-                                    <ShareOption key={share.label} {...share} />
-                                ))}
+                        {editing ? null : (
+                            <View className="border-border border-b py-3">
+                                <Pressable
+                                    accessibilityRole="button"
+                                    className="flex-row items-center gap-3 active:opacity-60"
+                                    onPress={() => openPad("upfront", upfront)}
+                                >
+                                    <Text className="text-body text-foreground flex-1">
+                                        {t("installments.paidNow")}
+                                    </Text>
+                                    <Text className="text-body text-muted tabular-nums">{money(upfront)}</Text>
+                                </Pressable>
+                                <View className="flex-row gap-1.5 pt-2">
+                                    {form.shares.map((share) => (
+                                        <ShareOption key={share.label} {...share} />
+                                    ))}
+                                </View>
                             </View>
-                        </View>
+                        )}
 
-                        {upfront > 0 ? (
+                        {upfront > 0 && !editing ? (
                             <MenuRow
                                 label={t("installments.from")}
                                 onPick={(id) => onChange({ ...draft, upfrontAccountId: id === NONE ? null : id })}
@@ -107,7 +114,9 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                         ) : null}
 
                         <View className="border-border flex-row items-center gap-3 border-b py-2">
-                            <Text className="text-body text-foreground flex-1">{t("installments.then")}</Text>
+                            <Text className="text-body text-foreground flex-1">
+                                {t(editing ? "installments.chip" : "installments.then")}
+                            </Text>
                             <Pressable
                                 accessibilityLabel="−"
                                 accessibilityRole="button"
@@ -117,7 +126,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                             >
                                 <HugeiconsIcon color={colors.muted} icon={MinusSignIcon} size={16} strokeWidth={2.2} />
                             </Pressable>
-                            <Text className="text-body text-foreground tabular-nums">{`${draft.count} ×`}</Text>
+                            <Text className="text-body text-foreground tabular-nums">{count}</Text>
                             <Pressable
                                 accessibilityLabel="+"
                                 accessibilityRole="button"
@@ -127,14 +136,16 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                             >
                                 <HugeiconsIcon color={colors.muted} icon={PlusSignIcon} size={16} strokeWidth={2.2} />
                             </Pressable>
-                            <Pressable
-                                accessibilityLabel={t("installments.each")}
-                                accessibilityRole="button"
-                                className="py-1.5 active:opacity-60"
-                                onPress={() => openPad("each", each)}
-                            >
-                                <Text className="text-body text-muted tabular-nums">{money(each)}</Text>
-                            </Pressable>
+                            {editing ? null : (
+                                <Pressable
+                                    accessibilityLabel={t("installments.each")}
+                                    accessibilityRole="button"
+                                    className="py-1.5 active:opacity-60"
+                                    onPress={() => openPad("each", each)}
+                                >
+                                    <Text className="text-body text-muted tabular-nums">{money(each)}</Text>
+                                </Pressable>
+                            )}
                         </View>
 
                         <EditorRow
@@ -149,10 +160,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                         detail={key === "weekly" ? undefined : t(`installments.every.${key}.providers`)}
                                         key={key}
                                         label={t(`installments.every.${key}`)}
-                                        onPress={() => {
-                                            setOpen(null);
-                                            onChange(rescheduled(draft, { every: key, firstDue: null }));
-                                        }}
+                                        onPress={() => form.pickEvery(key)}
                                         selected={draft.every === key}
                                     />
                                 ))}
@@ -160,7 +168,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                         ) : null}
 
                         <EditorRow
-                            label={t("installments.firstDue")}
+                            label={dueLabel}
                             onPress={() => setOpen((shown) => (shown === "firstDue" ? null : "firstDue"))}
                             value={firstDue ? formatTargetDate(firstDue, language, zone) : ""}
                         />
@@ -168,7 +176,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                             <Animated.View className="border-border border-b py-2" entering={revealEntering()}>
                                 <CompactDatePicker
                                     zone={zone}
-                                    label={t("installments.firstDue")}
+                                    label={dueLabel}
                                     onChange={(next) => {
                                         setOpen(null);
                                         onChange(rescheduled(draft, { firstDue: next }));
@@ -192,6 +200,7 @@ export function InstallmentsSheet(props: InstallmentsSheetProps) {
                                     editing={open === row.sequence}
                                     fee={form.feeLine(row)}
                                     key={row.sequence}
+                                    locked={editing !== undefined}
                                     money={money}
                                     onAmount={() => openPad({ sequence: row.sequence }, row.amount)}
                                     onDate={(next) => form.editDate(row.sequence, next)}
@@ -249,6 +258,8 @@ interface ScheduleRowProps {
     detail: string | null;
     editing: boolean;
     fee: string | null;
+    /** A saved installment is edited on its own, from the order. */
+    locked: boolean;
     money: (value: number) => string;
     onAmount: () => void;
     onDate: (next: Date) => void;
@@ -265,6 +276,7 @@ function ScheduleRow({
     detail,
     editing,
     fee,
+    locked,
     money,
     onAmount,
     onDate,
@@ -282,10 +294,11 @@ function ScheduleRow({
     return (
         <View>
             <View className="border-border flex-row items-center gap-3 border-b">
-                <CheckCircle checked={paid} disabled={isUpfront} label={date} onPress={onToggle} />
+                <CheckCircle checked={paid} disabled={isUpfront || locked} label={date} onPress={onToggle} />
                 <Pressable
                     accessibilityRole="button"
                     className="flex-1 flex-row items-center gap-3 py-3 active:opacity-60"
+                    disabled={locked}
                     onPress={onPress}
                 >
                     <View className="flex-1 gap-0.5">

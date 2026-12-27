@@ -8,7 +8,7 @@ import {
     UPFRONT_SHARES,
     upfrontOf,
 } from "@outlayr/money/installment-draft";
-import type { InstallmentDraft } from "@outlayr/money/installment-draft";
+import type { EveryOption, InstallmentDraft } from "@outlayr/money/installment-draft";
 import type { ScheduledInstallment } from "@outlayr/money/installments";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
@@ -37,6 +37,8 @@ export interface InstallmentsSheetProps {
     accounts: readonly Account[];
     currency: string;
     draft: InstallmentDraft;
+    /** Set for a saved purchase: its payments stay, so only the pending installments can be laid out again. */
+    editing?: { paid: number; problem: string | null };
     /** The form already says the entry's own rate is missing, so the sheet does not. */
     entryRateMissing: boolean;
     fees: InstallmentSeed["fees"];
@@ -52,6 +54,7 @@ export function useInstallmentsSheetForm({
     accounts,
     currency,
     draft,
+    editing,
     entryRateMissing,
     fees,
     onChange,
@@ -70,10 +73,11 @@ export function useInstallmentsSheetForm({
 
     const upfront = price === null ? 0 : upfrontOf(draft, price, currency);
     const installments = schedule?.filter((row) => row.sequence > 0) ?? [];
-    const firstDue = installments[0]?.dueDate ?? draft.firstDue;
-    const each = draft.each ?? installments[0]?.amount ?? 0;
+    const next = installments[editing?.paid ?? 0];
+    const firstDue = next?.dueDate ?? draft.firstDue;
+    const each = draft.each ?? next?.amount ?? 0;
     const from = accounts.find((account) => account.id === draft.upfrontAccountId) ?? null;
-    const paidBefore = schedule ? paidBeforeCount(draft, schedule, new Date(nowMs), zone) : 0;
+    const paidBefore = editing?.paid ?? (schedule ? paidBeforeCount(draft, schedule, new Date(nowMs), zone) : 0);
     const total = schedule?.reduce((sum, row) => sum + row.amount, 0) ?? 0;
     const over = schedule && price !== null ? overPrice(schedule, price, currency) : 0;
     const summary = planPhrase(t, { count: draft.count, interval: EVERY_OPTIONS[draft.every], upfront: upfront > 0 });
@@ -128,6 +132,9 @@ export function useInstallmentsSheetForm({
         onChange({ ...draft, paidBefore: sequence <= paidBefore ? sequence - 1 : sequence });
 
     const rowDetail = (row: ScheduledInstallment): string | null => {
+        if (editing && row.sequence <= paidBefore) {
+            return row.sequence === 0 ? formatSentenceDate(row.dueDate, language, zone) : t("installments.paid");
+        }
         if (row.sequence === 0) {
             return `${formatSentenceDate(row.dueDate, language, zone)} · ${from ? from.name : t("installments.notFromAccount")}`;
         }
@@ -142,10 +149,16 @@ export function useInstallmentsSheetForm({
         return fee ? t("installments.fee.extra", { fee: money(fee.amount) }) : null;
     };
 
-    let emptyNote: string | null = null;
-    if (!entryRateMissing) {
+    let emptyNote = editing?.problem ?? null;
+    if (!editing && !entryRateMissing) {
         emptyNote = t(price === null ? "installments.noRate" : "installments.nothingLeft");
     }
+
+    // Pending dates of a saved plan only move when asked to, so a new cadence starts from the next one.
+    const pickEvery = (every: EveryOption) => {
+        setOpen(null);
+        onChange(rescheduled(draft, { every, firstDue: editing ? firstDue : null }));
+    };
 
     const step = (by: number) =>
         onChange(rescheduled(draft, { count: Math.min(MAX_INSTALLMENT_COUNT, Math.max(1, draft.count + by)) }));
@@ -166,6 +179,7 @@ export function useInstallmentsSheetForm({
         pad,
         padRef,
         paidBefore,
+        pickEvery,
         rowDetail,
         setOpen,
         setPadText: (text: string) => setPad((current) => (current ? { ...current, text } : current)),

@@ -26,28 +26,31 @@ import { openAccounts, startOfDay } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import type { PurchaseSeed } from "@/lib/installment-scan";
 import { feeRows, outsidePayment } from "@/lib/installment-writes";
-import type { LedgerBooks } from "@/lib/ledger-books";
+import { track } from "@/lib/launch-analytics";
 import type { CommitRow } from "@/lib/ledger-committer";
+import { tagBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { openPaywall } from "@/lib/paywall-trigger";
 import { planPurchase, purchaseInInstallments } from "@/lib/plan-writes";
 import type { PurchaseDraft } from "@/lib/plan-writes";
+import { draftTagRows } from "@/lib/tag-draft";
+import type { DraftTag } from "@/lib/tag-draft";
 import { cn } from "@/lib/utils";
 
-import { useAccountFlows } from "./flows";
+import { useAccountFlows, useLedgerDb } from "./flows";
 import type { AccountFlow } from "./flows";
 import { Glyph } from "./glyph";
 import { logoIdentity } from "./identity-picker";
-import { AccountChip, CategoryChip } from "./purchase-chips";
+import { AccountChip, CategoryChip, TagsChip } from "./purchase-chips";
 import { PurchaseAmountField } from "./purchase-money";
 import { PurchaseSchedule } from "./purchase-schedule";
 import { dayKey, placeholderDueDays, purchaseDates } from "./purchase-schedule-math";
 import { PurchaseShell } from "./purchase-shell";
 
-const PRESET_COUNTS = [3, 4, 6, 12, 18] as const;
-const OTHER_COUNT = "other";
+export const PRESET_COUNTS = [3, 4, 6, 12, 18] as const;
+export const OTHER_COUNT = "other";
 
-function InstallmentsControl({
+export function InstallmentsControl({
     draft,
     label,
     onBlur,
@@ -198,6 +201,7 @@ export interface PurchaseValues {
     firstDueKey: string | null;
     name: string;
     picked: string | null;
+    tags: readonly DraftTag[];
     total: number | null;
     upfront: number | null;
 }
@@ -210,6 +214,7 @@ function startFields(seed: PurchaseSeed | undefined, picked: string | null): Pur
         firstDueKey: seed ? dayKey(seed.firstDue) : null,
         name: "",
         picked,
+        tags: [],
         total: seed?.price ?? null,
         upfront: seed?.upfront || null,
     };
@@ -244,7 +249,7 @@ function parseCount(text: string | null): number | null {
     return Number.isFinite(value) ? Math.min(MAX_INSTALLMENT_COUNT, Math.max(1, Math.round(value))) : null;
 }
 
-function useCountField(initial: number) {
+export function useCountField(initial: number) {
     const [count, setCount] = useState(initial);
     const [draft, setDraft] = useState<string | null>(null);
     const value = parseCount(draft) ?? count;
@@ -276,7 +281,7 @@ function ImportAction({ label, onImport }: { label: ReactNode; onImport: () => v
     );
 }
 
-function PurchaseFooter({
+export function PurchaseFooter({
     cancelLabel,
     disabled,
     formId,
@@ -340,32 +345,26 @@ function flagsOf({
     };
 }
 
-function PurchaseContext({
-    accountError,
-    cards,
+export function PurchaseContext({
+    account,
     categoryId,
     id,
     name,
     nameInvalid,
-    onAdd,
     onCategory,
     onName,
-    onOther,
-    onPickAccount,
-    picked,
+    onTags,
+    tags,
 }: {
-    accountError: boolean;
-    cards: readonly LedgerBooks["accounts"][number][];
+    account: ReactNode;
     categoryId: string | null;
     id: string;
     name: string;
     nameInvalid: boolean;
-    onAdd: (app: InstallmentApp) => void;
     onCategory: (id: string | null) => void;
     onName: (name: string) => void;
-    onOther: () => void;
-    onPickAccount: (id: string | null) => void;
-    picked: string | null;
+    onTags: (tags: DraftTag[]) => void;
+    tags: readonly DraftTag[];
 }) {
     const { purchase } = useIntlayer("dashboard-accounts");
     return (
@@ -389,16 +388,11 @@ function PurchaseContext({
                 {nameInvalid ? <FieldError>{purchase.nameRequired}</FieldError> : null}
             </Field>
             <div className="flex min-w-0 items-start gap-2.5 max-sm:justify-between">
-                <AccountChip
-                    cards={cards}
-                    error={accountError}
-                    onAdd={onAdd}
-                    onOther={onOther}
-                    onPick={onPickAccount}
-                    value={picked}
-                />
+                {account}
                 <span aria-hidden className="bg-app-rule mt-[11px] h-3.5 w-px flex-none max-sm:mt-[15px]" />
                 <CategoryChip onPick={onCategory} value={categoryId} />
+                <span aria-hidden className="bg-app-rule mt-[11px] h-3.5 w-px flex-none max-sm:mt-[15px]" />
+                <TagsChip onTags={onTags} tags={tags} />
             </div>
         </div>
     );
@@ -466,13 +460,15 @@ function PurchaseAmounts({
     );
 }
 
-function PurchaseTiming({
+export function PurchaseTiming({
+    dueLabel,
     every,
     firstDue,
     id,
     onEvery,
     onFirstDue,
 }: {
+    dueLabel?: ReactNode;
     every: EveryOption;
     firstDue: string;
     id: string;
@@ -511,7 +507,7 @@ function PurchaseTiming({
             </Field>
             <Field className="min-w-0 gap-1.5">
                 <FieldLabel className="text-app-label" id={`${id}-first-due`}>
-                    {purchase.firstDue}
+                    {dueLabel ?? purchase.firstDue}
                 </FieldLabel>
                 <DateField labelledBy={`${id}-first-due`} onValue={onFirstDue} value={firstDue} />
             </Field>
@@ -542,6 +538,7 @@ export function PurchaseForm({
     const copy = useIntlayer("dashboard-purchase");
     const { fee } = useIntlayer("dashboard-installments");
     const committer = useLedgerCommitter();
+    const db = useLedgerDb();
     const { reopen } = useAccountFlows();
     const locked = useProLocked();
     const live = ledger.books.accounts
@@ -556,6 +553,7 @@ export function PurchaseForm({
     );
     const [name, setName] = useState(start.name);
     const [categoryId, setCategoryId] = useState(start.categoryId);
+    const [tags, setTags] = useState(start.tags);
     const [totalAmount, setTotalAmount] = useState(start.total);
     const [picked, setPicked] = useState(start.picked);
     const [upfrontAmount, setUpfrontAmount] = useState(start.upfront);
@@ -697,8 +695,14 @@ export function PurchaseForm({
                   paidBefore: plan.paidBefore,
               })
             : [];
-        void committer.commit([...rows, ...fees], { failed: purchase.saveFailed.value }).then((saved) => {
+        const charge = rows.find((row) => row.table === "transactions");
+        const links = charge ? draftTagRows(tagBooks(db), charge.localId, tags, Date.now()) : [];
+        void committer.commit([...rows, ...fees, ...links], { failed: purchase.saveFailed.value }).then((saved) => {
             if (saved) {
+                track({
+                    event: "installment_plan_saved",
+                    properties: { mode: "create", source: seed ? "scan" : "form" },
+                });
                 return;
             }
             reopen({
@@ -711,6 +715,7 @@ export function PurchaseForm({
                     firstDueKey,
                     name,
                     picked,
+                    tags,
                     total: totalAmount,
                     upfront: upfrontAmount,
                 },
@@ -776,21 +781,27 @@ export function PurchaseForm({
                     requiredMessage={copy.amountIncomplete}
                 />
                 <PurchaseContext
-                    accountError={attempted && !account}
-                    cards={cards}
+                    account={
+                        <AccountChip
+                            cards={cards}
+                            error={attempted && !account}
+                            onAdd={addApp}
+                            onOther={createCard}
+                            onPick={(next) => {
+                                setPicked(next);
+                                setAppBlocked(false);
+                            }}
+                            value={picked}
+                        />
+                    }
                     categoryId={categoryId}
                     id={id}
                     name={name}
                     nameInvalid={nameInvalid}
-                    onAdd={addApp}
                     onCategory={setCategoryId}
                     onName={setName}
-                    onOther={createCard}
-                    onPickAccount={(next) => {
-                        setPicked(next);
-                        setAppBlocked(false);
-                    }}
-                    picked={picked}
+                    onTags={setTags}
+                    tags={tags}
                 />
                 {appBlocked ? (
                     <CapStatus

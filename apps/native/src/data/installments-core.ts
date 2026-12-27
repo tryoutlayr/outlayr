@@ -1014,7 +1014,14 @@ export function freePaymentTransfersQuery(db: Database, accountId: string) {
 
 export function planPurchasesQuery(db: Database) {
     return db
-        .select({ amount: transactions.amount, date: transactions.date, id: transactions.id, note: transactions.note })
+        .select({
+            amount: transactions.amount,
+            categoryId: transactions.categoryId,
+            currency: transactions.currency,
+            date: transactions.date,
+            id: transactions.id,
+            note: transactions.note,
+        })
         .from(transactions)
         .innerJoin(installmentPlans, eq(installmentPlans.transactionId, transactions.id))
         .where(isNull(installmentPlans.deletedAt));

@@ -69,6 +69,7 @@ export function PurchaseSchedule({
     count,
     currency,
     empty,
+    paidLabel,
     placeholderDays,
     plan,
     price,
@@ -76,6 +77,7 @@ export function PurchaseSchedule({
     count: number;
     currency: string;
     empty: boolean;
+    paidLabel?: string;
     placeholderDays: readonly string[];
     plan: PurchasePlan;
     price: number;
@@ -199,7 +201,7 @@ export function PurchaseSchedule({
     const renderDue = (row: RowData) => (
         <div className={rowClass(leavingKeys.has(row.key))} key={row.key}>
             <span className={cn(cell, "text-app-ink text-left", row.kind === "paid" && "font-sans")}>
-                {row.kind === "paid" ? accounts.purchase.paidNow : date.day(row.dueDay ?? "")}
+                {row.kind === "paid" ? (paidLabel ?? accounts.purchase.paidNow) : date.day(row.dueDay ?? "")}
             </span>
             <span
                 className={cn(

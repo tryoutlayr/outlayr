@@ -70,6 +70,8 @@ export function useOrderActions({ plan, standing }: PlanWithStanding, leave: () 
     const pay = (all: boolean) =>
         router.push({ params: { all: all ? "1" : "0", planId: plan.id }, pathname: "/installments/pay" });
 
+    const editPurchase = () => router.push({ params: { planId: plan.id }, pathname: "/installments/new" });
+
     const deletePending = () =>
         Alert.alert(t("installments.deletePending"), t("installments.deletePending.body"), [
             { style: "cancel", text: t("common.cancel") },
@@ -89,5 +91,5 @@ export function useOrderActions({ plan, standing }: PlanWithStanding, leave: () 
 
     const live = editing && (standing.rows.find(({ row }) => row.id === editing.id)?.row ?? editing);
 
-    return { cuotaSheetRef, deleteEverything, deletePending, edit, editing: live, pay, setEditing };
+    return { cuotaSheetRef, deleteEverything, deletePending, edit, editing: live, editPurchase, pay, setEditing };
 }
