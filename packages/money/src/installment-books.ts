@@ -1,5 +1,7 @@
 import { installmentAllocations } from "./installment-allocations";
 import { planStanding } from "./installments";
+import { COUNTED_WHOLE, schedulesByPurchase } from "./installments-by-month";
+import type { SchedulesByPurchase } from "./installments-by-month";
 
 interface Stored {
     deletedAt: number | null;
@@ -127,4 +129,31 @@ export function planStandings<Entry extends PlanEntry>(books: PlanBooks<Entry>, 
             },
         ];
     });
+}
+
+export interface ScheduleBooks {
+    accounts: readonly { currency: string; localId: string }[];
+    installmentPlans: readonly PlanStored[];
+    installments: PlanBooks["installments"];
+    transactions: readonly (Omit<PlanEntry, "installmentId"> & { amountUsd: number | null })[];
+}
+
+/** The installments each purchase counts by; none while the setting is off. */
+export function schedulesOf(books: ScheduleBooks, installmentsByMonth: boolean): SchedulesByPurchase {
+    const plans = installmentsByMonth ? live(books.installmentPlans) : [];
+    if (plans.length === 0) {
+        return COUNTED_WHOLE;
+    }
+    const currencyOf = new Map(books.accounts.map((account) => [account.localId, account.currency]));
+    const bought = new Set(plans.map((plan) => plan.transactionId));
+    return schedulesByPurchase(
+        plans.flatMap((plan) => {
+            const currency = currencyOf.get(plan.accountId);
+            return currency === undefined ? [] : [{ currency, id: plan.localId, transactionId: plan.transactionId }];
+        }),
+        live(books.installments).map((row) => ({ ...row, dueDate: new Date(row.dueDate) })),
+        live(books.transactions)
+            .filter((row) => !row.income && bought.has(row.localId))
+            .map((row) => ({ ...row, date: new Date(row.date), id: row.localId }))
+    );
 }

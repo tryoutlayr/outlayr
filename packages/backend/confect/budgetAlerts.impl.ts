@@ -1,3 +1,4 @@
+import { COUNTED_WHOLE } from "@outlayr/money/installments-by-month";
 import { budgetStandings } from "@outlayr/money/ledger-view";
 import { isoDay } from "@outlayr/money/ledger-zone";
 import { borrowRates, limitQuotes } from "@outlayr/money/valuation";
@@ -49,7 +50,7 @@ import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { refsTo } from "./lib/refsTo";
 import { refuseWhileDeleting } from "./lib/syncGuards";
-import { ratesIn, setting, zoneOffset } from "./mcpLedger.impl";
+import { purchasesBefore, ratesIn, setting, zoneOffset, spendingSchedules } from "./mcpLedger.impl";
 
 const refs = refsTo({ budgetAlerts: spec });
 
@@ -233,7 +234,8 @@ const check = FunctionImpl.make(
         const main = mainBudget.find((row) => row.deletedAt === null) ?? null;
         const from = budgetReadFrom(budgets, main, offsetAt, now);
         const borrowed = limitQuotes([...mainBudget, ...budgets].filter((row) => row.deletedAt === null));
-        const [rates, transactions, transactionSplits] = yield* Effect.all(
+        const schedules = from === null ? COUNTED_WHOLE : yield* spendingSchedules(ledgerKey);
+        const [rates, recent, older, transactionSplits] = yield* Effect.all(
             [
                 ratesIn(currency, ...borrowed),
                 from === null
@@ -244,6 +246,7 @@ const check = FunctionImpl.make(
                               q.eq("userId", ledgerKey).eq("deletedAt", null).gte("date", from).lte("date", now)
                           )
                           .collect(),
+                from === null ? Effect.succeed([]) : purchasesBefore(ledgerKey, from, schedules),
                 from === null
                     ? Effect.succeed([])
                     : reader
@@ -254,7 +257,14 @@ const check = FunctionImpl.make(
             { concurrency: "unbounded" }
         );
         const standings = budgetStandings(
-            { budgets, categories, mainBudget, transactionSplits, transactions },
+            {
+                budgets,
+                categories,
+                mainBudget,
+                schedules,
+                transactionSplits,
+                transactions: [...older, ...recent],
+            },
             currency,
             borrowRates(rates, borrowed),
             { now, offsetAt }

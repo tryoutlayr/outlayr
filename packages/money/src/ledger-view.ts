@@ -4,7 +4,7 @@ import { accentOf } from "./accent";
 import type { AccentColors } from "./accent";
 import { accountBalance, balanceCellValue, cellIsExact } from "./account-balance";
 import { accountsOverview } from "./account-overview";
-import { contributionsOf, leavesMoneyOut, spentForCategory, spentForMain } from "./budget-spent";
+import { leavesMoneyOut, spentForCategory, spentForMain } from "./budget-spent";
 import type { ExpenseContribution } from "./budget-spent";
 import { budgetStanding } from "./budget-standing";
 import type { StoredBudget } from "./budget-standing";
@@ -14,8 +14,10 @@ import { toCells } from "./currency-totals";
 import type { CurrencyCell, CurrencyEntry } from "./currency-totals";
 import { utcDateString } from "./dates";
 import { parseFavourites } from "./favourite-currencies";
-import { planStandings } from "./installment-books";
-import type { PlanBooks } from "./installment-books";
+import { planStandings, schedulesOf } from "./installment-books";
+import type { PlanBooks, ScheduleBooks } from "./installment-books";
+import { countedContributions, countedLedger, readStart } from "./installments-by-month";
+import type { SchedulesByPurchase } from "./installments-by-month";
 import { homeBalances } from "./ledger-cells";
 import type { HomeHistory, OpeningCell } from "./ledger-cells";
 import { accountLook, buildLog, entryLook, groupBy, placed } from "./ledger-log";
@@ -38,7 +40,7 @@ import { lastBy } from "./memo";
 import { P2P_RATE_TYPES } from "./rates";
 import { RECURRING_TYPE, stepWall } from "./recurrence";
 import { roundMoney } from "./round";
-import { allocationsFor, partsByEntry } from "./split";
+import { partsByEntry } from "./split";
 import type { StoredPart } from "./split";
 import { monthlySubscriptionCost } from "./subscription-cost";
 import { borrowRates, buildRateTable, valueDatedRowsIn } from "./valuation";
@@ -163,6 +165,7 @@ export const LEDGER_SETTING_KEYS = [
     "firstWeekday",
     "homeTimeZone",
     "incomeTracking",
+    "installmentsByMonth",
     "showCents",
     "timeZone",
     "use24HourClock",
@@ -175,6 +178,8 @@ export interface LedgerSettings {
     firstDayOfMonth: number;
     firstWeekday: number;
     incomeTracking: boolean;
+    /** Budgets and insights count each installment in the month it is due. */
+    installmentsByMonth: boolean;
     showCents: boolean;
     /** The zone days count in, resolved by `ledgerZoneName`; null leaves the newest entry's offset. */
     timeZone: string | null;
@@ -194,6 +199,7 @@ export function settingsOf(rows: readonly Setting[]): LedgerSettings {
         firstDayOfMonth: Number(value("firstDayOfMonth")) || 1,
         firstWeekday: Number.parseInt(value("firstWeekday") ?? "", 10) || 1,
         incomeTracking: flag("incomeTracking", true),
+        installmentsByMonth: flag("installmentsByMonth", false),
         showCents: flag("showCents", true),
         timeZone: ledgerZoneName(value("homeTimeZone"), value("timeZone")),
         use24HourClock: flag("use24HourClock", false),
@@ -301,11 +307,14 @@ export function recentTransactions(
 export function spendingSummary(
     {
         categories,
+        schedules,
         transactionSplits,
         transactions,
     }: {
         categories: readonly Category[];
+        schedules: SchedulesByPurchase;
         transactionSplits: readonly StoredPart[];
+        /** From `readStart` of the window on, so an older purchase is there for the installments due in it. */
         transactions: readonly Transaction[];
     },
     settings: Pick<LedgerSettings, "currency" | "firstDayOfMonth" | "timeZone">,
@@ -317,42 +326,38 @@ export function spendingSummary(
     const window = monthWindow(now, offsetAt, settings.firstDayOfMonth, Math.max(0, Math.trunc(monthsAgo)));
     // Whole UTC days around the window: a valuation cell is one UTC day, and a cell cut at the edge values
     // differently.
-    const from = utcDayStart(window.start);
+    const from = readStart(new Date(utcDayStart(window.start)), schedules).getTime();
     const to = utcDayStart(window.end - 1) + DAY_MS;
-    const rows = happened(transactions, now)
-        .filter((row) => row.date >= from && row.date < to)
-        .sort(bySeq);
-    const values = valueDatedRowsIn(
-        rows.map((row) => ({ ...row, date: new Date(row.date) })),
+    const { byCategory: categoryRows, entries } = countedLedger(
+        happened(transactions, now)
+            .filter((row) => row.date >= from && row.date < to)
+            .sort(bySeq)
+            .map((row) => ({ ...row, date: new Date(row.date), id: row.localId })),
+        { now: new Date(Math.min(now, window.end - 1)), since: new Date(window.start) },
+        { parts: partsByEntry(transactionSplits), schedules },
         currency,
         rates
     );
     const categoryById = new Map(live(categories).map((row) => [row.localId, row]));
-    const parts = partsByEntry(transactionSplits);
     const decimals = decimalsFor(currency);
     let exact = true;
     let spent = 0;
     let income = 0;
     const byCategory = new Map<string, number>();
     const byDay = new Map<string, number>();
-    for (const [index, row] of rows.entries()) {
-        if (row.date < window.start || row.date >= window.end) {
-            continue;
-        }
-        const value = values[index] ?? null;
-        if (value === null) {
+    for (const { amount, date, income: earned, unvalued } of entries) {
+        if (unvalued) {
             exact = false;
-            continue;
+        } else if (earned) {
+            income += amount;
+        } else {
+            spent += amount;
+            const day = isoDay(date.getTime(), offsetAt(date.getTime()));
+            byDay.set(day, (byDay.get(day) ?? 0) + amount);
         }
-        if (row.income) {
-            income += value;
-            continue;
-        }
-        spent += value;
-        const day = isoDay(row.date, offsetAt(row.date));
-        byDay.set(day, (byDay.get(day) ?? 0) + value);
-        const whole = { amount: value, categoryId: row.categoryId };
-        for (const { amount, categoryId } of allocationsFor(whole, parts.get(row.localId) ?? [])) {
+    }
+    for (const { amount, categoryId, income: earned, unvalued } of categoryRows) {
+        if (!earned && !unvalued) {
             const category = categoryId ? categoryById.get(categoryId) : undefined;
             const top = category?.parentId ? categoryById.get(category.parentId) : category;
             const name = top?.name ?? "Uncategorized";
@@ -632,6 +637,7 @@ export interface BudgetBooks {
     budgets: readonly Budget[];
     categories: readonly Category[];
     mainBudget: readonly MainBudget[];
+    schedules: SchedulesByPurchase;
     transactionSplits: readonly StoredPart[];
     transactions: readonly Transaction[];
 }
@@ -649,29 +655,17 @@ const budgetContext = (
     { now, offsetAt }: LedgerClock
 ): BudgetContext => {
     const categories = new Map(live(books.categories).map((row) => [row.localId, row]));
-    const expenses = happened(books.transactions, now)
-        .filter((row) => !row.income)
-        .sort(bySeq);
-    const values = valueDatedRowsIn(
-        expenses.map((row) => ({ ...row, date: new Date(row.date) })),
+    const contributions = countedContributions(
+        happened(books.transactions, now)
+            .filter((row) => !row.income)
+            .sort(bySeq)
+            .map((row) => ({ ...row, date: new Date(row.date), id: row.localId })),
+        { now: new Date(now) },
+        { parts: partsByEntry(books.transactionSplits), schedules: books.schedules },
+        (categoryId) => (categoryId ? (categories.get(categoryId)?.parentId ?? null) : null),
         currency,
         rates
-    );
-    const parts = partsByEntry(books.transactionSplits);
-    const contributions: ExpenseContribution[] = expenses.flatMap((row, index) => {
-        const date = wall(row.date, offsetAt(row.date));
-        const value = values[index] ?? null;
-        const whole = {
-            amount: value ?? 0,
-            categoryId: row.categoryId,
-            date,
-            id: row.localId,
-            unvalued: value === null,
-        };
-        return contributionsOf(whole, allocationsFor(whole, parts.get(row.localId) ?? []), (categoryId) =>
-            categoryId ? (categories.get(categoryId)?.parentId ?? null) : null
-        );
-    });
+    ).map((row) => ({ ...row, date: wall(row.date.getTime(), offsetAt(row.date.getTime())) }));
     return { categories, clock: { currency, now: wall(now, offsetAt(now)), offsetAt, rates }, contributions };
 };
 
@@ -913,7 +907,8 @@ export interface LedgerRows {
     budgets: readonly Budget[];
     categories: readonly Category[];
     exchangeRates: Rates;
-    installmentPlans: readonly InstallmentPlan[];
+    installmentPlans: ScheduleBooks["installmentPlans"];
+    installments: ScheduleBooks["installments"];
     mainBudget: readonly MainBudget[];
     outsideMoves: readonly OutsideMove[];
     outsidePayments: readonly OutsidePayment[];
@@ -1024,9 +1019,10 @@ export function ledgerOverview(books: LedgerRows, now: number) {
     const view = viewOf(books, now);
     const { clock, currency, rates, settings } = view;
     const { offsetAt } = clock;
+    const spending = { ...books, schedules: schedulesOf(books, settings.installmentsByMonth) };
     return {
         ...glanceOf(books, view),
-        budgets: budgetStatus(books, currency, limitRatesOf(books), clock),
+        budgets: budgetStatus(spending, currency, limitRatesOf(books), clock),
         log: buildLog({
             accounts: new Map(books.accounts.map((row) => [row.localId, row])),
             categories: new Map(live(books.categories).map((row) => [row.localId, row])),
@@ -1043,7 +1039,7 @@ export function ledgerOverview(books: LedgerRows, now: number) {
             transfers: happened(books.transfers, now),
             transfersFull: false,
         }),
-        summary: spendingSummary(books, settings, rates, clock),
+        summary: spendingSummary(spending, settings, rates, clock),
     };
 }
 

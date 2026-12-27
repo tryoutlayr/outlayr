@@ -1,8 +1,9 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 
-import { COUNTED_WHOLE, countedParts, readStart, schedulesByPurchase } from "./installments-by-month";
-import { allocationsFor } from "./split";
+import { COUNTED_WHOLE, countedLedger, countedParts, readStart, schedulesByPurchase } from "./installments-by-month";
+import { allocationsFor, partsByEntry } from "./split";
+import { buildRateTable } from "./valuation";
 
 const day = (iso: string) => new Date(`${iso}T04:00:00Z`);
 
@@ -15,7 +16,7 @@ const purchase = {
 };
 const whole = [{ amount: 600, categoryId: "shopping" }];
 
-const planOf = (amounts: readonly number[], { currency = "USD", upfront = 0 } = {}) =>
+const planOf = (amounts: readonly number[], { bought = purchase, currency = "USD", upfront = 0 } = {}) =>
     schedulesByPurchase(
         [{ currency, id: "plan", transactionId: "buy" }],
         [
@@ -26,7 +27,8 @@ const planOf = (amounts: readonly number[], { currency = "USD", upfront = 0 } = 
                 planId: "plan",
                 sequence: index + 1,
             })),
-        ]
+        ],
+        [bought]
     ).get("buy");
 
 const amountsOf = (parts: ReturnType<typeof countedParts>) =>
@@ -34,7 +36,7 @@ const amountsOf = (parts: ReturnType<typeof countedParts>) =>
 
 describe("countedParts", () => {
     it("counts each installment on its due day and the upfront payment on the purchase day", () => {
-        const parts = countedParts(purchase, 600, whole, planOf([200, 200], { upfront: 200 }), "USD");
+        const parts = countedParts(purchase, whole, planOf([200, 200], { upfront: 200 }), "USD");
         expect(parts.map(({ amount, date }) => [date.toISOString(), amount])).toStrictEqual([
             ["2026-10-08T18:30:00.000Z", 200],
             ["2027-01-08T04:00:00.000Z", 200],
@@ -43,7 +45,7 @@ describe("countedParts", () => {
     });
 
     it("never counts the interest a schedule adds over the price", () => {
-        const parts = countedParts(purchase, 600, whole, planOf([220, 220, 220]), "USD");
+        const parts = countedParts(purchase, whole, planOf([220, 220, 220]), "USD");
         expect(amountsOf(parts)).toStrictEqual([
             [1, 200],
             [2, 200],
@@ -52,7 +54,7 @@ describe("countedParts", () => {
     });
 
     it("leaves the months already counted alone when the pending installments are deleted", () => {
-        const parts = countedParts(purchase, 600, whole, planOf([100, 100]), "USD");
+        const parts = countedParts(purchase, whole, planOf([100, 100]), "USD");
         expect(amountsOf(parts)).toStrictEqual([
             ["purchase day", 400],
             [1, 100],
@@ -61,7 +63,9 @@ describe("countedParts", () => {
     });
 
     it("keeps the cents a rounded schedule misses out of the purchase month", () => {
-        const parts = countedParts({ ...purchase, amount: 100 }, 100, whole, planOf([33.33, 33.33, 33.33]), "USD");
+        const bought = { ...purchase, amount: 100 };
+        const allocations = [{ amount: 100, categoryId: null }];
+        const parts = countedParts(bought, allocations, planOf([33.33, 33.33, 33.33], { bought }), "USD");
         expect(amountsOf(parts)).toStrictEqual([
             [1, 33.33],
             [2, 33.34],
@@ -70,14 +74,9 @@ describe("countedParts", () => {
     });
 
     it("reads the price in the plan's currency from the frozen dollars", () => {
-        const bolivares = { ...purchase, amount: 30_000, currency: "VES" };
-        const parts = countedParts(
-            bolivares,
-            30_000,
-            [{ amount: 30_000, categoryId: null }],
-            planOf([100, 100]),
-            "VES"
-        );
+        const bought = { ...purchase, amount: 30_000, currency: "VES" };
+        const allocations = [{ amount: 30_000, categoryId: null }];
+        const parts = countedParts(bought, allocations, planOf([100, 100], { bought }), "VES");
         expect(amountsOf(parts)).toStrictEqual([
             ["purchase day", 20_000],
             [1, 5000],
@@ -99,13 +98,8 @@ describe("countedParts", () => {
                         { amount: value, categoryId: "c0" },
                         split.map((amount, index) => ({ amount, categoryId: `c${index}` }))
                     );
-                    const parts = countedParts(
-                        { ...purchase, amount: value },
-                        value,
-                        allocations,
-                        planOf(schedule, { upfront }),
-                        display
-                    );
+                    const bought = { ...purchase, amount: value };
+                    const parts = countedParts(bought, allocations, planOf(schedule, { bought, upfront }), display);
                     expect(parts.reduce((sum, part) => sum + part.amount, 0)).toBeCloseTo(value, 6);
                     for (const [index, { amount }] of allocations.entries()) {
                         const counted = parts.reduce((sum, part) => sum + (part.allocations[index]?.amount ?? 0), 0);
@@ -127,26 +121,60 @@ describe("schedulesByPurchase", () => {
             { currency: "USD", id: "a", transactionId: "buy" },
         ];
         const rows = plans.map(({ id }) => ({ amount: 600, dueDate: day("2026-11-08"), planId: id, sequence: 1 }));
-        expect(schedulesByPurchase(plans, rows)).toStrictEqual(
-            schedulesByPurchase(plans.toReversed(), rows.toReversed())
+        expect(schedulesByPurchase(plans, rows, [purchase])).toStrictEqual(
+            schedulesByPurchase(plans.toReversed(), rows.toReversed(), [purchase])
         );
-        expect(schedulesByPurchase(plans, rows).get("buy")?.rows).toHaveLength(1);
+        expect(schedulesByPurchase(plans, rows, [purchase]).get("buy")?.rows).toHaveLength(1);
     });
 });
 
 describe("readStart", () => {
-    const dates = new Map([["buy", purchase.date]]);
     const schedules = schedulesByPurchase(
         [{ currency: "USD", id: "plan", transactionId: "buy" }],
-        [{ amount: 600, dueDate: day("2026-12-08"), planId: "plan", sequence: 1 }]
+        [{ amount: 600, dueDate: day("2026-12-08"), planId: "plan", sequence: 1 }],
+        [purchase]
     );
 
     it("reaches back to the whole day of a purchase with an installment due inside the window", () => {
-        expect(readStart(day("2026-12-01"), schedules, dates)).toStrictEqual(new Date("2026-10-08T00:00:00Z"));
+        expect(readStart(day("2026-12-01"), schedules)).toStrictEqual(new Date("2026-10-08T00:00:00Z"));
     });
 
     it("stays put once everything was due before the window", () => {
-        expect(readStart(day("2027-01-01"), schedules, dates)).toStrictEqual(day("2027-01-01"));
-        expect(readStart(day("2026-12-01"), COUNTED_WHOLE, dates)).toStrictEqual(day("2026-12-01"));
+        expect(readStart(day("2027-01-01"), schedules)).toStrictEqual(day("2027-01-01"));
+        expect(readStart(day("2026-12-01"), COUNTED_WHOLE)).toStrictEqual(day("2026-12-01"));
+    });
+});
+
+describe("countedLedger", () => {
+    const rates = buildRateTable([
+        { date: "2026-10-08", quote: "EUR", rate: 0.9 },
+        { date: "2026-12-08", quote: "EUR", rate: 0.5 },
+    ]);
+    const bought = { ...purchase, categoryId: "shopping", income: false };
+    const schedules = schedulesByPurchase(
+        [{ currency: "USD", id: "plan", transactionId: "buy" }],
+        ["2026-11-08", "2026-12-08", "2027-01-08"].map((due, index) => ({
+            amount: 200,
+            dueDate: day(due),
+            planId: "plan",
+            sequence: index + 1,
+        })),
+        [purchase]
+    );
+    const parts = partsByEntry([
+        { amount: 450, categoryId: "shopping", transactionId: "buy" },
+        { amount: 150, categoryId: "gifts", transactionId: "buy" },
+    ]);
+
+    it("counts only the installments due inside the window, at the rate of the purchase day", () => {
+        const window = { now: day("2026-12-27"), since: day("2026-12-01") };
+        const { byCategory, entries } = countedLedger([bought], window, { parts, schedules }, "EUR", rates);
+        expect(entries.map(({ amount, date, installment }) => ({ amount, date, installment }))).toStrictEqual([
+            { amount: 180, date: day("2026-12-08"), installment: { of: 3, sequence: 2 } },
+        ]);
+        expect(byCategory.map(({ amount, categoryId }) => [categoryId, amount])).toStrictEqual([
+            ["shopping", 135],
+            ["gifts", 45],
+        ]);
     });
 });

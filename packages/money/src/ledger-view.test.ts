@@ -12,6 +12,7 @@ const NO_BOOKS: LedgerRows = {
     categories: [],
     exchangeRates: [],
     installmentPlans: [],
+    installments: [],
     mainBudget: [],
     outsideMoves: [],
     outsidePayments: [],
