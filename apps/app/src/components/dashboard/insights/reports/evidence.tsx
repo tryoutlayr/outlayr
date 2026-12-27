@@ -5,6 +5,7 @@ import { useIntlayer } from "react-intlayer";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { NO_TAG } from "@/components/dashboard/transactions/options";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import type { Ledger, LedgerRow } from "@/lib/dashboard-series-ledger";
 import { viewTransition } from "@/lib/motion";
 
@@ -218,11 +219,15 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
                                             aria-hidden
                                             className="bg-app-fill h-[7px] min-w-0 flex-1 overflow-hidden rounded-[2px]"
                                         >
-                                            <span
+                                            <ChartSpan
+                                                value={
+                                                    merchantMax === 0
+                                                        ? 0
+                                                        : (Math.abs(merchant.total) / merchantMax) * 100
+                                                }
                                                 className="block h-full rounded-[2px]"
                                                 style={{
                                                     background: rowColor,
-                                                    width: `${merchantMax === 0 ? 0 : (Math.abs(merchant.total) / merchantMax) * 100}%`,
                                                 }}
                                             />
                                         </span>

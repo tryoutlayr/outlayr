@@ -3,7 +3,7 @@ import { Line, LineChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "rech
 import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { chartLine, ChartContainer, chartToday, ChartTooltip } from "@/components/ui/chart";
 import { addDays, daysBetween } from "@/lib/ledger";
 
 import { EdgeTick } from "../chart-tick";
@@ -182,25 +182,21 @@ export function PaceChart({
                             />
                         ))}
                         <ChartTooltip
-                            content={
-                                <ChartTooltipContent
-                                    className="min-w-36"
-                                    itemCaption={(item) => {
-                                        // SAFETY: Recharts puts each Line's data row object in payload.
-                                        const datum = item.payload as PaceDatum | undefined;
-                                        return datum ? date.full(datum.day) : undefined;
-                                    }}
-                                    valueFormatter={(value) => whole(Number(value))}
-                                />
-                            }
-                            cursor={{ stroke: "var(--color-app-rule)", strokeDasharray: "3 3", strokeWidth: 1 }}
+                            className="min-w-36"
+                            color="var(--color-app-ink)"
+                            hideLabel
+                            itemCaption={(item) => {
+                                // SAFETY: Recharts puts each Line's data row object in payload.
+                                const datum = item.payload as PaceDatum | undefined;
+                                return datum ? date.full(datum.day) : undefined;
+                            }}
+                            valueFormatter={(value) => whole(Number(value))}
                         />
                         {limit !== null && limit > 0 ? (
                             <Line
-                                activeDot={false}
+                                {...chartLine(2)}
                                 dataKey="even"
                                 dot={false}
-                                isAnimationActive={false}
                                 name="even"
                                 stroke="var(--color-app-muted)"
                                 strokeDasharray="5 5"
@@ -210,15 +206,9 @@ export function PaceChart({
                         ) : null}
                         {phase === "ahead" ? null : (
                             <Line
-                                activeDot={{
-                                    fill: "var(--color-app-ink)",
-                                    r: 3.5,
-                                    stroke: "var(--color-app-bg)",
-                                    strokeWidth: 2,
-                                }}
+                                {...chartLine()}
                                 dataKey="actual"
                                 dot={false}
-                                isAnimationActive={false}
                                 name="actual"
                                 stroke="var(--color-app-ink)"
                                 strokeWidth={2.2}
@@ -227,10 +217,9 @@ export function PaceChart({
                         )}
                         {phase === "current" && forecast !== null ? (
                             <Line
-                                activeDot={false}
+                                {...chartLine(1)}
                                 dataKey="forecast"
                                 dot={false}
-                                isAnimationActive={false}
                                 name="forecast"
                                 stroke="var(--color-app-ink)"
                                 strokeDasharray="2 4"
@@ -240,10 +229,7 @@ export function PaceChart({
                         ) : null}
                         {todayIndex !== null && todayValue !== null ? (
                             <ReferenceDot
-                                fill="var(--color-app-ink)"
-                                r={4}
-                                stroke="var(--color-app-bg)"
-                                strokeWidth={2}
+                                {...chartToday("var(--color-app-ink)")}
                                 x={addDays(from, todayIndex)}
                                 y={todayValue}
                             />

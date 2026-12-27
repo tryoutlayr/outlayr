@@ -1,5 +1,6 @@
 import { useBox } from "@outlayr/shared/use-box";
 
+import { ChartPath, ChartDot } from "@/components/ui/chart-motion";
 import { useViewport } from "@/lib/viewport";
 
 export interface HistoryPoint {
@@ -42,7 +43,7 @@ export function HistoryLine({
         <div className="min-w-0" ref={ref}>
             <svg aria-label={label} className="block" height={height} role="img" width={width}>
                 {path === "" ? null : (
-                    <path
+                    <ChartPath
                         d={path}
                         fill="none"
                         stroke={color}
@@ -52,7 +53,7 @@ export function HistoryLine({
                     />
                 )}
                 {coords.map((point, index) => (
-                    <circle cx={point.x} cy={point.y} fill={color} key={index} r={index === lastIndex ? 4.5 : 2.6} />
+                    <ChartDot cx={point.x} cy={point.y} fill={color} key={index} r={index === lastIndex ? 4.5 : 2.6} />
                 ))}
             </svg>
             <div className="text-muted-foreground text-app-caption mt-1 flex justify-between gap-2">

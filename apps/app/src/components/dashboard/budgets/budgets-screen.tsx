@@ -1037,8 +1037,7 @@ export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setS
         over: overLines.length,
         open: model.open.length,
     };
-    const viewKey = `${period.key}:${tab}:${model.phase}`;
-    const motion = useChanged(viewKey);
+    const motion = useChanged(tab);
     const onTab = (next: BudgetTab) => setSearch({ budget: null, tab: next === "budgets" ? null : next });
     const overEmpty = (
         <EmptyTab
@@ -1111,7 +1110,7 @@ export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setS
                         <PlanButton />
                     </div>
                 </div>
-                <div className="flex flex-1 flex-col" data-motion={motion} key={viewKey}>
+                <div className="flex flex-1 flex-col" data-motion={motion} key={tab}>
                     {content}
                 </div>
             </div>

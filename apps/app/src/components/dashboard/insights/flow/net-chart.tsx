@@ -1,8 +1,11 @@
 import { useMirror } from "@outlayr/shared/lifecycle";
 import { useBox } from "@outlayr/shared/use-box";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 
+import { ChartDot, ChartGroup, ChartPath } from "@/components/ui/chart-motion";
+import { outlineOf } from "@/components/ui/chart-outline";
+import { ChartProbe } from "@/components/ui/chart-probe";
 import { useViewport } from "@/lib/viewport";
 
 import { niceScale } from "../parts";
@@ -75,20 +78,25 @@ function linePathOf(flow: RunningNet, incomeTracking: boolean, geometry: NetGeom
     return path;
 }
 
-function fillPathOf(linePath: string, flow: RunningNet, geometry: NetGeometry) {
-    const [first] = flow.days;
-    if (linePath === "" || flow.days.length === 0 || first === undefined) {
-        return "";
-    }
-    return `${linePath}V${geometry.yZero}H${geometry.xOf(first.index)}Z`;
-}
+/** The line starts on zero, so closing the path from its last day draws the floor. */
+const fillPathOf = (line: string) => `${line}V${outlineOf(line).points[0]?.y ?? 0}Z`;
 
-const dotRadiusOf = (active: boolean, compact: boolean) => {
-    if (active) {
-        return compact ? 5.5 : 7;
-    }
-    return compact ? 2.8 : 4.5;
-};
+/**
+ * The marker's place on the drawn steps. Each day spends the end of its share of the trip on the step itself, so a
+ * scrub climbs the line instead of jumping between two heights.
+ */
+function stepPoint(line: string, position: number) {
+    const days = outlineOf(line).points.filter((_, index) => index % 2 === 1);
+    const index = Math.min(Math.max(position, 0), days.length - 1);
+    const from = days[Math.floor(index)] ?? { x: 0, y: 0 };
+    const to = days[Math.floor(index) + 1] ?? from;
+    const corner = from.y === to.y ? 1 : 0.7;
+    const share = index - Math.floor(index);
+    return {
+        x: from.x + (to.x - from.x) * Math.min(1, share / corner),
+        y: from.y + (to.y - from.y) * Math.max(0, (share - corner) / 0.3),
+    };
+}
 
 function tickIndicesOf(flow: RunningNet, selectedDay: string | null, geometry: NetGeometry, includeDeposits: boolean) {
     const count = flow.days.length;
@@ -234,7 +242,14 @@ export function RunningNetChart({
     const geometry = geometryOf(flow, incomeTracking, width);
     const { compact, height, plotBottom, plotLeft, plotRight, plotTop, ticks, xOf, yOf } = geometry;
     const linePath = linePathOf(flow, incomeTracking, geometry);
-    const fillPath = fillPathOf(linePath, flow, geometry);
+    const area = useRef<SVGPathElement>(null);
+    const drawn = useRef(linePath);
+    const redraw = useRef<((line: string, moving: boolean) => void) | null>(null);
+    const followLine = (line: string, moving: boolean) => {
+        drawn.current = line;
+        area.current?.setAttribute("d", fillPathOf(line));
+        redraw.current?.(line, moving);
+    };
     const selectedValid = selectedDay !== null && flow.days.some((day) => day.day === selectedDay) ? selectedDay : null;
     const activeDay = hoverDay ?? cursorDay ?? selectedValid;
     const activePoint = flow.days.find((day) => day.day === activeDay) ?? null;
@@ -256,7 +271,6 @@ export function RunningNetChart({
         if (day === null) {
             return;
         }
-        setHoverDay(null);
         setCursorDay(day);
         onSelect(day);
     };
@@ -322,34 +336,13 @@ export function RunningNetChart({
         }
     };
 
-    let callout: {
-        anchor: "end" | "start";
-        color: string;
-        label: string;
-        pointX: number;
-        pointY: number;
-        x: number;
-        y: number;
-    } | null = null;
-    if (activePoint !== null && activePoint.entries.length > 0) {
-        const [first] = activePoint.entries;
-        const one = activePoint.entries.length === 1 && first !== undefined;
-        const label = one
-            ? `${first.merchant} ${formatSigned(-first.amount)}`
-            : `${entriesLabel(activePoint.entries.length)} ${formatSigned(-activePoint.spent)}`;
-        const color = one ? categoryColor(first.topId) : categoryColor(activePoint.topCategoryId);
-        const pointX = xOf(activePoint.index);
-        const pointY = yOf(valueOf(activePoint, incomeTracking));
-        const anchor = pointX - 16 < plotLeft + 50 ? "start" : "end";
-        callout = {
-            anchor,
-            color,
-            label,
-            pointX,
-            pointY,
-            x: anchor === "start" ? pointX + 12 : pointX - 8,
-            y: Math.max(plotTop + 12, pointY - 46),
-        };
+    const first = activePoint?.entries[0];
+    let callout: string | null = null;
+    if (activePoint && first) {
+        callout =
+            activePoint.entries.length === 1
+                ? `${first.merchant} ${formatSigned(-first.amount)}`
+                : `${entriesLabel(activePoint.entries.length)} ${formatSigned(-activePoint.spent)}`;
     }
     const lastDay = flow.days.at(-1) ?? null;
     const { days } = flow;
@@ -380,12 +373,13 @@ export function RunningNetChart({
                         setCursorDay(day.day);
                     }
                 }}
+                onBlur={() => setCursorDay(selectedDay)}
                 onKeyDown={onKeyDown}
                 step={1}
                 type="range"
                 value={activeIndex}
             />
-            <div className="relative" style={{ height }}>
+            <div className="relative isolate" style={{ height }}>
                 <svg
                     aria-hidden
                     className="block"
@@ -397,45 +391,44 @@ export function RunningNetChart({
                     viewBox={`0 0 ${width} ${height}`}
                     width={width}
                 >
-                    {ticks.map((tick) => {
-                        const y = yOf(tick);
-                        return (
-                            <g key={tick}>
-                                <path
-                                    d={`M${plotLeft} ${y}H${plotRight}`}
-                                    fill="none"
-                                    stroke={tick === 0 ? "var(--color-app-muted)" : "var(--color-app-rule)"}
-                                    strokeDasharray={tick === 0 && !compact ? "3 4" : undefined}
-                                    strokeWidth={1}
-                                />
-                                <text
-                                    fill="var(--color-app-muted)"
-                                    style={{
-                                        fontFamily: "var(--font-mono)",
-                                        fontSize: TICK_FONT,
-                                        fontWeight: 500,
-                                    }}
-                                    textAnchor="end"
-                                    x={plotLeft - 8}
-                                    y={y + 4}
-                                >
-                                    {formatAmount(tick)}
-                                </text>
-                            </g>
-                        );
-                    })}
-                    {fillPath === "" ? null : (
+                    {ticks.map((tick) => (
+                        <ChartGroup key={tick} x={0} y={yOf(tick)}>
+                            <path
+                                d={`M${plotLeft} 0H${plotRight}`}
+                                fill="none"
+                                stroke={tick === 0 ? "var(--color-app-muted)" : "var(--color-app-rule)"}
+                                strokeDasharray={tick === 0 && !compact ? "3 4" : undefined}
+                                strokeWidth={1}
+                            />
+                            <text
+                                fill="var(--color-app-muted)"
+                                style={{
+                                    fontFamily: "var(--font-mono, monospace)",
+                                    fontSize: TICK_FONT,
+                                    fontWeight: 500,
+                                }}
+                                textAnchor="end"
+                                x={plotLeft - 8}
+                                y={4}
+                            >
+                                {formatAmount(tick)}
+                            </text>
+                        </ChartGroup>
+                    ))}
+                    {linePath === "" ? null : (
                         <path
-                            d={fillPath}
+                            d={fillPathOf(linePath)}
                             data-flow-net="fill"
                             fill="color-mix(in oklab, var(--color-app-ink) 6%, var(--color-app-bg))"
+                            ref={area}
                         />
                     )}
                     {linePath === "" ? null : (
-                        <path
+                        <ChartPath
                             d={linePath}
                             data-flow-net="line"
                             fill="none"
+                            onDraw={followLine}
                             pathLength={1}
                             stroke="var(--color-app-ink)"
                             strokeLinejoin="round"
@@ -450,7 +443,7 @@ export function RunningNetChart({
                                     <text
                                         fill="var(--color-app-ink)"
                                         style={{
-                                            fontFamily: "var(--font-mono)",
+                                            fontFamily: "var(--font-mono, monospace)",
                                             fontSize: LABEL_FONT,
                                             fontWeight: 500,
                                         }}
@@ -462,7 +455,7 @@ export function RunningNetChart({
                                 ) : (
                                     <circle cx={x} cy={plotTop - 8} r={3.5} fill="var(--color-app-income)" />
                                 )}
-                                <path
+                                <ChartPath
                                     d={`M${x} ${plotTop - 2}V${Math.max(plotTop, markerY - 9)}`}
                                     fill="none"
                                     stroke="var(--color-app-muted)"
@@ -473,15 +466,15 @@ export function RunningNetChart({
                         );
                     })}
                     {flow.days.map((day) => (
-                        <circle
+                        <ChartDot
                             cx={xOf(day.index)}
                             cy={yOf(valueOf(day, incomeTracking))}
                             data-flow-net="dot"
                             fill={
                                 day.topCategoryId === null ? "var(--color-app-muted)" : categoryColor(day.topCategoryId)
                             }
-                            key={`day-${day.day}`}
-                            r={dotRadiusOf(activeDay === day.day, compact)}
+                            key={day.index}
+                            r={compact ? 2.8 : 4.5}
                             stroke="var(--color-app-bg)"
                             strokeWidth={1.6}
                         />
@@ -496,7 +489,7 @@ export function RunningNetChart({
                                 fill={activeDay === day.day ? "var(--color-app-ink)" : "var(--color-app-muted)"}
                                 key={`tick-${day.day}`}
                                 style={{
-                                    fontFamily: "var(--font-mono)",
+                                    fontFamily: "var(--font-mono, monospace)",
                                     fontSize: TICK_FONT,
                                     fontWeight: 500,
                                 }}
@@ -512,7 +505,7 @@ export function RunningNetChart({
                         <text
                             fill="var(--color-app-ink)"
                             style={{
-                                fontFamily: "var(--font-mono)",
+                                fontFamily: "var(--font-mono, monospace)",
                                 fontSize: LABEL_FONT,
                                 fontWeight: 500,
                             }}
@@ -523,30 +516,28 @@ export function RunningNetChart({
                             {formatAmount(valueOf(lastDay, incomeTracking))}
                         </text>
                     )}
-                    {callout === null ? null : (
-                        <g>
-                            <path
-                                d={`M${callout.pointX} ${callout.pointY - 10}V${callout.y + 6}`}
-                                fill="none"
-                                stroke={callout.color}
-                                strokeWidth={1}
-                            />
-                            <text
-                                fill={callout.color}
-                                style={{
-                                    fontFamily: "var(--font-mono)",
-                                    fontSize: LABEL_FONT,
-                                    fontWeight: 500,
-                                }}
-                                textAnchor={callout.anchor}
-                                x={callout.x}
-                                y={callout.y}
-                            >
-                                {callout.label}
-                            </text>
-                        </g>
-                    )}
                 </svg>
+                {activePoint === null ? null : (
+                    <ChartProbe
+                        color={
+                            activePoint.topCategoryId === null
+                                ? "var(--color-app-muted)"
+                                : categoryColor(activePoint.topCategoryId)
+                        }
+                        lens={activeDay === selectedValid && hoverDay === null ? undefined : linePath}
+                        plot={{ height: plotBottom - plotTop, width: plotRight - plotLeft, x: plotLeft, y: plotTop }}
+                        pointAt={(x) => stepPoint(drawn.current, (x - xOf(0)) / Math.max(xOf(1) - xOf(0), 1))}
+                        redrawRef={redraw}
+                        width={width}
+                        x={xOf(activePoint.index)}
+                    >
+                        {callout === null ? null : (
+                            <div className="dash-figure border-app-strong bg-app-float text-app-ink rounded-app-lg text-app-label max-w-56 border px-2.5 py-1.5 font-medium wrap-anywhere shadow-(--shadow-app-popover)">
+                                {callout}
+                            </div>
+                        )}
+                    </ChartProbe>
+                )}
             </div>
             <span className="sr-only" id={hintId}>
                 {hint}

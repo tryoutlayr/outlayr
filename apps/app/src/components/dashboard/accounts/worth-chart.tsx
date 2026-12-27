@@ -6,7 +6,7 @@ import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { chartLine, ChartContainer, ChartPoint, ChartTooltip } from "@/components/ui/chart";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +40,8 @@ export function useMonthShort() {
 }
 
 function WorthTick(props: XAxisTickContentProps) {
-    return <EdgeTick {...props} className="text-app-caption" />;
+    // The lens draws its picture of the chart without the page's classes or variables.
+    return <EdgeTick {...props} style={{ fontSize: "var(--text-app-caption, 12px)" }} />;
 }
 
 /** One series over time: a line with dashed rules and a tooltip, in the shadcn chart. */
@@ -52,6 +53,7 @@ export function WorthChart({
     currency,
     data,
     label,
+    lens = false,
     range,
     valueAxis = true,
 }: {
@@ -65,6 +67,8 @@ export function WorthChart({
     currency?: string;
     data: readonly WorthDatum[];
     label: string;
+    /** Magnifies the line under the pointer. */
+    lens?: boolean;
     range: WorthRange;
     /** Hidden grid-only model for the net worth chart; history keeps its value labels. */
     valueAxis?: boolean;
@@ -96,7 +100,10 @@ export function WorthChart({
     return (
         <div className={cn("w-full min-w-0", className)} style={className ? undefined : { aspectRatio }}>
             <ChartContainer aria-label={label} className="h-full w-full" config={{ value: { color, label } }}>
-                <LineChart data={data.map((datum) => ({ ...datum }))} margin={{ bottom: 4, left: 0, right: 8, top: 8 }}>
+                <LineChart
+                    data={data.map((datum) => ({ ...datum }))}
+                    margin={{ bottom: 4, left: valueAxis ? 0 : 2, right: 8, top: 8 }}
+                >
                     <XAxis
                         axisLine={false}
                         dataKey="day"
@@ -134,30 +141,21 @@ export function WorthChart({
                         />
                     ) : null}
                     <ChartTooltip
-                        content={
-                            <ChartTooltipContent
-                                className="min-w-36"
-                                hideLabel
-                                itemCaption={(item) => {
-                                    // SAFETY: Recharts puts each Line's data row object in payload.
-                                    const datum = item.payload as WorthDatum | undefined;
-                                    return datum ? date.full(datum.day) : undefined;
-                                }}
-                                valueFormatter={(value) => money(Number(value), shownIn)}
-                            />
-                        }
-                        cursor={{ stroke: "var(--color-app-rule)", strokeDasharray: "3 3", strokeWidth: 1 }}
+                        className="min-w-36"
+                        color={color}
+                        hideLabel
+                        itemCaption={(item) => {
+                            // SAFETY: Recharts puts each Line's data row object in payload.
+                            const datum = item.payload as WorthDatum | undefined;
+                            return datum ? date.full(datum.day) : undefined;
+                        }}
+                        lens={lens ? data.map((datum) => datum.value).join(",") : undefined}
+                        valueFormatter={(value) => money(Number(value), shownIn)}
                     />
                     <Line
-                        activeDot={{
-                            fill: color,
-                            r: 4,
-                            stroke: "var(--color-app-bg)",
-                            strokeWidth: 2,
-                        }}
+                        {...chartLine()}
                         dataKey="value"
-                        dot={{ fill: color, r: 2.5, stroke: "var(--color-app-bg)", strokeWidth: 1 }}
-                        isAnimationActive={false}
+                        dot={<ChartPoint fill={color} />}
                         name="value"
                         stroke={color}
                         strokeWidth={2}

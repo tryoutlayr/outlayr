@@ -27,7 +27,7 @@ export function EdgeTick({
         <Text
             className={className}
             fill="var(--color-app-muted)"
-            style={{ fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", ...style }}
+            style={{ fontFamily: "var(--font-mono, monospace)", fontVariantNumeric: "tabular-nums", ...style }}
             textAnchor={anchor}
             verticalAnchor={verticalAnchor}
             x={x}

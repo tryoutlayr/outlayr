@@ -6,6 +6,7 @@ import { useIntlayer } from "react-intlayer";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
@@ -281,11 +282,11 @@ function CategoryEvidence({
                                     </span>
                                 </span>
                                 <span className="bg-app-fill h-[7px] w-16 shrink-0 overflow-hidden rounded-[2px]">
-                                    <span
+                                    <ChartSpan
+                                        value={Math.min(Math.max(merchant.share, 0), 1) * 100}
                                         className="block h-full rounded-[2px]"
                                         style={{
                                             background: color,
-                                            width: `${Math.min(Math.max(merchant.share, 0), 1) * 100}%`,
                                         }}
                                     />
                                 </span>

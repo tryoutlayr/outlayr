@@ -1,9 +1,10 @@
 import { useBox } from "@outlayr/shared/use-box";
-import { useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import { useRef, useState } from "react";
+import type { ComponentProps, KeyboardEvent, PointerEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
+import { ChartDot, ChartGroup, ChartPath, ChartSpan, useChartSpring } from "@/components/ui/chart-motion";
 import type { Period } from "@/lib/dashboard-series-period";
 import { cn } from "@/lib/utils";
 
@@ -258,8 +259,7 @@ const CHART_CSS = `
 @keyframes app-rank-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   [data-rank-line] { stroke-dasharray: 1; animation: app-rank-draw var(--duration-app-dissolve) var(--ease-app-slide) both; }
-  [data-rank-move] { transition: transform var(--duration-app-dissolve) var(--ease-app-dissolve), opacity var(--duration-app-dissolve) var(--ease-app-dissolve); }
-  [data-rank-label] { transition: transform var(--duration-app-dissolve) var(--ease-app-dissolve), opacity var(--duration-app-dissolve) var(--ease-app-dissolve); }
+  [data-rank-move] { transition: opacity var(--duration-app-dissolve) var(--ease-app-dissolve); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-rank-line] { animation: none; stroke-dasharray: none; }
@@ -327,12 +327,10 @@ function SinglePeriodBars({
                                 <span className="text-app-label min-w-0 truncate font-medium">{name}</span>
                             </span>
                             <span aria-hidden className="bg-app-fill h-2.5 w-full overflow-hidden rounded-xs">
-                                <span
+                                <ChartSpan
                                     className="block h-full rounded-xs"
-                                    style={{
-                                        background: color,
-                                        width: `${top === 0 ? 0 : Math.min((Math.abs(value) / top) * 100, 100)}%`,
-                                    }}
+                                    style={{ background: color }}
+                                    value={top === 0 ? 0 : Math.min((Math.abs(value) / top) * 100, 100)}
                                 />
                             </span>
                             <span className="dash-figure text-app-label text-right font-medium whitespace-nowrap">
@@ -406,8 +404,8 @@ function ChartSeries({
                                 return null;
                             }
                             return (
-                                <g key={`${mode}-${series.id}-${index}`}>
-                                    <path
+                                <g key={index}>
+                                    <ChartPath
                                         data-rank-line
                                         d={d}
                                         fill="none"
@@ -416,7 +414,7 @@ function ChartSeries({
                                         strokeLinecap="round"
                                         strokeWidth={(active ? activeWidth : lineWidth) + 5}
                                     />
-                                    <path
+                                    <ChartPath
                                         data-rank-line
                                         d={d}
                                         fill="none"
@@ -430,20 +428,15 @@ function ChartSeries({
                         })}
                         {points.map((point) =>
                             point === null ? null : (
-                                <g
-                                    data-rank-move
+                                <ChartDot
+                                    cx={point.x}
+                                    cy={point.y}
+                                    fill={color}
                                     key={point.index}
-                                    style={{ transform: `translate(${point.x}px, ${point.y}px)` }}
-                                >
-                                    <circle
-                                        cx={0}
-                                        cy={0}
-                                        fill={color}
-                                        r={dotRadius(active, scrubIndex === point.index)}
-                                        stroke="var(--color-app-bg)"
-                                        strokeWidth={2}
-                                    />
-                                </g>
+                                    r={dotRadius(active, scrubIndex === point.index)}
+                                    stroke="var(--color-app-bg)"
+                                    strokeWidth={2}
+                                />
                             )
                         )}
                         <path
@@ -466,6 +459,19 @@ function ChartSeries({
             })}
         </>
     );
+}
+
+function RankLabel({ style, y, ...props }: ComponentProps<typeof Button> & { y: number }) {
+    const ref = useRef<HTMLButtonElement>(null);
+    useChartSpring(
+        () => ({ y }),
+        (frame) => {
+            if (ref.current) {
+                ref.current.style.translate = `0 ${frame.y}px`;
+            }
+        }
+    );
+    return <Button {...props} ref={ref} style={{ ...style, translate: `0 ${y}px` }} />;
 }
 
 export function MoverChart({
@@ -686,32 +692,29 @@ export function MoverChart({
                                       </text>
                                   );
                               })
-                            : scale.ticks.map((tick) => {
-                                  const y = yOfAmount(tick);
-                                  return (
-                                      <g key={tick}>
-                                          <path
-                                              d={`M${plotLeft} ${y}H${plotRight}`}
-                                              fill="none"
-                                              stroke={tick === 0 ? "var(--color-app-ghost)" : "var(--color-app-rule)"}
-                                              strokeWidth={1}
-                                          />
-                                          <text
-                                              fill="var(--color-app-muted)"
-                                              style={{
-                                                  fontFamily: "var(--font-mono)",
-                                                  fontSize: TICK_FONT,
-                                                  fontWeight: 500,
-                                              }}
-                                              textAnchor="end"
-                                              x={plotLeft - 8}
-                                              y={y + 4}
-                                          >
-                                              {formatAxis(tick)}
-                                          </text>
-                                      </g>
-                                  );
-                              })}
+                            : scale.ticks.map((tick) => (
+                                  <ChartGroup key={tick} x={0} y={yOfAmount(tick)}>
+                                      <path
+                                          d={`M${plotLeft} 0H${plotRight}`}
+                                          fill="none"
+                                          stroke={tick === 0 ? "var(--color-app-ghost)" : "var(--color-app-rule)"}
+                                          strokeWidth={1}
+                                      />
+                                      <text
+                                          fill="var(--color-app-muted)"
+                                          style={{
+                                              fontFamily: "var(--font-mono)",
+                                              fontSize: TICK_FONT,
+                                              fontWeight: 500,
+                                          }}
+                                          textAnchor="end"
+                                          x={plotLeft - 8}
+                                          y={4}
+                                      >
+                                          {formatAxis(tick)}
+                                      </text>
+                                  </ChartGroup>
+                              ))}
                         {columns.map((column, index) => (
                             <g key={column.key}>
                                 {mode === "rank" ? (
@@ -738,13 +741,15 @@ export function MoverChart({
                             </g>
                         ))}
                         {scrubIndex === null ? null : (
-                            <path
-                                d={`M${xOf(scrubIndex)} ${axisTop - 2}V${plotBottom}`}
-                                fill="none"
-                                stroke="var(--color-app-rule)"
-                                strokeDasharray="3 3"
-                                strokeWidth={1}
-                            />
+                            <ChartGroup x={xOf(scrubIndex)} y={0}>
+                                <path
+                                    d={`M0 ${axisTop - 2}V${plotBottom}`}
+                                    fill="none"
+                                    stroke="var(--color-app-rule)"
+                                    strokeDasharray="3 3"
+                                    strokeWidth={1}
+                                />
+                            </ChartGroup>
                         )}
                         <ChartSeries
                             activeId={activeId}
@@ -782,7 +787,7 @@ export function MoverChart({
                                         viewBox={`0 0 ${width} ${height}`}
                                         width={width}
                                     >
-                                        <path
+                                        <ChartPath
                                             d={`M${startX} ${item.pointY} H${bendX} L${labelX - 12} ${item.y}`}
                                             fill="none"
                                             stroke={color}
@@ -790,26 +795,25 @@ export function MoverChart({
                                         />
                                     </svg>
                                 ) : null}
-                                <Button
+                                <RankLabel
                                     aria-pressed={selected}
                                     className="rounded-app-xs text-app-label text-app-ink absolute top-0 h-auto min-h-5 justify-between gap-2 px-0 py-0 text-left font-medium hover:bg-transparent focus-visible:bg-transparent"
                                     data-inspected={selected ? "true" : undefined}
-                                    data-rank-label
                                     onClick={() => choose(item.id)}
                                     onPointerEnter={() => setHoverId(item.id)}
                                     onPointerLeave={() => setHoverId(null)}
                                     style={{
                                         color: wantsLeader && !leader ? color : undefined,
                                         left: labelX,
-                                        transform: `translateY(${item.y - 10}px)`,
                                         width: width - labelX,
                                     }}
                                     type="button"
                                     variant="ghost"
+                                    y={item.y - 10}
                                 >
                                     <span className="min-w-0 truncate">{item.name}</span>
                                     <span className="dash-figure shrink-0 whitespace-nowrap">{item.amount}</span>
-                                </Button>
+                                </RankLabel>
                             </span>
                         );
                     })}

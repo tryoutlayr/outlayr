@@ -15,6 +15,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -142,19 +143,21 @@ function PreviewBars({
             <div aria-hidden className="relative flex h-[84px] items-end gap-2 pt-2">
                 {history.map((window, index) => (
                     <div className="flex h-full flex-1 items-end justify-center" key={window.from}>
-                        <i
+                        <ChartSpan
                             className="block w-[56%] rounded-t-xs"
+                            dimension="height"
                             style={{
                                 background: index === history.length - 1 ? color : "var(--color-app-strong)",
-                                height: `${Math.max(0, (window.spent / top) * 100)}%`,
                             }}
+                            value={Math.max(0, (window.spent / top) * 100)}
                         />
                     </div>
                 ))}
                 {limit > 0 ? (
-                    <i
+                    <ChartSpan
                         className="border-app-ink pointer-events-none absolute inset-x-0 border-t border-dashed"
-                        style={{ bottom: `${(limit / top) * 100}%` }}
+                        dimension="bottom"
+                        value={(limit / top) * 100}
                     />
                 ) : null}
             </div>

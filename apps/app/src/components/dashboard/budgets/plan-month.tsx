@@ -61,7 +61,6 @@ function MonthBar({ view }: { view: MonthView }) {
             params: { month: key },
             search: (prev) => prev,
             to: "/budgets/plan/$month",
-            viewTransition: viewTransition("dissolve"),
         });
     return (
         <div className="border-app-rule border-b">
@@ -531,7 +530,7 @@ function PlanMonthBody({ periodKey }: { periodKey: string }) {
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
             <MonthBar view={view} />
-            <div className="flex min-w-0 flex-1 flex-col" data-motion="dissolve" key={view.month.key}>
+            <div className="flex min-w-0 flex-1 flex-col" data-motion="dissolve">
                 {empty ? (
                     <EmptyMonth view={view} />
                 ) : (

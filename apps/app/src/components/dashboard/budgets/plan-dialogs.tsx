@@ -19,6 +19,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
+import { ChartHighlight, ChartSpan } from "@/components/ui/chart-motion";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -267,11 +268,13 @@ function PlanChart({
     return (
         <fieldset aria-label={label} className="relative m-0 w-full min-w-0 border-0 p-0">
             <div className="relative flex h-[84px] items-end gap-1 pt-2">
+                <ChartHighlight active={selected} className="bg-app-ink z-10 rounded-full" layout={months} />
                 {typicalPct === null ? null : (
-                    <i
+                    <ChartSpan
                         aria-hidden
                         className="border-muted-foreground pointer-events-none absolute inset-x-0 border-t border-dashed"
-                        style={{ bottom: `${typicalPct}%` }}
+                        dimension="bottom"
+                        value={typicalPct}
                     />
                 )}
                 {months.map((month) => {
@@ -307,18 +310,21 @@ function PlanChart({
                             }}
                             type="button"
                         >
-                            <span className="flex h-full w-full items-end justify-center">
-                                <span
-                                    className="relative block w-[56%] rounded-t-xs"
-                                    style={{ background: fill, height: `${height}%` }}
-                                >
-                                    {active ? (
-                                        <i
-                                            aria-hidden
-                                            className="bg-app-ink absolute -top-2 left-1/2 size-2.5 -translate-x-1/2 rounded-full"
-                                        />
-                                    ) : null}
-                                </span>
+                            <span className="relative flex h-full w-full items-end justify-center">
+                                <ChartSpan
+                                    className="block w-[56%] rounded-t-xs"
+                                    dimension="height"
+                                    style={{ background: fill }}
+                                    value={height}
+                                />
+                                {active ? (
+                                    <span
+                                        aria-hidden
+                                        className="absolute left-1/2 size-2.5 -translate-x-1/2"
+                                        data-chart-active=""
+                                        style={{ bottom: `calc(${height}% - 2px)` }}
+                                    />
+                                ) : null}
                             </span>
                         </button>
                     );

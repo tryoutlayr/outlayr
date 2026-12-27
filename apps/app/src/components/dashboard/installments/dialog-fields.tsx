@@ -6,6 +6,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { MoneyGroup } from "@/components/dashboard/accounts/money-group";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { DateField } from "@/components/ui/date-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -56,7 +57,7 @@ export function Intro({
                 </div>
             </div>
             <div aria-hidden className="bg-app-strong relative h-1.5 overflow-hidden rounded-full">
-                <div className="bg-app-ink h-full rounded-full opacity-85" style={{ width: `${progress}%` }} />
+                <ChartSpan className="bg-app-ink block h-full rounded-full opacity-85" value={progress} />
                 <div
                     className="absolute inset-0"
                     style={{

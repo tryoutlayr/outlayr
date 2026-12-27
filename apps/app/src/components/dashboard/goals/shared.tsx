@@ -7,6 +7,7 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
@@ -144,10 +145,11 @@ export function GoalMeter({
                 value={width}
             />
             {mode === "pace" && even !== null ? (
-                <i
+                <ChartSpan
                     aria-hidden
-                    className="bg-app-ink absolute top-1/2 h-3.5 w-px -translate-y-1/2"
-                    style={{ left: `calc(${clamp(even) * 100}% - 0.5px)` }}
+                    className="bg-app-ink absolute top-1/2 h-3.5 w-px -translate-x-1/2 -translate-y-1/2"
+                    dimension="left"
+                    value={clamp(even) * 100}
                 />
             ) : null}
         </div>
