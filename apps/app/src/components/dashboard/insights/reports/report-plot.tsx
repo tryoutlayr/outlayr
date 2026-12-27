@@ -129,7 +129,11 @@ export function ReportPlot({ grouping, kind, label, onSelect, report, selected, 
                             <span className="dash-figure text-app-label text-app-ink min-w-12 font-medium whitespace-nowrap">
                                 {columnName}
                             </span>
-                            <div className="bg-app-fill relative flex h-6 w-full min-w-0 overflow-hidden rounded-[1px] @2xl:h-8">
+                            <div
+                                className="bg-app-fill relative flex h-6 w-full min-w-0 overflow-hidden rounded-[1px] @2xl:h-8"
+                                // Only a stack of the same rows adds up to the whole while its parts travel.
+                                key={segments.map(({ key }) => key).join(" ")}
+                            >
                                 {segments.map(({ key, selection, ...segment }, index) => (
                                     <Segment
                                         {...segment}

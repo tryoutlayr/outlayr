@@ -237,6 +237,7 @@ export function ChartHighlight({
     const animated = useChartAnimated();
     const ref = useRef<HTMLSpanElement>(null);
     const spring = useRef<ReturnType<typeof createSpring<keyof Box>> | null>(null);
+    const width = useRef(0);
     const move = useLatest(() => {
         const element = ref.current;
         const plot = element?.parentElement;
@@ -251,14 +252,16 @@ export function ChartHighlight({
         }
         element.hidden = false;
         const origin = plot.getBoundingClientRect();
-        // Shares of the plot, so a resize carries the highlight along without a trip of its own.
+        // Shares of the plot, so a resize carries the highlight along between two measures.
         const box: Box = {
             height: (target.height / plot.clientHeight) * 100,
             left: ((target.left - origin.left - plot.clientLeft) / plot.clientWidth) * 100,
             top: ((target.top - origin.top - plot.clientTop) / plot.clientHeight) * 100,
             width: (target.width / plot.clientWidth) * 100,
         };
-        if (spring.current && animated) {
+        const resized = width.current !== plot.clientWidth;
+        width.current = plot.clientWidth;
+        if (spring.current && animated && !resized) {
             spring.current.to(box);
             return;
         }

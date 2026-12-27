@@ -8,7 +8,8 @@ import type { TooltipPayloadEntry, TooltipValueType } from "recharts";
 import { cn } from "@/lib/utils";
 
 import { ChartDot, usePathMotion } from "./chart-motion";
-import { ChartProbe, heightAt } from "./chart-probe";
+import { heightAt, stretchesOf } from "./chart-outline";
+import { ChartProbe } from "./chart-probe";
 
 const INITIAL_DIMENSION = { height: 200, width: 320 } as const;
 
@@ -140,12 +141,28 @@ export function ChartPoint({ cx, cy, fill, r = 2.5 }: { cx?: number; cy?: number
 /** Spread onto a ReferenceDot for the day the ledger is on. */
 export const chartToday = (color: string) => ({ ...drawnBy(<ChartPoint />), fill: color, r: 4 });
 
+const drawnLines = new WeakMap<SVGPathElement, { d: string; stretches: ReturnType<typeof stretchesOf> }>();
+
+/** A long line costs milliseconds to parse, and it only changes while it travels. */
+function readStretches(line: SVGPathElement) {
+    const d = line.getAttribute("d") ?? "";
+    const known = drawnLines.get(line);
+    if (known?.d === d) {
+        return known.stretches;
+    }
+    const stretches = stretchesOf(d);
+    drawnLines.set(line, { d, stretches });
+    return stretches;
+}
+
 /** Recharts still decides which data point is active. This only draws the marks for it. */
 export function ChartCursor({ children, color, lens }: { children?: React.ReactNode; color: string; lens?: string }) {
     const host = React.useContext(HostContext);
     const redraw = React.useContext(RedrawContext);
     const plot = RechartsPrimitive.usePlotArea();
     const active = RechartsPrimitive.useActiveTooltipCoordinate();
+    const label = RechartsPrimitive.useActiveTooltipLabel();
+    const scale = RechartsPrimitive.useXAxisScale();
     const width = RechartsPrimitive.useChartWidth();
     if (!host || !plot || !active || !width) {
         return null;
@@ -154,13 +171,14 @@ export function ChartCursor({ children, color, lens }: { children?: React.ReactN
         const lines = [...host.querySelectorAll<SVGPathElement>("[data-chart-line]")].toSorted(
             (a, b) => Number(a.dataset.chartLine) - Number(b.dataset.chartLine)
         );
-        const line = lines.find((path) => {
-            const box = path.getBBox();
-            return x >= box.x - 0.5 && x <= box.x + box.width + 0.5;
-        });
+        for (const line of lines) {
+            const y = heightAt(readStretches(line), x);
+            if (y !== null) {
+                return { x, y };
+            }
+        }
         // A single day has a point and no line.
-        const alone = host.querySelector<SVGCircleElement>("[data-chart-point]")?.cy.baseVal.value;
-        return { x, y: line ? heightAt(line, x) : (alone ?? active.y) };
+        return { x, y: host.querySelector<SVGCircleElement>("[data-chart-point]")?.cy.baseVal.value ?? active.y };
     };
     return createPortal(
         <ChartProbe
@@ -170,7 +188,8 @@ export function ChartCursor({ children, color, lens }: { children?: React.ReactN
             pointAt={pointAt}
             redrawRef={redraw}
             width={width}
-            x={active.x}
+            // A resize moves the point, and Recharts keeps the old coordinate until the pointer moves again.
+            x={scale?.(label) ?? active.x}
         >
             {children}
         </ChartProbe>,

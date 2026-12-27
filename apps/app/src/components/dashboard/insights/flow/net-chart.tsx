@@ -526,7 +526,9 @@ export function RunningNetChart({
                         }
                         lens={activeDay === selectedValid && hoverDay === null ? undefined : linePath}
                         plot={{ height: plotBottom - plotTop, width: plotRight - plotLeft, x: plotLeft, y: plotTop }}
-                        pointAt={(x) => stepPoint(drawn.current, (x - xOf(0)) / Math.max(xOf(1) - xOf(0), 1))}
+                        pointAt={(x) =>
+                            stepPoint(drawn.current, days.length > 1 ? (x - xOf(0)) / (xOf(1) - xOf(0)) : 0)
+                        }
                         redrawRef={redraw}
                         width={width}
                         x={xOf(activePoint.index)}

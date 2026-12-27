@@ -258,13 +258,9 @@ export function WaterfallChart({
         }
     };
 
-    const activeIndex = Math.max(
-        flow.bars.findIndex((bar) => bar.id === activeId),
-        0
-    );
-    const highlighted = flow.bars.findIndex(
-        (bar) => bar.id === activeId || (hoverId === null && barKeyOf(bar) === selectedKey)
-    );
+    const current = flow.bars.findIndex((bar) => bar.id === activeId);
+    const activeIndex = Math.max(current, 0);
+    const highlighted = current === -1 ? flow.bars.findIndex((bar) => barKeyOf(bar) === selectedKey) : current;
     const keyboardInput = (
         <input
             aria-describedby={hintId}

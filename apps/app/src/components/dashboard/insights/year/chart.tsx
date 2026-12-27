@@ -156,12 +156,12 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                             >
                                 {plot.segments
                                     .filter((segment) => segment.length > 1)
-                                    .map((segment, index) => (
+                                    .map((segment) => (
                                         <ChartPath
                                             d={pathOf(segment)}
                                             data-year="line"
                                             fill="none"
-                                            key={index}
+                                            key={segment[0]?.index}
                                             stroke="var(--color-app-ink)"
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -249,7 +249,14 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                     </div>
                     {marked === -1 ? null : (
                         <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 top-0", PLOT_HEIGHT)}>
-                            <YearMarker index={marked} plot={plot} />
+                            <YearMarker
+                                index={marked}
+                                // There is no line to ride over a missing month.
+                                key={plot.segments.findIndex((segment) =>
+                                    segment.some(({ index }) => index === marked)
+                                )}
+                                plot={plot}
+                            />
                         </div>
                     )}
                 </div>

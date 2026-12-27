@@ -21,21 +21,6 @@ interface Point {
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, Math.max(0, max)));
 
-/** The height of a drawn line at `x`. A curve's length does not grow evenly with x, so this searches for it. */
-export function heightAt(path: SVGPathElement, x: number) {
-    let low = 0;
-    let high = path.getTotalLength();
-    for (let step = 0; step < 16; step += 1) {
-        const middle = (low + high) / 2;
-        if (path.getPointAtLength(middle).x < x) {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-    return path.getPointAtLength(high).y;
-}
-
 interface ChartProbeProps {
     children?: ReactNode;
     color: string;
@@ -57,7 +42,7 @@ export function ChartProbe({ children, color, lens, plot, pointAt, redrawRef, wi
     const glass = useRef<HTMLSpanElement>(null);
     const marker = useRef<HTMLSpanElement>(null);
     const tip = useRef<HTMLDivElement>(null);
-    const position = useRef({ across: 0, down: 0, x });
+    const position = useRef({ across: 0, side: 0, x });
     const size = lens === undefined ? 0 : 2 * (width < 560 ? 34 : 43);
     const gap = size / 2 + 12;
     const draw = useLatest(() => {
@@ -75,8 +60,11 @@ export function ChartProbe({ children, color, lens, plot, pointAt, redrawRef, wi
         }
         if (tip.current) {
             const { offsetHeight, offsetWidth } = tip.current;
-            const left = point.x - offsetWidth / 2 + (frame.across / 100) * (offsetWidth / 2 + gap);
-            const top = point.y - offsetHeight / 2 + (frame.down / 100) * (offsetHeight / 2 + gap);
+            // It changes side on an arc over or under the marker, never across it.
+            const across = clamp(frame.across / 100 + 1, 2) - 1;
+            const down = (frame.side / 100) * Math.sqrt(1 - across ** 2);
+            const left = point.x - offsetWidth / 2 + across * (offsetWidth / 2 + gap);
+            const top = point.y - offsetHeight / 2 + down * (offsetHeight / 2 + gap);
             tip.current.style.translate = `${clamp(left, width - offsetWidth)}px ${
                 plot.y + clamp(top - plot.y, plot.height - offsetHeight)
             }px`;
@@ -87,13 +75,11 @@ export function ChartProbe({ children, color, lens, plot, pointAt, redrawRef, wi
             const tipWidth = tip.current?.offsetWidth ?? 0;
             const tipHeight = tip.current?.offsetHeight ?? 0;
             // Right of the marker, else left, else above, else below. 100 is one full step out from its centre.
+            const side = pointAt(x).y - gap - tipHeight >= plot.y ? -100 : 100;
             if (x + gap + tipWidth <= width) {
-                return { across: 100, down: 0, x };
+                return { across: 100, side, x };
             }
-            if (x - gap >= tipWidth) {
-                return { across: -100, down: 0, x };
-            }
-            return { across: 0, down: pointAt(x).y - gap - tipHeight >= plot.y ? -100 : 100, x };
+            return { across: x - gap >= tipWidth ? -100 : 0, side, x };
         },
         (frame) => {
             position.current = frame;

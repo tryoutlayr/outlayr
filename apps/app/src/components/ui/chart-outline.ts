@@ -57,6 +57,46 @@ export function heightOn(points: readonly Point[], x: number) {
     return before?.y ?? 0;
 }
 
+/** The unbroken stretches of a drawn line, ready to read heights from. */
+export const stretchesOf = (d: string) =>
+    d
+        .split("M")
+        .slice(1)
+        .map((stretch) => ({ points: outlineOf(`M${stretch}`).points, step: stretch.includes("C") ? 3 : 1 }));
+
+/** The height of a line at `x`, or null where it draws nothing. */
+export function heightAt(stretches: ReturnType<typeof stretchesOf>, x: number) {
+    for (const { points, step } of stretches) {
+        const [first] = points;
+        const last = points.at(-1);
+        if (!first || !last || x < first.x - 0.5 || x > last.x + 0.5) {
+            continue;
+        }
+        const inside = Math.min(Math.max(x, first.x), last.x);
+        for (let index = step; index < points.length; index += step) {
+            const from = points[index - step];
+            const to = points[index];
+            if (from && to && inside <= to.x) {
+                const share = to.x === from.x ? 1 : (inside - from.x) / (to.x - from.x);
+                const [start, end] = step === 3 ? [points[index - 2], points[index - 1]] : [];
+                if (!start || !end) {
+                    return from.y + share * (to.y - from.y);
+                }
+                // A monotone curve keeps its handles at thirds of the way across, so x is a straight function of t.
+                const rest = 1 - share;
+                return (
+                    rest ** 3 * from.y +
+                    3 * rest ** 2 * share * start.y +
+                    3 * rest * share ** 2 * end.y +
+                    share ** 3 * to.y
+                );
+            }
+        }
+        return last.y;
+    }
+    return null;
+}
+
 const isOneLine = ({ gaps }: Outline) => gaps.filter((gap) => gap.includes("M")).length === 1;
 
 /**
