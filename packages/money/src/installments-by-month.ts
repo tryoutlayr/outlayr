@@ -141,43 +141,70 @@ export function countedParts(
         ...(onPurchaseDay > 0 ? [{ date, installment: null, key: id, weight: onPurchaseDay }] : []),
         ...rows.map((row, index) => ({
             date: row.dueDate,
-            installment: { of: rows.length, planId, sequence: row.sequence },
+            // Deleting a middle one leaves fewer rows than the last sequence.
+            installment: { of: Math.max(rows.length, rows.at(-1)?.sequence ?? 0), planId, sequence: row.sequence },
             key: `${id}:${index}`,
             weight: row.amount,
         })),
     ];
-    // Running totals round, never the parts, so no cent is lost by month or by category. The last column and the last
-    // row hold the running value unrounded, for a value finer than a cent.
+    // Running totals round, never the parts, so no cent is lost. The last month takes what is left, unrounded, for a
+    // value finer than a cent.
     const decimals = decimalsFor(displayCurrency);
-    const byCategory = [...running(allocations.map((one) => one.amount)).slice(0, -1), amount];
-    const byDate = running(slots.map((slot) => slot.weight));
-    const upTo = (slot: number, allocation: number) => {
-        const sum = byCategory[allocation + 1] ?? 0;
-        return slot === slots.length - 1 ? sum : roundMoney((sum * (byDate[slot + 1] ?? 0)) / total, decimals);
-    };
-    return slots.map(({ weight: _, ...slot }, at) => {
-        const between = (allocation: number) =>
-            allocation < 0 ? 0 : upTo(at, allocation) - (at === 0 ? 0 : upTo(at - 1, allocation));
+    const left = allocations.map((one) => one.amount);
+    let weight = 0;
+    let given = 0;
+    return slots.map(({ weight: own, ...slot }, at) => {
+        weight += own;
+        const upTo =
+            at === slots.length - 1 ? amount : Math.min(amount, roundMoney((amount * weight) / total, decimals));
+        const part = tidy(upTo - given);
+        given = upTo;
+        const shares = at === slots.length - 1 ? [...left] : shareOut(part, left, allocations, decimals);
+        for (const [index, share] of shares.entries()) {
+            left[index] = tidy((left[index] ?? 0) - share);
+        }
         return {
             ...slot,
-            allocations: allocations.map(({ categoryId }, index) => ({
-                amount: tidy(between(index) - between(index - 1)),
-                categoryId,
-            })),
-            amount: tidy(between(allocations.length - 1)),
+            allocations: allocations.map(({ categoryId }, index) => ({ amount: shares[index] ?? 0, categoryId })),
+            amount: part,
         };
     });
 }
 
-function running(amounts: readonly number[]): number[] {
-    const sums = [0];
-    for (const amount of amounts) {
-        sums.push((sums.at(-1) ?? 0) + amount);
+/**
+ * One month's amount over what each category still has to count: whole cents by largest remainder, never more than a
+ * category has left, so none goes negative. Ties go by category, never by position, which differs between devices.
+ */
+function shareOut(part: number, left: readonly number[], allocations: readonly Allocation[], decimals: number) {
+    if (left.length === 1) {
+        return [part];
     }
-    return sums;
+    const cent = 10 ** -decimals;
+    const all = left.reduce((sum, one) => sum + one, 0);
+    const shares = left.map((one) => {
+        const exact = all > 0 ? tidy((part * one) / all / cent) : 0;
+        return { cents: Math.floor(exact), rest: tidy(exact % 1) };
+    });
+    const amounts = shares.map(({ cents }) => roundMoney(cents * cent, decimals));
+    const byRest = [...left.keys()].sort(
+        (a, b) =>
+            (shares[b]?.rest ?? 0) - (shares[a]?.rest ?? 0) ||
+            (left[b] ?? 0) - (left[a] ?? 0) ||
+            ((allocations[a]?.categoryId ?? "") < (allocations[b]?.categoryId ?? "") ? -1 : 1)
+    );
+    let over = tidy(part - amounts.reduce((sum, one) => sum + one, 0));
+    // A cent each first. A category with less than a cent left takes that, and the second round places the difference.
+    for (const most of [cent, Number.POSITIVE_INFINITY]) {
+        for (const index of byRest) {
+            const more = Math.max(0, Math.min(most, over, tidy((left[index] ?? 0) - (amounts[index] ?? 0))));
+            amounts[index] = tidy((amounts[index] ?? 0) + more);
+            over = tidy(over - more);
+        }
+    }
+    return amounts;
 }
 
-// Subtracting two running totals leaves a float tail (66.66 - 33.33); ten places keeps every digit money holds.
+// Subtracting leaves a float tail (66.66 - 33.33); ten places keeps every digit money holds.
 const tidy = (value: number) => roundMoney(value, 10);
 
 /**
@@ -212,6 +239,10 @@ export type Counted<Row> = Omit<Row, "amount" | "categoryId" | "date"> & {
 interface Books {
     parts: PartsByEntry;
     schedules: SchedulesByPurchase;
+    /** {@link wholeValues} of the rows, from a caller that already has them. */
+    values?: readonly (number | null)[] | undefined;
+    /** Keeps only these categories, after the cut: cutting a category by itself can round it a cent apart. */
+    within?: ((categoryId: string | null) => boolean) | undefined;
 }
 
 interface Window {
@@ -219,25 +250,55 @@ interface Window {
     since?: Date | null;
 }
 
+/**
+ * What each row counts whole. A purchase in installments converts by itself: in the cell of its day its last cent
+ * depends on the order of the rows around it, and here only its months are compared, not the day.
+ */
+export function wholeValues(
+    rows: readonly (DatedValuable & { id: string })[],
+    schedules: SchedulesByPurchase,
+    displayCurrency: string,
+    rates: RateTable
+): (number | null)[] {
+    if (schedules.size === 0) {
+        return valueDatedRowsIn(rows, displayCurrency, rates);
+    }
+    const others = valueDatedRowsIn(
+        rows.filter((row) => !schedules.has(row.id)),
+        displayCurrency,
+        rates
+    );
+    let next = 0;
+    return rows.map((row) => {
+        if (schedules.has(row.id)) {
+            return valueDatedRowsIn([row], displayCurrency, rates)[0] ?? null;
+        }
+        next += 1;
+        return others[next - 1] ?? null;
+    });
+}
+
 // Valued whole first: converting each part at its own due day would move the purchase's total.
 function countedOf<Row extends DatedValuable & Allocation & { id: string }>(
     rows: readonly Row[],
     { now, since = null }: Window,
-    { parts, schedules }: Books,
+    { parts, schedules, values: known, within }: Books,
     displayCurrency: string,
     rates: RateTable
 ): { allocations: Allocation[]; entry: Counted<Row> }[] {
-    const values = valueDatedRowsIn(rows, displayCurrency, rates);
+    const values = known ?? wholeValues(rows, schedules, displayCurrency, rates);
     const counted = rows.flatMap((row, index) => {
         const value = values[index] ?? null;
         const whole = { amount: value ?? 0, categoryId: row.categoryId, date: row.date, id: row.id };
         const schedule = row.income ? undefined : schedules.get(row.id);
         return countedParts(whole, allocationsFor(whole, parts.get(row.id) ?? []), schedule, displayCurrency)
             .filter(({ date }) => date <= now && (since === null || date >= since))
-            .map(({ allocations, ...part }) => ({
-                allocations,
-                entry: { ...row, ...part, categoryId: row.categoryId, unvalued: value === null },
-            }));
+            .flatMap(({ allocations: all, ...part }) => {
+                const allocations = within ? all.filter(({ categoryId }) => within(categoryId)) : all;
+                const amount = within ? allocations.reduce((sum, one) => sum + one.amount, 0) : part.amount;
+                const entry = { ...row, ...part, amount, categoryId: row.categoryId, unvalued: value === null };
+                return allocations.length > 0 ? [{ allocations, entry }] : [];
+            });
     });
     return schedules.size > 0 ? counted.sort((a, b) => a.entry.date.getTime() - b.entry.date.getTime()) : counted;
 }

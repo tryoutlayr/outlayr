@@ -10,7 +10,7 @@ import type { InstallmentRow } from "./installment-rows";
 import { useSchedules } from "./installment-schedules";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
-import { categoryScopedRows, partInScope } from "./splits-core";
+import { partInScope } from "./splits-core";
 import { useDecoratedRows } from "./transactions";
 import { lentInTransfers, unsentInOutbox } from "./transactions-core";
 import { useValuation } from "./use-valuation";
@@ -87,15 +87,14 @@ export function useWindowTransactions(db: Database, query: WindowTransactionsQue
         nowMs
     );
 
-    const rows = useDecoratedRows(db, contributingIds ? categoryScopedRows(data, parts, contributingIds) : data);
-    if (!query) {
-        return [];
-    }
-    return cutInstallmentRows(
-        rows,
-        schedules,
-        { endInclusive: false, endMs, maxMs: nowMs, startMs },
-        displayCurrency,
-        rates
+    return useDecoratedRows(
+        db,
+        cutInstallmentRows(
+            data,
+            { categoryIds: contributingIds, parts, schedules },
+            { endInclusive: false, endMs, maxMs: nowMs, startMs },
+            displayCurrency,
+            rates
+        )
     );
 }

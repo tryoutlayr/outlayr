@@ -3,7 +3,7 @@ import { and, gt, isNull, min } from "drizzle-orm";
 import * as Atom from "effect/reactivity/Atom";
 
 import type { Database } from "@/db/client";
-import { outsideMoves, outsidePayments, transactions, transfers } from "@/db/schema";
+import { installments, outsideMoves, outsidePayments, transactions, transfers } from "@/db/schema";
 
 import { bindNextRowSource } from "./use-now";
 
@@ -29,6 +29,12 @@ export function nextBoundedDateAfter(db: Database, afterMs: number): number | nu
             .select({ at: min(outsideMoves.date) })
             .from(outsideMoves)
             .where(and(isNull(outsideMoves.deletedAt), gt(outsideMoves.date, after)))
+            .get(),
+        // Counted by month, an installment starts to count at its own due time.
+        db
+            .select({ at: min(installments.dueDate) })
+            .from(installments)
+            .where(and(isNull(installments.deletedAt), gt(installments.dueDate, after)))
             .get(),
     ].flatMap((row) => (row?.at ? [row.at.getTime()] : []));
 

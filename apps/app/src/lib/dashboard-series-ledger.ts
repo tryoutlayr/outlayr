@@ -1,7 +1,7 @@
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { decimalsFor } from "@outlayr/money/currency";
 import { schedulesOf } from "@outlayr/money/installment-books";
-import { countedParts } from "@outlayr/money/installments-by-month";
+import { countedParts, wholeValues } from "@outlayr/money/installments-by-month";
 import type { InstallmentPosition, PurchaseSchedule, SchedulesByPurchase } from "@outlayr/money/installments-by-month";
 import { limitRatesOf, rateTableOf, settingsOf, zoneOf, byAccountOrder, bySeq } from "@outlayr/money/ledger-view";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
@@ -9,7 +9,7 @@ import { DAY_MS, dayStart, isoDay, wall, wallMidnight } from "@outlayr/money/led
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { lastBy } from "@outlayr/money/memo";
 import { roundMoney } from "@outlayr/money/round";
-import { partsByEntry, rowsByPart } from "@outlayr/money/split";
+import { allocationsFor, partsByEntry, rowsByPart } from "@outlayr/money/split";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
 
@@ -270,9 +270,37 @@ function installmentsOf(
     });
 }
 
+/** Entries as {@link wholeValues} counts them, so a purchase has the same cents in every app. */
+function countedWhole(
+    entries: ReturnType<typeof filedEntries>,
+    transactions: LedgerBooks["transactions"],
+    schedules: SchedulesByPurchase,
+    currency: string,
+    rates: RateTable
+) {
+    const converts = entries.rows.some((row) => schedules.has(row.id) && row.currency !== currency);
+    if (!converts || currency === "USD") {
+        return new Map<string, number>();
+    }
+    const stored = new Map(transactions.map((row) => [row.localId, row]));
+    const rows = entries.rows.flatMap(({ id }) => {
+        const row = stored.get(id);
+        return row ? [{ ...row, date: new Date(row.date), id }] : [];
+    });
+    const values = wholeValues(rows, schedules, currency, rates);
+    return new Map(
+        rows.flatMap(({ id }, index) => {
+            const value = values[index] ?? null;
+            return value === null ? [] : [[id, value] as const];
+        })
+    );
+}
+
 const spendingView = lastBy(
     (
         entries: ReturnType<typeof filedEntries>,
+        transactions: LedgerBooks["transactions"],
+        rates: RateTable,
         schedules: SchedulesByPurchase,
         currency: string,
         offsetAt: OffsetAt,
@@ -282,11 +310,17 @@ const spendingView = lastBy(
             return { nextInstallmentAt: Number.POSITIVE_INFINITY, view: { parts: entries.parts, rows: entries.rows } };
         }
         const partsOfEntry = Map.groupBy(entries.parts, (part) => part.id);
+        const values = countedWhole(entries, transactions, schedules, currency, rates);
         const rows: LedgerRow[] = [];
         const parts: LedgerRow[] = [];
         let nextInstallmentAt = Number.POSITIVE_INFINITY;
-        for (const row of entries.rows) {
-            const own = partsOfEntry.get(row.id) ?? [row];
+        for (const entry of entries.rows) {
+            const amount = values.get(entry.id) ?? entry.amount;
+            const row = amount === entry.amount ? entry : { ...entry, amount };
+            const filed = partsOfEntry.get(row.id) ?? [entry];
+            const weights = filed.map(({ categoryId, original }) => ({ amount: original, categoryId }));
+            const shares = row === entry ? [] : allocationsFor(row, weights);
+            const own = row === entry ? filed : filed.map((part, at) => ({ ...part, amount: shares[at]?.amount ?? 0 }));
             const schedule = row.income ? undefined : schedules.get(row.id);
             if (!schedule) {
                 rows.push(row);
@@ -419,7 +453,15 @@ export function prepareLedger(books: LedgerBooks, now: number, opening: LedgerOp
         books.transactions,
         settings.installmentsByMonth
     );
-    const { nextInstallmentAt, view: spending } = spendingView(entries, schedules, currency, offsetAt, now);
+    const { nextInstallmentAt, view: spending } = spendingView(
+        entries,
+        books.transactions,
+        rates,
+        schedules,
+        currency,
+        offsetAt,
+        now
+    );
     return {
         accounts: accountsById(books.accounts),
         books,

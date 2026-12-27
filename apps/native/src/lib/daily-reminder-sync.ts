@@ -13,7 +13,10 @@ import { launchAndForegrounds, listen, signals, WatchAppState, WatchTableWrites 
 import { freshEntries } from "./fresh-entries";
 import { PUBLISH_DEBOUNCE_MS } from "./sync-cadence";
 
+const RECAP_TABLES = new Set(["transactions", "installmentPlans", "installments"]);
+
 const DAILY_REMINDER_SETTINGS = [
+    "installmentsByMonth",
     "showNotifications",
     "hideAmounts",
     "notificationOption",
@@ -79,7 +82,7 @@ export const make = Effect.gen(function* make() {
 
     const run = Effect.fn("DailyReminderSync.run")(function* run(db: Database) {
         const resyncs = Stream.merge(
-            listen(watchTableWrites, (tableName) => tableName === "transactions"),
+            listen(watchTableWrites, (tableName) => RECAP_TABLES.has(tableName)),
             signals((listener) => subscribeToSettingChanges(db, listener, DAILY_REMINDER_SETTINGS))
         ).pipe(Stream.debounce(RESYNC_DEBOUNCE));
         const syncs = Stream.merge(launchAndForegrounds(watchAppState), resyncs).pipe(

@@ -227,7 +227,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                     <ul className="m-0 mt-1 list-none p-0">
                         {entries.map((entry) => (
                             <li
-                                className="border-app-rule text-app-label flex min-h-11 items-center gap-3 border-b last:border-b-0"
+                                className="border-app-rule text-app-label relative flex min-h-11 items-center gap-3 border-b last:border-b-0"
                                 key={entry.key}
                             >
                                 <span
@@ -236,7 +236,18 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                                     style={{ background: color }}
                                 />
                                 <span className="min-w-0 flex-1">
-                                    <span className="block truncate font-medium">{entry.name}</span>
+                                    {entry.installment ? (
+                                        <Link
+                                            className="focus-visible:outline-app-tint block truncate font-medium outline-none after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                                            params={{ planId: entry.installment.planId }}
+                                            to="/installments/$planId"
+                                            viewTransition={viewTransition("push-left")}
+                                        >
+                                            {entry.name}
+                                        </Link>
+                                    ) : (
+                                        <span className="block truncate font-medium">{entry.name}</span>
+                                    )}
                                     <span className="text-muted-foreground text-app-caption block truncate">
                                         {fmt.date(entry.day)}
                                         {entry.account === "" ? "" : ` · ${entry.account}`}

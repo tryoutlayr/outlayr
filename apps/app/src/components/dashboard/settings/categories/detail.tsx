@@ -416,9 +416,19 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                     <TableRow key={row.key}>
                                         <TableCell className="max-w-64 py-2 ps-0">
                                             <span className="flex min-w-0 flex-col items-start gap-0.5">
-                                                <span className="min-w-0 font-medium wrap-anywhere">
-                                                    {row.note.trim() || category.name}
-                                                </span>
+                                                {row.installment ? (
+                                                    <Link
+                                                        className="focus-visible:outline-app-tint min-w-0 font-medium wrap-anywhere outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                                        params={{ planId: row.installment.planId }}
+                                                        to="/installments/$planId"
+                                                    >
+                                                        {row.note.trim() || category.name}
+                                                    </Link>
+                                                ) : (
+                                                    <span className="min-w-0 font-medium wrap-anywhere">
+                                                        {row.note.trim() || category.name}
+                                                    </span>
+                                                )}
                                                 {row.installment ? (
                                                     <span className="text-app-caption text-app-muted wrap-anywhere">
                                                         {installmentLabel(row.installment)}

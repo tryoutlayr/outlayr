@@ -310,12 +310,15 @@ export function spendingSummary(
         schedules,
         transactionSplits,
         transactions,
+        within,
     }: {
         categories: readonly Category[];
         schedules: SchedulesByPurchase;
         transactionSplits: readonly StoredPart[];
         /** From `readStart` of the window on, so an older purchase is there for the installments due in it. */
         transactions: readonly Transaction[];
+        /** Only what these categories count. */
+        within?: (categoryId: string | null) => boolean;
     },
     settings: Pick<LedgerSettings, "currency" | "firstDayOfMonth" | "timeZone">,
     rates: RateTable,
@@ -334,7 +337,7 @@ export function spendingSummary(
             .sort(bySeq)
             .map((row) => ({ ...row, date: new Date(row.date), id: row.localId })),
         { now: new Date(Math.min(now, window.end - 1)), since: new Date(window.start) },
-        { parts: partsByEntry(transactionSplits), schedules },
+        { parts: partsByEntry(transactionSplits), schedules, within },
         currency,
         rates
     );

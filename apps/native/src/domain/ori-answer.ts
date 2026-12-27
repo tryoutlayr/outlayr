@@ -1,11 +1,10 @@
 import type { QuestionPeriod, VoiceQuestion } from "@outlayr/backend/confect/lib/voiceQuestion";
 import { decimalsFor } from "@outlayr/money/currency";
-import { COUNTED_WHOLE, countedParts } from "@outlayr/money/installments-by-month";
-import type { SchedulesByPurchase } from "@outlayr/money/installments-by-month";
+import { COUNTED_WHOLE, countedParts, wholeValues } from "@outlayr/money/installments-by-month";
+import type { InstallmentPosition, SchedulesByPurchase } from "@outlayr/money/installments-by-month";
 import { roundMoney } from "@outlayr/money/round";
 import { allocationsFor } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
-import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
@@ -35,6 +34,9 @@ export interface OriOtherRow {
 export interface OriEntryRow {
     kind: "entry";
     id: string;
+    /** Set when the row is one installment of the entry. */
+    installment: InstallmentPosition | null;
+    key: string;
     name: string;
     date: Date;
     amount: number;
@@ -121,6 +123,8 @@ export interface OriMeasureInput {
 }
 interface OriContribution extends InsightsContribution {
     id: string;
+    installment: InstallmentPosition | null;
+    key: string;
     note: string;
     /** The part's amount in the entry's own currency, for showing an unvalued entry as logged. */
     ownAmount: number;
@@ -317,21 +321,23 @@ function entryRows(
     categoriesById: ReadonlyMap<string, CategoryMeta>,
     displayedCurrency: string
 ): OriMeasureRow[] {
-    const byId = new Map<string, OriEntryRow>();
-    for (const { amount, categoryId, currency, date, id, note, ownAmount, unvalued } of rows) {
-        const seen = byId.get(id);
+    const byKey = new Map<string, OriEntryRow>();
+    for (const { amount, categoryId, currency, date, id, installment, key, note, ownAmount, unvalued } of rows) {
+        const seen = byKey.get(key);
         const categoryName = categoryId === null ? null : (categoriesById.get(categoryId)?.name ?? null);
         const value = unvalued ? ownAmount : amount;
-        byId.set(id, {
+        byKey.set(key, {
             amount: value + (seen?.amount ?? 0),
             currency: unvalued ? currency : displayedCurrency,
             date,
             id,
+            installment,
+            key,
             kind: "entry",
             name: seen?.name ?? (note.trim() || (categoryName ?? "")),
         });
     }
-    return [...byId.values()].sort((a, b) => b.amount - a.amount).slice(0, 5);
+    return [...byKey.values()].sort((a, b) => b.amount - a.amount).slice(0, 5);
 }
 
 export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasureInput): OriMeasureAnswer {
@@ -341,7 +347,7 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
     const window = resolveOriWindow(question.period, now, calendar, language);
     const filters = resolveFilters(question, subject, categoriesById, accounts);
     const { accountIds, categoryIds, matching, scopeName, unknown } = filters;
-    const values = valueDatedRowsIn(transactions, currency, rates);
+    const values = wholeValues(transactions, schedules, currency, rates);
     const asked = transactions
         .map((row, index) => {
             const value = values[index] ?? null;
@@ -366,7 +372,7 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
                 return countedParts(whole, allocationsFor(whole, parts.get(row.id) ?? []), schedules.get(row.id), code);
             };
             const own = cut(row.originalAmount, row.currency ?? currency);
-            return cut(row.amount, currency).flatMap(({ allocations, date }, at) =>
+            return cut(row.amount, currency).flatMap(({ allocations, date, installment, key }, at) =>
                 allocations.map(({ amount, categoryId }, index) => ({
                     amount,
                     categoryId,
@@ -374,6 +380,8 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
                     date,
                     id: row.id,
                     income: row.income,
+                    installment,
+                    key,
                     note: row.note,
                     ownAmount: own[at]?.allocations[index]?.amount ?? row.originalAmount,
                     parentId: categoryId === null ? null : (categoriesById.get(categoryId)?.parentId ?? null),

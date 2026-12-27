@@ -36,7 +36,7 @@ import type { InstallmentRow } from "./installment-rows";
 import { useSchedules } from "./installment-schedules";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
-import { categoryScopedRows, partInScope } from "./splits-core";
+import { partInScope } from "./splits-core";
 import { useDecoratedRows } from "./transactions";
 import { lentInTransfers, unsentInOutbox } from "./transactions-core";
 import { usePendingDeletes } from "./use-deferred-delete";
@@ -551,6 +551,14 @@ export function useBudgetContributions(
         [contributingKey, fromMs, endMs]
     );
 
-    const rows = useDecoratedRows(db, contributingIds ? categoryScopedRows(data, parts, contributingIds) : data);
-    return cutInstallmentRows(rows, schedules, { endInclusive: true, endMs, startMs }, displayCurrency, rates);
+    return useDecoratedRows(
+        db,
+        cutInstallmentRows(
+            data,
+            { categoryIds: contributingIds, parts, schedules },
+            { endInclusive: true, endMs, startMs },
+            displayCurrency,
+            rates
+        )
+    );
 }

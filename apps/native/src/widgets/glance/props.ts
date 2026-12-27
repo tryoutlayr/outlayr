@@ -56,9 +56,9 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
     const today = startOfDay(now).getTime();
     const yesterday = startOfDay(addDays(now, -1)).getTime();
     const until = new Date(now.getTime() + 1);
-    const todayExact = !leavesUnvalued(figures.wholeContributions, new Date(today), until, false);
+    const todayExact = !leavesUnvalued(figures.logged, new Date(today), until, false);
     const budgetExact = budget?.exact ?? true;
-    const totals = ledgerTotals(figures.wholeContributions, now, figures.calendar);
+    const totals = ledgerTotals(figures.logged, now, figures.calendar);
     const aggregate = (period: InsightsPeriod) =>
         aggregateInsightsWindows(
             figures.contributions,
@@ -93,9 +93,9 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
             const { income, spent } = totals[period];
             const net = income - spent;
             const start = period === "today" ? new Date(today) : windowStart(period, now, 0, figures.calendar);
-            const exactIncome = !leavesUnvalued(figures.wholeContributions, start, until, true);
-            const exactSpent = !leavesUnvalued(figures.wholeContributions, start, until, false);
-            const exactNet = !leavesUnvalued(figures.wholeContributions, start, until);
+            const exactIncome = !leavesUnvalued(figures.logged, start, until, true);
+            const exactSpent = !leavesUnvalued(figures.logged, start, until, false);
+            const exactNet = !leavesUnvalued(figures.logged, start, until);
             return {
                 income: {
                     amount: approximateAmount(whole(income), exactIncome, figures.currency),

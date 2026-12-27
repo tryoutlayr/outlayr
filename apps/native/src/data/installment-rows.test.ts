@@ -169,7 +169,13 @@ describe("installment list rows", () => {
             [purchase]
         );
         const october = { endInclusive: true, endMs: NOW.getTime(), startMs: OCT.getTime() };
-        const rows = cutInstallmentRows([purchase], schedules, october, "EUR", rates);
+        const rows = cutInstallmentRows(
+            [{ ...purchase, lent: 0 }],
+            { categoryIds: null, parts: new Map(), schedules },
+            october,
+            "EUR",
+            rates
+        );
         const total = countedContributions(
             [purchase],
             { now: NOW, since: OCT },
@@ -185,5 +191,53 @@ describe("installment list rows", () => {
             [20_000, "VES"],
             [20_000, "VES"],
         ]);
+    });
+
+    it("a category's rows count what the category counts beside the others, and never offer more than was paid", () => {
+        const boughtOn = new Date(2026, 6, 20, 9);
+        const purchase = {
+            amount: 120.02,
+            amountUsd: 120.02,
+            categoryId: "food",
+            currency: "USD",
+            date: boughtOn,
+            id: "dinner",
+            income: false,
+            lent: 0,
+        };
+        const parts = new Map([["dinner", ["food", "home"].map((categoryId) => ({ amount: 60.01, categoryId }))]]);
+        const schedules = schedulesByPurchase(
+            [{ currency: "USD", id: "plan", transactionId: "dinner" }],
+            [new Date(2026, 9, 5), new Date(2026, 10, 5)].map((dueDate, index) => ({
+                amount: 60.01,
+                dueDate,
+                planId: "plan",
+                sequence: index + 1,
+            })),
+            [purchase]
+        );
+        const october = { endInclusive: true, endMs: NOW.getTime(), startMs: OCT.getTime() };
+        const amountOf = (id: string) => {
+            const [row] = cutInstallmentRows(
+                [purchase],
+                { categoryIds: [id], parts, schedules },
+                october,
+                "USD",
+                valuation.rates
+            );
+            return row === undefined ? null : [row.amount, row.amount + row.lent];
+        };
+        const spent = countedContributions(
+            [purchase],
+            { now: NOW, since: OCT },
+            { parts, schedules },
+            () => null,
+            "USD",
+            valuation.rates
+        );
+        for (const id of ["food", "home"]) {
+            const counted = spent.find((row) => row.categoryId === id)?.amount;
+            expect(amountOf(id)).toStrictEqual([counted, 60.01]);
+        }
     });
 });

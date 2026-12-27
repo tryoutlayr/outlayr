@@ -105,7 +105,16 @@ describe("countedParts", () => {
                         const counted = parts.reduce((sum, part) => sum + (part.allocations[index]?.amount ?? 0), 0);
                         expect(counted).toBeCloseTo(amount, 6);
                     }
-                    for (const part of parts) {
+                    // The same split stored in another order, as another device can hold it.
+                    const turned = countedParts(
+                        bought,
+                        allocations.toReversed(),
+                        planOf(schedule, { bought, upfront }),
+                        display
+                    );
+                    for (const [at, part] of parts.entries()) {
+                        expect(Math.min(...part.allocations.map((one) => one.amount))).toBeGreaterThanOrEqual(0);
+                        expect(turned[at]?.allocations.toReversed()).toStrictEqual(part.allocations);
                         expect(part.allocations.reduce((sum, one) => sum + one.amount, 0)).toBeCloseTo(part.amount, 6);
                     }
                 }
@@ -176,5 +185,43 @@ describe("countedLedger", () => {
             ["shopping", 135],
             ["gifts", 45],
         ]);
+    });
+
+    it("counts the same whatever order the purchase's day is read in", () => {
+        const dear = buildRateTable([{ date: "2026-10-08", quote: "EUR", rate: 0.3345 }]);
+        const small = { ...bought, amount: 10, amountUsd: 10 };
+        const other = { ...small, date: new Date("2026-10-08T10:00:00Z"), id: "other" };
+        const half = schedulesByPurchase(
+            [{ currency: "USD", id: "plan", transactionId: "buy" }],
+            [1, 2].map((sequence) => ({ amount: 5, dueDate: day(`2026-1${sequence}-09`), planId: "plan", sequence })),
+            [small]
+        );
+        const spent = (rows: (typeof small)[]) =>
+            countedLedger(rows, { now: day("2026-12-27") }, { parts: new Map(), schedules: half }, "EUR", dear)
+                .entries.filter(({ id }) => id === "buy")
+                .map(({ amount }) => amount);
+        expect(spent([small, other])).toStrictEqual(spent([other, small]));
+    });
+
+    it("gives a category alone what it counts beside the others", () => {
+        const window = { now: day("2026-11-27") };
+        const uneven = partsByEntry(
+            ["food", "home"].map((categoryId) => ({ amount: 60.01, categoryId, transactionId: "buy" }))
+        );
+        const odd = { ...bought, amount: 120.02, amountUsd: 120.02 };
+        const halves = schedulesByPurchase(
+            [{ currency: "USD", id: "plan", transactionId: "buy" }],
+            ["2026-11-08", "2026-12-08"].map((due, index) => ({
+                amount: 60.01,
+                dueDate: day(due),
+                planId: "plan",
+                sequence: index + 1,
+            })),
+            [odd]
+        );
+        const of = (within?: (id: string | null) => boolean) =>
+            countedLedger([odd], window, { parts: uneven, schedules: halves, within }, "USD", rates);
+        const beside = of().byCategory.find(({ categoryId }) => categoryId === "home")?.amount;
+        expect(of((id) => id === "home").entries.map(({ amount }) => amount)).toStrictEqual([beside]);
     });
 });

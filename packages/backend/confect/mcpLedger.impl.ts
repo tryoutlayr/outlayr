@@ -500,20 +500,21 @@ export const spendingTrendOf = Effect.fn("McpLedger.spendingTrend")(function* sp
                   categories.filter((row) => row.deletedAt === null),
                   categoryId
               );
-    const scoped =
-        scope === null
-            ? transactions
-            : rowsWithin(
-                  transactions,
-                  partsByEntry(transactionSplits),
-                  (row) => row.localId,
-                  (id) => id !== null && scope.has(id)
-              );
+    const within = scope === null ? undefined : (id: string | null) => id !== null && scope.has(id);
+    // By installment the scope applies after the cut. Otherwise it applies before the rates, as it always has.
+    const books =
+        schedules.size > 0
+            ? { transactionSplits, transactions, ...(within && { within }) }
+            : {
+                  transactionSplits: [],
+                  transactions: within
+                      ? rowsWithin(transactions, partsByEntry(transactionSplits), (row) => row.localId, within)
+                      : transactions,
+              };
     const monthsOf = [];
     for (let monthsAgo = count - 1; monthsAgo >= 0; monthsAgo -= 1) {
         const view = spendingSummaryFrom(
-            // `scoped` already holds only the parts in scope.
-            { categories, schedules, transactionSplits: [], transactions: scoped },
+            { categories, schedules, ...books },
             { currency, firstDayOfMonth, timeZone: null },
             rates,
             clock,

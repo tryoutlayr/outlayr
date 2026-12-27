@@ -282,13 +282,19 @@ function MeasureAnswer({ nowMs, onOpen, question, subject }: AnswerProps & { sub
     const shares = answer.rows.filter((row) => row.kind === "category" || row.kind === "other");
     const rows = answer.rows.flatMap((row): RowView[] => {
         if (row.kind === "entry") {
+            const date = formatSentenceDate(row.date, language, zone);
+            const { installment } = row;
             return [
                 {
                     amount: row.amount,
                     code: row.currency ?? currency,
-                    detail: formatSentenceDate(row.date, language, zone),
-                    href: { params: { id: row.id }, pathname: "/transactions/[id]" },
-                    key: row.id,
+                    detail: installment
+                        ? `${date} · ${t("installments.cuota", { count: installment.of, index: installment.sequence })}`
+                        : date,
+                    href: installment
+                        ? { params: { planId: installment.planId }, pathname: "/installments/[planId]" }
+                        : { params: { id: row.id }, pathname: "/transactions/[id]" },
+                    key: row.key,
                     name: row.name || t("voice.answer.uncategorized"),
                 },
             ];

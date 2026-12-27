@@ -198,7 +198,7 @@ describe("the Ledger widget's entries", () => {
     });
 });
 
-test("counts one installment in the month's figures while the ledger lists the purchase whole", async () => {
+test("counts one installment in the month's figures while the Log's own widgets keep the purchase whole", async () => {
     const db = migratedDatabase({ foreignKeys: false });
     const day = (month: number, date: number) => new Date(Date.UTC(2026, month, date, 12));
     await buyLaptop(db, day(3, 20), [day(4, 10), day(6, 28), day(7, 10)]);
@@ -208,7 +208,7 @@ test("counts one installment in the month's figures while the ledger lists the p
 
     expect(props.Insights.windows.month.spent).toBe("$110.00");
     expect(props.Ledger.entries.map(({ amount }) => amount)).toStrictEqual(["$330.00"]);
-    expect([props.Log.todaySpent, props.Log.todayCount]).toStrictEqual(["$110.00", 0]);
+    expect([props.Log.todaySpent, props.Log.todayCount]).toStrictEqual(["$0.00", 0]);
 });
 
 describe("the Budget widget's selections", () => {

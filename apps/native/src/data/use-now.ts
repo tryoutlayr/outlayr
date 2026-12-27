@@ -3,13 +3,14 @@ import { getTableName } from "drizzle-orm";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
-import { outsideMoves, outsidePayments, transactions, transfers } from "@/db/schema";
+import { installments, outsideMoves, outsidePayments, transactions, transfers } from "@/db/schema";
 import { clockAdvances, nextClockWake } from "@/domain/clock";
 
 import { subscribeToTableChanges } from "./database-changes";
 import { useTabPaused } from "./tab-pause";
 
 const BOUNDED_TABLES: string[] = [
+    getTableName(installments),
     getTableName(transactions),
     getTableName(transfers),
     getTableName(outsidePayments),

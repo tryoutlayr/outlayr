@@ -93,7 +93,7 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
     const counted = countedLedger(
         rows,
         { now, since: from },
-        { parts, schedules },
+        { parts, schedules, values: schedules.size === 0 ? valued : undefined },
         valuation.displayCurrency,
         valuation.rates
     );
@@ -109,8 +109,10 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
 
     return {
         entries: counted.entries.map(contributionOf),
-        /** Every row read, on the day it was logged: for counting entries. */
-        logged: rows,
+        /** Every row read, whole and on the day it was logged: what the Log and its widgets show. */
+        logged: rows.map((row, index) =>
+            contributionOf({ ...row, amount: valued[index] ?? 0, unvalued: (valued[index] ?? null) === null })
+        ),
         rows: counted.byCategory.map(contributionOf),
         wholeById,
     };
