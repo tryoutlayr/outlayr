@@ -79,7 +79,11 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
         edgeClear: 0.18,
         cursorLight: false,
         pointerLight: false,
-        tune: { rim: (dark ? 0.2 : 0.65) * optics, saturation: zoom ? 1.35 : 1.08 },
+        // The engine's own shading takes red and green out of white and leaves the blue, which greys a light page.
+        // glass.css shades the light bevel from our tokens instead.
+        tune: dark
+            ? { rim: 0.2 * optics, saturation: zoom ? 1.35 : 1.08 }
+            : { rim: 0.65 * optics, saturation: 1, reflection: 0, inner: 0 },
         refraction: {
             front: false,
             refract: 44 * optics,
@@ -179,7 +183,16 @@ export function startGlass(compiled: () => void) {
             dirty: true,
             parts: ["bend", "lit"],
             step: () => false,
-            lens: () => lensFor(element, engine, lift, repaint),
+            lens: () => {
+                const lens = lensFor(element, engine, lift, repaint);
+                if (lens && lift) {
+                    // The bevel in glass.css follows the swell, which the element's own box does not.
+                    element.style.setProperty("--glass-lift", `${lift}`);
+                    element.style.setProperty("--glass-swell", `${-lens.left}px`);
+                    element.style.setProperty("--glass-radius", `${lens.radius}px`);
+                }
+                return lens;
+            },
             drawn() {
                 finishCompile();
                 element.toggleAttribute("data-glass-lifted", lift > 0 && !scaled(element));

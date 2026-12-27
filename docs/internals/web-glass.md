@@ -17,6 +17,8 @@ For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.t
 
 The snapshot serialises an inline SVG as a separate image. It inlines computed fill and stroke, but a gradient stop loses inherited CSS variables. Set `style={{ color: "var(--color-app-trace)" }}` on the root SVG and `stopColor="currentColor"` on each stop. Keep the gradient definition in that SVG. The snapshot caches by SVG element, colour, theme and size. Pass a new string or number as the lens's `revision` when the path changes at the same size. This refreshes the cached SVG without replacing the lens. Use a canvas for continuously changing pixels. Shadows, pseudo-elements and filters are unreliable snapshot inputs.
 
+In light mode the engine's `reflection` and `inner` shading stay at 0 and saturation at 1. That shading keeps the blue in white while it takes out red and green, so a warm page turns grey under the lens. `glass.css` draws the light rim and bevel from our tokens above the canvas, and the middle shows the page's exact colour. Never add a fill to make glass stand out in light: the rim, the shadow below and the bend do that.
+
 ## Budget and fallback
 
 The [pinned renderer](../../apps/app/vendor/liquid-glass/README.md) loads once after paint during idle time. A single WebGL2 context serves four visible views. Glass inside a Base UI portal gets priority, newest first. `data-open` is no test for an overlay, because an open accordion has it too. Other views keep their CSS geometry until a slot opens. In a synthetic inner scroll on Chromium SwiftShader at 4× CPU slowdown, four floating surfaces took 10 ms median in frame callbacks and eight took 18.4 ms, before browser paint. Scroll capture matters because the shell scrolls inside `#main`.
