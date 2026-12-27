@@ -3,7 +3,10 @@ import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import CoinsDollarIcon from "@hugeicons/core-free-icons/CoinsDollarIcon";
+import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
+import HashtagIcon from "@hugeicons/core-free-icons/HashtagIcon";
 import Invoice01Icon from "@hugeicons/core-free-icons/Invoice01Icon";
+import Tag01Icon from "@hugeicons/core-free-icons/Tag01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { placed } from "@outlayr/money/ledger-log";
 import { isoDay } from "@outlayr/money/ledger-zone";
@@ -16,6 +19,7 @@ import type { ComponentProps, ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { toast } from "sonner";
 
+import { MoreIcon } from "#nav-icons";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { download } from "@/components/dashboard/download";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -32,11 +36,13 @@ import { authorBucket, FORMER_AUTHORS } from "@/lib/profile-authors";
 import { useProfileMembers } from "@/lib/profile-sharing";
 import { cn } from "@/lib/utils";
 
+import { SelectionDock } from "../floating-bar";
 import { useDateFormat, usePeriodTitle } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { useDocked } from "../insights/use-wide";
 import { BatchBar } from "./batch-bar";
+import type { SelectionAction } from "./bulk-actions";
 import { BulkActions } from "./bulk-actions-lazy";
 import { useLayout } from "./columns";
 import { emptyOf } from "./empty-state";
@@ -748,6 +754,82 @@ function DeskSheet({
     return <EntrySheet {...sheet} />;
 }
 
+const SELECTION_BUTTON =
+    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2";
+
+function SelectionBar({
+    count,
+    net,
+    onClear,
+    onAction,
+    action,
+    more,
+}: {
+    count: number;
+    net: string;
+    onClear: () => void;
+    onAction: (action: SelectionAction | null) => void;
+    action: SelectionAction | null;
+    more: RefObject<HTMLButtonElement | null>;
+}) {
+    const { bulk } = useIntlayer("dashboard-transactions");
+    const words = useIntlayer("dashboard-ledger");
+    const buttons = [
+        { step: "category", icon: Tag01Icon, label: words.filters.category.value },
+        { step: "tag", icon: HashtagIcon, label: words.filters.tag.value },
+        { step: "delete", icon: Delete02Icon, label: bulk.delete.value },
+        { step: "main", icon: MoreIcon, label: words.page.more.value },
+    ] as const;
+    return (
+        <SelectionDock
+            className="bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+1.5rem)] xl:bottom-16"
+            open={count > 0}
+            spacerClassName="xl:h-0"
+        >
+            <fieldset
+                aria-label={words.selection.actions.value}
+                className="text-app-label text-app-ink flex w-max max-w-full min-w-0 items-center gap-0.5 rounded-full p-1 font-medium whitespace-nowrap max-sm:w-[calc(100vw-2rem)]"
+            >
+                <button
+                    aria-label={bulk.clear.value}
+                    className={cn(SELECTION_BUTTON, "px-0")}
+                    onClick={onClear}
+                    title={`${bulk.clear.value} (Esc)`}
+                    type="button"
+                >
+                    <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
+                </button>
+                <output className="flex min-w-0 flex-1 flex-col pe-2 tabular-nums sm:flex-row sm:items-baseline sm:gap-3">
+                    <span className="truncate">{bulk.selected({ count: String(count) })}</span>
+                    <span className="dash-figure text-muted-foreground truncate sm:min-w-[9ch]">{net}</span>
+                </output>
+                {buttons.map(({ step, icon, label }) => (
+                    <button
+                        aria-expanded={action?.step === step}
+                        aria-haspopup="dialog"
+                        aria-label={label}
+                        className={SELECTION_BUTTON}
+                        key={step}
+                        onClick={(event) =>
+                            onAction(action?.step === step ? null : { step, anchor: event.currentTarget })
+                        }
+                        ref={step === "main" ? more : undefined}
+                        title={step === "main" ? `${label} (⌘K)` : label}
+                        type="button"
+                    >
+                        <HugeiconsIcon icon={icon} size={18} strokeWidth={1.8} />
+                        {step === "main" ? (
+                            <Kbd className="max-lg:hidden">⌘K</Kbd>
+                        ) : (
+                            <span className="max-sm:hidden">{label}</span>
+                        )}
+                    </button>
+                ))}
+            </fieldset>
+        </SelectionDock>
+    );
+}
+
 interface TransactionsScreenProps {
     search: PageSearch;
     setSearch: (patch: SearchPatch, options?: { replace?: boolean }) => void;
@@ -768,7 +850,11 @@ const LIST_KEY_OPTIONS = { ignoreDefaultPrevented: true, ignoreInputs: true } as
 function Keys({ onClear, onOpen, onPick, onStep, searchField, surface }: KeysProps) {
     const when = useHandler((event: KeyboardEvent, run: () => void) => {
         const { target } = event;
-        if (target instanceof Element && target.closest("[data-quick-expense]")) {
+        if (
+            target instanceof Element &&
+            (target.closest("[data-quick-expense]") ||
+                (target.closest("button") && (event.key === " " || event.key === "Enter")))
+        ) {
             return;
         }
         if (
@@ -845,14 +931,15 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     // Nothing is paged until the reader asks; a mismatch with the current filters is page one.
     const [paging, setPaging] = useState<{ key: string | null; page: number }>({ key: null, page: 0 });
     const [focusedId, setFocusedId] = useState<string | null>(null);
-    const [focusRequest, setFocusRequest] = useState<{ id: string; to: "pane" | "row" } | null>(null);
+    const [focusRequest, setFocusRequest] = useState<{ id: string; still?: boolean; to: "pane" | "row" } | null>(null);
     const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
     const [exporting, setExporting] = useState<"all" | "selected" | null>(null);
     const [upcomingExpanded, setUpcomingExpanded] = useState(false);
     const [reviewDirty, setReviewDirty] = useState(false);
     const [reviewBatch, setReviewBatch] = useState<readonly string[] | null>(null);
     const [pickedIds, setPickedIds] = useState<ReadonlySet<string>>(new Set());
-    const [actionsOpen, setActionsOpen] = useState(false);
+    const [selectionAction, setAction] = useState<SelectionAction | null>(null);
+    const lastPick = useRef<string | null>(null);
     const [drafting, setDrafting] = useState(false);
     const [draftIncome, setDraftIncome] = useState(false);
     const [entryRule, setEntryRule] = useState<FoldedRow | null>(null);
@@ -890,18 +977,14 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         setSearch({ entry: id }, { replace: true });
     });
     const clearPicked = useHandler(() => {
-        setActionsOpen(false);
+        const id = lastPick.current;
+        if (id) {
+            setFocusRequest({ id, still: true, to: "row" });
+        }
+        lastPick.current = null;
+        setAction(null);
         setPickedIds(new Set());
     });
-    const pick = useHandler((id: string) =>
-        setPickedIds((current) => {
-            const next = new Set(current);
-            if (!next.delete(id)) {
-                next.add(id);
-            }
-            return next;
-        })
-    );
     const deleteSelected = useHandler((row: FoldedRow) => {
         setStepDir(undefined);
         setSearch({ entry: null });
@@ -923,7 +1006,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         const target = [...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]") ?? [])].find(
             (each) => each.dataset.entryOpener === focusRequest.id
         );
-        target?.focus();
+        target?.focus({ preventScroll: focusRequest.still });
         return undefined;
     });
 
@@ -934,7 +1017,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     if (scope !== filterKey) {
         setScope(filterKey);
         setPickedIds(new Set());
-        setActionsOpen(false);
+        setAction(null);
         setUpcomingExpanded(false);
         setReviewDirty(false);
         setReviewBatch(null);
@@ -1003,7 +1086,30 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         queue.active,
         selectedOf(search.entry, browsed, selectedIndex, ledger, list.text)
     );
-    const openSelectionActions = useHandler(() => setActionsOpen(true));
+    const pick = useHandler((id: string, range = false) => {
+        const anchor = lastPick.current;
+        const start = range && anchor && pickedIds.has(anchor) ? rows.findIndex((row) => row.id === anchor) : -1;
+        const end = start < 0 ? -1 : rows.findIndex((row) => row.id === id);
+        const next = new Set(pickedIds);
+        if (start >= 0 && end >= 0) {
+            for (const row of rows.slice(Math.min(start, end), Math.max(start, end) + 1)) {
+                next.add(row.id);
+            }
+        } else {
+            lastPick.current = id;
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+        }
+        setAction(null);
+        setPickedIds(next);
+    });
+    const openSelectionActions = useHandler(() => {
+        const anchor = actionsAnchor.current;
+        if (anchor) {
+            setAction({ step: "main", anchor });
+        }
+    });
     const openEntryCategory = useHandler(() => setCategoryRequest((request) => request + 1));
     const reviewEntry = useHandler(() => {
         if (selected !== null && !("fromId" in selected)) {
@@ -1357,8 +1463,10 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     });
 
     const picked = rows.filter((row) => pickedIds.has(row.id));
+    const selectionTotals = tally(ledger, picked);
+    const selectionNet = amountsHidden ? "•••" : cash(selectionTotals.in - selectionTotals.out, "always");
     const exportRows = exporting === "selected" ? picked : rows;
-    const exportTotals = exporting === "selected" ? tally(ledger, picked) : totals;
+    const exportTotals = exporting === "selected" ? selectionTotals : totals;
     const reviewIds = reviewing ? rows.map((row) => row.id) : [];
     const count = (value: number) => value.toLocaleString(locale);
     const activeFilters =
@@ -1389,45 +1497,31 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         }
         const queueRows = queuing ? queue.displayRows : shown;
         return (
-            <>
-                <LedgerList
-                    besideDetail={docked && !drafting}
-                    empty={emptyContent}
-                    grouped={queuing ? false : grouped}
-                    hideReview={queuing}
-                    label={words.page.title.value}
-                    leavingId={queuing ? queue.leavingId : null}
-                    leavingToken={queue.leavingToken}
-                    listed={queuing ? queue.displayRows : rows}
-                    list={list}
-                    onFocusRow={setFocusedId}
-                    onLeaveEnd={queue.clearLeaving}
-                    onLeaveStart={queue.leaveStarted}
-                    onOpen={openRow}
-                    onPick={pick}
-                    onUpcomingChange={setUpcomingExpanded}
-                    picked={pickedIds}
-                    queue={queuing}
-                    rows={queueRows}
-                    scopeKey={filterKey}
-                    selected={selected?.id ?? null}
-                    transfers={transfers}
-                    upcoming={queuing || page.page !== 0 ? NO_ROWS : upcomingRows}
-                    upcomingExpanded={visibleUpcoming}
-                />
-                {picked.length > 0 ? (
-                    <SelectionScope
-                        count={picked.length}
-                        matchCount={rows.length}
-                        net={cash(totals.in - totals.out, "always")}
-                        onSelectAll={() => setPickedIds(new Set(rows.map((row) => row.id)))}
-                        onSelectPage={() =>
-                            setPickedIds((current) => new Set([...current, ...shown.map((row) => row.id)]))
-                        }
-                        pageCount={shown.length}
-                    />
-                ) : null}
-            </>
+            <LedgerList
+                besideDetail={docked && !drafting}
+                empty={emptyContent}
+                grouped={queuing ? false : grouped}
+                hideReview={queuing}
+                label={words.page.title.value}
+                leavingId={queuing ? queue.leavingId : null}
+                leavingToken={queue.leavingToken}
+                listed={queuing ? queue.displayRows : rows}
+                list={list}
+                onFocusRow={setFocusedId}
+                onLeaveEnd={queue.clearLeaving}
+                onLeaveStart={queue.leaveStarted}
+                onOpen={openRow}
+                onPick={pick}
+                onUpcomingChange={setUpcomingExpanded}
+                picked={pickedIds}
+                queue={queuing}
+                rows={queueRows}
+                scopeKey={filterKey}
+                selected={selected?.id ?? null}
+                transfers={transfers}
+                upcoming={queuing || page.page !== 0 ? NO_ROWS : upcomingRows}
+                upcomingExpanded={visibleUpcoming}
+            />
         );
     };
     const saveView = () => {
@@ -1440,13 +1534,9 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     };
     const toolbar = () => (
         <ListToolbar
-            actionsAnchor={actionsAnchor}
             activeFilters={activeFilters}
             byMerchant={merchants}
             matches={rows.length}
-            onActionsOpenChange={setActionsOpen}
-            onClearPicked={clearPicked}
-            pickedCount={picked.length}
             query={query}
             renderFilters={(close) => filtersPanel(close)}
             searchField={searchField}
@@ -1644,22 +1734,28 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         />
     );
 
+    const keys = () => {
+        if ((queuing || drafting) && picked.length === 0) {
+            return <QueueKeys enabled={queuing && docked} queue={queue} />;
+        }
+        return (
+            <Keys
+                onClear={clearKeys}
+                onOpen={openFocused}
+                onPick={pickFocused}
+                onStep={step}
+                searchField={searchField}
+                surface={surface}
+            />
+        );
+    };
+
     return (
         <main
             className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6 xl:h-full xl:min-h-0 xl:overflow-hidden xl:pb-0"
             ref={surface}
         >
-            <QueueKeys enabled={queuing && docked} queue={queue} />
-            {queuing || drafting ? null : (
-                <Keys
-                    onClear={clearKeys}
-                    onOpen={openFocused}
-                    onPick={pickFocused}
-                    onStep={step}
-                    searchField={searchField}
-                    surface={surface}
-                />
-            )}
+            {keys()}
             <TransactionsHeader
                 counts={counts}
                 onAdd={openAdd}
@@ -1774,14 +1870,42 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 views={saved.views}
             />
             {actionDialogs()}
+            <SelectionBar
+                count={picked.length}
+                action={selectionAction}
+                more={actionsAnchor}
+                net={selectionNet}
+                onAction={setAction}
+                onClear={clearPicked}
+            />
             {picked.length > 0 ? (
                 <BulkActions
-                    anchor={actionsAnchor}
+                    action={selectionAction}
                     list={list}
                     onClear={clearPicked}
                     onExport={() => setExporting("selected")}
-                    onOpenChange={setActionsOpen}
-                    open={actionsOpen}
+                    onClose={() => setAction(null)}
+                    onDelete={() => {
+                        if (selectionAction) {
+                            setAction({ ...selectionAction, step: "delete" });
+                        }
+                    }}
+                    scope={
+                        <SelectionScope
+                            count={picked.length}
+                            matchCount={rows.length}
+                            net={selectionNet}
+                            onSelectAll={() => {
+                                setPickedIds(new Set(rows.map((row) => row.id)));
+                                setAction(null);
+                            }}
+                            onSelectPage={() => {
+                                setPickedIds((current) => new Set([...current, ...shown.map((row) => row.id)]));
+                                setAction(null);
+                            }}
+                            hasUnselectedOnPage={shown.some((row) => !pickedIds.has(row.id))}
+                        />
+                    }
                     picked={picked}
                 />
             ) : null}

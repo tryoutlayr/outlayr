@@ -22,7 +22,6 @@ import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent } from "@/components/ui/popover";
-import type { PopoverAnchor } from "@/components/ui/popover";
 import { bulkEdited, toAccount, toCategory } from "@/lib/bulk-writes";
 import type { BulkChange } from "@/lib/bulk-writes";
 import { categoryPush, newCategory } from "@/lib/category-writes";
@@ -41,17 +40,27 @@ import type { LedgerList } from "./use-ledger-list";
 
 type Step = "main" | "category" | "account" | "tag";
 
+export interface SelectionAction {
+    step: Exclude<Step, "account"> | "delete";
+    anchor: HTMLButtonElement;
+}
+
 interface BulkActionsProps {
-    anchor: PopoverAnchor;
+    action: SelectionAction | null;
     list: LedgerList;
     onClear: () => void;
     onExport: () => void;
-    onOpenChange: (open: boolean) => void;
-    open: boolean;
+    onClose: () => void;
+    onDelete: () => void;
+    scope: ReactNode;
     picked: readonly FoldedRow[];
 }
 
 const nowMs = () => Date.now();
+
+function focusCommand(node: HTMLDivElement | null) {
+    node?.focus({ preventScroll: true });
+}
 
 function Header({ back, count, title }: { back?: () => void; count: number; title: ReactNode }) {
     const { bulk } = useIntlayer("dashboard-transactions");
@@ -83,7 +92,7 @@ const actionItem = (icon: IconSvgElement, label: string, run: () => void, key: s
     </CommandItem>
 );
 
-export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, open, picked }: BulkActionsProps) {
+export function BulkActions({ action, list, onClear, onExport, onClose, onDelete, scope, picked }: BulkActionsProps) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
     const committer = useLedgerCommitter(entryNotices);
@@ -95,10 +104,16 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
     const { money } = useDisplayFormat();
     const expense = useCategoryOptions(ledger, false);
     const income = useCategoryOptions(ledger, true);
-    const [step, setStep] = useState<Step>("main");
+    // Keep the anchor and contents until the popup has travelled back to its opener.
+    const [menu, setMenu] = useState(action);
+    const [step, setStep] = useState<Step | "delete" | undefined>(action?.step);
     const [needle, setNeedle] = useState("");
-    const [confirming, setConfirming] = useState(false);
     const [ruling, setRuling] = useState(false);
+    if (action && action !== menu) {
+        setMenu(action);
+        setStep(action.step);
+        setNeedle("");
+    }
 
     const entries = picked.flatMap((row) => ("fromId" in row ? [] : [row]));
     const ids = entries.map((row) => row.id);
@@ -133,10 +148,9 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
         );
         return { ...edited, counts: { count: String(edited.count), skipped: String(edited.skipped) } };
     };
-    const close = () => {
+    const back = () => {
         setStep("main");
         setNeedle("");
-        onOpenChange(false);
     };
     const commitEdit = (change: BulkChange, target: string) => {
         const edit = prepare(change);
@@ -149,7 +163,7 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
             failed: form.saveFailed.value,
             text: edit.skipped === 0 ? bulk.updated(edit.counts).value : bulk.updatedSkipped(edit.counts).value,
         });
-        close();
+        onClose();
         onClear();
     };
     const tagWith = (tagId: string, tagName: string, created: boolean) => {
@@ -164,7 +178,7 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
             failed: form.saveFailed.value,
             text: words.bulk.tagged({ count: String(ids.length), name: tagName }).value,
         });
-        close();
+        onClose();
         onClear();
     };
     const addCategory = (rawName: string) => {
@@ -203,7 +217,7 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
             failed: form.saveFailed.value,
             text: edit.skipped === 0 ? bulk.updated(edit.counts).value : bulk.updatedSkipped(edit.counts).value,
         });
-        close();
+        onClose();
         onClear();
     };
     const markReviewed = () => {
@@ -221,19 +235,33 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
         if (!writes.reviewed(reviewable)) {
             committer.notify({ failed: true, text: form.saveFailed.value });
         }
-        close();
+        onClose();
         onClear();
     };
     const merchantNames = [...new Set(entries.map((row) => list.names.merchant(row)))].filter((each) => each !== "");
 
     return (
         <>
-            <Popover onOpenChange={(next) => (next ? onOpenChange(true) : close())} open={open}>
-                <PopoverContent align="end" anchor={anchor} className="w-80! gap-0! p-0!" sideOffset={6}>
+            <Popover
+                onOpenChange={(next) => {
+                    if (!next) {
+                        onClose();
+                    }
+                }}
+                open={action !== null && action.step !== "delete"}
+            >
+                <PopoverContent
+                    anchor={menu?.anchor}
+                    finalFocus={() => menu?.anchor ?? false}
+                    className="bg-app-group! w-80! max-w-[calc(100vw-1rem)] gap-0! overflow-y-auto p-0!"
+                    collisionPadding={8}
+                    side="top"
+                    sideOffset={12}
+                >
                     {step === "main" ? (
                         <>
                             <Header count={picked.length} title={words.selection.actions} />
-                            <Command shouldFilter={false}>
+                            <Command ref={focusCommand} shouldFilter={false}>
                                 <CommandList>
                                     {actionItem(
                                         Tag01Icon,
@@ -252,7 +280,7 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
                                         MagicWand01Icon,
                                         bulk.createRule.value,
                                         () => {
-                                            close();
+                                            onClose();
                                             setRuling(true);
                                         },
                                         "rule"
@@ -261,7 +289,7 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
                                         TickDouble02Icon,
                                         words.review.mark.value,
                                         () => {
-                                            close();
+                                            onClose();
                                             markReviewed();
                                         },
                                         "reviewed"
@@ -270,32 +298,21 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
                                         Download01Icon,
                                         words.page.export.value,
                                         () => {
-                                            close();
+                                            onClose();
                                             onExport();
                                         },
                                         "export"
                                     )}
-                                    {actionItem(
-                                        Delete02Icon,
-                                        words.bulk.delete.value,
-                                        () => {
-                                            close();
-                                            setConfirming(true);
-                                        },
-                                        "delete",
-                                        true
-                                    )}
+                                    {actionItem(Delete02Icon, words.bulk.delete.value, onDelete, "delete", true)}
                                 </CommandList>
                             </Command>
+                            <div className="px-3 pb-2">{scope}</div>
                         </>
                     ) : null}
                     {step === "category" ? (
                         <>
                             <Header
-                                back={() => {
-                                    setStep("main");
-                                    setNeedle("");
-                                }}
+                                back={menu?.step === "main" ? back : undefined}
                                 count={picked.length}
                                 title={words.bulk.setCategory}
                             />
@@ -332,7 +349,7 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
                     {step === "account" ? (
                         <>
                             <Header back={() => setStep("main")} count={picked.length} title={words.bulk.setAccount} />
-                            <Command shouldFilter={false}>
+                            <Command ref={focusCommand} shouldFilter={false}>
                                 <CommandList>
                                     {openAccounts(ledger.books).map((row) => (
                                         <CommandItem
@@ -351,10 +368,7 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
                     {step === "tag" ? (
                         <>
                             <Header
-                                back={() => {
-                                    setStep("main");
-                                    setNeedle("");
-                                }}
+                                back={menu?.step === "main" ? back : undefined}
                                 count={picked.length}
                                 title={words.bulk.addTag}
                             />
@@ -408,12 +422,15 @@ export function BulkActions({ anchor, list, onClear, onExport, onOpenChange, ope
                 }
                 cancel={words.bulk.cancel}
                 onAction={() => {
-                    setConfirming(false);
                     deleteEntries(pickedIds);
                     onClear();
                 }}
-                onOpenChange={setConfirming}
-                open={confirming}
+                onOpenChange={(next) => {
+                    if (!next) {
+                        onClose();
+                    }
+                }}
+                open={action?.step === "delete"}
                 title={words.bulk.deleteTitle({ count })}
                 tone="destructive"
             />

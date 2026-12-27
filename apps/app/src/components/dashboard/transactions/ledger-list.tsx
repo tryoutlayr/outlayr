@@ -140,7 +140,7 @@ interface LedgerRowProps {
     list: LedgerListModel;
     onFocus: (id: string) => void;
     onOpen: (row: FoldedRow) => void;
-    onPick: (id: string) => void;
+    onPick: (id: string, range: boolean) => void;
     picked: boolean;
     picking: boolean;
     planned: boolean;
@@ -184,7 +184,10 @@ function LedgerRow({
     const mark = markOf(transfer, standsAlone, name, raw, list, row);
     return (
         <div
-            className="app-tx-row rounded-app-sm relative -mx-[9px] flex min-h-[71px] min-w-0 items-center gap-2.5 px-[9px] py-1.5 max-xl:min-h-[69px] @4xl:min-h-[54px] @4xl:rounded-none @4xl:border-b"
+            className={cn(
+                "app-tx-row rounded-app-sm relative -mx-[9px] flex min-h-[71px] min-w-0 items-center gap-2.5 px-[9px] py-1.5 max-xl:min-h-[69px] @4xl:min-h-[54px] @4xl:rounded-none @4xl:border-b",
+                picking && "scroll-mb-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+6rem)]"
+            )}
             data-entry-row={row.id}
             data-state={stateOf(picked, selected)}
         >
@@ -200,7 +203,7 @@ function LedgerRow({
                     data-mark
                     onClick={(event) => {
                         event.stopPropagation();
-                        onPick(row.id);
+                        onPick(row.id, event.shiftKey);
                     }}
                     type="button"
                 >
@@ -217,12 +220,12 @@ function LedgerRow({
                 aria-current={selected ? "true" : undefined}
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-start outline-none"
                 data-entry-opener={row.id}
-                onClick={() => (picking && !planned ? onPick(row.id) : onOpen(row))}
+                onClick={(event) => (picking && !planned ? onPick(row.id, event.shiftKey) : onOpen(row))}
                 onFocus={() => onFocus(row.id)}
                 onKeyDown={(event) => {
                     if (event.key === " " && !planned) {
                         event.preventDefault();
-                        onPick(row.id);
+                        onPick(row.id, event.shiftKey);
                     }
                 }}
                 type="button"
@@ -295,7 +298,7 @@ interface LedgerListProps {
     onLeaveEnd?: (token: number) => void;
     onLeaveStart?: (token: number) => void;
     onOpen: (row: FoldedRow) => void;
-    onPick: (id: string) => void;
+    onPick: (id: string, range: boolean) => void;
     onUpcomingChange: (expanded: boolean) => void;
     picked: ReadonlySet<string>;
     queue?: boolean;
@@ -414,7 +417,12 @@ export function LedgerList({
     return (
         <div
             aria-label={label}
-            className={cn("flex min-w-0 flex-1 flex-col", queue && "relative")}
+            className={cn(
+                "flex min-w-0 flex-1 flex-col",
+                queue && "relative",
+                "transition-[padding-bottom] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) motion-reduce:transition-none",
+                picking && "select-none xl:pb-24"
+            )}
             data-quiet={besideDetail && selected !== null && !picking ? "" : undefined}
             ref={root}
         >
