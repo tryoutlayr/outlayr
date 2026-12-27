@@ -31,11 +31,13 @@ interface SegmentProps {
     color: string;
     onSelect: (() => void) | undefined;
     selected: boolean;
+    /** Names the rows in the column. Only the same rows add up to the whole while they travel. */
+    stack: string;
     width: number;
 }
 
-function Segment({ ariaLabel, color, onSelect, selected, width }: SegmentProps) {
-    const ref = useChartSize<HTMLButtonElement>(Math.max(width, 0));
+function Segment({ ariaLabel, color, onSelect, selected, stack, width }: SegmentProps) {
+    const ref = useChartSize<HTMLButtonElement>(Math.max(width, 0), "width", "%", { plotOf: () => stack });
     const style = { background: color, width: `${Math.max(width, 0)}%` };
     if (onSelect === undefined) {
         return <span aria-hidden className="block h-6 flex-none @2xl:h-8" style={style} />;
@@ -120,6 +122,7 @@ export function ReportPlot({ grouping, kind, label, onSelect, report, selected, 
                                   width: maxSingle === 0 ? 0 : (Math.abs(total) / maxSingle) * 100,
                               },
                           ];
+                    const stack = segments.map(({ key }) => key).join(" ");
                     const chosen = segments.findIndex((segment) => matches(selected ?? null, segment.selection));
                     return (
                         <div
@@ -129,17 +132,14 @@ export function ReportPlot({ grouping, kind, label, onSelect, report, selected, 
                             <span className="dash-figure text-app-label text-app-ink min-w-12 font-medium whitespace-nowrap">
                                 {columnName}
                             </span>
-                            <div
-                                className="bg-app-fill relative flex h-6 w-full min-w-0 overflow-hidden rounded-[1px] @2xl:h-8"
-                                // Only a stack of the same rows adds up to the whole while its parts travel.
-                                key={segments.map(({ key }) => key).join(" ")}
-                            >
+                            <div className="bg-app-fill relative flex h-6 w-full min-w-0 overflow-hidden rounded-[1px] @2xl:h-8">
                                 {segments.map(({ key, selection, ...segment }, index) => (
                                     <Segment
                                         {...segment}
                                         key={key}
                                         onSelect={onSelect && (() => onSelect(selection))}
                                         selected={index === chosen}
+                                        stack={stack}
                                     />
                                 ))}
                                 {chosen === -1 ? null : (

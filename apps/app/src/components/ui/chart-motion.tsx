@@ -19,8 +19,17 @@ function plotWidth(element: SVGElement | null) {
     return svg ? svg.viewBox.baseVal.width || svg.width.baseVal.value : 0;
 }
 
+/** Its own function because the React Compiler skips any component with this loop in it. */
+export function placeDots(dots: ArrayLike<Element>, points: ReturnType<typeof outlineOf>["points"]) {
+    for (const [index, { x, y }] of points.entries()) {
+        dots[index]?.setAttribute("cx", String(x));
+        dots[index]?.setAttribute("cy", String(y));
+    }
+}
+
 interface SpringOptions {
-    plotOf?: () => number;
+    /** What the numbers are measured against. They jump when it changes. */
+    plotOf?: () => number | string;
     preset?: SpringPreset;
 }
 
@@ -33,7 +42,7 @@ export function useChartSpring<K extends string>(
     const draw = useLatest(write);
     const live = useRef<{
         frame: Readonly<Record<K, number>>;
-        plot: number | undefined;
+        plot: number | string | undefined;
         spring: ReturnType<typeof createSpring<K>>;
     } | null>(null);
     useLayoutMirror([targetOf, animated], () => {
@@ -66,7 +75,12 @@ export function useChartSpring<K extends string>(
 type Dimension = "bottom" | "height" | "left" | "top" | "width";
 
 /** Runs one CSS length on the shared spring. Render the same value in the element's style for the server. */
-export function useChartSize<T extends HTMLElement>(value: number, dimension: Dimension = "width", unit = "%") {
+export function useChartSize<T extends HTMLElement>(
+    value: number,
+    dimension: Dimension = "width",
+    unit = "%",
+    options?: SpringOptions
+) {
     const ref = useRef<T>(null);
     useChartSpring(
         () => ({ value }),
@@ -74,7 +88,8 @@ export function useChartSize<T extends HTMLElement>(value: number, dimension: Di
             if (ref.current) {
                 ref.current.style[dimension] = `${frame.value}${unit}`;
             }
-        }
+        },
+        options
     );
     return ref;
 }
@@ -140,34 +155,43 @@ export interface PathTrip {
     commands: string;
     drawn: string;
     moving: boolean;
+    path: SVGPathElement;
     plot: number;
     show: (d: string, moving: boolean) => void;
     spring: ReturnType<typeof createSpring<string>> | null;
     target: string;
 }
 
+interface PathMotionOptions {
+    declared?: string | undefined;
+    onDraw?: ((d: string, moving: boolean) => void) | undefined;
+    points?: CurveProps["points"];
+}
+
 /**
- * Moves a path that React or Recharts has just committed from the shape on screen to its new one. `onDraw` runs
- * after every write, for marks that read the live line. The caller keeps the trip and stops it: Recharts replaces the
- * path element whenever its data changes, so there it has to outlive this hook.
+ * Moves a path from the shape on screen to the one just committed: `declared`, or what Recharts wrote for `points`.
+ * The caller keeps the trip, because Recharts replaces the path element whenever its data changes. `onDraw` runs after
+ * every write, for marks that read the live line.
  */
 export function usePathMotion(
     ref: RefObject<SVGPathElement | null>,
-    revision: CurveProps["points"] | string,
     tripRef: RefObject<PathTrip | null>,
-    onDraw?: (d: string, moving: boolean) => void
+    { declared, onDraw, points }: PathMotionOptions
 ) {
     const animated = useChartAnimated();
     const notify = useLatest(onDraw);
-    useLayoutMirror([ref, revision, animated], () => {
+    useLayoutMirror([ref, declared, points, animated], () => {
         const path = ref.current;
-        const d = path?.getAttribute("d");
+        const d = declared ?? path?.getAttribute("d");
         if (!path || !d) {
             tripRef.current?.spring?.stop();
             tripRef.current = null;
             return;
         }
         const show = (next: string, moving: boolean) => {
+            if (!path.isConnected) {
+                return;
+            }
             path.setAttribute("d", next);
             if (tripRef.current) {
                 tripRef.current.drawn = next;
@@ -176,17 +200,18 @@ export function usePathMotion(
             notify.current?.(next, moving);
         };
         const last = tripRef.current;
-        // React leaves an unchanged attribute alone, so the path can still hold a frame of the trip in progress.
-        const target = d === last?.drawn ? last.target : d;
+        // Recharts can render the same element again, and it then still holds a frame of the trip in progress.
+        const target = declared === undefined && path === last?.path && d === last.drawn ? last.target : d;
         const plot = plotWidth(path);
         const next = outlineOf(target);
         const commands = next.gaps.join("#");
         if (!last || !animated || plot !== last.plot) {
             last?.spring?.stop();
-            tripRef.current = { commands, drawn: target, moving: false, plot, show, spring: null, target };
+            tripRef.current = { commands, drawn: target, moving: false, path, plot, show, spring: null, target };
             show(target, false);
             return;
         }
+        last.path = path;
         last.show = show;
         if (target === last.target) {
             show(last.drawn, last.moving);
@@ -212,6 +237,13 @@ export function usePathMotion(
         }
         last.spring.to(Object.fromEntries(next.values.entries()));
     });
+    // Layout effects run first, so by now a replacement has taken the trip over.
+    useOnUnmount(() => {
+        if (tripRef.current?.path.isConnected === false) {
+            tripRef.current.spring?.stop();
+            tripRef.current = null;
+        }
+    });
 }
 
 export function ChartPath({
@@ -220,8 +252,7 @@ export function ChartPath({
 }: ComponentProps<"path"> & { onDraw?: (d: string, moving: boolean) => void }) {
     const ref = useRef<SVGPathElement>(null);
     const tripRef = useRef<PathTrip | null>(null);
-    usePathMotion(ref, props.d, tripRef, onDraw);
-    useOnUnmount(() => tripRef.current?.spring?.stop());
+    usePathMotion(ref, tripRef, { declared: props.d, onDraw });
     return <path {...props} ref={ref} />;
 }
 

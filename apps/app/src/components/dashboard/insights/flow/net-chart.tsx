@@ -3,7 +3,7 @@ import { useBox } from "@outlayr/shared/use-box";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 
-import { ChartGroup, ChartPath } from "@/components/ui/chart-motion";
+import { ChartGroup, ChartPath, placeDots } from "@/components/ui/chart-motion";
 import { outlineOf } from "@/components/ui/chart-outline";
 import { ChartProbe } from "@/components/ui/chart-probe";
 import { useViewport } from "@/lib/viewport";
@@ -252,10 +252,8 @@ export function RunningNetChart({
     const followLine = (line: string, moving: boolean) => {
         drawn.current = line;
         area.current?.setAttribute("d", fillPathOf(line));
-        for (const [index, { x, y }] of dayPointsOf(line).entries()) {
-            const dot = dots.current?.children[index];
-            dot?.setAttribute("cx", String(x));
-            dot?.setAttribute("cy", String(y));
+        if (dots.current !== null) {
+            placeDots(dots.current.children, dayPointsOf(line));
         }
         redraw.current?.(line, moving);
     };

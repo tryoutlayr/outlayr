@@ -24,6 +24,10 @@ const pathOf = (points: readonly MonthPoint[]) =>
 
 const monthLetter = (label: string) => [...label][0] ?? "";
 
+/** A line keeps its key while it covers the same months. Only the last one can grow or shrink, as no gap follows it. */
+const lineKey = ({ segments }: YearPlot, line: readonly MonthPoint[] | undefined) =>
+    `${line?.[0]?.index}-${line === segments.at(-1) ? "" : line?.at(-1)?.index}`;
+
 /** The filled mark. It springs with the line's own heights, so it stays on the line while either one moves. */
 function YearMarker({ index, plot }: { index: number; plot: YearPlot }) {
     const ref = useRef<HTMLSpanElement>(null);
@@ -38,6 +42,14 @@ function YearMarker({ index, plot }: { index: number; plot: YearPlot }) {
                 ref.current.style.left = `${x}%`;
                 ref.current.style.top = `${heightOn(live, x)}%`;
             }
+        },
+        // There is no line to ride over a missing month.
+        {
+            plotOf: () =>
+                lineKey(
+                    plot,
+                    plot.segments.find((line) => line.some((point) => point.index === index))
+                ),
         }
     );
     return (
@@ -161,7 +173,7 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                                             d={pathOf(segment)}
                                             data-year="line"
                                             fill="none"
-                                            key={segment[0]?.index}
+                                            key={lineKey(plot, segment)}
                                             stroke="var(--color-app-ink)"
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -249,14 +261,7 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                     </div>
                     {marked === -1 ? null : (
                         <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 top-0", PLOT_HEIGHT)}>
-                            <YearMarker
-                                index={marked}
-                                // There is no line to ride over a missing month.
-                                key={plot.segments.findIndex((segment) =>
-                                    segment.some(({ index }) => index === marked)
-                                )}
-                                plot={plot}
-                            />
+                            <YearMarker index={marked} plot={plot} />
                         </div>
                     )}
                 </div>

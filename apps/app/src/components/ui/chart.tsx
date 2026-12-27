@@ -1,6 +1,5 @@
 "use client";
 
-import { useOnUnmount } from "@outlayr/shared/lifecycle";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import * as RechartsPrimitive from "recharts";
@@ -8,7 +7,7 @@ import type { TooltipPayloadEntry, TooltipValueType } from "recharts";
 
 import { cn } from "@/lib/utils";
 
-import { ChartDot, usePathMotion } from "./chart-motion";
+import { ChartDot, placeDots, usePathMotion } from "./chart-motion";
 import type { PathTrip } from "./chart-motion";
 import { heightAt, outlineOf, stretchesOf } from "./chart-outline";
 import { ChartProbe } from "./chart-probe";
@@ -71,11 +70,6 @@ function ChartContainer({
     const [host, setHost] = React.useState<HTMLDivElement | null>(null);
     const redraw: NonNullable<Redraw> = React.useRef(null);
     const [trips] = React.useState(newTrips);
-    useOnUnmount(() => {
-        for (const trip of trips) {
-            trip.current?.spring?.stop();
-        }
-    });
     const uniqueId = React.useId();
     const chartId = `chart-${id ?? uniqueId.replaceAll(":", "")}`;
 
@@ -112,16 +106,15 @@ function ChartCurve({ order, points, ...props }: RechartsPrimitive.CurveProps & 
     const ref = React.useRef<SVGPathElement>(null);
     const redraw = React.useContext(RedrawContext);
     const trips = React.useContext(TripsContext);
-    usePathMotion(ref, points, trips[order], (line, moving) => {
-        const dots = ref.current?.closest(".recharts-line")?.querySelectorAll("[data-chart-point]");
+    const onDraw = (line: string, moving: boolean) => {
+        // Recharts draws the points in a layer of their own, away from their line.
+        const dots = ref.current?.ownerSVGElement?.querySelectorAll(`[data-chart-point="${order}"]`);
         if (dots?.length) {
-            for (const [index, { x, y }] of outlineOf(line).points.entries()) {
-                dots[index]?.setAttribute("cx", String(x));
-                dots[index]?.setAttribute("cy", String(y));
-            }
+            placeDots(dots, outlineOf(line).points);
         }
         redraw?.current?.(line, moving);
-    });
+    };
+    usePathMotion(ref, trips[order], { onDraw, points });
     return (
         <RechartsPrimitive.Curve
             className="recharts-line-curve"
@@ -155,9 +148,17 @@ interface PointProps {
 }
 
 /** For a straight Line's `dot`. The line places these while it travels. */
-export function ChartPoint({ cx, cy, fill }: PointProps) {
+export function ChartPoint({ cx, cy, fill, order = 0 }: PointProps & { order?: Order }) {
     return cx === undefined || cy === undefined ? null : (
-        <circle cx={cx} cy={cy} data-chart-point="" fill={fill} r={2.5} stroke="var(--color-app-bg)" strokeWidth={1} />
+        <circle
+            cx={cx}
+            cy={cy}
+            data-chart-point={order}
+            fill={fill}
+            r={2.5}
+            stroke="var(--color-app-bg)"
+            strokeWidth={1}
+        />
     );
 }
 
