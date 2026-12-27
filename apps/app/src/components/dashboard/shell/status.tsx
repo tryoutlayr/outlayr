@@ -18,7 +18,7 @@ import { createSpring } from "@/lib/spring";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 import { cn } from "@/lib/utils";
 
-import { FloatingBar } from "../floating-bar";
+import { FloatingBar, Steady } from "../floating-bar";
 import { StatusBarsNode } from "./status-bars";
 
 const useSync = () => useSyncExternalStore(subscribeSync, readSync, () => INITIAL_SYNC);
@@ -43,7 +43,7 @@ function ClockTime({ at }: { at: number }) {
 }
 
 const SYNC_BAR =
-    "ph-no-capture pointer-events-none fixed end-4 bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+1rem)] z-40 w-max max-w-[calc(100vw-2rem)] transition-[bottom] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-has-[[data-selection-open]]/main:bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+5.5rem)] motion-reduce:transition-none xl:group-has-[[data-selection-open]]/main:bottom-32";
+    "ph-no-capture pointer-events-none fixed end-4 bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+1rem)] z-40 w-max max-w-[calc(100vw-2rem)] transition-[bottom] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-has-[[data-selection-open]]/main:bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+5.5rem)] motion-reduce:transition-none lg:group-has-[[data-page-footer]]/main:bottom-20 lg:group-has-[[data-selection-open]]/main:bottom-40 xl:group-has-[[data-selection-open]]/main:bottom-32";
 
 const SYNC_OUTPUT = "text-app-label flex max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2";
 
@@ -84,15 +84,20 @@ export function SyncCard() {
     const done = peak > 0 ? Math.min(peak, Math.max(0, peak - waiting)) : 0;
     const percent = peak > 0 ? (done / peak) * 100 : 0;
     return (
-        <FloatingBar className={SYNC_BAR} open={open}>
+        <FloatingBar anchor="end" className={SYNC_BAR} open={open}>
             {open ? (
                 <output className={SYNC_OUTPUT}>
-                    <HugeiconsIcon className="text-app-muted shrink-0" icon={DatabaseSync01Icon} size={16} />
+                    <span className="text-app-muted shrink-0">
+                        <HugeiconsIcon icon={DatabaseSync01Icon} size={16} />
+                    </span>
                     <span className="font-medium">{copy.syncing}</span>
                     <SyncProgress percent={percent} />
-                    <span className="text-muted-foreground dash-figure shrink-0">
+                    <Steady
+                        className="text-muted-foreground dash-figure shrink-0 text-end"
+                        widest={String(copy.progress({ done: peak, total: peak }))}
+                    >
                         {copy.progress({ done, total: peak })}
-                    </span>
+                    </Steady>
                 </output>
             ) : null}
         </FloatingBar>

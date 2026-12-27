@@ -302,7 +302,7 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
                 {step === "main" ? (
                     <>
                         <Header count={picked.length} title={words.selection.actions} />
-                        <Command ref={focusCommand} shouldFilter={false}>
+                        <Command className="outline-none" ref={focusCommand} shouldFilter={false}>
                             <CommandList>
                                 {actionItem(
                                     Tag01Icon,
@@ -386,7 +386,7 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
                 {step === "account" ? (
                     <>
                         <Header back={back} count={picked.length} title={words.bulk.setAccount} />
-                        <Command ref={focusCommand} shouldFilter={false}>
+                        <Command className="outline-none" ref={focusCommand} shouldFilter={false}>
                             <CommandList>
                                 {openAccounts(ledger.books).map((row) => (
                                     <CommandItem

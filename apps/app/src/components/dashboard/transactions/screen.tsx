@@ -30,13 +30,15 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Kbd } from "@/components/ui/kbd";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
+import { useNumberLocale } from "@/lib/exchange-locale";
+import { compactMoney } from "@/lib/ledger";
 import { useDisplayFormat, useMetaValue } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import { authorBucket, FORMER_AUTHORS } from "@/lib/profile-authors";
 import { useProfileMembers } from "@/lib/profile-sharing";
 import { cn } from "@/lib/utils";
 
-import { SelectionDock } from "../floating-bar";
+import { SelectionDock, Steady } from "../floating-bar";
 import { useDateFormat, usePeriodTitle } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
@@ -754,6 +756,9 @@ function DeskSheet({
     return <EntrySheet {...sheet} />;
 }
 
+/** The longest total that fits beside the buttons of a phone's selection bar. */
+const PHONE_NET_LIMIT = 14;
+
 const SELECTION_BUTTON =
     "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2 max-[22.51rem]:min-w-9 max-[22.51rem]:px-0";
 
@@ -764,6 +769,8 @@ function SelectionBar({
     onAction,
     action,
     more,
+    shortNet,
+    widest,
 }: {
     count: number;
     net: string;
@@ -771,6 +778,8 @@ function SelectionBar({
     onAction: (action: SelectionAction | null) => void;
     action: SelectionAction | null;
     more: RefObject<HTMLButtonElement | null>;
+    shortNet: string | null;
+    widest: { count: number; net: string };
 }) {
     const { bulk } = useIntlayer("dashboard-transactions");
     const words = useIntlayer("dashboard-ledger");
@@ -799,9 +808,14 @@ function SelectionBar({
                 >
                     <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={2} />
                 </button>
-                <output className="flex min-w-0 flex-1 flex-col pe-2 tabular-nums sm:flex-row sm:items-baseline sm:gap-3">
-                    <span className="truncate">{bulk.selected({ count: String(count) })}</span>
-                    <span className="dash-figure text-muted-foreground truncate sm:min-w-[9ch]">{net}</span>
+                <output className="max-sm:text-app-caption flex min-w-0 flex-1 flex-col tabular-nums sm:flex-row sm:items-baseline sm:gap-3 sm:pe-2">
+                    <Steady widest={String(bulk.selected({ count: String(widest.count) }))}>
+                        {bulk.selected({ count: String(count) })}
+                    </Steady>
+                    <Steady className="dash-figure text-muted-foreground sm:shrink-0" widest={widest.net}>
+                        <span className={cn(shortNet && "max-sm:hidden")}>{net}</span>
+                        {shortNet ? <span className="sm:hidden">{shortNet}</span> : null}
+                    </Steady>
                 </output>
                 {buttons.map(({ step, icon, label }) => (
                     <button
@@ -821,7 +835,7 @@ function SelectionBar({
                         {step === "main" ? (
                             <Kbd className="max-lg:hidden">⌘K</Kbd>
                         ) : (
-                            <span className="max-sm:hidden">{label}</span>
+                            <span className="@max-[44rem]:hidden">{label}</span>
                         )}
                     </button>
                 ))}
@@ -914,6 +928,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const date = useDateFormat();
     const periodTitle = usePeriodTitle(ledger.firstDayOfMonth, filters.currentKey);
     const { money } = useDisplayFormat();
+    const numberLocale = useNumberLocale();
     const amountsHidden = useMetaValue("hideAmounts") === "true";
     const amountLabel = useAmountLabel();
     const docked = useDocked();
@@ -1620,7 +1635,10 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             return null;
         }
         return (
-            <footer className="text-app-label flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 pb-1 xl:h-11 xl:min-h-0 xl:py-0">
+            <footer
+                className="text-app-label flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 pb-1 xl:h-11 xl:min-h-0 xl:py-0"
+                data-page-footer
+            >
                 {rows.length > 0 ? (
                     <>
                         <div className="flex items-center gap-2">
@@ -1893,6 +1911,15 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 net={selectionNet}
                 onAction={setAction}
                 onClear={clearPicked}
+                shortNet={
+                    selectionNet.length > PHONE_NET_LIMIT
+                        ? compactMoney(selectionTotals.in - selectionTotals.out, ledger.currency, numberLocale)
+                        : null
+                }
+                widest={{
+                    count: rows.length,
+                    net: amountsHidden ? selectionNet : cash(-Math.max(totals.in, totals.out), "always"),
+                }}
             />
             {picked.length > 0 ? (
                 <BulkActions

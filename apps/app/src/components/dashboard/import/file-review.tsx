@@ -15,7 +15,7 @@ import type { CategoryChoice } from "@/lib/import-plan";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
-import { SelectionDock } from "../floating-bar";
+import { SelectionDock, Steady } from "../floating-bar";
 import { projectBalance, statementVerdict } from "./done-totals";
 import type { BalanceProjection } from "./done-totals";
 import { changeIntoAccount } from "./draft";
@@ -109,6 +109,15 @@ function netTotals(rows: readonly ModelRow[]) {
         totals.set(row.currency, (totals.get(row.currency) ?? 0) + amount);
     }
     return totals;
+}
+
+/** Per currency, the largest amount a selection can add up to in either direction. */
+function widestNets(rows: readonly ModelRow[]) {
+    const income = netTotals(rows.filter((row) => row.income));
+    const spent = netTotals(rows.filter((row) => !row.income));
+    return new Map(
+        [...netTotals(rows).keys()].map((code) => [code, Math.max(income.get(code) ?? 0, -(spent.get(code) ?? 0))])
+    );
 }
 
 function useAccountLabel(model: FileModel, accountId: string | null, hasAccountColumn: boolean) {
@@ -215,6 +224,7 @@ function BulkBar({
     pickedCount,
     selectedNet,
     shared,
+    widest,
 }: {
     bulk: boolean;
     editLocked: boolean;
@@ -227,9 +237,11 @@ function BulkBar({
     pickedCount: number;
     selectedNet: ReadonlyMap<string, number>;
     shared: CategoryChoice | null;
+    widest: { count: number; nets: ReadonlyMap<string, number> };
 }) {
     const copy = useIntlayer("dashboard-import");
     const reviewCopy = useIntlayer("dashboard-import-review");
+    const nets = [...selectedNet];
     const picker = mixed ? (
         <ReviewCategoryPick
             choice={null}
@@ -258,18 +270,26 @@ function BulkBar({
             <div className="text-app-label flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <b className="text-app-body text-app-ink font-medium">{reviewCopy.review.bulkEdit}</b>
-                    <span className="text-muted-foreground">
+                    <Steady
+                        className="text-muted-foreground"
+                        widest={String(reviewCopy.review.bulkSelected({ count: widest.count }))}
+                    >
                         {reviewCopy.review.bulkSelected({ count: pickedCount })}
+                    </Steady>
+                    <span className="dash-figure flex min-w-0 flex-col">
+                        {[...widest.nets].map(([code, total], line) => {
+                            const net = nets[line];
+                            return (
+                                <Steady
+                                    className={net && netTone(net[1])}
+                                    key={code}
+                                    widest={money(-total, code, "always")}
+                                >
+                                    {net ? money(net[1], net[0], "always") : "\u00A0"}
+                                </Steady>
+                            );
+                        })}
                     </span>
-                    {pickedCount > 0 ? (
-                        <span className="dash-figure flex flex-col">
-                            {[...selectedNet].map(([code, total]) => (
-                                <span className={netTone(total)} key={code}>
-                                    {money(total, code, "always")}
-                                </span>
-                            ))}
-                        </span>
-                    ) : null}
                 </span>
                 <span className="flex min-w-0 flex-wrap items-center gap-2 sm:ms-auto">
                     {picker}
@@ -864,6 +884,10 @@ export function ReviewStep({
             pickedCount={picked.length}
             selectedNet={selectedNet}
             shared={shared}
+            widest={{
+                count: selectable.length,
+                nets: widestNets(selectable),
+            }}
         />
     );
     const verdictNotice = verdict && account ? { account: account.name, end: verdict.end, off: verdict.off } : null;
