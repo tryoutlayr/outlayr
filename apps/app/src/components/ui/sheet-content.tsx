@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useWide } from "@/components/dashboard/insights/use-wide";
+import { GlassBackdrop } from "@/components/ui/glass";
 import { cn } from "@/lib/utils";
 
 import { OverlayHotkeys } from "./overlay-hotkeys";
@@ -73,6 +74,7 @@ export function SheetContent({
             showGrabber={wide ? showGrabber : (showGrabber ?? true)}
             {...props}
         >
+            {inline ? null : <GlassBackdrop />}
             {corner ? <Sheet.Close aria-label={close.value} className="absolute end-4 top-4 z-10" /> : null}
             {header}
             {inline ? children : <OverlayHotkeys>{children}</OverlayHotkeys>}

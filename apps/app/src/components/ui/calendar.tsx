@@ -12,6 +12,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { titled, useDateFormat, useWeekLetters } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { highlightList } from "@/components/ui/popup-motion";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
 import { addMonthsClamped } from "@/lib/typed-day";
@@ -49,16 +50,6 @@ export function calendarCells(month: string, firstWeekday: number) {
     };
 }
 
-export function bandOf(day: string, { from, to }: { from: string; to: string }) {
-    if (from === to || day < from || day > to) {
-        return "";
-    }
-    if (day === from) {
-        return "bg-linear-to-r from-transparent from-50% to-app-count to-50%";
-    }
-    return day === to ? "bg-linear-to-l from-transparent from-50% to-app-count to-50%" : "bg-app-count";
-}
-
 const clamp = (day: string, min?: string, max?: string) => {
     if (min !== undefined && day < min) {
         return min;
@@ -70,7 +61,7 @@ const dayClass = (selected: boolean, muted: boolean) => {
     if (selected) {
         return "bg-app-tint text-(--color-app-on-tint)";
     }
-    return muted ? "text-app-muted opacity-55 enabled:hover:bg-app-hover" : "enabled:hover:bg-app-hover";
+    return muted ? "text-app-muted opacity-55" : "";
 };
 
 export function SingleCalendar({
@@ -101,6 +92,7 @@ export function SingleCalendar({
     const [cursor, setCursor] = useState(() => value ?? ledger.today);
     const [cursorMonth, setCursorMonth] = useState(month);
     const grid = useRef<HTMLDivElement>(null);
+    useLayoutMirror([view], () => highlightList(grid.current));
     const wanted = useRef(false);
     const cells = calendarCells(month, ledger.firstWeekday);
     const weeks = Array.from({ length: Math.ceil(cells.cells.length / WEEK) }, (_, index) =>
@@ -250,13 +242,14 @@ export function SingleCalendar({
                 </div>
             </div>
             {view === "month" ? (
-                <div className="mt-1 grid grid-cols-3 gap-1">
+                <div ref={highlightList} data-buttons="" data-columns="3" className="mt-1 grid grid-cols-3 gap-1">
                     {monthNames.map((name, index) => {
                         const key = `${month.slice(0, 4)}-${String(index + 1).padStart(2, "0")}`;
                         const picked = key === month;
                         return (
                             <button
-                                className={`rounded-app-sm text-app-label h-10 ${picked ? "bg-app-tint text-(--color-app-on-tint)" : "hover:bg-app-hover"}`}
+                                className={`rounded-app-sm text-app-label h-10 ${picked ? "bg-app-tint text-(--color-app-on-tint)" : ""}`}
+                                data-cursor=""
                                 key={key}
                                 onClick={() => {
                                     onMonth(key);
@@ -286,6 +279,8 @@ export function SingleCalendar({
                         onFocus={onGridFocus}
                         onKeyDown={onKeyDown}
                         ref={grid}
+                        data-buttons="native"
+                        data-columns="7"
                         role="grid"
                         tabIndex={-1}
                     >
@@ -304,6 +299,7 @@ export function SingleCalendar({
                                                 aria-label={date.full(day)}
                                                 aria-pressed={selected}
                                                 className={`relative flex size-8 items-center justify-center rounded-full disabled:opacity-35 ${dayClass(selected, muted)} ${current ? "font-semibold" : ""}`}
+                                                data-cursor=""
                                                 data-day={day}
                                                 disabled={disabled}
                                                 onClick={() => onPick(day)}

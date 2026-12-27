@@ -1,6 +1,7 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import * as React from "react";
 
+import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +39,7 @@ function SheetContent({
                 data-slot="sheet-content"
                 data-side={side}
                 className={cn(
-                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body fixed inset-y-0 z-50 flex h-full w-3/4 flex-col gap-4 bg-clip-padding shadow-(--shadow-app-sheet) transition duration-(--duration-app-press) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-starting-style:opacity-0",
+                    "app-shell ph-no-capture bg-app-float text-app-ink border-app-rule text-app-body fixed inset-y-0 z-50 flex h-full w-3/4 flex-col gap-4 bg-clip-padding shadow-(--shadow-app-sheet) transition duration-(--duration-app-press) ease-(--ease-app-dissolve) data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
                     side === "left"
                         ? "left-0 border-r data-ending-style:translate-x-[-2.5rem] data-starting-style:translate-x-[-2.5rem]"
                         : "right-0 border-l data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]",
@@ -46,6 +47,7 @@ function SheetContent({
                 )}
                 {...props}
             >
+                <GlassBackdrop />
                 <OverlayHotkeys>{children}</OverlayHotkeys>
             </SheetPrimitive.Popup>
         </SheetPortal>

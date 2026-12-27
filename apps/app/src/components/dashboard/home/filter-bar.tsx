@@ -12,6 +12,7 @@ import { toggledAccounts } from "@/components/dashboard/shell/filters";
 import { AccountTile } from "@/components/ledger/tiles";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { PopoverAnchor } from "@/components/ui/popover";
+import { highlightList } from "@/components/ui/popup-motion";
 import { Separator } from "@/components/ui/separator";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -87,7 +88,11 @@ export function AccountFilter({ anchor, quiet }: { anchor?: PopoverAnchor; quiet
             <PopoverTrigger className={SENTENCE_LINK}>{label}</PopoverTrigger>
             <PopoverContent align="end" anchor={anchor} className="w-67 max-w-[calc(100vw-2rem)] p-1.5" sideOffset={6}>
                 {search}
-                <div className="dash-menu-list flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+                <div
+                    ref={highlightList}
+                    data-buttons="all"
+                    className="dash-menu-list flex max-h-80 flex-col gap-0.5 overflow-y-auto"
+                >
                     <button
                         aria-pressed={filters.accounts.length === 0}
                         className={`${SENTENCE_ROW} ${filters.accounts.length === 0 ? "font-medium" : ""}`}
@@ -154,7 +159,11 @@ export function CategoryFilter({ anchor }: { anchor?: PopoverAnchor }) {
             <PopoverTrigger className={SENTENCE_LINK}>{label}</PopoverTrigger>
             <PopoverContent align="end" anchor={anchor} className="w-67 max-w-[calc(100vw-2rem)] p-1.5" sideOffset={6}>
                 {search}
-                <div className="dash-menu-list flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+                <div
+                    ref={highlightList}
+                    data-buttons="all"
+                    className="dash-menu-list flex max-h-80 flex-col gap-0.5 overflow-y-auto"
+                >
                     <button
                         aria-pressed={picked.length === 0}
                         className={`${SENTENCE_ROW} ${picked.length === 0 ? "font-medium" : ""}`}

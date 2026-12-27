@@ -5,7 +5,9 @@ import * as React from "react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -41,6 +43,7 @@ function DialogContent({
         <DialogPortal>
             <DialogOverlay />
             <DialogPrimitive.Popup
+                ref={popupMotion}
                 data-slot="dialog-content"
                 className={cn(
                     "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-xl text-app-body fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 border p-4 shadow-(--shadow-app-popover) outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:max-w-sm",
@@ -48,6 +51,7 @@ function DialogContent({
                 )}
                 {...props}
             >
+                <GlassBackdrop />
                 <OverlayHotkeys>{children}</OverlayHotkeys>
                 {showCloseButton && (
                     <DialogPrimitive.Close
@@ -147,6 +151,7 @@ function DialogFrame({
             <DialogPortal>
                 <DialogOverlay className="duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) motion-reduce:transition-none" />
                 <DialogPrimitive.Popup
+                    ref={popupMotion}
                     className={cn(
                         "app-shell ph-no-capture text-app-ink bg-app-band ring-app-ink/6 fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[448px] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[38px] p-2 shadow-(--shadow-app-dialog) ring-1 outline-hidden transition-[opacity,scale] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
                         className
@@ -167,6 +172,7 @@ function DialogFrame({
                     }}
                     role={role}
                 >
+                    <GlassBackdrop />
                     <OverlayHotkeys>
                         <div
                             className={cn(

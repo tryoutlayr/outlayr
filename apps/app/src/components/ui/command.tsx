@@ -1,19 +1,18 @@
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useOnMount } from "@outlayr/shared/lifecycle";
 import { Command as CommandPrimitive } from "cmdk";
 import * as React from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { highlightList } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
     return (
         <CommandPrimitive
             data-slot="command"
-            className={cn(
-                "bg-app-float text-app-ink rounded-app-xl flex size-full flex-col overflow-hidden p-0",
-                className
-            )}
+            className={cn("text-app-ink rounded-app-2xl flex size-full flex-col overflow-hidden p-0", className)}
             {...props}
         />
     );
@@ -39,7 +38,7 @@ function CommandDialog({
         <Dialog {...props}>
             <DialogContent
                 className={cn(
-                    "rounded-app-xl top-[8.5rem] block w-[min(36.25rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] translate-y-0 gap-0 overflow-hidden p-0 transition-none sm:max-w-[36.25rem]",
+                    "rounded-app-2xl top-[8.5rem] block w-[min(36.25rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] translate-y-0 gap-0 overflow-hidden p-0 shadow-(--shadow-app-dialog) transition-none sm:max-w-[36.25rem]",
                     className
                 )}
                 finalFocus={finalFocus}
@@ -80,8 +79,12 @@ function CommandInput({
 }
 
 function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
+    const list = React.useRef<HTMLDivElement>(null);
+    // cmdk detaches a callback ref on every selection, which would restart the highlight on each arrow key.
+    useOnMount(() => highlightList(list.current));
     return (
         <CommandPrimitive.List
+            ref={list}
             data-slot="command-list"
             className={cn(
                 "max-h-[min(26rem,60dvh)] scroll-py-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto p-2 outline-none",
@@ -110,7 +113,7 @@ function CommandItem({ className, children, ...props }: React.ComponentProps<typ
         <CommandPrimitive.Item
             data-slot="command-item"
             className={cn(
-                "group/command-item data-[selected=true]:text-app-ink rounded-app-sm text-app-body relative flex min-h-8.5 cursor-default items-center gap-2.5 px-2 py-1 outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-[color-mix(in_oklab,var(--color-app-ink)_11%,var(--color-app-float))] data-[selected=true]:shadow-(--shadow-app-segment) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                "group/command-item data-[selected=true]:text-app-ink rounded-app-sm text-app-body relative flex min-h-8.5 cursor-default items-center gap-2.5 px-2 py-1 outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 className
             )}
             {...props}

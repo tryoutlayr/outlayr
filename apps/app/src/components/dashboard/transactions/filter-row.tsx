@@ -21,6 +21,7 @@ import { toggledAccounts } from "@/components/dashboard/shell/filters";
 import { MerchantTile } from "@/components/ledger/tiles";
 import { Button as QuietButton } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { highlightList } from "@/components/ui/popup-motion";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { parseAmount } from "@/lib/account-writes";
@@ -120,7 +121,7 @@ function PickRow({ allLabel, icon, label, onChange, options, picked, renderTile,
                             value={needle}
                         />
                     </Input.Group>
-                    <div className={LIST}>
+                    <div ref={highlightList} data-buttons="all" className={LIST}>
                         <button
                             aria-pressed={picked.length === 0}
                             className={OPTION}
@@ -186,7 +187,7 @@ export function AccountRow({ inline = false }: { inline?: boolean }) {
                 {label}
             </Trigger>
             <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
-                <div className={LIST}>
+                <div ref={highlightList} data-buttons="all" className={LIST}>
                     <button
                         aria-pressed={filters.accounts.length === 0}
                         className={OPTION}
@@ -244,7 +245,7 @@ function CategoryRow() {
             <Popover>
                 <Trigger>{label}</Trigger>
                 <PopoverContent align="start" className="w-72 p-1.5" sideOffset={6}>
-                    <div className={LIST}>
+                    <div ref={highlightList} data-buttons="all" className={LIST}>
                         <button
                             aria-pressed={picked.length === 0}
                             className={OPTION}

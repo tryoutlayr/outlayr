@@ -12,6 +12,8 @@ import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { GlassBackdrop } from "@/components/ui/glass";
+import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { SelectContent } from "@/components/ui/select-content";
 import { pickMarkRange, pickMatches as matches } from "@/lib/pick-match";
 import { cn } from "@/lib/utils";
@@ -23,7 +25,7 @@ const OPEN_HIGHLIGHT = "always" as never;
 const TRIGGER =
     "h-app-control min-h-min min-w-0 shrink px-3 py-1 text-start text-app-label font-normal whitespace-normal";
 const POPUP =
-    "app-shell app-list ph-no-capture transition-none bg-app-float border border-app-strong rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) min-w-[min(var(--anchor-width),var(--available-width))] max-w-[min(20rem,var(--available-width))] flex-col overflow-hidden p-1 outline-none";
+    "app-shell app-list ph-no-capture relative transition-none bg-app-float border border-app-strong rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) min-w-[min(var(--anchor-width),var(--available-width))] max-w-[min(20rem,var(--available-width))] flex-col overflow-hidden p-1 outline-none";
 const OPTION =
     "data-disabled:text-app-muted data-disabled:pointer-events-none data-highlighted:bg-(--color-app-highlight) data-highlighted:text-app-ink flex cursor-default items-center gap-2 rounded-app-sm py-0.75 text-app-body outline-none select-none";
 const SEARCH_ROW =
@@ -558,7 +560,8 @@ function SingleSearchPick({
             </Combobox.Trigger>
             <Combobox.Portal>
                 <Combobox.Positioner align={align} className="z-60" sideOffset={6}>
-                    <Combobox.Popup className={cn(POPUP, contentClassName)}>
+                    <Combobox.Popup ref={popupMotion} className={cn(POPUP, contentClassName)}>
+                        <GlassBackdrop />
                         <div className={SEARCH_ROW}>
                             <HugeiconsIcon className="shrink-0" icon={Search01Icon} size={16} />
                             <Combobox.Input
@@ -576,7 +579,7 @@ function SingleSearchPick({
                             onCreate={needle === "" ? undefined : create}
                         />
                         {visible.length === 0 ? null : (
-                            <Combobox.List className={LIST}>
+                            <Combobox.List ref={highlightList} className={LIST}>
                                 {needle === ""
                                     ? groups.map((group, index) => (
                                           <Combobox.Group key={group.label === "" ? index : group.label}>

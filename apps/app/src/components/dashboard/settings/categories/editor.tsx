@@ -13,12 +13,14 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { CATEGORY_ICONS } from "@/components/ledger/category-icons";
 import { LookTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
-import "@/components/ui/close-press";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
+import "@/components/ui/close-press";
+import { GlassBackdrop } from "@/components/ui/glass";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { popupMotion } from "@/components/ui/popup-motion";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -216,7 +218,8 @@ function EditorSurface({
                     data-slot="sheet-overlay"
                 />
                 <DialogPrimitive.Popup
-                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-full data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-full motion-reduce:transition-none"
+                    ref={popupMotion}
+                    className="app-shell ph-no-capture bg-app-group text-app-ink border-app-rule fixed inset-x-0 bottom-[var(--app-bottom-bar,0px)] z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom)] shadow-(--shadow-app-dialog) outline-hidden transition-[translate,transform] duration-(--duration-app-dissolve) ease-(--ease-app-slide-soft) data-ending-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-[calc(100%+var(--app-bottom-bar,0px))] motion-reduce:transition-none"
                     data-slot="dialog-content"
                     finalFocus={restore}
                     onFocusCapture={(event) => {
@@ -231,6 +234,7 @@ function EditorSurface({
                     }}
                     role={role}
                 >
+                    <GlassBackdrop />
                     <OverlayHotkeys>
                         <div className="flex shrink-0 items-start gap-2 px-5 pt-5 pb-2">
                             <div className="flex min-w-0 flex-1 flex-col gap-1.5">

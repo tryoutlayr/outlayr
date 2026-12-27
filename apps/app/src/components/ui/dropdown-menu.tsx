@@ -1,9 +1,9 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 
+import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { menuMotion, POPUP_MOTION } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
-
-import { POPUP_MOTION } from "./popup-motion";
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
     return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -32,14 +32,16 @@ function DropdownMenuContent({
                 sideOffset={sideOffset}
             >
                 <MenuPrimitive.Popup
+                    ref={menuMotion}
                     data-slot="dropdown-menu-content"
                     className={cn(
-                        "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto border p-1 shadow-(--shadow-app-popover) outline-hidden",
+                        "app-shell ph-no-capture bg-app-float text-app-ink border-app-strong rounded-app-lg text-app-body relative z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto border p-1 shadow-(--shadow-app-popover) outline-hidden",
                         POPUP_MOTION,
                         className
                     )}
                     {...props}
                 >
+                    <GlassBackdrop />
                     <OverlayHotkeys>{children}</OverlayHotkeys>
                 </MenuPrimitive.Popup>
             </MenuPrimitive.Positioner>

@@ -2,6 +2,7 @@ import { Dialog } from "panelui-web/dialog";
 import { useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
+import { popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 import { OverlayHotkeys } from "./overlay-hotkeys";
@@ -28,7 +29,15 @@ export function DialogContent({
     const [trackPopup] = useState(() => (popup: HTMLDivElement | null) => {
         popupRef.current = popup;
         if (popup) {
+            const stop =
+                Object.hasOwn(popup.dataset, "open") || Object.hasOwn(popup.dataset, "startingStyle")
+                    ? popupMotion(popup)
+                    : undefined;
             setOpener((current) => (current && current.popup !== popup ? null : current));
+            return () => {
+                popupRef.current = null;
+                stop?.();
+            };
         }
     });
     const restore = () => {
@@ -44,6 +53,7 @@ export function DialogContent({
     return (
         <Dialog.Content
             className={cn("app-shell ph-no-capture", className)}
+            blur={false}
             {...focus}
             onFocusCapture={(event) => {
                 // A child autoFocus or focus ref can fire before Base UI remembers the launcher.

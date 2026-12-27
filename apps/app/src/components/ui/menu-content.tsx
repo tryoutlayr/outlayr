@@ -2,13 +2,15 @@ import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { Menu } from "panelui-web/menu";
 import type { ComponentProps, ReactNode } from "react";
 
+import { GlassBackdrop } from "@/components/ui/glass";
+import { menuMotion, POPUP_MOTION } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 import { OverlayHotkeys } from "./overlay-hotkeys";
 
-/** Portaled outside the shell, so it carries the shell's tokens itself. The canvas opens menus `instant`. */
+/** Portaled outside the shell, so it carries the shell's tokens itself. */
 const MENU =
-    "app-shell app-menu ph-no-capture transition-none bg-app-float border-app-strong rounded-app-lg shadow-(--shadow-app-popover) w-62 max-w-[calc(100vw-1rem)] text-app-body text-app-ink";
+    "app-shell app-menu ph-no-capture relative bg-app-float border-app-strong rounded-app-lg shadow-(--shadow-app-popover) w-62 max-w-[calc(100vw-1rem)] text-app-body text-app-ink";
 const POSITIONER = "z-60 outline-none";
 
 export interface MenuHeader {
@@ -40,14 +42,17 @@ export function MenuContent({
                 sideOffset={sideOffset}
             >
                 <BaseMenu.Popup
+                    ref={menuMotion}
                     className={cn(
                         "max-h-(--available-height) min-w-48 origin-(--transform-origin) overflow-y-auto rounded-xl border p-1 shadow-lg outline-none",
                         MENU,
+                        POPUP_MOTION,
                         className
                     )}
                     data-slot="menu-content"
                     {...props}
                 >
+                    <GlassBackdrop />
                     {header ? (
                         <>
                             <div className="flex items-start gap-2.5 px-2 pt-1.5 pb-2.5">

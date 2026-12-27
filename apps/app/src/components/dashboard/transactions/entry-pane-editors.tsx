@@ -94,7 +94,8 @@ export function DateEditor({ children, commit, doc }: EditorProps) {
             </PopoverTrigger>
             <PopoverContent
                 align="start"
-                className="w-[30.875rem] max-w-[calc(100vw-2rem)] p-3.5 transition-none"
+                className="w-[30.875rem] max-w-[calc(100vw-2rem)] p-3.5"
+                instant
                 sideOffset={6}
             >
                 {forms ? (
