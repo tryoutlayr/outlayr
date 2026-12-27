@@ -58,27 +58,29 @@ function Lens({
     const own = useRef<HTMLSpanElement>(null);
     const element = ref ?? own;
     const spring = useRef<ReturnType<typeof travel> | null>(null);
-    useLayoutMirror([x, y, width, height, animated, kind], () => {
+    function move(next: Box, animate: boolean) {
         const node = element.current;
-        if (!node || !width || !height) {
+        if (!node || !next.width || !next.height) {
             return;
         }
-        const next = { x, y, width, height };
         if (!spring.current) {
             spring.current = travel(node, next, kind === "zoom");
-        } else if (animated) {
+        } else if (animate) {
             spring.current.to(next);
         } else {
             spring.current.jump(next);
         }
+    }
+    useLayoutMirror([x, y, width, height, animated, kind], () => {
+        move({ x, y, width, height }, animated);
     });
-    useLayoutMirror([motionRef, animated], () => {
+    useLayoutMirror([motionRef, animated, kind], () => {
         if (!motionRef) {
             return;
         }
         motionRef.current = {
-            to: (next) => (animated ? spring.current?.to(next) : spring.current?.jump(next)),
-            jump: (next) => spring.current?.jump(next),
+            to: (next) => move(next, animated),
+            jump: (next) => move(next, false),
         };
         return () => {
             motionRef.current = null;

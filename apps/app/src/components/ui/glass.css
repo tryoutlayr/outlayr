@@ -4,6 +4,8 @@
     top: 0;
     left: 0;
     isolation: isolate;
+    /* A hidden canvas still contributes its intrinsic 300×150 box to scrollable overflow. */
+    overflow: clip;
     box-shadow: var(--shadow-app-segment);
     color: color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-group));
 }
