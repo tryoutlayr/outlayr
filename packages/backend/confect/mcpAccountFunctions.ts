@@ -19,10 +19,10 @@ import transfersTable from "./_generated/tables/transfers";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
-import { isoTimestamp, parseTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
+import { filedDay, isoTimestamp, matchesFiledTime, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { seqCounter } from "./lib/syncGuards";
-import { fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
+import { entryInstant, fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
 import { zoneOffset } from "./mcpLedger.impl";
 import spec from "./mcpManagement.spec";
 
@@ -147,7 +147,7 @@ function sameSettings(row: AccountsDoc, settings: Effect.Success<ReturnType<type
 const transferView = (row: TransfersDoc, offsetAt: OffsetAt) => ({
     amount: row.fromAmount,
     currency: row.fromCurrency,
-    date: isoDay(row.date, offsetAt(row.date)),
+    date: filedDay(row, offsetAt),
     timestamp: isoTimestamp(row.date),
     id: row.localId,
     note: row.note,
@@ -379,9 +379,12 @@ export const logTransfer = FunctionImpl.make(spec, "logTransfer", (args) =>
             if (logged.deletedAt !== null) {
                 return yield* managementError("The transfer saved with this idempotency key was deleted.");
             }
+            if (args.timestamp === undefined && args.date !== undefined) {
+                yield* entryInstant(args.date, now, offsetAt);
+            }
             if (
                 !transferMatches(logged, values) ||
-                (args.timestamp !== undefined && parseTimestamp(args.timestamp) !== logged.date)
+                (args.timestamp !== undefined && !matchesFiledTime(logged, args, offsetAt))
             ) {
                 return yield* managementError("This idempotencyKey was already used for a different transfer.");
             }

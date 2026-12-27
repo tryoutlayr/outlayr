@@ -238,9 +238,11 @@ describe("log_entry", () => {
             ...change,
             date: read?.date ?? "",
             expectedVersion: moved.version,
-            note: "Late coffee",
+            amount: 7,
         });
         expect(edited).toMatchObject({ date: args.date, timestamp: moved.timestamp });
+        expect((await search()).entries[0]).toMatchObject({ amount: 7, id: earlier.id });
+        await expect(log(t, owner, { ...lunch, date: "2026-10-01" })).rejects.toThrow(/already used/);
     });
 
     it("rejects ambiguous times, invalid offsets, calendar rollovers and a conflicting ledger day", async () => {

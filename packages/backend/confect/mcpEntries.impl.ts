@@ -2,7 +2,7 @@ import { decimalsFor, isPickableCurrency } from "@outlayr/money/currency";
 import { deletionPlan } from "@outlayr/money/entry-deletion";
 import { entryRow } from "@outlayr/money/entry-row";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
-import { isoDay, utcOffsetOf, zoneCalendar } from "@outlayr/money/ledger-zone";
+import { isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import * as Clock from "effect/Clock";
@@ -29,7 +29,7 @@ import { dieAsConvexError } from "./lib/convexError";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { entryAmount, insertEntryRow, loadMerchantMemory, newestMatchingCategory } from "./lib/mcpEntryWrite";
 import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
-import { isoTimestamp, parseTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
+import { filedDay, isoTimestamp, matchesFiledTime, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { artworkOf, findMerchantRule, merchantLook, ruleLook } from "./lib/merchantRules";
 import type { MerchantLook } from "./lib/merchantRules";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
@@ -348,9 +348,6 @@ const listTags = FunctionImpl.make(spec, "listTags", ({ user }) =>
     }).pipe(Effect.orDie)
 );
 
-// Search and recent transactions retain the original filing day even if the ledger changes zones.
-const filedDay = (row: TransactionsDoc, offsetAt: OffsetAt) => isoDay(row.day, utcOffsetOf(row.day, offsetAt(row.day)));
-
 const logEntry = FunctionImpl.make(
     spec,
     "logEntry",
@@ -407,7 +404,7 @@ const logEntry = FunctionImpl.make(
                 }
                 if (
                     !sameLoggedEntry(logged, amount, currency, income, repeat, offsetAt) ||
-                    (args.timestamp !== undefined && parseTimestamp(args.timestamp) !== logged.date)
+                    (args.timestamp !== undefined && !matchesFiledTime(logged, args, offsetAt))
                 ) {
                     return yield* new IdempotencyKeyReused();
                 }
@@ -652,10 +649,6 @@ function editedAmount(
     return Effect.succeed(amount);
 }
 
-const repeatsFiledTime = (row: TransactionsDoc, args: EntryEditArgs, offsetAt: OffsetAt) =>
-    args.date?.trim() === filedDay(row, offsetAt) &&
-    (args.timestamp === undefined || parseTimestamp(args.timestamp) === row.date);
-
 const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* resolveEntryEdit(
     row: TransactionsDoc,
     args: EntryEditArgs,
@@ -674,7 +667,7 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
     const amount = yield* editedAmount(args.amount, row.amount, currency, currency !== storedCurrency);
     const income = args.kind === undefined ? row.income : args.kind === "income";
     const kind = income ? ("income" as const) : ("expense" as const);
-    const date = repeatsFiledTime(row, args, offsetAt)
+    const date = matchesFiledTime(row, args, offsetAt)
         ? row.date
         : yield* resolveEntryInstant(args, now, offsetAt, row.date);
     const [categoryRows, accountRows] = yield* Effect.all(
@@ -739,7 +732,7 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     category: edit.category?.deletedAt === null ? edit.category.name : null,
     categoryId: edit.categoryId,
     currency: edit.currency,
-    date: canonicalMoved(row, edit) ? isoDay(edit.date, offsetAt(edit.date)) : filedDay(row, offsetAt),
+    date: edit.date === row.date ? filedDay(row, offsetAt) : isoDay(edit.date, offsetAt(edit.date)),
     timestamp: isoTimestamp(edit.date),
     details: edit.details,
     id: row.localId,
@@ -760,13 +753,13 @@ const entryPatch = (row: TransactionsDoc, edit: EntryEdit, frozen: FrozenEdit | 
     categoryId: edit.categoryId,
     currency: edit.currency,
     date: edit.date,
-    day: frozen === null ? row.day : frozen.day.getTime(),
+    day: frozen === null || edit.date === row.date ? row.day : frozen.day.getTime(),
     details: edit.details,
     deviceId: MCP_DEVICE_ID,
     exchangeRate: frozen === null ? row.exchangeRate : frozen.exchangeRate,
     exchangeRateType: frozen === null ? row.exchangeRateType : frozen.exchangeRateType,
     income: edit.income,
-    month: frozen === null ? row.month : frozen.month.getTime(),
+    month: frozen === null || edit.date === row.date ? row.month : frozen.month.getTime(),
     note: edit.note,
     seq,
     updatedAt: Math.max(now, row.updatedAt + 1),
