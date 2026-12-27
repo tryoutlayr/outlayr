@@ -279,6 +279,7 @@ describe("reconciling existing transfers", () => {
             const [row] = (await stored()).transfers;
             return call("update_transfer", { expectedVersion: row?.seq, patch, transferId: "move" });
         };
+        await expect(edit({ date: " ", note: null })).resolves.toMatchObject({ error: expect.any(String) });
         await expect(edit({ timestamp: "2026-11-10T09:27:00" })).resolves.toMatchObject({ error: expect.any(String) });
         await expect(edit({ timestamp: "2026-11-10T09:27:00Z", date: "2026-11-11" })).resolves.toMatchObject({
             error: expect.any(String),
@@ -306,6 +307,21 @@ describe("reconciling existing transfers", () => {
         });
         await expect(edit({ sourceFee: null })).resolves.toMatchObject({ fees: [] });
         expect((await stored()).transactions).toMatchObject([{ deletedAt: expect.any(Number), localId: fee?.localId }]);
+    });
+
+    it("keeps a short arrival independent and leaves the split date to the parent expense", async () => {
+        const { call, stored } = await connected([
+            transfer("share", 100, { splitForId: "dinner", toAmount: 98.5, toAmountUsd: 98.5 }),
+        ]);
+        const [row] = (await stored()).transfers;
+        const args = { expectedVersion: row?.seq, transferId: "share" };
+        await expect(
+            call("update_transfer", { ...args, patch: { timestamp: "2026-11-10T09:27:00Z" } })
+        ).resolves.toMatchObject({ error: expect.any(String) });
+        await expect(call("update_transfer", { ...args, patch: { amount: 101 } })).resolves.toMatchObject({
+            amount: 101,
+            toAmount: 98.5,
+        });
     });
 
     it("carries frozen rates with swapped accounts and scales only the corrected leg", async () => {

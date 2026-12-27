@@ -208,7 +208,10 @@ const editedLegs = Effect.fn("McpTransfers.editedLegs")(function* editedLegs(
     const from = swapped ? received : sent;
     const to = swapped ? sent : received;
     const crossed = fromCurrency !== toCurrency;
-    const amount = patch.amount ?? (crossed ? undefined : patch.toAmount);
+    // A same-currency transfer can arrive short. Only mirror amounts that moved together.
+    const mirror =
+        !crossed && (fromCurrency !== from.currency || toCurrency !== to.currency || from.amount === to.amount);
+    const amount = patch.amount ?? (mirror ? patch.toAmount : undefined);
     if (amount === undefined && fromCurrency !== from.currency) {
         return yield* managementError("Supply amount in the new source currency.");
     }
@@ -216,11 +219,10 @@ const editedLegs = Effect.fn("McpTransfers.editedLegs")(function* editedLegs(
         return yield* managementError("Supply toAmount in the new destination currency.");
     }
     const fromAmount = amount === undefined ? from.amount : yield* positiveAmount(amount, fromCurrency, "amount");
-    const keepArrival = crossed || (amount === undefined && toCurrency === to.currency);
-    const arrival = keepArrival ? to.amount : fromAmount;
+    const arrival = mirror ? fromAmount : to.amount;
     const toAmount =
         patch.toAmount === undefined ? arrival : yield* positiveAmount(patch.toAmount, toCurrency, "toAmount");
-    if (!crossed && amount !== undefined && fromAmount !== toAmount) {
+    if (mirror && fromAmount !== toAmount) {
         return yield* managementError("The two amounts must match for a single currency.");
     }
     const repriced =
@@ -358,7 +360,14 @@ export const updateTransfer = FunctionImpl.make(
             }
             const context = yield* contextFor(userId);
             const { now, offsetAt } = context;
+            if (patch.date?.trim() === "") {
+                return yield* managementError("Use YYYY-MM-DD or omit date to keep the current day.");
+            }
             const date = yield* resolveEntryInstant(patch, now, offsetAt, row.date);
+            // Native sync realigns a shared expense's loans to the parent's instant and rate.
+            if (row.splitForId != null && date !== row.date) {
+                return yield* managementError("Change the date or time on the original shared expense.");
+            }
             const note = patch.note === undefined ? row.note : (patch.note?.trim() ?? "");
             const counter = yield* seqCounter(userId);
             const writer = yield* DatabaseWriter;
@@ -396,7 +405,10 @@ export const updateTransfer = FunctionImpl.make(
             }
             const route = swapped ? legs : row;
             const input: TransferInput = { ...legs, date: asDate(date), note };
-            input.fees = yield* editFees(fees, route, patch, input);
+            const rewriteFees = routeChanged || feesChanged || date !== row.date;
+            if (rewriteFees) {
+                input.fees = yield* editFees(fees, route, patch, input);
+            }
             const frozen = yield* freezeTransfer(yield* writeRates(), input);
             const fromUsd = carriedUsd(from, legs.fromAmount, legs.fromCurrency, input.date) ?? frozen.fromAmountUsd;
             const toUsd = carriedUsd(to, legs.toAmount, legs.toCurrency, input.date) ?? frozen.toAmountUsd;
@@ -405,10 +417,9 @@ export const updateTransfer = FunctionImpl.make(
             }
             const columns = legColumns(input, fromUsd, toUsd, { calendar: zoneCalendar(offsetAt), now: asDate(now) });
             const update = { ...columns, ...change, date, day: columns.day.getTime(), month: columns.month.getTime() };
-            const nextSeq =
-                routeChanged || feesChanged || date !== row.date
-                    ? yield* writeFees(row, input, fees, route, frozen.feesUsd, context, counter.nextSeq + 1)
-                    : counter.nextSeq + 1;
+            const nextSeq = rewriteFees
+                ? yield* writeFees(row, input, fees, route, frozen.feesUsd, context, counter.nextSeq + 1)
+                : counter.nextSeq + 1;
             yield* writer.table(transfersTable).patch(row._id, update);
             yield* counter.advanceTo(nextSeq);
             yield* scheduleCellRefresh(userId, counter.cells, [row.date, date, ...fees.map((fee) => fee.date)]);
