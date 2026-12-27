@@ -95,13 +95,20 @@ export function useChartSize<T extends HTMLElement>(
 }
 
 export function ChartSpan({
+    basis,
     dimension = "width",
     style,
     unit = "%",
     value,
     ...props
-}: ComponentProps<"span"> & { dimension?: Dimension; unit?: "%" | "px"; value: number }) {
-    const ref = useChartSize<HTMLSpanElement>(value, dimension, unit);
+}: ComponentProps<"span"> & {
+    /** What the value is measured against. It jumps when this changes. */
+    basis?: string;
+    dimension?: Dimension;
+    unit?: "%" | "px";
+    value: number;
+}) {
+    const ref = useChartSize<HTMLSpanElement>(value, dimension, unit, { plotOf: () => basis ?? "" });
     return <span {...props} ref={ref} style={{ ...style, [dimension]: `${value}${unit}` }} />;
 }
 

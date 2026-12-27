@@ -25,8 +25,10 @@ const pathOf = (points: readonly MonthPoint[]) =>
 const monthLetter = (label: string) => [...label][0] ?? "";
 
 /** A line keeps its key while it covers the same months. Only the last one can grow or shrink, as no gap follows it. */
-const lineKey = ({ segments }: YearPlot, line: readonly MonthPoint[] | undefined) =>
-    `${line?.[0]?.index}-${line === segments.at(-1) ? "" : line?.at(-1)?.index}`;
+function lineKey({ segments }: YearPlot, month: number | undefined) {
+    const line = segments.find((points) => points.some((point) => point.index === month));
+    return `${line?.[0]?.index}-${line === segments.at(-1) ? "" : line?.at(-1)?.index}`;
+}
 
 /** The filled mark. It springs with the line's own heights, so it stays on the line while either one moves. */
 function YearMarker({ index, plot }: { index: number; plot: YearPlot }) {
@@ -44,13 +46,7 @@ function YearMarker({ index, plot }: { index: number; plot: YearPlot }) {
             }
         },
         // There is no line to ride over a missing month.
-        {
-            plotOf: () =>
-                lineKey(
-                    plot,
-                    plot.segments.find((line) => line.some((point) => point.index === index))
-                ),
-        }
+        { plotOf: () => lineKey(plot, index) }
     );
     return (
         <span
@@ -173,7 +169,7 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                                             d={pathOf(segment)}
                                             data-year="line"
                                             fill="none"
-                                            key={lineKey(plot, segment)}
+                                            key={lineKey(plot, segment[0]?.index)}
                                             stroke="var(--color-app-ink)"
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -235,6 +231,7 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                                     <span className={cn("relative block", PLOT_HEIGHT)}>
                                         <ChartSpan
                                             aria-hidden
+                                            basis={lineKey(plot, index)}
                                             className="border-app-ink bg-app-bg absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
                                             data-year="dot"
                                             dimension="top"

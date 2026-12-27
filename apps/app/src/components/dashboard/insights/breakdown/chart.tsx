@@ -552,6 +552,8 @@ export function MoverChart({
                   })
                   .toSorted((a, b) => (a.rank ?? Number.POSITIVE_INFINITY) - (b.rank ?? Number.POSITIVE_INFINITY));
 
+    const read = readout.find((item) => item.id === activeId);
+
     const orderAt = (index: number) =>
         [...chart.visible].toSorted((a, b) => {
             const ar = a.ranks[index] ?? Number.POSITIVE_INFINITY;
@@ -646,30 +648,35 @@ export function MoverChart({
                     value={scrubIndex ?? count - 1}
                 />
                 {/* One line, or the chart moves under a finger on a phone. A name that does not fit is left out. */}
-                <div
-                    aria-live="polite"
-                    className="text-app-label flex h-5 flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden"
-                >
+                <div aria-live="polite" className="text-app-label flex h-5 items-center gap-2 whitespace-nowrap">
                     {scrubColumn === undefined ? null : (
                         <>
-                            <span className="text-app-ink -order-2 font-medium">{formatMonth(scrubColumn)}</span>
-                            {readout.map((item) => (
-                                <span
-                                    className={cn(
-                                        "whitespace-nowrap",
-                                        item.id === activeId
-                                            ? "text-app-ink -order-1 font-medium"
-                                            : "text-muted-foreground"
-                                    )}
-                                    key={item.id}
-                                >
-                                    {item.name} {formatAmount(item.value)}
+                            <span className="text-app-ink shrink-0 font-medium">{formatMonth(scrubColumn)}</span>
+                            {read === undefined ? null : (
+                                <span className="text-app-ink flex min-w-0 gap-1 font-medium">
+                                    <span className="truncate">{read.name}</span>{" "}
+                                    <span className="shrink-0">{formatAmount(read.value)}</span>
                                 </span>
-                            ))}
+                            )}
+                            <span className="text-muted-foreground flex h-5 min-w-0 flex-1 flex-wrap gap-x-2 overflow-hidden leading-5 before:h-5 before:w-0">
+                                {readout.map((item) =>
+                                    item === read ? null : (
+                                        <span key={item.id}>
+                                            {item.name} {formatAmount(item.value)}
+                                        </span>
+                                    )
+                                )}
+                            </span>
                         </>
                     )}
                 </div>
-                <ChartSpan className="relative block" dimension="height" unit="px" value={height}>
+                {/* The drawing takes its new size at once, so what the box has not reached yet stays hidden. */}
+                <ChartSpan
+                    className="relative block [clip-path:inset(-8px_-100vw_-4px)]"
+                    dimension="height"
+                    unit="px"
+                    value={height}
+                >
                     <svg
                         aria-hidden
                         className="block"

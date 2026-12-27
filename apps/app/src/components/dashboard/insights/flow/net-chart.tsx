@@ -171,11 +171,14 @@ function depositMarkers(
             nextLeft = labelX + width + 12;
         }
         // The lens reaches the amounts when the line runs high, so the one being read steps beside it.
-        let readX = labelX;
+        const read = { text: label, x: labelX };
         if (yOf(day.net) - clear < plotTop - LABEL_LIFT) {
-            readX = x + clear + width <= chartWidth ? x + clear : Math.max(0, x - clear - width);
+            const room = Math.max(x - clear, chartWidth - x - clear);
+            read.text = width <= room ? label : amount;
+            const readWidth = read.text.length * LABEL_FONT * 0.7;
+            read.x = x + clear + readWidth <= chartWidth ? x + clear : Math.max(0, x - clear - readWidth);
         }
-        return [{ day, x, label, labelX, readX, fits }];
+        return [{ day, x, label, labelX, read, fits }];
     });
 }
 
@@ -544,7 +547,7 @@ export function RunningNetChart({
                     )}
                 </svg>
                 {/* Outside the drawing, because the lens keeps showing the picture it took of it. */}
-                {markers.map(({ day, label, readX }) => (
+                {markers.map(({ day, read }) => (
                     <span
                         aria-hidden
                         className="text-app-ink pointer-events-none absolute left-0 font-mono leading-none font-medium whitespace-nowrap"
@@ -555,10 +558,10 @@ export function RunningNetChart({
                             opacity: activeDay === day.day ? 1 : 0,
                             top: plotTop - LABEL_LIFT - 11,
                             transition: dissolve,
-                            translate: readX,
+                            translate: read.x,
                         }}
                     >
-                        {label}
+                        {read.text}
                     </span>
                 ))}
                 {activePoint === null ? null : (

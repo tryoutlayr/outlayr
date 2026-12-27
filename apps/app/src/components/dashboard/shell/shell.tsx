@@ -132,7 +132,7 @@ const STATIC_CHARTS = `:root :is(${[
     '[data-report="bar"]',
     '[data-year="dot"]',
     '[data-year="line"]',
-].join(",")}){animation:none}`;
+].join(",")}){animation:none}:root [data-rank-move]{transition:none}`;
 
 /** `bare` drops the sidebar and the scroll pane: onboarding owns the whole window. */
 export function DashboardShell({ bare = false, children }: { bare?: boolean; children: ReactNode }) {

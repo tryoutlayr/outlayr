@@ -19,8 +19,8 @@ interface Point {
     y: number;
 }
 
-/** How far the lens reaches from the marker on a chart of this width. */
-export const lensReach = (width: number) => (width < 560 ? 34 : 43);
+/** How far the lens reaches from the marker. The big one needs the wide gutters a page has from 640 pixels up. */
+export const lensReach = (width: number) => (width < 608 ? 34 : 43);
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, Math.max(0, max)));
 
@@ -35,12 +35,12 @@ function sideOf(x: number, reach: number, width: number, above: boolean) {
     return above ? 1 : 3;
 }
 
-/** The tooltip changes side by going round the marker, never across it: over the top when there is room. */
-function turnTo(side: number, from: number, above: boolean) {
+/** The tooltip changes side by going round the marker, never across it: over the top when both ends have room. */
+function turnTo(side: number, from: number, over: boolean) {
     const steps = (((side - from) % 4) + 4) % 4;
     if (steps === 2) {
         const leavesRight = ((from % 4) + 4) % 4 === 0;
-        return from + (leavesRight === above ? 2 : -2);
+        return from + (leavesRight === over ? 2 : -2);
     }
     return from + (steps === 3 ? -1 : steps);
 }
@@ -97,8 +97,10 @@ export function ChartProbe({ children, color, lens, plot, pointAt, redrawRef, wi
         () => {
             const tipWidth = tip.current?.offsetWidth ?? 0;
             const tipHeight = tip.current?.offsetHeight ?? 0;
-            const above = pointAt(x).y - gap - tipHeight >= plot.y;
-            quarter.current = turnTo(sideOf(x, gap + tipWidth, width, above), quarter.current, above);
+            const hasRoom = (at: number) => pointAt(at).y - gap - tipHeight >= plot.y;
+            const above = hasRoom(x);
+            const over = above && hasRoom(position.current.x);
+            quarter.current = turnTo(sideOf(x, gap + tipWidth, width, above), quarter.current, over);
             return { turn: quarter.current * 100, x };
         },
         (frame) => {
