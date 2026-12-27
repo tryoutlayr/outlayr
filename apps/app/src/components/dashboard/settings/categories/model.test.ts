@@ -74,6 +74,8 @@ describe("a category's share", () => {
         feeFor: null,
         id,
         income: false,
+        installment: null,
+        key: id,
         note: "",
         original: amount,
         parentId: null,
@@ -95,6 +97,7 @@ describe("a category's share", () => {
             firstDayOfMonth: 1,
             parts: rows,
             rows,
+            spending: { parts: rows, rows },
             today: "2026-12-31",
         } as never;
 

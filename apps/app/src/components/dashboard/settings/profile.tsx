@@ -192,7 +192,7 @@ function MonthSplit({ members, viewerId }: { members: ProfileMembersView; viewer
     const raw = new Map(ledger.books.transactions.map((row) => [row.localId, row]));
     const known = new Set(members.members.map((member) => member.id));
     const totals = new Map<string, { count: number; total: number }>();
-    for (const row of foldFees(ledger.rows.filter((each) => each.day.startsWith(monthKey)))) {
+    for (const row of foldFees(ledger.spending.rows.filter((each) => each.day.startsWith(monthKey)))) {
         if ("fromId" in row) {
             continue;
         }

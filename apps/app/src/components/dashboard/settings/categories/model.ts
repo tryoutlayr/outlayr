@@ -80,9 +80,10 @@ const shareOf = (ledger: Pick<Ledger, "currency">, pool: readonly LedgerRow[], p
 
 export function categoryFigures(ledger: Ledger, category: Category, period: Period): CategoryFigures {
     const pool = rowsOf(ledger, NO_SCOPE, category.income);
-    const mine = partsOf(ledger, NO_SCOPE, category.income).filter((row) =>
-        category.parentId === null ? row.topId === category.localId : row.categoryId === category.localId
-    );
+    const inCategory = (row: LedgerRow) =>
+        category.parentId === null ? row.topId === category.localId : row.categoryId === category.localId;
+    const mine = partsOf(ledger, NO_SCOPE, category.income).filter(inCategory);
+    const filed = ledger.parts.filter((row) => row.income === category.income && inCategory(row));
     const rows = foldParts(within(mine, period));
     const spent = total(ledger, within(mine, period));
     const firstDay = mine.reduce((first, row) => (row.day < first ? row.day : first), ledger.today);
@@ -92,7 +93,7 @@ export function categoryFigures(ledger: Ledger, category: Category, period: Peri
     });
     const compared = months.slice(-1 - MONTHS_COMPARED, -1).filter((month) => month.from >= firstDay);
     return {
-        allTime: new Set(mine.map((row) => row.id)).size,
+        allTime: new Set(filed.map((row) => row.id)).size,
         count: rows.length,
         months,
         parts: within(mine, period),
@@ -131,31 +132,32 @@ export function budgetProgress(limit: number, spent: number): BudgetProgress {
     return { base: (used / limit) * 100, overflow: 0, percent: (used / limit) * 100 };
 }
 
+const idsOf = (row: LedgerRow) =>
+    [...new Set([row.topId, row.categoryId])].filter((id) => id !== null).filter((id) => id !== UNCATEGORIZED_ID);
+
 export function categoryLines(ledger: Ledger, income: boolean, period: Period) {
-    const lines = new Map<string, { ids: Set<string>; entries: number; rows: LedgerRow[] }>();
-    const add = (id: string, row: LedgerRow) => {
-        const line = lines.get(id) ?? { entries: 0, ids: new Set<string>(), rows: [] };
-        if (!line.ids.has(row.id)) {
-            line.ids.add(row.id);
-            line.entries += 1;
-        }
-        if (row.day >= period.from && row.day <= period.to) {
-            line.rows.push(row);
-        }
+    const lines = new Map<string, { ids: Set<string>; rows: LedgerRow[] }>();
+    const lineOf = (id: string) => {
+        const line = lines.get(id) ?? { ids: new Set<string>(), rows: [] };
         lines.set(id, line);
+        return line;
     };
-    for (const row of partsOf(ledger, NO_SCOPE, income)) {
-        if (row.topId !== UNCATEGORIZED_ID) {
-            add(row.topId, row);
+    for (const row of ledger.parts) {
+        if (row.income === income) {
+            for (const id of idsOf(row)) {
+                lineOf(id).ids.add(row.id);
+            }
         }
-        if (row.categoryId !== null && row.categoryId !== row.topId) {
-            add(row.categoryId, row);
+    }
+    for (const row of within(partsOf(ledger, NO_SCOPE, income), period)) {
+        for (const id of idsOf(row)) {
+            lineOf(id).rows.push(row);
         }
     }
     return new Map(
         [...lines].map(([id, line]): [string, CategoryLine] => [
             id,
-            { entries: line.entries, spent: total(ledger, line.rows) },
+            { entries: line.ids.size, spent: total(ledger, line.rows) },
         ])
     );
 }

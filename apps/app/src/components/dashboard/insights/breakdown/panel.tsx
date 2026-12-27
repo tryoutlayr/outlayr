@@ -116,15 +116,15 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
         const top = ledger.categories.get(entry.topId);
         return top ? categoryName(top) : copy.table.untagged.value;
     };
-    const merchantTotals = new Map<string, { id: string; ids: Set<string>; name: string; total: number }>();
+    const merchantTotals = new Map<string, { id: string; keys: Set<string>; name: string; total: number }>();
     for (const { row: entry, value } of flows) {
         const name = entryNameOf(entry);
         const known = merchantTotals.get(name);
         if (known === undefined) {
-            merchantTotals.set(name, { id: name, ids: new Set([entry.id]), name, total: value });
+            merchantTotals.set(name, { id: name, keys: new Set([entry.key]), name, total: value });
         } else {
             known.total += value;
-            known.ids.add(entry.id);
+            known.keys.add(entry.key);
         }
     }
     const rankedMerchants = [...merchantTotals.values()]
@@ -133,7 +133,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
     const merchantMax = Math.max(...rankedMerchants.map((merchant) => Math.abs(merchant.total)), 0);
     const merchants = rankedMerchants.map((merchant) => ({
         amount: amount(merchant.total),
-        count: merchant.ids.size,
+        count: merchant.keys.size,
         id: merchant.id,
         name: merchant.name,
         width: merchantMax === 0 ? 0 : Math.abs(merchant.total) / merchantMax,
@@ -147,7 +147,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                 account,
                 amount: metric === "net" ? fmt.entrySigned(entry, entry.income ? 1 : -1) : fmt.entry(entry),
                 day: entry.day,
-                id: entry.id,
+                key: entry.key,
                 name: entryNameOf(entry),
             };
         });
@@ -225,7 +225,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                         {entries.map((entry) => (
                             <li
                                 className="border-app-rule text-app-label flex min-h-11 items-center gap-3 border-b last:border-b-0"
-                                key={entry.id}
+                                key={entry.key}
                             >
                                 <span
                                     aria-hidden

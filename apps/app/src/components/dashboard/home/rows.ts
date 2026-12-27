@@ -17,6 +17,9 @@ export type TableRow = LedgerRow | LedgerTransfer;
 
 export type FoldedRow = TableRow & { fees: readonly LedgerRow[] };
 
+/** Unique in a list, which `id` is not once a purchase counts by installment. */
+export const keyOf = (row: TableRow) => ("key" in row ? row.key : row.id);
+
 const COMPARERS = {
     largest: (a: TableRow, b: TableRow) => b.amount - a.amount || b.at - a.at,
     newest: (a: TableRow, b: TableRow) => b.at - a.at || a.id.localeCompare(b.id),
@@ -71,9 +74,16 @@ export function foldFees(rows: readonly TableRow[]): FoldedRow[] {
             fees.set(parent, [...(fees.get(parent) ?? []), row]);
         }
     }
-    return rows.flatMap((row) =>
-        foldsInto(row, listed) === null ? [foldedRow(row, fees.get(row.id) ?? NO_FEES)] : []
-    );
+    // Two installments of one purchase can be listed together, and its fee was charged once.
+    const charged = new Set<string>();
+    return rows.flatMap((row) => {
+        if (foldsInto(row, listed) !== null) {
+            return [];
+        }
+        const own = charged.has(row.id) ? NO_FEES : (fees.get(row.id) ?? NO_FEES);
+        charged.add(row.id);
+        return [foldedRow(row, own)];
+    });
 }
 
 const valueOf = (ledger: Pick<Ledger, "currency">, fees: readonly LedgerRow[]) =>

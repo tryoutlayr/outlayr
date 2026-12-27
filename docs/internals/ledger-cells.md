@@ -56,6 +56,12 @@ The fold has one rule. A cell in the account's own currency, or any cell of a US
 
 The own-currency balance of a non-USD account with foreign entries can read a few cents off where the owner's day is not the UTC day. The full ledger groups those by local day and the cells by UTC day. Every main-currency figure matches exactly (`packages/money/src/ledger-cells.test.ts`).
 
+## Installments counted by month refuse a light read
+
+With `installmentsByMonth` on, a purchase counts on the days its installments are due, so spending in the window can come from a purchase older than the cutoff. The plan and its installments arrive in full, but the old purchase does not, and its price, category and split live on that row. The opening cannot replace it, because it only knows balances. So `viewCovered` refuses Home, Budgets and Transactions while a live plan has an installment due from the cutoff on and its purchase is missing, and the server sends the whole ledger. Accounts shows no spending totals and keeps its light read.
+
+The monthly Home totals have already added each purchase to its own month and cannot be cut. A plan whose purchase or installments fall before the summary ends refuses the summary, and so does one whose purchase is missing, because its date is then unknown. The ordinary thirteen-month page is tried next. Neither check looks at the current time, so a cached answer stays valid as installments fall due.
+
 ## Why not the Convex aggregate component
 
 `@convex-dev/aggregate` keeps one sum per aggregate under one key per document. A cell needs four sums (amount, USD amount, unconverted amount, count), a transfer is two places, and the day's rate needs a sum per day, which is one range call per day. A user's ledger is small enough that forty month documents read faster than that tree, and the component needs its own backfill either way.

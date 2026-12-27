@@ -232,7 +232,9 @@ function CategoryRow() {
     const { filters, ledger, setFilters } = useDashboard();
     const { filters: copy } = useIntlayer("dashboard");
     const labels = useAllLabels();
-    const choices = categoryChoices(ledger, filters.range, { accounts: filters.accounts }, filters.categories);
+    // The page lists entries on their own day, so it offers the categories those have.
+    const entries = { ...ledger, spending: { parts: ledger.parts, rows: ledger.rows } };
+    const choices = categoryChoices(entries, filters.range, { accounts: filters.accounts }, filters.categories);
     const options = [...choices.recent, ...choices.all];
     const picked = filters.categories;
     const named = picked.length === 1 ? ledger.categories.get(picked[0] ?? "")?.name : undefined;

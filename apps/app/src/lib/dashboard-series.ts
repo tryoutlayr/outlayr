@@ -231,7 +231,7 @@ function expensesOf(ledger: Ledger, categoryId: string | null): readonly Expense
     if (kept) {
         return kept;
     }
-    const rows = ledger.rows
+    const rows = ledger.spending.rows
         .filter((row) => !row.income)
         .map((row) => ({
             amount: row.amount,

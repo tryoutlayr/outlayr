@@ -804,7 +804,7 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
                         <li
                             className="border-app-rule relative flex min-h-9.5 items-center justify-between gap-3 border-b last:border-b-0"
                             data-flow={row.id}
-                            key={row.id}
+                            key={row.key}
                         >
                             <Link
                                 className="text-app-body focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-sm outline-none after:absolute after:inset-0 focus-visible:ring-2"

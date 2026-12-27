@@ -85,15 +85,15 @@ export const byId = (a: string, b: string) => {
 
 const sumAmount = (rows: readonly Pick<LedgerRow, "amount">[]) => rows.reduce((sum, row) => sum + row.amount, 0);
 
-/** One row per source entry: split parts fold back together, led by the largest part's category. */
+/** One row per entry and installment: split parts fold back together, led by the largest part's category. */
 function entriesFromParts(ledger: Pick<Ledger, "currency">, parts: readonly LedgerRow[]): LedgerRow[] {
     const grouped = new Map<string, LedgerRow[]>();
     for (const part of parts) {
-        const known = grouped.get(part.id);
+        const known = grouped.get(part.key);
         if (known) {
             known.push(part);
         } else {
-            grouped.set(part.id, [part]);
+            grouped.set(part.key, [part]);
         }
     }
     const entries: LedgerRow[] = [];

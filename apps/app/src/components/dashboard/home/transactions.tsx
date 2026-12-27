@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
 import { catalogOf } from "./catalog";
 import { staggerStyle, useCategoryName, useDateFormat } from "./format";
 import type { SetupState } from "./model";
-import { figureOf, foldFees, viewRows } from "./rows";
+import { figureOf, foldFees, keyOf, viewRows } from "./rows";
 import type { FoldedRow, TransactionSort } from "./rows";
 
 const ROWS_SHOWN = 6;
@@ -75,7 +75,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
     const [sort, setSort] = useState<TransactionSort>("newest");
     const folded = foldFees(
         viewRows(
-            ledger,
+            { ...ledger.spending, transfers: ledger.transfers },
             { accounts: filters.accounts, categories: filters.categories, period: filters.range },
             sort === "largest" ? "newest" : sort
         ).filter((row) => tab === "all" || ("income" in row && row.income === (tab === "incomeTab")))
@@ -409,7 +409,7 @@ function TransactionPage({
         return (
             <div
                 className={cn(ROW, showAccount ? ROW_GRID_WITH_ACCOUNT : ROW_GRID_NO_ACCOUNT)}
-                key={row.id}
+                key={row.key}
                 style={staggerStyle(index)}
             >
                 <div className="flex min-w-0 items-center gap-2 @4xl:items-start">
@@ -497,7 +497,7 @@ function TransactionPage({
                     ? rows.map((row) => (
                           <div
                               className="grid grid-cols-1 items-baseline gap-y-1 @4xl:grid-cols-[4.5rem_minmax(0,1fr)] @4xl:gap-x-4"
-                              key={row.id}
+                              key={keyOf(row)}
                           >
                               <span className="dash-figure text-app-label text-app-ink">{date.day(row.day)}</span>
                               {renderRow(row)}

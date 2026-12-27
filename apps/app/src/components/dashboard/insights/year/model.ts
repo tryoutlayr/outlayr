@@ -73,6 +73,7 @@ export interface MonthEntry extends PrintedRow {
     categoryId: string | null;
     day: string;
     id: string;
+    key: string;
     note: string;
     topId: string;
 }
@@ -413,6 +414,7 @@ export function monthEvidenceOf(ledger: Ledger, scope: Scope, key: string, measu
             currency: row.currency,
             day: row.day,
             id: row.id,
+            key: row.key,
             note: row.note,
             original: row.original,
             topId: row.topId,

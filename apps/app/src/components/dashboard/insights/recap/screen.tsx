@@ -107,7 +107,7 @@ export function RecapScreen({ offer = false, onPatch = noPatch, selected: select
 
     const latestClosed = lastClosedPeriodKey(ledger.today, ledger.firstDayOfMonth);
     const inScoped = inScope(scope);
-    const latestDay = ledger.rows.reduce<string | null>((latest, row) => {
+    const latestDay = ledger.spending.rows.reduce<string | null>((latest, row) => {
         if (row.day > ledger.today || !inScoped(row)) {
             return latest;
         }
@@ -117,7 +117,8 @@ export function RecapScreen({ offer = false, onPatch = noPatch, selected: select
         return latest === null || row.day > latest ? row.day : latest;
     }, null);
     const latestKey = latestDay === null ? null : periodKeyOf(latestDay, ledger.firstDayOfMonth);
-    const hasCurrentEntries = latestKey === null && ledger.rows.some((row) => row.day <= ledger.today && inScoped(row));
+    const hasCurrentEntries =
+        latestKey === null && ledger.spending.rows.some((row) => row.day <= ledger.today && inScoped(row));
     const latestRecap =
         latestKey !== null && latestKey !== month.key
             ? { key: latestKey, name: fmt.spanShort(periodOf(latestKey, ledger.firstDayOfMonth)) }

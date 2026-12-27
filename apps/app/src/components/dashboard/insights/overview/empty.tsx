@@ -49,7 +49,7 @@ export function EmptyOverview({ mode }: { mode: "first" | "period" }) {
         body = copy.firstRunBody.value;
         action = firstRunAction;
     } else {
-        const scoped = ledger.rows.filter(inScope(scope));
+        const scoped = ledger.spending.rows.filter(inScope(scope));
         const latestDay = scoped.reduce<string | null>(
             (latest, row) => (row.day <= ledger.today && (latest === null || row.day > latest) ? row.day : latest),
             null

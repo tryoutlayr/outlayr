@@ -13,6 +13,8 @@ const row = (id: string, day: string, extra: Partial<LedgerRow> = {}): LedgerRow
     feeFor: null,
     id,
     income: false,
+    installment: null,
+    key: id,
     note: "",
     original: 10,
     parentId: null,
@@ -129,6 +131,16 @@ describe("foldFees", () => {
             ["lost", []],
             ["own", []],
         ]);
+    });
+
+    it("charges a purchase's fee once when two of its installments are listed", () => {
+        const listed = [
+            row("tv", "2026-10-02", { key: "tv:0" }),
+            row("tv", "2026-11-02", { key: "tv:1" }),
+            row("fee", "2026-10-02", { amount: 5, feeFor: "tv" }),
+        ];
+
+        expect(foldFees(listed).map((each) => figureOf(usd, each).amount)).toStrictEqual([15, 10]);
     });
 });
 

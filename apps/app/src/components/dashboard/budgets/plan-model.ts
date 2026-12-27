@@ -142,7 +142,7 @@ export function yearPlanOf(
         meta.set(id, { color: NEUTRAL_COLOR, id, income, name: null, plannable: false });
     }
 
-    const flows: PlanFlow[] = ledger.parts
+    const flows: PlanFlow[] = ledger.spending.parts
         .filter((row) => row.day >= lookback)
         .map((row) => ({
             amount: row.amount,
@@ -236,7 +236,7 @@ export function yearPlanOf(
             const categoryId = topLevel(row.categoryId, income);
             return unplanned(categoryId) && (income || !budgets.has(categoryId));
         };
-        const past = ledger.parts.filter(
+        const past = ledger.spending.parts.filter(
             (row) => row.unvalued && row.day >= habitFrom && row.day < habitTo && estimated(row, row.income)
         );
         const coming = schedules.filter(

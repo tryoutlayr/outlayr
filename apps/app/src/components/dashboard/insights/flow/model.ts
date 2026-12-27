@@ -16,6 +16,7 @@ export interface FlowEntry extends PrintedRow {
     categoryId: string | null;
     day: string;
     id: string;
+    key: string;
     merchant: string;
     topId: string;
 }
@@ -41,6 +42,7 @@ const entryOf = (row: LedgerRow, fallback: string): FlowEntry => ({
     currency: row.currency,
     day: row.day,
     id: row.id,
+    key: row.key,
     merchant: row.note.trim() || fallback,
     original: row.original,
     topId: row.topId,
@@ -123,7 +125,7 @@ export interface CategorySpend {
 
 export function categorySpendsOf(
     ledger: Pick<Ledger, "currency">,
-    entries: readonly Pick<LedgerRow, "amount" | "id" | "topId">[],
+    entries: readonly Pick<LedgerRow, "amount" | "key" | "topId">[],
     spent: number
 ): CategorySpend[] {
     const grouped = Map.groupBy(entries, (entry) => entry.topId);
@@ -132,7 +134,7 @@ export function categorySpendsOf(
             const amount = total(ledger, members);
             return {
                 amount,
-                entries: new Set(members.map((entry) => entry.id)).size,
+                entries: new Set(members.map((entry) => entry.key)).size,
                 id,
                 share: spent > 0 ? amount / spent : 0,
             };

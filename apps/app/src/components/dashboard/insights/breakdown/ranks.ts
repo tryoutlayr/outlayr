@@ -104,7 +104,7 @@ function columnOf(
                     amount: sumFlows(ledger, split.untagged),
                     categoryId: UNCATEGORIZED_ID,
                     color: "",
-                    count: new Set(split.untagged.map(({ row }) => row.id)).size,
+                    count: new Set(split.untagged.map(({ row }) => row.key)).size,
                     id: UNTAGGED_ID,
                     name: "",
                     parent: null,
@@ -113,7 +113,7 @@ function columnOf(
         }
         return {
             cells,
-            count: new Set(flows.map(({ row }) => row.id)).size,
+            count: new Set(flows.map(({ row }) => row.key)).size,
             total: sumFlows(ledger, flows),
         };
     }
@@ -129,7 +129,7 @@ function columnOf(
     const groups = groupFlows(ledger, flows, keyOf);
     return {
         cells: new Map(groups.map((group) => [group.id, { amount: group.amount, group }])),
-        count: new Set(flows.map(({ row }) => row.id)).size,
+        count: new Set(flows.map(({ row }) => row.key)).size,
         total: sumFlows(ledger, flows),
     };
 }

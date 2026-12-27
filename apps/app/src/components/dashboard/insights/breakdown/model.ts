@@ -29,9 +29,9 @@ export interface Flow {
 export function entryFlows(flows: readonly Flow[]): Flow[] {
     const entries = new Map<string, Flow>();
     for (const { row, value } of flows) {
-        const entry = entries.get(row.id);
+        const entry = entries.get(row.key);
         if (entry === undefined) {
-            entries.set(row.id, { row, value });
+            entries.set(row.key, { row, value });
         } else {
             entry.value += value;
         }
@@ -127,7 +127,7 @@ export function groupFlows(ledger: Ledger, flows: readonly Flow[], keyOf: KeyOf)
                 amount: sum(ledger, members),
                 categoryId: lead,
                 color: category?.color ?? "",
-                count: new Set(members.map(({ row }) => row.id)).size,
+                count: new Set(members.map(({ row }) => row.key)).size,
                 id: head?.key ?? "",
                 name: head?.name ?? "",
                 parent: head?.parent ?? null,
@@ -196,7 +196,7 @@ export function splitByTag(ledger: Ledger, flows: readonly Flow[], { links, tags
                     amount: sum(ledger, members),
                     categoryId: UNCATEGORIZED_ID,
                     color: "",
-                    count: new Set(members.map(({ row }) => row.id)).size,
+                    count: new Set(members.map(({ row }) => row.key)).size,
                     id: tag.localId,
                     name: tag.name,
                     parent: null,

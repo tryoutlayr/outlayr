@@ -1,4 +1,5 @@
 import type { PushRow } from "@outlayr/backend/confect/sync";
+import { settingsOf } from "@outlayr/money/ledger-view";
 
 import { accountsCovered } from "@/components/dashboard/accounts/model";
 import { LOOKBACK } from "@/components/dashboard/budgets/model";
@@ -14,12 +15,40 @@ import { periodKeyOf, periodOf, shiftPeriodKey } from "./dashboard-series-period
 import type { Period } from "./dashboard-series-period";
 import type { LightPath } from "./ledger-window";
 
+/**
+ * Whether the rows hold every purchase whose installments count in what they cover. No date is compared with now, so
+ * an answer stays true while its rows do. A summed month cannot be cut, so any schedule that touches one refuses it.
+ */
+function installmentsCovered({ books, opening }: Pick<Ledger, "books" | "opening">) {
+    if (opening === null || !settingsOf(books.appMeta).installmentsByMonth) {
+        return true;
+    }
+    const { cutoff, history } = opening;
+    const boughtAt = new Map(books.transactions.map((row) => [row.localId, row.date]));
+    return books.installmentPlans.every((plan) => {
+        const due = books.installments.filter(
+            (row) => row.deletedAt === null && row.planId === plan.localId && row.sequence > 0
+        );
+        if (plan.deletedAt !== null || due.length === 0) {
+            return true;
+        }
+        const at = boughtAt.get(plan.transactionId);
+        return history
+            ? at !== undefined && at >= cutoff && due.every((row) => row.dueDate >= cutoff)
+            : at !== undefined || due.every((row) => row.dueDate < cutoff);
+    });
+}
+
 export function viewCovered(ledger: Ledger, period: Period, pathname: string, search: PageSearch & { tab?: string }) {
     if (ledger.opening === null) {
         return true;
     }
     // The historical totals have no category breakdown or individual rows for drilldowns.
     if (ledger.opening.history && pathname !== "/transactions" && (pathname !== "/" || Object.keys(search).length)) {
+        return false;
+    }
+    // Transactions lists real entries, but its period picker totals the spending of each month. Accounts has neither.
+    if (pathname !== "/accounts" && !installmentsCovered(ledger)) {
         return false;
     }
     switch (pathname) {

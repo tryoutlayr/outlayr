@@ -1,5 +1,8 @@
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { decimalsFor } from "@outlayr/money/currency";
+import { schedulesOf } from "@outlayr/money/installment-books";
+import { countedParts } from "@outlayr/money/installments-by-month";
+import type { InstallmentPosition, PurchaseSchedule, SchedulesByPurchase } from "@outlayr/money/installments-by-month";
 import { limitRatesOf, rateTableOf, settingsOf, zoneOf, byAccountOrder, bySeq } from "@outlayr/money/ledger-view";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
 import { DAY_MS, dayStart, isoDay, wall, wallMidnight } from "@outlayr/money/ledger-zone";
@@ -28,6 +31,10 @@ export interface LedgerRow {
     feeFor: string | null;
     id: string;
     income: boolean;
+    /** Set on a row that counts one installment of a purchase, which only `Ledger.spending` holds. */
+    installment: InstallmentPosition | null;
+    /** The entry's `id`, or one per installment. A split's parts share it. */
+    key: string;
     note: string;
     original: number;
     parentId: string | null;
@@ -73,17 +80,24 @@ export interface Ledger {
     budgetTargets: ReadonlyMap<string, BudgetTarget>;
     categories: ReadonlyMap<string, LedgerCategory>;
     currency: string;
+    /** From `spending`. */
     expensesByCategory: ReadonlyMap<string, readonly Expense[]>;
     firstDayOfMonth: number;
     firstWeekday: number;
     /** Prices budget limits only; entries read `rates`. */
     limitRates: RateTable;
+    /** When the next installment starts to count, or `Infinity`. */
+    nextInstallmentAt: number;
     now: number;
     offsetAt: (instant: number) => number;
     opening: LedgerOpening | null;
+    /** `rows` by split part. */
     parts: readonly LedgerRow[];
     rates: ReturnType<typeof rateTableOf>;
+    /** The entries, one row each. A spending total reads `spending` instead. */
     rows: readonly LedgerRow[];
+    /** The same rows and parts on the days they count: a purchase counted by month has one per installment due. */
+    spending: { parts: readonly LedgerRow[]; rows: readonly LedgerRow[] };
     today: string;
     transfers: readonly LedgerTransfer[];
     upcoming: readonly LedgerRow[];
@@ -132,6 +146,8 @@ const unfiled = (row: Entry, value: number | null, currency: string, offsetAt: O
     feeFor: row.feeForId ?? row.transferId ?? null,
     id: row.localId,
     income: row.income,
+    installment: null,
+    key: row.localId,
     note: row.note,
     original: row.amount,
     unvalued: value === null,
@@ -175,7 +191,6 @@ const filedEntries = lastBy(
         categoryRows: LedgerBooks["categories"],
         transactionSplits: LedgerBooks["transactionSplits"]
     ) => {
-        const { offsetAt } = valued;
         const filed = new Map(categoryRows.filter((row) => row.deletedAt === null).map((row) => [row.localId, row]));
         const categories = new Map<string, LedgerCategory>([
             [UNCATEGORIZED_ID, { color: NEUTRAL_COLOR, id: UNCATEGORIZED_ID, name: UNCATEGORIZED_NAME }],
@@ -209,34 +224,116 @@ const filedEntries = lastBy(
             }));
         const parts = splits.size ? expandParts(rows) : rows;
         const upcomingParts = splits.size ? expandParts(upcoming) : upcoming;
-        const expensesByCategory = new Map<string, Expense[]>();
-        for (const row of parts) {
-            if (row.income) {
+        return { categories, filed, parts, rows, upcoming, upcomingParts };
+    }
+);
+
+const schedulesByMonth = lastBy(
+    (
+        accounts: LedgerBooks["accounts"],
+        installmentPlans: LedgerBooks["installmentPlans"],
+        installments: LedgerBooks["installments"],
+        transactions: LedgerBooks["transactions"],
+        installmentsByMonth: boolean
+    ) => schedulesOf({ accounts, installmentPlans, installments, transactions }, installmentsByMonth)
+);
+
+/** One purchase on each date it counts, future ones included. `parts` are its split parts, or the row itself. */
+function installmentsOf(
+    row: LedgerRow,
+    parts: readonly LedgerRow[],
+    schedule: PurchaseSchedule,
+    currency: string,
+    offsetAt: OffsetAt
+) {
+    const entry = { date: new Date(row.at), id: row.id };
+    const counted = countedParts({ ...entry, amount: row.amount }, parts, schedule, currency);
+    const own = countedParts(
+        { ...entry, amount: row.original },
+        parts.map(({ categoryId, original }) => ({ amount: original, categoryId })),
+        schedule,
+        row.currency
+    );
+    return counted.map(({ allocations, amount, date, installment, key }, slot) => {
+        const at = date.getTime();
+        const placed = { at, day: isoDay(at, offsetAt(at)), installment, key };
+        return {
+            at,
+            parts: parts.map((part, index): LedgerRow => ({
+                ...part,
+                ...placed,
+                amount: allocations[index]?.amount ?? 0,
+                original: own[slot]?.allocations[index]?.amount ?? 0,
+            })),
+            row: { ...row, ...placed, amount, original: own[slot]?.amount ?? 0 },
+        };
+    });
+}
+
+const spendingView = lastBy(
+    (
+        entries: ReturnType<typeof filedEntries>,
+        schedules: SchedulesByPurchase,
+        currency: string,
+        offsetAt: OffsetAt,
+        now: number
+    ) => {
+        if (schedules.size === 0) {
+            return { nextInstallmentAt: Number.POSITIVE_INFINITY, view: { parts: entries.parts, rows: entries.rows } };
+        }
+        const partsOfEntry = Map.groupBy(entries.parts, (part) => part.id);
+        const rows: LedgerRow[] = [];
+        const parts: LedgerRow[] = [];
+        let nextInstallmentAt = Number.POSITIVE_INFINITY;
+        for (const row of entries.rows) {
+            const own = partsOfEntry.get(row.id) ?? [row];
+            const schedule = row.income ? undefined : schedules.get(row.id);
+            if (!schedule) {
+                rows.push(row);
+                parts.push(...own);
                 continue;
             }
-            const expense: Expense = {
-                amount: row.amount,
-                categoryId: row.categoryId,
-                date: wall(row.at, offsetAt(row.at)),
-                day: row.day,
-                id: row.id,
-                parentId: row.parentId,
-                unvalued: row.unvalued,
-            };
-            for (const id of new Set([row.categoryId, row.parentId])) {
-                if (id !== null) {
-                    const same = expensesByCategory.get(id);
-                    if (same) {
-                        same.push(expense);
-                    } else {
-                        expensesByCategory.set(id, [expense]);
-                    }
+            for (const counted of installmentsOf(row, own, schedule, currency, offsetAt)) {
+                if (counted.at > now) {
+                    nextInstallmentAt = Math.min(nextInstallmentAt, counted.at);
+                } else {
+                    rows.push(counted.row);
+                    parts.push(...counted.parts);
                 }
             }
         }
-        return { categories, expensesByCategory, filed, parts, rows, upcoming, upcomingParts };
+        return { nextInstallmentAt, view: { parts, rows } };
     }
 );
+
+const expensesFiled = lastBy((parts: readonly LedgerRow[], offsetAt: OffsetAt) => {
+    const expensesByCategory = new Map<string, Expense[]>();
+    for (const row of parts) {
+        if (row.income) {
+            continue;
+        }
+        const expense: Expense = {
+            amount: row.amount,
+            categoryId: row.categoryId,
+            date: wall(row.at, offsetAt(row.at)),
+            day: row.day,
+            id: row.id,
+            parentId: row.parentId,
+            unvalued: row.unvalued,
+        };
+        for (const id of new Set([row.categoryId, row.parentId])) {
+            if (id !== null) {
+                const same = expensesByCategory.get(id);
+                if (same) {
+                    same.push(expense);
+                } else {
+                    expensesByCategory.set(id, [expense]);
+                }
+            }
+        }
+    }
+    return expensesByCategory;
+});
 
 const budgetedCategories = lastBy((entries: ReturnType<typeof filedEntries>, budgets: LedgerBooks["budgets"]) => {
     const { filed } = entries;
@@ -315,22 +412,32 @@ export function prepareLedger(books: LedgerBooks, now: number, opening: LedgerOp
         books.transactionSplits
     );
     const { budgetTargets, categories } = budgetedCategories(entries, books.budgets);
+    const schedules = schedulesByMonth(
+        books.accounts,
+        books.installmentPlans,
+        books.installments,
+        books.transactions,
+        settings.installmentsByMonth
+    );
+    const { nextInstallmentAt, view: spending } = spendingView(entries, schedules, currency, offsetAt, now);
     return {
         accounts: accountsById(books.accounts),
         books,
         budgetTargets,
         categories,
         currency,
-        expensesByCategory: entries.expensesByCategory,
+        expensesByCategory: expensesFiled(spending.parts, offsetAt),
         firstDayOfMonth: settings.firstDayOfMonth,
         firstWeekday: settings.firstWeekday,
         limitRates: limitRatesOf(books),
+        nextInstallmentAt,
         now,
         offsetAt,
         opening,
         parts: entries.parts,
         rates,
         rows: entries.rows,
+        spending,
         today: isoDay(now, offsetAt(now)),
         transfers: movedTransfers(books.transfers, rates, currency, offsetAt, now),
         upcoming: entries.upcoming,
@@ -349,16 +456,15 @@ export const inScope = (scope: Scope) => {
 
 /** The entries the totals of these days leave out, for want of an exchange rate. */
 export const leftOutBetween = (
-    ledger: Pick<Ledger, "rows">,
+    ledger: Pick<Ledger, "spending">,
     scope: Scope,
     ...periods: readonly { from: string; to: string }[]
 ) => {
     const wanted = inScope(scope);
-    return ledger.rows
-        .filter(
-            (row) => row.unvalued && periods.some(({ from, to }) => row.day >= from && row.day <= to) && wanted(row)
-        )
-        .map((row) => row.id);
+    const missing = ledger.spending.rows.filter(
+        (row) => row.unvalued && periods.some(({ from, to }) => row.day >= from && row.day <= to) && wanted(row)
+    );
+    return [...new Set(missing.map((row) => row.id))];
 };
 
 const scopedMemo = new WeakMap<readonly LedgerRow[], Map<string, readonly LedgerRow[]>>();
@@ -377,28 +483,28 @@ function scoped(all: readonly LedgerRow[], scope: Scope, income: boolean): reado
     return rows;
 }
 
-export const rowsOf = (ledger: Pick<Ledger, "rows">, scope: Scope, income: boolean) =>
-    scoped(ledger.rows, scope, income);
+export const rowsOf = (ledger: Pick<Ledger, "spending">, scope: Scope, income: boolean) =>
+    scoped(ledger.spending.rows, scope, income);
 
 export const rowsBetween = (ledger: Ledger, scope: Scope, from: string, to: string, income: boolean) =>
     rowsOf(ledger, scope, income).filter((row) => row.day >= from && row.day <= to);
 
 /** One row per split part, so only the figures that group by a category may read it. */
-export const partsOf = (ledger: Pick<Ledger, "parts">, scope: Scope, income: boolean) =>
-    scoped(ledger.parts, scope, income);
+export const partsOf = (ledger: Pick<Ledger, "spending">, scope: Scope, income: boolean) =>
+    scoped(ledger.spending.parts, scope, income);
 
 export const partsBetween = (ledger: Ledger, scope: Scope, from: string, to: string, income: boolean) =>
     partsOf(ledger, scope, income).filter((row) => row.day >= from && row.day <= to);
 
-/** The parts of a category, one row per entry, so a list or a count adds up to the category's figure. */
+/** One row per entry or installment in a category, so a list or a count adds up to the category's figure. */
 export function foldParts(rows: readonly LedgerRow[]): LedgerRow[] {
     const kept = new Map<string, LedgerRow>();
     for (const row of rows) {
-        const same = kept.get(row.id);
+        const same = kept.get(row.key);
         if (same === undefined) {
-            kept.set(row.id, row);
+            kept.set(row.key, row);
         } else {
-            kept.set(row.id, { ...same, amount: same.amount + row.amount, original: same.original + row.original });
+            kept.set(row.key, { ...same, amount: same.amount + row.amount, original: same.original + row.original });
         }
     }
     return [...kept.values()];

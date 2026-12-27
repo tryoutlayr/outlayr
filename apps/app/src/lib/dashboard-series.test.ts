@@ -30,6 +30,7 @@ import {
     docOf,
     envelope,
     installmentPlanRow,
+    installmentRow,
     ledgerBooks,
     outsideMoveRow,
     outsidePaymentRow,
@@ -784,6 +785,70 @@ describe("spentByCategory", () => {
             ["food", 75],
             ["home", 30],
         ]);
+    });
+});
+
+describe("purchases counted by installment", () => {
+    const due = (planId: string, sequence: number, iso: string, amount: number) =>
+        installmentRow({ ...envelope(`${planId}-${sequence}`), amount, dueDate: at(iso), planId, sequence });
+    const financed = (installmentsByMonth: boolean) =>
+        books({
+            accounts: [account("chase", "Chase"), account("klarna", "Klarna", { currency: "EUR" })],
+            appMeta: [...caracas, { key: "installmentsByMonth", value: String(installmentsByMonth) }],
+            budgets: [budget("groceries", 150)],
+            installmentPlans: [
+                installmentPlanRow({ ...envelope("sofa-plan"), accountId: "klarna", transactionId: "sofa" }),
+                installmentPlanRow({ ...envelope("phone-plan"), accountId: "chase", transactionId: "phone" }),
+            ],
+            installments: [
+                // Still September 30 in Caracas.
+                due("sofa-plan", 1, "2026-10-01T02:00:00Z", 33.34),
+                due("sofa-plan", 2, "2026-10-15T16:00:00Z", 33.34),
+                due("sofa-plan", 3, "2026-11-15T16:00:00Z", 33.33),
+                due("phone-plan", 0, "2026-10-05T16:00:00Z", 60),
+                due("phone-plan", 1, "2026-10-12T16:00:00Z", 60),
+                due("phone-plan", 2, "2026-10-19T16:00:00Z", 60),
+                due("phone-plan", 3, "2026-10-26T16:00:00Z", 60),
+            ],
+            transactionSplits: [part("sofa", "rent", 60), part("sofa", "costco", 40.01, 1)],
+            transactions: [
+                entry("sofa", "2026-08-15T16:00:00Z", 100.01, {
+                    accountId: "klarna",
+                    amountUsd: 110.03,
+                    categoryId: "rent",
+                    currency: "EUR",
+                }),
+                entry("phone", "2026-10-05T16:00:00Z", 240, { categoryId: "groceries" }),
+            ],
+        });
+
+    it("agrees with the ledger overview on a split purchase, another currency and the ledger's days", () => {
+        const all = financed(true);
+        const ledger = prepareLedger(all, NOW);
+        const { budgets, summary } = ledgerOverview(all, NOW);
+
+        expect(kpis(ledger, oct, ALL).spent.value).toBe(216.68);
+        expect(summary.spent).toBe(216.68);
+        expect(
+            categorySpend(ledger, oct, ALL).map(({ label, value }) => ({ amount: value, category: label }))
+        ).toStrictEqual(summary.spentByCategory);
+        expect(
+            everyDay(ledger, oct, ALL, [])
+                .cells.filter((cell) => cell.amount > 0)
+                .map(({ amount, day }) => ({ amount, date: day }))
+        ).toStrictEqual(summary.spentByDay);
+        expect(categoryBudget(ledger, "groceries", oct)?.spent).toBe(budgets.categories[0]?.spent);
+    });
+
+    it("leaves entries and net worth alone and advances the clock when the next installment falls due", () => {
+        const counted = prepareLedger(financed(true), NOW);
+        const whole = prepareLedger(financed(false), NOW);
+
+        expect(counted.rows.map(({ amount, day, id }) => [id, amount, day])).toStrictEqual(
+            whole.rows.map(({ amount, day, id }) => [id, amount, day])
+        );
+        expect(kpis(counted, oct, ALL).netWorth).toStrictEqual(kpis(whole, oct, ALL).netWorth);
+        expect(counted.nextInstallmentAt).toBe(at("2026-10-26T16:00:00Z"));
     });
 });
 

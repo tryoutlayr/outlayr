@@ -357,7 +357,7 @@ function SpendingCard({ view }: { view: MonthView }) {
     const { month, period } = view;
     const through = period.to < ledger.today ? period.to : ledger.today;
     const byDay = new Map<string, number>();
-    for (const row of ledger.rows) {
+    for (const row of ledger.spending.rows) {
         if (!row.income && row.day >= period.from && row.day <= through) {
             byDay.set(row.day, (byDay.get(row.day) ?? 0) + row.amount);
         }

@@ -53,7 +53,7 @@ function EntriesList({
                 const account = entry.accountId === null ? "" : (ledger.accounts.get(entry.accountId)?.name ?? "");
                 const meta = [fmt.date(entry.day), account, category].filter((part) => part !== "").join(" · ");
                 return (
-                    <li className="border-app-rule border-t" key={entry.id}>
+                    <li className="border-app-rule border-t" key={entry.key}>
                         <Link
                             className="focus-visible:outline-app-tint flex min-h-11 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
                             search={searchOf(entry)}

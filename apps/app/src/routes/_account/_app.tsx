@@ -1,5 +1,4 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
-import { ledgerGlance } from "@outlayr/money/ledger-view";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
 import { useEventListener, useMirror, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useHotkey } from "@tanstack/react-hotkeys";
@@ -44,7 +43,7 @@ import { ErrorDetails, LoadError, StaleLine, useKeptFailure } from "@/components
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { RecoveryMessage, useQueryRecovery } from "@/components/ui/recovery";
 import { offerProfile, joinedProfilesQuery, limitsQuery, profileMembersQuery } from "@/lib/account-state";
-import { accountFigures, accountViews, currentFigures } from "@/lib/account-view";
+import { accountFigures, accountViews, currentFigures, overviewOf } from "@/lib/account-view";
 import { useBankBalanceRefresh } from "@/lib/bank-balance-refresh";
 import { CHECKOUT_CONFIRMED, HELD_STATES, confirmCheckout, confirmationOptions, usePurchaseBusy } from "@/lib/billing";
 import { warmOnIntent } from "@/lib/chunk-reload";
@@ -578,7 +577,7 @@ function LiveDashboard({ bare, books: synced, children }: { bare: boolean; books
     const saved = view && currentFigures(view, books, asOf);
     const ledger = saved ? { ...saved.ledger, books, now: asOf } : ledgerAt(books, asOf, opening);
     const figures = saved ?? (view && accountFigures(view, ledger));
-    const overview = figures?.overview ?? ledgerGlance(books, asOf, opening);
+    const overview = figures?.overview ?? overviewOf(ledger);
     useTurnover(overview.nextChangeAt, setAsOf);
     const retryLanding = useLiveLedger(loaded.userId, setLanding);
     const [retrying, setRetrying] = useState(false);

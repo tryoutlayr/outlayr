@@ -26,6 +26,12 @@ export interface AccountView {
 
 export const accountViews = new WeakMap<DbClient, AccountView>();
 
+/** The glance knows entries only, and an installment counted by month starts to count when it falls due. */
+export function overviewOf(ledger: Ledger) {
+    const overview = ledgerGlance(ledger.books, ledger.now, ledger.opening);
+    return { ...overview, nextChangeAt: Math.min(overview.nextChangeAt, ledger.nextInstallmentAt) };
+}
+
 export function currentFigures(view: AccountView, books: Ledger["books"], now: number) {
     const saved = view.figures;
     // Rates have their own clock. UTC midnight can reprice an account before its local day ends.
@@ -48,7 +54,7 @@ export function accountFigures(view: AccountView, ledger: Ledger) {
     const figures = {
         asOf: now,
         ledger,
-        overview: ledgerGlance(books, now, ledger.opening),
+        overview: overviewOf(ledger),
         rates: JSON.stringify(books.exchangeRates),
         get worth() {
             return (worth ??= accountsWorth(ledger, RECENT_DAYS));

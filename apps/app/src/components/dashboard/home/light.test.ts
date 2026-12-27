@@ -321,6 +321,16 @@ describe("Home on the rows since thirteen months back", () => {
                 );
             }
         }
+        const byMonth = (rows: LedgerBooks, dueDate: number) => ({
+            ...rows,
+            appMeta: [...rows.appMeta, { key: "installmentsByMonth", value: "true" }],
+            installmentPlans: [installmentPlanDoc("plan", { transactionId: "older" })],
+            installments: [installmentDoc("due", { amount: 1, dueDate, sequence: 1 })],
+        });
+        // The summed months cannot say whether they hold the purchase, and the ordinary page has their rows.
+        const paidOff = opening.cutoff - DAY_MS;
+        expect(viewCovered(prepareLedger(byMonth(short, paidOff), NOW, projected), october, "/", {})).toBe(false);
+        expect(viewCovered(prepareLedger(byMonth(recent, paidOff), NOW, opening), october, "/", {})).toBe(true);
         const shifted = { ...short, appMeta: [...short.appMeta, { key: "firstDayOfMonth", value: "15" }] };
         expect(homeCovered(prepareLedger(shifted, NOW, projected), periodOf("2026-09", 15))).toBe(false);
         expect(
@@ -330,6 +340,63 @@ describe("Home on the rows since thirteen months back", () => {
                 until
             )
         ).toBeNull();
+    });
+
+    describe("counting installments by month", () => {
+        const byMonth = { key: "installmentsByMonth", value: "true" };
+        const financed = (boughtAt: number, count = 24): LedgerBooks => {
+            const all = books();
+            return {
+                ...all,
+                appMeta: [...all.appMeta, byMonth],
+                installmentPlans: [...all.installmentPlans, installmentPlanDoc("tv-plan", { transactionId: "tv" })],
+                installments: Array.from({ length: count }, (_, index) =>
+                    installmentDoc(`tv-${index}`, {
+                        amount: 100,
+                        dueDate: boughtAt + (index + 1) * 30 * DAY_MS,
+                        planId: "tv-plan",
+                        sequence: index + 1,
+                    })
+                ),
+                transactions: [
+                    ...all.transactions,
+                    transactionDoc("tv", {
+                        amount: 100 * count,
+                        amountUsd: 100 * count,
+                        categoryId: "food",
+                        currency: "USD",
+                        date: boughtAt,
+                        day: boughtAt,
+                    }),
+                ],
+            };
+        };
+        const covered = (all: LedgerBooks, path: "/" | "/budgets" | "/transactions") => {
+            const { opening, recent } = opened(all, lightSince(path, NOW));
+            return viewCovered(prepareLedger(recent, NOW, opening), october, path, {});
+        };
+
+        it("waits for the whole ledger while a purchase before the cutoff has installments after it", () => {
+            const old = financed(Date.UTC(2025, 6, 10));
+            const off = { ...old, appMeta: old.appMeta.filter((row) => row !== byMonth) };
+            const paidOff = financed(Date.UTC(2025, 4, 10), 3);
+
+            for (const path of ["/", "/budgets", "/transactions"] as const) {
+                expect(covered(old, path)).toBe(false);
+                expect(covered(off, path)).toBe(true);
+                expect(covered(paidOff, path)).toBe(true);
+            }
+        });
+
+        it("shows the whole ledger's figures when the purchase is in the rows", () => {
+            const all = financed(Date.UTC(2025, 10, 10));
+            const { opening, recent } = opened(all);
+
+            expect(covered(all, "/")).toBe(true);
+            expect(home(prepareLedger(recent, NOW, opening), ledgerGlance(recent, NOW, opening))).toStrictEqual(
+                home(prepareLedger(all, NOW), ledgerGlance(all, NOW))
+            );
+        });
     });
 
     it("keeps budget spending and history intact and waits for rollover or drilldown", () => {

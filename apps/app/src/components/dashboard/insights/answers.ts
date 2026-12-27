@@ -18,7 +18,10 @@ const earlier = (a: string, b: string) => (a < b ? a : b);
 export function priorWindows(ledger: Ledger, period: Period) {
     const elapsed = Math.max(daysBetween(period.from, ledger.today) + 1, 1);
     const closed = elapsed >= period.days;
-    const firstSpend = ledger.rows.reduce((first, row) => (row.income ? first : earlier(first, row.day)), ledger.today);
+    const firstSpend = ledger.spending.rows.reduce(
+        (first, row) => (row.income ? first : earlier(first, row.day)),
+        ledger.today
+    );
     return Array.from({ length: PRIOR_PERIODS }, (_, index) =>
         periodOf(shiftPeriodKey(period.key, -(index + 1)), ledger.firstDayOfMonth)
     )

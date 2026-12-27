@@ -85,7 +85,7 @@ function DayCard({ amount, day }: { amount: number; day: string }) {
                 return (
                     <div
                         className="text-app-label mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
-                        key={entry.id}
+                        key={entry.key}
                     >
                         <span>
                             <u

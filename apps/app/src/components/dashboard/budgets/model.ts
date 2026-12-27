@@ -183,7 +183,7 @@ const lastDay = (ledger: Ledger, period: Pick<Period, "to">) => (period.to < led
 function spentByDay(ledger: Ledger, categoryId: string | null, from: string, to: string) {
     const rows =
         categoryId === null
-            ? ledger.rows.filter((row) => !row.income)
+            ? ledger.spending.rows.filter((row) => !row.income)
             : (ledger.expensesByCategory.get(categoryId) ?? []);
     return amountsByDay(rows, from, to);
 }
@@ -407,7 +407,7 @@ function monthSpending(ledger: Ledger, from: string, through: string) {
     let total = 0;
     let categorized = 0;
     let budgeted = 0;
-    for (const row of ledger.parts) {
+    for (const row of ledger.spending.parts) {
         if (row.income || row.day < from || row.day > through) {
             continue;
         }
@@ -432,7 +432,7 @@ function monthSpending(ledger: Ledger, from: string, through: string) {
 }
 
 const openParts = (ledger: Ledger, categoryId: string) =>
-    ledger.parts.filter((row) => !row.income && row.topId === categoryId && !hasLimit(ledger, row));
+    ledger.spending.parts.filter((row) => !row.income && row.topId === categoryId && !hasLimit(ledger, row));
 
 const openSpend = (ledger: Ledger, parts: readonly LedgerRow[], from: string, to: string) =>
     round(
@@ -627,7 +627,7 @@ export function budgetDetail(ledger: Ledger, categoryId: string, period: Period)
     const phase = phaseOf(ledger, window.from, window.to);
     const through = lastDay(ledger, period.to < window.to ? period : window);
     const parts = budget
-        ? ledger.parts.filter((row) => !row.income && contributes(row, categoryId))
+        ? ledger.spending.parts.filter((row) => !row.income && contributes(row, categoryId))
         : openParts(ledger, categoryId);
     const rows = foldParts(parts.filter((row) => row.day >= window.from && row.day <= through)).toSorted(
         (a, b) => b.at - a.at
@@ -672,9 +672,9 @@ export function budgetDetail(ledger: Ledger, categoryId: string, period: Period)
     };
 }
 
-/** The rows the detail lists for a whole period: every expense, one row per entry, newest first. */
+/** The rows the detail lists for a whole period: every expense, one row per entry or installment, newest first. */
 function expenseRows(ledger: Ledger, from: string, to: string) {
-    return foldParts(ledger.parts.filter((row) => !row.income && row.day >= from && row.day <= to)).toSorted(
+    return foldParts(ledger.spending.parts.filter((row) => !row.income && row.day >= from && row.day <= to)).toSorted(
         (a, b) => b.at - a.at
     );
 }
@@ -768,7 +768,7 @@ export function allBudgetsDetail(ledger: Ledger, period: Period): BudgetDetail {
         phase === "ahead"
             ? []
             : foldParts(
-                  ledger.parts.filter(
+                  ledger.spending.parts.filter(
                       (row) =>
                           !row.income &&
                           row.day <= through &&

@@ -23,7 +23,11 @@ export function DashboardHome() {
     // A category filter narrows what's listed, not whether the period has anything in it.
     const quiet =
         setup === null &&
-        viewRows(ledger, { accounts: filters.accounts, categories: [], period: filters.range }, "newest").length === 0;
+        viewRows(
+            { ...ledger.spending, transfers: ledger.transfers },
+            { accounts: filters.accounts, categories: [], period: filters.range },
+            "newest"
+        ).length === 0;
     const showPace =
         !setup ||
         partsBetween(

@@ -136,7 +136,7 @@ export function ExpenseList({
                     {entries
                         .toSorted((a, b) => b.at - a.at)
                         .map((entry) => (
-                            <li className="border-app-rule border-t" key={entry.id}>
+                            <li className="border-app-rule border-t" key={entry.key}>
                                 <Button
                                     className={cn(ROW, "min-h-11", selectedDay === entry.day && "bg-muted")}
                                     onClick={() => onSelect(entry.day)}

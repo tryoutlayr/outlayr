@@ -411,7 +411,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                             </TableHeader>
                             <TableBody>
                                 {shown.map((row) => (
-                                    <TableRow key={row.id}>
+                                    <TableRow key={row.key}>
                                         <TableCell className="max-w-64 py-2 ps-0">
                                             <span className="flex min-w-0 flex-col items-start gap-0.5">
                                                 <span className="min-w-0 font-medium wrap-anywhere">

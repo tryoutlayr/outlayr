@@ -113,7 +113,7 @@ export interface TagBooks {
 
 interface Sums {
     earned: number;
-    ids: Set<string>;
+    keys: Set<string>;
     spent: number;
     /** The entries with a value; an average over the others would count them as zero. */
     valued: Set<string>;
@@ -121,7 +121,7 @@ interface Sums {
 
 const emptySums = (): Sums => ({
     earned: 0,
-    ids: new Set<string>(),
+    keys: new Set<string>(),
     spent: 0,
     valued: new Set<string>(),
 });
@@ -138,7 +138,7 @@ function valueOf(ledger: Pick<Ledger, "currency">, sums: Sums, measure: Measure)
             return round(ledger, sums.earned - sums.spent);
         }
         case "count": {
-            return sums.ids.size;
+            return sums.keys.size;
         }
         default: {
             return sums.valued.size === 0 ? 0 : round(ledger, sums.spent / sums.valued.size);
@@ -312,9 +312,9 @@ interface Placed extends Source {
 }
 
 const add = (sums: Sums, row: LedgerRow) => {
-    sums.ids.add(row.id);
+    sums.keys.add(row.key);
     if (!row.unvalued) {
-        sums.valued.add(row.id);
+        sums.valued.add(row.key);
     }
     if (row.income) {
         sums.earned += row.amount;
@@ -461,7 +461,7 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
     return {
         columns,
         entries: sources.length,
-        leftOut: measure === "count" ? 0 : sources.filter(({ row }) => row.unvalued).length,
+        leftOut: measure === "count" ? 0 : new Set(sources.flatMap(({ row }) => (row.unvalued ? [row.id] : []))).size,
         measure,
         rise: riseOf(ledger, rows),
         rows,

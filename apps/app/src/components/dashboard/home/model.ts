@@ -269,7 +269,7 @@ export function dayEntries(ledger: Ledger, day: string, scope: Scope, categories
     return rows
         .map((row) => {
             const { amount, shown } = figureOf(ledger, row);
-            return { amount, id: row.id, note: row.note, shown, topId: row.topId };
+            return { amount, id: row.id, key: row.key, note: row.note, shown, topId: row.topId };
         })
         .toSorted((a, b) => b.amount - a.amount);
 }
@@ -314,7 +314,7 @@ export function categoryChoices(ledger: Ledger, period: Period, scope: Scope, pi
     const { categories } = spendSeries(ledger, period, { ...scope, category: null });
     const totals = new Map(categories.map((each) => [each.id, each.total]));
     const recentIds = [...picked];
-    for (const row of ledger.rows.toSorted((a, b) => b.at - a.at)) {
+    for (const row of ledger.spending.rows.toSorted((a, b) => b.at - a.at)) {
         if (recentIds.length >= RECENT_SHOWN) {
             break;
         }
@@ -356,8 +356,12 @@ export function setupState(ledger: Ledger): SetupState | null {
     if (!step || ledger.rows.length + ledger.transfers.length >= SETUP_ENTRY_LIMIT) {
         return null;
     }
-    const spending = ledger.rows.filter((row) => !row.income).toSorted((a, b) => a.at - b.at);
-    return { done, firstSpendTopId: spending[0]?.topId ?? null, spent: total(ledger, spending), step };
+    const [first] = ledger.rows.filter((row) => !row.income).toSorted((a, b) => a.at - b.at);
+    const spent = total(
+        ledger,
+        ledger.spending.rows.filter((row) => !row.income)
+    );
+    return { done, firstSpendTopId: first?.topId ?? null, spent, step };
 }
 
 function historyCovered(ledger: Ledger, period: Period, opening: NonNullable<Ledger["opening"]>) {

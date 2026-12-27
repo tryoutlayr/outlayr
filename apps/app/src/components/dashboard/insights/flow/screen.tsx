@@ -90,7 +90,7 @@ function EmptyFlow({ incomeTracking }: { incomeTracking: boolean }) {
     const fmt = useFlowFormat(ledger);
     const { accounts, span } = filters;
     const included = inScope({ accounts });
-    const latest = ledger.rows.reduce<string | null>((day, row) => {
+    const latest = ledger.spending.rows.reduce<string | null>((day, row) => {
         if (!included(row) || (row.income && (!incomeTracking || row.amount === 0))) {
             return day;
         }
