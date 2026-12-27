@@ -2,8 +2,8 @@ import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange } from "@outlayr/shared/lifecycle";
-import { useState } from "react";
-import type { AnimationEvent, ReactNode } from "react";
+import { useRef, useState } from "react";
+import type { AnimationEvent, FocusEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -109,7 +109,7 @@ function Kpis({ phone, summary }: { phone: boolean; summary: GoalsSummary }) {
     const monthlyValue = <ChangingMoney currency={ledger.currency} value={summary.monthly} />;
     if (phone) {
         return (
-            <dl className="border-app-rule border-b">
+            <dl className="border-app-rule border-b" data-flow="kpis">
                 <div className="border-app-rule flex min-h-9.5 items-center justify-between gap-3 border-b py-2">
                     <dt className="text-app-label text-muted-foreground">{savedLabel}</dt>
                     <dd className="dash-figure text-app-label font-medium">{savedValue}</dd>
@@ -126,7 +126,7 @@ function Kpis({ phone, summary }: { phone: boolean; summary: GoalsSummary }) {
         );
     }
     return (
-        <div className="border-app-rule flex border-b py-5.5">
+        <div className="border-app-rule flex border-b py-5.5" data-flow="kpis">
             <KpiCell index={0} label={savedLabel} value={savedValue} />
             <KpiCell index={1} label={copy.kpi.toGo} value={toGoValue} />
             <KpiCell index={2} label={copy.panel.neededAMonth} value={monthlyValue} />
@@ -394,6 +394,7 @@ function useLedgerRows(active: GoalView[], reached: GoalView[]) {
 
 function GoalLedger({
     groups,
+    onFocus,
     onOpen,
     onToggle,
     phone,
@@ -402,6 +403,7 @@ function GoalLedger({
     showReached,
 }: {
     groups: ReturnType<typeof useLedgerRows>;
+    onFocus: (event: FocusEvent<HTMLElement>) => void;
     onOpen: (view: GoalView) => void;
     onToggle: () => void;
     phone: boolean;
@@ -433,7 +435,7 @@ function GoalLedger({
         );
     };
     return (
-        <div className="@container min-w-0" data-goals-list tabIndex={-1}>
+        <div className="@container min-w-0" data-flow="ledger" data-goals-list onFocus={onFocus} tabIndex={-1}>
             {active.length > 0 ? (
                 <>
                     <ActiveHeading active={active} groups={shared} phone={phone} />
@@ -526,7 +528,10 @@ function EmptyGoals({ kept, month }: { kept: number; month: string }) {
     const suggest = kept > 0 && nudge.monthly > 0;
     const monthName = date.month(month);
     return (
-        <div className="mx-auto mt-8 grid w-full max-w-[860px] grid-cols-1 gap-8 sm:mt-[88px] sm:grid-cols-[240px_minmax(0,1fr)] sm:gap-11">
+        <div
+            className="mx-auto mt-8 grid w-full max-w-[860px] grid-cols-1 gap-8 sm:mt-[88px] sm:grid-cols-[240px_minmax(0,1fr)] sm:gap-11"
+            data-flow="none"
+        >
             <div className="min-w-0">
                 <div className="flex min-h-[58px] items-center justify-between gap-3">
                     <h2 className="text-app-heading font-[550] tracking-tight">{sections.active}</h2>
@@ -640,12 +645,16 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
 
     // A goal deleted on another device takes the keyboard's place with it, so the next one gets it.
     const order = all.map((view) => view.id).join(" ");
+    const lastFocused = useRef("");
     useOnChange([order], (_, [before]) => {
-        const gone = before.split(" ").findIndex((id) => !order.split(" ").includes(id));
-        if (gone === -1 || document.activeElement !== document.body) {
+        const gone = before.split(" ").indexOf(lastFocused.current);
+        const kept = all.some((view) => view.id === lastFocused.current);
+        if (lastFocused.current === "" || gone === -1 || kept || document.activeElement !== document.body) {
             return undefined;
         }
-        const openers = document.querySelectorAll<HTMLElement>("[data-goals-list] [data-recurring-opener]");
+        const openers = [...document.querySelectorAll<HTMLElement>("[data-goals-list] [data-recurring-opener]")].filter(
+            (opener) => !opener.closest("[data-flow-leaving]")
+        );
         const next = openers[gone] ?? openers[gone - 1] ?? document.querySelector<HTMLElement>("[data-goal-new]");
         next?.focus({ preventScroll: true });
         return undefined;
@@ -704,6 +713,9 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
                     ) : null}
                     <GoalLedger
                         groups={groups}
+                        onFocus={({ target }) => {
+                            lastFocused.current = target.closest<HTMLElement>("[data-flow]")?.dataset.flow ?? "";
+                        }}
                         phone={phone}
                         onOpen={openRow}
                         onToggle={toggleReached}

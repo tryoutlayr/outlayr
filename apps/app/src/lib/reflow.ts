@@ -10,6 +10,8 @@ interface Point {
 interface Place {
     /** The nearest marked ancestor, which carries this element along when it travels. */
     carrier: Place | undefined;
+    /** A table row laid out as a grid or a flex box sizes its own cells. */
+    free: boolean;
     height: number;
     node: HTMLElement;
     /** Where layout puts it, and where it is drawn, both from its carrier's corner. */
@@ -30,12 +32,24 @@ function drawnAt(place: Place | undefined): Point {
     return { x: from.x + place.drawn.x, y: from.y + place.drawn.y };
 }
 
+/** How far from its resting place an element is drawn right now, with everything that carries it. */
+function travelled(place: Place | undefined): Point {
+    if (!place) {
+        return { x: 0, y: 0 };
+    }
+    const { x, y } = travelled(place.carrier);
+    return { x: x + place.drawn.x - place.rest.x, y: y + place.drawn.y - place.rest.y };
+}
+
 function shift({ drawn, node, rest }: Place) {
     const x = drawn.x - rest.x;
     const y = drawn.y - rest.y;
     node.style.translate = x || y ? `${x}px ${y}px` : "";
     // A row's own CSS transition would trail the spring.
     node.style.transition = x || y ? "none" : "";
+    if (!x && !y) {
+        delete node.dataset.flowOver;
+    }
 }
 
 /** Offsets ignore scrolling and any travel in progress, which client rectangles do not. */
@@ -59,20 +73,17 @@ function scrollerOf(root: HTMLElement) {
 }
 
 /** A lone table row has no columns to size its cells, so its copy borrows them from a row that is still there. */
-function standIn(node: HTMLElement, table: HTMLTableElement | null) {
+function standIn({ free, node }: Place, table: HTMLTableElement | null) {
     const copy = node.cloneNode(true);
     if (!(copy instanceof HTMLElement)) {
         return null;
     }
-    if (!(copy instanceof HTMLTableRowElement)) {
+    if (free || !(copy instanceof HTMLTableRowElement)) {
         return copy;
     }
     const model = [...(table?.rows ?? [])].find((row) => row !== node && row.cells.length === copy.cells.length);
     if (!table || !model) {
         return null;
-    }
-    if (getComputedStyle(model).display !== "table-row") {
-        return copy;
     }
     for (const [index, cell] of [...copy.cells].entries()) {
         cell.style.width = `${model.cells[index]?.offsetWidth ?? 0}px`;
@@ -106,6 +117,7 @@ export function reflow(root: HTMLElement | null) {
     const placeOf = (node: HTMLElement) => {
         const place: Place = {
             carrier: undefined,
+            free: false,
             drawn: { x: 0, y: 0 },
             height: 0,
             node,
@@ -136,6 +148,7 @@ export function reflow(root: HTMLElement | null) {
         );
         // Reads first, then writes, so a long list lays out once.
         const read = marked.map((node) => ({
+            free: node instanceof HTMLTableRowElement && getComputedStyle(node).display !== "table-row",
             height: node.offsetHeight,
             node,
             offset: offsetIn(root, node),
@@ -143,7 +156,7 @@ export function reflow(root: HTMLElement | null) {
         }));
         places = new Map();
         const byNode = new Map<Element, { offset: Point; place: Place }>();
-        for (const { height, node, offset, width } of read) {
+        for (const { free, height, node, offset, width } of read) {
             const key = node.dataset.flow ?? "";
             const holder = node.parentElement?.closest(MARK);
             const carrier = holder ? byNode.get(holder) : undefined;
@@ -156,7 +169,7 @@ export function reflow(root: HTMLElement | null) {
             const { rest: last, carrier: lastCarrier } = place;
             const next = { x: offset.x - (carrier?.offset.x ?? 0), y: offset.y - (carrier?.offset.y ?? 0) };
             const travelling = place.drawn.x !== last.x || place.drawn.y !== last.y;
-            Object.assign(place, { carrier: carrier?.place, height, rest: next, width });
+            Object.assign(place, { carrier: carrier?.place, free, height, rest: next, width });
             byNode.set(node, { offset, place });
             places.set(key, place);
             if (!from || (!arrived && !travelling)) {
@@ -172,6 +185,10 @@ export function reflow(root: HTMLElement | null) {
                 place.spring.jump({ x: from.x - base.x, y: from.y - base.y });
             }
             if (place.drawn.x !== next.x || place.drawn.y !== next.y) {
+                // Changing order means crossing other rows, whose amounts must not show through this one.
+                if (rebuilt || arrived?.has(node)) {
+                    node.dataset.flowOver = "";
+                }
                 shift(place);
             }
             place.spring.to(next);
@@ -193,10 +210,9 @@ export function reflow(root: HTMLElement | null) {
             fill: "both",
         });
 
-    /** Puts a copy of a removed element back where the element was. */
-    const stay = (place: Place, parent: HTMLElement) => {
+    const copyOf = (place: Place, parent: HTMLElement) => {
         const table = parent.closest("table");
-        const copy = standIn(place.node, place.node instanceof HTMLTableRowElement ? table : null);
+        const copy = standIn(place, place.node instanceof HTMLTableRowElement ? table : null);
         if (!copy) {
             return null;
         }
@@ -206,9 +222,9 @@ export function reflow(root: HTMLElement | null) {
         for (const each of [copy, ...copy.querySelectorAll("[id]")]) {
             each.removeAttribute("id");
         }
-        // A copy plays no animation, so an amount already on its way out would stand on top of the new one.
-        for (const each of copy.querySelectorAll(".app-money-out")) {
-            each.remove();
+        // A copy plays no animation, so of an amount that was changing it keeps the one that was on screen.
+        for (const each of copy.querySelectorAll<HTMLElement>(".app-money-out + *")) {
+            each.style.visibility = "hidden";
         }
         for (const each of copy.querySelectorAll<HTMLElement>(MARK)) {
             // A row that moved on to another group is already travelling there.
@@ -224,8 +240,7 @@ export function reflow(root: HTMLElement | null) {
             translate: "",
             width: `${place.width}px`,
         });
-        (copy instanceof HTMLTableElement ? (table?.parentElement ?? parent) : parent).append(copy);
-        return copy;
+        return { copy, holder: copy instanceof HTMLTableElement ? (table?.parentElement ?? parent) : parent };
     };
 
     let held = 0;
@@ -263,24 +278,40 @@ export function reflow(root: HTMLElement | null) {
         for (const node of arrived) {
             const same = node instanceof HTMLElement && before.get(node.dataset.flow ?? "")?.node === node;
             for (const entrance of same && node.isConnected ? node.getAnimations({ subtree: true }) : []) {
-                if (entrance instanceof CSSAnimation && Number.isFinite(entrance.effect?.getComputedTiming().endTime)) {
+                const { effect } = entrance;
+                const target = effect instanceof KeyframeEffect ? effect.target : null;
+                // An amount that changed in this same update is still on its way.
+                const changing = target?.parentElement?.querySelector(":scope > .app-money-out");
+                if (
+                    entrance instanceof CSSAnimation &&
+                    !changing &&
+                    Number.isFinite(effect?.getComputedTiming().endTime)
+                ) {
                     entrance.finish();
                 }
             }
         }
         if (!still) {
             const seenAt = sight();
-            // All copies go in first and are measured after, so that a filtered list lays out once.
+            // Every copy is made, then put in, then measured, so that a filtered list lays out once.
             const copies = gone.flatMap(({ node, parent }) => {
                 const place = left.get(node);
                 const at = stood.get(node) ?? { x: 0, y: 0 };
                 const over = place?.node === node && !node.isConnected && !places.has(node.dataset.flow ?? "");
-                const copy = over && seenAt(at.y, place.height) ? stay(place, parent) : null;
-                return copy ? [{ at, copy }] : [];
+                const made = over && seenAt(at.y, place.height) ? copyOf(place, parent) : null;
+                return made ? [{ ...made, at }] : [];
             });
-            for (const { at, copy, origin } of copies.map((each) => ({ ...each, origin: offsetIn(root, each.copy) }))) {
-                copy.style.left = `${at.x - origin.x}px`;
-                copy.style.top = `${at.y - origin.y}px`;
+            for (const { copy, holder } of copies) {
+                holder.append(copy);
+            }
+            const origins = copies.map(({ copy, holder }) => {
+                const origin = offsetIn(root, copy);
+                const carried = travelled(places.get(holder.closest<HTMLElement>(MARK)?.dataset.flow ?? ""));
+                return { x: origin.x + carried.x, y: origin.y + carried.y };
+            });
+            for (const [index, { at, copy }] of copies.entries()) {
+                copy.style.left = `${at.x - (origins[index]?.x ?? 0)}px`;
+                copy.style.top = `${at.y - (origins[index]?.y ?? 0)}px`;
                 leaving.add(copy);
                 fade(copy, [{ opacity: 1 }, { opacity: 0 }], "--duration-app-press").addEventListener("finish", () => {
                     leaving.delete(copy);
@@ -315,6 +346,7 @@ export function reflow(root: HTMLElement | null) {
         for (const { node, spring } of places.values()) {
             spring.stop();
             Object.assign(node.style, { transition: "", translate: "" });
+            delete node.dataset.flowOver;
         }
         for (const copy of leaving) {
             copy.remove();

@@ -255,7 +255,7 @@ function Toolbar({
 }) {
     const { title, ui, tabs, comingUp } = useIntlayer("dashboard-installments");
     return (
-        <div className="border-app-rule flex min-h-12 items-center justify-between gap-3 border-b">
+        <div className="border-app-rule flex min-h-12 items-center justify-between gap-3 border-b" data-flow="toolbar">
             <Tabs
                 className="min-w-0 gap-0"
                 onValueChange={(value) => {
@@ -678,7 +678,7 @@ export function InstallmentsScreen({
             </div>
             {online ? null : <OfflineLine />}
             {emptyList ? (
-                <div className="mt-8">
+                <div className="mt-8" data-flow="first">
                     <EmptyRow line={ui.noPlansLine.value} title={ui.noPlansTitle.value} />
                 </div>
             ) : (
@@ -692,7 +692,7 @@ export function InstallmentsScreen({
                         onTab={(next) => setTab(next)}
                         tab={tab}
                     />
-                    <div className="outline-none" data-installments-list ref={list} tabIndex={-1}>
+                    <div className="outline-none" data-flow="list" data-installments-list ref={list} tabIndex={-1}>
                         <div className="app-swap-in min-w-0" key={tab}>
                             {body}
                         </div>
