@@ -213,6 +213,9 @@ describe("log_entry", () => {
 
         const change = { date: args.date, entryId: earlier.id, expectedVersion: earlier.version, user };
         await expect(t.mutation(internal.mcpEntries.updateEntry, change)).resolves.toStrictEqual(earlier);
+        await expect(t.mutation(internal.mcpEntries.updateEntry, { ...change, date: " " })).resolves.toStrictEqual(
+            earlier
+        );
         const moved = await t.mutation(internal.mcpEntries.updateEntry, {
             ...change,
             timestamp: "2026-10-09T23:15:00Z",
@@ -228,6 +231,8 @@ describe("log_entry", () => {
         // The two sides of the date line share a UTC midnight. Moving zones must not refile either entry.
         await setZone("America/New_York", 2);
         await expect(log(t, owner, lunch)).resolves.toStrictEqual(later);
+        const exported = await t.query(internal.mcpLedger.exportCsv, { from: args.date, to: args.date, user });
+        expect(exported.csv).toContain(moved.timestamp);
         const [read] = (await search()).entries;
         const edited = await t.mutation(internal.mcpEntries.updateEntry, {
             ...change,

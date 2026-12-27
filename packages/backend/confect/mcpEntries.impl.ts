@@ -650,6 +650,10 @@ function editedAmount(
     return Effect.succeed(amount);
 }
 
+// Date-only callers have always used an empty string for today.
+const requestedEntryTime = (args: EntryEditArgs, now: number, offsetAt: OffsetAt) =>
+    args.timestamp === undefined && args.date?.trim() === "" ? { date: isoDay(now, offsetAt(now)) } : args;
+
 const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* resolveEntryEdit(
     row: TransactionsDoc,
     args: EntryEditArgs,
@@ -669,8 +673,9 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
     const income = args.kind === undefined ? row.income : args.kind === "income";
     const kind = income ? ("income" as const) : ("expense" as const);
     // A new filing day can resolve to the same instant after a change of ledger zone.
-    const dateChanged = !matchesFiledTime(row, args, offsetAt);
-    const date = dateChanged ? yield* resolveEntryInstant(args, now, offsetAt) : row.date;
+    const requested = requestedEntryTime(args, now, offsetAt);
+    const dateChanged = !matchesFiledTime(row, requested, offsetAt);
+    const date = dateChanged ? yield* resolveEntryInstant(requested, now, offsetAt) : row.date;
     const [categoryRows, accountRows] = yield* Effect.all(
         [
             reader
