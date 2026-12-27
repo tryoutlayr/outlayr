@@ -8,6 +8,9 @@ const MARKER = "outlayr:glass-compiling";
 const REDUCE = "(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce)";
 
 type Mount = NonNullable<ReturnType<typeof import("./renderer").startGlass>>["mount"];
+const watched = new WeakSet<HTMLElement>();
+let observer: IntersectionObserver | undefined;
+let reduce: MediaQueryList | undefined;
 const visible = new Set<HTMLElement>();
 const mounted = new Map<HTMLElement, NonNullable<ReturnType<Mount>>>();
 let loading: Promise<void> | undefined;
@@ -41,7 +44,17 @@ function afterPaint() {
 }
 
 function fill() {
+    for (const [element, view] of mounted) {
+        if (!visible.has(element) || reduce?.matches) {
+            view.remove();
+            mounted.delete(element);
+        }
+    }
+    if (!visible.size || reduce?.matches) {
+        return;
+    }
     if (!mount) {
+        loading ??= load();
         return;
     }
     for (const element of visible) {
@@ -71,12 +84,12 @@ async function load() {
             return;
         }
         await afterPaint();
-        if (!visible.size) {
+        if (!visible.size || reduce?.matches) {
             loading = undefined;
             return;
         }
         const { startGlass } = await import("./renderer");
-        if (!visible.size) {
+        if (!visible.size || reduce?.matches) {
             loading = undefined;
             return;
         }
@@ -95,36 +108,33 @@ async function load() {
     }
 }
 
+function onVisibility(entries: IntersectionObserverEntry[]) {
+    for (const { target, isIntersecting } of entries) {
+        if (!(target instanceof HTMLElement && watched.has(target))) {
+            continue;
+        }
+        if (isIntersecting) {
+            visible.add(target);
+        } else {
+            visible.delete(target);
+        }
+    }
+    fill();
+}
+
 export function observeGlass(element: HTMLElement) {
-    const media = window.matchMedia(REDUCE);
-    let inView = false;
-    let disposed = false;
-    function release() {
-        visible.delete(element);
-        mounted.get(element)?.remove();
-        if (mounted.delete(element)) {
-            fill();
-        }
+    if (!observer) {
+        // A single observer preserves registration order when a screenful arrives together.
+        observer = new IntersectionObserver(onVisibility);
+        reduce = window.matchMedia(REDUCE);
+        reduce.addEventListener("change", fill);
     }
-    function sync() {
-        if (disposed || !inView || media.matches) {
-            release();
-            return;
-        }
-        visible.add(element);
-        loading ??= load();
-        fill();
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-        inView = entry?.isIntersecting ?? false;
-        sync();
-    });
+    watched.add(element);
     observer.observe(element);
-    media.addEventListener("change", sync);
     return () => {
-        disposed = true;
-        observer.disconnect();
-        media.removeEventListener("change", sync);
-        release();
+        observer?.unobserve(element);
+        watched.delete(element);
+        visible.delete(element);
+        fill();
     };
 }
