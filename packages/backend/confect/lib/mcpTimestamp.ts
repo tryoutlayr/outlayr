@@ -1,11 +1,14 @@
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
 import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { entryInstant } from "../mcpEntries";
 
 class InvalidTimestamp extends Schema.TaggedError<InvalidTimestamp>()("InvalidTimestamp", { message: Schema.String }) {}
+
+export const isoTimestamp = (instant: number) => DateTime.formatIso(DateTime.makeUnsafe(instant));
 
 const ISO_TIMESTAMP =
     /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/;
