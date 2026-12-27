@@ -70,6 +70,10 @@ function Lens({
                 spring.current.stop();
                 spring.current = null;
                 node.style.display = "none";
+                // The canvas still holds its last frame, and the next draw marks it ready again. The read commits
+                // the hidden state, or a lens that returns in the same task would fade out from that frame.
+                delete node.dataset.glassReady;
+                node.getBoundingClientRect();
             }
             return;
         }
