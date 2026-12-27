@@ -47,6 +47,7 @@
         "./installment-start": "./src/installment-start.ts",
         "./installment-terms": "./src/installment-terms.ts",
         "./installments": "./src/installments.ts",
+        "./installments-by-month": "./src/installments-by-month.ts",
         "./institution-map": "./src/institution-map.ts",
         "./ledger-log": "./src/ledger-log.ts",
         "./ledger-cells": "./src/ledger-cells.ts",
