@@ -17,7 +17,8 @@ function frame(ms: number) {
 
 beforeEach(() => {
     reduced = false;
-    time = performance.now();
+    time = 0;
+    vi.stubGlobal("performance", { now: () => time });
     vi.stubGlobal("window", { matchMedia: () => ({ matches: reduced }) });
     vi.stubGlobal("requestAnimationFrame", (step: FrameRequestCallback) => {
         pending.add(step);
