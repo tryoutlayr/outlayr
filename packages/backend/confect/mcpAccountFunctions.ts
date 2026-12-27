@@ -18,20 +18,12 @@ import accountsTable from "./_generated/tables/accounts";
 import transfersTable from "./_generated/tables/transfers";
 import { scheduleBudgetAlertCheck } from "./lib/budgetAlerts";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
-import {
-    createId,
-    handleErrors,
-    managementError,
-    requirePro,
-    validateArtwork,
-    verifiedImageKey,
-    writeRates,
-} from "./lib/mcpManagement";
+import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
+import { isoTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
 import { seqCounter } from "./lib/syncGuards";
-import { entryInstant, fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
-import { accountSettings, zoneOffset } from "./mcpLedger.impl";
-import type { AccountOptions } from "./mcpManagement";
+import { fold, keyedLocalId, MCP_DEVICE_ID } from "./mcpEntries";
+import { zoneOffset } from "./mcpLedger.impl";
 import spec from "./mcpManagement.spec";
 
 const MAX_NAME_LENGTH = 120;
@@ -156,6 +148,7 @@ const transferView = (row: TransfersDoc, offsetAt: OffsetAt) => ({
     amount: row.fromAmount,
     currency: row.fromCurrency,
     date: isoDay(row.date, offsetAt(row.date)),
+    timestamp: isoTimestamp(row.date),
     id: row.localId,
     note: row.note,
     toAmount: row.toAmount,
@@ -366,7 +359,7 @@ export const logTransfer = FunctionImpl.make(spec, "logTransfer", (args) =>
         }
         const now = yield* Clock.currentTimeMillis;
         const offsetAt = yield* zoneOffset(userId, now);
-        const date = yield* entryInstant(args.date, now, offsetAt);
+        const date = yield* resolveEntryInstant(args, now, offsetAt);
         const note = args.note?.trim() ?? "";
         const localId = args.idempotencyKey
             ? yield* keyedLocalId(userId, args.idempotencyKey)
@@ -387,7 +380,7 @@ export const logTransfer = FunctionImpl.make(spec, "logTransfer", (args) =>
             if (logged.deletedAt !== null) {
                 return yield* managementError("The transfer saved with this idempotency key was deleted.");
             }
-            if (!transferMatches(logged, values)) {
+            if (!transferMatches(logged, values) || (args.timestamp !== undefined && date !== logged.date)) {
                 return yield* managementError("This idempotencyKey was already used for a different transfer.");
             }
             return { ...transferView(logged, offsetAt), from: from.name, to: to.name };
@@ -434,6 +427,7 @@ export const logTransfer = FunctionImpl.make(spec, "logTransfer", (args) =>
             amount,
             currency: fromCurrency,
             date: isoDay(date, offsetAt(date)),
+            timestamp: isoTimestamp(date),
             from: from.name,
             id: localId,
             note,

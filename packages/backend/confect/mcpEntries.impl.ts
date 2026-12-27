@@ -29,6 +29,7 @@ import { dieAsConvexError } from "./lib/convexError";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { entryAmount, insertEntryRow, loadMerchantMemory, newestMatchingCategory } from "./lib/mcpEntryWrite";
 import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
+import { isoTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { artworkOf, findMerchantRule, merchantLook, ruleLook } from "./lib/merchantRules";
 import type { MerchantLook } from "./lib/merchantRules";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
@@ -39,7 +40,6 @@ import {
     choicesOf,
     dayInstant,
     EntryNeedsPro,
-    entryInstant,
     IdempotencyKeyReused,
     InvalidAmount,
     InvalidTagName,
@@ -392,6 +392,7 @@ const logEntry = FunctionImpl.make(
             const accounts = accountRows.filter((row) => row.deletedAt === null);
             const now = yield* Clock.currentTimeMillis;
             const offsetAt = yield* zoneOffset(userId, now);
+            const date = yield* resolveEntryInstant(args, now, offsetAt);
             const { idempotencyKey } = args;
             const localId = idempotencyKey ? yield* keyedLocalId(userId, idempotencyKey) : SecureRandom.uuidV4Unsafe();
             const logged = yield* reader
@@ -402,7 +403,10 @@ const logEntry = FunctionImpl.make(
                 if (logged.deletedAt !== null) {
                     return yield* new LoggedEntryDeleted();
                 }
-                if (!sameLoggedEntry(logged, amount, currency, income, repeat, offsetAt)) {
+                if (
+                    !sameLoggedEntry(logged, amount, currency, income, repeat, offsetAt) ||
+                    (args.timestamp !== undefined && date !== logged.date)
+                ) {
                     return yield* new IdempotencyKeyReused();
                 }
                 return {
@@ -419,6 +423,7 @@ const logEntry = FunctionImpl.make(
                     note: logged.note,
                     repeat: repeatView(logged, offsetAt),
                     tags: yield* entryTagNames(userId, logged.localId, tagRows),
+                    timestamp: isoTimestamp(logged.date),
                     version: logged.seq,
                 };
             }
@@ -430,7 +435,6 @@ const logEntry = FunctionImpl.make(
             const details = args.details?.trim() || null;
             const account = args.account ? yield* named(accounts, args.account, "account") : null;
 
-            const date = yield* entryInstant(args.date, now, offsetAt);
             const entryDay = isoDay(date, offsetAt(date));
             const endInstant = yield* repeatEnd(repeat, entryDay, offsetAt);
             const liveTags = tagRows.filter((tag) => tag.deletedAt === null && tag.name !== "");
@@ -443,6 +447,7 @@ const logEntry = FunctionImpl.make(
                 categoryId: category.localId,
                 currency,
                 date: entryDay,
+                timestamp: isoTimestamp(date),
                 details,
                 kind: args.kind,
                 merchant: { ...artworkOf(look), name: note || (category.name ?? "") },
@@ -507,6 +512,7 @@ const logEntry = FunctionImpl.make(
             LoggedEntryDeleted: dieAsConvexError,
             InvalidAmount: dieAsConvexError,
             InvalidDate: dieAsConvexError,
+            InvalidTimestamp: dieAsConvexError,
             InvalidTagName: dieAsConvexError,
             ManagementError: dieAsConvexError,
             RepeatUntilBeforeDate: dieAsConvexError,
@@ -543,6 +549,7 @@ interface EntryEditArgs {
     kind?: "expense" | "income" | undefined;
     merchantId?: string | undefined;
     note?: string | undefined;
+    timestamp?: string | undefined;
 }
 
 interface FrozenEdit {
@@ -642,20 +649,6 @@ function editedAmount(
     return Effect.succeed(amount);
 }
 
-const editedDate = Effect.fn("McpEntries.editedDate")(function* editedDate(
-    requested: string | undefined,
-    current: number,
-    now: number,
-    offsetAt: OffsetAt
-) {
-    if (requested === undefined) {
-        return current;
-    }
-    const wanted = yield* entryInstant(requested, now, offsetAt);
-    // The agent names a day, so an unchanged local day keeps the entry's original instant.
-    return isoDay(wanted, offsetAt(wanted)) === isoDay(current, offsetAt(current)) ? current : wanted;
-});
-
 const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* resolveEntryEdit(
     row: TransactionsDoc,
     args: EntryEditArgs,
@@ -674,7 +667,7 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
     const amount = yield* editedAmount(args.amount, row.amount, currency, currency !== storedCurrency);
     const income = args.kind === undefined ? row.income : args.kind === "income";
     const kind = income ? ("income" as const) : ("expense" as const);
-    const date = yield* editedDate(args.date, row.date, now, offsetAt);
+    const date = yield* resolveEntryInstant(args, now, offsetAt, row.date);
     const [categoryRows, accountRows] = yield* Effect.all(
         [
             reader
@@ -738,6 +731,7 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     categoryId: edit.categoryId,
     currency: edit.currency,
     date: isoDay(edit.date, offsetAt(edit.date)),
+    timestamp: isoTimestamp(edit.date),
     details: edit.details,
     id: row.localId,
     kind: edit.kind,
@@ -841,7 +835,6 @@ const updateEntry = FunctionImpl.make(
         handleErrors,
         Effect.catchTags({
             InvalidAmount: dieAsConvexError,
-            InvalidDate: dieAsConvexError,
             UnknownCurrency: dieAsConvexError,
             UnknownName: dieAsConvexError,
         }),

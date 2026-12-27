@@ -22,6 +22,7 @@ const RecentTransactionFields = {
     category: Schema.NullOr(Schema.String),
     currency: Schema.NullOr(Schema.String),
     date: Schema.String,
+    timestamp: Schema.String,
     kind: EntryKind,
     note: Schema.String,
 };

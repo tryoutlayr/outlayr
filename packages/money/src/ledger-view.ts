@@ -299,6 +299,7 @@ export function recentTransactions(
                 imageKey: row.imageKey,
                 kind: entryKind(row.income),
                 note: row.note,
+                timestamp: new Date(row.date).toISOString(),
                 time: new Date(row.date + (zone?.(row.date) ?? offsetMs)).toISOString().slice(11, 16),
             };
         });

@@ -56,6 +56,7 @@ import transactionTagsTable from "./_generated/tables/transactionTags";
 import transfersTable from "./_generated/tables/transfers";
 import { budgetReadFrom } from "./lib/budgetReadFrom";
 import { dieAsConvexError } from "./lib/convexError";
+import { isoTimestamp } from "./lib/mcpTimestamp";
 import { tagKey } from "./mcpEntries";
 import { EXPORT_ROW_LIMIT, InvalidExportRange, NoCardStatement, SCAN_WINDOW } from "./mcpLedger";
 import spec from "./mcpLedger.spec";
@@ -333,6 +334,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
                 kind: row.income ? ("income" as const) : ("expense" as const),
                 note: row.note,
                 tags: entryTags,
+                timestamp: isoTimestamp(row.date),
                 version: row.seq,
             },
         ];

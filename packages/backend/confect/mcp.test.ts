@@ -1416,25 +1416,32 @@ describe("the MCP server", () => {
         const dollars = await create("Dollars", "USD", 100);
         const euros = await create("Euros", "EUR", 0);
 
-        const moved = await call("tools/call", {
-            arguments: {
-                amount: 100,
-                fromAccountId: dollars.id,
-                idempotencyKey: "move",
-                toAccountId: euros.id,
-                toAmount: 90,
-            },
-            name: "log_transfer",
-        });
+        const transfer = {
+            amount: 100,
+            fromAccountId: dollars.id,
+            idempotencyKey: "move",
+            timestamp: "2026-10-09T00:27:00+02:00",
+            toAccountId: euros.id,
+            toAmount: 90,
+        };
+        const moved = await call("tools/call", { arguments: transfer, name: "log_transfer" });
         expect(moved.body.result?.isError).toBeUndefined();
-        expect(JSON.parse(moved.body.result?.content[0]?.text ?? "{}")).toMatchObject({
+        const saved = JSON.parse(moved.body.result?.content[0]?.text ?? "{}");
+        expect(saved).toMatchObject({
             amount: 100,
             currency: "USD",
+            date: "2026-10-08",
             from: "Dollars",
+            timestamp: "2026-10-08T22:27:00.000Z",
             to: "Euros",
             toAmount: 90,
             toCurrency: "EUR",
         });
+        const retry = await call("tools/call", {
+            arguments: { ...transfer, timestamp: "2026-10-08T22:27:00Z" },
+            name: "log_transfer",
+        });
+        expect(JSON.parse(retry.body.result?.content[0]?.text ?? "{}")).toStrictEqual(saved);
 
         const balances = await call("tools/call", { arguments: {}, name: "account_balances" });
         const { accounts } = JSON.parse(balances.body.result?.content[0]?.text ?? "{}") as {
