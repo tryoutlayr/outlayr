@@ -903,12 +903,12 @@ const settingsAccount = {
             "pt-PT": "A processar…",
         }),
         "settings.usage.capturesKinds": t({
-            en: "Each payment alert logged, voice note or scan counts once.",
-            de: "Jede erfasste Zahlungsmitteilung, Sprachnotiz oder jeder Scan zählt einmal.",
-            es: "Cada alerta de pago registrada, nota de voz o escaneo cuenta una vez.",
-            fr: "Chaque alerte de paiement enregistrée, note vocale ou scan compte une fois.",
-            pt: "Cada alerta de pagamento registrado, áudio ou digitalização conta uma vez.",
-            "pt-PT": "Cada alerta de pagamento registado, nota de voz ou digitalização conta uma vez.",
+            en: "Each payment alert logged, message to Ori, dictation or scan counts once.",
+            de: "Jede erfasste Zahlungsmitteilung, jede Nachricht an Ori, jedes Diktat und jeder Scan zählt einmal.",
+            es: "Cada alerta de pago registrada, mensaje a Ori, dictado o escaneo cuenta una vez.",
+            fr: "Chaque alerte de paiement enregistrée, message à Ori, dictée ou scan compte une fois.",
+            pt: "Cada alerta de pagamento registrado, mensagem para Ori, ditado ou digitalização conta uma vez.",
+            "pt-PT": "Cada alerta de pagamento registado, mensagem para Ori, ditado ou digitalização conta uma vez.",
         }),
         "settings.usage.failed": t({
             en: "Account usage didn’t load.",

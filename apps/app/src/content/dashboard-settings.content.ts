@@ -211,19 +211,19 @@ const dashboardSettings = {
                 ko: "월별 자동 입력",
             }),
             capturesKinds: t({
-                en: "One monthly allowance across your devices. Each alert filed, voice note or scan counts once.",
-                de: "Ein Monatslimit für alle Geräte. Jede verbuchte Mitteilung, Sprachnotiz oder jeder Scan zählt einmal.",
-                es: "Un límite mensual para todos tus dispositivos. Cada alerta registrada, nota de voz o escaneo cuenta una vez.",
+                en: "One monthly allowance across your devices. Each alert filed, message to Ori, dictation or scan counts once.",
+                de: "Ein Monatslimit für alle Geräte. Jede verbuchte Mitteilung, jede Nachricht an Ori, jedes Diktat und jeder Scan zählt einmal.",
+                es: "Un límite mensual para todos tus dispositivos. Cada alerta registrada, mensaje a Ori, dictado o escaneo cuenta una vez.",
                 "es-ES":
-                    "Un límite mensual para todos tus dispositivos. Cada alerta registrada, nota de voz o escaneo cuenta una vez.",
-                fr: "Un quota mensuel pour tous vos appareils. Chaque alerte enregistrée, note vocale ou scan compte une fois.",
-                pt: "Um limite mensal para todos os dispositivos. Cada alerta registrado, áudio ou digitalização conta uma vez.",
+                    "Un límite mensual para todos tus dispositivos. Cada alerta registrada, mensaje a Ori, dictado o escaneo cuenta una vez.",
+                fr: "Un quota mensuel pour tous vos appareils. Chaque alerte enregistrée, message à Ori, dictée ou scan compte une fois.",
+                pt: "Um limite mensal para todos os dispositivos. Cada alerta registrado, mensagem para Ori, ditado ou digitalização conta uma vez.",
                 "pt-PT":
-                    "Um limite mensal para todos os dispositivos. Cada alerta registado, nota de voz ou digitalização conta uma vez.",
-                it: "Un limite mensile condiviso tra dispositivi. Ogni avviso registrato, nota vocale o scansione conta una volta.",
-                nl: "Eén maandlimiet voor al je apparaten. Elke geboekte melding, spraaknotitie of scan telt één keer.",
-                ja: "全端末で月間上限を共有します。登録した通知、音声メモ、スキャンはそれぞれ1回と数えます。",
-                ko: "모든 기기가 월 한도를 공유합니다. 기록된 알림, 음성 메모, 스캔은 각각 한 번만 계산합니다.",
+                    "Um limite mensal para todos os dispositivos. Cada alerta registado, mensagem para Ori, ditado ou digitalização conta uma vez.",
+                it: "Un limite mensile condiviso tra dispositivi. Ogni avviso registrato, messaggio a Ori, dettatura o scansione conta una volta.",
+                nl: "Eén maandlimiet voor al je apparaten. Elke geboekte melding, elk bericht aan Ori, elke spraakinvoer en elke scan telt één keer.",
+                ja: "全端末で月間上限を共有します。登録した通知、Oriへのメッセージ、音声入力、スキャンはそれぞれ1回と数えます。",
+                ko: "모든 기기가 월 한도를 공유합니다. 기록된 알림, Ori에게 보낸 메시지, 음성 입력, 스캔은 각각 한 번만 계산합니다.",
             }),
             capturesLeftHeadline: plural({
                 one: insert(
