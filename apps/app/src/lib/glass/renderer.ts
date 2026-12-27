@@ -18,16 +18,16 @@ function skipped(node: Element) {
     return node.matches("[data-glass-skip]");
 }
 
-function outset(box: DOMRect, track: Element, by: number) {
-    let room = by;
+function outset(box: DOMRect, track: Element, swell: number, scale: number) {
+    let room = swell * scale;
     // A track that clips would cut the pill flat, and one that scrolls would gain a scrollbar.
     if (getComputedStyle(track).overflow !== "visible") {
         const edge = track.getBoundingClientRect();
-        const left = edge.left + track.clientLeft;
-        const top = edge.top + track.clientTop;
-        const right = left + track.clientWidth;
-        const bottom = top + track.clientHeight;
-        room = Math.max(0, Math.min(by, box.left - left, right - box.right, box.top - top, bottom - box.bottom));
+        const left = edge.left + track.clientLeft * scale;
+        const top = edge.top + track.clientTop * scale;
+        const right = left + track.clientWidth * scale;
+        const bottom = top + track.clientHeight * scale;
+        room = Math.max(0, Math.min(room, box.left - left, right - box.right, box.top - top, bottom - box.bottom));
     }
     return new DOMRect(box.x - room, box.y - room, box.width + room * 2, box.height + room * 2);
 }
@@ -47,7 +47,7 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
     const dark = document.documentElement.dataset.theme === "dark";
     const scale = rest.width / layout;
     const track = (host.dataset.slot === "tabs-indicator" ? host.parentElement : host) ?? host;
-    const box = lift ? outset(rest, track, SWELL * lift * scale) : rest;
+    const box = lift ? outset(rest, track, SWELL * lift, scale) : rest;
     const swell = (rest.left - box.left) / scale;
     const width = box.width / scale;
     const height = box.height / scale;
