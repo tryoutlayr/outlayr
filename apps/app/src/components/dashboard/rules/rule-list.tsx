@@ -129,7 +129,8 @@ export function RuleList({
     const positions = new Map(data.book.rules.map((rule, index) => [rule.id, index + 1]));
 
     const start = (event: PointerEvent<HTMLButtonElement>, rule: Rule) => {
-        if (event.button !== 0) {
+        // One drag at a time: a second finger would take over what ends the first.
+        if (event.button !== 0 || stopDrag.current) {
             return;
         }
         const handle = event.currentTarget;

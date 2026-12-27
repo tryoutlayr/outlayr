@@ -533,10 +533,15 @@ export function RunningNetChart({
                 {/* Outside the drawing, because the lens keeps showing the picture it took of it. */}
                 {markers.map(({ day, x, label, labelX, read, fits }) => {
                     const named = fits && activeDay === null;
-                    const amounts = [
-                        { key: "idle", on: named, text: fits ? label : "", x: labelX },
-                        { key: "read", on: activeDay === day.day, text: read.text, x: read.x },
-                    ];
+                    const active = activeDay === day.day;
+                    // The same words in the same place stay as they are.
+                    const amounts =
+                        fits && label === read.text && labelX === read.x
+                            ? [{ key: "idle", on: named || active, text: label, x: labelX }]
+                            : [
+                                  { key: "idle", on: named, text: fits ? label : "", x: labelX },
+                                  { key: "read", on: active, text: read.text, x: read.x },
+                              ];
                     return (
                         <Fragment key={day.day}>
                             {amounts.map((amount) => (
