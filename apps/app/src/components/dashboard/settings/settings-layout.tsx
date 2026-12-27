@@ -39,7 +39,10 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
                 <SettingsFrameContext value={{ actionSlot }}>
                     <div className="flex min-h-full min-w-0">
                         {/* The shell fills 62px with its workspace bar and 12px with its bottom inset. */}
-                        <aside className="border-app-rule sticky top-0 hidden h-[calc(100dvh-4.625rem)] w-[244px] shrink-0 flex-col self-start border-r pr-5 lg:flex">
+                        <aside
+                            data-settings-rail
+                            className="border-app-rule sticky top-0 hidden h-[calc(100dvh-4.625rem)] w-[244px] shrink-0 flex-col self-start border-r pr-5 lg:flex"
+                        >
                             <div className="flex h-[58px] shrink-0 items-center px-3">
                                 <p className="text-app-title font-semibold">{title}</p>
                             </div>

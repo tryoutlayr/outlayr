@@ -2,11 +2,12 @@
 
 import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useOnChange, useOnMount } from "@outlayr/shared/lifecycle";
+import { useLayoutMirror, useOnChange, useOnMount } from "@outlayr/shared/lifecycle";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useRef } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { markMotion } from "@/components/ui/flow-motion";
 import { Kbd } from "@/components/ui/kbd";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -69,18 +70,27 @@ function keepActiveInView(root: HTMLElement | null) {
     return () => cancelAnimationFrame(frame);
 }
 
+const railMark = markMotion("settings-nav");
+
 export function SettingsNav({ list = false }: { list?: boolean }) {
     const { title } = useIntlayer("dashboard-settings");
     const live = useSettingsLive();
     const pathname = useLocation({ select: (location) => location.pathname });
     const nav = useRef<HTMLElement>(null);
+    useLayoutMirror([list], () => railMark(nav.current));
     useOnMount(() => keepActiveInView(nav.current));
     useOnChange([pathname], () => keepActiveInView(nav.current));
     if (list) {
         return <SettingsHubList />;
     }
     return (
-        <nav aria-label={title.value} className="flex flex-col" ref={nav}>
+        <nav aria-label={title.value} className="relative isolate flex flex-col" ref={nav}>
+            <span
+                aria-hidden
+                className="app-settings-nav-mark pointer-events-none absolute inset-x-0 top-0 -z-1"
+                data-flow-mark
+                hidden
+            />
             {SECTION_GROUPS.map((group, index) => (
                 <div
                     className={cn("flex flex-col gap-0.5", index > 0 && "border-app-rule mt-2 border-t pt-2")}

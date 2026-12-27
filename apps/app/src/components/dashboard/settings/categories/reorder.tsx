@@ -8,6 +8,7 @@ import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { flowMotion, restingUnder } from "@/components/ui/flow-motion";
 import { cn } from "@/lib/utils";
 
 import type { Category, CategoryNode } from "./model";
@@ -57,7 +58,7 @@ function ReorderRow({
                 "app-reorder-row group border-app-rule flex min-h-11 items-center gap-2.5 border-t py-2 first:border-t-0 max-sm:min-h-12",
                 depth ? "pl-7" : "",
                 dragging &&
-                    "rounded-app-md z-10 -translate-y-1.5 bg-[color-mix(in_oklab,var(--color-app-ink)_11%,var(--color-app-float))] shadow-(--shadow-app-segment) motion-reduce:transform-none"
+                    "rounded-app-md z-10 [transform:translateY(-6px)] bg-[color-mix(in_oklab,var(--color-app-ink)_11%,var(--color-app-float))] shadow-(--shadow-app-segment) motion-reduce:transform-none"
             )}
             data-dragging={dragging || undefined}
             data-reorder-id={row.localId}
@@ -172,16 +173,15 @@ export function ReorderList({ tree }: { tree: readonly CategoryNode[] }) {
     const start = (event: PointerEvent<HTMLButtonElement>, id: string, scope: string, name: string) => {
         const { pointerId } = event;
         event.currentTarget.setPointerCapture(pointerId);
+        const rowsIn = event.currentTarget.closest("[data-reorder-list]");
         let order = orderFor(scope);
         setDrag({ id, order, scope });
         const onMove = (move: globalThis.PointerEvent) => {
             if (move.pointerId !== pointerId) {
                 return;
             }
-            const over = document
-                .elementFromPoint(move.clientX, move.clientY)
-                ?.closest<HTMLElement>(`[data-reorder-scope="${scope}"]`);
-            const target = over?.dataset.reorderId;
+            const rows = rowsIn?.querySelectorAll<HTMLElement>(`[data-reorder-scope="${scope}"]`) ?? [];
+            const target = restingUnder(rows, move.clientY)?.row.dataset.reorderId;
             if (!target || target === id) {
                 return;
             }
@@ -231,40 +231,42 @@ export function ReorderList({ tree }: { tree: readonly CategoryNode[] }) {
         tree.map((node) => node.localId)
     );
     return (
-        <div>
+        <>
             <output aria-live="polite" className="sr-only">
                 {announcement}
             </output>
-            {top.map((row, index) => {
-                const children = rowsOf(row.localId, orderFor(row.localId));
-                return (
-                    <Fragment key={row.localId}>
-                        <ReorderRow
-                            canDown={index < top.length - 1}
-                            canUp={index > 0}
-                            depth={0}
-                            dragging={drag?.id === row.localId}
-                            onDragStart={(event) => start(event, row.localId, "top", row.name ?? "")}
-                            onMove={(delta) => keyMove(row.localId, "top", delta, row.name ?? "")}
-                            row={row}
-                            scope="top"
-                        />
-                        {children.map((child, childIndex) => (
+            <div data-reorder-list ref={flowMotion}>
+                {top.map((row, index) => {
+                    const children = rowsOf(row.localId, orderFor(row.localId));
+                    return (
+                        <Fragment key={row.localId}>
                             <ReorderRow
-                                canDown={childIndex < children.length - 1}
-                                canUp={childIndex > 0}
-                                depth={1}
-                                dragging={drag?.id === child.localId}
-                                key={child.localId}
-                                onDragStart={(event) => start(event, child.localId, row.localId, child.name ?? "")}
-                                onMove={(delta) => keyMove(child.localId, row.localId, delta, child.name ?? "")}
-                                row={child}
-                                scope={row.localId}
+                                canDown={index < top.length - 1}
+                                canUp={index > 0}
+                                depth={0}
+                                dragging={drag?.id === row.localId}
+                                onDragStart={(event) => start(event, row.localId, "top", row.name ?? "")}
+                                onMove={(delta) => keyMove(row.localId, "top", delta, row.name ?? "")}
+                                row={row}
+                                scope="top"
                             />
-                        ))}
-                    </Fragment>
-                );
-            })}
-        </div>
+                            {children.map((child, childIndex) => (
+                                <ReorderRow
+                                    canDown={childIndex < children.length - 1}
+                                    canUp={childIndex > 0}
+                                    depth={1}
+                                    dragging={drag?.id === child.localId}
+                                    key={child.localId}
+                                    onDragStart={(event) => start(event, child.localId, row.localId, child.name ?? "")}
+                                    onMove={(delta) => keyMove(child.localId, row.localId, delta, child.name ?? "")}
+                                    row={child}
+                                    scope={row.localId}
+                                />
+                            ))}
+                        </Fragment>
+                    );
+                })}
+            </div>
+        </>
     );
 }

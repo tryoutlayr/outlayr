@@ -246,6 +246,7 @@ export function glideFromNeighbour(popup: HTMLElement | null) {
         return;
     }
     let glide: ReturnType<typeof createSpring<"x" | "y">> | undefined;
+    let shift = { x: 0, y: 0 };
     const arrive = () => {
         const { slot, side, align } = popup.dataset;
         delete popup.dataset.handedOff;
@@ -258,14 +259,15 @@ export function glideFromNeighbour(popup: HTMLElement | null) {
         }
         const from = leaving.getBoundingClientRect();
         const box = popup.getBoundingClientRect();
-        const x = from.left - box.left + (from.width - box.width) * (EDGE.get(align ?? "") ?? 0);
-        const y = from.top - box.top;
+        const x = from.left - (box.left - shift.x) + (from.width - box.width) * (EDGE.get(align ?? "") ?? 0);
+        const y = from.top - (box.top - shift.y);
         if (Math.hypot(x, y) > 160) {
             return;
         }
         leaving.dataset.handedOff = "";
         popup.dataset.arriving = "";
         glide ??= createSpring({ x, y }, "track", (frame) => {
+            shift = { ...frame };
             popup.style.translate = `${frame.x}px ${frame.y}px`;
         });
         glide.jump({ x, y });
@@ -277,10 +279,10 @@ export function glideFromNeighbour(popup: HTMLElement | null) {
         arrive();
     });
     arrival.observe(popup);
-    // Base UI keeps the element when a popup reopens before its exit ends, so no ref runs again.
+    // Base UI keeps the element when a popup reopens before its exit ends, so no ref runs again. One still on its way
+    // to its anchor carries on from there.
     const reopened = new MutationObserver(() => {
         if (popup.dataset.open !== undefined) {
-            glide?.jump({ x: 0, y: 0 });
             arrive();
         }
     });

@@ -919,7 +919,7 @@ export function ReviewStep({
             steps={stepsRail}
             summary={{ meta: fileMeta.summaryMeta, name: draftName(draft) }}
         >
-            <section className="min-w-0 flex-1">
+            <section className="min-w-0 flex-1" data-flow-group>
                 <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
                     <h2 data-step-title tabIndex={-1} className="text-[17px] leading-6 font-semibold outline-none">
                         {steps.review}
@@ -948,7 +948,7 @@ export function ReviewStep({
                     verdict={verdictNotice}
                 />
                 <div className="mt-4">{tabsToolbar}</div>
-                <div className="mt-2">
+                <div className="mt-2" data-flow-group>
                     {bulk ? null : (
                         <PhoneListHeader
                             accountPicker={

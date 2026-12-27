@@ -856,7 +856,7 @@ function EntryFields({
         );
     }
     return (
-        <div className="flex flex-col gap-4 pb-4">
+        <div className="flex flex-col gap-4 pb-4" data-flow-group>
             {kinds}
             <div className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
                 <Slot htmlFor={nameId} label={form.name} quiet={false}>

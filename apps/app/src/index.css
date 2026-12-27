@@ -22,7 +22,6 @@
 @source "../node_modules/panelui-web/dist/components/kpi/index.js";
 @source "../node_modules/panelui-web/dist/components/label/index.js";
 @source "../node_modules/panelui-web/dist/components/menu/index.js";
-@source "../node_modules/panelui-web/dist/components/rolling-number/index.js";
 @source "../node_modules/panelui-web/dist/components/sankey-chart/index.js";
 @source "../node_modules/panelui-web/dist/components/scroll-area/index.js";
 @source "../node_modules/panelui-web/dist/components/select/index.js";
@@ -711,6 +710,18 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     }
 }
 
+@keyframes app-fill-in {
+    from {
+        scale: 0 1;
+    }
+}
+
+@keyframes app-fill-out {
+    from {
+        scale: 1 1;
+    }
+}
+
 @keyframes app-rise-down-in {
     from {
         opacity: 0;
@@ -797,6 +808,15 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     animation: app-bar-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
+[data-fill] {
+    transform-origin: 0 50%;
+    animation: app-fill-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+}
+
+[data-fill="prev"] {
+    animation-name: app-fill-out;
+}
+
 .app-segment-in {
     transform-origin: 0 50%;
     animation: app-grow-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
@@ -879,6 +899,11 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
 .app-empty-row {
     animation: app-empty-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
     animation-delay: calc(var(--i, 0) * 42ms);
+}
+
+/* A step that mounts what was already on screen shows it at once. */
+[data-entered] :is(.app-row-in, .app-empty-row):not([data-flow-in]) {
+    animation: none;
 }
 
 .app-days-in > button,
@@ -981,6 +1006,33 @@ html:active-view-transition-type(push-left):active-view-transition-type(back)::v
     html:active-view-transition-type(push-left):active-view-transition-type(back)::view-transition-new(app-content) {
         animation-name: app-drift-back-in;
     }
+}
+
+/* The settings nav stays through a section change, so its mark can be seen travelling. */
+html:active-view-transition-type(dissolve) [data-settings-rail] {
+    view-transition-name: settings-rail;
+}
+
+html:active-view-transition-type(dissolve)::view-transition-group(settings-rail) {
+    animation: none;
+}
+
+html:active-view-transition-type(dissolve)::view-transition-old(settings-rail) {
+    display: none;
+}
+
+html:active-view-transition-type(dissolve)::view-transition-new(settings-rail) {
+    animation: none;
+}
+
+/* On its way into or out of settings there is only one. `:not(:only-child)` matches nothing on these. */
+html:active-view-transition-type(dissolve)::view-transition-old(settings-rail):only-child {
+    display: block;
+    animation: app-dissolve-out var(--duration-app-press) var(--ease-app-dissolve) both;
+}
+
+html:active-view-transition-type(dissolve)::view-transition-new(settings-rail):only-child {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 html:active-view-transition-type(dissolve)::view-transition-old(app-content) {
@@ -1167,6 +1219,10 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     color: var(--color-app-warn);
 }
 
+.app-shell [data-slot="field-error"] {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
+}
+
 /* Transactions desk: row fill dissolves on selection and rows rise once after mount. */
 .app-tx-row {
     transition: background-color var(--duration-app-dissolve) var(--ease-app-dissolve);
@@ -1214,7 +1270,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 .app-tx-row::after {
     content: "";
     position: absolute;
-    inset: 1px 0;
+    inset: 1px var(--tx-reach, 0px) calc(1px + var(--tx-drop, 0px)) 0;
     border: 1px solid var(--color-app-tint);
     border-radius: var(--radius-app-sm);
     background-color: color-mix(in oklab, var(--color-app-tint) 7%, transparent);
@@ -1227,34 +1283,19 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     opacity: 1;
 }
 
+/* The same ring as a selection, because it is the one that keeps its shape while the entry pane opens. */
 .app-tx-row:has(:focus-visible) {
     background-color: transparent;
-    outline: 2px solid var(--color-app-tint);
-    outline-offset: -2px;
 }
 
-/* Rows keep their natural height; where interpolate-size is missing the new row skips the grow and only rises. */
-[data-rows-enter] .app-tx-row {
-    interpolate-size: allow-keywords;
-    overflow: hidden;
-    transition:
-        height var(--duration-app-dissolve) var(--ease-app-dissolve),
-        min-height var(--duration-app-dissolve) var(--ease-app-dissolve),
-        padding-block var(--duration-app-dissolve) var(--ease-app-dissolve),
-        opacity var(--duration-app-dissolve) var(--ease-app-dissolve),
-        transform var(--duration-app-dissolve) var(--ease-app-dissolve),
-        background-color var(--duration-app-dissolve) var(--ease-app-dissolve),
-        box-shadow var(--duration-app-dissolve) var(--ease-app-dissolve);
+.app-tx-row:has(:focus-visible)::after {
+    border-width: 2px;
+    opacity: 1;
+    transition: none;
 }
 
-@starting-style {
-    [data-rows-enter] .app-tx-row {
-        height: 0;
-        min-height: 0;
-        padding-block: 0;
-        opacity: 0;
-        transform: translateY(6px);
-    }
+.app-tx-row:not([data-state="selected"], [data-state="picked"]):has(:focus-visible)::after {
+    background-color: transparent;
 }
 
 .app-tx-detail .app-step-in[data-step],
@@ -1266,14 +1307,8 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-/* SwapText: the old label fades out while the new one fades in over it, in one grid cell. No reduced-motion override:
-   the global rule zeroes the duration, and animationend still has to fire to drop the old layer. */
 .app-swap-in {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
-.app-swap-out {
-    animation: app-dissolve-out var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 /* Until lib/row-mark.ts has measured the list, the chosen row or day draws its own fill and ring. */
@@ -1329,7 +1364,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     .app-tx-row,
     .app-tx-row :is(span, button),
     .app-tx-day span,
-    [data-rows-enter] .app-tx-row,
     .app-tx-detail .app-step-in[data-step],
     .app-tx-pane .app-step-in[data-step],
     .app-tx-saved,
@@ -1346,29 +1380,16 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     --ease-app-slide-soft: cubic-bezier(0.22, 0.7, 0.2, 1);
 }
 
-.app-settings-nav-row {
-    isolation: isolate;
-}
-
-.app-settings-nav-row::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
+/* The current row draws its own background until the mark has been placed. */
+.app-settings-nav-mark,
+.app-settings-nav-mark[hidden] ~ * .app-settings-nav-row[data-on] {
     border-radius: var(--radius-app-sm);
     background-color: color-mix(in oklab, var(--color-app-ink) 11%, var(--color-app-float));
     box-shadow: var(--shadow-app-segment);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--duration-app-press) var(--ease-app-dissolve);
 }
 
 .app-settings-nav-row[data-on] {
     color: var(--color-app-ink);
-}
-
-.app-settings-nav-row[data-on]::before {
-    opacity: 1;
 }
 
 .app-settings-pane {
@@ -1458,7 +1479,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 /* Reorder lifts in at the press speed and settles to its dropped slot at the dissolve speed. */
 .app-reorder-row {
     transition:
-        translate var(--duration-app-dissolve) var(--ease-app-slide-soft),
         transform var(--duration-app-dissolve) var(--ease-app-slide-soft),
         background-color var(--duration-app-press) var(--ease-app-dissolve),
         box-shadow var(--duration-app-press) var(--ease-app-dissolve);
@@ -1515,8 +1535,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     .app-reorder-row,
     .app-settings-pane [data-rows-enter] tbody tr,
     [data-restoring] [data-slot="switch-thumb"],
-    [data-restoring] [data-slot="toggle-group-item"],
-    .app-settings-nav-row::before {
+    [data-restoring] [data-slot="toggle-group-item"] {
         animation: none;
         transition: none;
         transform: none;

@@ -6,10 +6,12 @@ import { Fragment, useRef } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { ChangingAmount } from "@/components/dashboard/changing-money";
 import type { EmptyContent } from "@/components/dashboard/home/empty";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { liftAndClose } from "@/lib/flip";
@@ -189,6 +191,7 @@ function LedgerRow({
                 picking && "[&,&_button]:scroll-mb-[calc(var(--app-dock-floor)+7.5rem)]"
             )}
             data-entry-row={row.id}
+            data-parts
             data-state={stateOf(picked, selected)}
         >
             {planned ? (
@@ -220,6 +223,7 @@ function LedgerRow({
                 aria-current={selected ? "true" : undefined}
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-start outline-none"
                 data-entry-opener={row.id}
+                data-parts
                 onClick={(event) => (picking && !planned ? onPick(row.id, event.shiftKey) : onOpen(row))}
                 onFocus={() => onFocus(row.id)}
                 onKeyDown={(event) => {
@@ -230,7 +234,10 @@ function LedgerRow({
                 }}
                 type="button"
             >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5 @4xl:grid @4xl:grid-cols-[1.6fr_1.4fr] @4xl:items-center @4xl:gap-3">
+                <span
+                    className="flex min-w-0 flex-1 flex-col gap-0.5 @4xl:grid @4xl:grid-cols-[1.6fr_1.4fr] @4xl:items-center @4xl:gap-3"
+                    data-parts
+                >
                     <span
                         className={cn(
                             "text-app-body text-app-ink min-w-0 truncate",
@@ -239,7 +246,10 @@ function LedgerRow({
                     >
                         {name}
                     </span>
-                    <span className="text-app-label text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap @4xl:[&>span:not([aria-hidden])]:flex-1 @4xl:[&>span[aria-hidden]]:hidden">
+                    <span
+                        className="text-app-label text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap @4xl:[&>span:not([aria-hidden])]:flex-1 @4xl:[&>span[aria-hidden]]:hidden"
+                        data-parts
+                    >
                         {transfer ? (
                             <>
                                 <span aria-hidden className="bg-app-income size-1.5 shrink-0 rounded-full" data-mark />
@@ -268,7 +278,10 @@ function LedgerRow({
                 <span className="text-muted-foreground text-app-label hidden w-24 text-end font-mono tabular-nums @4xl:block">
                     {clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)))}
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-0.5 text-end font-mono tabular-nums @4xl:min-w-24">
+                <span
+                    className="flex shrink-0 flex-col items-end gap-0.5 text-end font-mono tabular-nums @4xl:min-w-24"
+                    data-end
+                >
                     <span className={cn("text-app-body max-xl:text-app-label font-medium whitespace-nowrap", tone)}>
                         {hidden ? "•••" : primaryOf(transfer, row, figure, ledger, money)}
                     </span>
@@ -364,6 +377,8 @@ export function LedgerList({
         const leaving = id === null ? null : host?.querySelector<HTMLElement>("[data-leaving]");
         return host && leaving ? liftAndClose(host, leaving) : undefined;
     });
+    // The queue closes its own gap above, because the next entry waits for the row to be gone.
+    useLayoutMirror([queue], ([queued]) => (queued ? undefined : flowMotion(root.current)));
     const rowNode = (row: FoldedRow, planned: boolean) => {
         const content = (
             <LedgerRow
@@ -451,27 +466,39 @@ export function LedgerList({
                 </button>
             )}
             {transfers || !upcomingExpanded ? null : (
-                <div className="flex min-w-0 flex-col">{upcoming.map((row) => rowNode(row, true))}</div>
+                <div className="flex min-w-0 flex-col" data-flow-group>
+                    {upcoming.map((row) => rowNode(row, true))}
+                </div>
             )}
             {runs === null
                 ? rows.map((row) => rowNode(row, false))
                 : runs.map((run, index) => (
                       <section
-                          className={cn("min-w-0", index > 0 && "border-border mt-1.5 border-t pt-1.5 @4xl:border-0")}
+                          className="min-w-0"
                           data-flip=""
-                          key={`${run.day}-${index}`}
+                          key={`${run.day}-${runs.slice(0, index).filter(({ day }) => day === run.day).length}`}
                       >
-                          <div className="app-tx-day text-app-label flex h-10 items-center justify-between gap-3 tabular-nums">
+                          <div
+                              className={cn(
+                                  "app-tx-day text-app-label flex h-10 items-center justify-between gap-3 tabular-nums",
+                                  index > 0 && "border-border mt-1.5 box-content border-t pt-1.5 @4xl:border-0"
+                              )}
+                              data-parts
+                          >
                               <span className="text-app-ink @4xl:text-app-body font-semibold">
                                   {dayName(run.day)} · {date.day(run.day)}
                               </span>
                               <span
                                   className={cn("font-mono", run.net > 0 ? "text-app-income" : "text-muted-foreground")}
                               >
-                                  {hidden ? "•••" : money(run.net, ledger.currency, "always")}
+                                  <ChangingAmount align="end">
+                                      {hidden ? "•••" : money(run.net, ledger.currency, "always")}
+                                  </ChangingAmount>
                               </span>
                           </div>
-                          <div className="flex min-w-0 flex-col">{run.rows.map((row) => rowNode(row, false))}</div>
+                          <div className="flex min-w-0 flex-col" data-flow-group>
+                              {run.rows.map((row) => rowNode(row, false))}
+                          </div>
                       </section>
                   ))}
         </div>

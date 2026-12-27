@@ -1,10 +1,10 @@
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
-import { RollingNumber } from "panelui-web/rolling-number";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
+import { ChangingAmount } from "@/components/dashboard/changing-money";
 import { FREE_LIMITS } from "@/lib/free-limits";
 import type { FreeLimits } from "@/lib/free-limits";
 import type { PaywallFigure } from "@/lib/paywall-prices";
@@ -94,19 +94,11 @@ function stagger(index: number): CSSProperties & { "--i": number } {
 
 export function PriceFigure({ className, figure }: { className?: string; figure: PaywallFigure }) {
     const format = { ...FIGURE_FORMAT, currency: figure.currency };
+    const price = new Intl.NumberFormat(figure.locale, format).format(figure.amount);
     return (
-        <>
-            {/* The rolling digit strips would be read as every digit at once. */}
-            <span aria-hidden="true">
-                <RollingNumber
-                    className={cn("text-app-title font-mono font-medium tabular-nums", className)}
-                    format={format}
-                    locales={figure.locale}
-                    value={figure.amount}
-                />
-            </span>
-            <span className="sr-only">{new Intl.NumberFormat(figure.locale, format).format(figure.amount)}</span>
-        </>
+        <span className={cn("text-app-title font-mono font-medium tabular-nums", className)}>
+            <ChangingAmount align="end">{price}</ChangingAmount>
+        </span>
     );
 }
 

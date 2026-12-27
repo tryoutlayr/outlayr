@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { Button } from "@/components/ui/button";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
@@ -196,7 +197,7 @@ function EnterCode() {
     const formId = useId();
     const inputId = useId();
     const [typed, setTyped] = useState("");
-    const [problem, setProblem] = useState<ReactNode>(null);
+    const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [claim, setClaim] = useState<{ code: string; name: string | null } | null>(null);
     const [claiming, setClaiming] = useState(false);
@@ -204,7 +205,7 @@ function EnterCode() {
         event.preventDefault();
         const code = normalizeReferralCode(typed);
         if (code === null) {
-            setProblem(copy.wrongCode);
+            setProblem(copy.wrongCode.value);
             return;
         }
         setBusy(true);
@@ -213,13 +214,13 @@ function EnterCode() {
             async () => {
                 const inviter = await convexClient().query(api.referrals.inviter, { code });
                 if (inviter === null) {
-                    setProblem(copy.refusal.invalid);
+                    setProblem(copy.refusal.invalid.value);
                 } else {
                     setClaim({ code, name: inviter.name });
                     setClaiming(true);
                 }
             },
-            { done: () => setBusy(false), failed: () => setProblem(copy.refusal.offline) }
+            { done: () => setBusy(false), failed: () => setProblem(copy.refusal.offline.value) }
         );
     };
     return (
@@ -227,13 +228,15 @@ function EnterCode() {
             <form id={formId} onSubmit={submit}>
                 <SettingRow
                     hint={
-                        problem ? (
-                            <span className="text-destructive" role="alert">
-                                {problem}
-                            </span>
-                        ) : (
-                            copy.codePlaceholder
-                        )
+                        <SwapText swapKey={problem ?? ""}>
+                            {problem ? (
+                                <span className="text-destructive" role="alert">
+                                    {problem}
+                                </span>
+                            ) : (
+                                copy.codePlaceholder
+                            )}
+                        </SwapText>
                     }
                     label={copy.codeLabel}
                     labelFor={inputId}
@@ -267,7 +270,7 @@ function EnterCode() {
                 }}
                 onRefused={(reason) => {
                     setClaiming(false);
-                    setProblem(copy.refusal[reason]);
+                    setProblem(copy.refusal[reason].value);
                 }}
                 open={claiming}
             />
@@ -475,7 +478,7 @@ export function Invite() {
 
     if (query.data === undefined && firstLoad.error) {
         return (
-            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5">
+            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
                 <SectionHead title={sections.invite} />
                 <SettingsSection title={copy.friends}>
                     <LoadError
@@ -497,7 +500,7 @@ export function Invite() {
     const shownLink = `https://${referralLink(shownCode, locale)}`;
     return (
         <>
-            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5">
+            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
                 <SectionHead
                     action={
                         <Button data-setting-control="" disabled={code === null} onClick={share} variant="default">

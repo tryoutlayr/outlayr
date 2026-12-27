@@ -15,6 +15,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { flowInside } from "@/components/ui/flow-motion";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -142,6 +143,7 @@ function DesktopHead() {
                 "text-app-label text-muted-foreground border-app-rule grid h-10 items-center gap-3 border-b px-3 font-medium",
                 GRID
             )}
+            data-flow-group
         >
             <span>{columns.source}</span>
             <span>{history.date}</span>
@@ -169,7 +171,7 @@ function DesktopRows({
     const account = useRecordAccount();
     const rowsEnter = useRowsEnter();
     return (
-        <div className="group/rows min-w-0" {...rowsEnter}>
+        <div className="group/rows min-w-0" data-flow-group {...rowsEnter}>
             {records.map((record, index) => {
                 const selected = record.id === selectedId;
                 return (
@@ -183,6 +185,7 @@ function DesktopRows({
                             record.undoneAt !== null && "opacity-60"
                         )}
                         data-lit={selected || undefined}
+                        data-flow-group
                         data-row-head
                         key={record.id}
                         style={importRowStyle(index)}
@@ -311,7 +314,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
         }
     );
     const filterBar = (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2" data-flow-group>
             <FilterSelect
                 label={history.source.value}
                 onPick={(next) => set({ source: sourceOf(next) })}
@@ -348,7 +351,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
     );
     if (shown.length === 0) {
         return (
-            <div className="mt-4 flex min-w-0 flex-1 flex-col">
+            <div className="mt-4 flex min-w-0 flex-1 flex-col" ref={flowInside}>
                 {filterBar}
                 <div className="max-sm:hidden">
                     <DesktopHead />
@@ -364,14 +367,14 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
     }
     const detail = active ? (
         <aside
-            className="@[60rem]:border-app-rule app-rise-in min-w-0 border-t pt-5 @[60rem]:border-t-0 @[60rem]:border-l @[60rem]:ps-5.5 @[60rem]:pt-0"
+            className="@[60rem]:border-app-rule min-w-0 border-t pt-5 @[60rem]:border-t-0 @[60rem]:border-l @[60rem]:ps-5.5 @[60rem]:pt-0"
             key={active.id}
         >
             <HistoryDetail onForget={removeActive} record={active} store={store} />
         </aside>
     ) : null;
     return (
-        <div className="mt-4 flex min-w-0 flex-1 flex-col">
+        <div className="mt-4 flex min-w-0 flex-1 flex-col" ref={flowInside}>
             {filterBar}
             <div className="mt-4 flex min-w-0 flex-1 flex-col">
                 <div
@@ -379,6 +382,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                         "grid min-w-0 items-start gap-x-6 gap-y-6",
                         active && !phone && "@[60rem]:grid-cols-[minmax(0,1fr)_336px]"
                     )}
+                    data-flow-group
                 >
                     <div className="min-w-0">
                         <div className="max-sm:hidden">
@@ -392,6 +396,7 @@ export function HistoryView({ records, store }: { records: readonly ImportRecord
                         </div>
                         <ul
                             className="divide-app-rule border-app-rule group/rows divide-y border-b sm:hidden"
+                            data-flow-group
                             {...rowsEnter}
                         >
                             {shown.map((record, index) => (

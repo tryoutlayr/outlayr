@@ -16,6 +16,7 @@ import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { DialogContent } from "@/components/ui/dialog-content";
+import { flowInside } from "@/components/ui/flow-motion";
 import { draftAmount, readCurrencyAmount, readPastedAmount } from "@/lib/currency-amount";
 import type { Doc } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
@@ -58,6 +59,7 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
     );
     const [problems, setProblems] = useState<ReadonlySet<number>>(() => new Set<number>());
     const decimals = decimalsFor(entry.currency);
+    const [ids, setIds] = useState(() => rows.map(() => crypto.randomUUID()));
     const settled = settleParts(rows, entry.amount, entry.currency, decimals, locale);
     const allocations = allocationsOf(settled.rows);
     const left = unallocated(entry.amount, allocations, decimals);
@@ -134,11 +136,13 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
         const final = settleParts(rows, entry.amount, entry.currency, decimals, locale);
         const kept = final.rows.filter((_, at) => at !== index);
         setRows(withAllocations(kept, removePart(allocationsOf(final.rows), index, decimals)));
+        setIds(ids.filter((_, at) => at !== index));
         setProblems(new Set());
     };
     const add = () => {
         const final = settleParts(rows, entry.amount, entry.currency, decimals, locale);
         setRows(withAllocations(final.rows, addPart(allocationsOf(final.rows), null)));
+        setIds([...ids, crypto.randomUUID()]);
         setProblems(new Set());
     };
     const fillRest = () => {
@@ -173,11 +177,11 @@ export function SplitDialog({ entry, onClose, parts: saved }: SplitDialogProps) 
                     }}
                 >
                     <Dialog.Header title={record.split.value} />
-                    <Dialog.Body className="flex flex-col gap-2">
+                    <Dialog.Body className="flex flex-col gap-2" ref={flowInside}>
                         {rows.map((row, index) => {
                             const warned = problems.has(index);
                             return (
-                                <div className="flex items-center gap-2" key={index}>
+                                <div className="flex items-center gap-2" key={ids[index]}>
                                     <div className="min-w-0 flex-1">
                                         <CategoryPick
                                             invalid={row.categoryId === null}

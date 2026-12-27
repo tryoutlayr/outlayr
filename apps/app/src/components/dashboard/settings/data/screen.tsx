@@ -192,6 +192,7 @@ function RangeSettings({
         <SettingsSection action={rangeAction} title={isArchive ? copy.archive : copy.range}>
             {isArchive ? (
                 <SettingRow
+                    key="archive"
                     hint={
                         <>
                             <span className="block">{copy.wholeLedger}</span>

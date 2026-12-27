@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
 import type { RecoveryFailure } from "@/components/ui/recovery";
+import { SwapText } from "@/components/ui/swap-text";
 import { CHECKOUT_CONFIRMED, HELD_STATES, confirmCheckout, confirmationOptions } from "@/lib/billing";
 import { billingDate } from "@/lib/billing-date";
 import { convexClient } from "@/lib/convex";
@@ -168,14 +169,7 @@ function PlanPending({
             </div>
             <KeepLine />
             <OfferFooter
-                cta={
-                    <OfferCta
-                        disabled
-                        mode={{ onTier: () => undefined, tier: "pro" }}
-                        onClick={() => undefined}
-                        period="annual"
-                    />
-                }
+                cta={<OfferCta disabled mode={{ onTier: () => undefined, tier: "pro" }} onClick={() => undefined} />}
                 disabledRestore={disabledRestore}
                 onRestore={onRestore}
                 recovery={recovery}
@@ -644,7 +638,9 @@ function BuyOffer({
                         <div className="mt-6 flex min-w-0 flex-col gap-4">
                             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                                 <h2 className="text-app-title font-semibold">
-                                    {tier === "pro_banking" ? copy.compare.header.banking : copy.compare.header.pro}
+                                    <SwapText swapKey={tier}>
+                                        {tier === "pro_banking" ? copy.compare.header.banking : copy.compare.header.pro}
+                                    </SwapText>
                                 </h2>
                                 <span className="text-app-muted text-app-caption">{copy.webPrices}</span>
                             </div>
@@ -689,7 +685,6 @@ function BuyOffer({
                                                 failed={failed}
                                                 mode={mode}
                                                 onClick={onBuy}
-                                                period={period}
                                             />
                                             <RecoveryStatus
                                                 className="mt-2"
@@ -741,7 +736,7 @@ function PaywallFrame({
 }) {
     return (
         <AuthSplit actions={actions} panel={rail} panelOnCompact rail={rail !== undefined} step={step}>
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4" data-flow-group>
                 {stale ? (
                     <StaleLine
                         at={stale.at}

@@ -4,8 +4,6 @@ import { decimalsFor } from "@outlayr/money/currency";
 export interface MoneyFormatter {
     format: (amount: number) => string;
     formatToParts: (amount: number) => Intl.NumberFormatPart[];
-    /** False when Intl rejected the code and it is carried as a plain prefix instead. */
-    native: boolean;
 }
 
 const formatters = new Map<string, MoneyFormatter>();
@@ -37,7 +35,6 @@ function buildFormatter(locale: string, options: Intl.NumberFormatOptions): Mone
         return {
             format: (amount) => native.format(amount),
             formatToParts: (amount) => native.formatToParts(amount),
-            native: true,
         };
     } catch (error) {
         if (!(error instanceof RangeError)) {
@@ -64,6 +61,5 @@ function buildFormatter(locale: string, options: Intl.NumberFormatOptions): Mone
             { type: "literal", value: NBSP },
             ...decimal.formatToParts(amount),
         ],
-        native: false,
     };
 }

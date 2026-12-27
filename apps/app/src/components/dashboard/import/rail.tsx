@@ -2,12 +2,13 @@ import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { flowMotionFrom, markMotion } from "@/components/ui/flow-motion";
 import { cn } from "@/lib/utils";
 
 export type RailStepState = "current" | "done" | "upcoming";
@@ -88,7 +89,7 @@ function BalanceLine({ entry, fallback }: { entry?: RailBalanceLine; fallback: s
 function BalanceBlock({ balance }: { balance: RailBalance }) {
     const copy = useIntlayer("dashboard-import-app").rail;
     return (
-        <div className="min-w-0">
+        <div className="min-w-0" data-flow-key="balance">
             <b className="text-app-body block font-medium wrap-anywhere">{balance.account}</b>
             <div className="mt-2">
                 <BalanceLine entry={balance.before} fallback={copy.before.value} />
@@ -102,56 +103,61 @@ function BalanceBlock({ balance }: { balance: RailBalance }) {
     );
 }
 
+const railMark = markMotion("import-rail");
+const railMotion = flowMotionFrom("import-rail");
+const summaryMotion = flowMotionFrom("import-summary");
+
 function RailSteps({ steps }: { steps: readonly RailStep[] }) {
     return (
-        <ol className="min-w-0">
-            {steps.map((step, index) => {
-                const current = step.state === "current";
-                const tone = current || step.state === "done" ? "text-app-ink" : "text-muted-foreground";
-                return (
-                    <li
-                        className={cn(
-                            "rounded-app-sm",
-                            current &&
-                                "bg-app-hover shadow-[inset_0_0_0_1px_var(--color-app-tint)] motion-safe:animate-[app-dissolve-in_160ms_var(--ease-app-dissolve)_both]"
-                        )}
-                        key={`${index}-${step.label}`}
-                    >
-                        <div
-                            aria-current={current ? "step" : undefined}
-                            className={cn(
-                                "rounded-app-sm text-app-body flex min-h-11 items-center gap-3 px-3 leading-[1.4]",
-                                tone,
-                                !current && "border-app-rule border-b"
-                            )}
-                        >
-                            <span className="text-app-caption flex w-[18px] flex-none items-center font-mono">
-                                {step.state === "done" ? (
-                                    <Glyph icon={Tick02Icon} size={16} strokeWidth={2} />
-                                ) : (
-                                    indexLabel(index)
+        <div className="relative isolate min-w-0" data-flow-key="steps" ref={railMark}>
+            <span
+                aria-hidden
+                className="bg-app-hover rounded-app-sm pointer-events-none absolute inset-x-0 top-0 -z-1 shadow-[inset_0_0_0_1px_var(--color-app-tint)]"
+                data-flow-mark
+                hidden
+            />
+            <ol className="min-w-0">
+                {steps.map((step, index) => {
+                    const current = step.state === "current";
+                    const tone = current || step.state === "done" ? "text-app-ink" : "text-muted-foreground";
+                    return (
+                        <li key={`${index}-${step.label}`}>
+                            <div
+                                aria-current={current ? "step" : undefined}
+                                className={cn(
+                                    "rounded-app-sm text-app-body flex min-h-11 items-center gap-3 px-3 leading-[1.4]",
+                                    tone,
+                                    !current && "border-app-rule border-b"
                                 )}
-                            </span>
-                            <b className="min-w-0 flex-1 font-medium wrap-anywhere">{step.label}</b>
-                            {current ? (
-                                <span
-                                    aria-hidden
-                                    className="bg-primary size-[7px] flex-none rounded-full motion-safe:animate-[app-dissolve-in_160ms_var(--ease-app-dissolve)_both]"
-                                />
-                            ) : null}
-                        </div>
-                    </li>
-                );
-            })}
-        </ol>
+                            >
+                                <span className="text-app-caption flex w-[18px] flex-none items-center font-mono">
+                                    {step.state === "done" ? (
+                                        <Glyph icon={Tick02Icon} size={16} strokeWidth={2} />
+                                    ) : (
+                                        indexLabel(index)
+                                    )}
+                                </span>
+                                <b className="min-w-0 flex-1 font-medium wrap-anywhere">{step.label}</b>
+                                {current ? (
+                                    <span
+                                        aria-hidden
+                                        className="bg-primary size-[7px] flex-none rounded-full motion-safe:animate-[app-dissolve-in_160ms_var(--ease-app-dissolve)_both]"
+                                    />
+                                ) : null}
+                            </div>
+                        </li>
+                    );
+                })}
+            </ol>
+        </div>
     );
 }
 
-function RailBody({ balance, details, facts, file, footer, steps }: RailProps) {
+function RailBody({ balance, details, facts, file, footer, ref, steps }: RailProps & { ref?: Ref<HTMLDivElement> }) {
     const showFacts = facts !== undefined && facts.length > 0;
     return (
-        <div className="text-app-body grid min-w-0 gap-6 leading-[1.5]">
-            <div className="flex min-h-[52px] items-center gap-3">
+        <div className="text-app-body grid min-w-0 gap-6 leading-[1.5]" ref={ref}>
+            <div className="flex min-h-[52px] items-center gap-3" data-flow-key="file">
                 <span className="flex-none">{file.mark}</span>
                 <div className="min-w-0">
                     <b className="block font-medium wrap-anywhere">{file.name}</b>
@@ -185,24 +191,29 @@ export function Rail(props: RailProps) {
     const summaryMeta = props.summary?.meta ?? props.file.meta;
     return (
         <>
-            <div className="border-app-rule min-w-0 border-b @min-[56rem]:hidden">
+            <div className="border-app-rule min-w-0 border-b @min-[56rem]:hidden" ref={summaryMotion}>
                 <button
+                    data-flow-group
                     className="focus-visible:ring-app-tint/30 rounded-app-sm flex min-h-[60px] w-full items-center gap-3 px-1 py-3 text-start outline-none focus-visible:ring-2"
                     onClick={() => setOpen(true)}
                     type="button"
                 >
-                    <span className="flex-none">{props.file.mark}</span>
+                    <span className="flex-none" data-flow-key="mark">
+                        {props.file.mark}
+                    </span>
                     <span className="min-w-0 flex-1">
                         <b className="text-app-body block leading-5 font-medium wrap-anywhere">{summaryName}</b>
                         <small className="text-muted-foreground text-app-caption block leading-4 wrap-anywhere">
                             {summaryMeta}
                         </small>
                     </span>
-                    <span className="text-app-label flex-none font-medium">{copy.summary}</span>
+                    <span className="text-app-label flex-none font-medium" data-flow-key="open">
+                        {copy.summary}
+                    </span>
                 </button>
             </div>
             <aside className="border-app-rule hidden w-[296px] flex-none border-e pe-6 @min-[56rem]:block">
-                <RailBody {...props} />
+                <RailBody {...props} ref={railMotion} />
             </aside>
             <Drawer onOpenChange={setOpen} open={open} showSwipeHandle swipeDirection="down">
                 <DrawerContent className="app-shell bg-app-group text-app-ink border-app-rule rounded-t-app-2xl max-h-[90dvh]">

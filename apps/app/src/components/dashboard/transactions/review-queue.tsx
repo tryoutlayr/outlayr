@@ -169,7 +169,6 @@ export interface ReviewQueueProps {
     onExit: () => void;
     onReview: (id: string, draft?: EntryDraft) => boolean;
     onSelect: (id: string) => void;
-    onStep: (step: "next" | "prev") => void;
     passKey: string;
     prepare?: () => { draft?: EntryDraft } | null;
     rows: readonly FoldedRow[];
@@ -200,7 +199,6 @@ export function useReviewQueue({
     onExit,
     onReview,
     onSelect,
-    onStep,
     passKey,
     prepare,
     rows,
@@ -302,7 +300,6 @@ export function useReviewQueue({
         armRelease(token, 400);
     };
     const advanceFrom = (next: string | undefined) => {
-        onStep("next");
         if (next !== undefined) {
             onSelect(next);
         }
@@ -313,8 +310,6 @@ export function useReviewQueue({
             return;
         }
         navigate(() => {
-            const at = rows.findIndex((row) => row.id === id);
-            onStep(at > activeIndex ? "next" : "prev");
             onSelect(id);
         });
     };
@@ -384,7 +379,6 @@ export function useReviewQueue({
             return;
         }
         setPassState((current) => ({ ...current, skipped: new Set<string>() }));
-        onStep("next");
         onSelect(first.id);
     };
 

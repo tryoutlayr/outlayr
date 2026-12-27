@@ -8,13 +8,15 @@ import PauseIcon from "@hugeicons/core-free-icons/PauseIcon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
 import TestTubeIcon from "@hugeicons/core-free-icons/TestTubeIcon";
+import { useOnUnmount, useWhen } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
 import { Table } from "panelui-web/table";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { restingUnder } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { MenuContent } from "@/components/ui/menu-content";
 import { Switch } from "@/components/ui/switch";
@@ -40,8 +42,6 @@ export interface Moving {
     position: number;
 }
 
-const ABOVE = "[&>td]:shadow-[inset_0_2px_0_var(--color-app-tint)]";
-const BELOW = "[&>td]:shadow-[inset_0_-2px_0_var(--color-app-tint)]";
 const OVER = "relative z-1";
 const DIMMED = "opacity-45";
 
@@ -123,12 +123,14 @@ export function RuleList({
 }) {
     const { columns, menu, tabs } = useIntlayer("dashboard-rules");
     const [drag, setDrag] = useState<Drag | null>(null);
+    const stopDrag = useRef<(() => void) | null>(null);
     const [menuFor, setMenuFor] = useState<string | null>(null);
     const conflicted = new Set(data.conflicts.map((conflict) => conflict.first.id));
     const positions = new Map(data.book.rules.map((rule, index) => [rule.id, index + 1]));
 
     const start = (event: PointerEvent<HTMLButtonElement>, rule: Rule) => {
-        if (event.button !== 0) {
+        // One drag at a time: a second finger would take over what ends the first.
+        if (event.button !== 0 || stopDrag.current) {
             return;
         }
         const handle = event.currentTarget;
@@ -137,14 +139,23 @@ export function RuleList({
         handle.setPointerCapture(event.pointerId);
         setDrag({ gap, id: rule.id });
         onMoving({ name: rule.name, position: from + 1 });
+        const { pointerId } = event;
         const onMove = (move: globalThis.PointerEvent) => {
-            const row = document.elementFromPoint(move.clientX, move.clientY)?.closest<HTMLElement>("[data-rule-id]");
-            const over = rules.findIndex((each) => each.id === row?.dataset.ruleId);
-            if (!row || over === -1) {
+            if (move.pointerId !== pointerId) {
                 return;
             }
-            const box = row.getBoundingClientRect();
-            const next = move.clientY < box.top + box.height / 2 ? over : over + 1;
+            if (!handle.isConnected) {
+                stop();
+                return;
+            }
+            const rows = handle.closest("tbody")?.querySelectorAll<HTMLElement>("[data-rule-id]") ?? [];
+            const under = restingUnder(rows, move.clientY);
+            const over = rules.findIndex((each) => each.id === under?.row.dataset.ruleId);
+            // Over the held rule itself, which already sits in its new slot.
+            if (!under || over === -1 || over === from) {
+                return;
+            }
+            const next = under.half === "top" ? over : over + 1;
             if (next !== gap) {
                 gap = next;
                 setDrag({ gap, id: rule.id });
@@ -152,30 +163,46 @@ export function RuleList({
             }
         };
         const stop = () => {
-            handle.removeEventListener("pointermove", onMove);
-            handle.removeEventListener("pointerup", onUp);
-            handle.removeEventListener("pointercancel", stop);
+            globalThis.removeEventListener("pointermove", onMove);
+            globalThis.removeEventListener("pointerup", onUp);
+            globalThis.removeEventListener("pointercancel", onCancel);
+            globalThis.removeEventListener("blur", stop);
             globalThis.removeEventListener("keydown", onKey, true);
+            stopDrag.current = null;
             setDrag(null);
             onMoving(null);
         };
-        function onUp() {
+        function onCancel(cancel: globalThis.PointerEvent) {
+            if (cancel.pointerId === pointerId) {
+                stop();
+            }
+        }
+        function onUp(up: globalThis.PointerEvent) {
+            if (up.pointerId !== pointerId) {
+                return;
+            }
             stop();
             const to = slotOf(from, gap);
-            if (to !== from) {
+            if (to !== from && handle.isConnected) {
                 actions.onMove(rule, to);
             }
         }
         function onKey(key: globalThis.KeyboardEvent) {
-            if (key.key === "Escape") {
+            if (!handle.isConnected) {
+                stop();
+            } else if (key.key === "Escape") {
                 key.preventDefault();
                 key.stopPropagation();
                 stop();
             }
         }
-        handle.addEventListener("pointermove", onMove);
-        handle.addEventListener("pointerup", onUp);
-        handle.addEventListener("pointercancel", stop);
+        stopDrag.current = stop;
+        // On the window: the row moves in the page while it is held, and the browser drops the capture then.
+        globalThis.addEventListener("pointermove", onMove);
+        globalThis.addEventListener("pointerup", onUp);
+        globalThis.addEventListener("pointercancel", onCancel);
+        // Without the capture, a release in another window never gets here.
+        globalThis.addEventListener("blur", stop);
         globalThis.addEventListener("keydown", onKey, true);
     };
 
@@ -191,17 +218,16 @@ export function RuleList({
     };
 
     const from = drag ? rules.findIndex((rule) => rule.id === drag.id) : -1;
-    const moves = drag !== null && slotOf(from, drag.gap) !== from;
-    const lineOf = (index: number) => {
-        if (!drag || !moves) {
-            return "";
-        }
-        if (drag.gap === index) {
-            return ABOVE;
-        }
-        return drag.gap === rules.length && index === rules.length - 1 ? BELOW : "";
-    };
-
+    const [held] = rules.slice(from, from + 1);
+    // Another device can delete the held rule, and then no event of the pointer has to follow.
+    useWhen(drag !== null && !held, () => {
+        stopDrag.current?.();
+        return undefined;
+    });
+    // Deleting the last rule takes this list with it.
+    useOnUnmount(() => stopDrag.current?.());
+    // The rows make room while the rule is held, and dropping it only saves what is already on screen.
+    const order = drag && held ? rules.toSpliced(from, 1).toSpliced(slotOf(from, drag.gap), 0, held) : rules;
     return (
         <Table className="w-full table-fixed" containerClassName="overflow-hidden">
             <Table.Header className="max-sm:hidden">
@@ -217,8 +243,8 @@ export function RuleList({
                     <Table.Head className={`${HEAD} w-9 pe-2!`} />
                 </Table.Row>
             </Table.Header>
-            <Table.Body>
-                {rules.map((rule, index) => {
+            <Table.Body data-flow-group>
+                {order.map((rule, index) => {
                     const stat = data.stats.byRule.get(rule.id);
                     const categoryId = categoryOf(rule);
                     const lifted = drag?.id === rule.id;
@@ -226,7 +252,7 @@ export function RuleList({
                     const dim = rule.on ? "" : DIMMED;
                     return (
                         <Table.Row
-                            className={`relative ${lit ? LIT : "hover:bg-app-hover"} ${lifted ? "bg-app-fill hover:bg-app-fill" : ""} ${lineOf(index)}`}
+                            className={`relative ${lit ? LIT : "hover:bg-app-hover"} ${lifted ? "bg-app-fill hover:bg-app-fill z-1" : ""}`}
                             data-rule-id={rule.id}
                             key={rule.id}
                         >
@@ -247,7 +273,7 @@ export function RuleList({
                                     <span
                                         className={`${FIGURE} text-muted-foreground text-app-label max-sm:hidden ${dim}`}
                                     >
-                                        {positions.get(rule.id) ?? index + 1}
+                                        {drag ? index + 1 : (positions.get(rule.id) ?? index + 1)}
                                     </span>
                                 </div>
                             </Table.Cell>

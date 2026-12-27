@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useAccountFlows, useLedgerDb } from "@/components/dashboard/accounts/flows";
+import { ChangingMoney } from "@/components/dashboard/changing-money";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { MerchantTile, TransferTile } from "@/components/ledger/tiles";
@@ -38,7 +39,6 @@ import { PaneFiles, ReceiptSection } from "./entry-pane-receipt";
 import { INTERACTIVE, PaneShell, usePaneKeys } from "./entry-pane-shell";
 import { tally } from "./model";
 import type { QueuePaneProps } from "./review-queue";
-import { RollingMoney } from "./rolling-money";
 import { useRowWrites } from "./row-actions";
 import { RuleDialog } from "./rule-dialog-lazy";
 import { sentenceParts } from "./sentence";
@@ -104,7 +104,6 @@ export interface EntryPaneProps {
     queue?: QueuePaneProps;
     revision?: number;
     row: FoldedRow;
-    step?: "next" | "prev";
 }
 
 export function EntryPane(props: EntryPaneProps) {
@@ -126,7 +125,6 @@ export function EntryPane(props: EntryPaneProps) {
                         onDelete={props.onDelete}
                         onDone={props.onEditAllDone}
                         onStep={props.onStep}
-                        step={props.step}
                     />
                 </Suspense>
             );
@@ -141,7 +139,6 @@ export function EntryPane(props: EntryPaneProps) {
                 onEdit={props.onEditAllFields}
                 onStep={props.onStep}
                 row={row}
-                step={props.step}
             />
         );
     }
@@ -596,7 +593,6 @@ function EntryReadPane({
     onStep,
     queue,
     row,
-    step,
 }: Omit<EntryPaneProps, "row"> & { doc: Doc; row: EntryRow }) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
@@ -719,7 +715,6 @@ function EntryReadPane({
                         stagedCategory={stagedCategory}
                     />
                 }
-                step={step}
                 tabIndex={-1}
             >
                 <EntryHeader
@@ -835,7 +830,12 @@ function EntryHeader({
                             income ? "text-app-income" : "text-app-ink"
                         )}
                     >
-                        <RollingMoney currency={currency} sign={income ? "always" : "auto"} value={signed} />
+                        <ChangingMoney
+                            align="end"
+                            currency={currency}
+                            sign={income ? "always" : "auto"}
+                            value={signed}
+                        />
                     </span>
                     {foreign === null ? null : (
                         <SavedValue value={`${foreign}:${foreignAmount}`}>
@@ -1011,7 +1011,6 @@ function TransferPane({
     onEdit,
     onStep,
     row,
-    step,
 }: {
     active: boolean;
     author?: string | null;
@@ -1021,7 +1020,6 @@ function TransferPane({
     onEdit: () => void;
     onStep: (by: 1 | -1) => void;
     row: Extract<FoldedRow, { fromId: string }>;
-    step?: "next" | "prev";
 }) {
     usePaneKeys({ active, mode: keys, onCategory: undefined, onClose, onDelete, onStep });
     const { ledger } = useDashboard();
@@ -1051,7 +1049,6 @@ function TransferPane({
                     </Button>
                 </span>
             }
-            step={step}
             tabIndex={-1}
         >
             <div className="flex items-start gap-3">
@@ -1064,7 +1061,7 @@ function TransferPane({
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-y-0.5 text-end">
                     <span className="text-app-figure sm:text-app-display text-app-ink font-mono font-semibold tracking-tight whitespace-nowrap tabular-nums">
-                        <RollingMoney currency={row.sentCurrency} value={row.sent} />
+                        <ChangingMoney align="end" currency={row.sentCurrency} value={row.sent} />
                     </span>
                     {row.arrivedCurrency === row.sentCurrency ? null : (
                         <span className="text-app-caption text-muted-foreground font-mono tabular-nums">

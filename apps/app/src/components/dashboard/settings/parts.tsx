@@ -9,7 +9,9 @@ import { createPortal } from "react-dom";
 import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
+import { flowMotion } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
+import { SwapText } from "@/components/ui/swap-text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { writeSettings } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
@@ -58,7 +60,11 @@ export function SettingsSection({
                 <h2 className="text-app-title min-w-0 flex-1 font-semibold wrap-anywhere">{title}</h2>
                 {action ? <div className="text-app-label ms-auto shrink-0 font-medium">{action}</div> : null}
             </header>
-            {children ? <div className="flex min-w-0 flex-col">{children}</div> : null}
+            {children ? (
+                <div className="flex min-w-0 flex-col" ref={flowMotion}>
+                    {children}
+                </div>
+            ) : null}
         </section>
     );
 }
@@ -82,17 +88,22 @@ export function SettingRow({
     labelFor?: string;
     leading?: ReactNode;
     restoring?: boolean;
-    status?: ReactNode;
+    status?: string | null;
 }) {
     // Without a hint the reserved status line would push the label above the control, so it sits beside the control.
     const beside = status !== undefined && !hint;
+    const statusText = (
+        <SwapText className="align-top" swapKey={status ?? ""}>
+            {status}
+        </SwapText>
+    );
     const statusLine = (
         <span
             aria-atomic="true"
             aria-live="polite"
-            className="app-settings-status text-app-caption text-app-muted min-h-4 min-w-14 text-end"
+            className="text-app-caption text-app-muted min-h-4 min-w-14 text-end"
         >
-            {status}
+            {statusText}
         </span>
     );
     const body = (
@@ -105,9 +116,9 @@ export function SettingRow({
                 <span
                     aria-atomic="true"
                     aria-live="polite"
-                    className="app-settings-status text-app-caption text-app-muted mt-0.5 block min-h-4"
+                    className="text-app-caption text-app-muted mt-0.5 block min-h-4"
                 >
-                    {status}
+                    {statusText}
                 </span>
             )}
         </>
@@ -252,7 +263,11 @@ export function SectionHead({
 }
 
 export function Tray({ children }: { children: ReactNode }) {
-    return <div className="app-tray flex min-w-0 flex-col gap-4.5 pb-8 max-sm:gap-4">{children}</div>;
+    return (
+        <div className="app-tray flex min-w-0 flex-col gap-4.5 pb-8 max-sm:gap-4" ref={flowMotion}>
+            {children}
+        </div>
+    );
 }
 
 // Onboarding and the standalone paywall keep the default Frame presentation.
@@ -278,7 +293,9 @@ export function SettingsCard({
                     <h2 className="text-app-title min-w-0 font-semibold tracking-[-0.035em] wrap-anywhere">{title}</h2>
                     {action ? <div className="text-app-muted text-app-label min-w-0">{action}</div> : null}
                 </header>
-                <div className="flex min-w-0 flex-col">{children}</div>
+                <div className="flex min-w-0 flex-col" ref={flowMotion}>
+                    {children}
+                </div>
                 {footer ? (
                     <div
                         className={cn(

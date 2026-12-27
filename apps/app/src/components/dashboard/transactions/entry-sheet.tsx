@@ -26,6 +26,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile, FeeTile, MerchantTile } from "@/components/ledger/tiles";
 import { Button as AppButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { flowMotionFrom } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { Kbd as KeyCap } from "@/components/ui/kbd";
 import { MenuContent } from "@/components/ui/menu-content";
@@ -151,17 +152,9 @@ function PanelBar({
     );
 }
 
-function Chrome({
-    body,
-    categoryHint,
-    foot,
-    step,
-}: {
-    body: ReactNode;
-    categoryHint: boolean;
-    foot?: ReactNode;
-    step?: "next" | "prev";
-}) {
+const sheetMotion = flowMotionFrom("entry-sheet");
+
+function Chrome({ body, categoryHint, foot }: { body: ReactNode; categoryHint: boolean; foot?: ReactNode }) {
     const { detail } = useIntlayer("dashboard-transactions");
     const hints = (
         <>
@@ -188,11 +181,8 @@ function Chrome({
     );
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <div
-                className={`min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto px-5 py-4 [&::-webkit-scrollbar]:hidden ${step ? "app-step-in" : ""}`}
-                data-step={step}
-            >
-                {body}
+            <div className="relative min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto px-5 py-4 [&::-webkit-scrollbar]:hidden">
+                <div ref={sheetMotion}>{body}</div>
             </div>
             <div
                 className={`border-border flex shrink-0 flex-col gap-3 border-t px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] pointer-fine:pb-3 ${foot ? "" : "pointer-coarse:hidden"}`}
@@ -412,7 +402,6 @@ interface EntryDetailProps {
     queue?: QueueChromeProps;
     revision?: number;
     row: FoldedRow | null;
-    step?: "next" | "prev";
 }
 
 /** The entry beside the list on desktop: the same read view and editors, docked instead of in a sheet. */
@@ -429,7 +418,6 @@ export function EntryDetail({
     queue,
     revision,
     row,
-    step,
 }: EntryDetailProps) {
     const { ledger } = useDashboard();
     const { detail } = useIntlayer("dashboard-transactions");
@@ -465,7 +453,6 @@ export function EntryDetail({
                 onStep={onStep}
                 revision={revision}
                 row={row}
-                step={step}
             />
         );
     } else if (row) {
@@ -481,7 +468,6 @@ export function EntryDetail({
                 onStep={onStep}
                 revision={revision}
                 row={row}
-                step={step}
             />
         );
     } else {
@@ -542,7 +528,6 @@ interface EntrySheetProps {
     onStep: (by: 1 | -1) => void;
     row: FoldedRow | null;
     start?: EntryStart;
-    step?: "next" | "prev";
 }
 
 /** One entry or transfer, floating over the list: read first, then edit in place. */
@@ -559,7 +544,6 @@ export function EntrySheet({
     revision,
     row,
     start,
-    step,
 }: EntrySheetProps) {
     const wide = useWide();
     const { ledger } = useDashboard();
@@ -578,7 +562,7 @@ export function EntrySheet({
     }
     // J and K can step past the row that opened the sheet, so closing focuses the row of the entry last shown.
     const openerFocus = () =>
-        [...document.querySelectorAll<HTMLElement>("[data-entry-opener]")].find(
+        [...document.querySelectorAll<HTMLElement>("[data-entry-opener]:not([data-still] *)")].find(
             (each) => each.dataset.entryOpener === shown?.id
         ) ?? null;
     const open = openProp ?? row !== null;
@@ -626,7 +610,6 @@ export function EntrySheet({
                     queue={queue}
                     revision={revision}
                     row={row}
-                    step={step}
                 />
             );
         } else if (row) {
@@ -642,7 +625,6 @@ export function EntrySheet({
                     revision={revision}
                     row={row}
                     start={start}
-                    step={step}
                 />
             );
         }
@@ -662,7 +644,6 @@ export function EntrySheet({
                 onStep={onStep}
                 revision={revision}
                 row={shown}
-                step={step}
             />
         );
     } else if (shown) {
@@ -678,7 +659,6 @@ export function EntrySheet({
                 revision={revision}
                 row={shown}
                 start={start}
-                step={step}
             />
         );
     }
@@ -977,7 +957,6 @@ function EntryBody({
     revision = 0,
     row,
     start,
-    step,
     keys = "sheet",
 }: Omit<EntrySheetProps, "position" | "row"> & {
     active: boolean;
@@ -1030,7 +1009,6 @@ function EntryBody({
                 body={<TransferBody editing={editing !== undefined} onDelete={remove} row={row} when={when} />}
                 foot={stored && (editing ? done : <Actions primary={edit} />)}
                 categoryHint={false}
-                step={step}
             />
         );
     }
@@ -1073,7 +1051,6 @@ function EntryBody({
                 }
                 categoryHint
                 foot={done}
-                step={step}
             />
         );
     }
@@ -1109,7 +1086,6 @@ function EntryBody({
                     <p className="text-muted-foreground text-app-label">{detail.editOnPhone}</p>
                 )
             }
-            step={step}
         />
     );
 }

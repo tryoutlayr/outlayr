@@ -22,6 +22,7 @@ import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LedgerSettingsContext, useDisplayFormat, useMeta } from "@/lib/ledger-settings";
@@ -70,7 +71,7 @@ export function Currency() {
         favoritesInstant.set(serialiseFavourites(toggleFavourite(stored, target)));
     };
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead title={copy.sections.currency} />
             <SettingsSection title={text.main}>
                 <SettingRow

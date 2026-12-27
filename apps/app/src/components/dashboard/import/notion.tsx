@@ -14,6 +14,7 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { RadioGroup } from "@/components/ui/radio";
 import { authClient } from "@/lib/auth-client";
 import { convexClient } from "@/lib/convex";
@@ -251,7 +252,7 @@ function SourcesSection({
 }) {
     const { notion } = useIntlayer("dashboard-import");
     return (
-        <div>
+        <div ref={flowMotion}>
             <div className="border-app-rule flex h-10 items-center justify-between gap-3 border-b">
                 <h3 className="text-app-body text-app-ink font-semibold">{notion.databases}</h3>
                 {countLabel ? (

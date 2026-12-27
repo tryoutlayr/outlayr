@@ -13,9 +13,46 @@ For a drag, pass `motionRef={useRef<GlassMotion | null>(null)}` and call its `.t
 
 `createSpring(initial, preset, write)` from `@/lib/spring` takes a flat record of numbers. Call `.to(next)` with the same keys, `.jump(next)` for an instant change and `.stop()` on cleanup. Write transforms, CSS variables or SVG attributes directly from the callback. The frame object is reused. Use `track` under a pointer, `settle` for a selection and `glide` for a larger move. Share the spring between related marks. A second animation loop or a CSS transition on those properties trails the pointer. React supplies the initial geometry only. Writing the destination as an inline style on every render makes it flash for a frame before the spring catches up.
 
+## Who moves what
+
+- `@/lib/dissolve` is the one place for fades that run on time. It starts from the opacity on screen, turns around when interrupted, and holds new content back until the old is nearly gone, so two amounts are never both readable. `ChangingAmount` uses it for a lone figure and `SwapText` for a label or a sentence.
+- `@/components/ui/flow-motion` is for steps, forms, dialogs and notices: `flowMotion` on a block, `flowInside` where something else owns the height, `flowMotionFrom(name)` when each step mounts again. Direct children, and those of a `form` or `[data-flow-group]`, glide.
+- `@/lib/reflow` is for rows that change place across a whole page, followed by `data-flow` key.
+- Never put both on one element or one inside the other's rows: each writes `translate`, so they fight.
+- The entry pane beside the list has its own value (`transactions/split-motion.ts`), opacity included, because pane, rows and row parts must turn around together.
+
+## Traps in motion
+
+- An animation with fill `both` stops every later CSS transition on that property in Chromium. Use `backwards`.
+- When React moves a node, every CSS entrance inside it plays again and every running transition is cancelled. Script animations carry on.
+- Once React removes a node the browser forgets how far its CSS animation had come. A script animation stays readable, and a copy without that opacity flashes.
+- What CSS hides measures 0,0. Treat hidden as absent, or it flies in from the corner of the page.
+- `z-index` does nothing on a row moved with `translate` unless it is also `position: relative`.
+- `offsetWidth` rounds, so a label or a copy sized with it can wrap. Use `getBoundingClientRect().width`, or the computed width inside something scaled.
+- `:not(:only-child)` matches nothing on a `::view-transition-*` layer in Chromium, and says nothing about it. Style the pair first and undo it under `:only-child`, or the old copy stays on top.
+- `key={tab}` around a whole screen also mounts its tabs and header again. Key the content only.
+- Every sort needs a tie break by id. Server and browser hold rows in a different order, so equal rows swap places on hydration.
+- A sheet mounted already open has nowhere to slide from. Mount it closed, open it after, and unmount it on `onOpenChangeComplete(false)`.
+- Decide an entrance at mount. `useChartMotion` turns on after hydration, and reading it later plays the entrance over a finished chart.
+- Fold variables go on the `[data-fold]` parts only. On the wrapper they restyle the whole page on every frame.
+- Taking bottom padding away at once snaps a list that is scrolled to its end. Ease it.
+- Measure a highlight on every frame. Stills cannot show one that snaps. A recorder that steps the clock must pause animations as they are created, or fades look like flashes.
+
+## Traps in floating surfaces
+
+- A floating bar inside `#main` stands on `--app-dock-floor`, never `--app-bottom-bar`. `#main` is already padded by `--phone-tabs` and sticky stops at that padding, so the bar would clear the tabs twice.
+- A new kind of overlay sets `--app-bottom-bar` to `0px`, as `navigation.css` does for sheets, or its pinned footer floats above nothing.
+- `.app-shell` paints a background. On a wrapper around a floating surface it shows as a square behind the glass.
+- The page colour is `--color-app-page`. `--color-app-bg` is whiter in light mode and shows as a flash on anything drawn over the page.
+- `[data-glass]` sets `box-shadow`, so `ring-*` does nothing on it. Use `outline`.
+- `isolate` on a wrapper keeps a card's `z-index` inside that wrapper.
+- If you hide the canvas yourself, hide the light rim (`::after`) too. Hide a zoom lens with `visibility` at full size: `display: none` loses its glass view.
+
 ## What the lens sees
 
 The snapshot serialises an inline SVG as a separate image. It inlines computed fill and stroke, but a gradient stop loses inherited CSS variables. Set `style={{ color: "var(--color-app-trace)" }}` on the root SVG and `stopColor="currentColor"` on each stop. Keep the gradient definition in that SVG. The snapshot caches by SVG element, colour, theme and size. Pass a new string or number as the lens's `revision` when the path changes at the same size. This refreshes the cached SVG without replacing the lens. Use a canvas for continuously changing pixels. Shadows, pseudo-elements and filters are unreliable snapshot inputs.
+
+One inline SVG is one image, so `data-glass-skip` on something inside it does nothing. What the lens must leave out needs an SVG of its own. SVG text loses its classes: give it an inline font family and size with fallbacks. Recharts wraps the plot in a box without a size, which the snapshot skips.
 
 In light mode the engine's `reflection` and `inner` shading stay at 0 and saturation at 1. That shading keeps the blue in white while it takes out red and green, so a warm page turns grey under the lens. `glass.css` draws the light rim and bevel from our tokens above the canvas instead. A lens shows the page through a clear middle, over the nearest opaque background among its ancestors. A floating surface keeps its own near-solid tint, so what is behind it shows only faintly. Never add a fill to make glass stand out in light: the rim, the shadow below and the bend do that.
 

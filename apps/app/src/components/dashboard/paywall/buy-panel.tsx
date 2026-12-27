@@ -154,7 +154,7 @@ export function BuyPanel({
     } else if (busy) {
         ctaLabel = copy.openingCheckout;
     }
-    let ctaKey = `${period}-${tier}`;
+    let ctaKey: string = tier;
     if (confirming) {
         ctaKey = "confirming";
     } else if (busy) {
@@ -163,7 +163,7 @@ export function BuyPanel({
     if (loading) {
         return (
             <SettingsSection title={copy.title}>
-                <div className="flex min-w-0 flex-col gap-4 pt-4">
+                <div className="flex min-w-0 flex-col gap-4 pt-4" data-flow-group>
                     <div className="flex items-center justify-between gap-3">
                         <Skeleton className="h-5 w-16" />
                         <Skeleton className="h-4 w-24" />
@@ -216,10 +216,12 @@ export function BuyPanel({
             }
             title={copy.title}
         >
-            <div className="flex min-w-0 flex-col gap-4 pt-4">
+            <div className="flex min-w-0 flex-col gap-4 pt-4" data-flow-group>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <h3 className="text-app-title font-semibold">
-                        {tier === "pro_banking" ? copy.compare.header.banking : copy.compare.header.pro}
+                        <SwapText swapKey={tier}>
+                            {tier === "pro_banking" ? copy.compare.header.banking : copy.compare.header.pro}
+                        </SwapText>
                     </h3>
                     <span className="text-app-muted text-app-caption">{copy.webPrices}</span>
                 </div>
@@ -231,7 +233,7 @@ export function BuyPanel({
                         ? copy.renewsMonthly({ price: pickedPrice.monthly })
                         : copy.renewsYearly({ price: pickedPrice.annual })}
                 </p>
-                <div className="flex min-w-0 flex-col gap-2.5">
+                <div className="flex min-w-0 flex-col gap-2.5" data-flow-group>
                     <Button
                         aria-busy={busy || confirming}
                         className="h-auto min-h-11 w-full py-2 whitespace-normal"

@@ -17,7 +17,7 @@ import { currencyMark } from "@/lib/ledger";
 
 import { Frame, HEADLINE, QUIET, focusOnMount, slotted } from "./chrome";
 import { LedgerBand, LedgerPanel } from "./ledger-panel";
-import type { ReminderAnswer } from "./ledger-panel";
+import type { ReminderAnswer, SavedDraft } from "./ledger-panel";
 
 const SLOT = "border-app-rule bg-app-input shadow-(--shadow-app-panel) h-11 rounded-app-sm border";
 const SLOT_FOCUS = "has-focus-visible:border-app-tint has-focus-visible:ring-app-tint/22 has-focus-visible:ring-3";
@@ -28,7 +28,7 @@ export function FirstEntry({
     reminder,
 }: {
     onLater: () => void;
-    onSaved: () => void;
+    onSaved: (entry: SavedDraft, saved: Promise<boolean>) => void;
     reminder: ReminderAnswer;
 }) {
     const { firstEntry } = useIntlayer("dashboard-onboarding");
@@ -37,6 +37,7 @@ export function FirstEntry({
     const options = useCategoryOptions(ledger, false);
     const [amountText, setAmountText] = useState("");
     const [categoryId, setCategoryId] = useState<string | null>(null);
+    const [savedId, setSavedId] = useState<string | null>(null);
     const [problem, setProblem] = useState<EntryProblem | null>(null);
     const amountId = useId();
     const categoryLabelId = useId();
@@ -47,7 +48,9 @@ export function FirstEntry({
     const amount = parseAmount(amountText, decimals);
     const ready = amount > 0 && categoryId !== null;
     const blank = (0).toFixed(decimals);
-    const draft = amount > 0 || categoryId !== null ? { amount, categoryId } : null;
+    // Once the ledger shows the saved entry, the draft would count it twice.
+    const landed = savedId !== null && ledger.rows.some((row) => row.id === savedId);
+    const draft = !landed && (amount > 0 || categoryId !== null) ? { amount, categoryId } : null;
     // SAFETY: `--amount-width` is a valid inline custom property that the width utility reads.
     const amountWidth = { "--amount-width": `${Math.max(amountText.length, blank.length)}ch` } as CSSProperties;
 
@@ -59,17 +62,20 @@ export function FirstEntry({
         const found = entryProblem(current, draftRow, null, at);
         setProblem(found);
         if (found === null) {
-            void committer
-                .commit(createdEntry(current, crypto.randomUUID(), draftRow, at), { failed: firstEntry.failed.value })
-                .then((saved) => {
-                    if (saved) {
-                        track({
-                            event: "transaction_saved",
-                            properties: { mode: "create", source: "onboarding", transaction_type: "expense" },
-                        });
-                    }
-                });
-            onSaved();
+            const id = crypto.randomUUID();
+            const saving = committer.commit(createdEntry(current, id, draftRow, at), {
+                failed: firstEntry.failed.value,
+            });
+            void saving.then((saved) => {
+                if (saved) {
+                    track({
+                        event: "transaction_saved",
+                        properties: { mode: "create", source: "onboarding", transaction_type: "expense" },
+                    });
+                }
+            });
+            setSavedId(id);
+            onSaved({ amount, categoryId, currency, id }, saving);
         }
     };
 
@@ -163,7 +169,7 @@ export function FirstEntry({
                 }}
             >
                 <h1 className={`mb-5 ${HEADLINE}`}>{firstEntry.title}</h1>
-                <div className="text-app-heading flex flex-wrap items-center gap-x-2 gap-y-2.5">
+                <div className="text-app-heading flex flex-wrap items-center gap-x-2 gap-y-2.5" data-flow-group>
                     {parts.map((part, index) => {
                         if (tailJoins && index === tailIndex) {
                             return null;

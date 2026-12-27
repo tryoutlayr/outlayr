@@ -14,6 +14,7 @@ import { signOut } from "@/components/dashboard/shell/account-menu";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/ui/load-error";
@@ -868,7 +869,7 @@ export function Account() {
     };
     return (
         <>
-            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5">
+            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
                 <SectionHead title={sections.account} />
                 <div className="grid min-w-0 gap-6 @3xl:grid-cols-2">
                     <Profile onOpen={setOpen} />

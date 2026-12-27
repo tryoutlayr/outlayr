@@ -11,6 +11,7 @@ import { Skeleton } from "skullet/react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { LoadError, useKeptFailure } from "@/components/ui/load-error";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
@@ -458,7 +459,7 @@ export function Notifications() {
         return reminder.refetch();
     };
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead title={sections.notifications} />
             <SettingsSection title={copy.browser}>
                 {browserError === null ? (

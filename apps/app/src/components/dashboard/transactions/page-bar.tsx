@@ -19,6 +19,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { flowInside } from "@/components/ui/flow-motion";
 import { Kbd } from "@/components/ui/kbd";
 
 import { useDateFormat } from "../home/format";
@@ -81,7 +82,7 @@ export function TransactionsHeader({
     const [speaking, setSpeaking] = useState(false);
     return (
         <header className="flex min-w-0 shrink-0 flex-col">
-            <div className="flex min-h-14 min-w-0 flex-wrap items-center gap-2 py-2">
+            <div className="flex min-h-14 min-w-0 flex-wrap items-center gap-2 py-2" ref={flowInside}>
                 <h1 className="text-app-compact me-auto font-semibold max-sm:sr-only">{page.title}</h1>
                 <PeriodLink
                     ariaLabel={periodCopy.period.value}
@@ -101,7 +102,7 @@ export function TransactionsHeader({
                 ) : (
                     <AccountRow inline />
                 )}
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1" data-flow-group>
                     <Button
                         aria-label={voice.button.value}
                         onClick={() => setSpeaking(true)}

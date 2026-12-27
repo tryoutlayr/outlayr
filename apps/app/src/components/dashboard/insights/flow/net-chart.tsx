@@ -6,6 +6,7 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { ChartGroup, ChartPath, placeDots, useChartAnimated } from "@/components/ui/chart-motion";
 import { outlineOf } from "@/components/ui/chart-outline";
 import { ChartProbe, lensReach } from "@/components/ui/chart-probe";
+import { NEARLY_GONE } from "@/lib/dissolve";
 import { useViewport } from "@/lib/viewport";
 
 import { niceScale } from "../parts";
@@ -274,6 +275,9 @@ export function RunningNetChart({
     const depositDays = incomeTracking ? depositDaysOf(flow) : [];
 
     const dissolve = useChartAnimated() ? "opacity var(--duration-app-dissolve) var(--ease-app-dissolve)" : undefined;
+    // Beside the right edge two deposits can write their amounts in the same place.
+    const amountIn = dissolve && `${dissolve} ${NEARLY_GONE}ms`;
+    const amountOut = dissolve && "opacity var(--duration-app-press) var(--ease-app-dissolve)";
     const markers = depositMarkers(flow, depositDays, geometry, formatSigned);
 
     const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -529,9 +533,12 @@ export function RunningNetChart({
                 {/* Outside the drawing, because the lens keeps showing the picture it took of it. */}
                 {markers.map(({ day, x, label, labelX, read, fits }) => {
                     const named = fits && activeDay === null;
+                    const active = activeDay === day.day;
+                    // The same words in the same place stay as they are.
+                    const same = fits && label === read.text && labelX === read.x;
                     const amounts = [
-                        { key: "idle", on: named, text: fits ? label : "", x: labelX },
-                        { key: "read", on: activeDay === day.day, text: read.text, x: read.x },
+                        { key: "idle", on: named || (same && active), text: fits ? label : "", x: labelX },
+                        { key: "read", on: active && !same, text: read.text, x: read.x },
                     ];
                     return (
                         <Fragment key={day.day}>
@@ -545,7 +552,7 @@ export function RunningNetChart({
                                         fontSize: LABEL_FONT,
                                         opacity: amount.on ? 1 : 0,
                                         top: plotTop - LABEL_LIFT - 11,
-                                        transition: dissolve,
+                                        transition: amount.on ? amountIn : amountOut,
                                         translate: amount.x,
                                     }}
                                 >

@@ -14,6 +14,7 @@ import { ProfileEditor } from "@/components/dashboard/profile/editor";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { convexClient } from "@/lib/convex";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { authorBucket, authorId, FORMER_AUTHORS, unsentOf } from "@/lib/profile-authors";
@@ -502,7 +503,7 @@ export function ProfileSettings() {
     const seats = seatCountOf(members);
     return (
         <>
-            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5">
+            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
                 <SectionHead title={sections.profile} />
                 <DetailsCard
                     active={active}

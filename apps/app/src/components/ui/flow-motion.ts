@@ -1,3 +1,4 @@
+import { NEARLY_GONE, dissolve, forget, opacityOf } from "@/lib/dissolve";
 import { createSpring } from "@/lib/spring";
 
 import "./flow-motion.css";
@@ -10,25 +11,99 @@ interface Box {
     width: number;
 }
 
-interface Item extends Box {
-    group: Element | null;
-    /** Where it is drawn now, in the same coordinates as `y`. */
-    painted: number;
-    spring: ReturnType<typeof createSpring<"y">>;
-    /** Where layout puts it, from the item around it or from the region. */
+interface Point {
+    x: number;
     y: number;
 }
 
-function arrive(node: HTMLElement) {
-    node.dataset.flowIn = "";
-    const done = (event: AnimationEvent) => {
-        if (event.target === node) {
-            // Left in place, it would play again when React moves the node.
-            delete node.dataset.flowIn;
-            node.removeEventListener("animationend", done);
+interface Item extends Box {
+    /** Where layout puts it, from the item around it or from the region. */
+    at: Point;
+    group: Element | null;
+    /** Where it is drawn now, in the same coordinates. */
+    painted: Point;
+    spring: ReturnType<typeof createSpring<"x" | "y">>;
+}
+
+/** How far an item moved sideways. One that only grew, from its start, its middle or its end, has not moved. */
+function shiftOf(moved: number, grown: number) {
+    return [moved + grown / 2, moved + grown].reduce(
+        (least, each) => (Math.abs(each) < Math.abs(least) ? each : least),
+        moved
+    );
+}
+
+const same = (one: Point, other: Point) => one.x === other.x && one.y === other.y;
+
+/** How long something new waits, in ms, for what still travels across its place. */
+const GAP_OPENS = 120;
+
+/** Copies of what is on its way out, and how much of what is inside each was on screen. */
+const leaving = new Map<Element, number>();
+
+/** Fades out a copy from the opacity it has, and removes it. `inside` are the originals that hold what it shows. */
+export function depart(copy: HTMLElement, inside: readonly Element[] = []) {
+    leaving.set(copy, inside.length > 0 ? Math.max(...inside.map(opacityOf)) : 1);
+    dissolve(copy, {
+        from: Number(copy.style.opacity || 1),
+        onEnd: () => {
+            leaving.delete(copy);
+            (copy.closest("[data-flow-hold]") ?? copy).remove();
+        },
+        to: 0,
+    });
+}
+
+/** How long, in ms, until what leaves is nearly gone and what stays has mostly moved. */
+const clearsIn = () =>
+    NEARLY_GONE * (leaving.size > 0 ? Math.max(...[...leaving].map(([copy, shown]) => shown * opacityOf(copy))) : 1);
+
+/** Fades in what has just come on screen, once there is room for it. */
+export function arrive(node: HTMLElement, blocked = false) {
+    if (opacityOf(node) === 1) {
+        // It may have come and gone before, and would count as already here.
+        forget(node);
+    }
+    dissolve(node, { delay: blocked ? GAP_OPENS : clearsIn(), from: 0, to: 1 });
+}
+
+/** Strict mode attaches a step twice, and its entrances must not wait twice. */
+const held = new WeakSet<Animation>();
+
+/** The same wait for something with an entrance of its own. */
+function holdEntrance(node: HTMLElement) {
+    for (const entrance of node.getAnimations({ subtree: true })) {
+        if (entrance.effect && !held.has(entrance)) {
+            held.add(entrance);
+            entrance.effect.updateTiming({ delay: Number(entrance.effect.getTiming().delay) + clearsIn() });
         }
-    };
-    node.addEventListener("animationend", done);
+    }
+}
+
+/** A copy that shows as much of everything as the original does right now. */
+export function copyShown(node: HTMLElement) {
+    const faint = new Map<HTMLElement, number>();
+    // The browser forgets a CSS entrance once the node is out of the page. A fade of ours stays readable.
+    const entrances = node.isConnected ? node.getAnimations({ subtree: true }) : [];
+    for (const { effect } of entrances) {
+        if (effect instanceof KeyframeEffect && effect.target instanceof HTMLElement && !effect.pseudoElement) {
+            faint.set(effect.target, Number(getComputedStyle(effect.target).opacity));
+        }
+    }
+    for (const each of [node, ...node.querySelectorAll<HTMLElement>("[data-fading]")]) {
+        if (opacityOf(each) < 1) {
+            faint.set(each, opacityOf(each));
+        }
+    }
+    const kept = [...faint].map(([each]) => [each, each.style.opacity] as const);
+    for (const [each, opacity] of faint) {
+        each.style.opacity = String(opacity);
+    }
+    const copy = node.cloneNode(true);
+    for (const [each, opacity] of kept) {
+        each.style.opacity = opacity;
+    }
+    return copy;
 }
 
 const GROUP = "[data-flow-group], form";
@@ -37,14 +112,24 @@ const SETTLED_MS = 100;
 /** What a step left on screen: a copy of itself, its height, and where its `[data-flow-key]` items were. */
 interface Left {
     box: Box;
-    copy: Node;
+    copy: Node | undefined;
     height: number;
-    places: ReadonlyMap<string, number>;
+    inside: readonly Element[];
+    places: ReadonlyMap<string, Point>;
 }
 interface Step extends Left {
     before: Left | undefined;
-    region: HTMLElement;
+    region: HTMLElement | undefined;
 }
+/**
+ * For a change of layout something else animates. Call `settle` in the old layout, so that what arrived or left in
+ * the same commit still glides, and `rebase` in the new one, so that nothing here glides because of the layout.
+ */
+interface Flow {
+    rebase: () => void;
+    settle: () => void;
+}
+const live = new Map<HTMLElement, Flow>();
 const marks = new Map<string, { at: number; height: number; y: number }>();
 const steps = new Map<string, Step>();
 
@@ -59,8 +144,21 @@ function placeOf(node: HTMLElement) {
     return { left, top };
 }
 
+const relative = (place: { left: number; top: number }, origin: { left: number; top: number }): Point => ({
+    x: place.left - origin.left,
+    y: place.top - origin.top,
+});
+
+const isDrawn = (node: HTMLElement) => node.getClientRects().length > 0;
+
+const sizeOf = (node: HTMLElement) => ({ height: node.offsetHeight, width: node.offsetWidth });
+
 function itemsOf(region: HTMLElement) {
-    const groups = [region, ...region.querySelectorAll<HTMLElement>(GROUP)];
+    const groups = [region, ...region.querySelectorAll<HTMLElement>(GROUP)].filter(
+        // A region inside this one moves its own.
+        (group) =>
+            ![...live.keys()].some((other) => other !== region && region.contains(other) && other.contains(group))
+    );
     return groups.flatMap((group) =>
         [...group.children].filter(
             (child): child is HTMLElement =>
@@ -71,7 +169,7 @@ function itemsOf(region: HTMLElement) {
 
 /** A row only keeps its columns inside a table of its own. */
 function copyOf(node: HTMLElement, group: Element | null) {
-    const copy = node.cloneNode(true);
+    const copy = copyShown(node);
     const table = group?.closest("table");
     if (!(node instanceof HTMLTableRowElement && copy instanceof HTMLTableRowElement && group && table)) {
         return copy;
@@ -88,21 +186,46 @@ function copyOf(node: HTMLElement, group: Element | null) {
     return alone;
 }
 
-/** Draws the copy where the original was, and fades it out. */
-function leave(region: HTMLElement, copy: Node, box: Box) {
-    if (!(copy instanceof HTMLElement) || !box.height) {
-        return;
-    }
+/** Makes a copy something that is only looked at. */
+export function still(copy: HTMLElement) {
     for (const named of [copy, ...copy.querySelectorAll<HTMLElement>("[id], [name], [data-flow-in]")]) {
         // A copied radio would take the choice from the real one through its shared name.
         named.removeAttribute("id");
         named.removeAttribute("name");
         delete named.dataset.flowIn;
     }
-    const origin = placeOf(region);
+    // By its autocomplete too: a password someone chose to see sits in a text field.
+    for (const secret of copy.querySelectorAll<HTMLInputElement>(
+        "input[type='password'], input[autocomplete$='password']"
+    )) {
+        const { length } = secret.value;
+        secret.type = "password";
+        secret.removeAttribute("value");
+        // As many dots as before, and nothing behind them.
+        secret.value = "x".repeat(length);
+    }
     copy.inert = true;
     copy.setAttribute("aria-hidden", "true");
+    copy.dataset.still = "";
+}
+
+/** Draws the copy where the original was, and fades it out. */
+function leave(
+    region: HTMLElement,
+    copy: Node,
+    box: Box,
+    { group = null, inside }: { group?: Element | null; inside?: readonly Element[] } = {}
+) {
+    if (!(copy instanceof HTMLElement) || !box.height) {
+        return;
+    }
+    still(copy);
+    const origin = placeOf(region);
     copy.dataset.flowOut = "";
+    // Beside the region it is out of anything around it that was still fading in.
+    for (let around = group; around && region.contains(around); around = around.parentElement) {
+        copy.style.opacity = String(Number(copy.style.opacity || 1) * opacityOf(around));
+    }
     Object.assign(copy.style, {
         height: `${box.height}px`,
         left: `${region.offsetLeft + box.left - origin.left - region.scrollLeft}px`,
@@ -110,11 +233,12 @@ function leave(region: HTMLElement, copy: Node, box: Box) {
         minHeight: "",
         top: `${region.offsetTop + box.top - origin.top - region.scrollTop}px`,
         translate: "",
-        width: `${box.width}px`,
+        // The size was rounded, and in a box a hair too narrow the text would wrap.
+        width: `${box.width + 1}px`,
     });
-    copy.addEventListener("animationend", ({ target }) => (target === copy ? copy.remove() : undefined));
     // Beside the region, not in it: there it would count for the region's own first and last child rules.
     region.after(copy);
+    depart(copy, inside);
 }
 
 /**
@@ -146,13 +270,22 @@ export function flowMotionFrom(name: string) {
         const { left, stop } = flow(region, before);
         steps.delete(name);
         return () => {
-            const last = { ...left(), before, region };
+            const last: Step = { ...left(), before, region };
             steps.set(name, last);
-            // The next step mounts in the same commit. After it, a copy of a form must not stay in memory.
-            setTimeout(() => (steps.get(name) === last ? steps.delete(name) : undefined), 0);
+            // The next step mounts in the same commit. After it, what was typed into this one must not stay in memory.
+            setTimeout(() => {
+                if (steps.get(name) === last) {
+                    steps.delete(name);
+                }
+                Object.assign(last, { before: undefined, copy: undefined, inside: [], region: undefined });
+            }, 0);
             stop();
         };
     };
+}
+
+export function flowsIn(box: HTMLElement) {
+    return [...live].flatMap(([region, each]) => (box.contains(region) ? [each] : []));
 }
 
 function flow(region: HTMLElement, before?: Left, sized = true) {
@@ -175,28 +308,45 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         region.style.maxHeight = `${height}px`;
     });
 
-    const track = (node: HTMLElement, y: number, place: { left: number; top: number }) => {
+    const track = (node: HTMLElement, at: Point, place: { left: number; top: number }) => {
         const item: Item = {
             ...place,
+            at,
+            ...sizeOf(node),
             group: node.parentElement,
-            height: node.offsetHeight,
-            painted: y,
-            spring: createSpring({ y }, "settle", (frame) => {
-                item.painted = frame.y;
-                node.style.translate = frame.y === item.y ? "" : `0 ${frame.y - item.y}px`;
+            painted: at,
+            spring: createSpring(at, "settle", ({ x, y }) => {
+                item.painted = { x, y };
+                node.style.translate = same(item.painted, item.at) ? "" : `${x - item.at.x}px ${y - item.at.y}px`;
             }),
-            width: node.offsetWidth,
-            y,
         };
         items.set(node, item);
     };
 
-    const settle = (glide: boolean) => {
+    /** The box of something still on its way, where it is drawn. */
+    const drawnBox = (item: Item): Box => {
+        const around = item.group?.closest<HTMLElement>("[data-flow-item]");
+        const outer = around ? items.get(around) : undefined;
+        const { left, top } = outer ? drawnBox(outer) : { left: 0, top: 0 };
+        return {
+            height: item.height,
+            left: item.left + item.painted.x - item.at.x + left - (outer?.left ?? 0),
+            top: item.top + item.painted.y - item.at.y + top - (outer?.top ?? 0),
+            width: item.width,
+        };
+    };
+
+    // What CSS hides measures nothing, and must not grow out of nothing when it comes back.
+    let visible = isDrawn(region);
+    const settle = (changed: boolean) => {
+        const wasVisible = visible;
+        visible = isDrawn(region);
+        const glide = changed && visible && wasVisible;
         const { minHeight } = region.style;
         const { maxHeight } = region.style;
         free();
         const height = region.offsetHeight;
-        const origin = placeOf(region).top;
+        const origin = placeOf(region);
         const present = new Set(itemsOf(region));
         const places = new Map([...present].map((node) => [node, placeOf(node)] as const));
         region.style.minHeight = minHeight;
@@ -204,44 +354,76 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
 
         const gone = [...items].filter(([node]) => !present.has(node));
         const arrived = [...present].filter((node) => !items.has(node));
-        const above = region.getBoundingClientRect().top - origin;
+        const above = region.getBoundingClientRect().top - origin.top;
         const inView = (top: number, tall: number) => top + above < window.innerHeight && top + above + tall > 0;
 
+        const lastDrawn = new Map(gone.map(([node, item]) => [node, drawnBox(item)]));
         for (const [node, item] of gone) {
             items.delete(node);
             item.spring.stop();
             node.style.translate = "";
             const inside = gone.some(([other]) => other !== node && other.contains(node));
             if (glide && !inside && !node.isConnected && inView(item.top, item.height)) {
-                leave(region, copyOf(node, item.group), item);
+                leave(region, copyOf(node, item.group), lastDrawn.get(node) ?? item, { group: item.group });
             }
         }
+        const fresh: HTMLElement[] = [];
+        const travelling: HTMLElement[] = [];
+        const carried = new Map<Element, number>();
         for (const [node, place] of places) {
             const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
             const outer = around && region.contains(around) ? places.get(around) : undefined;
-            const y = place.top - (outer?.top ?? origin);
+            const at = relative(place, outer ?? origin);
             const item = items.get(node);
             if (!item) {
                 node.dataset.flowItem = "";
-                track(node, y, place);
+                track(node, at, place);
                 if (glide && !arrived.some((other) => other !== node && other.contains(node))) {
-                    arrive(node);
+                    fresh.push(node);
                 }
                 continue;
             }
-            const from = item.painted;
-            const moved = y !== item.y;
-            const seen = inView(place.top, node.offsetHeight) || inView(item.top, item.height);
-            Object.assign(item, place, { height: node.offsetHeight, width: node.offsetWidth, y });
+            const { height: tall, width } = sizeOf(node);
+            // What grew around an item towards the start carried it along, and it glides for that as well.
+            const across = at.x - item.at.x + ((around && carried.get(around)) ?? 0);
+            const ends = across !== 0 && getComputedStyle(node).textAlign === "end";
+            const shift = ends ? across + width - item.width : shiftOf(across, width - item.width);
+            carried.set(node, across - shift);
+            const down = at.y - item.at.y;
+            const centered = Math.abs(down + (tall - item.height) / 2) <= 1;
+            const painted = {
+                x: at.x + item.painted.x - item.at.x - shift,
+                y: centered ? at.y + item.painted.y - item.at.y : item.painted.y,
+            };
+            const moved = shift !== 0 || !same(at, item.at);
+            const seen = inView(place.top, tall) || inView(item.top, item.height);
+            Object.assign(item, place, { at, height: tall, width });
             if (!moved) {
                 continue;
             }
-            if (glide && seen) {
-                node.style.translate = `0 ${from - y}px`;
-                item.spring.to({ y });
+            if (glide && seen && !same(painted, at)) {
+                if (same(painted, item.painted)) {
+                    node.style.translate = `${painted.x - at.x}px ${painted.y - at.y}px`;
+                } else {
+                    // Its own growth moved the place it is counted from.
+                    item.spring.jump(painted);
+                }
+                item.spring.to(at);
+                travelling.push(node);
             } else {
-                item.spring.jump({ y });
+                item.spring.jump(at);
             }
+        }
+        const paths = travelling.map((node) => {
+            const from = drawn(node).y;
+            const to = placeOf(node).top - origin.top;
+            return { bottom: Math.max(from, to) + node.offsetHeight, top: Math.min(from, to) };
+        });
+        for (const node of fresh) {
+            const top = placeOf(node).top - origin.top;
+            const crossed = ({ bottom, top: start }: (typeof paths)[number]) =>
+                top < bottom && start < top + node.offsetHeight;
+            arrive(node, paths.some(crossed));
         }
         if (!sized || height === natural) {
             return;
@@ -256,11 +438,28 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         }
     };
 
+    const rebase = () => {
+        free();
+        natural = region.offsetHeight;
+        size.jump({ height: natural });
+        const origin = placeOf(region);
+        for (const [node, item] of items) {
+            const place = placeOf(node);
+            const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
+            const at = relative(place, around && region.contains(around) ? placeOf(around) : origin);
+            const drawnAt = { x: at.x + item.painted.x - item.at.x, y: at.y + item.painted.y - item.at.y };
+            Object.assign(item, place, { at, ...sizeOf(node) });
+            item.spring.jump(drawnAt);
+            item.spring.to(at);
+        }
+    };
+
     /** Where an item is drawn, counted from the region, also when it sits inside another item. */
-    const drawn = (node: HTMLElement): number => {
+    const drawn = (node: HTMLElement): Point => {
         const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
-        const outer = around && region.contains(around) ? drawn(around) : 0;
-        return (items.get(node)?.painted ?? 0) + outer;
+        const outer = around && region.contains(around) ? drawn(around) : { x: 0, y: 0 };
+        const { x, y } = items.get(node)?.painted ?? { x: 0, y: 0 };
+        return { x: x + outer.x, y: y + outer.y };
     };
 
     settle(false);
@@ -270,21 +469,6 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
             return key !== undefined && before.places.has(key);
         };
         const kept = new Set([...items.keys()].filter(stays));
-        for (const [node, item] of items) {
-            const place = kept.has(node) ? before.places.get(node.dataset.flowKey ?? "") : undefined;
-            const off = place === undefined ? 0 : place - drawn(node);
-            if (off !== 0) {
-                item.spring.jump({ y: item.y + off });
-                item.spring.to({ y: item.y });
-            }
-            const whole = ![...kept].some((other) => node.contains(other) || other.contains(node));
-            const inside = [...items.keys()].some(
-                (other) => other !== node && other.contains(node) && ![...kept].some((it) => other.contains(it))
-            );
-            if (whole && !inside && getComputedStyle(node).animationName === "none") {
-                arrive(node);
-            }
-        }
         if (before.copy instanceof HTMLElement) {
             const keys = new Set([...kept].map((node) => node.dataset.flowKey));
             for (const node of before.copy.querySelectorAll<HTMLElement>("[data-flow-key]")) {
@@ -294,18 +478,41 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
             }
             before.copy.style.background = "none";
             before.copy.style.borderColor = "transparent";
-            leave(region, before.copy, before.box);
+            leave(region, before.copy, before.box, { inside: before.inside });
+        }
+        for (const [node, item] of items) {
+            const place = kept.has(node) ? before.places.get(node.dataset.flowKey ?? "") : undefined;
+            const now = drawn(node);
+            if (place && !same(place, now)) {
+                item.spring.jump({ x: item.at.x + place.x - now.x, y: item.at.y + place.y - now.y });
+                item.spring.to(item.at);
+            }
+            const whole = ![...kept].some((other) => node.contains(other) || other.contains(node));
+            const inside = [...items.keys()].some(
+                (other) => other !== node && other.contains(node) && ![...kept].some((it) => other.contains(it))
+            );
+            if (whole && !inside) {
+                if (getComputedStyle(node).animationName === "none") {
+                    arrive(node);
+                } else {
+                    holdEntrance(node);
+                }
+            }
         }
         if (before.height !== natural) {
             size.jump({ height: before.height });
             size.to({ height: natural });
         }
     }
-    const changes = new MutationObserver(() => settle(performance.now() - mounted > SETTLED_MS));
-    changes.observe(region, { subtree: true, childList: true, characterData: true, attributeFilter: ["hidden"] });
+    const change = () => settle(performance.now() - mounted > SETTLED_MS);
+    live.set(region, { rebase, settle: change });
+    const changes = new MutationObserver(change);
+    // React mirrors a field's text to its value attribute, and a field as wide as its text pushes what follows it.
+    const attributeFilter = ["hidden", "value"];
+    changes.observe(region, { attributeFilter, characterData: true, childList: true, subtree: true });
     // A window resize, a late image or a disclosure with its own transition moves things without a mutation.
     const sizes = new ResizeObserver(() => {
-        if (shown === natural && ![...items.values()].some((item) => item.painted !== item.y)) {
+        if (shown === natural && ![...items.values()].some((item) => !same(item.painted, item.at))) {
             settle(false);
         }
     });
@@ -313,11 +520,13 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
     return {
         left: () => ({
             box: { ...placeOf(region), height: natural, width: region.offsetWidth },
-            copy: region.cloneNode(true),
+            copy: copyShown(region),
             height: shown,
+            inside: [...items.keys()],
             places: new Map([...items.keys()].map((node) => [node.dataset.flowKey ?? "", drawn(node)])),
         }),
         stop: () => {
+            live.delete(region);
             changes.disconnect();
             sizes.disconnect();
             size.stop();

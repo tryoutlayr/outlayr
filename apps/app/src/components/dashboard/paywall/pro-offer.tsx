@@ -107,7 +107,7 @@ export function OfferCard({
     title: ReactNode;
 }) {
     return (
-        <section className={cn("app-rise-in w-full", className)}>
+        <section className={cn("app-rise-in w-full", className)} data-flow-group>
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">
                 <div className="min-w-0 flex-1">
                     <h1 className="text-app-figure font-semibold tracking-tight">{title}</h1>
@@ -271,7 +271,7 @@ export function OfferLinks({
                     onClick={onRestore}
                     type="button"
                 >
-                    {restoring ? copy.restoring : copy.restore}
+                    <SwapText swapKey={restoring}>{restoring ? copy.restoring : copy.restore}</SwapText>
                 </button>
             ) : null}
             {recovery}
@@ -326,14 +326,12 @@ export function OfferCta({
     failed = false,
     mode,
     onClick,
-    period,
 }: {
     busy?: boolean;
     disabled: boolean;
     failed?: boolean;
     mode: ProOfferMode;
     onClick: () => void;
-    period: Period;
 }) {
     const copy = useIntlayer("paywall");
     const plan = mode.tier === "pro_banking" ? copy.compare.header.banking.value : copy.compare.header.pro.value;
@@ -351,7 +349,7 @@ export function OfferCta({
             type="button"
             variant="default"
         >
-            <SwapText swapKey={busy ? "busy" : `${failed}-${period}-${mode.tier}`}>
+            <SwapText swapKey={busy ? "busy" : `${failed}-${mode.tier}`}>
                 {busy ? (
                     copy.unlocking
                 ) : (

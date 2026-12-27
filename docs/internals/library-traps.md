@@ -23,6 +23,22 @@ Library behavior that breaks code far from where we first hit it.
 
 - **Intlayer blocks `*.content.*` in Metro.** A value import resolves under tsc and tsx, then fails to bundle; it once reached a device build. Import content files as types only (`apps/native/src/i18n/catalog.ts`).
 
+- **`vp build` and `vp dev` both write `apps/app/.intlayer`.** A build while the dev server runs in the same worktree leaves that server hanging. Stop it first.
+- **`scripts/drive.ts` uses whatever backend answers on the worktree's saved port**, even another worktree's. Check the working directory of the process on that port before you sign up or seed.
+- **The boot check wants the `VITE_CONVEX_URL` and `VITE_CONVEX_SITE_URL` of the build.** It only names the first when they are missing.
+
+## Web app
+
+- **TanStack `Link` marks a parent route as current while a child is open.** Pass `activeOptions={{ exact: true }}` where only one may be.
+- **A page and its skeleton that load the same text suspend together.** Keep the `Suspense` around the page in `shell.tsx`, or the navigation vanishes on a first visit.
+- **Base UI runs a popup's `finalFocus` after the next popup has focus.** Return the anchor only while focus is still inside the popup or on the body.
+- **`focusout` fires before `focusin`.** Ignore it while `relatedTarget` is still inside.
+- **cmdk leaves its list scrolled past the active first row** when a search is cleared.
+- **Recharts replaces a line's path element on every data change.** Motion state lives above the curve, and the dots are in a separate layer.
+- **`.app-shell` sets `color` outside any layer**, which beats every text utility on the same element. The rules in `popup-motion.css` beat `transition-none` the same way, so use Popover's `instant`.
+- **A hover colour on a tab needs `not-data-active:`**, or it also lands on the active one.
+- **Playwright's clipped screenshots can show a scrap of glass that is not there.** Capture the full frame and crop it afterwards.
+
 ## EmDash on the marketing site
 
 - **Local D1 gets the seed once.** The first dev request applies `apps/site/seed/seed.json` and generates `emdash-env.d.ts`. Editing the seed later does not migrate a populated database. EmDash syncs translations at the field level, so a date, PR number or URL inside a translated repeater or block must travel with its row during imports.

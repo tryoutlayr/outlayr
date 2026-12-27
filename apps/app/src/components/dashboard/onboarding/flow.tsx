@@ -36,7 +36,7 @@ import { Currency } from "./currency";
 import { Done } from "./done";
 import { FirstEntry } from "./first-entry";
 import { ImportSources, MoneyManagerSteps } from "./import";
-import type { ReminderAnswer } from "./ledger-panel";
+import type { ReminderAnswer, SavedDraft } from "./ledger-panel";
 import { Rhythm } from "./rhythm";
 import { Welcome } from "./welcome";
 
@@ -72,7 +72,7 @@ export function Onboarding({ step }: { step: string | undefined }) {
     const [begunAt] = useState(() => Date.now());
     const [picked, setPicked] = useState<string | null>(null);
     const [currencyFailed, setCurrencyFailed] = useState(false);
-    const [direction, setDirection] = useState<StepMotion>("next");
+    const [direction, setDirection] = useState<StepMotion | null>(null);
     const lastStep = useRef<OnboardingScreen | null>(null);
     const backStep = useRef<OnboardingScreen | null>(null);
     const savingCurrency = useRef(false);
@@ -82,6 +82,14 @@ export function Onboarding({ step }: { step: string | undefined }) {
     const currency = picked ?? settings.currency;
     const entered = ledger.books.transactions.some((row) => row.deletedAt === null);
     const screen = shownScreen(screenOf(step), progress.screen, entered);
+    // The ledger shows a saved entry a moment after the next step does, and the total must not dip to what it was.
+    const [landing, setLanding] = useState<SavedDraft | null>(null);
+    const landed =
+        ledger.rows.some((row) => row.id === landing?.id) ||
+        ledger.books.transactions.some((row) => row.localId === landing?.id && row.deletedAt !== null);
+    if (landing !== null && landed) {
+        setLanding(null);
+    }
     // Buttons, Back and Forward all change the screen, so the motion compares it with the last one rendered.
     const [rendered, setRendered] = useState(screen);
     if (rendered !== screen) {
@@ -277,7 +285,20 @@ export function Onboarding({ step }: { step: string | undefined }) {
                 );
             }
             case "first-entry": {
-                return <FirstEntry onLater={leaveEntry} onSaved={leaveEntry} reminder={reminderAnswer} />;
+                return (
+                    <FirstEntry
+                        onLater={leaveEntry}
+                        onSaved={(entry, saving) => {
+                            // The panel counts in one currency, and an amount in another waits for its real value.
+                            setLanding(entry.currency === currency ? entry : null);
+                            void saving.then((kept) =>
+                                kept ? undefined : setLanding((last) => (last?.id === entry.id ? null : last))
+                            );
+                            leaveEntry();
+                        }}
+                        reminder={reminderAnswer}
+                    />
+                );
             }
             default: {
                 return (
@@ -285,6 +306,7 @@ export function Onboarding({ step }: { step: string | undefined }) {
                         asksSource={entered}
                         begun={begun}
                         currency={currency}
+                        draft={landing}
                         onOpen={finish}
                         reminder={progress.reminderMinute === null ? null : clockTime(clockOf(progress.reminderMinute))}
                         reminderMinute={progress.reminderMinute}
