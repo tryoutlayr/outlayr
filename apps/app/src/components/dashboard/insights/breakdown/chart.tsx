@@ -89,10 +89,9 @@ function geometryOf(chart: RankChart, mode: ChartMode, width: number): Geometry 
     const axisTop = compact ? AXIS_TOP_PHONE : AXIS_TOP_DESKTOP;
     const rankHeight = axisTop + chart.maxRank * ROW_HEIGHT + AXIS_BOTTOM;
     const labelRoom = axisTop + chart.visible.length * labelGap + AXIS_BOTTOM;
-    let height = compact ? AMOUNT_HEIGHT_PHONE : AMOUNT_HEIGHT_DESKTOP;
-    if (mode === "rank") {
-        height = Math.max(rankHeight, labelRoom);
-    }
+    // Amounts take the height of the ranks when that is enough, so a switch of measure leaves the page below alone.
+    const amountHeight = compact ? AMOUNT_HEIGHT_PHONE : AMOUNT_HEIGHT_DESKTOP;
+    const height = Math.max(rankHeight, labelRoom, mode === "amount" ? amountHeight : 0);
     const plotTop = axisTop + 4;
     const plotBottom = height - AXIS_BOTTOM;
     const count = chart.columns.length;
@@ -125,7 +124,8 @@ function geometryOf(chart: RankChart, mode: ChartMode, width: number): Geometry 
     };
 }
 
-function smoothPath(segment: readonly Point[]) {
+/** Both measures draw the same commands, so a rank line's bends relax on the way to an amount's straight runs. */
+function linePath(segment: readonly Point[], mode: ChartMode) {
     const [first, ...rest] = segment;
     if (first === undefined) {
         return "";
@@ -134,7 +134,8 @@ function smoothPath(segment: readonly Point[]) {
     let previous = first;
     for (const point of rest) {
         const dx = point.x - previous.x;
-        d += ` C${previous.x + dx * 0.45} ${previous.y} ${previous.x + dx * 0.55} ${point.y} ${point.x} ${point.y}`;
+        const [reach, rise] = mode === "rank" ? [0.45, 0] : [1 / 3, (point.y - previous.y) / 3];
+        d += ` C${previous.x + dx * reach} ${previous.y + rise} ${point.x - dx * reach} ${point.y - rise} ${point.x} ${point.y}`;
         previous = point;
     }
     return d;
@@ -399,7 +400,7 @@ function ChartSeries({
                 return (
                     <g data-rank-move key={series.id} style={{ opacity: lit ? 1 : DIM }}>
                         {segments.map((segment, index) => {
-                            const d = mode === "rank" ? smoothPath(segment) : straightPath(segment);
+                            const d = linePath(segment, mode);
                             if (segment.length < 2) {
                                 return null;
                             }
@@ -644,15 +645,21 @@ export function MoverChart({
                     type="range"
                     value={scrubIndex ?? count - 1}
                 />
-                <div aria-live="polite" className="text-app-label flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
+                {/* One line, or the chart moves under a finger on a phone. A name that does not fit is left out. */}
+                <div
+                    aria-live="polite"
+                    className="text-app-label flex h-5 flex-wrap items-center gap-x-2 gap-y-1 overflow-hidden"
+                >
                     {scrubColumn === undefined ? null : (
                         <>
-                            <span className="text-app-ink font-medium">{formatMonth(scrubColumn)}</span>
+                            <span className="text-app-ink -order-2 font-medium">{formatMonth(scrubColumn)}</span>
                             {readout.map((item) => (
                                 <span
                                     className={cn(
                                         "whitespace-nowrap",
-                                        item.id === activeId ? "text-app-ink font-medium" : "text-muted-foreground"
+                                        item.id === activeId
+                                            ? "text-app-ink -order-1 font-medium"
+                                            : "text-muted-foreground"
                                     )}
                                     key={item.id}
                                 >
@@ -662,7 +669,7 @@ export function MoverChart({
                         </>
                     )}
                 </div>
-                <div className="relative" style={{ height }}>
+                <ChartSpan className="relative block" dimension="height" unit="px" value={height}>
                     <svg
                         aria-hidden
                         className="block"
@@ -773,17 +780,20 @@ export function MoverChart({
                         const wantsLeader = mode === "amount" || displaced;
                         const inGutter = item.pointX >= plotRight - 1;
                         const leader = wantsLeader && inGutter;
+                        const litOpacity = lit ? 1 : DIM;
+                        const leaderOpacity = leader ? litOpacity : 0;
                         const startX = item.pointX + 5;
                         const bendX = Math.min(Math.max(plotRight + 12, startX), labelX - 12);
                         return (
                             <span key={item.id}>
-                                {leader ? (
+                                {inGutter ? (
                                     <svg
                                         aria-hidden
                                         className="pointer-events-none absolute inset-0"
                                         data-rank-move
                                         height={height}
-                                        style={{ overflow: "visible", opacity: lit ? 1 : DIM }}
+                                        // Drawn without being seen in the ranks, so it leaves from there with its name.
+                                        style={{ overflow: "visible", opacity: leaderOpacity }}
                                         viewBox={`0 0 ${width} ${height}`}
                                         width={width}
                                     >
@@ -817,7 +827,7 @@ export function MoverChart({
                             </span>
                         );
                     })}
-                </div>
+                </ChartSpan>
                 <span className="sr-only" id="insights-rank-hint">
                     {copy.keyboard.hint.value}
                 </span>

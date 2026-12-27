@@ -141,8 +141,8 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
         .reduce((sum, row) => sum + row.amount, 0);
     const months = figures.months.map((month) => ({
         key: month.key,
-        now: month.key === key ? month.amount : 0,
-        past: month.key === key ? 0 : month.amount,
+        now: month.key === key ? month.amount : null,
+        past: month.key === key ? null : month.amount,
     }));
     // SAFETY: CSSProperties has no entry for custom properties; these two only recolor the chart roles below.
     const barColors = {

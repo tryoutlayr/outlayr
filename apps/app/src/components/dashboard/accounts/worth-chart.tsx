@@ -44,6 +44,13 @@ function WorthTick(props: XAxisTickContentProps) {
     return <EdgeTick {...props} style={{ fontSize: "var(--text-app-caption, 12px)" }} />;
 }
 
+function InsetTick(props: XAxisTickContentProps) {
+    return <EdgeTick {...props} inset style={{ fontSize: "var(--text-app-caption, 12px)" }} />;
+}
+
+/** Keeps the whole lens on a phone's screen when it stands on the first or the last point. */
+const LENS_INSET = { left: 20, right: 14 };
+
 /** One series over time: a line with dashed rules and a tooltip, in the shadcn chart. */
 export function WorthChart({
     aspectRatio,
@@ -85,7 +92,9 @@ export function WorthChart({
     const grid = [floor, (floor + top) / 2, top];
     const ticks = tickIndexes(data.length, monthly ? MONTHLY_TICKS : DAILY_TICKS)
         .map((index) => data[index]?.day)
-        .filter((day): day is string => day !== undefined);
+        .filter((day): day is string => day !== undefined)
+        // An account's history opens on the day before its first month end, which would name that month twice.
+        .filter((day, index, days) => !monthly || day.slice(0, 7) !== days[index - 1]?.slice(0, 7));
     const formatTick = (value: string) => (monthly ? month(value) : date.day(value));
     const axis = (value: number) => {
         // Steps under a hundred would round to the same compact label twice.
@@ -108,7 +117,8 @@ export function WorthChart({
                         axisLine={false}
                         dataKey="day"
                         interval={0}
-                        tick={WorthTick}
+                        padding={lens ? LENS_INSET : undefined}
+                        tick={lens ? InsetTick : WorthTick}
                         tickFormatter={formatTick}
                         tickLine={false}
                         ticks={ticks}

@@ -3,9 +3,9 @@ import { useBox } from "@outlayr/shared/use-box";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 
-import { ChartGroup, ChartPath, placeDots } from "@/components/ui/chart-motion";
+import { ChartGroup, ChartPath, placeDots, useChartAnimated } from "@/components/ui/chart-motion";
 import { outlineOf } from "@/components/ui/chart-outline";
-import { ChartProbe } from "@/components/ui/chart-probe";
+import { ChartProbe, lensReach } from "@/components/ui/chart-probe";
 import { useViewport } from "@/lib/viewport";
 
 import { niceScale } from "../parts";
@@ -19,6 +19,7 @@ const PLOT_TOP_COMPACT = 38;
 const PLOT_BOTTOM_GAP = 38;
 const TICK_FONT = 12;
 const LABEL_FONT = 13;
+const LABEL_LIFT = 16;
 
 interface NetGeometry {
     compact: boolean;
@@ -148,10 +149,10 @@ function spendDaysOf(flow: RunningNet) {
 function depositMarkers(
     flow: RunningNet,
     days: FlowDay[],
-    activeDay: string | null,
-    { plotRight, xOf }: NetGeometry,
+    { plotRight, plotTop, width: chartWidth, xOf, yOf }: NetGeometry,
     format: (value: number) => string
 ) {
+    const clear = lensReach(chartWidth) + 8;
     let nextLeft = 0;
     return days.flatMap((day) => {
         if (day.deposit === null) {
@@ -165,11 +166,16 @@ function depositMarkers(
         const label = full.length * LABEL_FONT > plotRight ? amount : full;
         const width = label.length * LABEL_FONT * 0.7;
         const labelX = Math.max(0, Math.min(x, plotRight - width));
-        const showLabel = activeDay === null ? labelX >= nextLeft : activeDay === day.day;
-        if (showLabel) {
+        const fits = labelX >= nextLeft;
+        if (fits) {
             nextLeft = labelX + width + 12;
         }
-        return [{ day, x, label, labelX, showLabel }];
+        // The lens reaches the amounts when the line runs high, so the one being read steps beside it.
+        let readX = labelX;
+        if (yOf(day.net) - clear < plotTop - LABEL_LIFT) {
+            readX = x + clear + width <= chartWidth ? x + clear : Math.max(0, x - clear - width);
+        }
+        return [{ day, x, label, labelX, readX, fits }];
     });
 }
 
@@ -264,7 +270,8 @@ export function RunningNetChart({
     const spendDays = spendDaysOf(flow);
     const depositDays = incomeTracking ? depositDaysOf(flow) : [];
 
-    const markers = depositMarkers(flow, depositDays, activeDay, geometry, formatSigned);
+    const dissolve = useChartAnimated() ? "opacity var(--duration-app-dissolve) var(--ease-app-dissolve)" : undefined;
+    const markers = depositMarkers(flow, depositDays, geometry, formatSigned);
 
     const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
         const index = nearestDayIndex(flow, event.clientX, event.currentTarget.getBoundingClientRect(), geometry);
@@ -442,26 +449,34 @@ export function RunningNetChart({
                             strokeWidth={2.5}
                         />
                     )}
-                    {markers.map(({ day, x, label, labelX, showLabel }) => {
+                    {markers.map(({ day, x, label, labelX, fits }) => {
                         const markerY = yOf(valueOf(day, incomeTracking));
+                        const named = fits && activeDay === null;
                         return (
                             <g key={`deposit-${day.day}`}>
-                                {showLabel ? (
+                                {fits ? (
                                     <text
                                         fill="var(--color-app-ink)"
                                         style={{
                                             fontFamily: "var(--font-mono, monospace)",
                                             fontSize: LABEL_FONT,
                                             fontWeight: 500,
+                                            opacity: named ? 1 : 0,
+                                            transition: dissolve,
                                         }}
                                         x={labelX}
-                                        y={plotTop - 16}
+                                        y={plotTop - LABEL_LIFT}
                                     >
                                         {label}
                                     </text>
-                                ) : (
-                                    <circle cx={x} cy={plotTop - 8} r={3.5} fill="var(--color-app-income)" />
-                                )}
+                                ) : null}
+                                <circle
+                                    cx={x}
+                                    cy={plotTop - 8}
+                                    fill="var(--color-app-income)"
+                                    r={3.5}
+                                    style={{ opacity: named ? 0 : 1, transition: dissolve }}
+                                />
                                 <ChartPath
                                     d={`M${x} ${plotTop - 2}V${Math.max(plotTop, markerY - 9)}`}
                                     fill="none"
@@ -528,6 +543,24 @@ export function RunningNetChart({
                         </text>
                     )}
                 </svg>
+                {/* Outside the drawing, because the lens keeps showing the picture it took of it. */}
+                {markers.map(({ day, label, readX }) => (
+                    <span
+                        aria-hidden
+                        className="text-app-ink pointer-events-none absolute left-0 font-mono leading-none font-medium whitespace-nowrap"
+                        data-glass-skip=""
+                        key={day.day}
+                        style={{
+                            fontSize: LABEL_FONT,
+                            opacity: activeDay === day.day ? 1 : 0,
+                            top: plotTop - LABEL_LIFT - 11,
+                            transition: dissolve,
+                            translate: readX,
+                        }}
+                    >
+                        {label}
+                    </span>
+                ))}
                 {activePoint === null ? null : (
                     <ChartProbe
                         color={

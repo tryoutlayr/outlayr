@@ -19,6 +19,9 @@ interface Point {
     y: number;
 }
 
+/** How far the lens reaches from the marker on a chart of this width. */
+export const lensReach = (width: number) => (width < 560 ? 34 : 43);
+
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, Math.max(0, max)));
 
 /** Quarter turns round the marker: right of it, else left, else above, else below. */
@@ -65,7 +68,7 @@ export function ChartProbe({ children, color, lens, plot, pointAt, redrawRef, wi
     const tip = useRef<HTMLDivElement>(null);
     const position = useRef({ turn: 0, x });
     const quarter = useRef(0);
-    const size = lens === undefined ? 0 : 2 * (width < 560 ? 34 : 43);
+    const size = lens === undefined ? 0 : 2 * lensReach(width);
     const gap = size / 2 + 12;
     const draw = useLatest(() => {
         const frame = position.current;

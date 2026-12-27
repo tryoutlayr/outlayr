@@ -124,6 +124,14 @@ const STATIC_CHARTS = `:root :is(${[
     ".app-segment-in",
     ".app-days-in > button",
     ".app-days-in > span > span",
+    ".app-goal-chart .recharts-line-curve",
+    "[data-flow-net]",
+    '[data-flow-waterfall="bar"]',
+    "[data-rank-line]",
+    '[data-recap="bar"]',
+    '[data-report="bar"]',
+    '[data-year="dot"]',
+    '[data-year="line"]',
 ].join(",")}){animation:none}`;
 
 /** `bare` drops the sidebar and the scroll pane: onboarding owns the whole window. */
