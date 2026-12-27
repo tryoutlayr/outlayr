@@ -27,7 +27,7 @@ Glass belongs on what floats over content or travels over it, such as a floating
 
 12. Every redesign ships its motion in the same PR: one-shot reveals, enter transitions for panels, rows and numbers, a reduced-motion fallback. CSS first, with the tokens and keyframes at the end of `apps/app/src/index.css`.
 13. Motion stops at rest. No spinner, pulse or shimmer. Loading uses the real layout in static skeleton blocks. Progress is a static bar with a figure. Button's `loading` prop draws a spinner, so it stays off.
-14. A thing that changes place travels there on the shared spring. Never teleport it. A new target can interrupt the trip at any point. Reduced motion and disabled chart animation land immediately. A segment's content dissolves while its indicator travels. For entry and exit, menus and popovers use `popup-motion.ts`, dialogs fade and scale on the dissolve token, and selects, pickers and date fields open instantly.
+14. A thing that changes place travels there on the shared spring. Never teleport it. A new target can interrupt the trip at any point. Reduced motion and disabled chart animation land immediately. A segment's content dissolves while its indicator travels. A figure is nearly gone before the next one shows: it never counts up, rolls or overlaps, because each of those shows an amount that is not true. For entry and exit, menus and popovers use `popup-motion.ts`, dialogs fade and scale on the dissolve token, and selects, pickers and date fields open instantly.
 
 ## States
 
