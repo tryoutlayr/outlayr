@@ -39,9 +39,10 @@ import { entryNotices, useDeleteEntries } from "./use-delete";
 import type { LedgerList } from "./use-ledger-list";
 
 type Step = "main" | "category" | "account" | "tag";
+type Start = Exclude<Step, "account">;
 
 export interface SelectionAction {
-    step: Exclude<Step, "account"> | "delete";
+    step: Start | "delete";
     anchor: HTMLButtonElement;
 }
 
@@ -92,6 +93,65 @@ const actionItem = (icon: IconSvgElement, label: string, run: () => void, key: s
     </CommandItem>
 );
 
+const MENUS = ["category", "tag", "main"] as const satisfies readonly Start[];
+
+interface MenuView {
+    back: (() => void) | undefined;
+    needle: string;
+    setNeedle: (needle: string) => void;
+    setStep: (step: Step) => void;
+    step: Step;
+}
+
+/** One popup per button, so switching buttons closes one menu in place while the next opens from its own. */
+function ActionMenu({
+    action,
+    children,
+    onClose,
+    start,
+}: {
+    action: SelectionAction | null;
+    children: (view: MenuView) => ReactNode;
+    onClose: () => void;
+    start: Start;
+}) {
+    const own = action?.step === start ? action : null;
+    // Keep the anchor and contents until the popup has finished closing.
+    const [menu, setMenu] = useState(own);
+    const [step, setStep] = useState<Step>(start);
+    const [needle, setNeedle] = useState("");
+    if (own && own !== menu) {
+        setMenu(own);
+        setStep(start);
+        setNeedle("");
+    }
+    const back = () => {
+        setStep(start);
+        setNeedle("");
+    };
+    return (
+        <Popover
+            onOpenChange={(next) => {
+                if (!next) {
+                    onClose();
+                }
+            }}
+            open={own !== null}
+        >
+            <PopoverContent
+                anchor={menu?.anchor}
+                className="bg-app-group! w-80! max-w-[calc(100vw-1rem)] gap-0! overflow-y-auto p-0!"
+                collisionPadding={8}
+                finalFocus={() => menu?.anchor ?? false}
+                side="top"
+                sideOffset={12}
+            >
+                {children({ back: step === start ? undefined : back, needle, setNeedle, setStep, step })}
+            </PopoverContent>
+        </Popover>
+    );
+}
+
 export function BulkActions({ action, list, onClear, onExport, onClose, onDelete, scope, picked }: BulkActionsProps) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
@@ -104,16 +164,7 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
     const { money } = useDisplayFormat();
     const expense = useCategoryOptions(ledger, false);
     const income = useCategoryOptions(ledger, true);
-    // Keep the anchor and contents until the popup has travelled back to its opener.
-    const [menu, setMenu] = useState(action);
-    const [step, setStep] = useState<Step | "delete" | undefined>(action?.step);
-    const [needle, setNeedle] = useState("");
     const [ruling, setRuling] = useState(false);
-    if (action && action !== menu) {
-        setMenu(action);
-        setStep(action.step);
-        setNeedle("");
-    }
 
     const entries = picked.flatMap((row) => ("fromId" in row ? [] : [row]));
     const ids = entries.map((row) => row.id);
@@ -125,12 +176,6 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
         ...(kinds.has(false) ? expense.map((option) => ({ ...option, income: false })) : []),
         ...(kinds.has(true) ? income.map((option) => ({ ...option, income: true })) : []),
     ];
-    const name = normalizeTagName(needle).slice(0, TAG_NAME_LIMIT);
-    const shownTags = list.tags.filter((tag) => tag.name.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
-    const freshTag = name !== "" && findTag(list.tags, name) === undefined;
-    const shownCategories = categories.filter(
-        (option) => needle.trim() === "" || option.label.toLocaleLowerCase().includes(needle.trim().toLocaleLowerCase())
-    );
 
     const detailOf = (target: string) => {
         const names = [...new Set(entries.map((row) => list.names.merchant(row)))].filter((each) => each !== "");
@@ -147,10 +192,6 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
             (values) => form.feeNote({ merchant: merchantOf(current, values) }).value
         );
         return { ...edited, counts: { count: String(edited.count), skipped: String(edited.skipped) } };
-    };
-    const back = () => {
-        setStep("main");
-        setNeedle("");
     };
     const commitEdit = (change: BulkChange, target: string) => {
         const edit = prepare(change);
@@ -240,172 +281,165 @@ export function BulkActions({ action, list, onClear, onExport, onClose, onDelete
     };
     const merchantNames = [...new Set(entries.map((row) => list.names.merchant(row)))].filter((each) => each !== "");
 
+    const contents = ({ back, needle, setNeedle, setStep, step }: MenuView) => {
+        const name = normalizeTagName(needle).slice(0, TAG_NAME_LIMIT);
+        const shownTags = list.tags.filter((tag) => tag.name.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
+        const freshTag = name !== "" && findTag(list.tags, name) === undefined;
+        const shownCategories = categories.filter(
+            (option) =>
+                needle.trim() === "" || option.label.toLocaleLowerCase().includes(needle.trim().toLocaleLowerCase())
+        );
+        return (
+            <>
+                {step === "main" ? (
+                    <>
+                        <Header count={picked.length} title={words.selection.actions} />
+                        <Command ref={focusCommand} shouldFilter={false}>
+                            <CommandList>
+                                {actionItem(
+                                    Tag01Icon,
+                                    words.bulk.setCategory.value,
+                                    () => setStep("category"),
+                                    "category"
+                                )}
+                                {actionItem(
+                                    CreditCardIcon,
+                                    words.bulk.setAccount.value,
+                                    () => setStep("account"),
+                                    "account"
+                                )}
+                                {actionItem(HashtagIcon, words.bulk.addTag.value, () => setStep("tag"), "tag")}
+                                {actionItem(
+                                    MagicWand01Icon,
+                                    bulk.createRule.value,
+                                    () => {
+                                        onClose();
+                                        setRuling(true);
+                                    },
+                                    "rule"
+                                )}
+                                {actionItem(
+                                    TickDouble02Icon,
+                                    words.review.mark.value,
+                                    () => {
+                                        onClose();
+                                        markReviewed();
+                                    },
+                                    "reviewed"
+                                )}
+                                {actionItem(
+                                    Download01Icon,
+                                    words.page.export.value,
+                                    () => {
+                                        onClose();
+                                        onExport();
+                                    },
+                                    "export"
+                                )}
+                                {actionItem(Delete02Icon, words.bulk.delete.value, onDelete, "delete", true)}
+                            </CommandList>
+                        </Command>
+                        <div className="px-3 pb-2">{scope}</div>
+                    </>
+                ) : null}
+                {step === "category" ? (
+                    <>
+                        <Header back={back} count={picked.length} title={words.bulk.setCategory} />
+                        <Command shouldFilter={false}>
+                            <CommandInput
+                                autoFocus
+                                onValueChange={setNeedle}
+                                placeholder={words.filters.category.value}
+                                value={needle}
+                            />
+                            <CommandList>
+                                {shownCategories.map((option) => (
+                                    <CommandItem
+                                        key={`${option.income}:${option.value}`}
+                                        onSelect={() =>
+                                            commitEdit(toCategory(option.value, option.income), option.label)
+                                        }
+                                        value={`${option.income}:${option.value}`}
+                                    >
+                                        {option.icon}
+                                        <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
+                                    </CommandItem>
+                                ))}
+                                {needle.trim() === "" ? null : (
+                                    <CommandItem onSelect={() => addCategory(needle)} value="add-category">
+                                        <HugeiconsIcon icon={Tag01Icon} size={16} strokeWidth={1.8} />
+                                        {record.addCategory}
+                                    </CommandItem>
+                                )}
+                            </CommandList>
+                        </Command>
+                    </>
+                ) : null}
+                {step === "account" ? (
+                    <>
+                        <Header back={back} count={picked.length} title={words.bulk.setAccount} />
+                        <Command ref={focusCommand} shouldFilter={false}>
+                            <CommandList>
+                                {openAccounts(ledger.books).map((row) => (
+                                    <CommandItem
+                                        key={row.localId}
+                                        onSelect={() => commitEdit(toAccount(row.localId), row.name)}
+                                        value={row.localId}
+                                    >
+                                        <AccountTile account={accountLook(row)} size="sm" />
+                                        <span className="min-w-0 flex-1 truncate">{row.name}</span>
+                                    </CommandItem>
+                                ))}
+                            </CommandList>
+                        </Command>
+                    </>
+                ) : null}
+                {step === "tag" ? (
+                    <>
+                        <Header back={back} count={picked.length} title={words.bulk.addTag} />
+                        <Command shouldFilter={false}>
+                            <CommandInput
+                                autoFocus
+                                maxLength={TAG_NAME_LIMIT}
+                                onValueChange={setNeedle}
+                                placeholder={words.bulk.searchTags.value}
+                                value={needle}
+                            />
+                            <CommandList>
+                                {shownTags.map((tag) => (
+                                    <CommandItem
+                                        key={tag.localId}
+                                        onSelect={() => tagWith(tag.localId, tag.name, false)}
+                                        value={tag.localId}
+                                    >
+                                        <span className="text-muted-foreground font-mono">#</span>
+                                        {tag.name}
+                                    </CommandItem>
+                                ))}
+                                {freshTag ? (
+                                    <CommandItem
+                                        onSelect={() => tagWith(crypto.randomUUID(), name, true)}
+                                        value="create-tag"
+                                    >
+                                        <HugeiconsIcon icon={HashtagIcon} size={16} strokeWidth={1.8} />
+                                        {words.bulk.createTag({ name })}
+                                    </CommandItem>
+                                ) : null}
+                            </CommandList>
+                        </Command>
+                    </>
+                ) : null}
+            </>
+        );
+    };
+
     return (
         <>
-            <Popover
-                onOpenChange={(next) => {
-                    if (!next) {
-                        onClose();
-                    }
-                }}
-                open={action !== null && action.step !== "delete"}
-            >
-                <PopoverContent
-                    anchor={menu?.anchor}
-                    finalFocus={() => menu?.anchor ?? false}
-                    className="bg-app-group! w-80! max-w-[calc(100vw-1rem)] gap-0! overflow-y-auto p-0!"
-                    collisionPadding={8}
-                    side="top"
-                    sideOffset={12}
-                >
-                    {step === "main" ? (
-                        <>
-                            <Header count={picked.length} title={words.selection.actions} />
-                            <Command ref={focusCommand} shouldFilter={false}>
-                                <CommandList>
-                                    {actionItem(
-                                        Tag01Icon,
-                                        words.bulk.setCategory.value,
-                                        () => setStep("category"),
-                                        "category"
-                                    )}
-                                    {actionItem(
-                                        CreditCardIcon,
-                                        words.bulk.setAccount.value,
-                                        () => setStep("account"),
-                                        "account"
-                                    )}
-                                    {actionItem(HashtagIcon, words.bulk.addTag.value, () => setStep("tag"), "tag")}
-                                    {actionItem(
-                                        MagicWand01Icon,
-                                        bulk.createRule.value,
-                                        () => {
-                                            onClose();
-                                            setRuling(true);
-                                        },
-                                        "rule"
-                                    )}
-                                    {actionItem(
-                                        TickDouble02Icon,
-                                        words.review.mark.value,
-                                        () => {
-                                            onClose();
-                                            markReviewed();
-                                        },
-                                        "reviewed"
-                                    )}
-                                    {actionItem(
-                                        Download01Icon,
-                                        words.page.export.value,
-                                        () => {
-                                            onClose();
-                                            onExport();
-                                        },
-                                        "export"
-                                    )}
-                                    {actionItem(Delete02Icon, words.bulk.delete.value, onDelete, "delete", true)}
-                                </CommandList>
-                            </Command>
-                            <div className="px-3 pb-2">{scope}</div>
-                        </>
-                    ) : null}
-                    {step === "category" ? (
-                        <>
-                            <Header
-                                back={menu?.step === "main" ? back : undefined}
-                                count={picked.length}
-                                title={words.bulk.setCategory}
-                            />
-                            <Command shouldFilter={false}>
-                                <CommandInput
-                                    autoFocus
-                                    onValueChange={setNeedle}
-                                    placeholder={words.filters.category.value}
-                                    value={needle}
-                                />
-                                <CommandList>
-                                    {shownCategories.map((option) => (
-                                        <CommandItem
-                                            key={`${option.income}:${option.value}`}
-                                            onSelect={() =>
-                                                commitEdit(toCategory(option.value, option.income), option.label)
-                                            }
-                                            value={`${option.income}:${option.value}`}
-                                        >
-                                            {option.icon}
-                                            <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
-                                        </CommandItem>
-                                    ))}
-                                    {needle.trim() === "" ? null : (
-                                        <CommandItem onSelect={() => addCategory(needle)} value="add-category">
-                                            <HugeiconsIcon icon={Tag01Icon} size={16} strokeWidth={1.8} />
-                                            {record.addCategory}
-                                        </CommandItem>
-                                    )}
-                                </CommandList>
-                            </Command>
-                        </>
-                    ) : null}
-                    {step === "account" ? (
-                        <>
-                            <Header back={() => setStep("main")} count={picked.length} title={words.bulk.setAccount} />
-                            <Command ref={focusCommand} shouldFilter={false}>
-                                <CommandList>
-                                    {openAccounts(ledger.books).map((row) => (
-                                        <CommandItem
-                                            key={row.localId}
-                                            onSelect={() => commitEdit(toAccount(row.localId), row.name)}
-                                            value={row.localId}
-                                        >
-                                            <AccountTile account={accountLook(row)} size="sm" />
-                                            <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                                        </CommandItem>
-                                    ))}
-                                </CommandList>
-                            </Command>
-                        </>
-                    ) : null}
-                    {step === "tag" ? (
-                        <>
-                            <Header
-                                back={menu?.step === "main" ? back : undefined}
-                                count={picked.length}
-                                title={words.bulk.addTag}
-                            />
-                            <Command shouldFilter={false}>
-                                <CommandInput
-                                    autoFocus
-                                    maxLength={TAG_NAME_LIMIT}
-                                    onValueChange={setNeedle}
-                                    placeholder={words.bulk.searchTags.value}
-                                    value={needle}
-                                />
-                                <CommandList>
-                                    {shownTags.map((tag) => (
-                                        <CommandItem
-                                            key={tag.localId}
-                                            onSelect={() => tagWith(tag.localId, tag.name, false)}
-                                            value={tag.localId}
-                                        >
-                                            <span className="text-muted-foreground font-mono">#</span>
-                                            {tag.name}
-                                        </CommandItem>
-                                    ))}
-                                    {freshTag ? (
-                                        <CommandItem
-                                            onSelect={() => tagWith(crypto.randomUUID(), name, true)}
-                                            value="create-tag"
-                                        >
-                                            <HugeiconsIcon icon={HashtagIcon} size={16} strokeWidth={1.8} />
-                                            {words.bulk.createTag({ name })}
-                                        </CommandItem>
-                                    ) : null}
-                                </CommandList>
-                            </Command>
-                        </>
-                    ) : null}
-                </PopoverContent>
-            </Popover>
+            {MENUS.map((start) => (
+                <ActionMenu action={action} key={start} onClose={onClose} start={start}>
+                    {contents}
+                </ActionMenu>
+            ))}
             <ConfirmDialog
                 action={words.bulk.delete}
                 body={
