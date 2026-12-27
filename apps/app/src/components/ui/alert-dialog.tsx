@@ -2,7 +2,9 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
+import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
+import { popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
@@ -42,6 +44,7 @@ function AlertDialogContent({
         <AlertDialogPortal>
             <AlertDialogOverlay />
             <AlertDialogPrimitive.Popup
+                ref={popupMotion}
                 data-slot="alert-dialog-content"
                 data-size={size}
                 className={cn(
@@ -50,6 +53,7 @@ function AlertDialogContent({
                 )}
                 {...props}
             >
+                <GlassBackdrop />
                 <OverlayHotkeys>{children}</OverlayHotkeys>
             </AlertDialogPrimitive.Popup>
         </AlertDialogPortal>

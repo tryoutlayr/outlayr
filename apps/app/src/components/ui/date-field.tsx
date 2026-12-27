@@ -14,6 +14,8 @@ import { titled, useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { SingleCalendar } from "@/components/ui/calendar";
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
+import { GlassBackdrop } from "@/components/ui/glass";
+import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { clockOf, daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { dayPresets, formatDayInput, parseDay, parseDayTime, readDayDraft } from "@/lib/typed-day";
@@ -22,7 +24,7 @@ import type { DayLexicon, DayPreset, DayTimeParse, Lean } from "@/lib/typed-day"
 import { OverlayHotkeys } from "./overlay-hotkeys";
 
 const POPUP =
-    "app-shell ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
+    "app-shell relative ph-no-capture transition-none bg-app-float border border-app-rule rounded-app-lg shadow-(--shadow-app-popover) flex max-h-(--available-height) w-max max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain sm:flex-row";
 const BOX =
     "@container group flex h-app-control w-full items-center gap-2 overflow-hidden rounded-app-sm border border-app-rule bg-app-input px-3 text-start shadow-(--shadow-app-panel) transition-none hover:border-app-strong focus-visible:border-app-tint focus-visible:ring-3 focus-visible:ring-app-tint/22 data-popup-open:border-app-tint data-popup-open:ring-3 data-popup-open:ring-app-tint/22 disabled:pointer-events-none disabled:opacity-50";
 const QUIET =
@@ -253,6 +255,14 @@ export function DateField(props: DateFieldProps) {
     const input = useRef<HTMLInputElement>(null);
     const typedOpen = useRef(false);
     const popup = useRef<HTMLDivElement>(null);
+    const [trackPopup] = useState(() => (node: HTMLDivElement | null) => {
+        const stop = popupMotion(node);
+        popup.current = node;
+        return () => {
+            popup.current = null;
+            stop?.();
+        };
+    });
     const skipBlur = useRef(false);
     const trigger = useRef<HTMLButtonElement>(null);
     const typedFrom = useRef<string | null>(null);
@@ -573,10 +583,13 @@ export function DateField(props: DateFieldProps) {
             </div>
             <Popover.Portal>
                 <Popover.Positioner align="start" className="z-60" sideOffset={4}>
-                    <Popover.Popup className={POPUP} initialFocus={input} ref={popup}>
+                    <Popover.Popup className={POPUP} initialFocus={input} ref={trackPopup}>
+                        <GlassBackdrop />
                         <OverlayHotkeys>
                             {rail ? (
                                 <fieldset
+                                    ref={highlightList}
+                                    data-buttons="native"
                                     aria-label={label}
                                     className="border-app-rule order-2 m-0 w-full min-w-0 flex-none border-t p-1 sm:order-1 sm:w-max sm:max-w-64 sm:border-t-0 sm:border-r"
                                 >
@@ -598,7 +611,8 @@ export function DateField(props: DateFieldProps) {
                                         }
                                         return (
                                             <button
-                                                className="rounded-app-sm text-app-label hover:bg-app-fill focus-visible:bg-app-fill flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-start"
+                                                className="rounded-app-sm text-app-label flex min-h-8 w-full items-center gap-2 px-2 py-1.5 text-start"
+                                                data-cursor=""
                                                 key={preset.key}
                                                 onKeyDown={onRailKey}
                                                 onClick={() => {

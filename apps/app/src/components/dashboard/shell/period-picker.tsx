@@ -5,7 +5,8 @@ import ChevronLeftIcon from "@hugeicons/core-free-icons/ChevronLeftIcon";
 import ChevronRightIcon from "@hugeicons/core-free-icons/ChevronRightIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useState } from "react";
+import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useState, useRef } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { titled, useDateFormat, usePeriodTitle, useWeekLetters } from "@/components/dashboard/home/format";
@@ -15,8 +16,9 @@ import type { FilterPatch } from "@/components/dashboard/shell/filters";
 import { periodKeysOf } from "@/components/dashboard/shell/period-keys";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup, ButtonGroupSeparator } from "@/components/ui/button-group";
-import { bandOf, monthGrid } from "@/components/ui/calendar";
+import { monthGrid } from "@/components/ui/calendar";
 import { Item, ItemGroup } from "@/components/ui/item";
+import { highlightList } from "@/components/ui/popup-motion";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { periodTotal, startOfDay } from "@/lib/dashboard-series-ledger";
@@ -33,6 +35,7 @@ import {
 import type { Period, RangeChoice, RangeKind } from "@/lib/dashboard-series-period";
 import { daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
@@ -57,7 +60,7 @@ interface Draft {
 type DateFormat = ReturnType<typeof useDateFormat>;
 
 const ROW =
-    "text-app-label text-app-ink min-h-11 w-full flex-nowrap gap-2 rounded-app-sm border-0 px-0 py-2 hover:bg-app-hover cursor-pointer lg:min-h-8 lg:py-1.5";
+    "text-app-label text-app-ink -mx-2 min-h-11 w-[calc(100%+1rem)] flex-nowrap gap-2 rounded-app-sm border-0 px-2 py-2 cursor-pointer lg:min-h-8 lg:py-1.5";
 const MONEY = "dash-figure text-app-label text-app-muted whitespace-nowrap";
 
 function daySpanOf(from: string, to: string, date: DateFormat, withYear: boolean) {
@@ -156,6 +159,15 @@ function StepButtons({
     );
 }
 
+function rangeSpring(grid: HTMLElement, from: number, to: number) {
+    const spring = createSpring({ from, to }, "settle", (frame) => {
+        grid.style.setProperty("--range-from", String(frame.from));
+        grid.style.setProperty("--range-to", String(frame.to));
+    });
+    spring.jump({ from, to });
+    return spring;
+}
+
 function MonthGrid({
     draft,
     month,
@@ -169,6 +181,21 @@ function MonthGrid({
     const date = useDateFormat();
     const letters = useWeekLetters(ledger.firstWeekday);
     const { days, lead } = monthGrid(month, ledger.firstWeekday);
+    const grid = useRef<HTMLDivElement>(null);
+    const position = (day: string) => Math.max(0, Math.min(days.length, daysBetween(`${month}-01`, day) + 0.5));
+    const from = position(draft.from);
+    const to = position(draft.to);
+    const band = useRef<ReturnType<typeof rangeSpring> | null>(null);
+    useLayoutMirror([from, to], () => {
+        if (grid.current) {
+            if (band.current) {
+                band.current.to({ from, to });
+            } else {
+                band.current = rangeSpring(grid.current, from, to);
+            }
+        }
+    });
+    useOnUnmount(() => band.current?.stop());
     const weekend = (column: number) => (isWeekend(column, ledger.firstWeekday) ? "bg-app-hover" : "");
     return (
         <div className="dash-figure text-app-label">
@@ -183,7 +210,7 @@ function MonthGrid({
                     </span>
                 ))}
             </div>
-            <div className="grid grid-cols-7">
+            <div className="grid grid-cols-7" ref={grid}>
                 {lead.map((day, index) => (
                     <span
                         aria-hidden
@@ -195,18 +222,21 @@ function MonthGrid({
                 ))}
                 {days.map((day, index) => {
                     const edge = day === draft.from || day === draft.to;
-                    const band = bandOf(day, draft);
+                    const inside = draft.from < draft.to && day >= draft.from && day <= draft.to;
                     const off = day > ledger.today;
                     return (
                         <span
-                            className={`flex h-8 items-center justify-center ${band || weekend(lead.length + index)}`}
+                            data-range-day=""
+                            className={`relative flex h-8 items-center justify-center ${inside ? "" : weekend(lead.length + index)}`}
+                            style={{ "--day": index }}
                             key={day}
                         >
                             <button
                                 aria-current={day === ledger.today ? "date" : undefined}
                                 aria-label={date.full(day)}
+                                data-cursor=""
                                 aria-pressed={edge}
-                                className={`disabled:text-app-muted/40 relative flex size-8 items-center justify-center rounded-full ${edge ? "bg-app-tint text-(--color-app-on-tint)" : "enabled:hover:bg-app-hover"}`}
+                                className={`disabled:text-app-muted/40 relative flex size-8 items-center justify-center rounded-full ${edge ? "bg-app-tint text-(--color-app-on-tint)" : ""}`}
                                 disabled={off}
                                 onClick={() => onPick(day)}
                                 type="button"
@@ -284,7 +314,7 @@ function CustomRange({
                 />
             </div>
             <Separator className="bg-app-rule my-3" />
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div ref={highlightList} data-buttons="" data-columns="7" className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 {months.map((shown, index) => {
                     const first = index === 0;
                     const last = index === months.length - 1;
@@ -476,6 +506,7 @@ export function PeriodPicker({
     const customOn = activePreset === "custom";
     const customRow = (
         <Item
+            data-cursor={customOn ? "on" : ""}
             aria-pressed={customOn}
             className={`${ROW} ${customOn ? "text-app-tint" : ""}`}
             onClick={() => setEditing(true)}
@@ -497,7 +528,13 @@ export function PeriodPicker({
                 editing ? "lg:w-[600px]" : "lg:w-[370px]"
             )}
         >
-            <div className="flex flex-col" data-motion="dissolve" key={editing ? "custom" : "list"}>
+            <div
+                ref={editing ? undefined : highlightList}
+                data-buttons=""
+                className="flex flex-col"
+                data-motion="dissolve"
+                key={editing ? "custom" : "list"}
+            >
                 {editing ? (
                     <CustomRange apply={apply} onBack={() => setEditing(false)} range={spanRange} />
                 ) : (
@@ -520,6 +557,7 @@ export function PeriodPicker({
                                 const on = activePreset === preset.value;
                                 return (
                                     <Item
+                                        data-cursor={on ? "on" : ""}
                                         aria-pressed={on}
                                         className={`${ROW} ${on ? "text-app-tint" : ""}`}
                                         key={preset.value}
@@ -593,6 +631,7 @@ export function PeriodPicker({
                                         : filters.choice === null && filters.period.key === key;
                                     return (
                                         <Item
+                                            data-cursor={on ? "on" : ""}
                                             aria-pressed={on}
                                             className={`${ROW} ${on ? "text-app-tint" : ""}`}
                                             key={key}
@@ -630,6 +669,7 @@ export function PeriodPicker({
                             <>
                                 <Separator className="bg-app-rule my-2" />
                                 <Item
+                                    data-cursor=""
                                     className={`${ROW} text-app-tint hover:text-app-tint justify-between`}
                                     onClick={() => setShown((count) => count + MONTHS_PER_PAGE)}
                                     render={<button aria-label={copy.more.value} type="button" />}

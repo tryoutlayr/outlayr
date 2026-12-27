@@ -755,7 +755,8 @@ export function IdentityPicker({
             <PopoverContent
                 align="start"
                 anchor={anchorRef ?? trigger}
-                className="w-(--anchor-width) max-w-(--available-width) gap-0 p-3 transition-none"
+                className="w-(--anchor-width) max-w-(--available-width) gap-0 p-3"
+                instant
                 side="bottom"
                 sideOffset={8}
             >

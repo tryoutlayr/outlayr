@@ -4,7 +4,9 @@ import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 
+import { GlassBackdrop } from "@/components/ui/glass";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { highlightList, popupMotion } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 const Combobox = ComboboxPrimitive.Root;
@@ -78,6 +80,7 @@ function ComboboxContent({
     align = "start",
     alignOffset = 0,
     anchor,
+    children,
     ...props
 }: ComboboxPrimitive.Popup.Props &
     Pick<ComboboxPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset" | "anchor">) {
@@ -92,6 +95,7 @@ function ComboboxContent({
                 className="isolate z-50 outline-none"
             >
                 <ComboboxPrimitive.Popup
+                    ref={popupMotion}
                     data-slot="combobox-content"
                     data-chips={!!anchor}
                     className={cn(
@@ -99,7 +103,10 @@ function ComboboxContent({
                         className
                     )}
                     {...props}
-                />
+                >
+                    <GlassBackdrop />
+                    {children}
+                </ComboboxPrimitive.Popup>
             </ComboboxPrimitive.Positioner>
         </ComboboxPrimitive.Portal>
     );
@@ -108,6 +115,7 @@ function ComboboxContent({
 function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
     return (
         <ComboboxPrimitive.List
+            ref={highlightList}
             data-slot="combobox-list"
             className={cn(
                 "max-h-[min(18rem,var(--available-height))] min-h-0 scroll-py-1 [scrollbar-width:none] overflow-y-auto overscroll-contain p-1 data-empty:p-0",

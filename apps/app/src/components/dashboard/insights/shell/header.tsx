@@ -16,6 +16,7 @@ import { AccountTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { highlightList } from "@/components/ui/popup-motion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
@@ -84,7 +85,11 @@ function AccountSelect() {
                     type="search"
                     value={query}
                 />
-                <div className="dash-menu-list flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+                <div
+                    ref={highlightList}
+                    data-buttons="all"
+                    className="dash-menu-list flex max-h-80 flex-col gap-0.5 overflow-y-auto"
+                >
                     <Button
                         aria-pressed={filters.accounts.length === 0}
                         className={cn(ACCOUNT_ROW, filters.accounts.length === 0 && "font-medium")}

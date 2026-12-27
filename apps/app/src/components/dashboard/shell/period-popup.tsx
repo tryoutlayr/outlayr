@@ -60,6 +60,7 @@ export function PeriodPopup({ align = "end", anchor, children, ranges = false, r
             </PopoverTrigger>
             <Suspense fallback={null}>
                 <PopoverContent
+                    instant
                     align={align}
                     anchor={anchor}
                     className="w-max max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"

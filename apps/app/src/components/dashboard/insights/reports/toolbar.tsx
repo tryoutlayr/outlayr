@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { highlightList } from "@/components/ui/popup-motion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { TextField } from "@/components/ui/text-field";
@@ -154,7 +155,7 @@ function RangeField({ bounds, onChange, range, words }: RangeFieldProps) {
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-60" sideOffset={6}>
                     {view === "presets" ? (
-                        <>
+                        <div ref={highlightList} data-buttons="all" className="flex flex-col">
                             {presets.map((preset) => (
                                 <Button
                                     className={MENU_ITEM}
@@ -173,7 +174,7 @@ function RangeField({ bounds, onChange, range, words }: RangeFieldProps) {
                             <Separator className="bg-app-rule my-1" />
                             {edge("from")}
                             {edge("to")}
-                        </>
+                        </div>
                     ) : (
                         <>
                             <div className="flex items-center gap-1 px-1 pb-1">
@@ -190,7 +191,11 @@ function RangeField({ bounds, onChange, range, words }: RangeFieldProps) {
                                     {view === "from" ? copy.range.from : copy.range.to}
                                 </span>
                             </div>
-                            <div className="dash-menu-list max-h-64 overflow-y-auto">
+                            <div
+                                ref={highlightList}
+                                data-buttons="all"
+                                className="dash-menu-list max-h-64 overflow-y-auto"
+                            >
                                 {months.map((month) => (
                                     <Button
                                         aria-pressed={span[view] === month}

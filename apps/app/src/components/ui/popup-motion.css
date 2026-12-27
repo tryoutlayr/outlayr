@@ -1,0 +1,139 @@
+.app-shell:has(> [data-glass="surface"]) {
+    isolation: isolate;
+    border-color: var(--color-app-edge);
+}
+
+.app-shell > [data-glass="surface"] {
+    z-index: -2;
+    box-shadow: none;
+}
+
+.app-shell.bg-app-group > [data-glass="surface"] {
+    color: var(--color-app-group);
+}
+
+.app-shell.bg-app-band > [data-glass="surface"] {
+    color: var(--color-app-band);
+}
+
+/* Blurred text behind a light surface reads as smudges, so the glass is only a hint there. */
+:root:not([data-theme="dark"]) .app-shell > [data-glass="surface"] > canvas {
+    opacity: 0.16;
+}
+
+:root:not([data-theme="dark"]) .app-shell > [data-glass="surface"]::before {
+    opacity: 1;
+}
+
+/* The popup's own border is already the rim, so the glass draws none and the light bevel keeps its inner band. */
+.app-shell > [data-glass="surface"]::before {
+    box-shadow: none;
+}
+
+:root:not([data-theme="dark"]) .app-shell > [data-glass="surface"]::after {
+    box-shadow: inset 0 0 7px var(--color-app-shadow-near);
+}
+
+.app-shell.app-popup-motion {
+    transition:
+        opacity 100ms var(--ease-app-dissolve),
+        scale 100ms var(--ease-app-dissolve);
+}
+
+.app-shell.app-popup-motion:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    scale: 0.96;
+}
+
+.app-popup-motion[data-arriving]:not([data-ending-style]) {
+    opacity: 1;
+    scale: 1;
+    transition: none;
+}
+
+[data-handed-off][data-closed] {
+    visibility: hidden;
+}
+
+[data-resizing] {
+    overflow: hidden;
+}
+
+/* Only the list gives way, so the palette's footer rides the moving edge. */
+[data-resizing]:has(> [data-slot="command"]) {
+    display: flex;
+    flex-direction: column;
+}
+
+[data-resizing] > [data-slot="command"],
+[data-resizing] [data-slot="command-list"] {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+[data-travel] {
+    position: relative;
+    isolation: isolate;
+}
+
+[data-travel][data-mark]::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: var(--mark-width);
+    height: var(--mark-height);
+    translate: var(--mark-x) var(--mark-y);
+    border-radius: var(--radius-app-sm);
+    background: color-mix(in oklab, var(--mark-color) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mark-color) 75%, transparent);
+    --mark-color: var(--color-app-tint);
+}
+
+[data-travel][data-mark="spend"]::before {
+    --mark-color: var(--color-app-spend);
+}
+
+/* A day under the pointer stays quieter than the chosen one. */
+[data-travel][data-columns="7"]::before {
+    border-radius: 50%;
+    background: var(--color-app-highlight);
+    box-shadow: none;
+}
+
+/* The mark is the highlight. This outranks the per-row fills in index.css. */
+:root
+    [data-travel][data-mark]
+    :is([data-highlighted], [data-slot="menu-sub-trigger"][data-popup-open], [cmdk-item][aria-selected="true"]) {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/* Rows in a plain-button list bring their own hover fill. The mark replaces it. */
+[data-buttons="all"] button:is(:hover, :focus-visible) {
+    background-color: transparent;
+}
+
+/* Under the mark, so a day inside the range still shows the pointer. */
+[data-range-day]::before {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    inset-block: 0;
+    inset-inline-start: clamp(0%, (var(--range-from) - var(--day)) * 100%, 100%);
+    inset-inline-end: clamp(0%, (1 + var(--day) - var(--range-to)) * 100%, 100%);
+    background: var(--color-app-count);
+}
+
+/* Sonner restarts its curve when the stack changes mid-flight. One that leaves fast hides the seam. */
+[data-sonner-toaster] [data-sonner-toast] {
+    transition-timing-function: var(--ease-app-slide-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-shell.app-popup-motion {
+        transition: none;
+    }
+}

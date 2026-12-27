@@ -5,6 +5,8 @@ import type { ToasterProps } from "sonner";
 
 import { cn } from "@/lib/utils";
 
+import "./popup-motion.css";
+
 const subscribeTheme = (onChange: () => void) => {
     const observer = new MutationObserver(onChange);
     observer.observe(document.documentElement, { attributeFilter: ["data-theme"], attributes: true });
@@ -45,6 +47,7 @@ export function Toaster({ className, style, toastOptions, ...props }: ToasterPro
             duration={5000}
             icons={icons}
             position="bottom-center"
+            mobileOffset={{ bottom: "calc(1rem + var(--app-bottom-bar, 0px))" }}
             style={widthStyle}
             theme={theme}
             toastOptions={{

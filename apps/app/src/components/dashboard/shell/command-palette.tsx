@@ -363,7 +363,7 @@ export function CommandPalette() {
                     <Kbd className="max-sm:hidden pointer-coarse:hidden">Esc</Kbd>
                 </CommandInput>
                 <CommandList className={draft ? "hidden" : "max-h-[min(31rem,62dvh)]"}>
-                    {!draft && found === null ? (
+                    {!draft && !pageNeedle ? (
                         <>
                             {claim.entry ? (
                                 <CommandGroup heading={claim.entry.title}>
@@ -452,11 +452,11 @@ export function CommandPalette() {
                             ) : null}
                         </>
                     ) : null}
-                    {found === null ? null : (
+                    {!draft && pageNeedle && destinations.length > 0 ? (
+                        <CommandGroup heading={copy.goTo}>{destinations.map(jump)}</CommandGroup>
+                    ) : null}
+                    {found === null || !pageNeedle ? null : (
                         <>
-                            {destinations.length > 0 ? (
-                                <CommandGroup heading={copy.goTo}>{destinations.map(jump)}</CommandGroup>
-                            ) : null}
                             {found.entries.length > 0 ? (
                                 <CommandGroup heading={copy.entries}>
                                     {found.entries.map(({ details, name, row }) => (

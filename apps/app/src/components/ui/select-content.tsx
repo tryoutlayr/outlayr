@@ -2,6 +2,8 @@ import { Select as BaseSelect } from "@base-ui/react/select";
 import { createContext, useContext } from "react";
 import type { ComponentProps } from "react";
 
+import { GlassBackdrop } from "@/components/ui/glass";
+import { highlightList } from "@/components/ui/popup-motion";
 import { cn } from "@/lib/utils";
 
 export const SpaciousSelect = createContext(false);
@@ -42,14 +44,16 @@ export function SelectContent({
                 <BaseSelect.Popup
                     className={cn(
                         spacious
-                            ? "app-shell ph-no-capture bg-app-float text-app-body text-app-ink border-app-rule rounded-app-md max-h-(--available-height) w-(--anchor-width) min-w-40 origin-top overflow-hidden border p-[5px] shadow-(--shadow-app-popover) outline-hidden transition-[opacity,transform] duration-(--duration-app-press) ease-(--ease-app-dissolve) data-ending-style:translate-y-[-4px] data-ending-style:scale-[.98] data-ending-style:opacity-0 data-ending-style:duration-(--duration-app-press) data-ending-style:ease-(--ease-app-exit) data-starting-style:translate-y-[-4px] data-starting-style:scale-[.98] data-starting-style:opacity-0"
-                            : "app-shell app-list ph-no-capture bg-app-float border-app-strong rounded-app-lg text-app-body text-app-ink max-h-(--available-height) max-w-[min(20rem,var(--available-width))] min-w-[min(var(--anchor-width),var(--available-width))] origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) transition-none outline-none",
+                            ? "app-shell ph-no-capture bg-app-float text-app-body text-app-ink border-app-rule rounded-app-md relative max-h-(--available-height) w-(--anchor-width) min-w-40 overflow-hidden border p-[5px] shadow-(--shadow-app-popover) outline-hidden transition-none"
+                            : "app-shell app-list ph-no-capture bg-app-float border-app-strong rounded-app-lg text-app-body text-app-ink relative max-h-(--available-height) max-w-[min(20rem,var(--available-width))] min-w-[min(var(--anchor-width),var(--available-width))] origin-(--transform-origin) overflow-hidden border shadow-(--shadow-app-popover) transition-none outline-none",
                         className
                     )}
                     data-slot="select-content"
                     {...props}
                 >
+                    <GlassBackdrop />
                     <BaseSelect.List
+                        ref={highlightList}
                         data-slot="select-list"
                         className={
                             spacious

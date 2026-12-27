@@ -2,6 +2,8 @@ import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
 import { cn } from "@/lib/utils";
 
+import { POPUP_MOTION, glideFromNeighbour } from "./popup-motion";
+
 function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
     return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
 }
@@ -34,9 +36,11 @@ function TooltipContent({
                 className="isolate z-50"
             >
                 <TooltipPrimitive.Popup
+                    ref={glideFromNeighbour}
                     data-slot="tooltip-content"
                     className={cn(
-                        "app-shell ph-no-capture bg-app-ink text-app-bg rounded-app-xs text-app-caption z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 px-2 py-1.5",
+                        "app-shell ph-no-capture bg-app-ink text-app-bg! rounded-app-xs text-app-caption z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 px-2 py-1.5",
+                        POPUP_MOTION,
                         className
                     )}
                     {...props}

@@ -10,6 +10,7 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { highlightList } from "@/components/ui/popup-motion";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import {
@@ -139,7 +140,7 @@ export function MonthGrid({
                     <Glyph icon={ArrowRight01Icon} size={14} />
                 </Button>
             </div>
-            <div className="grid grid-cols-3 gap-1">
+            <div ref={highlightList} data-buttons="all" data-columns="3" className="grid grid-cols-3 gap-1">
                 {MONTHS.map((month) => {
                     const key = `${year}-${String(month).padStart(2, "0")}`;
                     const selected = key === span.key;
@@ -175,7 +176,7 @@ function YearGrid({ onDone, span }: { onDone: () => void; span: Period }) {
         onDone();
     };
     return (
-        <div className="grid w-64 grid-cols-3 gap-1">
+        <div ref={highlightList} data-buttons="all" data-columns="3" className="grid w-64 grid-cols-3 gap-1">
             {years.map((year) => (
                 <GridItem key={year} label={year} onClick={() => pick(year)} selected={year === span.key}>
                     {year}
@@ -228,7 +229,7 @@ function WeekGrid({ onDone, span }: { onDone: () => void; span: Period }) {
                     <Glyph icon={ArrowRight01Icon} size={14} />
                 </Button>
             </div>
-            <div className="grid grid-cols-2 gap-1">
+            <div ref={highlightList} data-buttons="all" data-columns="2" className="grid grid-cols-2 gap-1">
                 {weeks.map((key) => {
                     const label = fmt.spanName(periodOf(key, ledger.firstDayOfMonth));
                     return (

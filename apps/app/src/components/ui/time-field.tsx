@@ -12,6 +12,8 @@ import { flushSync } from "react-dom";
 import { useLocale } from "react-intlayer";
 
 import { useDayLexicon, useFieldWords } from "@/components/ui/field-words";
+import { GlassBackdrop } from "@/components/ui/glass";
+import { highlightList } from "@/components/ui/popup-motion";
 import { clockOf } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { readClockDraft } from "@/lib/typed-day";
@@ -441,17 +443,21 @@ export function TimeField({
                 <Combobox.Portal>
                     <Combobox.Positioner align="start" className="z-60" sideOffset={4}>
                         <Combobox.Popup
-                            className="app-shell ph-no-capture bg-app-float border-app-rule rounded-app-lg flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col border p-1 shadow-(--shadow-app-popover)"
+                            className="app-shell ph-no-capture bg-app-float border-app-rule rounded-app-lg relative flex max-h-72 w-[max(var(--anchor-width),12rem)] flex-col border p-1 shadow-(--shadow-app-popover)"
                             ref={popup}
                         >
-                            <Combobox.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                            <GlassBackdrop />
+                            <Combobox.List
+                                ref={highlightList}
+                                className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+                            >
                                 {(item: string) => {
                                     const current = item !== NOW && value !== null && clockOf(value) === item;
                                     const nowText = nowMinute === null ? "" : clockTime(clockOf(nowMinute));
                                     const text = item === NOW ? nowText : clockTime(item);
                                     return (
                                         <Combobox.Item
-                                            className={`rounded-app-sm text-app-label data-highlighted:bg-app-fill flex h-8 cursor-default items-center gap-2 px-2 font-mono tabular-nums outline-none select-none ${current ? "bg-app-fill" : ""}`}
+                                            className="rounded-app-sm text-app-label flex h-8 cursor-default items-center gap-2 px-2 font-mono tabular-nums outline-none select-none"
                                             key={item}
                                             ref={current ? selectedRow : undefined}
                                             value={item}
