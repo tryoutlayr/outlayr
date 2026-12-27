@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { editedBudget } from "@/lib/budget-writes";
-import { round } from "@/lib/dashboard-series-ledger";
+import { round, shownOf } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { daysBetween } from "@/lib/ledger";
@@ -736,12 +736,16 @@ function HistorySection({ cadence, detail, showLeft }: { cadence: Cadence; detai
 function TransactionsSection({ detail }: { detail: BudgetDetail }) {
     const copy = useIntlayer("dashboard-budget-detail");
     const { ledger } = useDashboard();
-    const money = useMoney();
+    const { money } = useDisplayFormat();
     const date = useDateFormat();
     const categoryName = useCategoryName();
     const rows = detail.rows.slice(0, RECENT_ROWS);
     const fallback = detail.categoryId === OVERALL ? null : categoryName({ id: detail.categoryId, name: detail.name });
     const search = useTransactionSearch(detail);
+    const amountOf = (row: BudgetDetail["rows"][number]) => {
+        const shown = shownOf(ledger, row);
+        return money(-shown.amount, shown.currency);
+    };
     const merchantOf = (row: BudgetDetail["rows"][number]) => {
         const note = row.note.trim();
         if (note !== "") {
@@ -789,7 +793,7 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
                                 <span className="min-w-0 truncate">{merchantOf(row)}</span>
                             </Link>
                             <span className="dash-figure text-app-body shrink-0 whitespace-nowrap">
-                                {money(-row.amount)}
+                                {amountOf(row)}
                             </span>
                         </li>
                     ))}

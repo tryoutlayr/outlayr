@@ -129,16 +129,15 @@ export function buildRateTable(
 
 // The display currency returns untouched, never through USD, or a one-currency ledger drifts by a cent. Anything
 // else converts its USD value at its own day's rate, P2P when a pegged row is quoted in the display currency. A null
-// currency converts: the ledger's can change.
+// currency converts: the ledger's can change. With nothing to convert by, it reads as the ledger's, as every row does.
 export function valueExactIn(row: Valuable, displayCurrency: string, rates: RateTable): number | null {
     if (row.currency === displayCurrency) {
         return row.amount;
     }
     const amountUsd = canonicalOf(row);
-    if (amountUsd === null) {
-        return null;
-    }
-    return convertUsdSum(amountUsd, row.dateKey, displayCurrency, rates, row.currency);
+    const converted =
+        amountUsd === null ? null : convertUsdSum(amountUsd, row.dateKey, displayCurrency, rates, row.currency);
+    return converted === null && row.currency === null && !isTransactionRateNeeded(row) ? row.amount : converted;
 }
 
 /** `toCells` and the native SQLite reads sum money in whole micro-units, so a row counts at that grain too. */
@@ -170,31 +169,25 @@ function canonicalOf(row: Valuable): number | null {
     return usd === null || !Number.isFinite(usd) ? usd : numberOfMicros(microsOf(usd));
 }
 
-/** {@link valueExactIn}, with face-value fallback except for pending custom rates. */
-export function valueIn(row: Valuable, displayCurrency: string, rates: RateTable): number {
-    if (row.currency === displayCurrency) {
-        return row.amount;
-    }
-    if (isTransactionRateNeeded(row)) {
-        return 0;
-    }
-    return valueExactIn(row, displayCurrency, rates) ?? row.amount;
-}
-
 export interface DirectedValuable extends Valuable {
     income?: boolean;
 }
 
 // Rows sharing a currency, UTC day and direction convert as one sum, like the Log's SQL cells, so totals match its
-// header; per-row rounding drifts without bound. Each row gets its share as running differences, positionally.
-export function valueRowsIn(rows: readonly DirectedValuable[], displayCurrency: string, rates: RateTable): number[] {
-    const values: number[] = Array.from({ length: rows.length });
+// header; per-row rounding drifts without bound. Each row gets its share as running differences, positionally, or
+// null when no rate converts it: a total leaves that row out and says so, and never adds its face value.
+export function valueRowsIn(
+    rows: readonly DirectedValuable[],
+    displayCurrency: string,
+    rates: RateTable
+): (number | null)[] {
+    const values: (number | null)[] = Array.from({ length: rows.length }, () => null);
     const cells = new Map<string, { index: number; row: DirectedValuable }[]>();
 
     for (const [index, row] of rows.entries()) {
         // USD never rounds, so per row is already per cell; the other two cannot convert at all.
         if (displayCurrency === "USD" || row.currency === displayCurrency || canonicalOf(row) === null) {
-            values[index] = valueIn(row, displayCurrency, rates);
+            values[index] = valueExactIn(row, displayCurrency, rates);
             continue;
         }
         const key = `${row.currency}|${row.dateKey}|${row.income ?? false}`;
@@ -225,7 +218,7 @@ export function valueRowsIn(rows: readonly DirectedValuable[], displayCurrency: 
             if (converted === null) {
                 // One dateKey per cell, so no rate for it means no rate for any of them.
                 for (const other of members) {
-                    values[other.index] = other.row.amount;
+                    values[other.index] = valueExactIn(other.row, displayCurrency, rates);
                 }
                 break;
             }
@@ -248,7 +241,11 @@ export interface DatedValuable {
     income?: boolean;
 }
 
-export function valueDatedRowsIn(rows: readonly DatedValuable[], displayCurrency: string, rates: RateTable): number[] {
+export function valueDatedRowsIn(
+    rows: readonly DatedValuable[],
+    displayCurrency: string,
+    rates: RateTable
+): (number | null)[] {
     return valueRowsIn(
         rows.map((row) => ({
             amount: row.amount,
@@ -264,8 +261,9 @@ export function valueDatedRowsIn(rows: readonly DatedValuable[], displayCurrency
     );
 }
 
+/** The rows that convert; {@link valueDatedRowsIn} says which ones it leaves out. */
 export function sumValuedIn(rows: readonly DatedValuable[], displayCurrency: string, rates: RateTable): number {
-    return valueDatedRowsIn(rows, displayCurrency, rates).reduce((total, value) => total + value, 0);
+    return valueDatedRowsIn(rows, displayCurrency, rates).reduce<number>((total, value) => total + (value ?? 0), 0);
 }
 
 interface BudgetLimit {
@@ -274,23 +272,30 @@ interface BudgetLimit {
     currency: string | null;
 }
 
-// Both legs at the window's opening day: the target holds still while the window is spent, and it is subtracted
-// from spending valued at recent days, which a limit in years-old money would make meaningless.
-export function limitIn(row: BudgetLimit, windowStart: Date, displayCurrency: string, rates: RateTable): number {
+// Both legs at the window's opening day: the target holds still while the window is spent, and years-old money would
+// make it meaningless beside spending valued at recent days. A window older than the rate history reads at its first
+// rate, as `restate` does. Null when no rate reaches the limit at all.
+export function limitIn(row: BudgetLimit, windowStart: Date, displayCurrency: string, rates: RateTable): number | null {
     const dateKey = utcDateString(windowStart.getTime());
-    return valueIn(
-        {
-            amount: row.amount,
-            amountUsd: limitUsdOn(row, dateKey, rates),
-            currency: row.currency,
-            dateKey,
-        },
+    const onDay = valueExactIn(
+        { amount: row.amount, amountUsd: limitUsdOn(row, dateKey, rates), currency: row.currency, dateKey },
+        displayCurrency,
+        rates
+    );
+    if (onDay !== null) {
+        return onDay;
+    }
+    const firstKey = [row.currency, displayCurrency]
+        .flatMap((code) => (code === null ? [] : (rates.earliest(code) ?? [])))
+        .reduce((latest, date) => (date > latest ? date : latest), dateKey);
+    return valueExactIn(
+        { amount: row.amount, amountUsd: limitUsdOn(row, firstKey, rates), currency: row.currency, dateKey: firstKey },
         displayCurrency,
         rates
     );
 }
 
-/** The stored freeze is the fallback: a stale date still beats face value. */
+/** The stored freeze is the fallback: a stale date still beats no value. */
 function limitUsdOn(row: BudgetLimit, dateKey: string, rates: RateTable): number | null {
     if (row.currency === null || isUsdValued(row.currency)) {
         return row.amountUsd;

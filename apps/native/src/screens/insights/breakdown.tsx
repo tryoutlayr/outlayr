@@ -141,6 +141,10 @@ function withoutLoneDirect(entries: CategoryBreakdownEntry[], filterId: string |
 }
 
 /** A bare date would read as that day's own net, not the running position. */
+function markedEyebrow(text: string, exact: boolean, hidden: boolean, currency: string): string {
+    return exact || hidden ? text : `${text} · ${currency}?`;
+}
+
 function eyebrowLabel(
     scrubBucket: InsightsBucket | null,
     isNet: boolean,
@@ -237,6 +241,7 @@ export function InsightsBreakdown() {
         SILENT
     );
     const t = useTranslation();
+    const hidden = use(AmountsHiddenContext);
     const paddingHorizontal = useReadableGutter(20);
     const barInset = useBarInset();
     const router = useRouter();
@@ -326,7 +331,7 @@ export function InsightsBreakdown() {
     const heroMagnitude = heroMagnitudeFor(filteredEntry, readBalance, readBucket, measure, totals);
     const heroPositive = heroPositiveFor(filteredEntry, readBalance, readBucket, isNet, measure, totals);
 
-    const eyebrow = eyebrowLabel(scrubBucket, isNet, period, measure, t);
+    const eyebrow = markedEyebrow(eyebrowLabel(scrubBucket, isNet, period, measure, t), result.exact, hidden, currency);
 
     const verdict = verdictFor(result, measure, totals, currency, showCents, t);
 

@@ -9,9 +9,9 @@ export const weekSpending = (events: readonly MonthEvent[], month: string, from:
 
 /** A logged charge keeps the ledger worth it happened at; planned and due ones follow the schedule's price. */
 export const eventFigure = (event: MonthEvent): { amount: number; currency: "ledger" | "seed" } =>
-    event.kind === "logged"
+    event.kind === "logged" && event.own === undefined
         ? { amount: event.worth, currency: "ledger" }
-        : { amount: event.schedule.seed.amount, currency: "seed" };
+        : { amount: event.own ?? event.schedule.seed.amount, currency: "seed" };
 
 /** When a chain went quiet: the day it was paused, or its last charge once it ran out. */
 export const heldSince = (model: RecurringModel, schedule: Schedule) =>

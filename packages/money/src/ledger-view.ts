@@ -4,7 +4,7 @@ import { accentOf } from "./accent";
 import type { AccentColors } from "./accent";
 import { accountBalance, balanceCellValue, cellIsExact } from "./account-balance";
 import { accountsOverview } from "./account-overview";
-import { contributionsOf, spentForCategory, spentForMain } from "./budget-spent";
+import { contributionsOf, leavesMoneyOut, spentForCategory, spentForMain } from "./budget-spent";
 import type { ExpenseContribution } from "./budget-spent";
 import { budgetStanding } from "./budget-standing";
 import type { StoredBudget } from "./budget-standing";
@@ -40,7 +40,7 @@ import { roundMoney } from "./round";
 import { allocationsFor, partsByEntry } from "./split";
 import type { StoredPart } from "./split";
 import { monthlySubscriptionCost } from "./subscription-cost";
-import { buildRateTable, isExact, valueDatedRowsIn } from "./valuation";
+import { buildRateTable, valueDatedRowsIn } from "./valuation";
 import type { RateTable } from "./valuation";
 
 interface Transaction extends EntrySource {
@@ -302,6 +302,7 @@ export function spendingSummary(
     const categoryById = new Map(live(categories).map((row) => [row.localId, row]));
     const parts = partsByEntry(transactionSplits);
     const decimals = decimalsFor(currency);
+    let exact = true;
     let spent = 0;
     let income = 0;
     const byCategory = new Map<string, number>();
@@ -310,7 +311,11 @@ export function spendingSummary(
         if (row.date < window.start || row.date >= window.end) {
             continue;
         }
-        const value = values[index] ?? 0;
+        const value = values[index] ?? null;
+        if (value === null) {
+            exact = false;
+            continue;
+        }
         if (row.income) {
             income += value;
             continue;
@@ -328,6 +333,8 @@ export function spendingSummary(
     }
     return {
         currency,
+        /** False when an entry has no rate into `currency`, so the figures leave it out. */
+        exact,
         from: window.from,
         income: roundMoney(income, decimals),
         spent: roundMoney(spent, decimals),
@@ -625,7 +632,14 @@ const budgetContext = (
     const parts = partsByEntry(books.transactionSplits);
     const contributions: ExpenseContribution[] = expenses.flatMap((row, index) => {
         const date = wall(row.date, offsetAt(row.date));
-        const whole = { amount: values[index] ?? 0, categoryId: row.categoryId, date, id: row.localId };
+        const value = values[index] ?? null;
+        const whole = {
+            amount: value ?? 0,
+            categoryId: row.categoryId,
+            date,
+            id: row.localId,
+            unvalued: value === null,
+        };
         return contributionsOf(whole, allocationsFor(whole, parts.get(row.localId) ?? []), (categoryId) =>
             categoryId ? (categories.get(categoryId)?.parentId ?? null) : null
         );
@@ -640,6 +654,7 @@ const categoryBudgetStanding = (row: Budget, { categories, clock, contributions 
             row,
             row.rollover && categoryId !== null,
             (start, last) => (categoryId === null ? 0 : spentForCategory(contributions, categoryId, start, last)),
+            (start, last) => categoryId !== null && leavesMoneyOut(contributions, categoryId, start, last),
             clock
         ),
         category: categoryId ? (categories.get(categoryId)?.name ?? null) : null,
@@ -656,7 +671,13 @@ const categoryBudgetStanding = (row: Budget, { categories, clock, contributions 
 };
 
 const overallStanding = (main: MainBudget, { clock, contributions }: BudgetContext) =>
-    budgetStanding(main, main.rollover, (start, last) => spentForMain(contributions, start, last), clock);
+    budgetStanding(
+        main,
+        main.rollover,
+        (start, last) => spentForMain(contributions, start, last),
+        (start, last) => leavesMoneyOut(contributions, null, start, last),
+        clock
+    );
 
 const budgetsInOrder = (budgets: readonly Budget[]) =>
     live(budgets).sort((a, b) => (a.dateCreated ?? 0) - (b.dateCreated ?? 0));
@@ -808,8 +829,7 @@ function ledgerUpcoming(
         }
         // Valued at the coming charge: a renewal's saved date can predate every held rate.
         const [value] = valueDatedRowsIn([{ ...row, date: landsOn }], currency, rates);
-        const exact = isExact({ ...row, dateKey: utcDateString(landsOn.getTime()) }, currency, rates);
-        return placed(row, currency, exact ? (value ?? null) : null);
+        return placed(row, currency, value ?? null);
     };
     const ids = new Set(charges.map(({ row }) => row.localId));
     const feeOf = new Map(

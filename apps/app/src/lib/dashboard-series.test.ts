@@ -163,6 +163,52 @@ const october = () =>
 
 const oct = periodOf("2026-10", 1);
 
+describe("an amount no rate converts", () => {
+    it("never counts 100 bolívares as $100 in a total or a budget", () => {
+        const base = october();
+        const spentBefore = kpis(prepareLedger(base, NOW), oct, ALL).spent.value;
+        const ledger = prepareLedger(
+            {
+                ...base,
+                budgets: [budget("rent", 1900)],
+                transactions: [
+                    ...base.transactions,
+                    entry("bolivares", "2026-10-11T16:00:00Z", 100, {
+                        amountUsd: null,
+                        categoryId: "rent",
+                        currency: "VES",
+                    }),
+                ],
+            },
+            NOW
+        );
+
+        expect(kpis(ledger, oct, ALL).spent.value).toBe(spentBefore);
+        expect(categoryBudget(ledger, "rent", oct)).toMatchObject({ exact: false, overBudget: false, spent: 1850 });
+        expect(ledger.rows.find((row) => row.id === "bolivares")).toMatchObject({
+            currency: "VES",
+            original: 100,
+            unvalued: true,
+        });
+    });
+
+    it("does not read a Bs 1,000 budget as $1,000 when no rate reaches it", () => {
+        const ledger = prepareLedger(
+            books({
+                budgets: [{ ...budget("rent", 1000), amountUsd: null, currency: "VES" }],
+                transactions: [entry("rent", "2026-10-01T16:00:00Z", 1850, { categoryId: "rent" })],
+            }),
+            NOW
+        );
+
+        expect(categoryBudget(ledger, "rent", oct)).toMatchObject({
+            effectiveLimit: 0,
+            overBudget: false,
+            ownLimit: { amount: 1000, currency: "VES" },
+        });
+    });
+});
+
 describe("the numbers agree with the ledger overview", () => {
     const ledger = prepareLedger(october(), NOW);
     const { summary } = ledgerOverview(october(), NOW);

@@ -74,7 +74,7 @@ function EntriesList({
                                 <span className="text-muted-foreground text-app-caption block truncate">{meta}</span>
                             </span>
                             <span className={`${FIGURE} text-app-label shrink-0 font-medium whitespace-nowrap`}>
-                                {fmt.amount(entry.amount)}
+                                {fmt.entry(entry)}
                             </span>
                             <span aria-hidden className="text-muted-foreground shrink-0">
                                 ›

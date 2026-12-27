@@ -204,7 +204,7 @@ function MatchedEvidence({
                             {copy.detected.gapDays({ count: gap })}
                         </span>
                     )}
-                    <span className="dash-figure whitespace-nowrap">{cash.plain(entry.worth)}</span>
+                    <span className="dash-figure whitespace-nowrap">{cash.entry(entry)}</span>
                 </EvidenceRow>
             ))}
             <div className="text-app-label flex items-center justify-between gap-3 py-3.5">
@@ -245,7 +245,7 @@ function MatchedEvidencePhone({
                             </>
                         )}
                     </span>
-                    <span className="dash-figure shrink-0 whitespace-nowrap">{cash.plain(entry.worth)}</span>
+                    <span className="dash-figure shrink-0 whitespace-nowrap">{cash.entry(entry)}</span>
                 </div>
             ))}
         </div>

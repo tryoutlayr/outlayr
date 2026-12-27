@@ -124,7 +124,7 @@ export function CashFlow() {
                             { income: false, label: t("insights.cashFlow.out"), magnitude: spent, positive: false },
                             {
                                 income: !over,
-                                label: t(over ? "insights.cashFlow.savings" : "insights.cashFlow.kept"),
+                                label: `${t(over ? "insights.cashFlow.savings" : "insights.cashFlow.kept")}${result.exact || hidden ? "" : ` · ${currency}?`}`,
                                 magnitude: Math.abs(net),
                                 positive: !over,
                             },

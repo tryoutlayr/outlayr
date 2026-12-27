@@ -59,6 +59,7 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
     const locked = useProLocked();
     const money = (amount: number) =>
         hideAmounts ? maskedAmount(currency) : formatAmount(Math.abs(amount), currency, showCents, language);
+    const mark = recap.exact || hideAmounts ? null : `${currency}?`;
     // A deep link can open any month for anyone, so only the offer the opener would show spends the month.
     const due = monthlyRecapOfferMonth({ blocked: false, locked, now: new Date(nowMs), zone, seen: 0 });
     const spends =
@@ -126,7 +127,7 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
 
                     <View className="pt-4">
                         <MonoLabel>{t("pro.recap.spent")}</MonoLabel>
-                        <View className="pt-0.5">
+                        <View className="flex-row items-baseline gap-2 pt-0.5">
                             <HeroNumber
                                 amount={recap.spent}
                                 brandFace
@@ -135,6 +136,9 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
                                 sign="-"
                                 size={NARROW_FIGURE}
                             />
+                            {mark === null ? null : (
+                                <Text className="text-subtle text-label font-sans-semibold">{mark}</Text>
+                            )}
                         </View>
                     </View>
 

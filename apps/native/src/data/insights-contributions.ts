@@ -80,20 +80,31 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
     const liveCategories = new Set(categoryRows.filter((row) => row.deletedAt === null).map((row) => row.id));
     const parts = partsByEntryIn(partRows, liveCategories);
     const valued = valueDatedRowsIn(rows, valuation.displayCurrency, valuation.rates);
-    const wholeById = new Map(rows.map((row, index) => [row.id, valued[index] ?? 0]));
+    const wholeById = new Map<string, number>();
+    for (const [index, row] of rows.entries()) {
+        const value = valued[index] ?? null;
+        if (value !== null) {
+            wholeById.set(row.id, value);
+        }
+    }
 
-    const entries: LedgerContribution[] = rows.map((row, index) => ({
-        // `amount` is the valued amount from here down, not the row's stored one.
-        amount: valued[index] ?? 0,
-        categoryId: row.categoryId,
-        date: row.date,
-        id: row.id,
-        income: row.income,
-        parentId: row.categoryId ? (parents.get(row.categoryId) ?? null) : null,
-    }));
+    const entries: LedgerContribution[] = rows.map((row, index) => {
+        const value = valued[index] ?? null;
+        return {
+            // `amount` is the valued amount from here down, not the row's stored one.
+            amount: value ?? 0,
+            categoryId: row.categoryId,
+            date: row.date,
+            id: row.id,
+            income: row.income,
+            parentId: row.categoryId ? (parents.get(row.categoryId) ?? null) : null,
+            unvalued: value === null,
+        };
+    });
 
     const expanded: LedgerContribution[] = rows.flatMap((row, index) => {
-        const whole = { amount: valued[index] ?? 0, categoryId: row.categoryId };
+        const value = valued[index] ?? null;
+        const whole = { amount: value ?? 0, categoryId: row.categoryId };
         return allocationsFor(whole, parts.get(row.id) ?? []).map(({ amount, categoryId }) => ({
             amount,
             categoryId,
@@ -101,6 +112,7 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
             id: row.id,
             income: row.income,
             parentId: categoryId ? (parents.get(categoryId) ?? null) : null,
+            unvalued: value === null,
         }));
     });
 

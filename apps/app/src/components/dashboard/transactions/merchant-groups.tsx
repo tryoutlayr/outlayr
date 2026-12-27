@@ -166,6 +166,10 @@ export function MerchantGroups({
     const { columns } = useIntlayer("dashboard-ledger");
     const date = useDateFormat();
     const { money } = useDisplayFormat();
+    const spentOn = (row: FoldedRow) => {
+        const { shown } = figureOf(ledger, row);
+        return money(-shown.amount, shown.currency);
+    };
     const numberLocale = useNumberLocale();
     const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
     const [ruleRows, setRuleRows] = useState<readonly FoldedRow[] | null>(null);
@@ -430,7 +434,7 @@ export function MerchantGroups({
                                             <span
                                                 className={`${FIGURE} text-app-spend ms-auto shrink-0 text-end font-medium`}
                                             >
-                                                {money(-figureOf(ledger, row).amount, ledger.currency)}
+                                                {spentOn(row)}
                                             </span>
                                         </button>
                                     ))}

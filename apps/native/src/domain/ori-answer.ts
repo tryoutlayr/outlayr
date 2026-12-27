@@ -1,7 +1,7 @@
 import type { QuestionPeriod, VoiceQuestion } from "@outlayr/backend/confect/lib/voiceQuestion";
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
-import { rowsByPart } from "@outlayr/money/split";
+import { allocationsFor, rowsByPart } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
@@ -36,6 +36,8 @@ export interface OriEntryRow {
     name: string;
     date: Date;
     amount: number;
+    /** The entry's own currency when no rate converts it; the display currency otherwise. */
+    currency: string | null;
 }
 
 export interface OriFlowRow {
@@ -59,6 +61,8 @@ export interface OriPreviousPeriod {
 export interface OriMeasureAnswer {
     currency: string;
     entries: number;
+    /** False when a matching row in the asked window has no rate, so the total leaves it out. */
+    exact: boolean;
     periodLabel: string;
     previous: OriPreviousPeriod | null;
     rows: readonly OriMeasureRow[];
@@ -115,6 +119,9 @@ export interface OriMeasureInput {
 interface OriContribution extends InsightsContribution {
     id: string;
     note: string;
+    /** The part's amount in the entry's own currency, for showing an unvalued entry as logged. */
+    ownAmount: number;
+    currency: string | null;
 }
 export interface OriFilters {
     accountIds: ReadonlySet<string> | null;
@@ -304,14 +311,17 @@ function categoryRows(
 /** The biggest entries, a split one counted only for the parts asked about. */
 function entryRows(
     rows: readonly OriContribution[],
-    categoriesById: ReadonlyMap<string, CategoryMeta>
+    categoriesById: ReadonlyMap<string, CategoryMeta>,
+    displayedCurrency: string
 ): OriMeasureRow[] {
     const byId = new Map<string, OriEntryRow>();
-    for (const { amount, categoryId, date, id, note } of rows) {
+    for (const { amount, categoryId, currency, date, id, note, ownAmount, unvalued } of rows) {
         const seen = byId.get(id);
         const categoryName = categoryId === null ? null : (categoriesById.get(categoryId)?.name ?? null);
+        const value = unvalued ? ownAmount : amount;
         byId.set(id, {
-            amount: amount + (seen?.amount ?? 0),
+            amount: value + (seen?.amount ?? 0),
+            currency: unvalued ? currency : displayedCurrency,
             date,
             id,
             kind: "entry",
@@ -329,7 +339,15 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
     const { accountIds, categoryIds, matching, scopeName, unknown } = filters;
     const values = valueDatedRowsIn(transactions, currency, rates);
     const asked = transactions
-        .map((row, index) => ({ ...row, amount: values[index] ?? 0 }))
+        .map((row, index) => {
+            const value = values[index] ?? null;
+            return {
+                ...row,
+                amount: value ?? 0,
+                originalAmount: row.amount,
+                unvalued: value === null,
+            };
+        })
         .filter(
             (row) =>
                 unknown === null &&
@@ -337,25 +355,41 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
                 (accountIds === null || (row.accountId !== null && accountIds.has(row.accountId))) &&
                 (matching === null || matchesText([row.note, row.details], matching))
         );
+    const partIndex = new Map<string, number>();
     const contributions = rowsByPart(asked, parts, (row) => row.id)
-        .map((row): OriContribution => ({
-            amount: row.amount,
-            categoryId: row.categoryId,
-            date: row.date,
-            id: row.id,
-            income: row.income,
-            note: row.note,
-            parentId: row.categoryId === null ? null : (categoriesById.get(row.categoryId)?.parentId ?? null),
-        }))
+        .map((row): OriContribution => {
+            const index = partIndex.get(row.id) ?? 0;
+            partIndex.set(row.id, index + 1);
+            const explicit = parts.get(row.id);
+            const ownAmount =
+                row.unvalued && explicit
+                    ? (allocationsFor({ amount: row.originalAmount, categoryId: row.categoryId }, explicit)[index]
+                          ?.amount ?? row.originalAmount)
+                    : row.originalAmount;
+            return {
+                amount: row.amount,
+                categoryId: row.categoryId,
+                currency: row.currency,
+                date: row.date,
+                id: row.id,
+                income: row.income,
+                note: row.note,
+                ownAmount,
+                parentId: row.categoryId === null ? null : (categoriesById.get(row.categoryId)?.parentId ?? null),
+                unvalued: row.unvalued,
+            };
+        })
         .filter(({ categoryId }) => categoryIds === null || (categoryId !== null && categoryIds.has(categoryId)));
 
     const current = within(contributions, window.start, window.end, now);
+    const exact = !current.some((row) => row.unvalued);
     const { previous } = window;
     const moneyIn = sumOf(current.filter((row) => row.income));
     const moneyOut = sumOf(current.filter((row) => !row.income));
     const answer = {
         currency,
         entries: new Set(current.map(({ id }) => id)).size,
+        exact,
         periodLabel: window.label,
         previous:
             previous === null || subject === "net"
@@ -379,6 +413,6 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
     const rows =
         scopeName === null
             ? categoryRows(current, categoriesById, subject, window, total, input)
-            : entryRows(current, categoriesById);
+            : entryRows(current, categoriesById, currency);
     return { ...answer, rows, total };
 }

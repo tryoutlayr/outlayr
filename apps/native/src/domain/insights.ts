@@ -31,6 +31,8 @@ export interface InsightsContribution {
     date: Date;
     income: boolean;
     parentId: string | null;
+    /** No rate converts the entry, so `amount` is 0 and a total holding it is incomplete. */
+    unvalued?: boolean;
 }
 
 export interface CategoryMeta {

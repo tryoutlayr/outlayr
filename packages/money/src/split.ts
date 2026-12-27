@@ -69,16 +69,22 @@ export function rowsByPart<Row extends SplittableRow>(
     });
 }
 
-/** One row per part, `amount` now valued. The entry is valued whole: converting each part can move its total. */
+/**
+ * One row per part, `amount` now valued: 0 and `unvalued` when no rate converts the entry. The entry is valued whole,
+ * since converting each part can move its total.
+ */
 export function valuedByPart<Row extends DatedValuable & Allocation & { id: string }>(
     rows: readonly Row[],
     parts: PartsByEntry,
     displayCurrency: string,
     rates: RateTable
-): Row[] {
+): (Row & { unvalued: boolean })[] {
     const values = valueDatedRowsIn(rows, displayCurrency, rates);
     return rowsByPart(
-        rows.map((row, index) => ({ ...row, amount: values[index] ?? 0 })),
+        rows.map((row, index) => {
+            const value = values[index] ?? null;
+            return { ...row, amount: value ?? 0, unvalued: value === null };
+        }),
         parts,
         (row) => row.id
     );

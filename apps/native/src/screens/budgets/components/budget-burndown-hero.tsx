@@ -1,13 +1,13 @@
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
-import { useState } from "react";
+import { use, useState } from "react";
 import { View } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 import { GestureDetector, useTapGesture } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { HeroNumber } from "@/components/amount-text";
+import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { MeasureStrip } from "@/components/import-sheet/measure-strip";
 import type { MeasureStripCell } from "@/components/import-sheet/measure-strip";
 import { MonoLabel } from "@/components/mono-label";
@@ -23,6 +23,7 @@ import { burndownVerdict } from "@/domain/budget-verdict";
 import { monthAbbrev } from "@/domain/dates";
 import { formatAmount } from "@/domain/money";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import type { TranslateFn } from "@/i18n/context";
 import type { Language } from "@/i18n/languages";
 import { useScreenSize } from "@/navigation/screen-frame";
 
@@ -49,6 +50,45 @@ export function formatDayMonth(date: Date, language: Language, zone = DEVICE_ZON
     return `${zonedCalendar(zone).parts(date.getTime()).date} ${monthAbbrev(date, language, zone)}`;
 }
 
+function heroCopy({
+    budget,
+    balanceLabel,
+    mark,
+    over,
+    period,
+    scrubLabel,
+    unconverted,
+    t,
+}: {
+    budget: MainBudgetView;
+    balanceLabel: string;
+    mark: string | null;
+    over: boolean;
+    period: string;
+    scrubLabel: string | null;
+    unconverted: boolean;
+    t: TranslateFn;
+}) {
+    let status: string | null = null;
+    if (!unconverted) {
+        status = over ? t("budgets.hero.overBudget") : t("budgets.hero.leftPeriod", { period });
+    }
+    let footnote: string | null = status;
+    if (scrubLabel !== null) {
+        footnote = status === null ? scrubLabel : t("budgets.hero.onDate", { date: scrubLabel, label: status });
+    }
+    let accessibilityLabel: string;
+    if (unconverted) {
+        accessibilityLabel = [budget.name, balanceLabel, mark].filter(Boolean).join(", ");
+    } else {
+        const amount = `${balanceLabel}${mark === null ? "" : ` ${mark}`}`;
+        accessibilityLabel = over
+            ? t("budgets.hero.a11yOver", { amount, name: budget.name })
+            : t("budgets.hero.a11yLeft", { amount, name: budget.name, period });
+    }
+    return { accessibilityLabel, footnote };
+}
+
 export function BudgetBurndownHero({
     budget,
     burndown,
@@ -61,6 +101,7 @@ export function BudgetBurndownHero({
     const { showCents } = useDisplaySettings().state;
     const t = useTranslation();
     const { language } = useLanguage();
+    const hidden = use(AmountsHiddenContext);
     const { width: screenWidth } = useScreenSize();
     const [measured, setMeasured] = useState(0);
     const [scrubDay, setScrubDay] = useState<number | null>(null);
@@ -68,20 +109,31 @@ export function BudgetBurndownHero({
     const now = new Date(nowMs);
     const period = t(budgetPeriodPhrase(budget.type));
     const isDay = budget.type === BUDGET_TYPE.day;
-    const showChart = burndown != null && !isDay;
+    const unconverted = !budget.exact && budget.limit === 0;
+    const mark = budget.exact || hidden ? null : `${currency}?`;
+    const figureCurrency = unconverted ? (budget.currency ?? currency) : currency;
+    const showChart = burndown != null && !isDay && !unconverted;
 
     const scrubbed = scrubDay == null ? null : (burndown?.points[scrubDay - 1] ?? null);
-    const balance = scrubbed ? scrubbed.balance : budget.leftover;
-    const over = balance < 0;
+    let balance = budget.leftover;
+    if (unconverted) {
+        balance = budget.storedLimit;
+    } else if (scrubbed) {
+        const { balance: scrubbedBalance } = scrubbed;
+        balance = scrubbedBalance;
+    }
+    const over = !unconverted && balance < 0;
     const scrubLabel = scrubbed
         ? formatDayMonth(budgetDay(budget.window, scrubbed.day), language, budget.window.zone)
         : null;
 
-    const balanceLabel = formatAmount(Math.abs(balance), currency, showCents, language);
-    const perDay = budget.leftover < 0 ? null : leftPerDay(budget.leftover, budget.window, now);
+    const balanceLabel = formatAmount(Math.abs(balance), figureCurrency, showCents, language);
+    const perDay = unconverted || budget.leftover < 0 ? null : leftPerDay(budget.leftover, budget.window, now);
     const measures: MeasureStripCell[] = [
         {
-            figure: formatAmount(budget.amount, currency, false, language),
+            figure: unconverted
+                ? formatAmount(budget.storedLimit, figureCurrency, false, language)
+                : formatAmount(budget.amount, currency, false, language),
             key: "limit",
             label: t("budgets.measure.limit"),
         },
@@ -99,8 +151,16 @@ export function BudgetBurndownHero({
         });
     }
 
-    const status = over ? t("budgets.hero.overBudget") : t("budgets.hero.leftPeriod", { period });
-    const footnote = scrubLabel ? t("budgets.hero.onDate", { date: scrubLabel, label: status }) : status;
+    const { accessibilityLabel, footnote } = heroCopy({
+        balanceLabel,
+        budget,
+        mark,
+        over,
+        period,
+        scrubLabel,
+        t,
+        unconverted,
+    });
 
     const chartWidth = measured > 0 ? measured + BLEED * 2 : screenWidth - 24;
 
@@ -122,21 +182,7 @@ export function BudgetBurndownHero({
             {/* A tap gesture, not a Pressable: RN's responder cannot arbitrate with the chart's RNGH pan,
                 which would claim every touch and stop the card opening. */}
             <GestureDetector gesture={openDetail}>
-                <View
-                    accessibilityLabel={
-                        over
-                            ? t("budgets.hero.a11yOver", {
-                                  amount: balanceLabel,
-                                  name: budget.name,
-                              })
-                            : t("budgets.hero.a11yLeft", {
-                                  amount: balanceLabel,
-                                  name: budget.name,
-                                  period,
-                              })
-                    }
-                    accessibilityRole="button"
-                >
+                <View accessibilityLabel={accessibilityLabel} accessibilityRole="button">
                     <View onLayout={onLayout}>
                         <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
                             <MonoLabel>{t("budgets.hero.eyebrow", { period: period.toUpperCase() })}</MonoLabel>
@@ -147,17 +193,20 @@ export function BudgetBurndownHero({
                             </MonoLabel>
                         </View>
 
-                        <View className="pt-2">
+                        <View className="flex-row items-baseline gap-2 pt-2">
                             <HeroNumber
                                 amount={Math.abs(balance)}
-                                code={currency}
+                                code={figureCurrency}
                                 showCents={showCents}
                                 sign=""
                                 size={40}
                                 toneClass={over ? "text-over-budget" : "text-foreground"}
                             />
+                            {mark === null ? null : (
+                                <Text className="text-subtle text-label font-sans-semibold">{mark}</Text>
+                            )}
                         </View>
-                        <Text className="text-footnote text-muted pt-0.5">{footnote}</Text>
+                        {footnote === null ? null : <Text className="text-footnote text-muted pt-0.5">{footnote}</Text>}
                     </View>
 
                     {showChart && burndown ? (
@@ -167,7 +216,7 @@ export function BudgetBurndownHero({
                                 height={CHART_HEIGHT}
                                 limit={budget.amount}
                                 onScrub={setScrubDay}
-                                scrubValue={`${balanceLabel} ${footnote}`}
+                                scrubValue={[balanceLabel, mark, footnote].filter(Boolean).join(" ")}
                                 width={chartWidth}
                             />
                         </View>
@@ -190,7 +239,9 @@ export function BudgetBurndownHero({
                 </View>
             </GestureDetector>
 
-            {scrubbed || isDay ? null : <HeroVerdict burndown={burndown} currency={currency} dominant={dominant} />}
+            {scrubbed || isDay || unconverted ? null : (
+                <HeroVerdict burndown={burndown} currency={currency} dominant={dominant} />
+            )}
         </View>
     );
 }

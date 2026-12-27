@@ -74,6 +74,7 @@ export function EntryAllFields({
     const categoryName = useCategoryName();
     const { money } = useDisplayFormat();
     const raw = catalogOf(ledger).transaction(row.id);
+    const { shown } = figureOf(ledger, row);
     const top = ledger.categories.get(row.topId);
     const merchantName = row.note.trim() || (top ? categoryName(top) : "");
     const categoryTrigger = useRef<HTMLButtonElement>(null);
@@ -109,11 +110,7 @@ export function EntryAllFields({
                 onDelete={onDelete}
                 onEditMerchant={row.feeFor === null && onEditMerchant ? () => onEditMerchant(row.id) : undefined}
                 onLogAgain={logAgain}
-                total={money(
-                    row.income ? figureOf(ledger, row).amount : -figureOf(ledger, row).amount,
-                    ledger.currency,
-                    "always"
-                )}
+                total={money(row.income ? shown.amount : -shown.amount, shown.currency, "always")}
             >
                 <EntryRecord editable entry={doc} merchant={merchantName} />
             </EntryEditor>

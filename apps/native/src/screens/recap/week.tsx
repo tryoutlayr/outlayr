@@ -2,11 +2,12 @@ import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
+import { use } from "react";
 import { ScrollView, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeroNumber } from "@/components/amount-text";
+import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { CloseToolbar } from "@/components/close-toolbar";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
@@ -90,6 +91,8 @@ export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
     const nowMs = useNow();
     const week = recapWeek(weekKey, new Date(nowMs), firstWeekday, zone);
     const recap = useWeekRecap(db, nowMs, week);
+    const hidden = use(AmountsHiddenContext);
+    const mark = recap.exact || hidden ? null : `${currency}?`;
     const quiet = recap.entries === 0;
     const priorLabel = t("insights.weekRecap.priorLabel");
     const change = recap.spentChange;
@@ -128,7 +131,7 @@ export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
                         </>
                     ) : (
                         <>
-                            <View className="pt-0.5">
+                            <View className="flex-row items-baseline gap-2 pt-0.5">
                                 <HeroNumber
                                     amount={recap.spent}
                                     brandFace
@@ -137,6 +140,9 @@ export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
                                     sign="-"
                                     size={40}
                                 />
+                                {mark === null ? null : (
+                                    <Text className="text-subtle text-label font-sans-semibold">{mark}</Text>
+                                )}
                             </View>
                             <View className="border-border mt-5 flex-row border-t pt-3">
                                 <View className="flex-1 gap-0.5">

@@ -145,10 +145,20 @@ export interface BudgetsOverview {
 
 /** What the KPIs and the panel read: the overall limit when there is one, otherwise the category limits together. */
 export function headline(model: BudgetsOverview) {
-    const { overall, totals } = model;
-    return overall
-        ? { limit: overall.standing.effectiveLimit, spent: overall.standing.spent }
-        : { limit: totals.limits, spent: totals.spent };
+    const { lines, overall, totals } = model;
+    if (overall) {
+        const { effectiveLimit, overBudget, remaining, spent } = overall.standing;
+        return { left: remaining, limit: effectiveLimit, over: overBudget, spent };
+    }
+    // Limits no rate converts can't say the month is over them.
+    const known = lines.every((line) => line.standing.ownLimit === null);
+    const left = totals.limits - totals.spent;
+    return {
+        left: known ? left : Math.max(left, 0),
+        limit: totals.limits,
+        over: known && left < 0,
+        spent: totals.spent,
+    };
 }
 
 const liveBudgets = (ledger: Ledger) =>
@@ -228,7 +238,7 @@ function riskOf(line: BudgetLine, phase: Phase) {
     const limit = line.standing.effectiveLimit;
     const spent = phase === "current" ? (line.pace.projected ?? line.standing.spent) : line.standing.spent;
     if (limit <= 0) {
-        return spent > 0 ? Number.POSITIVE_INFINITY : 0;
+        return spent > 0 && line.standing.exact ? Number.POSITIVE_INFINITY : 0;
     }
     return spent / limit;
 }

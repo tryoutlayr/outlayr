@@ -128,9 +128,11 @@ describe("everyDay", () => {
 describe("budgetRows", () => {
     const standing = (spent: number, effectiveLimit: number): CategoryBudget => ({
         effectiveLimit,
+        exact: true,
         from: "2026-10-01",
         limit: effectiveLimit,
         overBudget: spent > effectiveLimit,
+        ownLimit: null,
         period: "monthly",
         remaining: effectiveLimit - spent,
         runOut: null,

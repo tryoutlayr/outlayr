@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import { DatabaseReader } from "../_generated/services";
 import accountsTable from "../_generated/tables/accounts";
 import appMetaTable from "../_generated/tables/appMeta";
+import budgetPlansTable from "../_generated/tables/budgetPlans";
 import exchangeRatesTable from "../_generated/tables/exchangeRates";
 
 export const exchangeRatesFor = Effect.fn("Ledger.exchangeRatesFor")(function* exchangeRatesFor(userId: string) {
@@ -16,12 +17,16 @@ export const exchangeRatesFor = Effect.fn("Ledger.exchangeRatesFor")(function* e
             .table(appMetaTable)
             .get("by_user_and_key", userId, key)
             .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
-    const [currency, favourites, accounts] = yield* Effect.all(
+    const [currency, favourites, accounts, plans] = yield* Effect.all(
         [
             setting("currency"),
             setting("favouriteCurrencies"),
             reader
                 .table(accountsTable)
+                .index("by_user_and_seq", (q) => q.eq("userId", userId))
+                .collect(),
+            reader
+                .table(budgetPlansTable)
                 .index("by_user_and_seq", (q) => q.eq("userId", userId))
                 .collect(),
         ],
@@ -31,6 +36,8 @@ export const exchangeRatesFor = Effect.fn("Ledger.exchangeRatesFor")(function* e
         currency?.value ?? "USD",
         ...parseFavourites(favourites?.value ?? null),
         ...accounts.filter((row) => row.deletedAt === null).map((row) => row.currency),
+        // A plan stores no USD value, so one set before the main currency changed needs its own rate.
+        ...plans.flatMap((row) => (row.deletedAt === null && row.currency !== null ? [row.currency] : [])),
     ]);
     const pairs: { quote: string; rateType: MarketRateType }[] = [...quoted]
         .filter((quote) => !isUsdValued(quote))

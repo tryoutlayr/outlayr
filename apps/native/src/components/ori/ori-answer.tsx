@@ -41,6 +41,8 @@ interface AnswerProps {
 interface Figure {
     amount: number;
     code: string;
+    /** The `USD?` mark a total that leaves money out carries. */
+    mark?: string;
     /** Opens the screen this figure lives on. */
     onPress?: () => void;
     toneClass?: string;
@@ -51,7 +53,7 @@ function Chevron() {
     return <HugeiconsIcon color={colors.subtle} icon={ArrowRight01Icon} size={16} strokeWidth={2.2} />;
 }
 
-function Hero({ amount, code, onPress, toneClass }: Figure) {
+function Hero({ amount, code, mark, onPress, toneClass }: Figure) {
     const hidden = use(AmountsHiddenContext);
     const { shown, spoken } = useOriMoney();
     const number = hidden ? (
@@ -61,21 +63,28 @@ function Hero({ amount, code, onPress, toneClass }: Figure) {
     ) : (
         <HeroNumber amount={amount} code={code} sign={amount < 0 ? "-" : ""} size={HERO_SIZE} toneClass={toneClass} />
     );
+    const figure = (
+        <View className="flex-row items-baseline gap-2">
+            {number}
+            {mark === undefined ? null : <Text className="text-subtle text-label font-sans-semibold">{mark}</Text>}
+        </View>
+    );
+    const label = mark === undefined ? spoken(amount, code) : `${spoken(amount, code)} ${mark}`;
     if (onPress === undefined) {
         return (
-            <View accessibilityLabel={spoken(amount, code)} accessible>
-                {number}
+            <View accessibilityLabel={label} accessible>
+                {figure}
             </View>
         );
     }
     return (
         <Pressable
-            accessibilityLabel={spoken(amount, code)}
+            accessibilityLabel={label}
             accessibilityRole="button"
             className="flex-row items-center justify-between active:opacity-60"
             onPress={onPress}
         >
-            {number}
+            {figure}
             <Chevron />
         </Pressable>
     );
@@ -96,9 +105,8 @@ function Answer({
     title: string;
 }) {
     const { spoken } = useOriMoney();
-    const announcement = [title, figure ? spoken(figure.amount, figure.code) : null, note, footnote]
-        .filter(Boolean)
-        .join(", ");
+    const spokenFigure = figure ? [spoken(figure.amount, figure.code), figure.mark].filter(Boolean).join(" ") : null;
+    const announcement = [title, spokenFigure, note, footnote].filter(Boolean).join(", ");
     useMirror([announcement], ([next]) => {
         AccessibilityInfo.announceForAccessibility(next);
         return undefined;
@@ -262,6 +270,7 @@ function MeasureAnswer({ nowMs, onOpen, question, subject }: AnswerProps & { sub
     const t = useTranslation();
     const { language } = useLanguage();
     const { shown } = useOriMoney();
+    const hidden = use(AmountsHiddenContext);
     const db = useDatabase();
     const { zone } = useInsightsCalendar(db);
     const answer = useMeasureAnswer(db, question, subject, nowMs);
@@ -276,7 +285,7 @@ function MeasureAnswer({ nowMs, onOpen, question, subject }: AnswerProps & { sub
             return [
                 {
                     amount: row.amount,
-                    code: currency,
+                    code: row.currency ?? currency,
                     detail: formatSentenceDate(row.date, language, zone),
                     href: { params: { id: row.id }, pathname: "/transactions/[id]" },
                     key: row.id,
@@ -300,7 +309,12 @@ function MeasureAnswer({ nowMs, onOpen, question, subject }: AnswerProps & { sub
     });
     return (
         <Answer
-            figure={{ amount: total, code: currency, toneClass: subject === "income" ? "text-income" : undefined }}
+            figure={{
+                amount: total,
+                code: currency,
+                mark: answer.exact || hidden ? undefined : `${currency}?`,
+                toneClass: subject === "income" ? "text-income" : undefined,
+            }}
             footnote={
                 answer.entries === 0 ? t("voice.answer.empty") : t("voice.answer.basedOn", { count: answer.entries })
             }

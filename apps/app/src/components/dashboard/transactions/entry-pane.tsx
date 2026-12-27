@@ -719,15 +719,15 @@ function EntryReadPane({
             >
                 <EntryHeader
                     commit={commit}
-                    currency={ledger.currency}
+                    currency={figure.shown.currency}
                     doc={entryDoc}
-                    foreign={foreign}
+                    foreign={row.unvalued ? null : foreign}
                     foreignAmount={foreignAmount}
                     imageUrl={photoSrc(raw?.imageKey)}
                     income={row.income}
                     merchantName={merchantName}
                     onEditMerchant={merchantEdit}
-                    signed={row.income ? figure.amount : -figure.amount}
+                    signed={row.income ? figure.shown.amount : -figure.shown.amount}
                     when={when}
                 />
                 <EntrySentenceLine

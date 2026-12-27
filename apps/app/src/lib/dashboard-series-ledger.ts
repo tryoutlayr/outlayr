@@ -22,6 +22,8 @@ export interface LedgerRow {
     amount: number;
     at: number;
     categoryId: string | null;
+    /** The entry's own currency, which `original` is in. */
+    currency: string;
     day: string;
     feeFor: string | null;
     id: string;
@@ -30,6 +32,8 @@ export interface LedgerRow {
     original: number;
     parentId: string | null;
     topId: string;
+    /** No rate converts it: `amount` is 0, so totals leave it out and the row shows `original`. */
+    unvalued: boolean;
 }
 
 export interface LedgerTransfer {
@@ -43,6 +47,8 @@ export interface LedgerTransfer {
     sent: number;
     sentCurrency: string;
     toId: string;
+    /** No rate converts what was sent: `amount` is 0 and the row shows `sent`. */
+    unvalued: boolean;
 }
 
 export interface LedgerCategory {
@@ -86,6 +92,23 @@ export const openAccounts = (books: Pick<LedgerBooks, "accounts">) =>
         .filter((row) => row.deletedAt === null && (row.archivedAt ?? null) === null)
         .toSorted(byAccountOrder);
 
+/** The fields that say how a row prints. */
+export type PrintedRow = Pick<LedgerRow, "amount" | "currency" | "original" | "unvalued">;
+
+/** What a row prints: the converted amount, or its own in its own currency when no rate converts it. */
+export function shownOf(
+    ledger: Pick<Ledger, "currency">,
+    row: PrintedRow | Pick<LedgerTransfer, "amount" | "sent" | "sentCurrency" | "unvalued">,
+    amount = row.amount
+) {
+    if (!row.unvalued) {
+        return { amount, currency: ledger.currency };
+    }
+    return "sent" in row
+        ? { amount: row.sent, currency: row.sentCurrency }
+        : { amount: row.original, currency: row.currency };
+}
+
 export const startOfDay = (ledger: Pick<Ledger, "offsetAt">, day: string) =>
     dayStart(wallMidnight(day), ledger.offsetAt);
 
@@ -95,17 +118,19 @@ export const endOfDay = (ledger: Pick<Ledger, "offsetAt">, day: string) =>
 type Entry = LedgerBooks["transactions"][number];
 type Unfiled = Omit<LedgerRow, "parentId" | "topId">;
 
-const unfiled = (row: Entry, amount: number, offsetAt: OffsetAt): Unfiled => ({
+const unfiled = (row: Entry, value: number | null, currency: string, offsetAt: OffsetAt): Unfiled => ({
     accountId: row.accountId ?? null,
-    amount,
+    amount: value ?? 0,
     at: row.date,
     categoryId: row.categoryId,
+    currency: row.currency ?? currency,
     day: isoDay(row.date, offsetAt(row.date)),
     feeFor: row.feeForId ?? row.transferId ?? null,
     id: row.localId,
     income: row.income,
     note: row.note,
     original: row.amount,
+    unvalued: value === null,
 });
 
 // Valuing every entry is the expensive stage, so it reads only what a value depends on.
@@ -134,8 +159,8 @@ const valuedEntries = lastBy(
         const laterValues = valuesIn(later);
         return {
             offsetAt,
-            rows: happened.map((row, index) => unfiled(row, values[index] ?? 0, offsetAt)),
-            upcoming: later.map((row, index) => unfiled(row, laterValues[index] ?? 0, offsetAt)),
+            rows: happened.map((row, index) => unfiled(row, values[index] ?? null, currency, offsetAt)),
+            upcoming: later.map((row, index) => unfiled(row, laterValues[index] ?? null, currency, offsetAt)),
         };
     }
 );
@@ -191,6 +216,7 @@ const filedEntries = lastBy(
                 date: wall(row.at, offsetAt(row.at)),
                 day: row.day,
                 parentId: row.parentId,
+                unvalued: row.unvalued,
             };
             for (const id of new Set([row.categoryId, row.parentId])) {
                 if (id !== null) {
@@ -262,6 +288,7 @@ const movedTransfers = lastBy(
             sent: row.fromAmount,
             sentCurrency: row.fromCurrency,
             toId: row.toAccountId,
+            unvalued: (movedValues[index] ?? null) === null,
         }));
     }
 );
@@ -312,6 +339,16 @@ export interface Scope {
 export const inScope = (scope: Scope) => {
     const chosen = new Set(scope.accounts);
     return (row: LedgerRow) => chosen.size === 0 || (row.accountId !== null && chosen.has(row.accountId));
+};
+
+/** How many entries the totals of these days leave out, for want of an exchange rate. */
+export const leftOutBetween = (
+    ledger: Pick<Ledger, "rows">,
+    scope: Scope,
+    { from, to }: { from: string; to: string }
+) => {
+    const wanted = inScope(scope);
+    return ledger.rows.filter((row) => row.unvalued && row.day >= from && row.day <= to && wanted(row)).length;
 };
 
 const scopedMemo = new WeakMap<readonly LedgerRow[], Map<string, readonly LedgerRow[]>>();

@@ -1,5 +1,6 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
+import { settingsOf } from "@outlayr/money/ledger-view";
 import { useMirror } from "@outlayr/shared/lifecycle";
 import { convexCollectionOptions } from "@tanstack/convex-db-collection";
 import { collectionOptions, useDbClient } from "@tanstack/react-db";
@@ -14,7 +15,7 @@ import type {
     UtilsRecord,
 } from "@tanstack/react-db";
 import { ConvexError } from "convex/values";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { convexClient } from "./convex";
 import { CONVEX, SERVER, serverSeeds } from "./db";
@@ -335,8 +336,16 @@ export function showMeta(db: DbClient, { key, updatedAt, value }: MetaRow) {
 
 export type ExchangeRate = LedgerBooks["exchangeRates"][number];
 
-export function useMissingRates(books: LedgerBooks) {
+const inCurrency = (books: LedgerBooks, currency: string): LedgerBooks => ({
+    ...books,
+    appMeta: [...books.appMeta.filter((row) => row.key !== "currency"), { key: "currency", value: currency }],
+});
+
+/** Fetches the rates the books need. After a main currency change, the books keep the previous currency until the new
+ * one's rates answer, or every total would leave its money out for a moment and then jump. */
+export function useRatedBooks(books: LedgerBooks): LedgerBooks {
     const db = useDbClient();
+    const [answered, setAnswered] = useState<string | null>(null);
     const quoteKey = quotedCurrencies(books).join("|");
     useMirror([db, quoteKey], () => {
         if (!browserRatesPublic()) {
@@ -344,13 +353,22 @@ export function useMissingRates(books: LedgerBooks) {
         }
         const wanted = new Set(quoteKey === "" ? [] : quoteKey.split("|"));
         const at = rateWindowAt();
-        const stops = rateCursors(wanted).map((cursor) => {
+        const cursors = rateCursors(wanted);
+        const unanswered = new Set(cursors);
+        const answer = (cursor: number) => {
+            unanswered.delete(cursor);
+            if (unanswered.size === 0) {
+                setAnswered(quoteKey);
+            }
+        };
+        const stops = cursors.map((cursor) => {
             const watch = convexClient().watchQuery(api.exchangeRates.pullRates, { at, cursor });
             const apply = () => {
                 let page: ReturnType<typeof watch.localQueryResult>;
                 try {
                     page = watch.localQueryResult();
                 } catch {
+                    answer(cursor);
                     return;
                 }
                 if (page === undefined) {
@@ -365,6 +383,7 @@ export function useMissingRates(books: LedgerBooks) {
                 if (rows.length > 0) {
                     db.applyCollectionChunk({ collectionId: ledgerCollections.exchangeRates.id, rows });
                 }
+                answer(cursor);
             };
             const stop = watch.onUpdate(apply);
             apply();
@@ -376,6 +395,19 @@ export function useMissingRates(books: LedgerBooks) {
             }
         };
     });
+    const { currency } = settingsOf(books.appMeta);
+    const [shown, setShown] = useState(currency);
+    if (shown === currency) {
+        return books;
+    }
+    const ready =
+        rateCursors([currency]).length === 0 ||
+        (browserRatesPublic() ? answered === quoteKey : books.exchangeRates.some((row) => row.quote === currency));
+    if (!ready) {
+        return inCurrency(books, shown);
+    }
+    setShown(currency);
+    return books;
 }
 
 export const syncedTableNames = (): readonly SyncedTable[] => syncedTables;

@@ -27,7 +27,7 @@ export function useScheduleMoney() {
     const currencyOf = (schedule: Schedule) => schedule.seed.currency ?? ledger.currency;
     return {
         approx: (schedule: Schedule, sign: "always" | "auto" = "auto") =>
-            currencyOf(schedule) === ledger.currency
+            currencyOf(schedule) === ledger.currency || schedule.unvalued
                 ? null
                 : `${APPROX} ${money(schedule.worth, ledger.currency, sign)}`,
         ledger: (amount: number, sign: "always" | "auto" = "auto") => money(amount, ledger.currency, sign),
@@ -136,6 +136,8 @@ export interface HistoryGroup {
     count: number;
     from: string;
     to: string;
+    /** The charge's own amount and currency, when no rate converts it. */
+    own: { amount: number; currency: string } | null;
     worth: number;
 }
 
@@ -146,11 +148,16 @@ export function groupHistory(entries: readonly HistoryEntry[]) {
     const groups: HistoryGroup[] = [];
     for (const entry of sorted) {
         const last = groups.at(-1);
-        if (last && Math.abs(last.worth - entry.worth) < SAME_PRICE) {
+        const own = entry.unvalued ? { amount: entry.amount, currency: entry.currency } : null;
+        const samePrice =
+            last?.own && own
+                ? last.own.currency === own.currency && Math.abs(last.own.amount - own.amount) < SAME_PRICE
+                : last?.own === own && Math.abs(last.worth - entry.worth) < SAME_PRICE;
+        if (last && samePrice) {
             last.count += 1;
             last.from = entry.day;
         } else {
-            groups.push({ count: 1, from: entry.day, to: entry.day, worth: entry.worth });
+            groups.push({ count: 1, from: entry.day, own, to: entry.day, worth: entry.worth });
         }
     }
     return { groups, sorted, total: sorted.reduce((sum, entry) => sum + entry.worth, 0) };
@@ -284,7 +291,13 @@ export function HistoryRows({
                             {monthRange(group.from, group.to)} · {count}
                         </span>
                         <span className="dash-figure shrink-0 whitespace-nowrap">
-                            {copy.detail.each({ amount: cash.ledger(group.worth, sign) }).value}
+                            {
+                                copy.detail.each({
+                                    amount: group.own
+                                        ? money(group.own.amount, group.own.currency, sign)
+                                        : cash.ledger(group.worth, sign),
+                                }).value
+                            }
                         </span>
                     </div>
                 );
@@ -340,7 +353,9 @@ export function NextCharges({
                         key={charge.at}
                     >
                         <span className="min-w-0">{date.full(charge.day)}</span>
-                        <span className="dash-figure shrink-0 whitespace-nowrap">{cash.ledger(schedule.worth)}</span>
+                        <span className="dash-figure shrink-0 whitespace-nowrap">
+                            {schedule.unvalued ? cash.original(schedule) : cash.ledger(schedule.worth)}
+                        </span>
                     </div>
                 ))}
             </div>

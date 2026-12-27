@@ -127,7 +127,7 @@ export function EvidenceInspector({
                                                 </span>
                                             </span>
                                             <span className="font-mono font-medium whitespace-nowrap tabular-nums">
-                                                {fmt.amount(entry.amount)}
+                                                {fmt.entry(entry)}
                                             </span>
                                             <span aria-hidden className="text-muted-foreground shrink-0">
                                                 ›

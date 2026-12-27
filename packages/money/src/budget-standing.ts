@@ -31,6 +31,7 @@ export function budgetStanding(
     budget: StoredBudget,
     carries: boolean,
     spentThrough: (start: Date, last: Date) => number,
+    leavesOut: (start: Date, last: Date) => boolean,
     clock: BudgetClock
 ) {
     const window = advanceBudgetWindow(
@@ -39,36 +40,40 @@ export function budgetStanding(
         clock.now,
         true
     );
-    const spent = spentThrough(window.start, new Date(windowEndMs(window, clock.now.getTime())));
-    const limit = limitIn(
+    const last = new Date(windowEndMs(window, clock.now.getTime()));
+    const spent = spentThrough(window.start, last);
+    const valued = limitIn(
         budget,
         new Date(fromWall(window.start.getTime(), clock.offsetAt)),
         clock.currency,
         clock.rates
     );
-    const carry = carries
-        ? rolloverCarry({
-              anchor:
-                  budget.dateCreated === null
-                      ? window.start
-                      : wall(budget.dateCreated, clock.offsetAt(budget.dateCreated)),
-              current: window,
-              limit,
-              spentIn: (start, end) => spentThrough(start, lastMsBefore(end)),
-              type: budget.type,
-              wall: true,
-          }).credit
-        : 0;
+    const limit = valued ?? 0;
+    const anchor =
+        budget.dateCreated === null ? window.start : wall(budget.dateCreated, clock.offsetAt(budget.dateCreated));
+    const carry =
+        carries && valued !== null
+            ? rolloverCarry({
+                  anchor,
+                  current: window,
+                  limit,
+                  spentIn: (start, end) => spentThrough(start, lastMsBefore(end)),
+                  type: budget.type,
+                  wall: true,
+              }).credit
+            : 0;
     const amount = effectiveLimit(limit, carry);
     const decimals = decimalsFor(clock.currency);
     return {
         carryOver: roundMoney(carry, decimals),
         effectiveLimit: roundMoney(amount, decimals),
+        /** False when a rate is missing: spending is left out, or `limit` can't convert, reads 0 and is never over. */
+        exact: valued !== null && !leavesOut(carries && anchor < window.start ? anchor : window.start, last),
         from: wallDay(window.start),
         limit: roundMoney(limit, decimals),
-        overBudget: spent > amount,
+        overBudget: valued !== null && spent > amount,
         period: BUDGET_PERIODS.get(budget.type) ?? null,
-        remaining: roundMoney(amount - spent, decimals),
+        remaining: valued === null ? 0 : roundMoney(amount - spent, decimals),
         rollover: budget.rollover,
         spent: roundMoney(spent, decimals),
         to: wallDay(new Date(window.end.getTime() - 1)),

@@ -141,11 +141,11 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
     const entries = purchases
         .toSorted((a, b) => b.row.at - a.row.at)
         .slice(0, SHOWN_ENTRIES)
-        .map(({ row: entry, value }) => {
+        .map(({ row: entry }) => {
             const account = entry.accountId === null ? "" : (ledger.accounts.get(entry.accountId)?.name ?? "");
             return {
                 account,
-                amount: amount(value),
+                amount: metric === "net" ? fmt.entrySigned(entry, entry.income ? 1 : -1) : fmt.entry(entry),
                 day: entry.day,
                 id: entry.id,
                 name: entryNameOf(entry),

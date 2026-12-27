@@ -139,9 +139,9 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
             : copy.evidence.entryMany({ count: String(count) }).value;
     const entryAmount = (entry: LedgerRow) => {
         if (report.measure === "net") {
-            return fmt.signed(entry.income ? entry.amount : -entry.amount);
+            return fmt.entrySigned(entry, entry.income ? 1 : -1);
         }
-        return fmt.amount(entry.amount);
+        return fmt.entry(entry);
     };
     const nameOf = (entry: LedgerRow) => {
         const note = entry.note.trim();

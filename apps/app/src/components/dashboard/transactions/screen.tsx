@@ -23,6 +23,7 @@ import { MoreIcon } from "#nav-icons";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { ChangingMoney } from "@/components/dashboard/changing-money";
 import { download } from "@/components/dashboard/download";
+import { LeftOutNote } from "@/components/dashboard/left-out-note";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { setPaletteOpen } from "@/components/dashboard/shell/palette-open";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
@@ -1638,6 +1639,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     );
     const notices = () => (
         <>
+            <LeftOutNote count={rows.filter((row) => row.unvalued).length} />
             {reviewing && ledger.opening === null && rows.length > 0 && list.review.size > rows.length ? (
                 <div className="px-0.5">
                     <Button onClick={allReview} size="sm" variant="link">

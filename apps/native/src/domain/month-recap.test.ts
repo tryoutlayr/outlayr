@@ -57,6 +57,13 @@ describe("monthRecap money", () => {
         expect(result.inflation).toBeNull();
     });
 
+    it("leaves an expense with no rate out of spent and marks the month inexact", () => {
+        const result = recap([row({ amount: 100, amountUsd: null, currency: "VES" })]);
+        expect(result.spent).toBe(0);
+        expect(result.exact).toBe(false);
+        expect(result.inflation).toBeNull();
+    });
+
     it("compares against the previous month and ignores income", () => {
         const result = recap([
             row({ amount: 100, amountUsd: 100, date: at(2026, 9, 20) }),

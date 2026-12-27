@@ -11,7 +11,15 @@ const masked = () => "••••";
 export function useFlowFormat(ledger: Ledger) {
     const fmt = useInsightsFormat(ledger);
     return ledger.books.appMeta.some(({ key, value }) => key === "hideAmounts" && value === "true")
-        ? { ...fmt, amount: masked, signed: masked, whole: masked, signedWhole: masked }
+        ? {
+              ...fmt,
+              amount: masked,
+              entry: masked,
+              entrySigned: masked,
+              signed: masked,
+              whole: masked,
+              signedWhole: masked,
+          }
         : fmt;
 }
 

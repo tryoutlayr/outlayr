@@ -1,7 +1,7 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
 
-import { foldParts, inScope, round } from "../../../lib/dashboard-series-ledger";
+import { foldParts, inScope, round, shownOf } from "../../../lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow, LedgerTransfer } from "../../../lib/dashboard-series-ledger";
 import type { Period } from "../../../lib/dashboard-series-period";
 
@@ -88,16 +88,21 @@ export function figureOf(ledger: Pick<Ledger, "currency">, row: FoldedRow) {
         const atSource = row.fees.filter((fee) => fee.accountId !== row.toId);
         const taken = atDestination.reduce((sum, fee) => sum + fee.original, 0);
         const moved = row.fees.length > 0 || row.arrivedCurrency !== row.sentCurrency || row.arrived !== row.sent;
+        const sent = round(ledger, row.amount + valueOf(ledger, atSource));
         return {
-            amount: round(ledger, row.amount + valueOf(ledger, atSource)),
+            amount: sent,
             arrived: moved ? roundMoney(row.arrived - taken, decimalsFor(row.arrivedCurrency)) : null,
             fee: null,
+            shown: shownOf(ledger, row, sent),
         };
     }
     const fee = valueOf(ledger, row.fees);
+    const amount = round(ledger, row.income ? row.amount - fee : row.amount + fee);
     return {
-        amount: round(ledger, row.income ? row.amount - fee : row.amount + fee),
+        amount,
         arrived: null,
         fee: row.fees.length > 0 ? fee : null,
+        /** What the row prints, which `amount` is unless no rate converts it. */
+        shown: shownOf(ledger, row, amount),
     };
 }

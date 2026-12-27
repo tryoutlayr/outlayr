@@ -80,7 +80,7 @@ export function EntryList({ categoryColor, entries, searchOf }: EntryListProps) 
                                 <span className="text-muted-foreground text-app-caption block truncate">{meta}</span>
                             </span>
                             <span className={`${FIGURE} text-app-label shrink-0 font-medium whitespace-nowrap`}>
-                                {fmt.amount(entry.amount)}
+                                {fmt.entry(entry)}
                             </span>
                             <Glyph className="text-muted-foreground shrink-0" icon={ArrowRight01Icon} size={14} />
                         </Link>

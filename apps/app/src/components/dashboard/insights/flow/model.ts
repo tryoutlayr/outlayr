@@ -3,16 +3,15 @@ import { merchantKey } from "@outlayr/money/merchant-key";
 import { categoryBudget, change } from "@/lib/dashboard-series";
 import type { CategoryBudget } from "@/lib/dashboard-series";
 import { foldParts, partsBetween, round, rowsBetween, total } from "@/lib/dashboard-series-ledger";
-import type { Ledger, LedgerRow, Scope } from "@/lib/dashboard-series-ledger";
+import type { Ledger, LedgerRow, PrintedRow, Scope } from "@/lib/dashboard-series-ledger";
 import { daysFrom, periodOf, priorSlice, shiftPeriodKey, weekKeyOf } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
 
 import type { FlowView } from "./search";
 
-export interface FlowEntry {
+export interface FlowEntry extends PrintedRow {
     accountId: string | null;
-    amount: number;
     at: number;
     categoryId: string | null;
     day: string;
@@ -39,10 +38,13 @@ const entryOf = (row: LedgerRow, fallback: string): FlowEntry => ({
     amount: row.amount,
     at: row.at,
     categoryId: row.categoryId,
+    currency: row.currency,
     day: row.day,
     id: row.id,
     merchant: row.note.trim() || fallback,
+    original: row.original,
     topId: row.topId,
+    unvalued: row.unvalued,
 });
 
 function entryName(ledger: Ledger, topId: string) {

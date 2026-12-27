@@ -507,7 +507,7 @@ describe("budget_status", () => {
         }));
         const expected = (row: typeof food | typeof overall, spentThrough: (start: Date, last: Date) => number) => {
             const window = advanceBudgetWindow(new Date(row.startDate ?? NOW), row.type, now);
-            const limit = limitIn(row, window.start, "USD", usd);
+            const limit = limitIn(row, window.start, "USD", usd) ?? 0;
             const carry = row.rollover
                 ? rolloverCarry({
                       anchor: new Date(row.dateCreated ?? NOW),
@@ -521,6 +521,7 @@ describe("budget_status", () => {
             return {
                 carryOver: carry,
                 effectiveLimit: effectiveLimit(limit, carry),
+                exact: true,
                 limit,
                 remaining: effectiveLimit(limit, carry) - spent,
                 spent,
@@ -1088,6 +1089,23 @@ describe("card_statement", () => {
     });
 });
 
+describe("spending_summary", () => {
+    it("never adds Bs 100 with no rate as $100, and says the total leaves it out", async () => {
+        const date = at("2026-10-03T12:00:00Z");
+        const t = await seeded({
+            currency: "USD",
+            transactions: [
+                entry("lunch", { amount: 20, date }),
+                entry("empanadas", { amount: 100, amountUsd: null, currency: "VES", date }),
+            ],
+        });
+
+        const result = await t.query(internal.mcpLedger.spendingSummary, { user });
+
+        expect(result).toMatchObject({ exact: false, spent: 20 });
+    });
+});
+
 describe("spending_trend", () => {
     it("splits spending and income by month and converts to the main currency", async () => {
         const t = await seeded({
@@ -1112,8 +1130,8 @@ describe("spending_trend", () => {
         expect(result).toStrictEqual({
             currency: "EUR",
             months: [
-                { earned: 0, month: "2026-09", spent: 9 },
-                { earned: 920, month: "2026-10", spent: 142 },
+                { earned: 0, exact: true, month: "2026-09", spent: 9 },
+                { earned: 920, exact: true, month: "2026-10", spent: 142 },
             ],
         });
     });

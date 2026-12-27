@@ -68,9 +68,12 @@ function OverLimitCard({
         windowEndMs(context.window, context.nowMs)
     );
     const valued = valueDatedRowsIn(rows, displayCurrency, rates);
-    const biggest = valued.reduce((best, amount, index) => (amount > (valued[best] ?? -1) ? index : best), 0);
+    const biggest = valued.reduce<number>(
+        (best, amount, index) => ((amount ?? -Infinity) > (valued[best] ?? -Infinity) ? index : best),
+        0
+    );
     const row = rows[biggest];
-    const biggestValue = valued[biggest];
+    const biggestValue = valued[biggest] ?? null;
     const budgetId = context.budgetIds.get(card.categoryId);
 
     const now = new Date(context.nowMs);
@@ -82,10 +85,14 @@ function OverLimitCard({
     });
 
     let evidence: string | undefined;
-    if (row && biggestValue !== undefined) {
+    if (row) {
         const named = row.note.trim();
+        const amount =
+            biggestValue === null
+                ? money.amount(row.amount, row.currency ?? displayCurrency)
+                : money.exact(biggestValue);
         evidence = t(named ? "insights.answers.limit.evidence" : "insights.answers.limit.evidenceUnnamed", {
-            amount: money.exact(biggestValue),
+            amount,
             date: formatSentenceDate(row.date, language, context.calendar.zone),
             name: named,
             spent: money.exact(card.spent),

@@ -3,7 +3,7 @@ import { decimalsFor } from "./currency";
 import { currencyTotals } from "./currency-totals";
 import { utcDateString } from "./dates";
 import { roundMoney } from "./round";
-import { isExact, valueRowsIn } from "./valuation";
+import { valueRowsIn } from "./valuation";
 import type { RateTable } from "./valuation";
 
 export interface LookSource {
@@ -184,12 +184,7 @@ export function buildLog(input: LogInput) {
         (row) => parentOf(row) ?? ""
     );
     const values = valueRowsIn(entries.map(valuable), currency, rates);
-    const valued = new Map(
-        entries.map((row, index) => [
-            row.localId,
-            isExact(valuable(row), currency, rates) ? (values[index] ?? null) : null,
-        ])
-    );
+    const valued = new Map(entries.map((row, index) => [row.localId, values[index] ?? null]));
     const money = (row: EntrySource) =>
         row.currency === currency
             ? { amount: row.amount, currency, valued: null }

@@ -6,6 +6,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { NEUTRAL_COLOR } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import type { HistoryEntry } from "@/lib/recurring";
 
 import { useCategoryName } from "../home/format";
 
@@ -21,6 +22,8 @@ export function useChargeMoney() {
     const { money } = useDisplayFormat();
     return {
         always: (amount: number) => money(amount, ledger.currency, "always"),
+        entry: (entry: HistoryEntry) =>
+            entry.unvalued ? money(entry.amount, entry.currency) : money(entry.worth, ledger.currency),
         plain: (amount: number) => money(amount, ledger.currency),
         signed: (amount: number, income: boolean) => money(income ? amount : -amount, ledger.currency, "always"),
     };

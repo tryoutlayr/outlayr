@@ -86,7 +86,14 @@ export const SpendingTrendInput = {
 export const SpendingTrend = Schema.Struct({
     currency: Schema.String,
     months: Schema.mutable(
-        Schema.Array(Schema.Struct({ earned: Schema.Number, month: Schema.String, spent: Schema.Number }))
+        Schema.Array(
+            Schema.Struct({
+                earned: Schema.Number,
+                exact: Schema.Boolean,
+                month: Schema.String,
+                spent: Schema.Number,
+            })
+        )
     ),
 });
 
@@ -109,6 +116,7 @@ export const NetWorthHistory = Schema.Struct({
 
 export const SpendingSummary = Schema.Struct({
     currency: Schema.String,
+    exact: Schema.Boolean,
     from: Schema.String,
     income: Schema.Number,
     spent: Schema.Number,
@@ -161,6 +169,7 @@ export const BudgetStanding = {
     version: Schema.Number,
     carryOver: Schema.Number,
     effectiveLimit: Schema.Number,
+    exact: Schema.Boolean,
     from: Schema.String,
     limit: Schema.Number,
     overBudget: Schema.Boolean,

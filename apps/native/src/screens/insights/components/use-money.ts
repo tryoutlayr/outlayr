@@ -12,6 +12,8 @@ export function useMoney(code: string) {
     const { showCents } = useDisplaySettings().state;
     const mask = maskedAmount(code);
     return {
+        amount: (amount: number, amountCode: string) =>
+            hidden ? maskedAmount(amountCode) : formatAmount(amount, amountCode, showCents, language),
         balance: (amount: number) => (hidden ? mask : formatSignedAmount(amount, code, showCents, language)),
         exact: (amount: number) => (hidden ? mask : formatAmount(amount, code, showCents, language)),
         net: (amount: number) =>

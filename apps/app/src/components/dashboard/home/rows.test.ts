@@ -8,6 +8,7 @@ const row = (id: string, day: string, extra: Partial<LedgerRow> = {}): LedgerRow
     amount: 10,
     at: Date.parse(`${day}T15:00:00Z`),
     categoryId: "groceries",
+    currency: "USD",
     day,
     feeFor: null,
     id,
@@ -16,6 +17,7 @@ const row = (id: string, day: string, extra: Partial<LedgerRow> = {}): LedgerRow
     original: 10,
     parentId: null,
     topId: "groceries",
+    unvalued: false,
     ...extra,
 });
 
@@ -35,6 +37,7 @@ describe("viewRows", () => {
             sent: 500,
             sentCurrency: "USD",
             toId: "savings",
+            unvalued: false,
         };
         const ledger = {
             parts: [row("a", "2026-10-02")],
@@ -108,6 +111,7 @@ const moved = (id: string, extra: Partial<LedgerTransfer> = {}): LedgerTransfer 
     sent: 1200,
     sentCurrency: "USD",
     toId: "amex",
+    unvalued: false,
     ...extra,
 });
 
@@ -134,8 +138,18 @@ describe("figureOf", () => {
         const buy = { ...row("a", "2026-10-02", { amount: 0.2 }), fees: [fee] };
         const pay = { ...row("a", "2026-10-02", { amount: 0.3, income: true }), fees: [fee] };
 
-        expect(figureOf(usd, buy)).toStrictEqual({ amount: 0.3, arrived: null, fee: 0.1 });
-        expect(figureOf(usd, pay)).toStrictEqual({ amount: 0.2, arrived: null, fee: 0.1 });
+        expect(figureOf(usd, buy)).toStrictEqual({
+            amount: 0.3,
+            arrived: null,
+            fee: 0.1,
+            shown: { amount: 0.3, currency: "USD" },
+        });
+        expect(figureOf(usd, pay)).toStrictEqual({
+            amount: 0.2,
+            arrived: null,
+            fee: 0.1,
+            shown: { amount: 0.2, currency: "USD" },
+        });
     });
 
     it("charges a transfer's fee on the side its account is on", () => {

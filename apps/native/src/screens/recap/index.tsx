@@ -1,9 +1,10 @@
 import { Stack, useRouter } from "expo-router";
 import { Button } from "panelui-native/components/button";
+import { use } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HeroNumber } from "@/components/amount-text";
+import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { CloseToolbar } from "@/components/close-toolbar";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
@@ -62,6 +63,8 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
     const month = recapMonth(monthKey, new Date(nowMs), zone);
     const recap = useMonthRecap(db, nowMs, month);
     const monthName = monthLongTitle(month, language, zone);
+    const hidden = use(AmountsHiddenContext);
+    const mark = recap.exact || hidden ? null : `${currency}?`;
     const money = (amount: number) => formatAmount(Math.abs(amount), currency, showCents, language);
 
     if (recap.entries === 0) {
@@ -140,7 +143,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                         <View className="flex-row items-start gap-7">
                             <View className="flex-1">
                                 <MonoLabel>{t("insights.recap.eyebrow", { month: monthName })}</MonoLabel>
-                                <View className="pt-0.5">
+                                <View className="flex-row items-baseline gap-2 pt-0.5">
                                     <HeroNumber
                                         amount={recap.spent}
                                         brandFace
@@ -149,6 +152,9 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                                         sign="-"
                                         size={WIDE_FIGURE}
                                     />
+                                    {mark === null ? null : (
+                                        <Text className="text-subtle text-label font-sans-semibold">{mark}</Text>
+                                    )}
                                 </View>
                                 {inflation === 0 ? null : (
                                     <Text className="text-footnote text-muted pt-0.5">
@@ -196,7 +202,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                     showsVerticalScrollIndicator={false}
                 >
                     <MonoLabel>{t("insights.recap.eyebrow", { month: monthName })}</MonoLabel>
-                    <View className="pt-0.5">
+                    <View className="flex-row items-baseline gap-2 pt-0.5">
                         <HeroNumber
                             amount={recap.spent}
                             brandFace
@@ -205,6 +211,9 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
                             sign="-"
                             size={NARROW_FIGURE}
                         />
+                        {mark === null ? null : (
+                            <Text className="text-subtle text-label font-sans-semibold">{mark}</Text>
+                        )}
                     </View>
                     {inflation === 0 ? null : (
                         <Text className="text-footnote text-muted pt-0.5">

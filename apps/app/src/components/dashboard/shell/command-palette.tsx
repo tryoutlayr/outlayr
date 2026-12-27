@@ -48,7 +48,7 @@ import {
 } from "@/components/ui/command";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { useSidebarOptional } from "@/components/ui/sidebar";
-import { openAccounts } from "@/lib/dashboard-series-ledger";
+import { openAccounts, shownOf } from "@/lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -227,6 +227,10 @@ export function CommandPalette() {
     const { locale } = useLocale();
     const date = useDateFormat();
     const { money } = useDisplayFormat();
+    const amountOf = (row: LedgerRow) => {
+        const shown = shownOf(ledger, row);
+        return money(row.income ? shown.amount : -shown.amount, shown.currency);
+    };
     const { add, account, nav } = useIntlayer("dashboard");
     const { palette: copy } = useIntlayer("dashboard-shell");
     const needle = query.trim().toLocaleLowerCase();
@@ -501,7 +505,7 @@ export function CommandPalette() {
                                             </span>
                                             <Figures>
                                                 <span className={row.income ? "text-app-income" : "text-app-spend"}>
-                                                    {money(row.income ? row.amount : -row.amount, ledger.currency)}
+                                                    {amountOf(row)}
                                                 </span>
                                             </Figures>
                                         </CommandItem>

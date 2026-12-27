@@ -179,6 +179,8 @@ export interface Schedule {
     seed: Seed;
     startDay: string;
     state: ScheduleState;
+    /** No rate converts the charge: `worth` is 0, so totals leave it out. */
+    unvalued: boolean;
     worth: number;
 }
 
@@ -190,6 +192,8 @@ export interface HistoryEntry {
     currency: string;
     day: string;
     id: string;
+    /** No rate converts it: `worth` is 0 and it shows its own `amount`. */
+    unvalued?: boolean;
     worth: number;
 }
 
@@ -278,9 +282,10 @@ const isPlain = (doc: Doc) => doc.deletedAt === null && !doc.feeForId && !doc.tr
 const matchOf = (note: string, categoryId: string | null, income: boolean) =>
     `${merchantKey(note) || `#${categoryId ?? ""}`}|${income}`;
 
+/** Null when no rate converts it, so a total leaves it out and the row shows only its own amount. */
 function worthAt(ledger: Pick<Ledger, "currency" | "rates">, seed: Seed, at: number) {
     const [value] = valueDatedRowsIn([{ ...seed, date: new Date(at) }], ledger.currency, ledger.rates);
-    return value ?? seed.amount;
+    return value ?? null;
 }
 
 /** The pauses still holding a chain back; a dated one ends on its own once its day comes. */
@@ -315,7 +320,8 @@ function scheduleOf(
     }
     const ended = next === null && due.length === 0 ? "stopped" : "active";
     const state: ScheduleState = pause ? "paused" : ended;
-    const worth = worthAt(ledger, seed, (due[0] ?? next)?.at ?? now);
+    const value = worthAt(ledger, seed, (due[0] ?? next)?.at ?? now);
+    const worth = value ?? 0;
     return {
         carrier,
         chain,
@@ -329,6 +335,7 @@ function scheduleOf(
         seed,
         startDay,
         state,
+        unvalued: value === null,
         worth,
     };
 }
@@ -398,7 +405,7 @@ export function recurringModel(
         }),
     ];
 
-    const worthOf = new Map(ledger.rows.map((row) => [row.id, row.amount]));
+    const valuedOf = new Map(ledger.rows.map((row) => [row.id, row]));
     const entryOf = (doc: Doc): HistoryEntry => ({
         accountId: doc.accountId ?? null,
         amount: doc.amount,
@@ -407,7 +414,8 @@ export function recurringModel(
         currency: doc.currency ?? ledger.currency,
         day: isoDay(doc.date, offsetAt(doc.date)),
         id: doc.localId,
-        worth: worthOf.get(doc.localId) ?? doc.amount,
+        unvalued: valuedOf.get(doc.localId)?.unvalued ?? false,
+        worth: valuedOf.get(doc.localId)?.amount ?? 0,
     });
     const happened = books.transactions
         .filter((doc) => isPlain(doc) && doc.date <= ledger.now)
@@ -468,6 +476,10 @@ export function recurringModel(
             return [];
         }
         const worth = worthAt(ledger, seedOf(latest), next.at);
+        // Its price in the main currency is what the suggestion asks about, so it waits for a rate.
+        if (worth === null) {
+            return [];
+        }
         return [
             {
                 accountId: latest.accountId ?? null,
@@ -570,6 +582,8 @@ export type EventKind = "due" | "logged" | "planned";
 export interface MonthEvent {
     day: string;
     kind: EventKind;
+    /** A logged charge's own amount, when no rate converts it. */
+    own?: number | undefined;
     schedule: Schedule;
     worth: number;
 }
@@ -583,7 +597,13 @@ export function monthEvents(model: RecurringModel, ledger: Clock, month: string)
     return model.schedules.flatMap((schedule) => {
         const logged = (model.history.get(schedule.id) ?? [])
             .filter((entry) => inMonth(entry.day))
-            .map((entry): MonthEvent => ({ day: entry.day, kind: "logged", schedule, worth: entry.worth }));
+            .map((entry): MonthEvent => ({
+                day: entry.day,
+                kind: "logged",
+                own: entry.unvalued ? entry.amount : undefined,
+                schedule,
+                worth: entry.worth,
+            }));
         if (schedule.state !== "active") {
             return logged;
         }

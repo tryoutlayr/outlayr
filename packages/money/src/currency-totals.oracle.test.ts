@@ -6,7 +6,7 @@ import * as fc from "fast-check";
 
 import { cellFigures, currencyTotals, toCells } from "./currency-totals";
 import { decimalOf, numberOf, productTo, roundTo } from "./rates-oracle-model";
-import { buildRateTable, sumValuedIn, valueIn } from "./valuation";
+import { buildRateTable, sumValuedIn, valueRowsIn } from "./valuation";
 
 const MICRO = 6;
 const FOREIGN = ["GBP", "COP", "BRL"] as const;
@@ -521,23 +521,22 @@ const valuedArb: fc.Arbitrary<Valuation> = fc.record({
     }),
 });
 
-function valuationModel({ display, mode, rate, row }: Valuation): number {
+function valuationModel({ display, mode, rate, row }: Valuation): number | null {
     if (row.currency === display) {
         return row.amount;
     }
-    if (row.micros === null && row.exchangeRate === null && row.exchangeRateType === "custom") {
-        return 0;
-    }
+    const pending = row.micros === null && row.exchangeRate === null && row.exchangeRateType === "custom";
+    const unconverted = row.currency === null && !pending ? row.amount : null;
     const frozen = row.micros === null ? null : row.micros / 10 ** MICRO;
     const usd = row.currency === "USD" ? row.amount : frozen;
     if (usd === null) {
-        return row.amount;
+        return unconverted;
     }
     if (display === "USD") {
         return usd;
     }
     if (mode === "none" || dateKeyOf(row.day) < LATE_DATE) {
-        return row.amount;
+        return unconverted;
     }
     return numberOf(productTo(usd, rate, DISPLAY[display]), DISPLAY[display]);
 }
@@ -565,23 +564,23 @@ const BASE_ROW: Valued = {
     micros: 15_555_555,
 };
 
-oracleProperty<Valuation, number>({
+oracleProperty<Valuation, number | null>({
     calibrations: [
         {
             corrupt: (trace) =>
                 trace.map((one) => (one.checkpoint === "value" ? { ...one, value: (one.value as number) + 1 } : one)),
             history: { constructed: "the display currency untouched" },
-            law: "a row values at its own day's rate with face-value fallback",
+            law: "a row values at its own day's rate, or at nothing",
             name: "a value a unit off",
         },
     ],
     check: (_plan, observations, expected) =>
         differs(
             "value",
-            "a row values at its own day's rate with face-value fallback",
+            "a row values at its own day's rate, or at nothing",
             observedAt("value", observations),
             expected,
-            "valueIn disagrees with the display-currency, pending-rate, frozen-USD and face-value rules"
+            "valueRowsIn disagrees with the display-currency, frozen-USD and no-rate rules"
         ) ?? pass,
     driver: (plan, observe) => {
         const rates =
@@ -590,18 +589,20 @@ oracleProperty<Valuation, number>({
                 : buildRateTable([{ date: LATE_DATE, quote: plan.display, rate: plan.rate }]);
         observe(
             "value",
-            valueIn(
-                {
-                    amount: plan.row.amount,
-                    amountUsd: plan.row.micros === null ? null : plan.row.micros / 10 ** MICRO,
-                    currency: plan.row.currency,
-                    dateKey: dateKeyOf(plan.row.day),
-                    exchangeRate: plan.row.exchangeRate,
-                    exchangeRateType: plan.row.exchangeRateType,
-                },
+            valueRowsIn(
+                [
+                    {
+                        amount: plan.row.amount,
+                        amountUsd: plan.row.micros === null ? null : plan.row.micros / 10 ** MICRO,
+                        currency: plan.row.currency,
+                        dateKey: dateKeyOf(plan.row.day),
+                        exchangeRate: plan.row.exchangeRate,
+                        exchangeRateType: plan.row.exchangeRateType,
+                    },
+                ],
                 plan.display,
                 rates
-            )
+            )[0]
         );
     },
     histories: {
@@ -625,12 +626,12 @@ oracleProperty<Valuation, number>({
                     row: { ...BASE_ROW, exchangeRate: null, exchangeRateType: "custom", micros: null },
                 }),
                 enters: ["pending-custom"],
-                name: "a pending custom rate is zero",
+                name: "a pending custom rate has no value",
             },
             {
                 build: (): Valuation => ({ display: "EUR", mode: "none", rate: 2, row: BASE_ROW }),
                 enters: ["no-rate"],
-                name: "no rate falls back to face value",
+                name: "no rate leaves the row without a value",
             },
             {
                 build: (): Valuation => ({
@@ -647,15 +648,15 @@ oracleProperty<Valuation, number>({
         runs: 200,
         states: ["display-currency", "pending-custom", "no-rate", "usd-row"],
     },
-    id: "valueIn falls back to face value",
+    id: "valueRowsIn never counts a row at face value",
     law: {
         authority:
-            "valuation.ts valueExactIn 'The display currency returns untouched, never through USD'; valuation.ts valueIn '{@link valueExactIn}, with face-value fallback except for pending custom rates'",
+            "valuation.ts valueExactIn 'The display currency returns untouched, never through USD'; valuation.ts valueRowsIn 'null when no rate converts it: a total leaves that row out and says so, and never adds its face value'",
         limits: "Positive finite rates, whole-cent amounts, an undefined exchange rate is not generated.",
         statement:
-            "For every row and display currency, valueIn returns the row's own amount in its display currency, zero while a custom rate is pending, otherwise its frozen USD (the amount itself for a USD row) unrounded for USD and converted at the newest rate on or before its day and rounded half to even at the display exponent, and its own amount when no frozen value or no rate exists.",
+            "For every row and display currency, valueRowsIn returns the row's own amount in its display currency, otherwise its frozen USD (the amount itself for a USD row) unrounded for USD and converted at the newest rate on or before its day and rounded half to even at the display exponent, and when no frozen value or no rate exists, null for a row that names its currency or awaits a custom rate and the row's own amount for one that names none.",
     },
     model: (plan) => valuationModel(plan),
-    owns: ["src/valuation.ts#valueIn", "src/valuation.ts#valueExactIn"],
+    owns: ["src/valuation.ts#valueRowsIn", "src/valuation.ts#valueExactIn"],
     reached: (plan) => valuationStates(plan),
 });

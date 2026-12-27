@@ -520,7 +520,8 @@ function EntryLine({
         category = detail.adjustmentChip;
         dot = "var(--color-app-muted)";
     }
-    const converted = entry.main ?? inMain(ledger, entry.value, row.currency).value;
+    const restated = entry.main === null ? inMain(ledger, entry.value, row.currency) : null;
+    const converted = restated?.exact === false ? null : (restated?.value ?? entry.main);
     return (
         <div className="group/row relative flex min-h-14 items-center gap-3 border-b py-2.5" data-flow={entry.id}>
             <EntryGlyph entry={entry} />
@@ -550,7 +551,7 @@ function EntryLine({
                 >
                     {money(entry.value, row.currency, "always")}
                 </div>
-                {foreign ? (
+                {foreign && converted !== null ? (
                     <div className="text-muted-foreground text-app-caption font-mono font-normal whitespace-nowrap tabular-nums">
                         {money(converted, ledger.currency, "always")}
                     </div>

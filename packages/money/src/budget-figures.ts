@@ -1,5 +1,5 @@
 import { effectiveLimit, rolloverCarryFrom } from "./budget-rollover";
-import { spentForCategory, spentForMain } from "./budget-spent";
+import { leavesMoneyOut, spentForCategory, spentForMain } from "./budget-spent";
 import type { ExpenseContribution } from "./budget-spent";
 import { advanceBudgetWindow, shiftWindow, windowEndMs } from "./budget-window";
 import type { BudgetWindow } from "./budget-window";
@@ -20,6 +20,8 @@ export interface StoredBudget {
 export interface BudgetFigures {
     amount: number;
     carry: number;
+    /** False when a rate is missing: spending is left out, or `limit` can't convert, reads 0 and is never over. */
+    exact: boolean;
     leftover: number;
     limit: number;
     overBudget: boolean;
@@ -62,7 +64,8 @@ function figuresOf(
     const current = advanceBudgetWindow(budget.startDate ?? now, budget.type, now, zone);
     const window = shiftWindow(current.start, budget.type, periodOffset, zone);
     const last = new Date(windowEndMs(window, now.getTime()));
-    const limit = limitIn(budget, window.start, displayCurrency, rates);
+    const valued = limitIn(budget, window.start, displayCurrency, rates);
+    const limit = valued ?? 0;
     let spent = viewedSpent ?? 0;
     if (viewedSpent === undefined && counted) {
         spent =
@@ -70,7 +73,7 @@ function figuresOf(
     }
     // Anchored on the viewed window, so stepping back to March shows what March inherited.
     const carry =
-        budget.rollover && counted
+        budget.rollover && counted && valued !== null
             ? rolloverCarryFrom(rows, scope, {
                   anchor: budget.dateCreated ?? window.start,
                   current: window,
@@ -79,5 +82,17 @@ function figuresOf(
               }).credit
             : 0;
     const amount = effectiveLimit(limit, carry);
-    return { amount, carry, leftover: amount - spent, limit, overBudget: spent > amount, spent, window };
+    const since = budget.rollover && budget.dateCreated ? budget.dateCreated : window.start;
+    return {
+        amount,
+        carry,
+        exact:
+            valued !== null &&
+            !(counted && leavesMoneyOut(rows, scope, since < window.start ? since : window.start, last)),
+        leftover: valued === null ? 0 : amount - spent,
+        limit,
+        overBudget: valued !== null && spent > amount,
+        spent,
+        window,
+    };
 }

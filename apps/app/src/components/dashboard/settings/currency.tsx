@@ -101,7 +101,7 @@ export function Currency() {
                 </SettingRow>
                 <SettingRow hint={text.totalsHint} label={text.totals} />
             </SettingsSection>
-            <AccountsSection accounts={accounts} currency={code} net={net} />
+            <AccountsSection accounts={accounts} currency={ledger.currency} net={net} />
             <CurrencyConverter codes={[code, ...favourites]} rate={rate} />
             <FavouritesSection
                 currency={code}

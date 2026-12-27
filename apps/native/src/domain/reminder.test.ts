@@ -126,6 +126,7 @@ describe("weekly recap", () => {
         days: [false, false, false, false, false, false, false],
         daysLogged: 0,
         entries: 0,
+        exact: true,
         movers: [],
         priorEntries: 0,
         priorSpent: 0,

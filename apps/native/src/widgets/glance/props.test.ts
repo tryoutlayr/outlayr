@@ -29,6 +29,7 @@ const figures: AndroidWidgetFigures = {
     balance: { currency: "EUR", total: 1240.5 },
     budget: {
         amount: 100,
+        exact: true,
         leftover: -30,
         overBudget: true,
         spent: 130,

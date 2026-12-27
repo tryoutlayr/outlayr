@@ -95,6 +95,7 @@ const schedule: Schedule = {
     } satisfies Seed,
     startDay: "2026-11-20",
     state: "active",
+    unvalued: false,
     worth: 100,
 };
 

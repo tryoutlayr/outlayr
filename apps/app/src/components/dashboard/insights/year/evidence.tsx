@@ -166,7 +166,7 @@ export function YearEvidence({
                                                     </span>
                                                 </span>
                                                 <span className={`${FIGURE} shrink-0 whitespace-nowrap`}>
-                                                    {fmt.amount(entry.amount)}
+                                                    {fmt.entry(entry)}
                                                 </span>
                                                 <span aria-hidden className="text-muted-foreground shrink-0">
                                                     ›

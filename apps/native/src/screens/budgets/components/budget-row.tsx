@@ -1,6 +1,6 @@
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type { AccessibilityActionEvent } from "react-native";
@@ -10,6 +10,7 @@ import Animated from "react-native-reanimated";
 
 import { ActionMenu } from "@/components/action-menu";
 import type { ActionMenuItem } from "@/components/action-menu";
+import { AmountsHiddenContext } from "@/components/amount-text";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
@@ -37,7 +38,18 @@ import { BudgetDaySlots, drawsDaySlots } from "./budget-day-slots";
 /** The fields a row draws: a category budget, or the overall one in the wide list. */
 type BudgetRowView = Pick<
     CategoryBudgetView,
-    "amount" | "id" | "leftover" | "name" | "overBudget" | "spent" | "type" | "window"
+    | "amount"
+    | "currency"
+    | "exact"
+    | "id"
+    | "leftover"
+    | "limit"
+    | "name"
+    | "overBudget"
+    | "spent"
+    | "storedLimit"
+    | "type"
+    | "window"
 > &
     Partial<Pick<CategoryBudgetView, "color" | "emoji" | "icon">> & { categoryId?: string | null };
 
@@ -71,6 +83,13 @@ export function BudgetRow({ compact = false, selected = false, ...rest }: Budget
     return compact ? <CompactBudgetRow {...rest} selected={selected} /> : <FullBudgetRow {...rest} />;
 }
 
+function limitOf(budget: BudgetRowView, currency: string) {
+    const unconverted = !budget.exact && budget.limit === 0;
+    return unconverted
+        ? { amount: budget.storedLimit, code: budget.currency ?? currency, unconverted }
+        : { amount: budget.amount, code: currency, unconverted };
+}
+
 function rowMeta(
     budget: BudgetRowView,
     currency: string,
@@ -83,13 +102,16 @@ function rowMeta(
     const over = budget.overBudget;
     const isDay = budget.type === BUDGET_TYPE.day;
     const perDay = leftPerDay(budget.leftover, budget.window, now);
+    const limit = limitOf(budget, currency);
     return [
         t("budgets.spentOfLimit", {
-            limit: formatAmount(budget.amount, currency, false, language),
+            limit: formatAmount(limit.amount, limit.code, false, language),
             spent: formatAmount(budget.spent, currency, false, language),
         }),
-        omitTimeLeft ? null : timeLeftUnlessHeroShows(budget, heroTimeLeft, now, t),
-        over || isDay ? null : t("budgets.perDay", { amount: formatAmount(perDay, currency, false, language) }),
+        omitTimeLeft || limit.unconverted ? null : timeLeftUnlessHeroShows(budget, heroTimeLeft, now, t),
+        over || isDay || limit.unconverted
+            ? null
+            : t("budgets.perDay", { amount: formatAmount(perDay, currency, false, language) }),
     ]
         .filter(Boolean)
         .join(" · ");
@@ -204,18 +226,22 @@ function CompactBudgetRow({
     const { showCents } = useDisplaySettings().state;
     const { language } = useLanguage();
     const t = useTranslation();
+    const hidden = use(AmountsHiddenContext);
     const over = budget.overBudget;
     const name = label ?? budget.name;
     const crossedStyle = useOverBudgetMoment(budget.id, over, budget.window.start);
-    const differenceLabel = formatAmount(Math.abs(budget.leftover), currency, showCents, language);
+    const limit = limitOf(budget, currency);
+    const difference = limit.unconverted ? budget.storedLimit : Math.abs(budget.leftover);
+    const differenceLabel = formatAmount(difference, limit.unconverted ? limit.code : currency, showCents, language);
+    const mark = budget.exact || hidden ? "" : ` ${currency}?`;
     // The compact column is narrow, so it keeps the spent-of-limit and drops the time left rather than truncating an
     // amount mid-figure.
     const baseMeta = rowMeta(budget, currency, heroTimeLeft, new Date(nowMs), language, t, { omitTimeLeft: true });
     // The compact row drops the amount's "over" suffix, so the meta line carries it.
     const meta = over ? `${baseMeta} · ${t("budgets.suffix.over")}` : baseMeta;
     const accessibilityLabel = over
-        ? t("budgets.card.a11yOver", { amount: differenceLabel, name })
-        : t("budgets.card.a11yLeft", { amount: differenceLabel, name });
+        ? t("budgets.card.a11yOver", { amount: `${differenceLabel}${mark}`, name })
+        : t("budgets.card.a11yLeft", { amount: `${differenceLabel}${mark}`, name });
 
     return (
         <RowFrame
@@ -256,7 +282,7 @@ function CompactBudgetRow({
                     )}
                     numberOfLines={1}
                 >
-                    {`${over ? "-" : ""}${differenceLabel}`}
+                    {`${over ? "-" : ""}${differenceLabel}${mark}`}
                 </Text>
             </Animated.View>
         </RowFrame>
@@ -278,25 +304,31 @@ function FullBudgetRow({
     const { showCents } = useDisplaySettings().state;
     const { language } = useLanguage();
     const t = useTranslation();
+    const hidden = use(AmountsHiddenContext);
     const stacked = useAccessibilityTextSize();
     const [sparkWidth, setSparkWidth] = useState(0);
     const over = budget.overBudget;
     const crossedStyle = useOverBudgetMoment(budget.id, over, budget.window.start);
     const now = new Date(nowMs);
     const isDay = budget.type === BUDGET_TYPE.day;
-    const daySlots = isDay
-        ? buildDaySlots(contributions, {
-              categoryId: budget.categoryId ?? null,
-              limit: budget.amount,
-              now: new Date(nowMs),
-              window: budget.window,
-          })
-        : null;
+    const limit = limitOf(budget, currency);
+    const daySlots =
+        isDay && !limit.unconverted
+            ? buildDaySlots(contributions, {
+                  categoryId: budget.categoryId ?? null,
+                  limit: budget.amount,
+                  now: new Date(nowMs),
+                  window: budget.window,
+              })
+            : null;
     const dayVerdict = daySlots ? dayVerdictSentence(daySlots, budget.name, t) : null;
-    const verdict =
-        dayVerdict ??
-        (burndown && !isDay ? burndownVerdict(burndown, currency, language, t, budget.window.zone) : null);
-    const differenceLabel = formatAmount(Math.abs(budget.leftover), currency, showCents, language);
+    const verdict = limit.unconverted
+        ? null
+        : (dayVerdict ??
+          (burndown && !isDay ? burndownVerdict(burndown, currency, language, t, budget.window.zone) : null));
+    const difference = limit.unconverted ? budget.storedLimit : Math.abs(budget.leftover);
+    const differenceLabel = formatAmount(difference, limit.unconverted ? limit.code : currency, showCents, language);
+    const mark = budget.exact || hidden ? "" : ` ${currency}?`;
     const meta = rowMeta(budget, currency, heroTimeLeft, now, language, t);
 
     return (
@@ -324,10 +356,12 @@ function FullBudgetRow({
                         )}
                         numberOfLines={1}
                     >
-                        {differenceLabel}
-                        <Text className="font-sans-medium text-label text-muted">
-                            {` ${over ? t("budgets.suffix.over") : t("budgets.suffix.left")}`}
-                        </Text>
+                        {`${differenceLabel}${mark}`}
+                        {limit.unconverted ? null : (
+                            <Text className="font-sans-medium text-label text-muted">
+                                {` ${over ? t("budgets.suffix.over") : t("budgets.suffix.left")}`}
+                            </Text>
+                        )}
                     </Text>
                 </Animated.View>
             </View>
@@ -344,7 +378,7 @@ function FullBudgetRow({
                     window={budget.window}
                 />
             ) : null}
-            {isDay || !burndown ? null : (
+            {isDay || !burndown || limit.unconverted ? null : (
                 <View
                     onLayout={(event) => setSparkWidth(event.nativeEvent.layout.width)}
                     style={{ height: SPARK_HEIGHT }}

@@ -1,9 +1,10 @@
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Cause from "effect/Cause";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 
+import { AmountsHiddenContext } from "@/components/amount-text";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
@@ -224,10 +225,12 @@ export function Insights() {
 
     const { answers, progress, limit, stayUnder } = answered;
     const names = periodNames(period, result.start, result.label, calendar, progress.closed, language, t);
+    const hidden = use(AmountsHiddenContext);
 
     const span = progress.closed ? names.name : t("insights.answers.eyebrow", { period: names.name });
     const headlineHasSpent = answers.headline === "past" || answers.headline === "soFar";
-    const eyebrow = headlineHasSpent ? span : `${span} · ${money.exact(answers.spent)}`;
+    const eyebrowBase = headlineHasSpent ? span : `${span} · ${money.exact(answers.spent)}`;
+    const eyebrow = result.exact || hidden ? eyebrowBase : `${eyebrowBase} · ${currency}?`;
     const sub = subSentence(answers, limit, money, t);
 
     const openBreakdown = () => router.push({ params: { offset: String(offset) }, pathname: "/insights/breakdown" });

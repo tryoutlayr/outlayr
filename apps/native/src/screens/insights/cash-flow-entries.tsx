@@ -1,9 +1,9 @@
 import { SectionList } from "@legendapp/list/section-list";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { use, useState } from "react";
 import { View } from "react-native";
 
-import { MeasureCellAmount } from "@/components/amount-text";
+import { AmountsHiddenContext, MeasureCellAmount } from "@/components/amount-text";
 import { DaySectionHeader } from "@/components/day-section-header";
 import { MonoLabel } from "@/components/mono-label";
 import { ROW_TYPE } from "@/components/row-type";
@@ -39,6 +39,7 @@ export function CashFlowEntries() {
     const paddingHorizontal = useReadableGutter(20);
     const barInset = useBarInset();
     const { language } = useLanguage();
+    const hidden = use(AmountsHiddenContext);
     const { displayCurrency: currency, rates } = useValuation(db);
     const { showCents } = useDisplaySettings().state;
     const nowMs = useNow();
@@ -98,7 +99,9 @@ export function CashFlowEntries() {
                         <View className="bg-border mt-3.5 h-px w-full" />
                         <View className="flex-row gap-3.5 py-2.5">
                             <View className="flex-1 gap-0.75">
-                                <MonoLabel>{t(income ? "insights.cashFlow.in" : "insights.cashFlow.out")}</MonoLabel>
+                                <MonoLabel>
+                                    {`${t(income ? "insights.cashFlow.in" : "insights.cashFlow.out")}${result.exact || hidden ? "" : ` · ${currency}?`}`}
+                                </MonoLabel>
                                 <MeasureCellAmount
                                     code={currency}
                                     income={income}

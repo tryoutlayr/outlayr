@@ -389,7 +389,7 @@ function TransactionPage({
                     {showAccount ? <span className="hidden @4xl:block" /> : null}
                     <div className="flex min-w-0 flex-col items-end gap-0.5">
                         <span className="dash-figure text-app-label text-app-ink font-medium whitespace-nowrap">
-                            {money(figure.amount, ledger.currency)}
+                            {money(figure.shown.amount, figure.shown.currency)}
                         </span>
                         {line}
                     </div>
@@ -404,7 +404,7 @@ function TransactionPage({
         const standsAlone = row.feeFor !== null;
         const feeKind = catalog.transaction(row.id)?.feeForId ? copy.cardFee : copy.transferFee;
         const category = standsAlone ? feeKind : name;
-        const amount = row.income ? figure.amount : -figure.amount;
+        const amount = row.income ? figure.shown.amount : -figure.shown.amount;
         const amountTone = row.income ? "text-app-income" : "text-app-spend";
         return (
             <div
@@ -482,7 +482,7 @@ function TransactionPage({
                 ) : null}
                 <div className="flex min-w-0 flex-col items-end gap-0.5">
                     <span className={cn("dash-figure text-app-label font-medium whitespace-nowrap", amountTone)}>
-                        {money(amount, ledger.currency, "always")}
+                        {money(amount, figure.shown.currency, "always")}
                     </span>
                     {line}
                 </div>

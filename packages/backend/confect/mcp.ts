@@ -167,7 +167,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                     tool({
                         annotations: { readOnlyHint: true },
                         description:
-                            "Where the user's budgets stand in the current window, as on Outlayr's Budgets screen, in their main currency: the overall budget and each category budget with its period, window dates (`from` and `to`, inclusive), limit, carry-over from earlier windows when rollover is on, the effective limit, spent, remaining and whether it is over. A category budget counts its subcategories, which are listed.",
+                            "Where the user's budgets stand in the current window, as on Outlayr's Budgets screen, in their main currency: the overall budget and each category budget with its period, window dates (`from` and `to`, inclusive), limit, carry-over from earlier windows when rollover is on, the effective limit, spent, remaining and whether it is over. A category budget counts its subcategories, which are listed. `exact` is false when an exchange rate is missing: either `spent` leaves some entries out, or `limit` reads 0 because the configured amount can't be converted.",
                         handler: (ctx, _args, user) => ctx.runQuery(internal.mcpLedger.budgetStatus, { user }),
                         returns: SchemaToValidator.compileSchema(BudgetStatus),
                         scope: READ,
@@ -544,7 +544,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(SpendingSummaryInput)).fields,
                         description:
-                            "What the signed-in user spent and earned in one budgeting month, in their main currency, with spending by category: the same figures as Outlayr's Insights screen. A month starts on the user's payday setting. `monthsAgo` is 0 for the current month (default), 1 for the previous one, and so on. Reads what the user's devices last synced.",
+                            "What the signed-in user spent and earned in one budgeting month, in their main currency, with spending by category: the same figures as Outlayr's Insights screen. A month starts on the user's payday setting. `monthsAgo` is 0 for the current month (default), 1 for the previous one, and so on. `exact` is false when some entries have no exchange rate into the main currency: the figures leave them out, so say the total is incomplete. Reads what the user's devices last synced.",
                         handler: (ctx, args, user) =>
                             ctx.runQuery(internal.mcpLedger.spendingSummary, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(SpendingSummary),
@@ -556,7 +556,7 @@ export const mcp: McpServer = new AccountMcpServer(components.mcp, {
                         annotations: { readOnlyHint: true },
                         args: SchemaToValidator.compileSchema(Schema.Struct(SpendingTrendInput)).fields,
                         description:
-                            "What the signed-in user spent and earned in each of the last `months` budgeting months, oldest first and the current month last, in their main currency. `months` is 1 to 24, default 6. A month starts on the user's payday setting. `categoryId` narrows to that category and its subcategories. Figures convert like spending_summary. Reads what the user's devices last synced.",
+                            "What the signed-in user spent and earned in each of the last `months` budgeting months, oldest first and the current month last, in their main currency. `months` is 1 to 24, default 6. A month starts on the user's payday setting. `categoryId` narrows to that category and its subcategories. Figures convert like spending_summary, with `exact` for each month. Reads what the user's devices last synced.",
                         handler: (ctx, args, user) => ctx.runQuery(internal.mcpLedger.spendingTrend, { user, ...args }),
                         returns: SchemaToValidator.compileSchema(SpendingTrend),
                         scope: READ,

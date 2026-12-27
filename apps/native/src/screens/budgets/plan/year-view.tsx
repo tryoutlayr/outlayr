@@ -2,9 +2,10 @@ import { isShort, monthDriver } from "@outlayr/money/year-plan";
 import type { MonthProjection } from "@outlayr/money/year-plan";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
+import { use } from "react";
 import { View } from "react-native";
 
-import { HeroNumber } from "@/components/amount-text";
+import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { MeasureStrip } from "@/components/import-sheet/measure-strip";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
@@ -26,7 +27,9 @@ export function YearView({ db, nowMs }: { db: Database; nowMs: number }) {
     const router = useRouter();
     const { showCents } = useDisplaySettings().state;
     const { year } = zonedCalendar(useLedgerZone(db)).parts(nowMs);
-    const { categories, currency, projection } = useYearPlan(db, nowMs, year);
+    const { categories, currency, exact, projection } = useYearPlan(db, nowMs, year);
+    const hidden = use(AmountsHiddenContext);
+    const mark = exact || hidden ? null : `${currency}?`;
     const money = (value: number) => formatAmount(value, currency, false, language);
     const ahead = projection.months.filter((month) => month.status !== "closed");
     const shortCount = ahead.filter(isShort).length;
@@ -52,7 +55,7 @@ export function YearView({ db, nowMs }: { db: Database; nowMs: number }) {
                 <MonoLabel>{t("budgets.plan.everything", { year })}</MonoLabel>
                 <MonoLabel>{t("budgets.plan.monthsAhead", { count: projection.monthsAhead })}</MonoLabel>
             </View>
-            <View className="pt-2">
+            <View className="flex-row items-baseline gap-2 pt-2">
                 <HeroNumber
                     amount={Math.abs(projection.unassigned)}
                     code={currency}
@@ -61,6 +64,7 @@ export function YearView({ db, nowMs }: { db: Database; nowMs: number }) {
                     size={48}
                     toneClass={over ? "text-over-budget" : "text-foreground"}
                 />
+                {mark === null ? null : <Text className="text-subtle text-label font-sans-semibold">{mark}</Text>}
             </View>
             <Text className="text-footnote text-muted pt-0.5">
                 {over ? t("budgets.plan.overAssigned", { year }) : t("budgets.plan.unassigned", { year })}

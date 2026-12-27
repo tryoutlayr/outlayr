@@ -67,12 +67,14 @@ export function rangeBudgets(ledger: Ledger, range: Period): ReadonlyMap<string,
             const sum = sums.get(id);
             const limit = round(ledger, (sum?.effectiveLimit ?? 0) + standing.effectiveLimit);
             const spent = round(ledger, (sum?.spent ?? 0) + standing.spent);
+            const exact = standing.exact && (sum?.exact ?? true);
             sums.set(id, {
                 ...standing,
                 effectiveLimit: limit,
+                exact,
                 from: sum?.from ?? standing.from,
                 limit,
-                overBudget: spent > limit,
+                overBudget: spent > limit && (exact || limit > 0),
                 remaining: round(ledger, limit - spent),
                 runOut: null,
                 spent,
@@ -262,7 +264,10 @@ export function dayEntries(ledger: Ledger, day: string, scope: Scope, categories
         )
     ).filter(isEntry);
     return rows
-        .map((row) => ({ amount: figureOf(ledger, row).amount, id: row.id, note: row.note, topId: row.topId }))
+        .map((row) => {
+            const { amount, shown } = figureOf(ledger, row);
+            return { amount, id: row.id, note: row.note, shown, topId: row.topId };
+        })
         .toSorted((a, b) => b.amount - a.amount);
 }
 

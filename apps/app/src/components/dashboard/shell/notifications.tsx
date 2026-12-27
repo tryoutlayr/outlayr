@@ -87,8 +87,14 @@ function NoticeRow({ notice, onNavigate, unread }: { notice: Notice; onNavigate:
     const { day } = useDay();
     const today = notice.day === ledger.today;
     const when = today ? null : day(notice.day, ledger.today);
-    const amount =
-        notice.kind === "recurring" ? charge.plain(notice.schedule.worth) : money(notice.amount, notice.plan.currency);
+    let amount: string;
+    if (notice.kind !== "recurring") {
+        amount = money(notice.amount, notice.plan.currency);
+    } else if (notice.schedule.unvalued) {
+        amount = money(notice.schedule.seed.amount, notice.schedule.seed.currency ?? ledger.currency);
+    } else {
+        amount = charge.plain(notice.schedule.worth);
+    }
     const title =
         notice.kind === "recurring"
             ? (today ? notifications.dueToday : notifications.overdue)({ name: notice.schedule.name })

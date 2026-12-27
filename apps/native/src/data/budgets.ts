@@ -104,6 +104,8 @@ export interface CategoryBudgetView {
     currency: string | null;
     customName: string | null;
     emoji: string | null;
+    /** False when a rate is missing: spending is left out, or the limit reads 0 because it could not convert. */
+    exact: boolean;
     icon: string | null;
     id: string;
     leftover: number;
@@ -112,6 +114,8 @@ export interface CategoryBudgetView {
     overBudget: boolean;
     rollover: boolean;
     spent: number;
+    /** The limit as saved, in `currency`, for showing when no rate converts it. */
+    storedLimit: number;
     type: number;
     window: BudgetWindow;
 }
@@ -122,6 +126,8 @@ export interface MainBudgetView {
     carry: number;
     currency: string | null;
     customName: string | null;
+    /** False when a rate is missing: spending is left out, or the limit reads 0 because it could not convert. */
+    exact: boolean;
     id: string;
     leftover: number;
     limit: number;
@@ -130,6 +136,8 @@ export interface MainBudgetView {
     periodsBack: number;
     rollover: boolean;
     spent: number;
+    /** The limit as saved, in `currency`, for showing when no rate converts it. */
+    storedLimit: number;
     type: number;
     window: BudgetWindow;
 }
@@ -153,7 +161,14 @@ export function expenseContributionsFrom(
 ): ExpenseContribution[] {
     const values = valueDatedRowsIn(rows, displayCurrency, rates);
     return rows.flatMap((row, index) => {
-        const whole = { amount: values[index] ?? 0, categoryId: row.categoryId, date: row.date, id: row.id };
+        const value = values[index] ?? null;
+        const whole = {
+            amount: value ?? 0,
+            categoryId: row.categoryId,
+            date: row.date,
+            id: row.id,
+            unvalued: value === null,
+        };
         return contributionsOf(whole, allocationsFor(whole, parts.get(row.id) ?? []), (categoryId) =>
             categoryId ? (categoryMeta.get(categoryId)?.parentId ?? null) : null
         );
@@ -199,6 +214,7 @@ function categoryBudgetView(
         id: row.id,
         name: trimmedBudgetName(row.name) ?? meta?.name ?? "Budget",
         rollover: row.rollover,
+        storedLimit: row.amount,
         type: row.type,
     };
 }
@@ -236,6 +252,7 @@ export function useMainBudget(
         name: trimmedBudgetName(row.name) ?? translateNow("budgets.scope.everything"),
         periodsBack: periodsBackTo(current.start, row.type, earliestDate(contributions), zone),
         rollover: row.rollover,
+        storedLimit: row.amount,
         type: row.type,
     };
 }

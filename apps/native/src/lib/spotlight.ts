@@ -189,13 +189,14 @@ const indexBudgets = Effect.fn("Spotlight.indexBudgets")(function* indexBudgets(
                     (row.categoryId ? categoryName.get(row.categoryId) : null) ??
                     null;
                 const window = advanceBudgetWindow(row.startDate ?? now, row.type, now);
+                const limit = limitIn(row, window.start, valuation.displayCurrency, valuation.rates);
                 return {
                     // The limit, not what is left: results are not re-indexed as you spend, so "left" would go stale.
                     contentDescription: translateNow("spotlight.budget.limit", {
-                        amount: money(
-                            limitIn(row, window.start, valuation.displayCurrency, valuation.rates),
-                            valuation.displayCurrency
-                        ),
+                        amount:
+                            limit === null
+                                ? money(row.amount, row.currency ?? valuation.displayCurrency)
+                                : money(limit, valuation.displayCurrency),
                     }),
                     domainIdentifier: BUDGET_DOMAIN,
                     keywords: [name, budgetKeyword].filter((value): value is string => Boolean(value)),

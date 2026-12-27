@@ -6,7 +6,7 @@ import type { DatedValuable, RateTable } from "@outlayr/money/valuation";
 import type { TranslateFn } from "@/i18n/context";
 
 export interface ValuationCoverage {
-    /** Final at face value: the server serves a bounded window and every pull wipe-replaces the local rate table. */
+    /** Final and left out: the server serves a bounded window and every pull wipe-replaces the local rate table. */
     beyondRateHistory: number;
     converted: number;
     pending: number;

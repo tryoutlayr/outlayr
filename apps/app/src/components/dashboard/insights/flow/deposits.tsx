@@ -151,7 +151,7 @@ export function ExpenseList({
                                         </time>
                                     ) : null}
                                     <span className="min-w-0 flex-1 truncate">{entry.merchant}</span>
-                                    <span className={AMOUNT}>{fmt.signed(-entry.amount)}</span>
+                                    <span className={AMOUNT}>{fmt.entrySigned(entry, -1)}</span>
                                     <Glyph className="text-app-muted" icon={ArrowRight01Icon} size={14} />
                                 </Button>
                             </li>

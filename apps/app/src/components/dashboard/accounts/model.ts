@@ -836,7 +836,7 @@ export interface AccountEntry {
     value: number;
 }
 
-const receivedMemo = new WeakMap<Ledger, Map<string, number>>();
+const receivedMemo = new WeakMap<Ledger, Map<string, number | null>>();
 
 /** What each transfer booked on arrival, in the main currency; `LedgerTransfer.amount` is the sent leg. */
 function receivedOf(ledger: Ledger) {
@@ -855,7 +855,7 @@ function receivedOf(ledger: Ledger) {
         ledger.currency,
         ledger.rates
     );
-    const received = new Map(rows.map((row, index) => [row.localId, values[index] ?? 0]));
+    const received = new Map(rows.map((row, index) => [row.localId, values[index] ?? null]));
     receivedMemo.set(ledger, received);
     return received;
 }
@@ -921,7 +921,9 @@ function entryRows(ledger: Ledger, flows: AccountFlow[]): AccountEntry[] {
     return flows.map((flow): AccountEntry => {
         const row = rows.get(flow.id);
         const transfer = transfers.get(flow.id);
-        const booked = row?.amount ?? (flow.leg === "inbound" ? receivedOf(ledger).get(flow.id) : transfer?.amount);
+        const source = row ?? transfer;
+        const sent = source?.unvalued ? null : source?.amount;
+        const booked = flow.leg === "inbound" ? receivedOf(ledger).get(flow.id) : sent;
         let other: string | null = null;
         if (transfer) {
             other = flow.leg === "outbound" ? transfer.toId : transfer.fromId;
@@ -935,7 +937,7 @@ function entryRows(ledger: Ledger, flows: AccountFlow[]): AccountEntry[] {
             imageKey: images.get(flow.id) ?? null,
             kind: flow.leg === "flow" ? "entry" : flow.leg,
             main:
-                booked === undefined
+                booked === undefined || booked === null
                     ? null
                     : roundMoney(Math.sign(flow.value) * Math.abs(booked), decimalsFor(ledger.currency)),
             other,

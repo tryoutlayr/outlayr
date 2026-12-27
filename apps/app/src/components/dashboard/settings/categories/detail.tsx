@@ -17,6 +17,8 @@ import { liveCategories } from "@/lib/category-writes";
 import { useChartMotion } from "@/lib/chart-motion";
 import { spokenRow } from "@/lib/chart-speech";
 import { categoryBudget } from "@/lib/dashboard-series";
+import { shownOf } from "@/lib/dashboard-series-ledger";
+import type { LedgerRow } from "@/lib/dashboard-series-ledger";
 import { periodOf, shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -81,6 +83,10 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
     const copy = useIntlayer("dashboard-categories");
     const { filters, ledger } = useDashboard();
     const { money } = useDisplayFormat();
+    const amountOf = (row: LedgerRow) => {
+        const shown = shownOf(ledger, row);
+        return money(shown.amount, shown.currency);
+    };
     const percent = wholePercentFormat(useNumberLocale());
     const date = useDateFormat();
     const chartMotion = useChartMotion();
@@ -430,7 +436,7 @@ export function CategoryDetail({ categoryId }: { categoryId: string }) {
                                         </TableCell>
                                         <TableCell align="end" className={`${CELL} pe-0`}>
                                             <span className="text-app-body">
-                                                <Money>{money(row.amount, ledger.currency)}</Money>
+                                                <Money>{amountOf(row)}</Money>
                                             </span>
                                         </TableCell>
                                     </TableRow>

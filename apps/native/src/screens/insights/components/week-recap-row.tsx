@@ -1,5 +1,7 @@
 import { useRouter } from "expo-router";
+import { use } from "react";
 
+import { AmountsHiddenContext } from "@/components/amount-text";
 import { useDisplaySettings, useSetting } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
@@ -25,12 +27,13 @@ export function WeekRecapRow({ nowMs, wide = false }: { nowMs: number; wide?: bo
     const firstWeekday = useSetting("firstWeekday");
     const week = previousWeek(new Date(nowMs), firstWeekday, zone);
     const recap = useWeekRecap(db, nowMs, week);
+    const hidden = use(AmountsHiddenContext);
 
     if (recap.entries === 0) {
         return null;
     }
 
-    const amount = formatAmount(recap.spent, code, showCents, language);
+    const amount = formatAmount(recap.spent, code, showCents, language) + (recap.exact || hidden ? "" : ` ${code}?`);
     const change = recap.spentChange;
     const summary =
         change === null

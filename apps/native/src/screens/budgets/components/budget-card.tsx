@@ -1,10 +1,11 @@
 import { BUDGET_TYPE } from "@outlayr/money/budget-window";
+import { use } from "react";
 import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 
 import { ActionMenu } from "@/components/action-menu";
 import type { ActionMenuItem } from "@/components/action-menu";
-import { HeroNumber } from "@/components/amount-text";
+import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
@@ -50,35 +51,42 @@ export function BudgetCard({
     const { showCents } = useDisplaySettings().state;
     const t = useTranslation();
     const { language } = useLanguage();
+    const hidden = use(AmountsHiddenContext);
     const now = new Date(nowMs);
     const over = budget.overBudget;
     const crossedStyle = useOverBudgetMoment(budget.id, over, budget.window.start);
-    const difference = Math.abs(budget.leftover);
-    const differenceLabel = formatAmount(difference, currency, showCents, language);
+    const unconverted = !budget.exact && budget.limit === 0;
+    const difference = unconverted ? budget.storedLimit : Math.abs(budget.leftover);
+    const differenceCode = unconverted ? (budget.currency ?? currency) : currency;
+    const differenceLabel = formatAmount(difference, differenceCode, showCents, language);
+    const mark = budget.exact || hidden ? "" : ` ${currency}?`;
     const perDay =
-        over || budget.type === BUDGET_TYPE.day
+        over || budget.type === BUDGET_TYPE.day || unconverted
             ? null
             : t("budgets.perDay", {
                   amount: formatAmount(leftPerDay(budget.leftover, budget.window, now), currency, false, language),
               });
-    const meta = [
-        t("budgets.ofLimit", { limit: formatAmount(budget.amount, currency, false, language) }),
-        timeLeftUnlessHeroShows(budget, heroTimeLeft, now, t) ?? perDay,
-    ]
+    const limit = unconverted
+        ? formatAmount(budget.storedLimit, budget.currency ?? currency, false, language)
+        : formatAmount(budget.amount, currency, false, language);
+    const meta = [t("budgets.ofLimit", { limit }), timeLeftUnlessHeroShows(budget, heroTimeLeft, now, t) ?? perDay]
         .filter(Boolean)
         .join(" · ");
-    const filled = over ? budget.amount / budget.spent : budget.spent / (budget.amount || 1);
+    let filled = 0;
+    if (!unconverted) {
+        filled = over ? budget.amount / budget.spent : budget.spent / (budget.amount || 1);
+    }
 
     const card = (
         <Pressable
             accessibilityLabel={
                 over
                     ? t("budgets.card.a11yOver", {
-                          amount: differenceLabel,
+                          amount: `${differenceLabel}${mark}`,
                           name: budget.name,
                       })
                     : t("budgets.card.a11yLeft", {
-                          amount: differenceLabel,
+                          amount: `${differenceLabel}${mark}`,
                           name: budget.name,
                       })
             }
@@ -92,7 +100,7 @@ export function BudgetCard({
             <Animated.View className="flex-row items-baseline" style={crossedStyle}>
                 <HeroNumber
                     amount={difference}
-                    code={currency}
+                    code={differenceCode}
                     fitWidth={width === null ? undefined : width - CELL_INSET - SUFFIX_ALLOWANCE}
                     showCents={showCents}
                     sign=""
@@ -100,9 +108,16 @@ export function BudgetCard({
                     still
                     toneClass={over ? "text-over-budget" : "text-foreground"}
                 />
-                <Text className="text-label text-muted shrink" numberOfLines={1}>
-                    {` ${over ? t("budgets.suffix.over") : t("budgets.suffix.left")}`}
-                </Text>
+                {mark === "" ? null : (
+                    <Text className="text-subtle text-label font-sans-semibold shrink" numberOfLines={1}>
+                        {mark}
+                    </Text>
+                )}
+                {unconverted ? null : (
+                    <Text className="text-label text-muted shrink" numberOfLines={1}>
+                        {` ${over ? t("budgets.suffix.over") : t("budgets.suffix.left")}`}
+                    </Text>
+                )}
             </Animated.View>
 
             <View className={cn("h-1 overflow-hidden rounded-full", over ? "bg-rail-over" : "bg-rail-track")}>

@@ -94,7 +94,7 @@ function DayCard({ amount, day }: { amount: number; day: string }) {
                             />
                             {entry.note || (category ? categoryName(category) : "")}
                         </span>
-                        <span className="dash-figure ms-auto">{money(entry.amount, ledger.currency)}</span>
+                        <span className="dash-figure ms-auto">{money(entry.shown.amount, entry.shown.currency)}</span>
                     </div>
                 );
             })}

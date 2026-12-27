@@ -6,7 +6,7 @@ import { utcDateString } from "@outlayr/money/dates";
 import { loanDueDate, loanStanding, splitLoanPayment } from "@outlayr/money/loan";
 import type { LoanPayment, LoanStanding, LoanTerms } from "@outlayr/money/loan";
 import { roundMoney } from "@outlayr/money/round";
-import { valueExactIn, valueIn } from "@outlayr/money/valuation";
+import { valueExactIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone, ZonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -274,7 +274,7 @@ function minor(value: number, decimals: number): number {
 function scheduledValue(row: RunwayTransactionInput, { currency, dateKey, rates }: Ledger): DisplayedBalance {
     const valuable = { ...row, amountUsd: row.amountUsd ?? null, dateKey };
     const value = valueExactIn(valuable, currency, rates);
-    return value === null ? { exact: false, value: valueIn(valuable, currency, rates) } : { exact: true, value };
+    return { exact: value !== null, value: value ?? 0 };
 }
 
 function classifyAccounts(

@@ -50,6 +50,7 @@ const schedule: Schedule = {
     seed,
     startDay: "2026-01-20",
     state: "active",
+    unvalued: false,
     worth: 15,
 };
 

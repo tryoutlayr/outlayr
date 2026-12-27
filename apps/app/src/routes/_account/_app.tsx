@@ -62,7 +62,7 @@ import {
     markLanded,
     preloadLedger,
     useLedgerBooks,
-    useMissingRates,
+    useRatedBooks,
 } from "@/lib/ledger-db";
 import { serverLedger } from "@/lib/ledger-server";
 import { claimHomeZone } from "@/lib/ledger-settings";
@@ -544,9 +544,9 @@ function ledgerFilters(search: Pick<DashboardSearch, "accounts" | "category" | "
     );
 }
 
-function LiveDashboard({ bare, books, children }: { bare: boolean; books: LedgerBooks; children: ReactNode }) {
+function LiveDashboard({ bare, books: synced, children }: { bare: boolean; books: LedgerBooks; children: ReactNode }) {
     const loaded = Route.useLoaderData();
-    useMissingRates(books);
+    const books = useRatedBooks(synced);
     useBankBalanceRefresh();
     // A lapsed Pro lands on Personal, and the cookie's profile stays selected for after they upgrade.
     useOnMount(() => {

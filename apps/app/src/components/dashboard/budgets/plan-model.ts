@@ -184,6 +184,9 @@ export function yearPlanOf(
             ledger.currency,
             ledger.rates
         );
+        if (amount === null) {
+            continue;
+        }
         const months = plans.get(row.categoryId) ?? new Map<MonthKey, number>();
         months.set(row.month, amount);
         plans.set(row.categoryId, months);
@@ -193,7 +196,10 @@ export function yearPlanOf(
     const opens = opensOn(currentKey);
     for (const row of ledger.books.budgets) {
         if (row.deletedAt === null && row.categoryId !== null && meta.has(row.categoryId)) {
-            budgets.set(row.categoryId, monthlyLimit(limitIn(row, opens, ledger.currency, ledger.rates), row.type));
+            const limit = limitIn(row, opens, ledger.currency, ledger.rates);
+            if (limit !== null) {
+                budgets.set(row.categoryId, monthlyLimit(limit, row.type));
+            }
         }
     }
 

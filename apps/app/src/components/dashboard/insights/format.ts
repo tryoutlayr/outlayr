@@ -2,7 +2,8 @@ import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import type { Ledger } from "@/lib/dashboard-series-ledger";
+import { shownOf } from "@/lib/dashboard-series-ledger";
+import type { Ledger, PrintedRow } from "@/lib/dashboard-series-ledger";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import type { Period } from "@/lib/dashboard-series-period";
 import { useNumberLocale } from "@/lib/exchange-locale";
@@ -39,11 +40,18 @@ export function useInsightsFormat({ currency, firstDayOfMonth }: Pick<Ledger, "c
             from: shortDate(from),
             to: from.slice(0, 7) === to.slice(0, 7) ? dayOfMonth.format(wallNoon(to)) : shortDate(to),
         }).value;
+    const entry = (row: PrintedRow, sign: 1 | -1, display: "always" | "auto") => {
+        const shown = shownOf({ currency }, row);
+        return money(sign * shown.amount, shown.currency, display);
+    };
     return {
         amount: (value: number) => money(value, currency),
         compact: (value: number) => compact.format(value).replace(/K$/, "k"),
         date: shortDate,
         longMonth: (value: string) => longMonth.format(wallNoon(value)),
+        /** One entry's amount, in its own currency when no rate converts it. */
+        entry: (row: PrintedRow) => entry(row, 1, "auto"),
+        entrySigned: (row: PrintedRow, sign: 1 | -1) => entry(row, sign, "always"),
         /** A ratio as a whole percent: "37%". */
         share,
         signed: (value: number) => money(value, currency, "always"),

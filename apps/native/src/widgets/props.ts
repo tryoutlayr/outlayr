@@ -25,7 +25,7 @@ import {
 import { budgetPeriodPhrase } from "@/domain/budget-math";
 import { compareBudgetSeverity } from "@/domain/budget-severity";
 import { dayOfMonth, formatDateHeader, formatDayHeader, formatUpcomingDate, weekdayInitial } from "@/domain/dates";
-import { aggregateInsightsWindows, windowLabel, windowStart } from "@/domain/insights";
+import { aggregateInsightsWindows, windowEnd, windowLabel, windowStart } from "@/domain/insights";
 import type { InsightsCalendar, InsightsContribution, InsightsPeriod, WindowTotals } from "@/domain/insights";
 import { formatAmount } from "@/domain/money";
 import type { TranslationKey } from "@/i18n/catalog";
@@ -206,6 +206,28 @@ export const PERIOD_EYEBROW = {
     year: "insights.quiet.thisYear",
 } satisfies Readonly<Record<InsightsPeriod, TranslationKey>>;
 
+/** Whether any row in `[start, end)` matching `income` (all rows when unset) has no rate. */
+export function leavesUnvalued(
+    rows: readonly { date: Date; income: boolean; unvalued?: boolean }[],
+    start: Date,
+    end: Date,
+    income?: boolean
+): boolean {
+    const startMs = start.getTime();
+    const endMs = end.getTime();
+    return rows.some(
+        (row) =>
+            row.unvalued === true &&
+            row.date.getTime() >= startMs &&
+            row.date.getTime() < endMs &&
+            (income === undefined || row.income === income)
+    );
+}
+
+export function approximateAmount(text: string, exact: boolean, currency: string): string {
+    return exact ? text : `${text} ${currency}?`;
+}
+
 /** `end` is exclusive, so step back a millisecond. */
 function rangeLabel(start: Date, end: Date, zone: LedgerZone): string {
     const { parts } = zonedCalendar(zone);
@@ -301,9 +323,10 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
     const { budgets, categoriesById, categoryRows, contributions, entries, wholeContributions } =
         yield* loadWidgetLedger(db, now, calendar);
     const watchEntries = yield* buildWatchEntries(db, now, entries, entryMoney, zone);
+    const until = new Date(now.getTime() + 1);
 
     return {
-        Budget: buildBudget(budgets, now, categoriesById, money, whole, zone),
+        Budget: buildBudget(budgets, now, categoriesById, money, whole, zone, currency),
         categories: categoryRows
             .filter((row) => row.parentId === null)
             .map((row) => ({
@@ -318,9 +341,9 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
             chrome: WIDGET_PALETTE,
             defaultPeriod: period,
             windows: {
-                month: buildInsights(contributions, categoriesById, "month", now, calendar, money),
-                week: buildInsights(contributions, categoriesById, "week", now, calendar, money),
-                year: buildInsights(contributions, categoriesById, "year", now, calendar, money),
+                month: buildInsights(contributions, categoriesById, "month", now, calendar, money, currency),
+                week: buildInsights(contributions, categoriesById, "week", now, calendar, money, currency),
+                year: buildInsights(contributions, categoriesById, "year", now, calendar, money, currency),
             },
         },
         Ledger: {
@@ -334,17 +357,21 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
                 income,
                 note,
             })),
-            headers: buildLedgerHeaders(wholeContributions, now, calendar, money),
+            headers: buildLedgerHeaders(wholeContributions, now, calendar, money, currency),
             url: DEEP_LINKS.log,
         },
         Log: {
             chrome: WIDGET_PALETTE,
             todayCount: countExpenses(wholeContributions, today, now),
             todayLabel: translateNow("common.today").toUpperCase(),
-            todaySpent: money(sumExpenses(wholeContributions, today, now)),
+            todaySpent: approximateAmount(
+                money(sumExpenses(wholeContributions, today, now)),
+                !leavesUnvalued(wholeContributions, today, until, false),
+                currency
+            ),
             url: DEEP_LINKS.newExpense,
         },
-        intentBudgets: buildIntentBudgets(budgets, categoriesById, money, whole),
+        intentBudgets: buildIntentBudgets(budgets, categoriesById, money, whole, currency),
         showCents,
         watchEntries,
         week: buildWeek(wholeContributions, today, whole, zone),
@@ -439,6 +466,7 @@ export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* load
         budget: budget
             ? {
                   amount: budget.amount,
+                  exact: budget.exact,
                   leftover: budget.leftover,
                   overBudget: budget.overBudget,
                   spent: budget.spent,
@@ -462,7 +490,8 @@ function buildBudget(
     categoriesById: ReadonlyMap<string, CategoryRow>,
     money: Money,
     whole: Money,
-    zone: LedgerZone
+    zone: LedgerZone,
+    currency: string
 ): BudgetWidgetProps {
     const empty: BudgetViewProps = {
         ...NO_BUDGET,
@@ -504,7 +533,7 @@ function buildBudget(
     function present(
         name: string,
         isOverall: boolean,
-        { amount, leftover, overBudget: over, spent, window }: BudgetFigures,
+        { amount, exact, leftover, overBudget: over, spent, window }: BudgetFigures,
         type: number,
         url: string
     ): BudgetViewProps {
@@ -521,9 +550,9 @@ function buildBudget(
             periodLabel: translateNow(budgetPeriodPhrase(type)).toUpperCase(),
             present: true,
             rangeLabel: rangeLabel(window.start, window.end, zone),
-            remaining: money(Math.abs(leftover)),
+            remaining: approximateAmount(money(Math.abs(leftover)), exact, currency),
             remainingCaption: translateNow(over ? "budgets.suffix.over" : "budgets.suffix.left").toUpperCase(),
-            spent: whole(spent),
+            spent: approximateAmount(whole(spent), exact, currency),
             spentFraction: clamp01(fraction),
             url,
         };
@@ -534,12 +563,13 @@ function buildIntentBudgets(
     figures: WidgetBudgets,
     categoriesById: ReadonlyMap<string, CategoryRow>,
     money: Money,
-    whole: Money
+    whole: Money,
+    currency: string
 ): IntentBudgetProps[] {
     const view = (
         id: string,
         name: string,
-        { amount, leftover, overBudget, spent }: BudgetFigures,
+        { amount, exact, leftover, overBudget, spent }: BudgetFigures,
         type: number
     ): IntentBudgetProps => ({
         id,
@@ -547,9 +577,9 @@ function buildIntentBudgets(
         name,
         percent: `${Math.round((amount > 0 ? spent / amount : 0) * 100)}%`,
         periodLabel: translateNow(budgetPeriodPhrase(type)),
-        remaining: money(Math.abs(leftover)),
+        remaining: approximateAmount(money(Math.abs(leftover)), exact, currency),
         remainingCaption: translateNow(overBudget ? "budgets.suffix.over" : "budgets.suffix.left"),
-        spent: whole(spent),
+        spent: approximateAmount(whole(spent), exact, currency),
     });
 
     const out: IntentBudgetProps[] = [];
@@ -747,23 +777,33 @@ export function buildLedgerHeaders(
     contributions: readonly Contribution[],
     now: Date,
     calendar: InsightsCalendar,
-    money: Money
+    money: Money,
+    currency: string
 ) {
-    const measures = (label: string, totals: WindowTotals) => {
+    const starts = ledgerStarts(now, calendar);
+    const todayStart = zonedCalendar(calendar.zone ?? DEVICE_ZONE)
+        .startOfDay(now)
+        .getTime();
+    const until = new Date(now.getTime() + 1);
+    const measures = (label: string, totals: WindowTotals, startMs: number) => {
         const net = totals.income - totals.spent;
+        const start = new Date(startMs);
+        const exactIncome = !leavesUnvalued(contributions, start, until, true);
+        const exactSpent = !leavesUnvalued(contributions, start, until, false);
+        const exactNet = !leavesUnvalued(contributions, start, until);
         return {
-            income: { amount: money(totals.income), label, positive: true },
-            net: { amount: money(Math.abs(net)), label, positive: net >= 0 },
-            spent: { amount: money(totals.spent), label, positive: false },
+            income: { amount: approximateAmount(money(totals.income), exactIncome, currency), label, positive: true },
+            net: { amount: approximateAmount(money(Math.abs(net)), exactNet, currency), label, positive: net >= 0 },
+            spent: { amount: approximateAmount(money(totals.spent), exactSpent, currency), label, positive: false },
         } satisfies Record<LedgerHeaderMeasure, LedgerHeaderProps>;
     };
 
     const totals = ledgerTotals(contributions, now, calendar);
     return {
-        month: measures(translateNow("insights.period.month").toUpperCase(), totals.month),
-        today: measures(translateNow("common.today").toUpperCase(), totals.today),
-        week: measures(translateNow("insights.period.week").toUpperCase(), totals.week),
-        year: measures(translateNow("insights.period.year").toUpperCase(), totals.year),
+        month: measures(translateNow("insights.period.month").toUpperCase(), totals.month, starts.month),
+        today: measures(translateNow("common.today").toUpperCase(), totals.today, todayStart),
+        week: measures(translateNow("insights.period.week").toUpperCase(), totals.week, starts.week),
+        year: measures(translateNow("insights.period.year").toUpperCase(), totals.year, starts.year),
     } satisfies Record<LedgerHeaderPeriod, Record<LedgerHeaderMeasure, LedgerHeaderProps>>;
 }
 
@@ -774,6 +814,7 @@ export function buildInsights(
     now: Date,
     calendar: InsightsCalendar,
     money: Money,
+    currency: string,
     language: Language = runtimeLanguage()
 ): InsightsViewProps {
     const aggregate = aggregateInsightsWindows(
@@ -788,14 +829,16 @@ export function buildInsights(
     );
     const net = aggregate.income - aggregate.spent;
     const slices = aggregate.categories.slice(0, SLICE_LIMIT);
+    const start = windowStart(period, now, 0, calendar);
+    const end = windowEnd(period, now, 0, calendar);
 
     return {
         bars: aggregate.buckets.map((bucket) => ({
             x: bucket.label,
             y: bucket.value,
         })),
-        income: money(aggregate.income),
-        net: money(Math.abs(net)),
+        income: approximateAmount(money(aggregate.income), !leavesUnvalued(contributions, start, end, true), currency),
+        net: approximateAmount(money(Math.abs(net)), !leavesUnvalued(contributions, start, end), currency),
         netPositive: net >= 0,
         periodLabel: translateIn(language, PERIOD_EYEBROW[period]).toUpperCase(),
         rangeLabel: windowLabel(period, 0, now, calendar, language),
@@ -805,7 +848,7 @@ export function buildInsights(
             fraction: slice.fraction,
             name: slice.name,
         })),
-        spent: money(aggregate.spent),
+        spent: approximateAmount(money(aggregate.spent), !leavesUnvalued(contributions, start, end, false), currency),
         url: DEEP_LINKS.insights,
     };
 }

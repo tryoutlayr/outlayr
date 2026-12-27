@@ -12,7 +12,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { flowMotion } from "@/components/ui/flow-motion";
-import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
+import { shownOf, UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { liftAndClose } from "@/lib/flip";
 import { addDays } from "@/lib/ledger";
@@ -29,14 +29,12 @@ import type { LedgerList as LedgerListModel } from "./use-ledger-list";
 
 type MoneyOf = ReturnType<typeof useDisplayFormat>["money"];
 
-function primaryOf(transfer: boolean, row: FoldedRow, figure: { amount: number }, ledger: Ledger, money: MoneyOf) {
-    if (transfer) {
-        return money(row.amount, ledger.currency);
+function primaryOf(row: FoldedRow, { shown }: ReturnType<typeof figureOf>, ledger: Ledger, money: MoneyOf) {
+    if ("fromId" in row) {
+        const sent = shownOf(ledger, row);
+        return money(sent.amount, sent.currency);
     }
-    if ("income" in row && row.income) {
-        return money(figure.amount, ledger.currency, "always");
-    }
-    return money(-figure.amount, ledger.currency);
+    return row.income ? money(shown.amount, shown.currency, "always") : money(-shown.amount, shown.currency);
 }
 
 function localOf(
@@ -51,11 +49,11 @@ function localOf(
             if (row.sentCurrency === ledger.currency) {
                 return row.arrivedCurrency === ledger.currency ? null : money(row.arrived, row.arrivedCurrency);
             }
-            return money(row.sent, row.sentCurrency);
+            return row.unvalued ? null : money(row.sent, row.sentCurrency);
         }
         return null;
     }
-    if (raw?.currency && raw.currency !== ledger.currency) {
+    if (raw?.currency && raw.currency !== ledger.currency && !row.unvalued) {
         return money("original" in row ? row.original : 0, raw.currency);
     }
     return null;
@@ -283,7 +281,7 @@ function LedgerRow({
                     data-end
                 >
                     <span className={cn("text-app-body max-xl:text-app-label font-medium whitespace-nowrap", tone)}>
-                        {hidden ? "•••" : primaryOf(transfer, row, figure, ledger, money)}
+                        {hidden ? "•••" : primaryOf(row, figure, ledger, money)}
                     </span>
                     {local && !hidden ? (
                         <span className="text-muted-foreground text-app-caption font-normal whitespace-nowrap">

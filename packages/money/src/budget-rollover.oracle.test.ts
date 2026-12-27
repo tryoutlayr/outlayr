@@ -289,6 +289,7 @@ function driver(plan: Plan, observe: (checkpoint: string, value: unknown) => voi
                 },
                 history.rollover,
                 spentThrough,
+                () => false,
                 { currency: "USD", now: wall(plan.nowWall, 0), offsetAt: plan.offsetAt, rates: buildRateTable([]) }
             )
         );

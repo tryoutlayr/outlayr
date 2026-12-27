@@ -81,7 +81,7 @@ export function entryRows(report: Report, names: EntryNames): Cell[][] {
                 text(names.category(row.categoryId)),
                 text(names.account(row.accountId)),
                 text(row.income ? names.types.income : names.types.spending),
-                num(row.amount),
+                row.unvalued ? text(`${row.original} ${row.currency}`) : num(row.amount),
             ]),
     ];
 }

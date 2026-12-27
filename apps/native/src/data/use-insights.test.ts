@@ -49,7 +49,9 @@ describe("useInsights pending custom valuation", () => {
 
         expect(result.current.rows).toHaveLength(1);
         expect(result.current.rows[0]?.amount).toBe(0);
+        expect(result.current.rows[0]?.unvalued).toBe(true);
         expect(result.current.spent).toBe(0);
+        expect(result.current.exact).toBe(false);
         await unmount();
     });
 });

@@ -721,14 +721,14 @@ function DeleteDialog({
         if (!shown) {
             return null;
         }
-        const { amount } = figureOf(ledger, shown);
+        const { shown: printed } = figureOf(ledger, shown);
         if ("fromId" in shown) {
             const name = `${ledger.accounts.get(shown.fromId)?.name ?? ""} → ${ledger.accounts.get(shown.toId)?.name ?? ""}`;
-            return `${name}, ${money(amount, ledger.currency)}. ${bulk.deleteBody.value}`;
+            return `${name}, ${money(printed.amount, printed.currency)}. ${bulk.deleteBody.value}`;
         }
         const category = ledger.categories.get(shown.topId);
         const name = shown.note.trim() || (category ? categoryName(category) : "");
-        return `${name}, ${money(amount, ledger.currency)}. ${bulk.deleteBody.value}`;
+        return `${name}, ${money(printed.amount, printed.currency)}. ${bulk.deleteBody.value}`;
     };
     return (
         <ConfirmDialog
@@ -775,7 +775,7 @@ function ReadTop({
             >
                 {total}
             </div>
-            {feeTotal > 0 ? (
+            {feeTotal > 0 && !row.unvalued ? (
                 <div className="text-muted-foreground text-app-caption mt-1 font-mono tabular-nums">
                     {detail.feeOf({
                         amount: money(figureOf(ledger, row).amount - feeTotal, ledger.currency),
@@ -899,7 +899,7 @@ function ReadEntry({
                 <Line label={form.currency} onPress={onEdit}>
                     <span className="font-medium">{raw?.currency ?? ledger.currency}</span>
                 </Line>
-                {foreign && raw ? (
+                {foreign && raw && !row.unvalued ? (
                     <Line label={detail.charged}>
                         <span className="font-mono tabular-nums">{money(raw.amount, foreign)}</span>
                     </Line>
@@ -1015,7 +1015,7 @@ function EntryBody({
     const imageUrl = photoSrc(raw?.imageKey);
     const top = ledger.categories.get(row.topId);
     const merchantName = row.note.trim() || (top ? categoryName(top) : "");
-    const total = money(row.income ? figure.amount : -figure.amount, ledger.currency, "always");
+    const total = money(row.income ? figure.shown.amount : -figure.shown.amount, figure.shown.currency, "always");
     const logAgain = doc
         ? () => {
               onClose();

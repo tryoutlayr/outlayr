@@ -448,7 +448,12 @@ export const spendingTrendOf = Effect.fn("McpLedger.spendingTrend")(function* sp
             clock,
             monthsAgo
         );
-        monthsOf.push({ earned: view.income, month: view.from.slice(0, 7), spent: view.spent });
+        monthsOf.push({
+            earned: view.income,
+            exact: view.exact,
+            month: view.from.slice(0, 7),
+            spent: view.spent,
+        });
     }
     return { currency, months: monthsOf };
 }, Effect.orDie);

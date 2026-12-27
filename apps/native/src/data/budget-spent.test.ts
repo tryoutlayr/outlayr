@@ -1,7 +1,7 @@
 import { lastMsBefore, spentForCategory, spentForMain } from "@outlayr/money/budget-spent";
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { utcDateString } from "@outlayr/money/dates";
-import { buildRateTable, sumValuedIn, valueDatedRowsIn, valueIn } from "@outlayr/money/valuation";
+import { buildRateTable, sumValuedIn, valueDatedRowsIn, valueExactIn } from "@outlayr/money/valuation";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { categories, transactions } from "@/db/schema";
@@ -142,7 +142,7 @@ describe("expenseContributionQuery", () => {
         });
         const rows = await expenseContributionQuery(pendingDb, NOW);
 
-        expect(valueDatedRowsIn(rows, "EUR", buildRateTable([]))).toStrictEqual([0]);
+        expect(valueDatedRowsIn(rows, "EUR", buildRateTable([]))).toStrictEqual([null]);
     });
 });
 
@@ -180,16 +180,17 @@ describe("a budget's spend does not depend on which list it is summed from", () 
 
     it("agrees with the shared expense list, in the display currency", () => {
         const shared: ExpenseContribution[] = ROWS.map((row) => ({
-            amount: valueIn(
-                {
-                    amount: row.amount,
-                    amountUsd: row.amountUsd,
-                    currency: row.currency,
-                    dateKey: utcDateString(row.date.getTime()),
-                },
-                "EUR",
-                RATES
-            ),
+            amount:
+                valueExactIn(
+                    {
+                        amount: row.amount,
+                        amountUsd: row.amountUsd,
+                        currency: row.currency,
+                        dateKey: utcDateString(row.date.getTime()),
+                    },
+                    "EUR",
+                    RATES
+                ) ?? 0,
             categoryId: row.categoryId,
             date: row.date,
             parentId: null,

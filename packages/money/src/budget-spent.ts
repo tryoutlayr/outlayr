@@ -21,6 +21,8 @@ export interface ExpenseContribution {
     /** Shared by the parts of one split; unset on an entry that isn't split. */
     entryId?: string;
     parentId: string | null;
+    /** No rate converts the entry, so `amount` is 0 and a total holding it is incomplete. */
+    unvalued?: boolean;
     /** A split's first part holds the entry's whole valued amount; every other part holds 0. */
     whole?: number;
 }
@@ -51,7 +53,7 @@ export function purchasesToward(
 
 /** One contribution per allocation; only a split's first part carries the entry's whole amount. */
 export function contributionsOf(
-    entry: { amount: number; categoryId: string | null; date: Date; id: string },
+    entry: { amount: number; categoryId: string | null; date: Date; id: string; unvalued?: boolean },
     allocations: readonly Allocation[],
     parentOf: (categoryId: string | null) => string | null
 ): ExpenseContribution[] {
@@ -67,8 +69,23 @@ export function contributionsOf(
             row.entryId = entry.id;
             row.whole = index === 0 ? entry.amount : 0;
         }
+        if (entry.unvalued) {
+            row.unvalued = true;
+        }
         return row;
     });
+}
+
+/** Whether spending in `[start, last]` holds an entry no rate converts. A null `categoryId` is the overall budget. */
+export function leavesMoneyOut(
+    rows: readonly ExpenseContribution[],
+    categoryId: string | null,
+    start: Date,
+    last: Date
+): boolean {
+    return rows.some(
+        (row) => row.unvalued === true && row.date >= start && row.date <= last && contributesTo(row, categoryId)
+    );
 }
 
 /** Inclusive: `[start, now]`. */

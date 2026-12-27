@@ -9,7 +9,7 @@ import type { Database } from "@/db/client";
 import { formatSignedAmount } from "@/domain/account-display";
 import { budgetTimeLeftLabel } from "@/domain/budget-math";
 import { formatTime, formatUpcomingDate, weekdayInitial } from "@/domain/dates";
-import { aggregateInsightsWindows } from "@/domain/insights";
+import { aggregateInsightsWindows, windowEnd, windowStart } from "@/domain/insights";
 import type { InsightsPeriod } from "@/domain/insights";
 import { AMOUNT_MASK, formatAmount } from "@/domain/money";
 import type { TranslatableKey } from "@/i18n/catalog";
@@ -19,7 +19,7 @@ import { translateIn } from "@/i18n/runtime";
 import type { TranslationParams } from "@/i18n/translate";
 import { DEEP_LINKS } from "@/lib/deep-links";
 
-import { ledgerTotals, loadWidgetFigures, PERIOD_EYEBROW } from "../props";
+import { approximateAmount, leavesUnvalued, ledgerTotals, loadWidgetFigures, PERIOD_EYEBROW } from "../props";
 import { envelope } from "./envelope";
 import type { AndroidWidgetProps, EntriesCopy, EntriesMeasure, EntriesPeriod, TrendsCopy } from "./envelope";
 
@@ -55,6 +55,9 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
     const { addDays, startOfDay } = zonedCalendar(zone);
     const today = startOfDay(now).getTime();
     const yesterday = startOfDay(addDays(now, -1)).getTime();
+    const until = new Date(now.getTime() + 1);
+    const todayExact = !leavesUnvalued(figures.wholeContributions, new Date(today), until, false);
+    const budgetExact = budget?.exact ?? true;
     const totals = ledgerTotals(figures.wholeContributions, now, figures.calendar);
     const aggregate = (period: InsightsPeriod) =>
         aggregateInsightsWindows(
@@ -89,33 +92,54 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
                 `${periodCaption(period)} · ${t(`insights.measure.${measure}`).toLocaleLowerCase()}`;
             const { income, spent } = totals[period];
             const net = income - spent;
+            const start = period === "today" ? new Date(today) : windowStart(period, now, 0, figures.calendar);
+            const exactIncome = !leavesUnvalued(figures.wholeContributions, start, until, true);
+            const exactSpent = !leavesUnvalued(figures.wholeContributions, start, until, false);
+            const exactNet = !leavesUnvalued(figures.wholeContributions, start, until);
             return {
-                income: { amount: whole(income), caption: caption("income"), tone: "income" },
+                income: {
+                    amount: approximateAmount(whole(income), exactIncome, figures.currency),
+                    caption: caption("income"),
+                    tone: "income",
+                },
                 net: {
-                    amount: `${net >= 0 ? "+" : "-"}${whole(Math.abs(net))}`,
+                    amount: approximateAmount(
+                        `${net >= 0 ? "+" : "-"}${whole(Math.abs(net))}`,
+                        exactNet,
+                        figures.currency
+                    ),
                     caption: caption("net"),
                     tone: net >= 0 ? "income" : "ink",
                 },
-                spent: { amount: whole(spent), caption: caption("spent"), tone: "ink" },
+                spent: {
+                    amount: approximateAmount(whole(spent), exactSpent, figures.currency),
+                    caption: caption("spent"),
+                    tone: "ink",
+                },
             };
         };
         const trendWindow = (period: InsightsPeriod): TrendsCopy["windows"][InsightsPeriod] => {
             const view = trendsByPeriod[period];
             const net = view.income - view.spent;
+            const start = windowStart(period, now, 0, figures.calendar);
+            const end = windowEnd(period, now, 0, figures.calendar);
+            const exactIncome = !leavesUnvalued(figures.contributions, start, end, true);
+            const exactSpent = !leavesUnvalued(figures.contributions, start, end, false);
+            const exactNet = !leavesUnvalued(figures.contributions, start, end);
             return {
                 bars: view.buckets.map((bar) => bar.value),
                 caption: periodCaption(period),
                 dayInitials:
                     period === "week" ? view.buckets.map((bar) => weekdayInitial(bar.start, language, zone)) : [],
-                income: whole(view.income),
-                net: `${net >= 0 ? "+" : "-"}${whole(Math.abs(net))}`,
+                income: approximateAmount(whole(view.income), exactIncome, figures.currency),
+                net: approximateAmount(`${net >= 0 ? "+" : "-"}${whole(Math.abs(net))}`, exactNet, figures.currency),
                 netPositive: net >= 0,
                 slices: view.categories.slice(0, SLICES_SHOWN).map((slice) => ({
                     color: slice.color,
                     name: slice.name,
                     percent: `${Math.round(slice.fraction * 100)}%`,
                 })),
-                spent: whole(view.spent),
+                spent: approximateAmount(whole(view.spent), exactSpent, figures.currency),
             };
         };
 
@@ -214,7 +238,7 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
                 ? {
                       fraction: budget.amount > 0 ? Math.min(1, Math.max(0, budget.spent / budget.amount)) : 0,
                       label: over ? t("log.widget.overBudget") : t("log.widget.budgetLeft"),
-                      left: money(Math.abs(budget.leftover)),
+                      left: approximateAmount(money(Math.abs(budget.leftover)), budgetExact, figures.currency),
                       over,
                       pace:
                           span > 0
@@ -235,7 +259,7 @@ export function androidWidgetProps(figures: AndroidWidgetFigures): AndroidWidget
             count: t("log.widget.entries", { count: figures.todayCount }),
             entries,
             quickAdd: { icon: "widget_add", label: t("log.add.transaction"), url: DEEP_LINKS.newExpense },
-            spent: money(figures.todaySpent),
+            spent: approximateAmount(money(figures.todaySpent), todayExact, figures.currency),
             spentLabel: t("log.widget.spentToday"),
             todayLabel: t("common.today"),
             trends,

@@ -448,7 +448,7 @@ export function AllTable({
                                                                 <span className="font-sans">
                                                                     {copy.columns.perMonth}{" "}
                                                                 </span>
-                                                                {schedule.state === "active"
+                                                                {schedule.state === "active" && !schedule.unvalued
                                                                     ? cash.plain(schedule.perMonth)
                                                                     : DASH}
                                                             </span>
@@ -458,7 +458,7 @@ export function AllTable({
                                                         align="end"
                                                         className="dash-figure text-app-body px-0 py-0 align-middle @max-[47.99rem]:hidden"
                                                     >
-                                                        {schedule.state === "active" ? (
+                                                        {schedule.state === "active" && !schedule.unvalued ? (
                                                             cash.plain(schedule.perMonth)
                                                         ) : (
                                                             <span className="text-muted-foreground">{DASH}</span>

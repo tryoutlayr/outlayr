@@ -4,11 +4,16 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { LedgerBooks } from "./ledger-books";
 import { keepRateRow, quotedCurrencies, rateCursors } from "./public-rates";
-import { accountRow } from "./test-ledger";
+import { accountRow, docOf } from "./test-ledger";
 
-type RateBooks = Pick<LedgerBooks, "accounts" | "appMeta">;
+type RateBooks = Pick<LedgerBooks, "accounts" | "appMeta" | "budgetPlans">;
 
-const booksWith = (currency: string, accounts: readonly string[], favourites?: string): RateBooks => ({
+const booksWith = (
+    currency: string,
+    accounts: readonly string[],
+    favourites?: string,
+    budgetPlans: RateBooks["budgetPlans"] = []
+): RateBooks => ({
     accounts: accounts.map((code, index) =>
         accountRow({
             currency: code,
@@ -23,6 +28,7 @@ const booksWith = (currency: string, accounts: readonly string[], favourites?: s
         { key: "currency", value: currency },
         ...(favourites === undefined ? [] : [{ key: "favouriteCurrencies", value: favourites }]),
     ],
+    budgetPlans,
 });
 
 describe("quoted currencies", () => {
@@ -36,6 +42,24 @@ describe("quoted currencies", () => {
 
     it("includes favourites and the profile's own display currency", () => {
         expect(quotedCurrencies(booksWith("JPY", ["USD"], "GBP,JPY"))).toStrictEqual(["JPY", "GBP"]);
+    });
+
+    // A plan keeps no USD value, so without its rate a Bs 1,000 plan has no amount in the new main currency.
+    it("quotes the currency a plan was set in before the main currency changed", () => {
+        const plan = docOf<"budgetPlans">({
+            amount: 1000,
+            categoryId: "food",
+            currency: "VES",
+            deletedAt: null,
+            deviceId: "device",
+            localId: "p1",
+            month: Date.UTC(2026, 11, 1),
+            restoredAt: null,
+            seq: 1,
+            updatedAt: 0,
+            userId: "owner",
+        });
+        expect(quotedCurrencies(booksWith("USD", ["USD"], undefined, [plan]))).toStrictEqual(["VES"]);
     });
 });
 

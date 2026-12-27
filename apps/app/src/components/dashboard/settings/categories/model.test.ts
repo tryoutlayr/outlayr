@@ -69,6 +69,7 @@ describe("a category's share", () => {
         amount,
         at: 0,
         categoryId: null,
+        currency: "USD",
         day,
         feeFor: null,
         id,
@@ -77,6 +78,7 @@ describe("a category's share", () => {
         original: amount,
         parentId: null,
         topId: UNCATEGORIZED_ID,
+        unvalued: false,
         ...fields,
     });
     const december = periodOf("2026-12", 1);

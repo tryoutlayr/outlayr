@@ -38,6 +38,8 @@ export interface MonthRecap {
     daysInMonth: number;
     daysLogged: number;
     entries: number;
+    /** False when an entry in the month has no rate, so the figures leave it out. */
+    exact: boolean;
     inflation: number | null;
     movers: CategoryMover[];
     priorSpent: number;
@@ -73,12 +75,17 @@ export function monthRecap({
     );
     // Only the category sums expand: entries, logged days and `spentAtTodayRate` stay one per entry.
     const expanded = valuedByPart(rows, parts, displayCurrency, rates);
+    const exact = !expanded.some(
+        (row) => row.unvalued && row.date.getTime() >= startMs && row.date.getTime() <= ref.getTime()
+    );
+    const unvaluedIds = new Set(expanded.filter((row) => row.unvalued).map((row) => row.id));
     const contributions: InsightsContribution[] = expanded.map((row) => ({
         amount: row.amount,
         categoryId: row.categoryId,
         date: row.date,
         income: row.income,
         parentId: row.categoryId ? (categoriesById.get(row.categoryId)?.parentId ?? null) : null,
+        unvalued: row.unvalued,
     }));
     const aggregate = aggregateInsightsWindows(
         contributions,
@@ -93,6 +100,7 @@ export function monthRecap({
 
     let spentAtTodayRate = 0;
     let foreign = false;
+    let missingRate = false;
     let entries = 0;
     const loggedAt: number[] = [];
     for (const [index, row] of rows.entries()) {
@@ -105,7 +113,9 @@ export function monthRecap({
         if (row.income) {
             continue;
         }
-        spentAtTodayRate += valuedToday[index] ?? 0;
+        const today = valuedToday[index] ?? null;
+        missingRate ||= unvaluedIds.has(row.id) || today === null;
+        spentAtTodayRate += today ?? 0;
         foreign ||= row.currency !== null && row.currency !== displayCurrency;
     }
 
@@ -121,7 +131,8 @@ export function monthRecap({
         daysInMonth: days.length,
         daysLogged: days.filter(Boolean).length,
         entries,
-        inflation: foreign ? roundMoney(spentAtTodayRate - aggregate.spent, decimals) : null,
+        exact,
+        inflation: foreign && !missingRate ? roundMoney(spentAtTodayRate - aggregate.spent, decimals) : null,
         movers: categoryMovers(aggregate.categories, aggregate.priorCategories, categoriesTotal),
         priorSpent: aggregate.priorSpent,
         spent: aggregate.spent,

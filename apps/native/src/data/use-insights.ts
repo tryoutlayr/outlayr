@@ -44,6 +44,8 @@ export interface UseInsightsResult {
     end: Date;
     /** One row per entry, whole and valued: counts and category-blind sums read these. */
     entries: InsightsContribution[];
+    /** False when an entry in the viewed window has no rate, so the figures leave it out. */
+    exact: boolean;
     /** The empty state turns on this, not on the window being empty. */
     hasHistory: boolean;
     income: number;
@@ -140,16 +142,23 @@ export function useInsights(
     // parentId would survive a re-parent and bucket spend under the old parent.
     const parts = useParts(db, categoriesById);
     const values = valueDatedRowsIn(txData, displayCurrency, rates);
-    const entries: InsightsContribution[] = txData.map((row, index) => ({
-        // `amount` is the valued amount from here down, not the row's stored one.
-        amount: values[index] ?? 0,
-        categoryId: row.categoryId,
-        date: row.date,
-        income: row.income,
-        parentId: row.categoryId ? (categoriesById.get(row.categoryId)?.parentId ?? null) : null,
-    }));
+    const entries: InsightsContribution[] = txData.map((row, index) => {
+        const value = values[index] ?? null;
+        return {
+            // `amount` is the valued amount from here down, not the row's stored one.
+            amount: value ?? 0,
+            categoryId: row.categoryId,
+            date: row.date,
+            income: row.income,
+            parentId: row.categoryId ? (categoriesById.get(row.categoryId)?.parentId ?? null) : null,
+            unvalued: value === null,
+        };
+    });
     const rows: InsightsContribution[] = rowsByPart(
-        txData.map((row, index) => ({ ...row, amount: values[index] ?? 0 })),
+        txData.map((row, index) => {
+            const value = values[index] ?? null;
+            return { ...row, amount: value ?? 0, unvalued: value === null };
+        }),
         parts,
         (row) => row.id
     ).map((row) => ({
@@ -158,8 +167,12 @@ export function useInsights(
         date: row.date,
         income: row.income,
         parentId: row.categoryId ? (categoriesById.get(row.categoryId)?.parentId ?? null) : null,
+        unvalued: row.unvalued,
     }));
     const now = new Date(nowMs);
+    const start = windowStart(period, now, offset, calendar);
+    const end = windowEnd(period, now, offset, calendar);
+    const exact = !entries.some((entry) => entry.unvalued && entry.date >= start && entry.date < end);
     const windowsOf = (from: readonly InsightsContribution[]) =>
         aggregateInsightsWindows(from, categoriesById, period, measure, now, offset, calendar, language);
     // Summing parts drifts by a float: 2.51 + 7.55 is over 10.06, enough to tip an even month into overspent.
@@ -186,8 +199,9 @@ export function useInsights(
         buckets,
         calendar,
         categoriesById,
-        end: windowEnd(period, now, offset, calendar),
+        end,
         entries,
+        exact,
         hasHistory: earliest != null,
         income,
         label: windowLabel(period, offset, now, calendar, language),
@@ -202,7 +216,7 @@ export function useInsights(
         priorNet: priorIncome - priorSpent,
         rows,
         spent,
-        start: windowStart(period, now, offset, calendar),
+        start,
         total,
     };
 }

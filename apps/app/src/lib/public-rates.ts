@@ -17,7 +17,7 @@ export const publicRateRow = (
     _id: `${row.quote}:${row.rateType}:${row.date}`,
 });
 
-export function quotedCurrencies(books: Pick<LedgerBooks, "accounts" | "appMeta">): readonly string[] {
+export function quotedCurrencies(books: Pick<LedgerBooks, "accounts" | "appMeta" | "budgetPlans">): readonly string[] {
     const favourites = books.appMeta.find((row) => row.key === "favouriteCurrencies")?.value ?? null;
     return [
         ...new Set(
@@ -25,6 +25,10 @@ export function quotedCurrencies(books: Pick<LedgerBooks, "accounts" | "appMeta"
                 settingsOf(books.appMeta).currency,
                 ...parseFavourites(favourites),
                 ...books.accounts.filter((row) => row.deletedAt === null).map((row) => row.currency),
+                // A plan stores no USD value, so one set before the main currency changed needs its own rate.
+                ...books.budgetPlans.flatMap((row) =>
+                    row.deletedAt === null && row.currency !== null ? [row.currency] : []
+                ),
             ].filter((code) => !isUsdValued(code))
         ),
     ];

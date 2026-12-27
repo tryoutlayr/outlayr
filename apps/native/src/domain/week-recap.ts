@@ -30,6 +30,8 @@ export interface WeekRecap {
     days: boolean[];
     daysLogged: number;
     entries: number;
+    /** False when an entry in the week has no rate, so the figures leave it out. */
+    exact: boolean;
     movers: CategoryMover[];
     priorEntries: number;
     priorSpent: number;
@@ -61,12 +63,16 @@ export function weekRecap({
 
     // Only the category sums expand: entries, logged days and the spent figure stay one per entry.
     const expanded = valuedByPart(rows, parts, displayCurrency, rates);
+    const exact = !expanded.some(
+        (row) => row.unvalued && row.date.getTime() >= startMs && row.date.getTime() <= ref.getTime()
+    );
     const contributions: InsightsContribution[] = expanded.map((row) => ({
         amount: row.amount,
         categoryId: row.categoryId,
         date: row.date,
         income: row.income,
         parentId: row.categoryId ? (categoriesById.get(row.categoryId)?.parentId ?? null) : null,
+        unvalued: row.unvalued,
     }));
     const aggregate = aggregateInsightsWindows(
         contributions,
@@ -108,6 +114,7 @@ export function weekRecap({
         days,
         daysLogged: days.filter(Boolean).length,
         entries,
+        exact,
         movers: categoryMovers(aggregate.categories, aggregate.priorCategories, categoriesTotal),
         priorEntries,
         priorSpent: aggregate.priorSpent,

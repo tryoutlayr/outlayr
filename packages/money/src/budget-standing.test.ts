@@ -22,6 +22,7 @@ const standingIn = (
         { amount: 100, amountUsd: 100, currency: "USD", dateCreated: start, rollover, startDate: start, type },
         rollover,
         spentThrough,
+        () => false,
         { currency: "USD", now: wall(Date.parse(now), offsetAt()), offsetAt, rates: buildRateTable([]) }
     );
 };

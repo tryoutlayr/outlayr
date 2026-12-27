@@ -43,20 +43,33 @@ function MonthLimit({
         hidden ? maskedAmount(currency) : formatAmount(amount, currency, cents, language);
 
     const over = budget.overBudget;
-    const ahead = over ? 0 : overPace(budget.spent, budget.amount, budget.window, now);
-    const filled = over ? 1 : Math.min(1, Math.max(0, budget.spent / (budget.amount || 1)));
-    const status = over
+    const unconverted = !budget.exact && budget.limit === 0;
+    const mark = budget.exact || hidden ? "" : ` ${currency}?`;
+    const ahead = over || unconverted ? 0 : overPace(budget.spent, budget.amount, budget.window, now);
+    let filled = 0;
+    if (!unconverted) {
+        filled = over ? 1 : Math.min(1, Math.max(0, budget.spent / (budget.amount || 1)));
+    }
+    const statusBase = over
         ? t("log.limit.over", { amount: money(-budget.leftover) })
         : t("log.limit.left", { amount: money(budget.leftover) });
-    const perDay = over
-        ? null
-        : t("budgets.perDay", { amount: money(leftPerDay(budget.leftover, budget.window, now), false) });
-    const limit =
-        figureCurrency === currency ? money(budget.amount, false) : `${money(budget.amount, false)} ${currency}`;
+    const status = unconverted ? null : `${statusBase}${mark}`;
+    const perDay =
+        over || unconverted
+            ? null
+            : t("budgets.perDay", { amount: money(leftPerDay(budget.leftover, budget.window, now), false) });
+    const limitCode = unconverted ? (budget.currency ?? currency) : currency;
+    const limitFigure = hidden
+        ? maskedAmount(limitCode)
+        : formatAmount(unconverted ? budget.storedLimit : budget.amount, limitCode, false, language);
+    const limitBase = figureCurrency === limitCode ? limitFigure : `${limitFigure} ${limitCode}`;
+    const limit = unconverted ? `${limitBase}${mark}` : limitBase;
+    const accessibilityLabel =
+        status === null ? limit : t("log.limit.a11y", { limit, status: perDay ? `${status} · ${perDay}` : status });
 
     return (
         <Pressable
-            accessibilityLabel={t("log.limit.a11y", { limit, status: perDay ? `${status} · ${perDay}` : status })}
+            accessibilityLabel={accessibilityLabel}
             accessibilityRole="button"
             className="border-border gap-2 border-t py-3"
             onPress={onPress}
@@ -65,12 +78,14 @@ function MonthLimit({
                 <Text className="text-muted text-footnote" numberOfLines={1}>
                     {t("log.limit.label", { limit })}
                 </Text>
-                <Text className="text-muted text-footnote tabular-nums" numberOfLines={1}>
-                    <Text className={cn("font-sans-semibold", over ? "text-over-budget" : "text-foreground")}>
-                        {status}
+                {status === null ? null : (
+                    <Text className="text-muted text-footnote tabular-nums" numberOfLines={1}>
+                        <Text className={cn("font-sans-semibold", over ? "text-over-budget" : "text-foreground")}>
+                            {status}
+                        </Text>
+                        {perDay ? ` · ${perDay}` : null}
                     </Text>
-                    {perDay ? ` · ${perDay}` : null}
-                </Text>
+                )}
             </View>
             <View className="justify-center">
                 <View className={cn("h-2 overflow-hidden rounded-full", over ? "bg-rail-over" : "bg-rail-track")}>

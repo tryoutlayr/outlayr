@@ -42,6 +42,7 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
     const name = categoryName(category);
     const dimmed = filters.categories.length > 0 && !filters.categories.includes(category.topId);
     const over = standing.overBudget;
+    const { ownLimit } = standing;
     const percent = Math.min(PERCENT, Math.round((standing.spent / Math.max(standing.effectiveLimit, 1)) * PERCENT));
     const near = isNear(standing.effectiveLimit, standing.spent, ledger.currency);
     const underColor = near ? "var(--color-app-warn)" : category.color;
@@ -63,7 +64,9 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
                 <span className="dash-figure text-app-label ms-auto text-end">
                     <span className="text-app-ink">{whole(standing.spent)}</span>
                     <span className="text-app-muted"> {copy.of} </span>
-                    <span className="text-app-muted">{whole(standing.effectiveLimit)}</span>
+                    <span className="text-app-muted">
+                        {ownLimit ? money(ownLimit.amount, ownLimit.currency) : whole(standing.effectiveLimit)}
+                    </span>
                 </span>
             </span>
             <Meter className="mt-2" color={color} index={index} label={`${name} ${percent}%`} value={percent} />

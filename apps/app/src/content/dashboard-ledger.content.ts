@@ -1578,6 +1578,43 @@ const dashboardLedger = {
                 ko: "이미 사용 중인 이름이에요",
             }),
         },
+        leftOut: {
+            many: insert(
+                t({
+                    en: "Missing exchange rate for {{count}} amounts. Totals leave them out.",
+                    de: "Wechselkurs für {{count}} Beträge fehlt. Summen lassen sie aus.",
+                    es: "Falta la tasa de cambio de {{count}} montos. Los totales no los incluyen.",
+                    fr: "Taux de change manquant pour {{count}} montants. Les totaux ne les comptent pas.",
+                    pt: "Falta a taxa de câmbio de {{count}} valores. Os totais não os incluem.",
+                    it: "Manca il cambio per {{count}} importi. I totali non li includono.",
+                    nl: "Wisselkoers ontbreekt voor {{count}} bedragen. Totalen tellen ze niet mee.",
+                    ja: "{{count}}件の金額に為替レートがありません。合計には含まれていません。",
+                    ko: "금액 {{count}}건의 환율이 없어요. 합계에는 포함되지 않아요.",
+                })
+            ),
+            one: t({
+                en: "Missing exchange rate for 1 amount. Totals leave it out.",
+                de: "Wechselkurs für 1 Betrag fehlt. Summen lassen ihn aus.",
+                es: "Falta la tasa de cambio de 1 monto. Los totales no lo incluyen.",
+                fr: "Taux de change manquant pour 1 montant. Les totaux ne le comptent pas.",
+                pt: "Falta a taxa de câmbio de 1 valor. Os totais não o incluem.",
+                it: "Manca il cambio per 1 importo. I totali non lo includono.",
+                nl: "Wisselkoers ontbreekt voor 1 bedrag. Totalen tellen het niet mee.",
+                ja: "1件の金額に為替レートがありません。合計には含まれていません。",
+                ko: "금액 1건의 환율이 없어요. 합계에는 포함되지 않아요.",
+            }),
+            viewRates: t({
+                en: "View rates",
+                de: "Kurse ansehen",
+                es: "Ver tasas",
+                fr: "Voir les taux",
+                pt: "Ver taxas",
+                it: "Vedi cambi",
+                nl: "Koersen bekijken",
+                ja: "レートを見る",
+                ko: "환율 보기",
+            }),
+        },
     },
     key: "dashboard-ledger",
 } satisfies Dictionary;

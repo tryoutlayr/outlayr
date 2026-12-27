@@ -1,6 +1,6 @@
 import { categorySpend } from "../../../../lib/dashboard-series-insights";
 import { inScope, round, rowsBetween, total } from "../../../../lib/dashboard-series-ledger";
-import type { Ledger, Scope } from "../../../../lib/dashboard-series-ledger";
+import type { Ledger, PrintedRow, Scope } from "../../../../lib/dashboard-series-ledger";
 import { periodKeyOf, periodOf } from "../../../../lib/dashboard-series-period";
 import type { Measure } from "./options";
 
@@ -67,9 +67,8 @@ export interface MonthCategory {
     share: number;
 }
 
-export interface MonthEntry {
+export interface MonthEntry extends PrintedRow {
     accountId: string | null;
-    amount: number;
     at: number;
     categoryId: string | null;
     day: string;
@@ -411,10 +410,13 @@ export function monthEvidenceOf(ledger: Ledger, scope: Scope, key: string, measu
             amount: row.amount,
             at: row.at,
             categoryId: row.categoryId,
+            currency: row.currency,
             day: row.day,
             id: row.id,
             note: row.note,
+            original: row.original,
             topId: row.topId,
+            unvalued: row.unvalued,
         }));
     return {
         categories,

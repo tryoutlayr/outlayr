@@ -1,6 +1,6 @@
 import { currencyTotals } from "@outlayr/money/currency-totals";
 import { roundMoney } from "@outlayr/money/round";
-import { buildRateTable, isExact, limitIn, sumValuedIn, valueIn, valueRowsIn } from "@outlayr/money/valuation";
+import { buildRateTable, isExact, limitIn, sumValuedIn, valueExactIn, valueRowsIn } from "@outlayr/money/valuation";
 import { describe, expect, it } from "vite-plus/test";
 
 const rates = buildRateTable([
@@ -22,9 +22,9 @@ describe("buildRateTable", () => {
     });
 });
 
-describe("valueIn", () => {
+describe("valueExactIn", () => {
     it("returns the stored amount untouched when already in display currency", () => {
-        const value = valueIn(
+        const value = valueExactIn(
             {
                 amount: 12.4,
                 amountUsd: 13.78,
@@ -38,64 +38,46 @@ describe("valueIn", () => {
     });
 
     it("converts a null-currency row instead of relabelling it", () => {
-        const value = valueIn({ amount: 99, amountUsd: 110, currency: null, dateKey: "2026-07-15" }, "EUR", rates);
+        const value = valueExactIn({ amount: 99, amountUsd: 110, currency: null, dateKey: "2026-07-15" }, "EUR", rates);
         expect(value).toBe(104.5);
     });
 
-    it("still takes a null-currency row at face value when it has no USD value", () => {
-        const value = valueIn({ amount: 99, amountUsd: null, currency: null, dateKey: "2026-07-15" }, "EUR", rates);
-        expect(value).toBe(99);
-    });
-
     it("converts a cross-currency row at the rate of ITS OWN day", () => {
-        const value = valueIn({ amount: 100, amountUsd: 100, currency: "USD", dateKey: "2026-07-05" }, "EUR", rates);
+        const value = valueExactIn(
+            { amount: 100, amountUsd: 100, currency: "USD", dateKey: "2026-07-05" },
+            "EUR",
+            rates
+        );
         expect(value).toBe(90);
     });
 
     it("converts a USD row that was never canonicalized", () => {
-        const value = valueIn({ amount: 100, amountUsd: null, currency: "USD", dateKey: "2026-07-05" }, "EUR", rates);
+        const value = valueExactIn(
+            { amount: 100, amountUsd: null, currency: "USD", dateKey: "2026-07-05" },
+            "EUR",
+            rates
+        );
         expect(value).toBe(90);
     });
 
     it("uses the canonical value directly when display is USD", () => {
-        const value = valueIn({ amount: 90, amountUsd: 100, currency: "EUR", dateKey: "2026-07-05" }, "USD", rates);
+        const value = valueExactIn(
+            { amount: 90, amountUsd: 100, currency: "EUR", dateKey: "2026-07-05" },
+            "USD",
+            rates
+        );
         expect(value).toBe(100);
     });
 
     it("rounds to the display currency's own exponent", () => {
         const jpy = buildRateTable([{ date: "2026-07-01", quote: "JPY", rate: 157.3 }]);
-        const value = valueIn({ amount: 1, amountUsd: 1, currency: "USD", dateKey: "2026-07-05" }, "JPY", jpy);
+        const value = valueExactIn({ amount: 1, amountUsd: 1, currency: "USD", dateKey: "2026-07-05" }, "JPY", jpy);
         expect(value).toBe(157);
-    });
-
-    it("falls back to face value rather than dropping money", () => {
-        const noUsd = valueIn({ amount: 50, amountUsd: null, currency: "GBP", dateKey: "2026-07-15" }, "EUR", rates);
-        expect(noUsd).toBe(50);
-
-        const noRate = valueIn({ amount: 50, amountUsd: 50, currency: "USD", dateKey: "2020-01-01" }, "EUR", rates);
-        expect(noRate).toBe(50);
-    });
-
-    it("contributes zero when a pending custom row is valued in another currency", () => {
-        expect(
-            valueIn(
-                {
-                    amount: 40,
-                    amountUsd: null,
-                    currency: "VES",
-                    dateKey: "2026-07-15",
-                    exchangeRate: null,
-                    exchangeRateType: "custom",
-                },
-                "EUR",
-                rates
-            )
-        ).toBe(0);
     });
 
     it("uses a pending custom row's native amount when display currency matches", () => {
         expect(
-            valueIn(
+            valueExactIn(
                 {
                     amount: 40,
                     amountUsd: null,
@@ -150,6 +132,19 @@ describe("limitIn", () => {
         ).toBe(180);
     });
 
+    it("reads a window older than the rate history at its first rate, not at face value", () => {
+        // $1200 set in January read as €1200 while the first euro rate was from July: €1080 at that rate.
+        expect(
+            limitIn({ amount: 1200, amountUsd: 1200, currency: "USD" }, new Date(Date.UTC(2026, 0, 1)), "EUR", rates)
+        ).toBe(1080);
+    });
+
+    it("has no value for a limit no rate reaches", () => {
+        expect(
+            limitIn({ amount: 1000, amountUsd: null, currency: "COP" }, new Date(Date.UTC(2026, 6, 15)), "USD", rates)
+        ).toBeNull();
+    });
+
     it("hands back a target already in the display currency untouched", () => {
         expect(
             limitIn(
@@ -177,13 +172,21 @@ describe("sumValuedIn", () => {
             )
         ).toBe(87.5);
     });
+
+    it("leaves out what no rate converts, so 100 bolívares never count as 100 euros", () => {
+        const noUsd = { amount: 100, amountUsd: null, currency: "VES", date: JULY_15 };
+        const beforeRates = { amount: 50, amountUsd: 50, currency: "USD", date: new Date(Date.UTC(2020, 0, 1)) };
+        const euros = { amount: 40, amountUsd: 44.44, currency: "EUR", date: JULY_15 };
+        expect(sumValuedIn([noUsd, beforeRates, euros], "EUR", rates)).toBe(40);
+    });
 });
 
 describe("valueRowsIn", () => {
     const JULY_5 = new Date(Date.UTC(2026, 6, 5, 12));
     const JULY_15 = new Date(Date.UTC(2026, 6, 15, 12));
     const cents = (value: number) => roundMoney(value);
-    const added = (values: readonly number[]) => cents(values.reduce((total, value) => total + value, 0));
+    const added = (values: readonly (number | null)[]) =>
+        cents(values.reduce<number>((total, value) => total + (value ?? 0), 0));
 
     // $2.15 is €1.935 at 0.9 and €2.0425 at 0.95: rounding each row alone leaves a fifth of a cent per row.
     const entries = [JULY_5, JULY_15].flatMap((date) =>
