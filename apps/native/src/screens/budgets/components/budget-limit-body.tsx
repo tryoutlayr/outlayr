@@ -1,5 +1,11 @@
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
-import { lastMsBefore, purchasesToward, spentForCategory, spentForMain } from "@outlayr/money/budget-spent";
+import {
+    lastMsBefore,
+    leavesMoneyOut,
+    purchasesToward,
+    spentForCategory,
+    spentForMain,
+} from "@outlayr/money/budget-spent";
 import { typicalSpend } from "@outlayr/money/budget-typical";
 import { BUDGET_TYPE, budgetWindow, periodEnd, startOfPeriod } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
@@ -209,6 +215,7 @@ export function BudgetLimitBody({ target, contributions, currency, nowMs, calend
                     <BudgetLimitPicker
                         burndown={burndown}
                         currency={currency}
+                        exact={!leavesMoneyOut(contributions, target.categoryId, window.start, new Date(nowMs))}
                         history={evidence.history}
                         key={type}
                         limit={limit}

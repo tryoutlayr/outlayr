@@ -40,6 +40,8 @@ interface BudgetLimitPickerProps {
     /** Window-to-date burn-down built with `limit: 0`, so `points[].spent` is the curve. */
     burndown: Burndown;
     currency: string;
+    /** False when no rate converts some of the window's spending. */
+    exact: boolean;
     history?: readonly number[];
     limit: number;
     nowMs: number;
@@ -114,6 +116,7 @@ export function BudgetLimitPicker({
     burndown,
     sampleSize,
     currency,
+    exact,
     window: budgetWindow,
     windowLabel,
     periodPhrase,
@@ -235,9 +238,9 @@ export function BudgetLimitPicker({
         });
     };
 
-    let readout: string;
+    let readout: string | null;
     if (sampleSize === 0) {
-        readout = t("budgets.picker.nothingYet", { window: windowLabel });
+        readout = exact ? t("budgets.picker.nothingYet", { window: windowLabel }) : null;
     } else if (sparse) {
         readout =
             sampleSize < SPARSE_HISTORY
@@ -385,13 +388,11 @@ export function BudgetLimitPicker({
             <View className="flex-row items-baseline justify-between pt-2.5">
                 <MonoLabel>{t("budgets.picker.drag")}</MonoLabel>
                 <MonoLabel>
-                    {t("budgets.picker.spent", {
-                        amount: formatAmount(total, currency, false, language),
-                    })}
+                    {`${t("budgets.picker.spent", { amount: formatAmount(total, currency, false, language) })}${exact ? "" : ` ${currency}?`}`}
                 </MonoLabel>
             </View>
 
-            <Text className="text-footnote text-muted pt-2.5">{readout}</Text>
+            {readout === null ? null : <Text className="text-footnote text-muted pt-2.5">{readout}</Text>}
             {overCount === null ? null : (
                 <Text className="text-footnote text-muted pt-0.5">
                     {t("budgets.sheet.lastWindows", { over: overCount, total: sampled.length })}

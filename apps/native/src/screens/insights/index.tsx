@@ -240,7 +240,7 @@ export function Insights() {
             id: "categories",
             label: t("insights.answers.allCategories"),
             onPress: openBreakdown,
-            value: String(result.breakdown.length),
+            value: String(result.breakdown.filter((entry) => entry.amount !== 0).length),
         },
         ...(incomeTracking
             ? [

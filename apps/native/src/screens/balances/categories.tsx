@@ -1,17 +1,18 @@
 import AddIcon from "@hugeicons-pro/core-stroke-rounded/Add01Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
+import { leavesMoneyOut } from "@outlayr/money/budget-spent";
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { BUDGET_TYPE, periodsBackTo, shiftWindow, startOfPeriod } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { Stack, useRouter } from "expo-router";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, use, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import type { ScrollViewInstance } from "react-native";
 import Animated, { Easing, FadeOut, LinearTransition } from "react-native-reanimated";
 
 import type { ActionMenuItem } from "@/components/action-menu";
-import { HeroNumber } from "@/components/amount-text";
+import { AmountsHiddenContext, HeroNumber } from "@/components/amount-text";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { MonoLabel } from "@/components/mono-label";
 import { Text } from "@/components/text";
@@ -82,6 +83,9 @@ interface BalancesCategoriesProps {
     toggle: BalancesViewToggleProps;
 }
 
+/** What a figure that leaves money out carries after it. */
+const partialMark = (exact: boolean, hidden: boolean, currency: string) => (exact || hidden ? "" : ` ${currency}?`);
+
 /** The Categories view of Balances: what each category took this month, against its limit when it has one. */
 export function BalancesCategories({
     addMenu,
@@ -106,6 +110,7 @@ export function BalancesCategories({
     const tabScroll = useTabScroll("balances", (y) => scrollRef.current?.scrollTo({ animated: true, y }));
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
+    const hidden = use(AmountsHiddenContext);
     const largeText = useAccessibilityTextSize();
     const asRows = useSetting("budgetViewStyle") || largeText;
     const firstDayOfMonth = useSetting("firstDayOfMonth");
@@ -146,6 +151,7 @@ export function BalancesCategories({
     const spend = unlimitedSpend(contributions, month, coveredIds);
     const since = earliestDate(contributions);
     const paceNow = new Date(Math.min(nowMs, month.end.getTime()));
+    const mark = partialMark(!leavesMoneyOut(contributions, null, month.start, paceNow), hidden, currency);
     const pace = monthPace({ contributions, month, now: paceNow, since, type: BUDGET_TYPE.month });
     const typicals = typicalByCategory(contributions, month, BUDGET_TYPE.month, since, coveredIds);
     // One scale for every bar, so a row's fill and its tick read against the same axis.
@@ -219,10 +225,10 @@ export function BalancesCategories({
         });
 
     const paceOrSpentHero = pace ? (
-        <PaceHero currency={currency} live={live} month={month} now={paceNow} pace={pace} />
+        <PaceHero currency={currency} live={live} mark={mark} month={month} now={paceNow} pace={pace} />
     ) : (
         <View className="pt-3">
-            <MonoLabel>{t("balances.spent")}</MonoLabel>
+            <MonoLabel>{`${t("balances.spent")}${mark}`}</MonoLabel>
             <HeroNumber amount={spend.total} code={currency} showCents={showCents} sign="" />
         </View>
     );
@@ -292,6 +298,7 @@ export function BalancesCategories({
                             <View className="pt-6">
                                 <BudgetSectionHeader
                                     budgets={budgets}
+                                    currency={currency}
                                     money={money}
                                     sameCadence={sameCadence}
                                     title={t("balances.withLimit")}
@@ -372,7 +379,7 @@ export function BalancesCategories({
                                         <MonoLabel>{t("balances.legend.normal")}</MonoLabel>
                                     </View>
                                 ) : null}
-                                <MonoLabel>{money(spend.rows.reduce((sum, row) => sum + row.spent, 0))}</MonoLabel>
+                                <MonoLabel>{`${money(spend.rows.reduce((sum, row) => sum + row.spent, 0))}${mark}`}</MonoLabel>
                             </View>
                         </View>
                         <View className="border-border divide-border divide-y border-t">
@@ -451,16 +458,19 @@ function CategoriesDetail({ db, monthOffset, pick }: { db: Database; monthOffset
 
 function BudgetSectionHeader({
     budgets,
+    currency,
     money,
     sameCadence,
     title,
 }: {
     budgets: readonly CategoryBudgetView[];
+    currency: string;
     money: (amount: number) => string;
     sameCadence: boolean;
     title: string;
 }) {
     const t = useTranslation();
+    const hidden = use(AmountsHiddenContext);
     return (
         <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 pb-2">
             <MonoLabel>{title}</MonoLabel>
@@ -469,7 +479,12 @@ function BudgetSectionHeader({
                     {t("budgets.spentOfLimit", {
                         limit: money(budgets.reduce((sum, budget) => sum + budget.amount, 0)),
                         spent: money(budgets.reduce((sum, budget) => sum + budget.spent, 0)),
-                    })}
+                    }) +
+                        partialMark(
+                            budgets.every((budget) => budget.exact),
+                            hidden,
+                            currency
+                        )}
                 </MonoLabel>
             ) : null}
         </View>
@@ -562,6 +577,7 @@ function WideBudgetSections({
                 <View className="pt-6">
                     <BudgetSectionHeader
                         budgets={budgets}
+                        currency={currency}
                         money={money}
                         sameCadence={sameCadence}
                         title={t("budgets.list.budgets")}
@@ -637,13 +653,15 @@ function pacedRuns(template: string, values: Readonly<Record<string, string>>, d
 interface PaceHeroProps {
     currency: string;
     live: boolean;
+    /** The `USD?` mark when the month leaves money out, or empty. */
+    mark: string;
     month: BudgetWindow;
     now: Date;
     pace: MonthPace;
 }
 
 /** A month against the person's own: what they spent, where it ends at this pace, and how that compares. */
-function PaceHero({ currency, live, month, now, pace }: PaceHeroProps) {
+function PaceHero({ currency, live, mark, month, now, pace }: PaceHeroProps) {
     const t = useTranslation();
     const { language } = useLanguage();
     const { showCents } = useDisplaySettings().state;
@@ -669,7 +687,9 @@ function PaceHero({ currency, live, month, now, pace }: PaceHeroProps) {
     return (
         <View className="pt-3">
             {/* The stepper above already names the month. */}
-            {live ? <MonoLabel>{t("balances.pace.eyebrow", { day, days })}</MonoLabel> : null}
+            {live || mark ? (
+                <MonoLabel>{`${live ? t("balances.pace.eyebrow", { day, days }) : ""}${mark}`.trim()}</MonoLabel>
+            ) : null}
             <View className="pt-2">
                 <Text className="text-foreground text-[22px] leading-[28px]">
                     {pacedRuns(t(PACE_KEYS[live ? "live" : "closed"][direction]), values, PACE_DELTA_CLASS[direction])}
