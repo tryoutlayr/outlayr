@@ -23,8 +23,11 @@ function outset(box: DOMRect, track: Element, by: number) {
     // A track that clips would cut the pill flat, and one that scrolls would gain a scrollbar.
     if (getComputedStyle(track).overflow !== "visible") {
         const edge = track.getBoundingClientRect();
-        room = Math.min(by, box.left - edge.left, edge.right - box.right, box.top - edge.top, edge.bottom - box.bottom);
-        room = Math.max(0, room);
+        const left = edge.left + track.clientLeft;
+        const top = edge.top + track.clientTop;
+        const right = left + track.clientWidth;
+        const bottom = top + track.clientHeight;
+        room = Math.max(0, Math.min(by, box.left - left, right - box.right, box.top - top, bottom - box.bottom));
     }
     return new DOMRect(box.x - room, box.y - room, box.width + room * 2, box.height + room * 2);
 }
@@ -170,6 +173,7 @@ export function startGlass(compiled: () => void) {
         }
         let lift = 0;
         let raised = false;
+        let pill: GlassLens | null = null;
         function repaint() {
             view.dirty = true;
             engine?.wake();
@@ -179,6 +183,18 @@ export function startGlass(compiled: () => void) {
             ({ lift } = frame);
             repaint();
         });
+        // The bevel in glass.css follows the swell, which the element's own box does not.
+        function present(lifted: boolean) {
+            element.toggleAttribute("data-glass-lifted", lifted);
+            const bevel = {
+                "--glass-lift": `${lift}`,
+                "--glass-swell": `${-(pill?.left ?? 0)}px`,
+                "--glass-radius": `${pill?.radius ?? 0}px`,
+            };
+            for (const [name, value] of Object.entries(bevel)) {
+                element.style.setProperty(name, lifted ? value : null);
+            }
+        }
         const view: GlassView = {
             canvas,
             ctx,
@@ -187,18 +203,12 @@ export function startGlass(compiled: () => void) {
             parts: ["bend", "lit"],
             step: () => false,
             lens: () => {
-                const lens = lensFor(element, engine, lift, repaint);
-                if (lens && lift) {
-                    // The bevel in glass.css follows the swell, which the element's own box does not.
-                    element.style.setProperty("--glass-lift", `${lift}`);
-                    element.style.setProperty("--glass-swell", `${-lens.left}px`);
-                    element.style.setProperty("--glass-radius", `${lens.radius}px`);
-                }
-                return lens;
+                pill = lensFor(element, engine, lift, repaint);
+                return pill;
             },
             drawn() {
                 finishCompile();
-                element.toggleAttribute("data-glass-lifted", lift > 0 && !scaled(element));
+                present(lift > 0 && !scaled(element));
                 if (element.dataset.glassReady === undefined) {
                     element.dataset.glassReady = "";
                 }
@@ -227,7 +237,7 @@ export function startGlass(compiled: () => void) {
             // The engine's last box would outlive a resize of the CSS surface.
             canvas?.removeAttribute("style");
             delete element.dataset.glassReady;
-            delete element.dataset.glassLifted;
+            present(false);
         }
         engine.add(view);
         return {
