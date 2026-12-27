@@ -21,6 +21,7 @@ import { toast } from "sonner";
 
 import { MoreIcon } from "#nav-icons";
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
+import { ChangingMoney } from "@/components/dashboard/changing-money";
 import { download } from "@/components/dashboard/download";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { setPaletteOpen } from "@/components/dashboard/shell/palette-open";
@@ -69,7 +70,6 @@ import { TransactionsHeader } from "./page-bar";
 import { usePeriodChoice } from "./period-chip";
 import { QueueBarTitle, QueueDone, QueueKeys, useReviewQueue } from "./review-queue";
 import type { QueueChromeProps, ReviewQueue } from "./review-queue";
-import { RollingMoney } from "./rolling-money";
 import { useRowWrites } from "./row-actions";
 import { RuleDialog } from "./rule-dialog-lazy";
 import { appliedPatch, useSavedViews, viewParams } from "./saved-views";
@@ -1359,7 +1359,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const perPerson = splits.length > 0;
     const cash = (value: number, sign: "always" | "auto" = "auto") => money(value, ledger.currency, sign);
     const roll = (value: number, sign: "always" | "auto" = "auto") => (
-        <RollingMoney currency={ledger.currency} sign={sign} value={value} />
+        <ChangingMoney currency={ledger.currency} sign={sign} value={value} />
     );
     const moves = rows.flatMap((row) => ("fromId" in row ? [row] : []));
     const moved = moves.reduce((sum, move) => sum + move.amount, 0);

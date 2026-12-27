@@ -4,7 +4,7 @@ import type { Period, SoldTier } from "@outlayr/money/pro-catalog";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
-import { SwapText } from "@/components/ui/swap-text";
+import { ChangingAmount } from "@/components/dashboard/changing-money";
 import { FREE_LIMITS } from "@/lib/free-limits";
 import type { FreeLimits } from "@/lib/free-limits";
 import type { PaywallFigure } from "@/lib/paywall-prices";
@@ -96,9 +96,9 @@ export function PriceFigure({ className, figure }: { className?: string; figure:
     const format = { ...FIGURE_FORMAT, currency: figure.currency };
     const price = new Intl.NumberFormat(figure.locale, format).format(figure.amount);
     return (
-        <SwapText className={cn("text-app-title font-mono font-medium tabular-nums", className)} swapKey={price}>
-            {price}
-        </SwapText>
+        <span className={cn("text-app-title font-mono font-medium tabular-nums", className)}>
+            <ChangingAmount align="end">{price}</ChangingAmount>
+        </span>
     );
 }
 

@@ -6,12 +6,12 @@ import { Fragment, useRef } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { ChangingAmount } from "@/components/dashboard/changing-money";
 import type { EmptyContent } from "@/components/dashboard/home/empty";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
 import { flowMotion } from "@/components/ui/flow-motion";
-import { SwapText } from "@/components/ui/swap-text";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { liftAndClose } from "@/lib/flip";
@@ -491,9 +491,9 @@ export function LedgerList({
                               <span
                                   className={cn("font-mono", run.net > 0 ? "text-app-income" : "text-muted-foreground")}
                               >
-                                  <SwapText swapKey={hidden ? "hidden" : run.net}>
+                                  <ChangingAmount align="end">
                                       {hidden ? "•••" : money(run.net, ledger.currency, "always")}
-                                  </SwapText>
+                                  </ChangingAmount>
                               </span>
                           </div>
                           <div className="flex min-w-0 flex-col" data-flow-group>

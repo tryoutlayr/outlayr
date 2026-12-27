@@ -1,5 +1,4 @@
-import { copyShown } from "@/components/ui/fade";
-import { flowsIn, still } from "@/components/ui/flow-motion";
+import { copyShown, flowsIn, still } from "@/components/ui/flow-motion";
 import { createSpring } from "@/lib/spring";
 
 interface Point {

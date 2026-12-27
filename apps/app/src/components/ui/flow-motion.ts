@@ -1,6 +1,5 @@
+import { NEARLY_GONE, dissolve, opacityOf } from "@/lib/dissolve";
 import { createSpring } from "@/lib/spring";
-
-import { copyShown, fadeIn, shownOf, stillFading } from "./fade";
 
 import "./flow-motion.css";
 
@@ -36,10 +35,50 @@ function shiftOf(moved: number, grown: number) {
 
 const same = (one: Point, other: Point) => one.x === other.x && one.y === other.y;
 
-const ARRIVE_DELAY_MS = 50;
+/** What is still fading in, and the frame it started in. */
+const arriving = new Map<Element, unknown>();
 
-/** Fades in what has just come on screen, once what stays has mostly moved out of the way. */
-export const arrive = (node: HTMLElement) => fadeIn(node, stillFading() ? 0 : ARRIVE_DELAY_MS);
+/** Fades in what has just come on screen, once what leaves is nearly gone and what stays has mostly moved. */
+export function arrive(node: HTMLElement) {
+    const now = document.timeline.currentTime;
+    let interrupted = false;
+    for (const [each, started] of arriving) {
+        if (opacityOf(each) === 1) {
+            arriving.delete(each);
+        } else {
+            interrupted ||= started !== now;
+        }
+    }
+    arriving.set(node, now);
+    // What was on its way in never got to show much, so waiting again would leave a gap.
+    dissolve(node, { delay: interrupted ? 0 : NEARLY_GONE, from: 0, to: 1 });
+}
+
+/** A copy that shows as much of everything as the original does right now. */
+export function copyShown(node: HTMLElement) {
+    const faint = new Map<HTMLElement, number>();
+    // The browser forgets a CSS entrance once the node is out of the page. A fade of ours stays readable.
+    const entrances = node.isConnected ? node.getAnimations({ subtree: true }) : [];
+    for (const { effect } of entrances) {
+        if (effect instanceof KeyframeEffect && effect.target instanceof HTMLElement && !effect.pseudoElement) {
+            faint.set(effect.target, Number(getComputedStyle(effect.target).opacity));
+        }
+    }
+    for (const each of [node, ...node.querySelectorAll<HTMLElement>("[data-fading]")]) {
+        if (opacityOf(each) < 1) {
+            faint.set(each, opacityOf(each));
+        }
+    }
+    const kept = [...faint].map(([each]) => [each, each.style.opacity] as const);
+    for (const [each, opacity] of faint) {
+        each.style.opacity = String(opacity);
+    }
+    const copy = node.cloneNode(true);
+    for (const [each, opacity] of kept) {
+        each.style.opacity = opacity;
+    }
+    return copy;
+}
 
 const GROUP = "[data-flow-group], form";
 const SETTLED_MS = 100;
@@ -141,7 +180,7 @@ function leave(region: HTMLElement, copy: Node, box: Box, group: Element | null 
     copy.dataset.flowOut = "";
     // Beside the region it is out of anything around it that was still fading in.
     for (let around = group; around && region.contains(around); around = around.parentElement) {
-        copy.style.opacity = String(Number(copy.style.opacity || 1) * shownOf(around));
+        copy.style.opacity = String(Number(copy.style.opacity || 1) * opacityOf(around));
     }
     Object.assign(copy.style, {
         height: `${box.height}px`,

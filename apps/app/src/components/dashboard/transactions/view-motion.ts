@@ -1,5 +1,4 @@
-import { copyShown } from "@/components/ui/fade";
-import { arrive, still } from "@/components/ui/flow-motion";
+import { arrive, copyShown, still } from "@/components/ui/flow-motion";
 
 interface View {
     copy: HTMLElement;

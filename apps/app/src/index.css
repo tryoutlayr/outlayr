@@ -1297,14 +1297,8 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-/* SwapText: the old label fades out while the new one fades in over it, in one grid cell. No reduced-motion override:
-   the global rule zeroes the duration, and animationend still has to fire to drop the old layer. */
 .app-swap-in {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
-.app-swap-out {
-    animation: app-dissolve-out var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 /* Until lib/row-mark.ts has measured the list, the chosen row or day draws its own fill and ring. */
