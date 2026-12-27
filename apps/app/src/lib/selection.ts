@@ -7,6 +7,8 @@ export interface Selection {
     height: number;
 }
 
+const ITEMS = ':scope > :is(button, a, [role="tab"])';
+
 // Base UI owns selection. Observing its committed state also covers uncontrolled groups and URL changes.
 export function observeSelection(list: HTMLElement, select?: (box: Selection | null) => void) {
     const selector =
@@ -26,6 +28,13 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
     let underline: HTMLElement | null = null;
     let line: ReturnType<typeof createSpring<"x" | "y" | "width">> | undefined;
     function update() {
+        // A scroller clips the lifted glass above and below, so a list scrolls only once a label overflows. The items
+        // decide, because the travelling glass adds to scrollWidth, and offsets round by up to a pixel.
+        const fitted = list.dataset.fits !== undefined;
+        const fits = [...list.querySelectorAll<HTMLElement>(ITEMS)].every(
+            (each) => each.offsetLeft + Math.max(each.offsetWidth, each.scrollWidth) <= list.clientWidth + 1
+        );
+        list.toggleAttribute("data-fits", fits);
         const item = list.querySelector<HTMLElement>(selector);
         if (!item?.offsetWidth) {
             select?.(null);
@@ -50,8 +59,9 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
                 list.dataset.measured = "";
             }
         }
-        // A label that resizes must not undo a person's scroll, so only a new choice or a new width glides.
-        if (list.scrollWidth > list.clientWidth && (item !== shown || list.clientWidth !== room)) {
+        // A label that resizes must not undo a person's scroll. Only a new choice, a new width or a first overflow
+        // glides.
+        if (!fits && (item !== shown || fitted || list.clientWidth !== room)) {
             const end = Math.max(list.scrollLeft, x + width + 4 - list.clientWidth);
             const left = Math.max(0, Math.min(list.scrollWidth - list.clientWidth, x - 4, end));
             if (!shown || written !== list.scrollLeft) {
@@ -67,7 +77,7 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
     function watchItems() {
         resize.disconnect();
         resize.observe(list);
-        for (const item of list.querySelectorAll(':scope > :is(button, a, [role="tab"])')) {
+        for (const item of list.querySelectorAll(ITEMS)) {
             resize.observe(item);
         }
     }
@@ -91,6 +101,7 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
         resize.disconnect();
         scroll.stop();
         line?.stop();
+        delete list.dataset.fits;
     };
 }
 

@@ -255,10 +255,14 @@ function TypeTabs({ onPick, value }: { onPick: (type: AccountType) => void; valu
             }}
             value={value}
         >
-            <TabsList aria-label={flows.accountType.value} className="bg-app-fill w-full p-1" size="input">
+            <TabsList
+                aria-label={flows.accountType.value}
+                className="bg-app-fill w-full p-1 max-[24rem]:h-auto!"
+                size="input"
+            >
                 {types.map((type) => (
                     <TabsTrigger
-                        className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-2"
+                        className="flex-1 px-2 max-[24rem]:min-h-7 max-[24rem]:min-w-0 max-[24rem]:px-1 max-[24rem]:whitespace-normal"
                         key={type.value}
                         value={type.value}
                     >

@@ -177,8 +177,7 @@ function NoticeRow({ action, children }: { action?: ReactNode; children: ReactNo
     );
 }
 
-const TABS_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink hover:text-app-ink h-9 flex-1 gap-1.5 rounded-md max-sm:min-h-11";
+const TABS_TRIGGER = "text-app-label h-9 flex-1 gap-1.5 rounded-md max-sm:min-h-11";
 
 function tabsOf(
     counts: { all: number; duplicates: number; new: number; pick: number },

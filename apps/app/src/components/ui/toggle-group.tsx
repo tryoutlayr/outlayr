@@ -60,7 +60,7 @@ function ToggleGroup<Value extends string>({
             multiple={multiple}
             style={variant === "segmented" ? style : { gap: `${spacing * 0.25}rem`, ...style }}
             className={cn(
-                "relative isolate max-w-full [scrollbar-width:none] data-horizontal:overflow-x-auto",
+                "relative isolate max-w-full min-w-0 [scrollbar-width:none] data-horizontal:not-data-fits:overflow-x-auto",
                 variant === "segmented"
                     ? "bg-app-fill text-app-muted rounded-app-sm inline-grid auto-cols-fr grid-flow-col items-stretch p-[3px] data-vertical:grid-flow-row data-vertical:auto-rows-fr"
                     : "group/toggle-group rounded-app-sm data-[size=sm]:rounded-app-xs flex w-fit flex-row items-center data-vertical:flex-col data-vertical:items-stretch",
@@ -95,7 +95,7 @@ function ToggleGroupItem({
             data-spacing={context.spacing}
             className={cn(
                 context.variant === "segmented"
-                    ? "text-app-muted hover:text-app-ink data-pressed:text-app-ink focus-visible:ring-app-tint/25 rounded-app-xs text-app-label data-pressed:bg-app-selected inline-flex min-h-7 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent px-2.5 font-medium wrap-anywhere whitespace-normal transition-[background-color,color,box-shadow] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
+                    ? "text-app-muted not-data-pressed:hover:text-app-ink data-pressed:text-app-on-selected focus-visible:ring-app-tint/25 rounded-app-xs text-app-label data-pressed:bg-app-selected inline-flex min-h-7 min-w-0 cursor-pointer items-center justify-center border-0 bg-transparent px-2.5 font-medium wrap-anywhere whitespace-normal transition-[background-color,color,box-shadow] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
                     : cn(
                           "group-data-horizontal/toggle-group:data-[spacing=0]:first-of-type:rounded-l-app-sm group-data-vertical/toggle-group:data-[spacing=0]:first-of-type:rounded-t-app-sm group-data-horizontal/toggle-group:data-[spacing=0]:last-of-type:rounded-r-app-sm group-data-vertical/toggle-group:data-[spacing=0]:last-of-type:rounded-b-app-sm shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first-of-type:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first-of-type:border-t",
                           toggleVariants({

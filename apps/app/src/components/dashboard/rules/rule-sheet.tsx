@@ -129,10 +129,10 @@ function Body({
                         variant="line"
                         indicatorClassName="bg-app-tint"
                     >
-                        <TabsTrigger className="data-active:text-app-tint h-10 flex-none px-3" value="rule">
+                        <TabsTrigger className="h-10 flex-none px-3" value="rule">
                             {sheet.ruleTab}
                         </TabsTrigger>
-                        <TabsTrigger className="data-active:text-app-tint h-10 flex-none px-3" value="test">
+                        <TabsTrigger className="h-10 flex-none px-3" value="test">
                             {test.tab}
                             <span className="dash-figure text-app-caption text-app-muted">{count}</span>
                         </TabsTrigger>

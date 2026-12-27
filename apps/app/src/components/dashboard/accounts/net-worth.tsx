@@ -215,7 +215,7 @@ function RangeTabs({ onPick, value }: { onPick: (range: WorthRange) => void; val
             <TabsList className="bg-app-rail rounded-app-sm h-9 p-0.75" indicatorClassName="rounded-app-xs">
                 {RANGES.map((each) => (
                     <TabsTrigger
-                        className="text-app-label text-muted-foreground data-active:text-app-ink rounded-app-xs w-14 flex-none px-2.5 font-medium shadow-none"
+                        className="text-app-label rounded-app-xs w-14 flex-none px-2.5 font-medium shadow-none"
                         key={each}
                         value={each}
                     >

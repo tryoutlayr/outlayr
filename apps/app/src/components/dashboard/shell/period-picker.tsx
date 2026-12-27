@@ -552,7 +552,7 @@ export function PeriodPicker({
                                     <TabsList aria-label={copy.period.value} className="group-data-horizontal/tabs:h-8">
                                         {RANGE_TABS.map((each) => (
                                             <TabsTrigger
-                                                className="text-app-label data-active:text-app-tint h-full flex-none px-2"
+                                                className="text-app-label h-full flex-none px-2"
                                                 key={each}
                                                 value={each}
                                             >

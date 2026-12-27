@@ -23,7 +23,7 @@ function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive
 }
 
 const tabsListVariants = cva(
-    "group/tabs-list text-muted-foreground rounded-app-sm relative isolate inline-flex w-fit max-w-full [scrollbar-width:none] items-center justify-center-safe p-[3px] data-horizontal:overflow-x-auto data-vertical:h-fit data-vertical:flex-col data-[variant=line]:rounded-none",
+    "group/tabs-list text-muted-foreground rounded-app-sm relative isolate inline-flex w-fit max-w-full min-w-0 [scrollbar-width:none] items-center justify-center-safe p-[3px] data-horizontal:not-data-fits:overflow-x-auto data-vertical:h-fit data-vertical:flex-col data-[variant=line]:rounded-none",
     {
         variants: {
             variant: {
@@ -87,7 +87,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         <TabsPrimitive.Tab
             data-slot="tabs-trigger"
             className={cn(
-                "text-app-muted not-data-active:hover:text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/25 focus-visible:outline-app-tint data-active:text-app-ink rounded-app-xs text-app-label relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 border border-transparent px-1.5 py-0.5 font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-vertical:w-full data-vertical:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                "text-app-muted not-data-active:hover:text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/25 focus-visible:outline-app-tint data-active:text-app-on-selected group-data-[variant=line]/tabs-list:data-active:text-app-ink rounded-app-xs text-app-label relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 border border-transparent px-1.5 py-0.5 font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-vertical:w-full data-vertical:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 className
             )}
             {...props}

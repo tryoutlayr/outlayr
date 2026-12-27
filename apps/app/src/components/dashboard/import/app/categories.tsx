@@ -37,8 +37,7 @@ const valueOf = (target: CategoryTarget | undefined) => {
     }
 };
 
-const SEGMENT_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink h-8 flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
+const SEGMENT_TRIGGER = "text-app-label h-8 flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
 
 function rowView(view: CategoryView): ReactNode {
     return <span className="min-w-0 wrap-anywhere whitespace-normal">{view.title}</span>;

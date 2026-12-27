@@ -33,7 +33,7 @@ const MORE_TABS: readonly Tab[] = ["transfers", "review", "uncategorized"];
 
 const COUNT = "text-app-caption text-muted-foreground font-mono font-normal tabular-nums";
 const TRIGGER =
-    "text-app-label text-app-muted data-active:text-app-tint h-7 flex-none gap-1.5 rounded-full border-0 bg-transparent px-3 font-medium shadow-none max-md:px-2.5";
+    "text-app-label h-7 flex-none gap-1.5 rounded-full border-0 bg-transparent px-3 font-medium shadow-none max-md:px-2.5";
 const TAB_LIST =
     "ring-app-edge flex-none justify-start rounded-full p-1 ring-1 ring-inset group-data-horizontal/tabs:h-9";
 const VIEWS_TRIGGER =

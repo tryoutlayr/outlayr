@@ -196,7 +196,7 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                         >
                             {TABS.map((each) => (
                                 <TabsTrigger
-                                    className="text-app-label text-app-muted data-active:text-app-tint h-7 flex-none rounded-full px-2 sm:px-3"
+                                    className="text-app-label h-7 flex-none rounded-full px-2 sm:px-3"
                                     key={each}
                                     value={each}
                                 >

@@ -159,25 +159,14 @@ export function KindTabs({
             value={value}
         >
             <TabsList className="bg-app-fill w-full p-1" size="input">
-                <TabsTrigger
-                    className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-2"
-                    disabled={disabled}
-                    value="expense"
-                >
+                <TabsTrigger className="flex-1 px-2" disabled={disabled} value="expense">
                     {kind.expense}
                 </TabsTrigger>
-                <TabsTrigger
-                    className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-2"
-                    disabled={disabled}
-                    value="income"
-                >
+                <TabsTrigger className="flex-1 px-2" disabled={disabled} value="income">
                     {kind.income}
                 </TabsTrigger>
                 {transfer ? (
-                    <TabsTrigger
-                        className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-2"
-                        value="transfer"
-                    >
+                    <TabsTrigger className="flex-1 px-2" value="transfer">
                         {kind.transfer}
                     </TabsTrigger>
                 ) : null}

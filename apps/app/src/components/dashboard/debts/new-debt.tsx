@@ -84,7 +84,7 @@ const ENDPOINT_FONT =
     "inline-flex min-h-[34px] items-center gap-1 text-start text-app-title font-[550] tracking-[-0.03em] text-app-ink @min-[32rem]:text-[18px]";
 const SMALL = "text-app-muted block min-h-4 text-app-caption @min-[32rem]:text-app-label";
 const QUICK_BUTTON =
-    "border-app-rule text-app-label text-app-ink data-pressed:text-app-ink h-[34px] border min-w-0 rounded-[7px] bg-transparent px-2.5 font-medium whitespace-nowrap @max-[32rem]:h-10 @max-[32rem]:px-1 @max-[32rem]:text-app-caption";
+    "border-app-rule text-app-label text-app-ink h-[34px] border min-w-0 rounded-[7px] bg-transparent px-2.5 font-medium whitespace-nowrap @max-[32rem]:h-10 @max-[32rem]:px-1 @max-[32rem]:text-app-caption";
 
 function payDays(today: string) {
     const tomorrow = addDays(today, 1);
@@ -1111,7 +1111,7 @@ function VerbControl({
         >
             {choices.map((each) => (
                 <ToggleGroupItem
-                    className="text-app-muted hover:text-app-ink data-pressed:text-app-ink @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] font-[550] tracking-[-0.03em] whitespace-nowrap hover:bg-transparent data-pressed:bg-transparent data-pressed:shadow-none"
+                    className="text-app-muted @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] font-[550] tracking-[-0.03em] whitespace-nowrap hover:bg-transparent data-pressed:bg-transparent data-pressed:shadow-none"
                     key={each}
                     value={each}
                 >
