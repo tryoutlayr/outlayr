@@ -43,7 +43,7 @@ function ClockTime({ at }: { at: number }) {
 }
 
 const SYNC_BAR =
-    "ph-no-capture pointer-events-none fixed end-4 bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+1rem)] z-40 w-max max-w-[calc(100vw-2rem)] transition-[bottom] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-has-[[data-selection-open]]/main:bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+5.5rem)] motion-reduce:transition-none lg:group-has-[[data-page-footer]]/main:bottom-20 lg:group-has-[[data-selection-open]]/main:bottom-40 xl:group-has-[[data-selection-open]]/main:bottom-32";
+    "ph-no-capture pointer-events-none fixed end-4 bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+1rem)] z-40 w-max max-w-[calc(100vw-2rem)] transition-[bottom] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-has-[[data-selection-open]]/main:bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+5.5rem)] motion-reduce:transition-none lg:group-has-[[data-page-footer]]/main:bottom-28 lg:group-has-[[data-selection-open]]/main:bottom-48 xl:group-has-[[data-page-footer]]/main:bottom-16 xl:group-has-[[data-selection-open]]/main:bottom-32";
 
 const SYNC_OUTPUT = "text-app-label flex max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2";
 

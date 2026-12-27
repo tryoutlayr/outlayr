@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { balanceCheckable } from "@/lib/import-file";
 import type { CategoryChoice } from "@/lib/import-plan";
+import { widestMoney } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
@@ -283,7 +284,7 @@ function BulkBar({
                                 <Steady
                                     className={net && netTone(net[1])}
                                     key={code}
-                                    widest={money(-total, code, "always")}
+                                    widest={widestMoney((amount) => money(amount, code, "always"), total)}
                                 >
                                     {net ? money(net[1], net[0], "always") : "\u00A0"}
                                 </Steady>

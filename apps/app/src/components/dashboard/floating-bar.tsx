@@ -19,95 +19,103 @@ interface FloatingBarProps {
     surfaceClassName?: string;
 }
 
-interface Place {
-    x: number;
-    y: number;
-}
-
 /** Layout moves an item at once. This holds it where it was and lets it glide over with the glass. */
-function follow(item: HTMLElement, start: Place) {
-    let rest: Readonly<Place> = start;
-    let current: Readonly<Place> = start;
+function follow(item: HTMLElement, start: number) {
+    let rest = start;
+    let current = start;
     const place = () => {
-        const x = current.x - rest.x;
-        const y = current.y - rest.y;
-        item.style.translate = x === 0 && y === 0 ? "" : `${x}px ${y}px`;
+        item.style.translate = current === rest ? "" : `${current - rest}px`;
     };
-    const motion = createSpring({ ...start }, "glide", (frame) => {
-        current = frame;
+    const motion = createSpring({ x: start }, "glide", ({ x }) => {
+        current = x;
         place();
     });
+    const land = (next: number) => {
+        rest = next;
+        motion.jump({ x: next });
+    };
     return {
-        to(next: Place) {
+        land,
+        to(next: number) {
             rest = next;
             // The spring first writes on the next frame, and this one must not show the new layout.
             place();
-            motion.to(next);
+            motion.to({ x: next });
         },
-        stop() {
-            motion.stop();
-            item.style.translate = "";
-        },
+        stop: () => land(rest),
     };
 }
 
 function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onExit: () => void) {
     const glass = surface.querySelector<HTMLElement>("[data-glass]");
-    const size = () => ({ width: node.offsetWidth, height: node.offsetHeight });
-    const hidden = { ...size(), lift: 0 };
-    let exiting = false;
-    const motion = createSpring(hidden, "glide", ({ width, height, lift }) => {
-        node.style.translate = `0 ${(1 - lift) * (height + 20)}px`;
-        node.style.opacity = String(lift);
-        surface.style.width = `${width}px`;
-        surface.style.height = `${height}px`;
+    const repaint = () => {
         if (glass) {
             repaintGlass(glass);
         }
-        if (exiting && lift === 0) {
+    };
+    let exiting = false;
+    let height = node.offsetHeight;
+    const lift = createSpring({ at: 0 }, "glide", ({ at }) => {
+        node.style.translate = `0 ${(1 - at) * (height + 20)}px`;
+        node.style.opacity = String(at);
+        repaint();
+        if (exiting && at === 0) {
             onExit();
         }
     });
-    motion.jump(hidden);
-    const items = new Map<HTMLElement, ReturnType<typeof follow>>();
-    // Measured from the edge that stays put, so an item and the glass edge beside it cover the same distance.
-    const placeOf = (item: HTMLElement): Place => ({
-        x:
-            anchor === "end"
-                ? item.offsetLeft + item.offsetWidth - node.offsetWidth
-                : item.offsetLeft - node.offsetWidth / 2,
-        y: item.offsetTop - node.offsetHeight,
+    lift.jump({ at: 0 });
+    const stretch = createSpring({ width: node.offsetWidth }, "glide", ({ width }) => {
+        surface.style.width = `${width}px`;
+        repaint();
     });
-    const target = () => {
-        motion.to({ ...size(), lift: exiting ? 0 : 1 });
+    const items = new Map<HTMLElement, ReturnType<typeof follow>>();
+    let viewport = 0;
+    const fit = () => {
+        // A window being resized already moves in steps the hand makes, and it can rewrap the items.
+        const resized = viewport !== window.innerWidth;
+        viewport = window.innerWidth;
+        height = node.offsetHeight;
+        const width = node.offsetWidth;
+        const origin = anchor === "end" ? width : width / 2;
+        const children = [...(surface.nextElementSibling?.children ?? [])].filter(
+            (item) => item instanceof HTMLElement
+        );
+        // The last item is held by its end, so one that grows cannot reach past the glass.
+        const places = children.map(
+            (item, index) => item.offsetLeft + (index === children.length - 1 ? item.offsetWidth : 0) - origin
+        );
+        const move = resized ? "jump" : "to";
+        stretch[move]({ width });
         for (const [item, follower] of items) {
-            if (!node.contains(item)) {
+            if (!children.includes(item)) {
                 follower.stop();
                 items.delete(item);
             }
         }
-        for (const item of surface.nextElementSibling?.children ?? []) {
-            if (item instanceof HTMLElement) {
-                const place = placeOf(item);
-                const follower = items.get(item);
-                if (follower) {
-                    follower.to(place);
-                } else {
-                    items.set(item, follow(item, place));
-                }
+        for (const [index, item] of children.entries()) {
+            const x = places[index] ?? 0;
+            const follower = items.get(item);
+            if (follower) {
+                follower[resized ? "land" : "to"](x);
+            } else {
+                items.set(item, follow(item, x));
             }
         }
+        // The height follows layout at once, and the glass has to be drawn again for it.
+        repaint();
     };
-    const observer = new ResizeObserver(target);
+    const observer = new ResizeObserver(fit);
     observer.observe(node);
+    fit();
     return {
         show(open: boolean) {
             exiting = !open;
-            target();
+            lift.to({ at: open ? 1 : 0 });
         },
         stop() {
             observer.disconnect();
-            motion.stop();
+            lift.stop();
+            stretch.stop();
             for (const follower of items.values()) {
                 follower.stop();
             }

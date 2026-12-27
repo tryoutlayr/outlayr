@@ -31,7 +31,7 @@ import { Kbd } from "@/components/ui/kbd";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
 import { useNumberLocale } from "@/lib/exchange-locale";
-import { compactMoney } from "@/lib/ledger";
+import { compactMoney, widestMoney } from "@/lib/ledger";
 import { useDisplayFormat, useMetaValue } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 import { authorBucket, FORMER_AUTHORS } from "@/lib/profile-authors";
@@ -416,6 +416,7 @@ function RowsSurface({ children, className }: { children: ReactNode; className: 
     return (
         <div
             className={className}
+            data-ledger-rows
             data-motion="dissolve"
             data-rows-enter={settled ? "" : undefined}
             onAnimationEnd={(event) => {
@@ -760,7 +761,7 @@ function DeskSheet({
 const PHONE_NET_LIMIT = 14;
 
 const SELECTION_BUTTON =
-    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2 max-[22.51rem]:min-w-9 max-[22.51rem]:px-0";
+    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2 max-[24.3rem]:min-w-10 max-[24.3rem]:px-0 max-[23.4rem]:min-w-9";
 
 function SelectionBar({
     count,
@@ -1029,7 +1030,11 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             // The last checked row can be on another page, deleted, or replaced by the finished queue.
             const inView = openers.find((each) => {
                 const { bottom, top } = each.getBoundingClientRect();
-                return top >= 0 && bottom <= window.innerHeight;
+                const rowsBox = each.closest("[data-ledger-rows]")?.getBoundingClientRect();
+                return (
+                    top >= Math.max(0, rowsBox?.top ?? 0) &&
+                    bottom <= Math.min(window.innerHeight, rowsBox?.bottom ?? window.innerHeight)
+                );
             });
             (inView ?? surface.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
             return undefined;
@@ -1918,7 +1923,9 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 }
                 widest={{
                     count: rows.length,
-                    net: amountsHidden ? selectionNet : cash(-Math.max(totals.in, totals.out), "always"),
+                    net: amountsHidden
+                        ? selectionNet
+                        : widestMoney((amount) => cash(amount, "always"), Math.max(totals.in, totals.out)),
                 }}
             />
             {picked.length > 0 ? (
