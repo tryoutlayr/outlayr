@@ -28,7 +28,7 @@ import { setPaletteOpen } from "@/components/dashboard/shell/palette-open";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { Button as AppButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { flowInside } from "@/components/ui/flow-motion";
+import { flowInside, flowMotion } from "@/components/ui/flow-motion";
 import { Kbd } from "@/components/ui/kbd";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
@@ -1934,7 +1934,9 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                             />
                         ) : null}
                     </Desk>
-                    {footer()}
+                    <div className="shrink-0" ref={flowMotion}>
+                        {footer()}
+                    </div>
                 </>
             )}
             <ViewDialogs

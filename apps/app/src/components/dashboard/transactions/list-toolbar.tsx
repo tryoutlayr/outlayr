@@ -18,6 +18,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SwapText } from "@/components/ui/swap-text";
 import { useUrlText } from "@/lib/url-text";
 import { cn } from "@/lib/utils";
 
@@ -62,7 +63,12 @@ function SortMenu({ byMerchant, query, setSearch }: Pick<ListToolbarProps, "byMe
     return (
         <DropdownMenu>
             <DropdownMenuTrigger className={SORT_TRIGGER} type="button">
-                <span className={byMerchant === null ? "" : "max-sm:sr-only"}>{label}</span>
+                <SwapText
+                    className={byMerchant === null ? "" : "max-sm:sr-only"}
+                    swapKey={byMerchant === null ? query.sort : "merchant"}
+                >
+                    {label}
+                </SwapText>
                 <HugeiconsIcon icon={ArrowDown01Icon} size={13} strokeWidth={2} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48" sideOffset={6}>

@@ -141,6 +141,10 @@ export function RuleList({
             if (move.pointerId !== pointerId) {
                 return;
             }
+            if (!handle.isConnected) {
+                stop();
+                return;
+            }
             const rows = handle.closest("tbody")?.querySelectorAll<HTMLElement>("[data-rule-id]") ?? [];
             const under = restingUnder(rows, move.clientY);
             const over = rules.findIndex((each) => each.id === under?.row.dataset.ruleId);
@@ -159,6 +163,7 @@ export function RuleList({
             globalThis.removeEventListener("pointermove", onMove);
             globalThis.removeEventListener("pointerup", onUp);
             globalThis.removeEventListener("pointercancel", onCancel);
+            globalThis.removeEventListener("blur", stop);
             globalThis.removeEventListener("keydown", onKey, true);
             setDrag(null);
             onMoving(null);
@@ -179,7 +184,9 @@ export function RuleList({
             }
         }
         function onKey(key: globalThis.KeyboardEvent) {
-            if (key.key === "Escape") {
+            if (!handle.isConnected) {
+                stop();
+            } else if (key.key === "Escape") {
                 key.preventDefault();
                 key.stopPropagation();
                 stop();
@@ -189,6 +196,8 @@ export function RuleList({
         globalThis.addEventListener("pointermove", onMove);
         globalThis.addEventListener("pointerup", onUp);
         globalThis.addEventListener("pointercancel", onCancel);
+        // Without the capture, a release in another window never gets here.
+        globalThis.addEventListener("blur", stop);
         globalThis.addEventListener("keydown", onKey, true);
     };
 

@@ -1,4 +1,4 @@
-import { NEARLY_GONE, dissolve, opacityOf } from "@/lib/dissolve";
+import { NEARLY_GONE, dissolve, forget, opacityOf } from "@/lib/dissolve";
 import { createSpring } from "@/lib/spring";
 
 import "./flow-motion.css";
@@ -60,13 +60,23 @@ const clearsIn = () =>
 
 /** Fades in what has just come on screen, once there is room for it. */
 export function arrive(node: HTMLElement, blocked = false) {
+    if (opacityOf(node) === 1) {
+        // It may have come and gone before, and would count as already here.
+        forget(node);
+    }
     dissolve(node, { delay: blocked ? GAP_OPENS : clearsIn(), from: 0, to: 1 });
 }
 
+/** Strict mode attaches a step twice, and its entrances must not wait twice. */
+const held = new WeakSet<Animation>();
+
 /** The same wait for something with an entrance of its own. */
 function holdEntrance(node: HTMLElement) {
-    for (const { effect } of node.getAnimations({ subtree: true })) {
-        effect?.updateTiming({ delay: Number(effect.getTiming().delay) + clearsIn() });
+    for (const entrance of node.getAnimations({ subtree: true })) {
+        if (entrance.effect && !held.has(entrance)) {
+            held.add(entrance);
+            entrance.effect.updateTiming({ delay: Number(entrance.effect.getTiming().delay) + clearsIn() });
+        }
     }
 }
 
@@ -183,6 +193,12 @@ export function still(copy: HTMLElement) {
         named.removeAttribute("id");
         named.removeAttribute("name");
         delete named.dataset.flowIn;
+    }
+    for (const secret of copy.querySelectorAll<HTMLInputElement>("input[type='password']")) {
+        const { length } = secret.value;
+        secret.removeAttribute("value");
+        // As many dots as before, and nothing behind them.
+        secret.value = "x".repeat(length);
     }
     copy.inert = true;
     copy.setAttribute("aria-hidden", "true");

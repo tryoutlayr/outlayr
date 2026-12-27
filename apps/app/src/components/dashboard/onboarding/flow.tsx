@@ -83,8 +83,10 @@ export function Onboarding({ step }: { step: string | undefined }) {
     const entered = ledger.books.transactions.some((row) => row.deletedAt === null);
     const screen = shownScreen(screenOf(step), progress.screen, entered);
     // The ledger shows a saved entry a moment after the next step does, and the total must not dip to what it was.
-    const [first, setFirst] = useState<SavedDraft | null>(null);
-    const landing = first !== null && ledger.rows.some((row) => row.id === first.id) ? null : first;
+    const [landing, setLanding] = useState<SavedDraft | null>(null);
+    if (landing !== null && ledger.rows.some((row) => row.id === landing.id)) {
+        setLanding(null);
+    }
     // Buttons, Back and Forward all change the screen, so the motion compares it with the last one rendered.
     const [rendered, setRendered] = useState(screen);
     if (rendered !== screen) {
@@ -284,8 +286,10 @@ export function Onboarding({ step }: { step: string | undefined }) {
                     <FirstEntry
                         onLater={leaveEntry}
                         onSaved={(entry, saving) => {
-                            setFirst(entry);
-                            void saving.then((kept) => (kept ? undefined : setFirst(null)));
+                            setLanding(entry);
+                            void saving.then((kept) =>
+                                kept ? undefined : setLanding((last) => (last?.id === entry.id ? null : last))
+                            );
                             leaveEntry();
                         }}
                         reminder={reminderAnswer}
