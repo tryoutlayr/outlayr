@@ -1,11 +1,12 @@
 interface Fade {
     animation: Animation | undefined;
+    /** CSS plays this one, and `animation` only keeps its time. */
+    followed?: true;
     from: number;
     to: 0 | 1;
 }
 
-/** Waits for the next content, in ms, when the old one starts whole: past half faded, and nearly gone. */
-export const PAST_HALF = 28;
+/** How long new content waits, in ms, for whole content to be nearly gone. Two amounts must never both be readable. */
 export const NEARLY_GONE = 56;
 
 const FADING = "[data-fading]";
@@ -64,6 +65,46 @@ export function dissolve(
         }
         onEnd?.();
     });
+}
+
+const entrancesOf = (node: Element, options?: GetAnimationsOptions) =>
+    node
+        .getAnimations(options)
+        .filter((each) => each instanceof CSSAnimation && Number.isFinite(each.effect?.getComputedTiming().endTime));
+
+/** Skips the entrance CSS would play, here and inside, and carries on from the opacity on screen. */
+export function skipEntrance(node: HTMLElement) {
+    const at = opacityOf(node);
+    for (const entrance of entrancesOf(node, { subtree: true })) {
+        entrance.finish();
+    }
+    if (at < 1 && fades.get(node)?.followed) {
+        forget(node);
+        dissolve(node, { from: at, to: 1 });
+    }
+}
+
+/** Keeps pace with the entrances CSS plays on `selector`: once a node is removed, the browser forgets its own. */
+export function followEntrances(root: HTMLElement, selector: string) {
+    for (const entrance of entrancesOf(root, { subtree: true })) {
+        const { effect } = entrance;
+        const node = effect instanceof KeyframeEffect && !effect.pseudoElement ? effect.target : null;
+        if (!effect || !node?.matches(selector) || fades.has(node)) {
+            continue;
+        }
+        tokens ??= readTokens();
+        const { delay, duration } = effect.getTiming();
+        const pace = new Animation(
+            new KeyframeEffect(node, null, { delay, duration, easing: tokens.ease, fill: "both" })
+        );
+        const fade: Fade = { animation: pace, followed: true, from: 0, to: 1 };
+        fades.set(node, fade);
+        pace.play();
+        pace.currentTime = entrance.currentTime;
+        pace.addEventListener("finish", () => {
+            fade.animation = undefined;
+        });
+    }
 }
 
 /** For a node that went out of sight without leaving the page: its next fade starts from nothing. */

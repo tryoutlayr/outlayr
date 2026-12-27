@@ -1,4 +1,4 @@
-import { PAST_HALF, dissolve, forget, holdFades, opacityOf } from "./dissolve";
+import { NEARLY_GONE, dissolve, followEntrances, forget, holdFades, opacityOf, skipEntrance } from "./dissolve";
 import { createSpring } from "./spring";
 
 const MARK = "[data-flow]";
@@ -26,7 +26,10 @@ interface Place {
     width: number;
 }
 
-const barIn = (node: Element) => node.querySelector<HTMLElement>('[data-slot="progress-indicator"]');
+const BAR = '[data-slot="progress-indicator"]';
+const barIn = (node: Element) => node.querySelector<HTMLElement>(BAR);
+
+const now = () => Number(document.timeline.currentTime);
 
 const keyOf = (node: HTMLElement) => node.dataset.flow ?? "";
 
@@ -151,8 +154,8 @@ export function reflow(root: HTMLElement | null) {
     }
     const scroller = scrollerOf(root);
     const events = new AbortController();
-    /** Copies of removed rows by key, and where they stand. */
-    const leaving = new Map<string, { at: Point; copy: HTMLElement }>();
+    /** Copies of removed rows by key, and where they stand from the corner of the element that carries them. */
+    const leaving = new Map<string, { at: Point; carrier: Place | undefined; copy: HTMLElement }>();
     /** Rows a small screen leaves out with CSS. They measure as if they stood in the root's corner. */
     let hidden = new Set<HTMLElement>();
     let places = new Map<string, Place>();
@@ -187,6 +190,12 @@ export function reflow(root: HTMLElement | null) {
     const settle = (arrived: ReadonlySet<Node> | null) => {
         const before = places;
         const seen = new Map([...before.values()].map((place) => [place.node, { at: drawnAt(place), place }] as const));
+        const fading = new Map(
+            [...leaving].map(([key, { at, carrier }]) => {
+                const base = drawnAt(carrier);
+                return [key, { x: base.x + at.x, y: base.y + at.y }] as const;
+            })
+        );
         const seenAt = sight();
         const marked = [...root.querySelectorAll<HTMLElement>(MARK)].filter(
             (node) => !node.closest("[data-flow-leaving]")
@@ -211,7 +220,7 @@ export function reflow(root: HTMLElement | null) {
             // A row React rebuilt in another group is the same row to a person, so it leaves from its old place.
             const rebuilt = former && [...(arrived ?? [])].some((each) => each.contains(node));
             // One that comes back while its copy still fades takes over from the copy.
-            const from = same?.at ?? (rebuilt ? drawnAt(former) : leaving.get(key)?.at);
+            const from = same?.at ?? (rebuilt ? drawnAt(former) : fading.get(key));
             const place = same?.place ?? placeOf(node);
             const { rest: last, carrier: lastCarrier } = place;
             const next = { x: offset.x - (carrier?.offset.x ?? 0), y: offset.y - (carrier?.offset.y ?? 0) };
@@ -261,21 +270,59 @@ export function reflow(root: HTMLElement | null) {
 
     const style = getComputedStyle(root);
 
+    /** The last glide of each progress bar. The browser drops a transition when React moves the row around it. */
+    const glides = new WeakMap<Element, { at: number; frames: Keyframe[]; timing: KeyframeAnimationOptions }>();
+    root.addEventListener(
+        "transitionrun",
+        ({ propertyName, target }) => {
+            if (propertyName !== "translate" || !(target instanceof HTMLElement) || !target.matches(BAR)) {
+                return;
+            }
+            const run = target.getAnimations().find((each) => each instanceof CSSTransition);
+            if (run?.effect instanceof KeyframeEffect) {
+                const { duration, easing } = run.effect.getTiming();
+                glides.set(target, {
+                    at: now() - Number(run.currentTime),
+                    frames: run.effect.getKeyframes().map(({ translate }) => ({ translate: String(translate) })),
+                    timing: { duration: Number(duration), easing },
+                });
+            }
+        },
+        { signal: events.signal }
+    );
+
+    /** Where a bar was drawn before its row moved, if it was still on its way. */
+    const midway = (bar: HTMLElement) => {
+        const glide = glides.get(bar);
+        const passed = glide ? now() - glide.at : 0;
+        if (!glide || passed >= Number(glide.timing.duration)) {
+            return undefined;
+        }
+        const replay = bar.animate(glide.frames, glide.timing);
+        replay.currentTime = passed;
+        const { translate } = getComputedStyle(bar);
+        replay.cancel();
+        return translate;
+    };
+
     /** When React moves a node, the browser replays every entrance inside it and cancels every transition. */
     const resume = (node: HTMLElement, gap: string) => {
-        for (const entrance of node.getAnimations({ subtree: true })) {
-            const { effect } = entrance;
-            if (entrance instanceof CSSAnimation && Number.isFinite(effect?.getComputedTiming().endTime)) {
-                entrance.finish();
-            }
-        }
+        skipEntrance(node);
         const bar = barIn(node);
-        if (bar && gap && gap !== bar.style.getPropertyValue("--progress-gap")) {
-            const from = { translate: getComputedStyle(bar).direction === "rtl" ? gap : `-${gap}` };
-            bar.animate([from, {}], {
+        if (!bar || !gap) {
+            return;
+        }
+        const sign = getComputedStyle(bar).direction === "rtl" ? "" : "-";
+        const target = bar.style.getPropertyValue("--progress-gap");
+        const from = midway(bar) ?? (gap === target ? undefined : `${sign}${gap}`);
+        if (from !== undefined) {
+            const timing = {
                 duration: Number.parseFloat(style.getPropertyValue("--duration-app-dissolve")),
                 easing: style.getPropertyValue("--ease-app-dissolve").trim() || "ease-out",
-            });
+            };
+            bar.animate([{ translate: from }, {}], timing);
+            const frames = [{ translate: from }, { translate: `${sign}${target}` }];
+            glides.set(bar, { at: now(), frames, timing });
         }
     };
 
@@ -328,16 +375,18 @@ export function reflow(root: HTMLElement | null) {
         for (const { copy, holder } of copies) {
             holder.append(copy);
         }
-        const origins = copies.map(({ copy, holder }) => {
-            const origin = offsetIn(root, copy);
-            const carried = travelled(places.get(holder.closest<HTMLElement>(MARK)?.dataset.flow ?? ""));
-            return { x: origin.x + carried.x, y: origin.y + carried.y };
+        const placed = copies.map(({ holder, ...each }) => {
+            const origin = offsetIn(root, each.copy);
+            const carrier = places.get(holder.closest<HTMLElement>(MARK)?.dataset.flow ?? "");
+            const carried = travelled(carrier);
+            return { ...each, carrier, origin: { x: origin.x + carried.x, y: origin.y + carried.y } };
         });
-        for (const [index, { at, copy, from, key }] of copies.entries()) {
-            copy.style.left = `${at.x - (origins[index]?.x ?? 0)}px`;
-            copy.style.top = `${at.y - (origins[index]?.y ?? 0)}px`;
+        for (const { at, carrier, copy, from, key, origin } of placed) {
+            const base = drawnAt(carrier);
+            copy.style.left = `${at.x - origin.x}px`;
+            copy.style.top = `${at.y - origin.y}px`;
             leaving.get(key)?.copy.remove();
-            leaving.set(key, { at, copy });
+            leaving.set(key, { at: { x: at.x - base.x, y: at.y - base.y }, carrier, copy });
             dissolve(copy, {
                 from,
                 onEnd: () => {
@@ -361,7 +410,8 @@ export function reflow(root: HTMLElement | null) {
             const key = keyOf(node);
             const copy = leaving.get(key)?.copy;
             const blocked = moving.some((each) => overlap(each, box));
-            const wait = blocked ? GAP_OPENS : PAST_HALF * strongest;
+            const wait = blocked ? GAP_OPENS : NEARLY_GONE * strongest;
+            skipEntrance(node);
             dissolve(node, { delay: copy ? 0 : wait, from: copy ? opacityOf(copy) : 0, to: 1 });
             copy?.remove();
             leaving.delete(key);
@@ -411,10 +461,12 @@ export function reflow(root: HTMLElement | null) {
             for (const node of arrived) {
                 const former = node instanceof HTMLElement ? before.get(keyOf(node))?.node : undefined;
                 if (former && former !== node && node instanceof HTMLElement && node.isConnected) {
+                    skipEntrance(node);
                     dissolve(node, { from: opacityOf(former), to: 1 });
                 }
             }
         }
+        followEntrances(root, MARK);
         changes.takeRecords();
     });
     changes.observe(root, { characterData: true, childList: true, subtree: true });
@@ -428,6 +480,7 @@ export function reflow(root: HTMLElement | null) {
         { passive: true, signal: events.signal }
     );
     settle(null);
+    followEntrances(root, MARK);
     return () => {
         events.abort();
         changes.disconnect();

@@ -50,10 +50,12 @@ const ROW =
 const PHONE_ROW =
     "app-goal-row relative border-t border-app-rule pt-2 pb-3 transition-colors duration-150 hover:bg-app-hover active:bg-app-fill data-selected:bg-app-tint/6 data-selected:hover:bg-app-tint/6";
 
+const rowOpener = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-recurring-opener="${CSS.escape(id)}"]:not([data-flow-leaving] *)`);
+
 /** Back to the row that opened the panel, or the list itself when a direct link has no row to start from. */
 function openerOf(id: string) {
-    const target = document.querySelector<HTMLElement>(`[data-recurring-opener="${CSS.escape(id)}"]`);
-    return target ?? document.querySelector<HTMLElement>("[data-goals-list]");
+    return rowOpener(id) ?? document.querySelector<HTMLElement>("[data-goals-list]");
 }
 
 function useGoalsModel() {
@@ -379,11 +381,13 @@ function useLedgerRows(active: GoalView[], reached: GoalView[]) {
     const now = new Map(reached.map((view) => [view.id, view]));
     const moving = new Set(previous.filter((view) => now.has(view.id)).map((view) => view.id));
     const shown = [...active];
-    for (const [index, { id }] of previous.entries()) {
-        const live = now.get(id);
+    let slot = 0;
+    for (const view of previous) {
+        const live = now.get(view.id);
         if (live) {
-            shown.splice(index, 0, live);
+            shown.splice(slot, 0, live);
         }
+        slot += 1;
     }
     const settle = () => setPrevious(active);
     if (moving.size === 0 && (active.length !== previous.length || active.some((v, i) => v.id !== previous[i]?.id))) {
@@ -394,6 +398,7 @@ function useLedgerRows(active: GoalView[], reached: GoalView[]) {
 
 function GoalLedger({
     groups,
+    onBlur,
     onFocus,
     onOpen,
     onToggle,
@@ -403,6 +408,7 @@ function GoalLedger({
     showReached,
 }: {
     groups: ReturnType<typeof useLedgerRows>;
+    onBlur: (event: FocusEvent<HTMLElement>) => void;
     onFocus: (event: FocusEvent<HTMLElement>) => void;
     onOpen: (view: GoalView) => void;
     onToggle: () => void;
@@ -435,7 +441,14 @@ function GoalLedger({
         );
     };
     return (
-        <div className="@container min-w-0" data-flow="ledger" data-goals-list onFocus={onFocus} tabIndex={-1}>
+        <div
+            className="@container min-w-0"
+            data-flow="ledger"
+            data-goals-list
+            onBlur={onBlur}
+            onFocus={onFocus}
+            tabIndex={-1}
+        >
             {active.length > 0 ? (
                 <>
                     <ActiveHeading active={active} groups={shared} phone={phone} />
@@ -647,15 +660,16 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
     const order = all.map((view) => view.id).join(" ");
     const lastFocused = useRef("");
     useOnChange([order], (_, [before]) => {
-        const gone = before.split(" ").indexOf(lastFocused.current);
+        const was = before.split(" ");
+        const gone = was.indexOf(lastFocused.current);
         const kept = all.some((view) => view.id === lastFocused.current);
         if (lastFocused.current === "" || gone === -1 || kept || document.activeElement !== document.body) {
             return undefined;
         }
-        const openers = [...document.querySelectorAll<HTMLElement>("[data-goals-list] [data-recurring-opener]")].filter(
-            (opener) => !opener.closest("[data-flow-leaving]")
-        );
-        const next = openers[gone] ?? openers[gone - 1] ?? document.querySelector<HTMLElement>("[data-goal-new]");
+        const next =
+            [...was.slice(gone + 1), ...was.slice(0, gone).toReversed()]
+                .map(rowOpener)
+                .find((opener) => opener !== null) ?? document.querySelector<HTMLElement>("[data-goal-new]");
         next?.focus({ preventScroll: true });
         return undefined;
     });
@@ -715,6 +729,12 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
                         groups={groups}
                         onFocus={({ target }) => {
                             lastFocused.current = target.closest<HTMLElement>("[data-flow]")?.dataset.flow ?? "";
+                        }}
+                        onBlur={({ target }) => {
+                            // A window that loses focus keeps its element, and gives the keyboard back to it later.
+                            if (document.activeElement !== target) {
+                                lastFocused.current = "";
+                            }
                         }}
                         phone={phone}
                         onOpen={openRow}
