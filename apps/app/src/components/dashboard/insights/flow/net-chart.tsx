@@ -564,21 +564,23 @@ export function RunningNetChart({
                         {read.text}
                     </span>
                 ))}
-                {activePoint === null ? null : (
+                {flow.days.length ? (
                     <ChartProbe
+                        active={activePoint !== null}
                         color={
-                            activePoint.topCategoryId === null
-                                ? "var(--color-app-muted)"
-                                : categoryColor(activePoint.topCategoryId)
+                            activePoint?.topCategoryId
+                                ? categoryColor(activePoint.topCategoryId)
+                                : "var(--color-app-muted)"
                         }
-                        lens={activeDay === selectedValid && hoverDay === null ? undefined : linePath}
+                        lens
+                        magnify={activeDay !== selectedValid || hoverDay !== null}
                         plot={{ height: plotBottom - plotTop, width: plotRight - plotLeft, x: plotLeft, y: plotTop }}
                         pointAt={(x) =>
                             stepPoint(drawn.current, days.length > 1 ? (x - xOf(0)) / (xOf(1) - xOf(0)) : 0)
                         }
                         redrawRef={redraw}
                         width={width}
-                        x={xOf(activePoint.index)}
+                        x={xOf(activePoint?.index ?? 0)}
                     >
                         {callout === null ? null : (
                             <div className="dash-figure border-app-strong bg-app-float text-app-ink rounded-app-lg text-app-label max-w-56 border px-2.5 py-1.5 font-medium wrap-anywhere shadow-(--shadow-app-popover)">
@@ -586,7 +588,7 @@ export function RunningNetChart({
                             </div>
                         )}
                     </ChartProbe>
-                )}
+                ) : null}
             </div>
             <span className="sr-only" id={hintId}>
                 {hint}

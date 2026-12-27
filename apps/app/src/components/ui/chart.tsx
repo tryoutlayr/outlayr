@@ -185,8 +185,21 @@ function readStretches(line: SVGPathElement) {
     return stretches;
 }
 
-/** Recharts still decides which data point is active. This only draws the marks for it. */
-export function ChartCursor({ children, color, lens }: { children?: React.ReactNode; color: string; lens?: string }) {
+/**
+ * Recharts still decides which data point is active. This only draws the marks for it. Keep it mounted between two
+ * readings, or the marks have no way to leave.
+ */
+export function ChartCursor({
+    active: reading,
+    children,
+    color,
+    lens,
+}: {
+    active: boolean;
+    children?: React.ReactNode;
+    color: string;
+    lens?: boolean;
+}) {
     const host = React.useContext(HostContext);
     const redraw = React.useContext(RedrawContext);
     const plot = RechartsPrimitive.usePlotArea();
@@ -194,7 +207,7 @@ export function ChartCursor({ children, color, lens }: { children?: React.ReactN
     const label = RechartsPrimitive.useActiveTooltipLabel();
     const scale = RechartsPrimitive.useXAxisScale();
     const width = RechartsPrimitive.useChartWidth();
-    if (!host || !plot || !active || !width) {
+    if (!host || !plot || !width) {
         return null;
     }
     const pointAt = (x: number) => {
@@ -208,10 +221,14 @@ export function ChartCursor({ children, color, lens }: { children?: React.ReactN
             }
         }
         // A single day has a point and no line.
-        return { x, y: host.querySelector<SVGCircleElement>("[data-chart-point]")?.cy.baseVal.value ?? active.y };
+        return {
+            x,
+            y: host.querySelector<SVGCircleElement>("[data-chart-point]")?.cy.baseVal.value ?? active?.y ?? plot.y,
+        };
     };
     return createPortal(
         <ChartProbe
+            active={reading && active !== undefined}
             color={color}
             lens={lens}
             plot={plot}
@@ -219,7 +236,7 @@ export function ChartCursor({ children, color, lens }: { children?: React.ReactN
             redrawRef={redraw}
             width={width}
             // A resize moves the point, and Recharts keeps the old coordinate until the pointer moves again.
-            x={scale?.(label) ?? active.x}
+            x={scale?.(label) ?? active?.x ?? plot.x}
         >
             {children}
         </ChartProbe>,
@@ -230,15 +247,15 @@ export function ChartCursor({ children, color, lens }: { children?: React.ReactN
 interface ChartTooltipProps extends Omit<ChartTooltipContentProps, "active" | "color" | "label" | "payload"> {
     /** The marker's. Each row of the tooltip keeps the colour of its own line. */
     color: string;
-    lens?: string;
+    lens?: boolean;
 }
 
-function TooltipMarks({ lens, marker, ...content }: ChartTooltipContentProps & { lens?: string; marker: string }) {
-    return content.active && content.payload?.length ? (
-        <ChartCursor color={marker} lens={lens}>
+function TooltipMarks({ lens, marker, ...content }: ChartTooltipContentProps & { lens?: boolean; marker: string }) {
+    return (
+        <ChartCursor active={content.active === true && !!content.payload?.length} color={marker} lens={lens}>
             <ChartTooltipContent {...content} />
         </ChartCursor>
-    ) : null;
+    );
 }
 
 function ChartTooltip({ color, ...content }: ChartTooltipProps) {

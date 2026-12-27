@@ -42,7 +42,7 @@ function GoalCursor({ onChange }: { onChange: (timestamp: number | null) => void
     useMirror([timestamp], ([value]) => {
         onChange(value);
     });
-    return timestamp === null ? null : <ChartCursor color={INK} />;
+    return <ChartCursor active={timestamp !== null} color={INK} />;
 }
 
 function LegendMark({ color, dash }: { color: string; dash?: string }) {

@@ -36,7 +36,7 @@ interface SpringOptions {
 export function useChartSpring<K extends string>(
     targetOf: () => Record<K, number>,
     write: (frame: Readonly<Record<K, number>>) => void,
-    { plotOf, preset = "settle" }: SpringOptions = {}
+    { plotOf, preset = "settle", startOf }: SpringOptions & { startOf?: () => Record<K, number> | null } = {}
 ) {
     const animated = useChartAnimated();
     const draw = useLatest(write);
@@ -48,6 +48,7 @@ export function useChartSpring<K extends string>(
     useLayoutMirror([targetOf, animated], () => {
         const target = targetOf();
         const plot = plotOf?.();
+        const start = startOf?.();
         const { current } = live;
         if (!current) {
             const spring = createSpring(target, preset, (frame) => {
@@ -61,6 +62,9 @@ export function useChartSpring<K extends string>(
             return;
         }
         if (animated && current.plot === plot) {
+            if (start) {
+                current.spring.jump(start);
+            }
             // React has just committed the destination. Put the live geometry back before the browser paints it.
             draw.current(current.frame);
             current.spring.to(target);
@@ -235,10 +239,12 @@ export function usePathMotion(
                 path.animate([{ opacity: 0 }, { opacity: 1 }], 180);
                 return;
             }
+            const lineOf = (frame: Readonly<Record<string, number>>) =>
+                next.gaps.map((gap, index) => gap + (frame[index] ?? "")).join("");
             last.spring = createSpring<string>(start, "settle", (frame, speed) => {
-                last.show(next.gaps.map((gap, index) => gap + (frame[index] ?? "")).join(""), speed > 0);
+                last.show(lineOf(frame), speed > 0);
             });
-            last.spring.jump(start);
+            show(lineOf(start), true);
         } else {
             show(last.drawn, true);
         }
