@@ -823,7 +823,8 @@ function SelectionBar({
                         aria-expanded={action?.step === step}
                         aria-haspopup="dialog"
                         aria-label={label}
-                        className={SELECTION_BUTTON}
+                        // A 320 px screen has no room for the total beside five buttons, and More also adds tags.
+                        className={cn(SELECTION_BUTTON, step === "tag" && "max-[21.4rem]:hidden")}
                         key={step}
                         onClick={(event) =>
                             onAction(action?.step === step ? null : { step, anchor: event.currentTarget })
@@ -1026,9 +1027,9 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         }
         const openers = [...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]") ?? [])];
         const target = openers.find((each) => each.dataset.entryOpener === focusRequest.id);
-        if (target === undefined && focusRequest.still) {
-            // The last checked row can be on another page, deleted, or replaced by the finished queue.
-            const inView = openers.find((each) => {
+        if (focusRequest.still) {
+            // The last checked row can be scrolled away, on another page, deleted, or replaced by the finished queue.
+            const inView = openers.filter((each) => {
                 const { bottom, top } = each.getBoundingClientRect();
                 const rowsBox = each.closest("[data-ledger-rows]")?.getBoundingClientRect();
                 return (
@@ -1036,10 +1037,11 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                     bottom <= Math.min(window.innerHeight, rowsBox?.bottom ?? window.innerHeight)
                 );
             });
-            (inView ?? surface.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+            const shown = inView.find((each) => each === target) ?? inView[0];
+            (shown ?? surface.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
             return undefined;
         }
-        target?.focus({ preventScroll: focusRequest.still });
+        target?.focus();
         return undefined;
     });
 

@@ -69,11 +69,13 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
         repaint();
     });
     const items = new Map<HTMLElement, ReturnType<typeof follow>>();
-    let viewport = 0;
+    // The pill's own wrapper is as wide as the pill, so only the window can squeeze it.
+    const roomOf = () => (anchor === "end" ? window.innerWidth : (node.parentElement?.offsetWidth ?? 0));
+    let room = 0;
     const fit = () => {
-        // A window being resized already moves in steps the hand makes, and it can rewrap the items.
-        const resized = viewport !== window.innerWidth;
-        viewport = window.innerWidth;
+        // A resized window or a folded sidebar can rewrap or relabel the items, so nothing holds its old place.
+        const resized = room !== roomOf();
+        room = roomOf();
         height = node.offsetHeight;
         const width = node.offsetWidth;
         const origin = anchor === "end" ? width : width / 2;
@@ -106,6 +108,9 @@ function rise(node: HTMLDivElement, surface: HTMLDivElement, anchor: Anchor, onE
     };
     const observer = new ResizeObserver(fit);
     observer.observe(node);
+    if (node.parentElement) {
+        observer.observe(node.parentElement);
+    }
     fit();
     return {
         show(open: boolean) {
