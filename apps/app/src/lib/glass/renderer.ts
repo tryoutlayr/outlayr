@@ -2,43 +2,66 @@ import { drawDom } from "#liquid-glass/dom-snapshot";
 import { DESIGN_HEIGHT, getGlassEngine, rgbCss } from "#liquid-glass/engine";
 import type { GlassEngine, GlassLens, GlassView, Rgb } from "#liquid-glass/engine";
 
+import { createSpring } from "../spring";
+
+/** How far a travelling selection swells on each side, in pixels, when its track leaves the room. */
+const SWELL = 5;
+/** Below this speed, in pixels a second, a selection has arrived and settles back onto the track. */
+const LANDED = 120;
+
 function rgb(engine: GlassEngine, css: string): Rgb {
     const [red, green, blue] = engine.resolveColor(css);
     return [red, green, blue];
 }
 
+function skipped(node: Element) {
+    return node.matches("[data-glass-skip]");
+}
+
+/** Outsets a screen box, as far as every side of the track has room for it. */
+function outset(box: DOMRect, track: DOMRect, by: number) {
+    const room = Math.max(
+        0,
+        Math.min(by, box.left - track.left, track.right - box.right, box.top - track.top, track.bottom - box.bottom)
+    );
+    return new DOMRect(box.x - room, box.y - room, box.width + room * 2, box.height + room * 2);
+}
+
 function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repaint: () => void): GlassLens | null {
     const host = element.parentElement;
-    const box = element.getBoundingClientRect();
+    const rest = element.getBoundingClientRect();
     // The screen box includes popup scale. The engine writes layout pixels back to the canvas.
     const style = getComputedStyle(element);
-    const width = Number.parseFloat(style.width);
-    const height = Number.parseFloat(style.height);
-    if (!host || !width || !height || !box.width || !box.height) {
+    const layout = Number.parseFloat(style.width);
+    if (!host || !layout || !rest.width || !rest.height) {
         return null;
     }
     const zoom = element.dataset.glass === "zoom";
     const floating = element.dataset.glass === "surface";
-    const dark = document.documentElement.dataset.theme === "dark";
     const selection = element.dataset.glass === "selection";
-    const track = host.dataset.slot === "tabs-indicator" ? host.parentElement : host;
-    const root = floating ? document.body : (track ?? host);
+    const dark = document.documentElement.dataset.theme === "dark";
+    const scale = rest.width / layout;
+    const track = (host.dataset.slot === "tabs-indicator" ? host.parentElement : host) ?? host;
+    const box = lift ? outset(rest, track.getBoundingClientRect(), SWELL * lift * scale) : rest;
+    const swell = (rest.left - box.left) / scale;
+    const width = box.width / scale;
+    const height = box.height / scale;
     const color = rgb(engine, style.color);
     const surface = rgb(engine, style.getPropertyValue("--color-app-bg"));
-    const blur = floating ? 8 : 0;
-    const frost = floating ? 0.9 : 0.82;
-    const zoomRatio = zoom ? 1.65 : 1 + 0.13 * lift;
     const half = Math.min(width, height) / 2;
-    const radius = Math.min(half, Number.parseFloat(style.borderTopLeftRadius));
+    const radius = Math.min(half, Number.parseFloat(style.borderTopLeftRadius) + swell);
     const depth = Math.min(32, half * (zoom ? 0.34 : 0.32));
     const unit = Math.min(height, 120) / DESIGN_HEIGHT;
+    // A selection turns from a flat pill into glass as it lifts. Everything else is glass throughout.
+    const optics = selection ? lift : 1;
+    const shine = dark ? 0.24 : 0.68;
     return {
-        left: 0,
-        top: 0,
+        left: -swell,
+        top: -swell,
         width,
         height,
         unit,
-        scale: box.width / width,
+        scale,
         radius,
         cx: width / 2,
         cy: height / 2,
@@ -51,44 +74,63 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
         shadow: 0,
         shadowOffset: 0,
         shadowSoftness: 1,
-        strength: dark ? 0.52 : 0.65,
+        strength: (dark ? 0.52 : 0.65) * optics,
         color,
         surface,
         edgeClear: 0.18,
         cursorLight: false,
         pointerLight: false,
-        tune: { rim: dark ? 0.35 : 0.65, saturation: zoom ? 1.35 : 1.08 },
+        tune: { rim: (dark ? 0.2 : 0.65) * optics, saturation: zoom ? 1.35 : 1.08 },
         refraction: {
             front: false,
-            refract: 44,
+            refract: 44 * optics,
             magnify: 0,
-            dispersion: zoom ? 0.35 : 0.2,
-            blurCenter: zoom ? 0 : 0.35,
-            blurEdge: 2.2,
-            frost: zoom || lift ? 0.05 : frost,
-            blur,
+            dispersion: (zoom ? 0.35 : 0.2) * optics,
+            blurCenter: floating ? 0.35 : 0,
+            blurEdge: 2.2 * optics,
+            frost: floating ? 0.9 : 0.05,
+            blur: floating ? 8 : 0,
             bezel: {
                 depth,
-                bend: depth * (selection ? 0.75 * lift : 0.73),
-                zoom: zoomRatio,
+                bend: depth * 0.73 * optics,
+                zoom: zoom ? 1.65 : 1 + 0.13 * lift,
                 split: 0.06 + 0.08 * lift,
-                shine: dark ? 0.42 : 0.68,
+                shine: shine * optics,
             },
             paint(back) {
-                back.fillStyle = rgbCss(surface);
-                back.fillRect(0, 0, width, height);
-                back.scale(width / box.width, height / box.height);
-                drawDom(back, root, {
+                const options = {
                     origin: box,
                     region: box,
                     cacheKey: `${document.documentElement.dataset.theme}:${element.dataset.glassRevision ?? ""}`,
                     onStale: repaint,
-                    // A landed selection leaves the ink to the original DOM.
-                    skip: (node) =>
-                        (floating && node === host) ||
-                        node.matches("[data-glass-skip]") ||
-                        (selection && !lift && node !== root),
-                });
+                };
+                // A floating bar's own backing is skipped with its canvas, so its colour stands in for it.
+                const bar = selection && track.querySelector(":scope > [data-glass=surface]");
+                back.fillStyle = rgbCss(bar ? rgb(engine, getComputedStyle(bar).color) : surface);
+                back.fillRect(0, 0, width, height);
+                back.save();
+                back.scale(1 / scale, 1 / scale);
+                if (!selection) {
+                    drawDom(back, floating ? document.body : track, {
+                        ...options,
+                        skip: (node) => (floating && node === host) || skipped(node),
+                    });
+                    back.restore();
+                    return;
+                }
+                drawDom(back, track, { ...options, skip: (node) => node !== track });
+                // The tint goes under the labels, so they stay crisp while it clears and comes back.
+                back.globalAlpha = 1 - lift;
+                back.fillStyle = rgbCss(color);
+                back.fillRect(0, 0, box.width, box.height);
+                back.globalAlpha = 1;
+                // A landed selection leaves the ink to the original DOM.
+                if (lift) {
+                    for (const label of track.children) {
+                        drawDom(back, label, { ...options, skip: skipped });
+                    }
+                }
+                back.restore();
             },
         },
     };
@@ -115,10 +157,16 @@ export function startGlass(compiled: () => void) {
             return;
         }
         let lift = 0;
+        let raised = false;
         function repaint() {
             view.dirty = true;
             engine?.wake();
         }
+        // Speed alone would snap the tint and the swell. The lift eases in on departure and out on arrival.
+        const raise = createSpring({ lift }, "settle", (frame) => {
+            ({ lift } = frame);
+            repaint();
+        });
         const view: GlassView = {
             canvas,
             ctx,
@@ -153,8 +201,9 @@ export function startGlass(compiled: () => void) {
         engine.add(view);
         return {
             move(speed: number) {
-                if (element.dataset.glass === "selection") {
-                    lift = speed > 45 ? Math.min(1, speed / 550) : 0;
+                if (element.dataset.glass === "selection" && raised !== speed > LANDED) {
+                    raised = !raised;
+                    raise.to({ lift: raised ? 1 : 0 });
                 }
                 repaint();
             },
@@ -163,7 +212,10 @@ export function startGlass(compiled: () => void) {
                 changes.disconnect();
                 host.removeEventListener("transitionend", repaint);
                 window.removeEventListener("scroll", repaint, true);
+                raise.stop();
                 engine.remove(view);
+                // The engine's last box would outlive a resize while this view waits for a slot.
+                canvas.removeAttribute("style");
                 delete element.dataset.glassReady;
                 delete element.dataset.glassLifted;
             },

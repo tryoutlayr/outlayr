@@ -46,7 +46,8 @@ function afterPaint() {
 function fill() {
     const order: HTMLElement[] = [];
     for (const element of visible) {
-        if (element.closest("[data-open], [data-ending-style]")) {
+        // Every Base UI overlay is portaled. `data-open` would also match an open accordion.
+        if (element.closest("[data-base-ui-portal]")) {
             order.unshift(element);
         } else {
             order.push(element);
@@ -135,15 +136,9 @@ export function observeGlass(element: HTMLElement) {
         reduce = window.matchMedia(REDUCE);
         reduce.addEventListener("change", fill);
     }
-    const popup = element.parentElement;
-    const state = new MutationObserver(fill);
-    if (popup && element.dataset.glass === "surface") {
-        state.observe(popup, { attributeFilter: ["data-open", "data-ending-style"] });
-    }
     watched.add(element);
     observer.observe(element);
     return () => {
-        state.disconnect();
         observer?.unobserve(element);
         watched.delete(element);
         visible.delete(element);

@@ -4,8 +4,6 @@
     top: 0;
     left: 0;
     isolation: isolate;
-    /* A hidden canvas still contributes its intrinsic 300×150 box to scrollable overflow. */
-    overflow: clip;
     box-shadow: var(--shadow-app-segment);
     color: color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-group));
 }
@@ -29,6 +27,7 @@
     width: var(--active-tab-width);
     height: var(--active-tab-height);
     translate: var(--active-tab-left) var(--active-tab-top);
+    transition: box-shadow var(--duration-app-dissolve) var(--ease-app-dissolve);
 }
 
 [data-glass="zoom"] {
@@ -53,6 +52,12 @@
     box-shadow: inset 0 0 0 2px var(--color-app-tint);
 }
 
+/* A hidden canvas would otherwise add its intrinsic 300×150 box to the scrollable overflow. */
+[data-glass] > canvas {
+    width: 100%;
+    height: 100%;
+}
+
 [data-glass] > canvas,
 [data-glass][data-glass-ready]::before {
     opacity: 0;
@@ -65,6 +70,7 @@
 /* The moving canvas replaces only the ink it covers. At rest, the original labels sit above it. */
 [data-glass="selection"][data-glass-ready][data-glass-lifted] {
     z-index: 2;
+    box-shadow: 0 5px 16px var(--color-app-shadow-far);
 }
 
 [data-glass-lifted] > canvas {
