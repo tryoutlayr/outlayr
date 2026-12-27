@@ -532,6 +532,7 @@ interface EntryEdit {
     categoryId: string | null;
     currency: string;
     date: number;
+    dateChanged: boolean;
     details: string | null;
     income: boolean;
     kind: "expense" | "income";
@@ -667,9 +668,9 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
     const amount = yield* editedAmount(args.amount, row.amount, currency, currency !== storedCurrency);
     const income = args.kind === undefined ? row.income : args.kind === "income";
     const kind = income ? ("income" as const) : ("expense" as const);
-    const date = matchesFiledTime(row, args, offsetAt)
-        ? row.date
-        : yield* resolveEntryInstant(args, now, offsetAt, row.date);
+    // A new filing day can resolve to the same instant after a change of ledger zone.
+    const dateChanged = !matchesFiledTime(row, args, offsetAt);
+    const date = dateChanged ? yield* resolveEntryInstant(args, now, offsetAt) : row.date;
     const [categoryRows, accountRows] = yield* Effect.all(
         [
             reader
@@ -707,11 +708,25 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
     const typed = args.note === undefined ? row.note : args.note.trim() || (category?.name ?? "");
     const { look, name: note } = merchant ?? { look: merchantLook(row, null), name: typed };
     const details = args.details === undefined ? row.details : args.details?.trim() || null;
-    return { account, accountId, amount, category, categoryId, currency, date, details, income, kind, look, note };
+    return {
+        account,
+        accountId,
+        amount,
+        category,
+        categoryId,
+        currency,
+        date,
+        dateChanged,
+        details,
+        income,
+        kind,
+        look,
+        note,
+    };
 });
 
 const canonicalMoved = (row: TransactionsDoc, edit: EntryEdit) =>
-    edit.amount !== row.amount || edit.currency !== row.currency || edit.date !== row.date;
+    edit.amount !== row.amount || edit.currency !== row.currency || edit.dateChanged;
 
 const entryChanged = (row: TransactionsDoc, edit: EntryEdit) =>
     canonicalMoved(row, edit) ||
@@ -732,7 +747,7 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     category: edit.category?.deletedAt === null ? edit.category.name : null,
     categoryId: edit.categoryId,
     currency: edit.currency,
-    date: edit.date === row.date ? filedDay(row, offsetAt) : isoDay(edit.date, offsetAt(edit.date)),
+    date: edit.dateChanged ? isoDay(edit.date, offsetAt(edit.date)) : filedDay(row, offsetAt),
     timestamp: isoTimestamp(edit.date),
     details: edit.details,
     id: row.localId,
@@ -753,13 +768,13 @@ const entryPatch = (row: TransactionsDoc, edit: EntryEdit, frozen: FrozenEdit | 
     categoryId: edit.categoryId,
     currency: edit.currency,
     date: edit.date,
-    day: frozen === null || edit.date === row.date ? row.day : frozen.day.getTime(),
+    day: frozen === null || !edit.dateChanged ? row.day : frozen.day.getTime(),
     details: edit.details,
     deviceId: MCP_DEVICE_ID,
     exchangeRate: frozen === null ? row.exchangeRate : frozen.exchangeRate,
     exchangeRateType: frozen === null ? row.exchangeRateType : frozen.exchangeRateType,
     income: edit.income,
-    month: frozen === null || edit.date === row.date ? row.month : frozen.month.getTime(),
+    month: frozen === null || !edit.dateChanged ? row.month : frozen.month.getTime(),
     note: edit.note,
     seq,
     updatedAt: Math.max(now, row.updatedAt + 1),

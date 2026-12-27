@@ -238,6 +238,15 @@ describe("log_entry", () => {
         expect(edited).toMatchObject({ date: args.date, timestamp: moved.timestamp });
         expect((await search()).entries[0]).toMatchObject({ amount: 7, id: earlier.id });
         await expect(log(t, owner, { ...lunch, date: "2026-10-01" })).rejects.toThrow(/already used/);
+
+        // The original instant already falls on Oct 9 in New York, but the entry was filed on Oct 10.
+        await expect(
+            t.mutation(internal.mcpEntries.updateEntry, {
+                ...change,
+                date: "2026-10-09",
+                expectedVersion: edited.version,
+            })
+        ).resolves.toMatchObject({ date: "2026-10-09", timestamp: "2026-10-09T16:00:00.000Z" });
     });
 
     it("rejects ambiguous times, invalid offsets, calendar rollovers and a conflicting ledger day", async () => {

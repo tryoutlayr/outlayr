@@ -43,18 +43,10 @@ export const matchesFiledTime = (
 export const resolveEntryInstant = Effect.fn("McpTimestamp.resolveEntryInstant")(function* resolveEntryInstant(
     { date, timestamp }: EntryTime,
     now: number,
-    offsetAt: OffsetAt,
-    current?: number
+    offsetAt: OffsetAt
 ) {
     if (timestamp === undefined) {
-        if (date === undefined && current !== undefined) {
-            return current;
-        }
-        const wanted = yield* entryInstant(date, now, offsetAt);
-        // Repeating the ledger day on an edit must not reset a bank time to noon or now.
-        return current !== undefined && isoDay(wanted, offsetAt(wanted)) === isoDay(current, offsetAt(current))
-            ? current
-            : wanted;
+        return yield* entryInstant(date, now, offsetAt);
     }
 
     const instant = parseTimestamp(timestamp);

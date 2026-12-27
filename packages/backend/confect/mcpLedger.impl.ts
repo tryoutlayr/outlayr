@@ -953,7 +953,7 @@ export const exportCsvOf = Effect.fn("McpLedger.exportCsv")(function* exportCsv(
         categories.filter((row) => row.deletedAt === null).map((row) => [row.localId, row.name])
     );
     const matched: ExportableTransaction[] = rows.flatMap((row) => {
-        const day = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day)));
+        const day = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day), row.month));
         if (day < low || day > high) {
             return [];
         }
