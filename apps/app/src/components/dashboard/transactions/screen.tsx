@@ -76,6 +76,7 @@ import type { SavedView } from "./saved-views";
 import { merchantParam, pageQueryOf, patched } from "./search";
 import type { PageQuery, PageSearch, SearchPatch } from "./search";
 import { SelectionScope } from "./selection-scope";
+import { createSplitMotion } from "./split-motion";
 import { useDeleteEntries } from "./use-delete";
 import { useEntryAuthors } from "./use-entry-authors";
 import type { EntryAuthors } from "./use-entry-authors";
@@ -132,13 +133,13 @@ function panelOf(byMerchant: boolean, docked: boolean, selected: FoldedRow | nul
     return {
         inspector,
         sheetRow: inspector ? null : selected,
-        gridClass: cn("grid min-h-0 min-w-0 flex-1 grid-cols-1", split && "xl:grid-cols-[400px_minmax(0,1fr)]"),
-        listClass: cn("flex min-h-0 min-w-0 flex-col", split && "xl:border-e xl:pe-4", inspector && setup && "hidden"),
+        split,
+        listClass: cn("flex min-h-0 min-w-0 flex-col xl:group-data-split/desk:pe-4", inspector && setup && "hidden"),
     };
 }
 
-const showsWeek = (query: PageQuery, inspector: boolean, byMerchant: boolean) =>
-    !inspector && !byMerchant && query.batch === undefined && (query.tab === "all" || query.tab === "expenses");
+const showsWeek = (query: PageQuery, byMerchant: boolean) =>
+    !byMerchant && query.batch === undefined && (query.tab === "all" || query.tab === "expenses");
 
 const showsSetup = (fresh: boolean, query: PageQuery, count: number, view: SavedView | null) =>
     fresh && query.tab === "all" && !query.q && !filteredView(count, query) && !view;
@@ -714,6 +715,25 @@ function Figure({ children, label, tone = "" }: { children: ReactNode; label: Re
 type DetailProps = ComponentProps<typeof EntryDetail>;
 type SheetProps = ComponentProps<typeof EntrySheet>;
 
+const splitMotion = createSplitMotion();
+
+/** The list, and beside it the open entry. */
+function Desk({ children, docked, split }: { children: ReactNode; docked: boolean; split: boolean }) {
+    useLayoutMirror([split], ([open]) => {
+        splitMotion.to(open, docked);
+        return undefined;
+    });
+    return (
+        <div
+            className="group/desk relative grid min-h-0 min-w-0 flex-1 grid-cols-1 xl:data-split:grid-cols-[399px_minmax(0,1fr)]"
+            data-split={split ? "" : undefined}
+            ref={splitMotion.grid}
+        >
+            {children}
+        </div>
+    );
+}
+
 function DeskDock({
     drafting,
     draftIncome,
@@ -727,7 +747,10 @@ function DeskDock({
     onCreatedDraft: (id: string) => void;
 }) {
     return (
-        <aside className="hidden min-h-0 min-w-0 flex-col overflow-hidden xl:flex xl:ps-6">
+        <aside
+            className="hidden min-h-0 min-w-0 flex-col overflow-hidden group-data-split/desk:border-s xl:flex xl:ps-6"
+            ref={splitMotion.dock}
+        >
             {drafting ? (
                 <EntryDraftPane initialIncome={draftIncome} onClose={onCloseDraft} onCreated={onCreatedDraft} />
             ) : (
@@ -954,7 +977,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const [paging, setPaging] = useState<{ key: string | null; page: number }>({ key: null, page: 0 });
     const [focusedId, setFocusedId] = useState<string | null>(null);
     const [focusRequest, setFocusRequest] = useState<{ id: string; still?: boolean; to: "pane" | "row" } | null>(null);
-    const [stepDir, setStepDir] = useState<"next" | "prev" | undefined>(undefined);
     const [exporting, setExporting] = useState<"all" | "selected" | null>(null);
     const [upcomingExpanded, setUpcomingExpanded] = useState(false);
     const [reviewDirty, setReviewDirty] = useState(false);
@@ -982,7 +1004,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const openDraft = useHandler((income: boolean) => {
         draftFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setDraftIncome(income);
-        setStepDir(undefined);
         setDrafting(true);
     });
     const openAdd = useHandler(() => {
@@ -994,7 +1015,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     });
     const openDraftIncome = useHandler(() => openDraft(true));
     const createdDraft = useHandler((id: string) => {
-        setStepDir("next");
         setFocusedId(id);
         setSearch({ entry: id }, { replace: true });
     });
@@ -1008,7 +1028,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         setPickedIds(new Set());
     });
     const deleteSelected = useHandler((row: FoldedRow) => {
-        setStepDir(undefined);
         setSearch({ entry: null });
         deleteEntries([row.id]);
     });
@@ -1098,7 +1117,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         onExit: () => onTab("all"),
         onReview: (id, draft) => writes.reviewed([id], () => resumeReview(id), draft),
         onSelect: selectReview,
-        onStep: setStepDir,
         passKey: filterKey,
         rows,
     });
@@ -1196,14 +1214,12 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         if (!merchants && !onScreen) {
             goTo(at === -1 ? 0 : Math.floor(at / PAGE_SIZE));
         }
-        setStepDir(by === 1 ? "next" : "prev");
         setFocusedId(next.id);
         // Under a sheet the list is out of focus reach; a focused row there would take Space and Tab.
         setFocusRequest({ id: next.id, to: docked ? "row" : "pane" });
         setSearch({ entry: next.id }, { replace: true });
     };
     const openRow = (row: FoldedRow) => {
-        setStepDir("next");
         setFocusedId(row.id);
         setSearch({ entry: row.id });
     };
@@ -1213,7 +1229,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             return;
         }
         if (search.entry !== undefined) {
-            setStepDir(undefined);
             setSearch({ entry: null });
         }
     };
@@ -1434,7 +1449,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         const value = "text-app-figure @max-sm:text-app-title font-mono font-medium tabular-nums wrap-anywhere";
         // Below 36rem (@xl) the tab menu already shows the transfer count, so the third tile would repeat it.
         return (
-            <div className="grid min-w-0 shrink-0 grid-cols-2 gap-2 @sm:gap-3.5 @[36rem]:grid-cols-3">
+            <div className="grid min-w-0 shrink-0 grid-cols-2 gap-2 @sm:gap-3.5 @[36rem]:grid-cols-3" data-parts>
                 <div className={cell}>
                     <span className={label}>
                         <HugeiconsIcon
@@ -1650,13 +1665,22 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 {rows.length > 0 ? (
                     <>
                         <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground text-app-caption font-mono tabular-nums">
+                            <Steady
+                                className="text-muted-foreground text-app-caption font-mono"
+                                widest={
+                                    words.footer.range({
+                                        first: count(rows.length),
+                                        last: count(rows.length),
+                                        total: count(rows.length),
+                                    }).value
+                                }
+                            >
                                 {words.footer.range({
                                     first: count(page.first + 1),
                                     last: count(page.last),
                                     total: count(rows.length),
                                 })}
-                            </span>
+                            </Steady>
                             {page.pages > 1 ? (
                                 <span className="flex items-center gap-1">
                                     <AppButton
@@ -1751,7 +1775,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         </>
     );
 
-    const { inspector, sheetRow, gridClass, listClass } = panelOf(byMerchant, docked, selected, drafting, setup);
+    const { inspector, sheetRow, split, listClass } = panelOf(byMerchant, docked, selected, drafting, setup);
     const queueSheet = queueSheetOf(queuing, docked, search.entry !== undefined, queue.active);
     const queueSheetOpen = queueSheet.open === true;
     const queueSheetRow = queueSheet.row;
@@ -1759,7 +1783,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const queueDoneView = queueDoneOf(queuing, queue, queueLabel, exitReview);
     const author = authorOf(authors, selected);
     const closeEntry = () => {
-        setStepDir(undefined);
         setSearch({ entry: null });
     };
     const batchHeader = (
@@ -1794,7 +1817,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
 
     return (
         <main
-            className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6 xl:h-full xl:min-h-0 xl:overflow-hidden xl:pb-0"
+            className="@container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6 xl:h-full xl:min-h-0 xl:overflow-clip xl:pb-0"
             ref={surface}
         >
             {keys()}
@@ -1830,12 +1853,18 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             {queueDoneView ?? (
                 <>
                     {batchHeader}
-                    <div className={gridClass}>
+                    <Desk docked={docked} split={split}>
                         <section className={listClass}>
                             {kpis()}
                             <div className="flex min-w-0 shrink-0 flex-col gap-2 py-2 empty:hidden">{notices()}</div>
-                            <RowsSurface className="@container flex min-h-0 min-w-0 flex-1 [scrollbar-width:none] flex-col xl:-mx-[9px] xl:overflow-y-auto xl:overscroll-contain xl:px-[9px] [&::-webkit-scrollbar]:hidden">
-                                <div className={showsWeek(query, inspector, byMerchant) ? "contents" : "hidden"}>
+                            <RowsSurface className="@container relative flex min-h-0 min-w-0 flex-1 [scrollbar-width:none] flex-col xl:-mx-[9px] xl:overflow-y-auto xl:overscroll-contain xl:px-[9px] [&::-webkit-scrollbar]:hidden">
+                                <div
+                                    className={cn(
+                                        "@container shrink-0 xl:group-data-split/desk:hidden",
+                                        !showsWeek(query, byMerchant) && "hidden"
+                                    )}
+                                    data-parts
+                                >
                                     <ExpenseWeek
                                         fresh={setup}
                                         weekRows={(custom) => {
@@ -1872,10 +1901,9 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                                 queue={queueChrome}
                                 revision={merchantSaves}
                                 row={selected}
-                                step={stepDir}
                             />
                         ) : null}
-                    </div>
+                    </Desk>
                     {footer()}
                 </>
             )}
@@ -1996,7 +2024,6 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                 queue={queueChrome}
                 revision={merchantSaves}
                 row={queuing ? queueSheetRow : sheetRow}
-                step={stepDir}
             />
         </main>
     );

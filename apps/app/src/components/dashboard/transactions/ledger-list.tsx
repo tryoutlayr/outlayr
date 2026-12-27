@@ -191,6 +191,7 @@ function LedgerRow({
                 picking && "[&,&_button]:scroll-mb-[calc(var(--app-dock-floor)+7.5rem)]"
             )}
             data-entry-row={row.id}
+            data-parts
             data-state={stateOf(picked, selected)}
         >
             {planned ? (
@@ -222,6 +223,7 @@ function LedgerRow({
                 aria-current={selected ? "true" : undefined}
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-start outline-none"
                 data-entry-opener={row.id}
+                data-parts
                 onClick={(event) => (picking && !planned ? onPick(row.id, event.shiftKey) : onOpen(row))}
                 onFocus={() => onFocus(row.id)}
                 onKeyDown={(event) => {
@@ -232,7 +234,10 @@ function LedgerRow({
                 }}
                 type="button"
             >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5 @4xl:grid @4xl:grid-cols-[1.6fr_1.4fr] @4xl:items-center @4xl:gap-3">
+                <span
+                    className="flex min-w-0 flex-1 flex-col gap-0.5 @4xl:grid @4xl:grid-cols-[1.6fr_1.4fr] @4xl:items-center @4xl:gap-3"
+                    data-parts
+                >
                     <span
                         className={cn(
                             "text-app-body text-app-ink min-w-0 truncate",
@@ -241,7 +246,10 @@ function LedgerRow({
                     >
                         {name}
                     </span>
-                    <span className="text-app-label text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap @4xl:[&>span:not([aria-hidden])]:flex-1 @4xl:[&>span[aria-hidden]]:hidden">
+                    <span
+                        className="text-app-label text-muted-foreground flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap @4xl:[&>span:not([aria-hidden])]:flex-1 @4xl:[&>span[aria-hidden]]:hidden"
+                        data-parts
+                    >
                         {transfer ? (
                             <>
                                 <span aria-hidden className="bg-app-income size-1.5 shrink-0 rounded-full" data-mark />
@@ -270,7 +278,10 @@ function LedgerRow({
                 <span className="text-muted-foreground text-app-label hidden w-24 text-end font-mono tabular-nums @4xl:block">
                     {clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)))}
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-0.5 text-end font-mono tabular-nums @4xl:min-w-24">
+                <span
+                    className="flex shrink-0 flex-col items-end gap-0.5 text-end font-mono tabular-nums @4xl:min-w-24"
+                    data-end
+                >
                     <span className={cn("text-app-body max-xl:text-app-label font-medium whitespace-nowrap", tone)}>
                         {hidden ? "•••" : primaryOf(transfer, row, figure, ledger, money)}
                     </span>
@@ -463,11 +474,17 @@ export function LedgerList({
                 ? rows.map((row) => rowNode(row, false))
                 : runs.map((run, index) => (
                       <section
-                          className={cn("min-w-0", index > 0 && "border-border mt-1.5 border-t pt-1.5 @4xl:border-0")}
+                          className="min-w-0"
                           data-flip=""
                           key={`${run.day}-${runs.slice(0, index).filter(({ day }) => day === run.day).length}`}
                       >
-                          <div className="app-tx-day text-app-label flex h-10 items-center justify-between gap-3 tabular-nums">
+                          <div
+                              className={cn(
+                                  "app-tx-day text-app-label flex h-10 items-center justify-between gap-3 tabular-nums",
+                                  index > 0 && "border-border mt-1.5 box-content border-t pt-1.5 @4xl:border-0"
+                              )}
+                              data-parts
+                          >
                               <span className="text-app-ink @4xl:text-app-body font-semibold">
                                   {dayName(run.day)} · {date.day(run.day)}
                               </span>

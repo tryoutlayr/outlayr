@@ -45,6 +45,15 @@ interface Step extends Left {
     before: Left | undefined;
     region: HTMLElement;
 }
+/**
+ * For a change of layout something else animates. Call `settle` in the old layout, so that what arrived or left in
+ * the same commit still glides, and `rebase` in the new one, so that nothing here glides because of the layout.
+ */
+interface Flow {
+    rebase: () => void;
+    settle: () => void;
+}
+const live = new Map<HTMLElement, Flow>();
 const marks = new Map<string, { at: number; height: number; y: number }>();
 const steps = new Map<string, Step>();
 
@@ -88,20 +97,26 @@ function copyOf(node: HTMLElement, group: Element | null) {
     return alone;
 }
 
-/** Draws the copy where the original was, and fades it out. */
-function leave(region: HTMLElement, copy: Node, box: Box) {
-    if (!(copy instanceof HTMLElement) || !box.height) {
-        return;
-    }
+/** Makes a copy something that is only looked at. */
+export function still(copy: HTMLElement) {
     for (const named of [copy, ...copy.querySelectorAll<HTMLElement>("[id], [name], [data-flow-in]")]) {
         // A copied radio would take the choice from the real one through its shared name.
         named.removeAttribute("id");
         named.removeAttribute("name");
         delete named.dataset.flowIn;
     }
-    const origin = placeOf(region);
     copy.inert = true;
     copy.setAttribute("aria-hidden", "true");
+    copy.dataset.still = "";
+}
+
+/** Draws the copy where the original was, and fades it out. */
+function leave(region: HTMLElement, copy: Node, box: Box) {
+    if (!(copy instanceof HTMLElement) || !box.height) {
+        return;
+    }
+    still(copy);
+    const origin = placeOf(region);
     copy.dataset.flowOut = "";
     Object.assign(copy.style, {
         height: `${box.height}px`,
@@ -153,6 +168,10 @@ export function flowMotionFrom(name: string) {
             stop();
         };
     };
+}
+
+export function flowsIn(box: HTMLElement) {
+    return [...live].flatMap(([region, each]) => (box.contains(region) ? [each] : []));
 }
 
 function flow(region: HTMLElement, before?: Left, sized = true) {
@@ -256,6 +275,22 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         }
     };
 
+    const rebase = () => {
+        free();
+        natural = region.offsetHeight;
+        size.jump({ height: natural });
+        const origin = placeOf(region).top;
+        for (const [node, item] of items) {
+            const place = placeOf(node);
+            const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
+            const off = item.painted - item.y;
+            const y = place.top - (around && region.contains(around) ? placeOf(around).top : origin);
+            Object.assign(item, place, { height: node.offsetHeight, width: node.offsetWidth, y });
+            item.spring.jump({ y: y + off });
+            item.spring.to({ y });
+        }
+    };
+
     /** Where an item is drawn, counted from the region, also when it sits inside another item. */
     const drawn = (node: HTMLElement): number => {
         const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
@@ -301,7 +336,9 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
             size.to({ height: natural });
         }
     }
-    const changes = new MutationObserver(() => settle(performance.now() - mounted > SETTLED_MS));
+    const change = () => settle(performance.now() - mounted > SETTLED_MS);
+    live.set(region, { rebase, settle: change });
+    const changes = new MutationObserver(change);
     changes.observe(region, { subtree: true, childList: true, characterData: true, attributeFilter: ["hidden"] });
     // A window resize, a late image or a disclosure with its own transition moves things without a mutation.
     const sizes = new ResizeObserver(() => {
@@ -318,6 +355,7 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
             places: new Map([...items.keys()].map((node) => [node.dataset.flowKey ?? "", drawn(node)])),
         }),
         stop: () => {
+            live.delete(region);
             changes.disconnect();
             sizes.disconnect();
             size.stop();

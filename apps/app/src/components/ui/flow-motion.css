@@ -11,6 +11,6 @@
 }
 
 /* A copy would play the entrances of what it copied once more. */
-[data-flow-out] * {
+[data-still] * {
     animation: none !important;
 }

@@ -1260,7 +1260,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 .app-tx-row::after {
     content: "";
     position: absolute;
-    inset: 1px 0;
+    inset: 1px var(--tx-reach, 0px) calc(1px + var(--tx-drop, 0px)) 0;
     border: 1px solid var(--color-app-tint);
     border-radius: var(--radius-app-sm);
     background-color: color-mix(in oklab, var(--color-app-tint) 7%, transparent);
