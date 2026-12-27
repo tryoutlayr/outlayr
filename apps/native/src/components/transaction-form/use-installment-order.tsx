@@ -9,7 +9,8 @@ import type { Href } from "expo-router";
 import { useRef, useState } from "react";
 
 import type { Account } from "@/data/accounts-core";
-import { paymentRate, planIdForPurchase } from "@/data/installment-reads";
+import { paymentRate } from "@/data/installment-reads";
+import { planIdForPurchase } from "@/data/installments-core";
 import type { PaymentSource } from "@/data/installments-core";
 import { useLedgerZone } from "@/data/ledger-zone";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";

@@ -43,6 +43,7 @@
         "./installment-allocations": "./src/installment-allocations.ts",
         "./installment-books": "./src/installment-books.ts",
         "./installment-draft": "./src/installment-draft.ts",
+        "./installment-edit": "./src/installment-edit.ts",
         "./installment-terms": "./src/installment-terms.ts",
         "./installments": "./src/installments.ts",
         "./institution-map": "./src/institution-map.ts",

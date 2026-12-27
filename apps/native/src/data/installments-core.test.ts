@@ -1,4 +1,5 @@
 import { utcDateString } from "@outlayr/money/dates";
+import type { PlanLayout } from "@outlayr/money/installment-edit";
 import { generateSchedule } from "@outlayr/money/installments";
 import { buildRateTable } from "@outlayr/money/valuation";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
@@ -23,6 +24,7 @@ import { Meta } from "./app-meta-core";
 import { installmentsRepo, planPaymentsQuery, readPlans, upcomingInstallments } from "./installments-core";
 import type { PaymentSource } from "./installments-core";
 import { transactionsRepo } from "./transactions-core";
+import type { TransactionInput } from "./transactions-core";
 import { transfersRepo } from "./transfers-core";
 
 const PURCHASE = new Date(2026, 9, 18, 15, 0);
@@ -481,6 +483,142 @@ describe("deleting an order", () => {
 
         await expect(db.select().from(installments)).resolves.toStrictEqual(before);
         await expect(balanceOf(cashea, tonight)).resolves.toBe(0);
+    });
+});
+
+describe("editing the purchase", () => {
+    const tonight = new Date(2026, 9, 18, 23);
+    const purchase = async () => {
+        const [plan] = await db.select().from(installmentPlans);
+        const [entry] = await db
+            .select()
+            .from(transactions)
+            .where(eq(transactions.id, plan?.transactionId ?? ""));
+        if (entry === undefined) {
+            throw new Error("missing purchase");
+        }
+        return entry;
+    };
+    const save = async (change: Partial<TransactionInput>, plan?: PlanLayout) => {
+        const { accountId, amount, categoryId, currency, date, details, id, income, note } = await purchase();
+        const entry = { accountId, amount, categoryId, currency, date, details, income, note };
+        return await Effect.runPromise(installmentsRepo.updatePurchase(db, id, { ...entry, ...change }, { plan }));
+    };
+    const plan = (change: Partial<PlanLayout>): PlanLayout => ({
+        count: 3,
+        every: "days14",
+        firstDue: null,
+        ...change,
+    });
+    const rowsNow = () => readPlans(db, PURCHASE)[0]?.standing.rows.map(({ row }) => [row.sequence, row.amount]);
+
+    it("moves the price and the plan together and leaves payments, fees and dates alone", async () => {
+        const planId = await order();
+        const second = (await db.select().from(installments)).find((row) => row.sequence === 2)?.id ?? "";
+        await Effect.runPromise(installmentsRepo.addFee(db, { amount: 4, date: PURCHASE, installmentId: second }));
+        await Effect.runPromise(
+            installmentsRepo.recordPayment(db, { amount: 20, date: PURCHASE, planId, source: null })
+        );
+        await Effect.runPromise(
+            installmentsRepo.recordPayment(db, { amount: 10, date: PURCHASE, planId, source: fromBank(10) })
+        );
+
+        await expect(save({ amount: 130 }, plan({ count: 4 }))).resolves.toBe(true);
+
+        await expect(purchase()).resolves.toMatchObject({ amount: 130, amountUsd: 130 });
+        const standing = readPlans(db, PURCHASE)[0]?.standing;
+        expect(standing?.rows.map(({ row }) => [row.sequence, row.amount, row.fee, row.dueDate])).toStrictEqual([
+            [0, 40, 0, new Date(2026, 9, 18)],
+            [1, 20, 0, new Date(2026, 10, 1)],
+            [2, 23.33, 4, new Date(2026, 10, 15)],
+            [3, 23.33, 0, new Date(2026, 10, 29)],
+            [4, 23.34, 0, new Date(2026, 11, 13)],
+        ]);
+        expect(standing).toMatchObject({ installmentsPaid: 1, paid: 70, remaining: 64 });
+        await expect(balanceOf(cashea, tonight)).resolves.toBe(-64);
+        await expect(balanceOf(bank, tonight)).resolves.toBe(-50);
+    });
+
+    it("keeps the old price when the plan cannot follow it", async () => {
+        const planId = await order();
+        await Effect.runPromise(
+            installmentsRepo.recordPayment(db, { amount: 30, date: PURCHASE, planId, source: fromBank(30) })
+        );
+        await expect(save({ amount: 69 })).rejects.toThrow("already paid");
+        await expect(save({}, plan({ count: 1 }))).rejects.toThrow("fewer installments");
+        await expect(purchase()).resolves.toMatchObject({ amount: 100 });
+        expect(rowsNow()).toStrictEqual([
+            [0, 40],
+            [1, 20],
+            [2, 20],
+            [3, 20],
+        ]);
+    });
+
+    it("follows a price changed as any other expense, and ignores an edit that moves no money", async () => {
+        const planId = await order();
+        const third = (await db.select().from(installments)).find((row) => row.sequence === 3)?.id ?? "";
+        await Effect.runPromise(installmentsRepo.updateInstallment(db, third, { amount: 26 }));
+        await expect(save({ note: "Boots" })).resolves.toBe(false);
+        expect(rowsNow()?.at(-1)).toStrictEqual([3, 26]);
+
+        await expect(save({ amount: 70 })).resolves.toBe(true);
+        expect(rowsNow()).toStrictEqual([
+            [0, 40],
+            [1, 10],
+            [2, 10],
+            [3, 10],
+        ]);
+        await Effect.runPromise(installmentsRepo.deletePlan(db, planId));
+        expect(rowsNow()).toStrictEqual([[0, 40]]);
+    });
+
+    it("scales the plan when the purchase is in another currency", async () => {
+        await Effect.runPromise(
+            installmentsRepo.createOrder(db, {
+                purchase: {
+                    accountId: cashea,
+                    amount: 20_000,
+                    categoryId: null,
+                    currency: "VES",
+                    date: PURCHASE,
+                    details: null,
+                    income: false,
+                    note: "Shoes",
+                },
+                schedule: generateSchedule({
+                    amount: { total: 100 },
+                    count: 2,
+                    currency: "USD",
+                    interval: { every: 14, kind: "days" },
+                    purchaseDay: PURCHASE,
+                }),
+            })
+        );
+        await save({ amount: 22_000 });
+        expect(rowsNow()).toStrictEqual([
+            [1, 55],
+            [2, 55],
+        ]);
+    });
+
+    it("brings an installment back after removing it, and restores with the purchase", async () => {
+        await order();
+        await save({}, plan({ count: 4 }));
+        await save({}, plan({ count: 2 }));
+        await save({}, plan({ count: 4 }));
+        const four = [
+            [0, 40],
+            [1, 15],
+            [2, 15],
+            [3, 15],
+            [4, 15],
+        ];
+        expect(rowsNow()).toStrictEqual(four);
+        const { id } = await purchase();
+        await Effect.runPromise(transactionsRepo.remove(db, id));
+        await Effect.runPromise(transactionsRepo.restore(db, id));
+        expect(rowsNow()).toStrictEqual(four);
     });
 });
 

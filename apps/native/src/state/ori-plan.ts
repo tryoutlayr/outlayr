@@ -8,6 +8,7 @@ import { cardFeeFor } from "@/data/card-fees-core";
 import { NO_PENDING_DELETES } from "@/data/deletion-plan";
 import { captureEntrySaved } from "@/data/entry-filed-core";
 import { expenseSharesOf, writeShares } from "@/data/expense-shares-core";
+import { installmentsRepo } from "@/data/installments-core";
 import { readOriPlanLedger } from "@/data/ori-plan-ledger";
 import { backfillRecurring } from "@/data/recurrence-backfill";
 import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
@@ -91,7 +92,7 @@ export const editEntry = Effect.fn("OriPlan.editEntry")(function* editEntry(
         return yield* new OriPlanStale();
     }
     const shares = expenseSharesOf(db, id);
-    yield* transactionsRepo.update(
+    yield* installmentsRepo.updatePurchase(
         db,
         id,
         { ...editedInput(db, row, patch), ...(anchorDay !== undefined && { recurringAnchorDay: anchorDay }) },
@@ -244,6 +245,9 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
     );
     yield* logged("Failed to finish saving a plan")(Effect.all(after, { discard: true }));
     yield* Effect.forkDetach(logged("Subscription reminder sync failed")(syncSubscriptionReminders(db)));
+    if (changes.some(({ table }) => table === "installments")) {
+        yield* Effect.sync(() => rearmInstallmentReminders(db));
+    }
     return { changes, settings } satisfies SavedPlan;
 });
 
@@ -253,8 +257,9 @@ export const undoOriPlan = Effect.fn("OriPlan.undo")(function* undoOriPlan(
 ) {
     yield* undoLedgerChange(db, changes);
     yield* undoSettings(db, settings);
-    // A payment taken back is due again, and so is what an account brought back owes.
-    if (changes.some(({ table }) => table === "transfers" || table === "accounts")) {
+    // A payment taken back is due again, and so is what an account brought back owes. A price taken back moves the
+    // rest.
+    if (changes.some(({ table }) => table === "transfers" || table === "accounts" || table === "installments")) {
         yield* Effect.sync(() => rearmInstallmentReminders(db));
     }
 });

@@ -42,16 +42,6 @@ export function paymentRate(db: Database, from: string, to: string, date: Date):
     return marketRateFor(from, to, date, buildRateTable(rows));
 }
 
-export function planIdForPurchase(db: Database, transactionId: string): string | null {
-    const [plan] = db
-        .select({ id: installmentPlans.id })
-        .from(installmentPlans)
-        .where(and(eq(installmentPlans.transactionId, transactionId), isNull(installmentPlans.deletedAt)))
-        .limit(1)
-        .all();
-    return plan?.id ?? null;
-}
-
 const NO_CUOTAS: ReadonlySet<string> = new Set();
 
 function pendingCuotasOf(db: Database, purchaseId: string): ReadonlySet<string> {

@@ -1,3 +1,4 @@
+import { generateSchedule } from "@outlayr/money/installments";
 import { feePeriod, occurrenceFeeId, occurrenceId, occurrenceRow } from "@outlayr/money/occurrence";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -38,6 +39,7 @@ import { accountsRepo } from "./accounts-core";
 import { Meta } from "./app-meta-core";
 import { attachmentsRepo } from "./attachments-core";
 import { eraseLedger } from "./erase-core";
+import { installmentsRepo, readPlans } from "./installments-core";
 import * as Ledger from "./ledger-zone";
 import { backfillAllRecurring, backfillRecurring } from "./recurrence-backfill";
 import { refileDays, watchLedgerDays } from "./refile-days";
@@ -2951,3 +2953,109 @@ async function tombstone(db: Database, id: string, at: number): Promise<void> {
         .set({ deletedAt: AT(at), updatedAt: AT(at) })
         .where(eqId(id));
 }
+
+describe("a plan edited while another device was away", () => {
+    const DAY_MS = 86_400_000;
+    const bought = new Date(2026, 9, 18, 15);
+
+    /** Two devices holding the same $100 plan, in 4 monthly installments of $25. */
+    async function twoDevices() {
+        const server = makeServer();
+        const [alpha, beta] = [makeDb(), makeDb()];
+        for (const db of [alpha, beta]) {
+            await Effect.runPromise(setSyncEnabled(db, true));
+        }
+        const accountId = await Effect.runPromise(
+            accountsRepo.create(alpha, { currency: "USD", kind: "liability", name: "Card" })
+        );
+        const { planId, transactionId } = await Effect.runPromise(
+            installmentsRepo.createOrder(alpha, {
+                purchase: {
+                    accountId,
+                    amount: 100,
+                    categoryId: null,
+                    currency: "USD",
+                    date: bought,
+                    details: null,
+                    income: false,
+                    note: "Desk",
+                },
+                schedule: generateSchedule({
+                    amount: { total: 100 },
+                    count: 4,
+                    currency: "USD",
+                    interval: { every: 1, kind: "months" },
+                    purchaseDay: bought,
+                }),
+            })
+        );
+        await Effect.runPromise(runSync(alpha, server.transport));
+        await Effect.runPromise(runSync(beta, server.transport));
+        const edit = async (db: Database, price: number, count: number) =>
+            await Effect.runPromise(
+                installmentsRepo.updatePurchase(
+                    db,
+                    transactionId,
+                    {
+                        accountId,
+                        amount: price,
+                        categoryId: null,
+                        currency: "USD",
+                        date: bought,
+                        details: null,
+                        income: false,
+                        note: "Desk",
+                    },
+                    { plan: { count, every: "monthly", firstDue: null } }
+                )
+            );
+        const settle = async (order: readonly Database[]) => {
+            for (const db of [...order, ...order]) {
+                await Effect.runPromise(runSync(db, server.transport));
+            }
+        };
+        const read = (db: Database) => {
+            const [entry] = readPlans(db, bought);
+            const { paid, remaining, rows = [] } = entry?.standing ?? {};
+            return { amounts: rows.map(({ row }) => row.amount), paid, price: entry?.purchase?.amount, remaining };
+        };
+        return { alpha, beta, edit, planId, read, settle };
+    }
+
+    it.each(["the edit", "the payment"])(
+        "still adds up to the price when %s reaches the server first",
+        async (first) => {
+            const { alpha, beta, edit, planId, read, settle } = await twoDevices();
+            const late = new Date(Date.now() + DAY_MS);
+            const stale = readPlans(beta, bought)[0]?.standing.rows ?? [];
+
+            await edit(alpha, 160, 5);
+            await Effect.runPromise(
+                installmentsRepo.recordPayment(beta, { amount: 30, date: bought, planId, source: null })
+            );
+            // On a clock running ahead, so only the era tells that they were made on the old schedule.
+            await Effect.runPromise(
+                installmentsRepo.updateInstallment(beta, stale[2]?.row.id ?? "", { amount: 90 }, late)
+            );
+
+            await settle(first === "the edit" ? [alpha, beta] : [beta, alpha]);
+
+            for (const db of [alpha, beta]) {
+                expect(read(db)).toStrictEqual({ amounts: [32, 32, 32, 32, 32], paid: 30, price: 160, remaining: 130 });
+            }
+        }
+    );
+
+    it("keeps one of each installment when both devices add the same one", async () => {
+        const { alpha, beta, edit, read, settle } = await twoDevices();
+        await edit(alpha, 150, 5);
+        await new Promise((resolve) => {
+            setTimeout(resolve, 5);
+        });
+        await edit(beta, 200, 5);
+        await settle([alpha, beta]);
+        for (const db of [alpha, beta]) {
+            expect(read(db)).toMatchObject({ amounts: [40, 40, 40, 40, 40], price: 200 });
+        }
+    });
+});

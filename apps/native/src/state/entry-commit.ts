@@ -19,6 +19,7 @@ import { queueEnrichment } from "@/data/enrichment-queue-core";
 import { captureEntrySaved, usualCardFee } from "@/data/entry-filed-core";
 import { ExpenseSharesError, writeShares } from "@/data/expense-shares-core";
 import type { ExpenseShare } from "@/data/expense-shares-core";
+import { installmentsRepo } from "@/data/installments-core";
 import { backfillRecurring } from "@/data/recurrence-backfill";
 import { readRemoteEnrichment } from "@/data/settings-core";
 import { splitsRepo } from "@/data/splits-core";
@@ -37,6 +38,7 @@ import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 
 import { logged } from "./entry-save";
 import { recordTipsStart } from "./short-flow-commands";
+import { rearmInstallmentReminders } from "./surfaces-commands";
 
 export class PendingCategoryError extends Schema.TaggedError<PendingCategoryError>()("PendingCategoryError", {
     cause: Schema.Defect(),
@@ -231,7 +233,9 @@ export const writeEntry = Effect.fn("EntryCommit.write")(function* writeEntry<E>
         return yield* ordering;
     }
     if (initial !== undefined) {
-        yield* transactionsRepo.update(db, initial.id, entry, { inSameTransaction });
+        if (yield* installmentsRepo.updatePurchase(db, initial.id, entry, { inSameTransaction })) {
+            rearmInstallmentReminders(db);
+        }
         return initial.id;
     }
     return yield* transactionsRepo.create(db, entry, { inSameTransaction });
