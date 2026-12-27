@@ -382,7 +382,9 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
     const change = () => settle(performance.now() - mounted > SETTLED_MS);
     live.set(region, { rebase, settle: change });
     const changes = new MutationObserver(change);
-    changes.observe(region, { subtree: true, childList: true, characterData: true, attributeFilter: ["hidden"] });
+    // React mirrors a field's text to its value attribute, and a field as wide as its text pushes what follows it.
+    const attributeFilter = ["hidden", "value"];
+    changes.observe(region, { attributeFilter, characterData: true, childList: true, subtree: true });
     // A window resize, a late image or a disclosure with its own transition moves things without a mutation.
     const sizes = new ResizeObserver(() => {
         if (shown === natural && ![...items.values()].some((item) => !same(item.painted, item.at))) {

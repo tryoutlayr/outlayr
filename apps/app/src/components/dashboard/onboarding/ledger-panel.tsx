@@ -246,6 +246,11 @@ export function LedgerPanel({
     // Every step mounts this panel again, so only the first one enters and only rows that differ dissolve.
     const motion = useContext(StepMotionContext);
     const newRows = motion !== null && step !== "currency" && !(step === "rhythm" && motion === "next");
+    let rowsKey = newRows ? undefined : "rows";
+    if (step === "first-entry" || (step === "done" && rows.length < 2)) {
+        // The entry just saved is the draft row that was already there.
+        rowsKey = "entry";
+    }
 
     let body: ReactNode;
     if (step === "auto-log") {
@@ -255,10 +260,11 @@ export function LedgerPanel({
                 <GlyphRow icon={Notification03Icon} index={1} label={panel.bankNotification.value} />
             </>
         );
-    } else if (step === "first-entry" && drafting && draft !== null) {
+    } else if (drafting && draft !== null) {
         const facts = factOf(draft.categoryId);
         body = (
             <PanelRow
+                key={0}
                 amount={money(draft.amount === 0 ? 0 : -draft.amount, draftCurrency)}
                 date={date.day(ledger.today)}
                 name={facts.name === "" ? firstEntry.category.value : facts.name}
@@ -274,7 +280,8 @@ export function LedgerPanel({
                     date={date.day(row.day)}
                     income={row.income}
                     index={index}
-                    key={row.id}
+                    // By place, so the draft row becomes the saved one.
+                    key={index}
                     name={facts.name === "" ? firstEntry.category.value : facts.name}
                     tile={<CategoryTile color={facts.color} emoji={facts.emoji} icon={facts.icon} />}
                 />
@@ -342,7 +349,7 @@ export function LedgerPanel({
                     </span>
                 ) : null}
             </div>
-            <div className="mt-1" data-flow-group data-flow-key={newRows ? undefined : "rows"}>
+            <div className="mt-1" data-flow-group data-flow-key={rowsKey}>
                 {body}
             </div>
             {step === "done" && reminder !== "unset" && reminder !== null ? (
@@ -374,41 +381,53 @@ export function LedgerBand({
     const date = useDateFormat();
     const factOf = useCategoryFacts();
     const { currentKey, drafting, ledger, period, rows, spent } = usePanelData(draft);
+    const motion = useContext(StepMotionContext);
     const periodTitle = usePeriodTitle(ledger.firstDayOfMonth, currentKey);
     const month = periodTitle(period);
-    const facts = draft === null ? null : factOf(draft.categoryId);
     const latest = step === "done" ? rows[0] : undefined;
-    const latestFacts = latest === undefined ? null : factOf(latest.categoryId);
-    const showDraft = step === "first-entry" && drafting && draft !== null;
+    const shown =
+        drafting && draft !== null
+            ? {
+                  amount: money(draft.amount === 0 ? 0 : -draft.amount, draftCurrency),
+                  categoryId: draft.categoryId,
+                  day: ledger.today,
+                  income: false,
+              }
+            : latest && {
+                  ...latest,
+                  amount: money(latest.income ? latest.amount : -latest.amount, ledger.currency, "always"),
+              };
+    const facts = factOf(shown?.categoryId ?? null);
     const shownCurrency = rows.length === 0 ? currency : ledger.currency;
     return (
-        <div className="border-app-rule bg-app-group rounded-app-xl border px-4 py-3" ref={bandMotion}>
-            <div className="flex items-baseline justify-between gap-3">
+        <div
+            className="border-app-rule bg-app-group rounded-app-xl border px-4 py-3"
+            data-entered={motion === null ? undefined : ""}
+            ref={bandMotion}
+        >
+            <div className="flex items-baseline justify-between gap-3" data-flow-key="month">
                 <span className="text-app-title font-semibold">{month}</span>
                 <span className="text-app-label text-muted-foreground">
                     {currencyCopy.inCode({ code: shownCurrency })}
                 </span>
             </div>
-            <p className="dash-figure text-app-figure font-semibold tracking-tight wrap-anywhere tabular-nums">
+            <p
+                className="dash-figure text-app-figure font-semibold tracking-tight wrap-anywhere tabular-nums"
+                data-flow-key="total"
+            >
                 {money(spent, shownCurrency)}
             </p>
-            {showDraft && draft !== null && facts !== null ? (
-                <PanelRow
-                    amount={money(draft.amount === 0 ? 0 : -draft.amount, draftCurrency)}
-                    date={date.day(ledger.today)}
-                    name={facts.name === "" ? firstEntry.category.value : facts.name}
-                    tile={<CategoryTile color={facts.color} emoji={facts.emoji} icon={facts.icon} />}
-                />
-            ) : null}
-            {latest !== undefined && latestFacts !== null ? (
-                <PanelRow
-                    amount={money(latest.income ? latest.amount : -latest.amount, ledger.currency, "always")}
-                    date={date.day(latest.day)}
-                    income={latest.income}
-                    name={latestFacts.name === "" ? firstEntry.category.value : latestFacts.name}
-                    tile={<CategoryTile color={latestFacts.color} emoji={latestFacts.emoji} icon={latestFacts.icon} />}
-                />
-            ) : null}
+            <div data-flow-key="row">
+                {shown === undefined ? null : (
+                    <PanelRow
+                        amount={shown.amount}
+                        date={date.day(shown.day)}
+                        income={shown.income}
+                        name={facts.name === "" ? firstEntry.category.value : facts.name}
+                        tile={<CategoryTile color={facts.color} emoji={facts.emoji} icon={facts.icon} />}
+                    />
+                )}
+            </div>
         </div>
     );
 }

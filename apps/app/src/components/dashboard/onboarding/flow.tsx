@@ -36,7 +36,7 @@ import { Currency } from "./currency";
 import { Done } from "./done";
 import { FirstEntry } from "./first-entry";
 import { ImportSources, MoneyManagerSteps } from "./import";
-import type { ReminderAnswer } from "./ledger-panel";
+import type { LedgerDraft, ReminderAnswer } from "./ledger-panel";
 import { Rhythm } from "./rhythm";
 import { Welcome } from "./welcome";
 
@@ -82,6 +82,11 @@ export function Onboarding({ step }: { step: string | undefined }) {
     const currency = picked ?? settings.currency;
     const entered = ledger.books.transactions.some((row) => row.deletedAt === null);
     const screen = shownScreen(screenOf(step), progress.screen, entered);
+    // The ledger shows a saved entry a moment after the next step does, and the total must not dip to what it was.
+    const [landing, setLanding] = useState<(LedgerDraft & { rows: number }) | null>(null);
+    if (landing !== null && ledger.rows.length > landing.rows) {
+        setLanding(null);
+    }
     // Buttons, Back and Forward all change the screen, so the motion compares it with the last one rendered.
     const [rendered, setRendered] = useState(screen);
     if (rendered !== screen) {
@@ -277,7 +282,16 @@ export function Onboarding({ step }: { step: string | undefined }) {
                 );
             }
             case "first-entry": {
-                return <FirstEntry onLater={leaveEntry} onSaved={leaveEntry} reminder={reminderAnswer} />;
+                return (
+                    <FirstEntry
+                        onLater={leaveEntry}
+                        onSaved={(entry) => {
+                            setLanding({ ...entry, rows: ledger.rows.length });
+                            leaveEntry();
+                        }}
+                        reminder={reminderAnswer}
+                    />
+                );
             }
             default: {
                 return (
@@ -285,6 +299,7 @@ export function Onboarding({ step }: { step: string | undefined }) {
                         asksSource={entered}
                         begun={begun}
                         currency={currency}
+                        draft={landing}
                         onOpen={finish}
                         reminder={progress.reminderMinute === null ? null : clockTime(clockOf(progress.reminderMinute))}
                         reminderMinute={progress.reminderMinute}

@@ -11,7 +11,7 @@ import { Frame, HEADLINE, QUIET, focusOnMount } from "./chrome";
 import { HeardFromRows, sendHeardFrom } from "./heard-from";
 import type { HeardFrom } from "./heard-from";
 import { LedgerBand, LedgerPanel } from "./ledger-panel";
-import type { ReminderAnswer } from "./ledger-panel";
+import type { LedgerDraft, ReminderAnswer } from "./ledger-panel";
 
 function Fact({ figure = true, label, value }: { figure?: boolean; label: ReactNode; value: ReactNode }) {
     return (
@@ -26,6 +26,7 @@ export function Done({
     asksSource,
     begun,
     currency,
+    draft,
     onOpen,
     reminder,
     reminderMinute,
@@ -33,6 +34,7 @@ export function Done({
     asksSource: boolean;
     begun: string;
     currency: string;
+    draft: LedgerDraft | null;
     onOpen: () => void;
     reminder: string | null;
     reminderMinute: ReminderAnswer;
@@ -49,7 +51,7 @@ export function Done({
     return (
         <Frame
             current="done"
-            band={<LedgerBand currency={currency} draft={null} step="done" />}
+            band={<LedgerBand currency={currency} draft={draft} step="done" />}
             footer={
                 <div className="flex flex-col gap-2">
                     <Button className="w-full" onClick={open} ref={focusOnMount} size="lg">
@@ -58,7 +60,7 @@ export function Done({
                     <p className={QUIET}>{done.footer}</p>
                 </div>
             }
-            panel={<LedgerPanel currency={currency} draft={null} reminder={reminderMinute} step="done" />}
+            panel={<LedgerPanel currency={currency} draft={draft} reminder={reminderMinute} step="done" />}
         >
             <div className="text-app-income app-rise-in mb-3">
                 <HugeiconsIcon icon={CheckmarkCircle02Icon} size={28} strokeWidth={1.8} />
