@@ -255,8 +255,14 @@ const editFees = Effect.fn("McpTransfers.editFees")(function* editFees(
     for (const side of ["source", "destination"] as const) {
         const wanted = side === "source" ? patch.sourceFee : patch.destinationFee;
         const currency = side === "source" ? input.fromCurrency : input.toCurrency;
-        const previous = existing.find((fee) => feeSideOf(route, fee) === side);
+        const [previous, extra] = existing.filter((fee) => feeSideOf(route, fee) === side);
         if (wanted === undefined && previous) {
+            // Concurrent offline writes can leave two fees on a side. Reconciliation retains only one.
+            if (extra) {
+                return yield* managementError(
+                    `Multiple ${side} fees found. Specify their total as ${side}Fee or clear it.`
+                );
+            }
             if (previous.currency !== null && previous.currency !== currency) {
                 return yield* managementError(`Specify or clear the ${side} fee in the new currency.`);
             }
