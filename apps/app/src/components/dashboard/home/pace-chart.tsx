@@ -1,6 +1,6 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -8,6 +8,7 @@ import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { useChartMotion } from "@/lib/chart-motion";
 import { periodOf } from "@/lib/dashboard-series-period";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
@@ -16,8 +17,10 @@ import { EveryDayTrigger } from "./every-day-trigger";
 import { useCategoryName, useDateFormat, usePaceNames } from "./format";
 import { paceCallouts, spendingPace } from "./pace";
 import type { PaceCallout, PacePoint } from "./pace";
+import type { AnnotationCallout } from "./pace-callouts";
+import type { PaceReading } from "./pace-lens";
 import { PacePlot } from "./pace-plot";
-import type { AnnotationCallout, EndAnnotation } from "./pace-plot";
+import type { EndAnnotation } from "./pace-plot";
 
 const MAX_TICKS = 5;
 
@@ -34,6 +37,9 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
     const date = useDateFormat();
     const categoryName = useCategoryName();
     const { money } = useDisplayFormat();
+    const animated = useChartMotion().animationDuration !== 0;
+    // Hydration starts out static, so a chart the server already painted is never wiped in again.
+    const [enters] = useState(animated);
     const { open } = useAccountFlows();
     const summaryId = `pace-summary-${useId().replaceAll(":", "")}`;
     const points = spendingPace(ledger, filters.range, filters, filters.categories);
@@ -99,10 +105,6 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
     const ticks = tickIndexes(points.length, MAX_TICKS)
         .map((index) => points[index]?.day)
         .filter((day): day is string => day !== undefined);
-    const config = {
-        spent: { label: copy.kpi.spent.value, color: "var(--color-app-trace)" },
-        previous: { label: copy.pace.previous.value, color: "var(--color-app-ghost)" },
-    };
     const annotationCallouts: AnnotationCallout[] = callouts.flatMap((callout) => {
         const point = calloutPoint(points, callout);
         if (!point) {
@@ -138,6 +140,24 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
         }
         return before?.slice(0, 7) === value.slice(0, 7) ? date.dayNumber(value) : date.day(value);
     };
+    const read = ({ day, previous, priorDay, spent }: PacePoint): PaceReading => {
+        const own = date.monthShort(day.slice(0, 7));
+        const prior = date.monthShort(priorDay.slice(0, 7));
+        // A month name is enough when both days share a number. A year apart, even the dates look the same.
+        const sameDate = date.dayNumber(day) === date.dayNumber(priorDay);
+        let labels = [date.day(day), date.day(priorDay)];
+        if (own !== prior && sameDate) {
+            labels = [own, prior];
+        } else if (own === prior && sameDate) {
+            labels = [copy.kpi.spent.value, copy.pace.previous.value];
+        }
+        const amounts = [money(spent, ledger.currency), money(previous, ledger.currency)];
+        return {
+            day: date.full(day),
+            rows: labels.slice(0, compare ? 2 : 1).map((label, index) => ({ amount: amounts[index] ?? "", label })),
+            spoken: `${date.full(day)} ${amounts[0]}${compare ? `. ${date.full(priorDay)} ${amounts[1]}` : ""}`,
+        };
+    };
 
     return (
         <section className="min-w-0">
@@ -146,19 +166,18 @@ export function PaceChart({ quiet }: { quiet: boolean }) {
                 <EveryDayTrigger />
             </div>
             <figure aria-describedby={summaryId} aria-label={copy.pace.title.value} className="m-0 min-w-0">
-                <div className="app-home-chart-in mt-2 h-[230px] w-full @4xl:h-[260px]">
+                <div className={`mt-2 h-[230px] w-full @4xl:h-[260px] ${enters ? "app-home-chart-in" : ""}`}>
                     <PacePlot
+                        animated={animated}
                         callouts={annotationCallouts}
                         compare={compare}
-                        config={config}
                         current={currentEnd}
-                        formatAmount={(value) => money(value, ledger.currency)}
-                        formatDay={date.full}
                         formatTick={formatTick}
                         lastDay={lastDay}
                         lastValue={lastValue}
                         points={points}
                         previous={previousEnd}
+                        read={read}
                         ticks={ticks}
                     />
                 </div>

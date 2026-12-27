@@ -1,18 +1,24 @@
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { LANGUAGES } from "@outlayr/shared/i18n";
+import { useLayoutMirror } from "@outlayr/shared/lifecycle";
 import { DayGrid } from "panelui-web/day-grid";
 import { useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { GlassLens } from "@/components/ui/glass";
+import { useChartMotion } from "@/lib/chart-motion";
 import { lastMonthIn } from "@/lib/dashboard-series-period";
 import { useNumberLocale } from "@/lib/exchange-locale";
+import { repaintGlass } from "@/lib/glass/load";
 import { money as moneyIn } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 
 import { categoryTone, useCategoryName, useDateFormat, useWeekLetters, useWholeMoney } from "./format";
 import { dayEntries, everyDay, everyMonth, monthsOf, everyDayKind } from "./model";
+import { clamp } from "./pace-geometry";
+import { useTracker } from "./pace-tracker";
 
 const WEEK = 7;
 const PERCENT = 100;
@@ -50,13 +56,14 @@ function Stat({ amount, day, label }: { amount: string; day?: string; label: str
     );
 }
 
+const MARKER_SIZE = 28;
+
 interface Pointed {
     index: number;
-    left: number;
-    top: number;
+    active: boolean;
 }
 
-function DayCard({ amount, day, pointed }: { amount: number; day: string; pointed: Pointed }) {
+function DayCard({ amount, day }: { amount: number; day: string }) {
     const { filters, ledger } = useDashboard();
     const copy = useIntlayer("dashboard-home").everyDay;
     const date = useDateFormat();
@@ -66,8 +73,7 @@ function DayCard({ amount, day, pointed }: { amount: number; day: string; pointe
     return (
         <div
             aria-hidden
-            className="bg-popover text-popover-foreground border-border rounded-app-lg pointer-events-none absolute z-30 mt-1.5 w-56 max-w-full border p-3 wrap-anywhere shadow-(--shadow-app-popover)"
-            style={{ left: `clamp(0px, ${pointed.left}px - 7rem, 100% - 14rem)`, top: pointed.top }}
+            className="bg-app-float text-app-ink border-app-edge rounded-app-lg border p-3 wrap-anywhere shadow-(--shadow-app-popover)"
         >
             <div className="text-app-caption text-muted-foreground flex justify-between gap-2">
                 <span className="dash-figure">{date.weekday(day)}</span>
@@ -105,6 +111,39 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
     const monthName = useMonthName("short");
     const box = useRef<HTMLDivElement>(null);
     const [pointed, setPointed] = useState<Pointed | null>(null);
+    const animated = useChartMotion().animationDuration !== 0;
+    const highlight = useRef<HTMLSpanElement>(null);
+    const card = useRef<HTMLDivElement>(null);
+    const size = useRef(MARKER_SIZE);
+    const motion = useTracker(animated, ({ reveal, x, y }) => {
+        const grid = box.current;
+        const lens = highlight.current;
+        const tip = card.current;
+        if (!grid || !lens || !tip) {
+            return;
+        }
+        lens.style.display = reveal ? "block" : "none";
+        lens.style.transform = `translate(${x - MARKER_SIZE / 2}px, ${y - MARKER_SIZE / 2}px) scale(${(reveal * size.current) / MARKER_SIZE})`;
+        repaintGlass(lens);
+        const left = clamp(x - tip.offsetWidth / 2, 0, grid.clientWidth - tip.offsetWidth);
+        tip.style.visibility = reveal ? "visible" : "hidden";
+        tip.style.opacity = String(reveal);
+        tip.style.translate = `${Math.round(left)}px ${Math.round(y + size.current / 2)}px`;
+    });
+    const dismiss = () => {
+        motion.hide(animated);
+        setPointed((last) => (last?.active ? { ...last, active: false } : last));
+    };
+    useLayoutMirror([pointed, animated, days.lead, days.cells.length], () => {
+        const button = pointed?.active ? box.current?.querySelectorAll("button")[pointed.index] : undefined;
+        if (button) {
+            size.current = button.offsetWidth;
+            motion.show(
+                { x: button.offsetLeft + button.offsetWidth / 2, y: button.offsetTop + button.offsetHeight / 2 },
+                animated
+            );
+        }
+    });
     const quarter = everyDayKind(filters.range) === "quarter";
     const tone = categoryTone(filters.category ? ledger.categories.get(filters.category)?.color : undefined);
     const point = (button: HTMLElement | null | undefined) => {
@@ -112,13 +151,10 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
             ? [...(button.parentElement?.querySelectorAll(":scope > button") ?? [])].indexOf(button)
             : -1;
         if (!button || index < 0 || (days.cells[index]?.amount ?? 0) <= 0) {
-            setPointed(null);
+            dismiss();
             return;
         }
-        const left = button.offsetLeft + button.offsetWidth / 2;
-        setPointed((last) =>
-            last?.index === index ? last : { index, left, top: button.offsetTop + button.offsetHeight }
-        );
+        setPointed((last) => (last?.active && last.index === index ? last : { index, active: true }));
     };
     const pointedCell = pointed ? days.cells[pointed.index] : undefined;
     const weeks = Math.ceil((days.lead + days.cells.length) / WEEK);
@@ -149,26 +185,44 @@ function Days({ days }: { days: ReturnType<typeof everyDay> }) {
                     labels={letters}
                 />
             )}
-            <div className="relative" ref={box}>
+            <div className="relative isolate z-10" ref={box}>
+                <GlassLens
+                    animated={animated}
+                    className="outline-app-tint hidden rounded-full! outline-2 outline-offset-2"
+                    kind="selection"
+                    width={MARKER_SIZE}
+                    height={MARKER_SIZE}
+                    ref={highlight}
+                    x={0}
+                    y={0}
+                />
                 <DayGrid
+                    lens={false}
                     aria-label={copy.title.value}
                     cells={cells}
-                    className={`app-days-in touch-manipulation ${DOTS} ${NO_TAG}`}
+                    className={`${animated ? "app-days-in" : ""} touch-manipulation [&>button[aria-pressed=true]:not(:focus-visible)]:ring-0! [&>button[aria-pressed=true]:not(:focus-visible)]:ring-offset-0! ${DOTS} ${NO_TAG}`}
                     columns={quarter ? undefined : WEEK}
                     offset={days.lead}
-                    onPointerLeave={() => setPointed(null)}
+                    onPointerLeave={dismiss}
                     onPointerMove={(event) => {
-                        const { target } = event;
-                        point(target instanceof Element ? target.closest("button") : null);
+                        const { currentTarget, pointerType, target } = event;
+                        // The grid itself is the gap between two days, and the marker crosses it.
+                        if (pointerType !== "touch" && target instanceof Element && target !== currentTarget) {
+                            point(target.closest("button"));
+                        }
                     }}
                     onValueChange={(index) => point(box.current?.querySelectorAll("button")[index])}
                     rows={quarter ? WEEK : undefined}
                     style={tone}
-                    value={pointed?.index ?? null}
+                    value={pointed?.active ? pointed.index : null}
                 />
-                {pointed && pointedCell ? (
-                    <DayCard amount={pointedCell.amount} day={pointedCell.day} pointed={pointed} />
-                ) : null}
+                <div
+                    className="pointer-events-none invisible absolute top-0 left-0 z-30 mt-1.5 w-56 max-w-full"
+                    data-glass-skip=""
+                    ref={card}
+                >
+                    {pointedCell ? <DayCard amount={pointedCell.amount} day={pointedCell.day} /> : null}
+                </div>
             </div>
         </div>
     );
@@ -192,6 +246,7 @@ function EveryMonth() {
     const { whole } = useWholeMoney(ledger.currency);
     const letter = useMonthName("narrow");
     const short = useMonthName("short");
+    const animated = useChartMotion().animationDuration !== 0;
     const months = everyMonth(ledger, filters.range, { accounts: filters.accounts }, filters.categories);
     const tallest = Math.max(...months.months.map((month) => month.amount), 1);
     const last = lastMonthIn(filters.range, ledger.firstDayOfMonth);
@@ -201,16 +256,21 @@ function EveryMonth() {
         <section className="flex min-w-0 flex-col">
             <PanelHead action={copy.aDay({ amount: money(months.average, ledger.currency) })} title={copy.monthTitle} />
             <div className="flex flex-1 flex-col py-4" style={bar}>
-                <div className="flex min-h-40 flex-1 items-end gap-1.5">
-                    {months.months.map((month) => (
-                        <span
-                            className={`rounded-app-xs block flex-1 ${month.key === last ? "bg-(--bar)" : "bg-[color-mix(in_oklab,var(--bar)_55%,var(--color-app-fill))]"} ${month.amount > 0 ? "" : "bg-app-strong! h-0.5"}`}
-                            key={month.key}
-                            style={month.amount > 0 ? { height: `${(month.amount / tallest) * PERCENT}%` } : undefined}
-                        >
-                            <span className="sr-only">{`${short(month.key)} · ${whole(month.amount)}`}</span>
-                        </span>
-                    ))}
+                {/* A percentage height needs a definite parent, which a minimum height is not. */}
+                <div className="relative min-h-40 flex-1">
+                    <div className="absolute inset-0 flex items-end gap-1.5">
+                        {months.months.map((month) => (
+                            <span
+                                className={`rounded-app-xs block flex-1 ${animated ? "transition-[height] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)" : ""} ${month.key === last ? "bg-(--bar)" : "bg-[color-mix(in_oklab,var(--bar)_55%,var(--color-app-fill))]"} ${month.amount > 0 ? "" : "bg-app-strong! h-0.5"}`}
+                                key={month.key}
+                                style={
+                                    month.amount > 0 ? { height: `${(month.amount / tallest) * PERCENT}%` } : undefined
+                                }
+                            >
+                                <span className="sr-only">{`${short(month.key)} · ${whole(month.amount)}`}</span>
+                            </span>
+                        ))}
+                    </div>
                 </div>
                 <div className="mt-2 flex gap-1.5">
                     {months.months.map((month) => (
