@@ -1017,12 +1017,22 @@ html:active-view-transition-type(dissolve)::view-transition-group(settings-rail)
     animation: none;
 }
 
-html:active-view-transition-type(dissolve)::view-transition-old(settings-rail):not(:only-child) {
+html:active-view-transition-type(dissolve)::view-transition-old(settings-rail) {
     display: none;
 }
 
-html:active-view-transition-type(dissolve)::view-transition-new(settings-rail):not(:only-child) {
+html:active-view-transition-type(dissolve)::view-transition-new(settings-rail) {
     animation: none;
+}
+
+/* On its way into or out of settings there is only one. `:not(:only-child)` matches nothing on these. */
+html:active-view-transition-type(dissolve)::view-transition-old(settings-rail):only-child {
+    display: block;
+    animation: app-dissolve-out var(--duration-app-press) var(--ease-app-dissolve) both;
+}
+
+html:active-view-transition-type(dissolve)::view-transition-new(settings-rail):only-child {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
 html:active-view-transition-type(dissolve)::view-transition-old(app-content) {
