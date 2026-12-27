@@ -109,7 +109,6 @@ export function createSplitMotion() {
     const clear = () => {
         for (const { node } of pieces) {
             for (const name of [
-                "background-color",
                 "clip-path",
                 "display",
                 "left",
@@ -121,6 +120,9 @@ export function createSplitMotion() {
                 "width",
             ]) {
                 node.style.removeProperty(name);
+            }
+            if (node.matches(PARTS)) {
+                node.style.removeProperty("background-color");
             }
             node.style.removeProperty("--tx-reach");
             node.style.removeProperty("--tx-drop");
@@ -187,7 +189,7 @@ export function createSplitMotion() {
         );
         const nodes = roots.flatMap((root) => [root, ...partsOf(root)]);
         const measure = (): Places => new Map(nodes.map((node) => [node, node.getBoundingClientRect()] as const));
-        const flows = flowsIn(list);
+        const flows = flowsIn(box);
 
         if (dock) {
             dock.style.display = "none";

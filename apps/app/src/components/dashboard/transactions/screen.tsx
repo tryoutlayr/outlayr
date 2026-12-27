@@ -14,7 +14,7 @@ import { useLayoutMirror, useOnChange, useOnMount, useTimers } from "@outlayr/sh
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useMatch } from "@tanstack/react-router";
 import { Button } from "panelui-web/button";
-import { Fragment, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import { setPaletteOpen } from "@/components/dashboard/shell/palette-open";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { Button as AppButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { flowInside } from "@/components/ui/flow-motion";
 import { Kbd } from "@/components/ui/kbd";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
@@ -86,6 +87,7 @@ import type { LedgerList as LedgerListModel, ListParams } from "./use-ledger-lis
 import { useScreenPalette } from "./use-screen-palette";
 import type { ViewDialog } from "./view-dialogs";
 import { ViewDialogs } from "./view-dialogs-lazy";
+import { viewMotion } from "./view-motion";
 import { useTabNames } from "./view-tabs";
 
 const PAGE_SIZE = 15;
@@ -1044,7 +1046,9 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             pane?.focus({ preventScroll: true });
             return undefined;
         }
-        const openers = [...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]") ?? [])];
+        const openers = [
+            ...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]:not([inert] *)") ?? []),
+        ];
         const target = openers.find((each) => each.dataset.entryOpener === focusRequest.id);
         if (focusRequest.still) {
             // The last checked row can be scrolled away, on another page, deleted, or replaced by the finished queue.
@@ -1343,31 +1347,34 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const moves = rows.flatMap((row) => ("fromId" in row ? [row] : []));
     const moved = moves.reduce((sum, move) => sum + move.amount, 0);
     const fees = moves.reduce((sum, move) => sum + move.fees.reduce((each, fee) => each + fee.amount, 0), 0);
+    // Always a list, so that a figure two tabs share keeps its element and only what differs comes and goes.
     const footerZeroes = () => {
         if (transfers) {
-            return null;
+            return [];
         }
+        const spent = (
+            <Figure key="spent" label={words.footer.spent} tone={query.tab === "all" ? "text-app-spend" : undefined}>
+                {roll(0)}
+            </Figure>
+        );
+        const income = (
+            <Figure key="income" label={words.tabs.income} tone="text-app-income">
+                {roll(0)}
+            </Figure>
+        );
         if (query.tab === "expenses") {
-            return <Figure label={words.footer.spent}>{roll(0)}</Figure>;
+            return [spent];
         }
         if (query.tab === "income") {
-            return (
-                <Figure label={words.tabs.income} tone="text-app-income">
-                    {roll(0)}
-                </Figure>
-            );
+            return [income];
         }
-        return (
-            <>
-                <Figure label={words.tabs.income} tone="text-app-income">
-                    {roll(0)}
-                </Figure>
-                <Figure label={words.footer.spent} tone="text-app-spend">
-                    {roll(0)}
-                </Figure>
-                <Figure label={words.footer.net}>{roll(0)}</Figure>
-            </>
-        );
+        return [
+            income,
+            spent,
+            <Figure key="net" label={words.footer.net}>
+                {roll(0)}
+            </Figure>,
+        ];
     };
     const footerFigures = () => {
         if (transfers) {
@@ -1382,61 +1389,57 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             }
             const [top] = [...routes.values()].toSorted((left, right) => right.count - left.count);
             const [into] = [...net.entries()].toSorted((left, right) => right[1] - left[1]);
-            return (
-                <>
-                    {top ? (
-                        <span className="flex flex-wrap gap-2">
-                            {words.kpi.route}
-                            <span className="text-foreground font-medium wrap-anywhere">
-                                {words.transferName({
-                                    from: list.names.account(top.from),
-                                    to: list.names.account(top.to),
-                                })}
-                            </span>
+            return [
+                top ? (
+                    <span className="flex flex-wrap gap-2" key="route">
+                        {words.kpi.route}
+                        <span className="text-foreground font-medium wrap-anywhere">
+                            {words.transferName({
+                                from: list.names.account(top.from),
+                                to: list.names.account(top.to),
+                            })}
                         </span>
-                    ) : null}
-                    {into ? (
-                        <Figure
-                            label={words.kpi.netInto({ account: list.names.account(into[0]) })}
-                            tone={into[1] < 0 ? "text-app-spend" : "text-app-income"}
-                        >
-                            {roll(into[1], "always")}
-                        </Figure>
-                    ) : null}
-                </>
-            );
+                    </span>
+                ) : null,
+                into ? (
+                    <Figure
+                        key="into"
+                        label={words.kpi.netInto({ account: list.names.account(into[0]) })}
+                        tone={into[1] < 0 ? "text-app-spend" : "text-app-income"}
+                    >
+                        {roll(into[1], "always")}
+                    </Figure>
+                ) : null,
+            ];
         }
-        if (query.tab === "expenses") {
-            return <Figure label={words.footer.spent}>{roll(totals.out)}</Figure>;
-        }
-        if (query.tab === "income") {
-            return (
-                <Figure label={words.tabs.income} tone="text-app-income">
-                    {roll(totals.in, "always")}
-                </Figure>
-            );
-        }
-        const net = (
-            <Figure label={words.footer.net} tone={totals.in < totals.out ? "text-app-spend" : "text-app-income"}>
-                {roll(totals.in - totals.out, "always")}
+        const income = (
+            <Figure key="income" label={words.tabs.income} tone="text-app-income">
+                {roll(totals.in, "always")}
             </Figure>
         );
-        const breakdown = (
-            <>
-                <Figure label={words.tabs.income} tone="text-app-income">
-                    {roll(totals.in, "always")}
-                </Figure>
-                <Figure label={words.footer.spent} tone="text-app-spend">
-                    {roll(-totals.out, "always")}
-                </Figure>
-            </>
-        );
-        return (
-            <>
-                {breakdown}
-                {net}
-            </>
-        );
+        if (query.tab === "expenses") {
+            return [
+                <Figure key="spent" label={words.footer.spent}>
+                    {roll(totals.out)}
+                </Figure>,
+            ];
+        }
+        if (query.tab === "income") {
+            return [income];
+        }
+        return [
+            income,
+            <Figure key="spent" label={words.footer.spent} tone="text-app-spend">
+                {roll(-totals.out, "always")}
+            </Figure>,
+            <Figure
+                key="net"
+                label={words.footer.net}
+                tone={totals.in < totals.out ? "text-app-spend" : "text-app-income"}
+            >
+                {roll(totals.in - totals.out, "always")}
+            </Figure>,
+        ];
     };
 
     const kpis = () => {
@@ -1449,7 +1452,11 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         const value = "text-app-figure @max-sm:text-app-title font-mono font-medium tabular-nums wrap-anywhere";
         // Below 36rem (@xl) the tab menu already shows the transfer count, so the third tile would repeat it.
         return (
-            <div className="grid min-w-0 shrink-0 grid-cols-2 gap-2 @sm:gap-3.5 @[36rem]:grid-cols-3" data-parts>
+            <div
+                className="grid min-w-0 shrink-0 grid-cols-2 gap-2 @sm:gap-3.5 @[36rem]:grid-cols-3"
+                data-flow-in
+                data-parts
+            >
                 <div className={cell}>
                     <span className={label}>
                         <HugeiconsIcon
@@ -1661,10 +1668,11 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             <footer
                 className="text-app-label flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t pt-2 pb-1 xl:h-11 xl:min-h-0 xl:py-0"
                 data-page-footer
+                ref={flowInside}
             >
                 {rows.length > 0 ? (
                     <>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2" data-flow-group>
                             <Steady
                                 className="text-muted-foreground text-app-caption font-mono"
                                 widest={
@@ -1715,7 +1723,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                         </span>
                     </>
                 ) : null}
-                <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+                <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1" data-flow-group>
                     {!amountsHidden && (rows.length === 0 ? footerZeroes() : footerFigures())}
                     {perPerson && !amountsHidden
                         ? splits.map((split) => (
@@ -1864,6 +1872,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                                         !showsWeek(query, byMerchant) && "hidden"
                                     )}
                                     data-parts
+                                    data-week
                                 >
                                     <ExpenseWeek
                                         fresh={setup}
@@ -1878,9 +1887,13 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                                         onWeek={(range) => filtering({ ...range, period: null, span: null })}
                                     />
                                 </div>
-                                <Fragment key={contentKeyOf(byMerchant, view?.id ?? null, query.tab)}>
+                                <div
+                                    className="flex min-w-0 flex-1 flex-col"
+                                    key={contentKeyOf(byMerchant, view?.id ?? null, query.tab)}
+                                    ref={viewMotion}
+                                >
                                     {results()}
-                                </Fragment>
+                                </div>
                             </RowsSurface>
                         </section>
                         {inspector ? (

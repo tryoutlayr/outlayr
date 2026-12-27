@@ -146,7 +146,8 @@ export function ListToolbar({
             </Button>
             <div
                 className={cn(
-                    "text-muted-foreground focus-within:bg-app-hover rounded-app-sm flex h-9 min-w-0 flex-1 items-center gap-2 px-2",
+                    "text-muted-foreground focus-within:bg-app-hover rounded-app-sm flex h-9 min-w-0 flex-1 items-center gap-2 overflow-hidden px-2",
+                    "duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) motion-reduce:transition-none @5xl:transition-[width]",
                     !searchOpen && "max-md:hidden @5xl:w-9 @5xl:flex-none @5xl:focus-within:w-52",
                     searchOpen && "@5xl:w-52"
                 )}

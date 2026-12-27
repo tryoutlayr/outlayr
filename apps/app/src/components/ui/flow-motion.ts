@@ -10,16 +10,32 @@ interface Box {
     width: number;
 }
 
-interface Item extends Box {
-    group: Element | null;
-    /** Where it is drawn now, in the same coordinates as `y`. */
-    painted: number;
-    spring: ReturnType<typeof createSpring<"y">>;
-    /** Where layout puts it, from the item around it or from the region. */
+interface Point {
+    x: number;
     y: number;
 }
 
-function arrive(node: HTMLElement) {
+interface Item extends Box {
+    /** Where layout puts it, from the item around it or from the region. */
+    at: Point;
+    group: Element | null;
+    /** Where it is drawn now, in the same coordinates. */
+    painted: Point;
+    spring: ReturnType<typeof createSpring<"x" | "y">>;
+}
+
+/** How far an item moved sideways. One that only grew, from its start, its middle or its end, has not moved. */
+function shiftOf(moved: number, grown: number) {
+    return [moved + grown / 2, moved + grown].reduce(
+        (least, each) => (Math.abs(each) < Math.abs(least) ? each : least),
+        moved
+    );
+}
+
+const same = (one: Point, other: Point) => one.x === other.x && one.y === other.y;
+
+/** Fades in something that has just come on screen. */
+export function arrive(node: HTMLElement) {
     node.dataset.flowIn = "";
     const done = (event: AnimationEvent) => {
         if (event.target === node) {
@@ -39,7 +55,7 @@ interface Left {
     box: Box;
     copy: Node;
     height: number;
-    places: ReadonlyMap<string, number>;
+    places: ReadonlyMap<string, Point>;
 }
 interface Step extends Left {
     before: Left | undefined;
@@ -68,8 +84,19 @@ function placeOf(node: HTMLElement) {
     return { left, top };
 }
 
+const relative = (place: { left: number; top: number }, origin: { left: number; top: number }): Point => ({
+    x: place.left - origin.left,
+    y: place.top - origin.top,
+});
+
+const sizeOf = (node: HTMLElement) => ({ height: node.offsetHeight, width: node.offsetWidth });
+
 function itemsOf(region: HTMLElement) {
-    const groups = [region, ...region.querySelectorAll<HTMLElement>(GROUP)];
+    const groups = [region, ...region.querySelectorAll<HTMLElement>(GROUP)].filter(
+        // A region inside this one moves its own.
+        (group) =>
+            ![...live.keys()].some((other) => other !== region && region.contains(other) && other.contains(group))
+    );
     return groups.flatMap((group) =>
         [...group.children].filter(
             (child): child is HTMLElement =>
@@ -125,7 +152,8 @@ function leave(region: HTMLElement, copy: Node, box: Box) {
         minHeight: "",
         top: `${region.offsetTop + box.top - origin.top - region.scrollTop}px`,
         translate: "",
-        width: `${box.width}px`,
+        // The size was rounded, and in a box a hair too narrow the text would wrap.
+        width: `${box.width + 1}px`,
     });
     copy.addEventListener("animationend", ({ target }) => (target === copy ? copy.remove() : undefined));
     // Beside the region, not in it: there it would count for the region's own first and last child rules.
@@ -194,18 +222,17 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         region.style.maxHeight = `${height}px`;
     });
 
-    const track = (node: HTMLElement, y: number, place: { left: number; top: number }) => {
+    const track = (node: HTMLElement, at: Point, place: { left: number; top: number }) => {
         const item: Item = {
             ...place,
+            at,
+            ...sizeOf(node),
             group: node.parentElement,
-            height: node.offsetHeight,
-            painted: y,
-            spring: createSpring({ y }, "settle", (frame) => {
-                item.painted = frame.y;
-                node.style.translate = frame.y === item.y ? "" : `0 ${frame.y - item.y}px`;
+            painted: at,
+            spring: createSpring(at, "settle", ({ x, y }) => {
+                item.painted = { x, y };
+                node.style.translate = same(item.painted, item.at) ? "" : `${x - item.at.x}px ${y - item.at.y}px`;
             }),
-            width: node.offsetWidth,
-            y,
         };
         items.set(node, item);
     };
@@ -215,7 +242,7 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         const { maxHeight } = region.style;
         free();
         const height = region.offsetHeight;
-        const origin = placeOf(region).top;
+        const origin = placeOf(region);
         const present = new Set(itemsOf(region));
         const places = new Map([...present].map((node) => [node, placeOf(node)] as const));
         region.style.minHeight = minHeight;
@@ -223,7 +250,7 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
 
         const gone = [...items].filter(([node]) => !present.has(node));
         const arrived = [...present].filter((node) => !items.has(node));
-        const above = region.getBoundingClientRect().top - origin;
+        const above = region.getBoundingClientRect().top - origin.top;
         const inView = (top: number, tall: number) => top + above < window.innerHeight && top + above + tall > 0;
 
         for (const [node, item] of gone) {
@@ -235,31 +262,47 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
                 leave(region, copyOf(node, item.group), item);
             }
         }
+        const carried = new Map<Element, number>();
         for (const [node, place] of places) {
             const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
             const outer = around && region.contains(around) ? places.get(around) : undefined;
-            const y = place.top - (outer?.top ?? origin);
+            const at = relative(place, outer ?? origin);
             const item = items.get(node);
             if (!item) {
                 node.dataset.flowItem = "";
-                track(node, y, place);
+                track(node, at, place);
                 if (glide && !arrived.some((other) => other !== node && other.contains(node))) {
                     arrive(node);
                 }
                 continue;
             }
-            const from = item.painted;
-            const moved = y !== item.y;
-            const seen = inView(place.top, node.offsetHeight) || inView(item.top, item.height);
-            Object.assign(item, place, { height: node.offsetHeight, width: node.offsetWidth, y });
+            const { height: tall, width } = sizeOf(node);
+            // What grew around an item towards the start carried it along, and it glides for that as well.
+            const across = at.x - item.at.x + ((around && carried.get(around)) ?? 0);
+            const shift = shiftOf(across, width - item.width);
+            carried.set(node, across - shift);
+            const down = at.y - item.at.y;
+            const centered = Math.abs(down + (tall - item.height) / 2) <= 1;
+            const painted = {
+                x: at.x + item.painted.x - item.at.x - shift,
+                y: centered ? at.y + item.painted.y - item.at.y : item.painted.y,
+            };
+            const moved = shift !== 0 || !same(at, item.at);
+            const seen = inView(place.top, tall) || inView(item.top, item.height);
+            Object.assign(item, place, { at, height: tall, width });
             if (!moved) {
                 continue;
             }
-            if (glide && seen) {
-                node.style.translate = `0 ${from - y}px`;
-                item.spring.to({ y });
+            if (glide && seen && !same(painted, at)) {
+                if (same(painted, item.painted)) {
+                    node.style.translate = `${painted.x - at.x}px ${painted.y - at.y}px`;
+                } else {
+                    // Its own growth moved the place it is counted from.
+                    item.spring.jump(painted);
+                }
+                item.spring.to(at);
             } else {
-                item.spring.jump({ y });
+                item.spring.jump(at);
             }
         }
         if (!sized || height === natural) {
@@ -279,23 +322,24 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         free();
         natural = region.offsetHeight;
         size.jump({ height: natural });
-        const origin = placeOf(region).top;
+        const origin = placeOf(region);
         for (const [node, item] of items) {
             const place = placeOf(node);
             const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
-            const off = item.painted - item.y;
-            const y = place.top - (around && region.contains(around) ? placeOf(around).top : origin);
-            Object.assign(item, place, { height: node.offsetHeight, width: node.offsetWidth, y });
-            item.spring.jump({ y: y + off });
-            item.spring.to({ y });
+            const at = relative(place, around && region.contains(around) ? placeOf(around) : origin);
+            const drawnAt = { x: at.x + item.painted.x - item.at.x, y: at.y + item.painted.y - item.at.y };
+            Object.assign(item, place, { at, ...sizeOf(node) });
+            item.spring.jump(drawnAt);
+            item.spring.to(at);
         }
     };
 
     /** Where an item is drawn, counted from the region, also when it sits inside another item. */
-    const drawn = (node: HTMLElement): number => {
+    const drawn = (node: HTMLElement): Point => {
         const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
-        const outer = around && region.contains(around) ? drawn(around) : 0;
-        return (items.get(node)?.painted ?? 0) + outer;
+        const outer = around && region.contains(around) ? drawn(around) : { x: 0, y: 0 };
+        const { x, y } = items.get(node)?.painted ?? { x: 0, y: 0 };
+        return { x: x + outer.x, y: y + outer.y };
     };
 
     settle(false);
@@ -307,10 +351,10 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
         const kept = new Set([...items.keys()].filter(stays));
         for (const [node, item] of items) {
             const place = kept.has(node) ? before.places.get(node.dataset.flowKey ?? "") : undefined;
-            const off = place === undefined ? 0 : place - drawn(node);
-            if (off !== 0) {
-                item.spring.jump({ y: item.y + off });
-                item.spring.to({ y: item.y });
+            const now = drawn(node);
+            if (place && !same(place, now)) {
+                item.spring.jump({ x: item.at.x + place.x - now.x, y: item.at.y + place.y - now.y });
+                item.spring.to(item.at);
             }
             const whole = ![...kept].some((other) => node.contains(other) || other.contains(node));
             const inside = [...items.keys()].some(
@@ -342,7 +386,7 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
     changes.observe(region, { subtree: true, childList: true, characterData: true, attributeFilter: ["hidden"] });
     // A window resize, a late image or a disclosure with its own transition moves things without a mutation.
     const sizes = new ResizeObserver(() => {
-        if (shown === natural && ![...items.values()].some((item) => item.painted !== item.y)) {
+        if (shown === natural && ![...items.values()].some((item) => !same(item.painted, item.at))) {
             settle(false);
         }
     });
