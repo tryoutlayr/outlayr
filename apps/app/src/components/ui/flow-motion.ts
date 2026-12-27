@@ -1,0 +1,403 @@
+import { createSpring } from "@/lib/spring";
+
+import "./flow-motion.css";
+
+/** Layout place on the page, and size. */
+interface Box {
+    height: number;
+    left: number;
+    top: number;
+    width: number;
+}
+
+interface Item extends Box {
+    group: Element | null;
+    /** Where it is drawn now, in the same coordinates as `y`. */
+    painted: number;
+    spring: ReturnType<typeof createSpring<"y">>;
+    /** Where layout puts it, from the item around it or from the region. */
+    y: number;
+}
+
+function arrive(node: HTMLElement) {
+    node.dataset.flowIn = "";
+    const done = (event: AnimationEvent) => {
+        if (event.target === node) {
+            // Left in place, it would play again when React moves the node.
+            delete node.dataset.flowIn;
+            node.removeEventListener("animationend", done);
+        }
+    };
+    node.addEventListener("animationend", done);
+}
+
+const GROUP = "[data-flow-group], form";
+const SETTLED_MS = 100;
+
+/** What a step left on screen: a copy of itself, its height, and where its `[data-flow-key]` items were. */
+interface Left {
+    box: Box;
+    copy: Node;
+    height: number;
+    places: ReadonlyMap<string, number>;
+}
+interface Step extends Left {
+    before: Left | undefined;
+    region: HTMLElement;
+}
+const marks = new Map<string, { at: number; height: number; y: number }>();
+const steps = new Map<string, Step>();
+
+/** Layout position on the page. Unlike a client rect it ignores the translate a running glide has set. */
+function placeOf(node: HTMLElement) {
+    let left = 0;
+    let top = 0;
+    for (let at: Element | null = node; at instanceof HTMLElement; at = at.offsetParent) {
+        left += at.offsetLeft + (at === node ? 0 : at.clientLeft);
+        top += at.offsetTop + (at === node ? 0 : at.clientTop);
+    }
+    return { left, top };
+}
+
+function itemsOf(region: HTMLElement) {
+    const groups = [region, ...region.querySelectorAll<HTMLElement>(GROUP)];
+    return groups.flatMap((group) =>
+        [...group.children].filter(
+            (child): child is HTMLElement =>
+                child instanceof HTMLElement && child.offsetHeight > 0 && child.dataset.flowOut === undefined
+        )
+    );
+}
+
+/** A row only keeps its columns inside a table of its own. */
+function copyOf(node: HTMLElement, group: Element | null) {
+    const copy = node.cloneNode(true);
+    const table = group?.closest("table");
+    if (!(node instanceof HTMLTableRowElement && copy instanceof HTMLTableRowElement && group && table)) {
+        return copy;
+    }
+    const widths = [...(table.rows[0]?.cells ?? [])].map((cell) => cell.offsetWidth);
+    for (const [index, cell] of [...copy.cells].entries()) {
+        cell.style.width = `${widths[index] ?? 0}px`;
+    }
+    const alone = document.createElement("table");
+    const body = alone.createTBody();
+    alone.className = table.className;
+    body.className = group.className;
+    body.append(copy);
+    return alone;
+}
+
+/** Draws the copy where the original was, and fades it out. */
+function leave(region: HTMLElement, copy: Node, box: Box) {
+    if (!(copy instanceof HTMLElement) || !box.height) {
+        return;
+    }
+    for (const named of [copy, ...copy.querySelectorAll<HTMLElement>("[id], [name], [data-flow-in]")]) {
+        // A copied radio would take the choice from the real one through its shared name.
+        named.removeAttribute("id");
+        named.removeAttribute("name");
+        delete named.dataset.flowIn;
+    }
+    const origin = placeOf(region);
+    copy.inert = true;
+    copy.setAttribute("aria-hidden", "true");
+    copy.dataset.flowOut = "";
+    Object.assign(copy.style, {
+        height: `${box.height}px`,
+        left: `${region.offsetLeft + box.left - origin.left - region.scrollLeft}px`,
+        maxHeight: "",
+        minHeight: "",
+        top: `${region.offsetTop + box.top - origin.top - region.scrollTop}px`,
+        translate: "",
+        width: `${box.width}px`,
+    });
+    copy.addEventListener("animationend", ({ target }) => (target === copy ? copy.remove() : undefined));
+    // Beside the region, not in it: there it would count for the region's own first and last child rules.
+    region.after(copy);
+}
+
+/**
+ * Keeps a block of content from jumping when something in it arrives, leaves or changes size. Its children, and
+ * those of any form or `[data-flow-group]` inside, glide to where layout put them. The block eases to its new
+ * height, so what comes after it follows. Layout is final at once: focus, clicks and scroll targets never wait.
+ */
+export function flowMotion(region: HTMLElement | null) {
+    return region ? flow(region).stop : undefined;
+}
+
+/** The same for the inside of a dialog or a list with a height of its own: `popupMotion` or the page sizes that. */
+export function flowInside(region: HTMLElement | null) {
+    return region ? flow(region, undefined, false).stop : undefined;
+}
+
+/**
+ * For a block each step mounts again. It takes over the height of the step before it, `[data-flow-key]` items both
+ * steps have travel from where they were, and the rest of the old step dissolves into the rest of the new one.
+ */
+export function flowMotionFrom(name: string) {
+    return (region: HTMLElement | null) => {
+        if (!region) {
+            return;
+        }
+        const known = steps.get(name);
+        // Strict mode attaches the same step twice, and that is not a change of step.
+        const before = known?.region === region ? known.before : known;
+        const { left, stop } = flow(region, before);
+        steps.delete(name);
+        return () => {
+            const last = { ...left(), before, region };
+            steps.set(name, last);
+            // The next step mounts in the same commit. After it, a copy of a form must not stay in memory.
+            setTimeout(() => (steps.get(name) === last ? steps.delete(name) : undefined), 0);
+            stop();
+        };
+    };
+}
+
+function flow(region: HTMLElement, before?: Left, sized = true) {
+    const mounted = performance.now();
+    const items = new Map<HTMLElement, Item>();
+    let natural = region.offsetHeight;
+    let shown = natural;
+    const free = () => {
+        region.style.minHeight = "";
+        region.style.maxHeight = "";
+    };
+    const size = createSpring({ height: natural }, "settle", ({ height }) => {
+        shown = height;
+        if (height === natural) {
+            free();
+            return;
+        }
+        // Both limits, because a flex item ignores a plain height.
+        region.style.minHeight = `${height}px`;
+        region.style.maxHeight = `${height}px`;
+    });
+
+    const track = (node: HTMLElement, y: number, place: { left: number; top: number }) => {
+        const item: Item = {
+            ...place,
+            group: node.parentElement,
+            height: node.offsetHeight,
+            painted: y,
+            spring: createSpring({ y }, "settle", (frame) => {
+                item.painted = frame.y;
+                node.style.translate = frame.y === item.y ? "" : `0 ${frame.y - item.y}px`;
+            }),
+            width: node.offsetWidth,
+            y,
+        };
+        items.set(node, item);
+    };
+
+    const settle = (glide: boolean) => {
+        const { minHeight } = region.style;
+        const { maxHeight } = region.style;
+        free();
+        const height = region.offsetHeight;
+        const origin = placeOf(region).top;
+        const present = new Set(itemsOf(region));
+        const places = new Map([...present].map((node) => [node, placeOf(node)] as const));
+        region.style.minHeight = minHeight;
+        region.style.maxHeight = maxHeight;
+
+        const gone = [...items].filter(([node]) => !present.has(node));
+        const arrived = [...present].filter((node) => !items.has(node));
+        const above = region.getBoundingClientRect().top - origin;
+        const inView = (top: number, tall: number) => top + above < window.innerHeight && top + above + tall > 0;
+
+        for (const [node, item] of gone) {
+            items.delete(node);
+            item.spring.stop();
+            node.style.translate = "";
+            const inside = gone.some(([other]) => other !== node && other.contains(node));
+            if (glide && !inside && !node.isConnected && inView(item.top, item.height)) {
+                leave(region, copyOf(node, item.group), item);
+            }
+        }
+        for (const [node, place] of places) {
+            const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
+            const outer = around && region.contains(around) ? places.get(around) : undefined;
+            const y = place.top - (outer?.top ?? origin);
+            const item = items.get(node);
+            if (!item) {
+                node.dataset.flowItem = "";
+                track(node, y, place);
+                if (glide && !arrived.some((other) => other !== node && other.contains(node))) {
+                    arrive(node);
+                }
+                continue;
+            }
+            const from = item.painted;
+            const moved = y !== item.y;
+            const seen = inView(place.top, node.offsetHeight) || inView(item.top, item.height);
+            Object.assign(item, place, { height: node.offsetHeight, width: node.offsetWidth, y });
+            if (!moved) {
+                continue;
+            }
+            if (glide && seen) {
+                node.style.translate = `0 ${from - y}px`;
+                item.spring.to({ y });
+            } else {
+                item.spring.jump({ y });
+            }
+        }
+        if (!sized || height === natural) {
+            return;
+        }
+        natural = height;
+        if (glide) {
+            region.style.minHeight = `${shown}px`;
+            region.style.maxHeight = `${shown}px`;
+            size.to({ height });
+        } else {
+            size.jump({ height });
+        }
+    };
+
+    /** Where an item is drawn, counted from the region, also when it sits inside another item. */
+    const drawn = (node: HTMLElement): number => {
+        const around = node.parentElement?.closest<HTMLElement>("[data-flow-item]");
+        const outer = around && region.contains(around) ? drawn(around) : 0;
+        return (items.get(node)?.painted ?? 0) + outer;
+    };
+
+    settle(false);
+    if (before) {
+        const stays = (node: Element) => {
+            const key = node instanceof HTMLElement ? node.dataset.flowKey : undefined;
+            return key !== undefined && before.places.has(key);
+        };
+        const kept = new Set([...items.keys()].filter(stays));
+        for (const [node, item] of items) {
+            const place = kept.has(node) ? before.places.get(node.dataset.flowKey ?? "") : undefined;
+            const off = place === undefined ? 0 : place - drawn(node);
+            if (off !== 0) {
+                item.spring.jump({ y: item.y + off });
+                item.spring.to({ y: item.y });
+            }
+            const whole = ![...kept].some((other) => node.contains(other) || other.contains(node));
+            const inside = [...items.keys()].some(
+                (other) => other !== node && other.contains(node) && ![...kept].some((it) => other.contains(it))
+            );
+            if (whole && !inside && getComputedStyle(node).animationName === "none") {
+                arrive(node);
+            }
+        }
+        if (before.copy instanceof HTMLElement) {
+            const keys = new Set([...kept].map((node) => node.dataset.flowKey));
+            for (const node of before.copy.querySelectorAll<HTMLElement>("[data-flow-key]")) {
+                if (keys.has(node.dataset.flowKey)) {
+                    node.style.visibility = "hidden";
+                }
+            }
+            before.copy.style.background = "none";
+            before.copy.style.borderColor = "transparent";
+            leave(region, before.copy, before.box);
+        }
+        if (before.height !== natural) {
+            size.jump({ height: before.height });
+            size.to({ height: natural });
+        }
+    }
+    const changes = new MutationObserver(() => settle(performance.now() - mounted > SETTLED_MS));
+    changes.observe(region, { subtree: true, childList: true, characterData: true, attributeFilter: ["hidden"] });
+    // A window resize, a late image or a disclosure with its own transition moves things without a mutation.
+    const sizes = new ResizeObserver(() => {
+        if (shown === natural && ![...items.values()].some((item) => item.painted !== item.y)) {
+            settle(false);
+        }
+    });
+    sizes.observe(region);
+    return {
+        left: () => ({
+            box: { ...placeOf(region), height: natural, width: region.offsetWidth },
+            copy: region.cloneNode(true),
+            height: shown,
+            places: new Map([...items.keys()].map((node) => [node.dataset.flowKey ?? "", drawn(node)])),
+        }),
+        stop: () => {
+            changes.disconnect();
+            sizes.disconnect();
+            size.stop();
+            free();
+            for (const [node, item] of items) {
+                item.spring.stop();
+                node.style.translate = "";
+            }
+        },
+    };
+}
+
+/**
+ * The item under a pointer once every glide is over. Aiming a drag at what is painted would swap a row back while it
+ * still travels under the pointer.
+ */
+export function restingUnder<Row extends HTMLElement>(rows: Iterable<Row>, y: number) {
+    for (const row of rows) {
+        const { height, top } = row.getBoundingClientRect();
+        const from = top - (Number.parseFloat(row.style.translate.split(" ")[1] ?? "") || 0);
+        if (y >= from && y < from + height) {
+            return { half: y < from + height / 2 ? ("top" as const) : ("bottom" as const), row };
+        }
+    }
+    return null;
+}
+
+const CURRENT = "[data-on], [aria-current]";
+
+/**
+ * The one background behind a list's current row, drawn by its `[data-flow-mark]`. It travels when the current row
+ * changes, also when a step mounts the whole list again, and it sticks to its row when only the layout moved.
+ */
+export function markMotion(name: string) {
+    return (list: HTMLElement | null) => {
+        const mark = list?.querySelector<HTMLElement>("[data-flow-mark]");
+        if (!list || !mark) {
+            return;
+        }
+        const last = marks.get(name);
+        let row: HTMLElement | null = null;
+        let goal = { height: 0, y: 0 };
+        let painted = last && performance.now() - last.at < SETTLED_MS ? last : undefined;
+        const spring = createSpring({ height: painted?.height ?? 0, y: painted?.y ?? 0 }, "settle", ({ height, y }) => {
+            painted = { at: 0, height, y };
+            mark.style.translate = `0 ${y}px`;
+            mark.style.height = `${height}px`;
+        });
+        const align = () => {
+            const current = list.querySelector<HTMLElement>(CURRENT);
+            mark.hidden = !current?.offsetHeight;
+            if (!current || mark.hidden) {
+                row = null;
+                return;
+            }
+            const next = { height: current.offsetHeight, y: placeOf(current).top - placeOf(list).top };
+            const travels = painted && current !== row;
+            if (!travels && current === row && next.y === goal.y && next.height === goal.height) {
+                return;
+            }
+            goal = next;
+            row = current;
+            if (travels) {
+                spring.to(next);
+            } else {
+                spring.jump(next);
+            }
+        };
+        align();
+        const changes = new MutationObserver(align);
+        changes.observe(list, { attributeFilter: ["aria-current", "data-on"], childList: true, subtree: true });
+        const sizes = new ResizeObserver(align);
+        sizes.observe(list);
+        return () => {
+            changes.disconnect();
+            sizes.disconnect();
+            spring.stop();
+            if (painted) {
+                marks.set(name, { ...painted, at: performance.now() });
+            }
+        };
+    };
+}
