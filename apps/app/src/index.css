@@ -1313,7 +1313,8 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 
 /* A row crossing others is solid, except over the mark of a chosen row, which is drawn behind it. */
 [data-flow-over]:not(:has([data-carried])) {
-    background-color: var(--color-app-bg);
+    z-index: 1;
+    background-color: var(--color-app-page);
 }
 
 /* The fading copy of a removed row (lib/reflow.ts) must not play its entrance again. */
