@@ -1273,10 +1273,19 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     opacity: 1;
 }
 
+/* The same ring as a selection, because it is the one that keeps its shape while the entry pane opens. */
 .app-tx-row:has(:focus-visible) {
     background-color: transparent;
-    outline: 2px solid var(--color-app-tint);
-    outline-offset: -2px;
+}
+
+.app-tx-row:has(:focus-visible)::after {
+    border-width: 2px;
+    opacity: 1;
+    transition: none;
+}
+
+.app-tx-row:not([data-state="selected"], [data-state="picked"]):has(:focus-visible)::after {
+    background-color: transparent;
 }
 
 .app-tx-detail .app-step-in[data-step],

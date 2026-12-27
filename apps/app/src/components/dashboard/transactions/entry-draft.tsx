@@ -4,7 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { PICKABLE_CURRENCY_CODES } from "@outlayr/money/catalog";
 import { firstAvailableColor } from "@outlayr/money/category-rules";
 import { decimalsFor } from "@outlayr/money/currency";
-import { useOnChange, useOnMount, useTimers } from "@outlayr/shared/lifecycle";
+import { useOnChange, useOnMount, useTimers, useWhen } from "@outlayr/shared/lifecycle";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { Sheet } from "panelui-web/sheet";
 import { useRef, useState } from "react";
@@ -93,9 +93,12 @@ interface EntryDraftProps {
     mode: "pane" | "sheet";
     onClose: () => void;
     onCreated: (id: string) => void;
+    /** Called once the sheet has slid away, so it can be unmounted. */
+    onExited?: () => void;
+    open?: boolean;
 }
 
-function EntryDraft({ initialIncome = false, mode, onClose, onCreated }: EntryDraftProps) {
+function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited, open: shown }: EntryDraftProps) {
     const { ledger, overview } = useDashboard();
     const { open } = useAccountFlows();
     const committer = useLedgerCommitter(entryNotices);
@@ -143,13 +146,16 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated }: EntryDr
         }
         onClose();
     });
-    const focusAmount = () => amountBox.current?.querySelector<HTMLInputElement>("input")?.focus();
+    const focusAmount = () =>
+        amountBox.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: mode === "sheet" });
     useOnMount(() => {
         focusAmount();
-        if (mode === "sheet") {
-            // The sheet's popup takes focus for itself once it opens, so focus the amount a frame after that.
-            timers.frame(() => timers.frame(focusAmount));
-        }
+        return undefined;
+    });
+    useWhen(shown === true, () => {
+        // The sheet's popup takes focus for itself once it opens, so focus the amount a frame after that.
+        timers.frame(() => timers.frame(focusAmount));
+        return undefined;
     });
     useOnChange([round], () => {
         focusAmount();
@@ -517,7 +523,12 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated }: EntryDr
         );
     }
     return (
-        <Sheet onOpenChange={(next) => (next ? undefined : requestCancel())} open side={wide ? "right" : "bottom"}>
+        <Sheet
+            onOpenChange={(next) => (next ? undefined : requestCancel())}
+            onOpenChangeComplete={(next) => (next ? undefined : onExited?.())}
+            open={shown}
+            side={wide ? "right" : "bottom"}
+        >
             <SheetContent className="flex min-h-0 flex-col" showClose={false} size={wide ? "auto" : "full"}>
                 <div className="border-border flex min-h-[54px] shrink-0 items-center gap-2 border-b px-2">
                     <Button
@@ -557,14 +568,12 @@ export function EntryDraftPane({
     return <EntryDraft initialIncome={initialIncome} mode="pane" onClose={onClose} onCreated={onCreated} />;
 }
 
-export function EntryDraftSheet({
-    initialIncome,
-    onClose,
-    onCreated,
-}: {
-    initialIncome?: boolean;
-    onClose: () => void;
-    onCreated: (id: string) => void;
-}) {
-    return <EntryDraft initialIncome={initialIncome} mode="sheet" onClose={onClose} onCreated={onCreated} />;
+export function EntryDraftSheet({ open, ...props }: Omit<EntryDraftProps, "mode">) {
+    // A sheet mounted already open has nowhere to slide from.
+    const [mounted, setMounted] = useState(false);
+    useOnMount(() => {
+        setMounted(true);
+        return undefined;
+    });
+    return <EntryDraft {...props} mode="sheet" open={open === true && mounted} />;
 }

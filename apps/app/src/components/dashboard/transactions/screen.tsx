@@ -776,10 +776,27 @@ function DeskSheet({
     onCloseDraft: () => void;
     onCreatedDraft: (id: string) => void;
 }) {
-    if (drafting && !docked) {
-        return <EntryDraftSheet initialIncome={draftIncome} onClose={onCloseDraft} onCreated={onCreatedDraft} />;
+    const open = drafting && !docked;
+    // The draft stays mounted while it slides away, and each opening starts a fresh one.
+    const [draft, setDraft] = useState({ id: 0, open: false, present: false });
+    if (draft.open !== open) {
+        setDraft({ id: open ? draft.id + 1 : draft.id, open, present: true });
     }
-    return <EntrySheet {...sheet} />;
+    return (
+        <>
+            <EntrySheet {...sheet} open={open ? false : sheet.open} />
+            {draft.present ? (
+                <EntryDraftSheet
+                    initialIncome={draftIncome}
+                    key={draft.id}
+                    onClose={onCloseDraft}
+                    onCreated={onCreatedDraft}
+                    onExited={() => setDraft((last) => (last.open ? last : { ...last, present: false }))}
+                    open={open}
+                />
+            ) : null}
+        </>
+    );
 }
 
 /** The longest total that fits beside the buttons of a phone's selection bar. */
