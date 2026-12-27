@@ -1,3 +1,4 @@
+import { readStart } from "@outlayr/money/installments-by-month";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, gte, isNull, lte } from "drizzle-orm";
 
@@ -9,6 +10,7 @@ import { monthRecap } from "@/domain/month-recap";
 import type { MonthRecap, RecapRow } from "@/domain/month-recap";
 import { useLanguage } from "@/i18n/context";
 
+import { useSchedules } from "./installment-schedules";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
 import { useValuation } from "./use-valuation";
@@ -18,6 +20,8 @@ export function useMonthRecap(db: Database, nowMs: number, month: Date): MonthRe
     const zone = useLedgerZone(db);
     const { shiftMonthStart, firstOfMonth } = zonedCalendar(zone);
     const queryStart = shiftMonthStart(firstOfMonth(month), -1);
+    const schedules = useSchedules(db);
+    const from = readStart(queryStart, schedules);
 
     const txData = useLiveQuery(
         transactions,
@@ -38,11 +42,11 @@ export function useMonthRecap(db: Database, nowMs: number, month: Date): MonthRe
                 .where(
                     and(
                         isNull(transactions.deletedAt),
-                        gte(transactions.date, queryStart),
+                        gte(transactions.date, from),
                         lte(transactions.date, new Date(nowMs))
                     )
                 ),
-        [nowMs, queryStart.getTime()],
+        [nowMs, from.getTime()],
         nowMs
     );
     const catData = useLiveQuery(categories, () => db.select().from(categories).where(isNull(categories.deletedAt)));
@@ -66,5 +70,15 @@ export function useMonthRecap(db: Database, nowMs: number, month: Date): MonthRe
     }));
     const parts = useParts(db, categoriesById);
 
-    return monthRecap({ categoriesById, language, month, now: new Date(nowMs), parts, rows, valuation, zone });
+    return monthRecap({
+        categoriesById,
+        language,
+        month,
+        now: new Date(nowMs),
+        parts,
+        rows,
+        schedules,
+        valuation,
+        zone,
+    });
 }

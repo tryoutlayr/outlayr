@@ -1,3 +1,4 @@
+import { countedLedger, readStart } from "@outlayr/money/installments-by-month";
 import { isPayoffPlan } from "@outlayr/money/savings-goal";
 import { valuedByPart } from "@outlayr/money/split";
 import { limitIn, limitQuotes } from "@outlayr/money/valuation";
@@ -24,6 +25,7 @@ import { occurrencesBetween } from "@/domain/upcoming";
 
 import { budgetPlansQuery } from "./budget-plans-core";
 import { kept } from "./deletion-plan";
+import { useSchedules } from "./installment-schedules";
 import { useLiveQuery } from "./live-query";
 import { useUpcomingTransactions } from "./log-filtered";
 import { useSavingsGoals } from "./savings-goals";
@@ -81,6 +83,9 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
         db.select().from(categories).where(isNull(categories.deletedAt))
     );
     const pending = usePendingDeletes();
+    const purchases = useSchedules(db);
+    const loggedSince = new Date(lookback);
+    const from = readStart(loggedSince, purchases);
     const logged = useLiveQuery(
         transactions,
         () =>
@@ -100,12 +105,12 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
                 .where(
                     and(
                         isNull(transactions.deletedAt),
-                        gte(transactions.date, new Date(lookback)),
+                        gte(transactions.date, from),
                         lte(transactions.date, now),
                         kept("transactions", pending)
                     )
                 ),
-        [lookback, nowMs, pending],
+        [from.getTime(), nowMs, pending],
         nowMs
     );
     const planRows = useLiveQuery(budgetPlans, () => budgetPlansQuery(db, monthKey(year, 0), monthKey(year, 11)), [
@@ -164,7 +169,14 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
         meta.set(id, { color: null, emoji: null, icon: null, id, income, name: null, plannable: false });
     }
 
-    const expandedLogged = valuedByPart(logged, parts, displayCurrency, rates);
+    // An installment not due yet is in neither: `scheduled` holds only what will be logged as an entry.
+    const { byCategory: expandedLogged } = countedLedger(
+        logged,
+        { now, since: loggedSince },
+        { parts, schedules: purchases },
+        displayCurrency,
+        rates
+    );
     let exact = !expandedLogged.some((row) => row.unvalued);
     const flows: PlanFlow[] = expandedLogged.map((row) => ({
         amount: row.amount,

@@ -322,7 +322,7 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
     const whole = (value: number) => formatAmount(value, currency, false);
     const entryMoney = (value: number, code: string | null) => formatAmount(value, code ?? currency, showCents);
 
-    const { budgets, categoriesById, categoryRows, contributions, entries, wholeContributions } =
+    const { budgets, categoriesById, categoryRows, contributions, entries, logged, wholeContributions } =
         yield* loadWidgetLedger(db, now, calendar);
     const watchEntries = yield* buildWatchEntries(db, now, entries, entryMoney, zone);
     const until = justAfter(now);
@@ -364,7 +364,7 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
         },
         Log: {
             chrome: WIDGET_PALETTE,
-            todayCount: countExpenses(wholeContributions, today, now),
+            todayCount: countExpenses(logged, today, now),
             todayLabel: translateNow("common.today").toUpperCase(),
             todaySpent: approximateAmount(
                 money(sumExpenses(wholeContributions, today, now)),
@@ -425,6 +425,7 @@ const loadWidgetLedger = Effect.fn("Widgets.loadLedger")(function* loadWidgetLed
     const since = historyStart(now, calendar, recent.at(-1)?.date ?? now, [main, ...categoryBudgets]);
     const {
         entries: wholeContributions,
+        logged,
         rows: contributions,
         wholeById,
     } = yield* loadContributionLedger(db, now, valuation, since);
@@ -444,7 +445,7 @@ const loadWidgetLedger = Effect.fn("Widgets.loadLedger")(function* loadWidgetLed
         categories: categoryBudgets.map((row) => ({ row, ...categoryBudgetFigures(row, expenses, at) })),
         main: main ? { row: main, ...overallBudgetFigures(main, wholeExpenses, at) } : null,
     };
-    return { budgets, categoriesById, categoryRows, contributions, entries, valuation, wholeContributions };
+    return { budgets, categoriesById, categoryRows, contributions, entries, logged, valuation, wholeContributions };
 });
 
 type WidgetLedger = Effect.Success<ReturnType<typeof loadWidgetLedger>>;
@@ -463,11 +464,8 @@ export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* load
 ) {
     const settings = yield* loadSettings(db, zone);
     const today = zonedCalendar(zone).startOfDay(now);
-    const { budgets, categoriesById, contributions, entries, valuation, wholeContributions } = yield* loadWidgetLedger(
-        db,
-        now,
-        settings.calendar
-    );
+    const { budgets, categoriesById, contributions, entries, logged, valuation, wholeContributions } =
+        yield* loadWidgetLedger(db, now, settings.calendar);
     const budget = budgets.main ?? worstBudget(budgets.categories);
     return {
         ...settings,
@@ -485,7 +483,7 @@ export const loadWidgetFigures = Effect.fn("Widgets.loadFigures")(function* load
         categoriesById,
         contributions,
         entries,
-        todayCount: countExpenses(wholeContributions, today, now),
+        todayCount: countExpenses(logged, today, now),
         todaySpent: sumExpenses(wholeContributions, today, now),
         valuation,
         wholeContributions,
@@ -633,7 +631,7 @@ function sumExpenses(rows: readonly Contribution[], start: Date, now: Date): num
     return total;
 }
 
-function countExpenses(rows: readonly Contribution[], start: Date, now: Date): number {
+function countExpenses(rows: readonly Pick<Contribution, "date" | "id" | "income">[], start: Date, now: Date): number {
     const ids = new Set<string>();
     for (const row of rows) {
         const t = row.date.getTime();

@@ -30,7 +30,7 @@ const at = (y: number, m: number, d: number, h = 0, min = 0): Date => new Date(y
 const NOW = at(2025, 7, 15, 12, 0);
 
 function makeDb() {
-    return testSpendDb(sqliteWithTables("categories", "transactions", "transactionSplits"));
+    return testSpendDb(sqliteWithTables("appMeta", "categories", "transactions", "transactionSplits"));
 }
 
 async function seed(db: TestDb): Promise<void> {

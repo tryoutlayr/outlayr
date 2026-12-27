@@ -1,6 +1,7 @@
 import { windowEndMs } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { valueDatedRowsIn } from "@outlayr/money/valuation";
+import { countedLedger, readStart } from "@outlayr/money/installments-by-month";
+import type { SchedulesByPurchase } from "@outlayr/money/installments-by-month";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
@@ -38,6 +39,7 @@ export interface CardsContext {
     nowMs: number;
     offset: number;
     period: InsightsPeriod;
+    schedules: SchedulesByPurchase;
     subscriptions: SubscriptionDetail | null;
     window: BudgetWindow;
 }
@@ -61,17 +63,22 @@ function OverLimitCard({
     const { language } = useLanguage();
     const router = useRouter();
     const { displayCurrency, rates } = useValuation(context.db);
+    const lastMs = windowEndMs(context.window, context.nowMs);
     const rows = useBudgetContributions(
         context.db,
         card.categoryId,
-        context.window.start,
-        windowEndMs(context.window, context.nowMs)
+        readStart(context.window.start, context.schedules),
+        lastMs
     );
-    const valued = valueDatedRowsIn(rows, displayCurrency, rates);
-    const sizes = valued.map((value) => value ?? -Infinity);
-    const biggest = sizes.indexOf(Math.max(...sizes));
-    const row = rows[biggest];
-    const biggestValue = valued[biggest] ?? null;
+    // `rows` hold only this category's share, so there are no parts left to cut.
+    const { entries } = countedLedger(
+        rows,
+        { now: new Date(lastMs), since: context.window.start },
+        { parts: new Map(), schedules: context.schedules },
+        displayCurrency,
+        rates
+    );
+    const [biggest] = entries.filter((row) => !row.unvalued).sort((a, b) => b.amount - a.amount);
     const budgetId = context.budgetIds.get(card.categoryId);
 
     const now = new Date(context.nowMs);
@@ -83,15 +90,11 @@ function OverLimitCard({
     });
 
     let evidence: string | undefined;
-    if (row) {
-        const named = row.note.trim();
-        const amount =
-            biggestValue === null
-                ? money.amount(row.amount, row.currency ?? displayCurrency)
-                : money.exact(biggestValue);
+    if (biggest) {
+        const named = biggest.note.trim();
         evidence = t(named ? "insights.answers.limit.evidence" : "insights.answers.limit.evidenceUnnamed", {
-            amount,
-            date: formatSentenceDate(row.date, language, context.calendar.zone),
+            amount: money.exact(biggest.amount),
+            date: formatSentenceDate(biggest.date, language, context.calendar.zone),
             name: named,
             spent: money.exact(card.spent),
         });

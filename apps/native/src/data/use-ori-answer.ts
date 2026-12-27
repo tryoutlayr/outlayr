@@ -1,5 +1,6 @@
 import type { VoiceQuestion } from "@outlayr/backend/confect/lib/voiceQuestion";
 import { accountBalance } from "@outlayr/money/account-balance";
+import { readStart } from "@outlayr/money/installments-by-month";
 import { and, getTableColumns, gt, gte, isNull, lte, or } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -14,6 +15,7 @@ import { useAccounts, useOpenAccounts, useOverviewOf } from "./accounts";
 import { useExpenseContributions, useMainBudget, usePerCategoryBudgets } from "./budgets";
 import { goesWithPendingDelete } from "./card-fees-core";
 import { kept } from "./deletion-plan";
+import { useSchedules } from "./installment-schedules";
 import { useLiveQuery } from "./live-query";
 import { useUpcomingTransactions } from "./log-filtered";
 import { buildUpcomingAnswer } from "./ori-upcoming";
@@ -47,7 +49,8 @@ export function useMeasureAnswer(
     const pending = usePendingDeletes();
     const now = new Date(nowMs);
     const { previous, start } = resolveOriWindow(question.period, now, calendar, language);
-    const fromMs = (previous?.start ?? start).getTime();
+    const schedules = useSchedules(db);
+    const fromMs = readStart(previous?.start ?? start, schedules).getTime();
     const rows = useLiveQuery(
         transactions,
         () =>
@@ -86,6 +89,7 @@ export function useMeasureAnswer(
         now,
         parts,
         question,
+        schedules,
         transactions: rows,
         valuation,
     });

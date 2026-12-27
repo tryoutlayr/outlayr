@@ -1,15 +1,13 @@
 import { useAtomMount } from "@effect/atom-react/Hooks";
 import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budget-figures";
 import { carryWindows } from "@outlayr/money/budget-rollover";
-import { contributionsOf } from "@outlayr/money/budget-spent";
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { advanceBudgetWindow, periodsBackTo, shiftWindow, windowEndMs } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { utcDateString } from "@outlayr/money/dates";
-import { allocationsFor } from "@outlayr/money/split";
-import type { PartsByEntry } from "@outlayr/money/split";
-import { limitQuotes, sumValuedIn, valueDatedRowsIn } from "@outlayr/money/valuation";
-import type { DatedValuable, RateTable } from "@outlayr/money/valuation";
+import { countedContributions, readStart } from "@outlayr/money/installments-by-month";
+import { limitQuotes, sumValuedIn } from "@outlayr/money/valuation";
+import type { RateTable } from "@outlayr/money/valuation";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, or } from "drizzle-orm";
@@ -32,6 +30,7 @@ import { expenseContributionQuery } from "./budget-spent";
 import { budgetsRepo, nextBudgetStart, trimmedBudgetName } from "./budgets-core";
 import { useCategoryMeta } from "./categories";
 import type { CategoryMetaRow } from "./categories";
+import { useSchedules } from "./installment-schedules";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
 import { categoryScopedRows, partInScope } from "./splits-core";
@@ -153,26 +152,21 @@ export function earliestDate(rows: readonly { date: Date }[]): Date | null {
 }
 
 export function expenseContributionsFrom(
-    rows: readonly (DatedValuable & { categoryId: string | null; id: string })[],
-    parts: PartsByEntry,
+    rows: Parameters<typeof countedContributions>[0],
+    window: Parameters<typeof countedContributions>[1],
+    books: Parameters<typeof countedContributions>[2],
     categoryMeta: ReadonlyMap<string, { parentId: string | null }>,
     displayCurrency: string,
     rates: RateTable
 ): ExpenseContribution[] {
-    const values = valueDatedRowsIn(rows, displayCurrency, rates);
-    return rows.flatMap((row, index) => {
-        const value = values[index] ?? null;
-        const whole = {
-            amount: value ?? 0,
-            categoryId: row.categoryId,
-            date: row.date,
-            id: row.id,
-            unvalued: value === null,
-        };
-        return contributionsOf(whole, allocationsFor(whole, parts.get(row.id) ?? []), (categoryId) =>
-            categoryId ? (categoryMeta.get(categoryId)?.parentId ?? null) : null
-        );
-    });
+    return countedContributions(
+        rows,
+        window,
+        books,
+        (categoryId) => (categoryId ? (categoryMeta.get(categoryId)?.parentId ?? null) : null),
+        displayCurrency,
+        rates
+    );
 }
 
 // `useLiveQuery` registers a listener per call: call this once per screen and thread the result down, or one insert
@@ -185,16 +179,27 @@ export function useExpenseContributions(
     const pending = usePendingDeletes();
     const categoryMeta = useCategoryMeta(db);
     const parts = useParts(db, categoryMeta);
+    const schedules = useSchedules(db);
+    const now = new Date(nowMs);
+    const since = sinceMs === null ? null : new Date(sinceMs);
+    const from = since && readStart(since, schedules);
     const data = useLiveQuery(
         transactions,
-        () => expenseContributionQuery(db, new Date(nowMs), sinceMs === null ? null : new Date(sinceMs), pending),
-        [nowMs, sinceMs, pending],
+        () => expenseContributionQuery(db, now, from, pending),
+        [nowMs, from?.getTime() ?? null, pending],
         nowMs
     );
 
     const valuation = useValuation(db);
 
-    return expenseContributionsFrom(data, parts, categoryMeta, valuation.displayCurrency, valuation.rates);
+    return expenseContributionsFrom(
+        data,
+        { now, since },
+        { parts, schedules },
+        categoryMeta,
+        valuation.displayCurrency,
+        valuation.rates
+    );
 }
 
 function categoryBudgetView(
@@ -421,6 +426,7 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
     const earliest = useEarliestContribution(db, row?.categoryId ?? null);
     // The same read the list uses, so the list and its detail can't disagree on what a window inherited.
     const contributions = useExpenseContributions(db, nowMs);
+    const byInstallment = useMeta(db, "installmentsByMonth");
 
     let budget: CategoryBudgetView | null = null;
     if (row && window) {
@@ -430,7 +436,8 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
             periodOffset,
             zone,
             rates,
-            spent: sumValuedIn(windowTransactions, displayCurrency, rates),
+            // The list holds purchases whole, so by installment only the contributions tell what the window took.
+            spent: byInstallment ? undefined : sumValuedIn(windowTransactions, displayCurrency, rates),
         });
         const meta = row.categoryId ? categoryMeta.get(row.categoryId) : undefined;
         budget = categoryBudgetView(row, figures, meta);

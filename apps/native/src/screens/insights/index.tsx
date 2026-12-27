@@ -323,6 +323,7 @@ export function Insights() {
                 nowMs,
                 offset,
                 period,
+                schedules: result.schedules,
                 subscriptions: answered.subscriptions,
                 window: progress.window,
             }}

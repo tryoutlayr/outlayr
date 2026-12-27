@@ -1,5 +1,6 @@
 import { overallBudgetFigures } from "@outlayr/money/budget-figures";
 import { BUDGET_TYPE, startOfPeriod } from "@outlayr/money/budget-window";
+import { COUNTED_WHOLE } from "@outlayr/money/installments-by-month";
 import { buildRateTable } from "@outlayr/money/valuation";
 import { monthKeyAt, monthKeyWindow } from "@outlayr/money/year-plan";
 import { namedZone } from "@outlayr/money/zoned-calendar";
@@ -99,6 +100,7 @@ test("a Monday week keeps Sunday evening in its seventh slot after Madrid has mo
         now,
         parts: new Map(),
         rows,
+        schedules: COUNTED_WHOLE,
         valuation,
         week,
         zone,
@@ -114,7 +116,16 @@ test("December stays open through the first Madrid hours of New Year", () => {
     expect(december?.end).toStrictEqual(new Date("2027-01-01T04:00Z"));
     const now = new Date("2027-01-01T04:00Z");
     const month = recapMonth(undefined, now, zone);
-    const recap = monthRecap({ categoriesById: new Map(), month, now, parts: new Map(), rows: [row], valuation, zone });
+    const recap = monthRecap({
+        categoriesById: new Map(),
+        month,
+        now,
+        parts: new Map(),
+        rows: [row],
+        schedules: COUNTED_WHOLE,
+        valuation,
+        zone,
+    });
     expect(recap.spent).toBe(20);
     expect(recap.days.at(-1)).toBe(true);
 });

@@ -2,6 +2,7 @@ import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budg
 import { spentForCategory, spentForMain } from "@outlayr/money/budget-spent";
 import { BUDGET_TYPE, startOfPeriod } from "@outlayr/money/budget-window";
 import { firstOfMonth, startOfDay } from "@outlayr/money/calendar";
+import { COUNTED_WHOLE } from "@outlayr/money/installments-by-month";
 import { buildRateTable, limitIn } from "@outlayr/money/valuation";
 import { and, eq, getTableColumns, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
@@ -613,7 +614,14 @@ describe("the tab bar's bounded read", () => {
 
     function figuresReading(rows: Budget[], since: number | null) {
         const read = expenseContributionQuery(db, NOW, since === null ? null : new Date(since)).all();
-        const contributions = expenseContributionsFrom(read, new Map(), categoryMeta, DISPLAY, rates);
+        const contributions = expenseContributionsFrom(
+            read,
+            { now: NOW },
+            { parts: new Map(), schedules: COUNTED_WHOLE },
+            categoryMeta,
+            DISPLAY,
+            rates
+        );
         const figures = rows.map((row) => {
             const { amount, carry, spent } = categoryBudgetFigures(row, contributions, {
                 displayCurrency: DISPLAY,
@@ -656,7 +664,8 @@ describe("an expense split across categories", () => {
         const parts = partsByEntryIn(livePartsQuery(db).all(), categoryIds);
         return expenseContributionsFrom(
             expenseContributionQuery(db, NOW).all(),
-            parts,
+            { now: NOW },
+            { parts, schedules: COUNTED_WHOLE },
             categoryIds,
             "USD",
             buildRateTable([])

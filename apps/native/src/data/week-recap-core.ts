@@ -1,4 +1,5 @@
 import { addDays, startOfDay, startOfWeek } from "@outlayr/money/calendar";
+import { readStart } from "@outlayr/money/installments-by-month";
 import { and, gte, isNull, lte } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -9,6 +10,7 @@ import type { CategoryMeta } from "@/domain/insights";
 import { weekRecap } from "@/domain/week-recap";
 import type { Language } from "@/i18n/languages";
 
+import { loadSchedules } from "./installment-schedules";
 import { livePartsQuery, partsByEntryIn } from "./splits-core";
 import { loadValuationIn } from "./valuation-source";
 
@@ -39,6 +41,7 @@ export const loadWeekRecap = Effect.fn("WeekRecapCore.loadWeekRecap")(function* 
     { currency, firstWeekday, language, now, week }: WeekRecapReadInput
 ) {
     const queryStart = startOfDay(addDays(startOfWeek(week, firstWeekday), -7));
+    const schedules = yield* loadSchedules(db);
 
     const [txData, catData, partData, valuation] = yield* Effect.all(
         [
@@ -61,7 +64,7 @@ export const loadWeekRecap = Effect.fn("WeekRecapCore.loadWeekRecap")(function* 
                         .where(
                             and(
                                 isNull(transactions.deletedAt),
-                                gte(transactions.date, queryStart),
+                                gte(transactions.date, readStart(queryStart, schedules)),
                                 lte(transactions.date, now)
                             )
                         ),
@@ -97,5 +100,5 @@ export const loadWeekRecap = Effect.fn("WeekRecapCore.loadWeekRecap")(function* 
     }));
     const parts = partsByEntryIn(partData, categoriesById);
 
-    return weekRecap({ categoriesById, firstWeekday, language, now, parts, rows, valuation, week });
+    return weekRecap({ categoriesById, firstWeekday, language, now, parts, rows, schedules, valuation, week });
 });

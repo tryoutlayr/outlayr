@@ -1,6 +1,7 @@
 import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budget-figures";
 import { currencyTotals } from "@outlayr/money/currency-totals";
 import { utcDateString } from "@outlayr/money/dates";
+import { readStart } from "@outlayr/money/installments-by-month";
 import { landingDate, RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, inArray, isNull } from "drizzle-orm";
@@ -22,6 +23,7 @@ import { budgetReadStart, expenseContributionsFrom } from "./budgets";
 import { trimmedBudgetName } from "./budgets-core";
 import { useCategoryMeta } from "./categories";
 import { withoutBilledCuotas } from "./due-payments";
+import { useSchedules } from "./installment-schedules";
 import { NO_READ, useLiveQuery } from "./live-query";
 import { useRunwayLedger } from "./runway";
 import { useParts } from "./splits";
@@ -53,16 +55,21 @@ export function useOriToday(db: Database, nowMs: number, about?: OriAbout) {
     ].filter((row) => row.id !== pendingId);
     const start = Math.min(...limits.map((row) => budgetReadStart(row, now, zone)));
     const since = Number.isFinite(start) ? new Date(utcDateString(start)) : null;
+    const schedules = useSchedules(db);
+    const from = since && readStart(since, schedules);
     const expenses = useLiveQuery(
         transactions,
-        () => (since ? expenseContributionQuery(db, now, since, pending) : NO_READ),
-        [nowMs, since?.getTime(), pending],
+        () => (from ? expenseContributionQuery(db, now, from, pending) : NO_READ),
+        [nowMs, from?.getTime(), pending],
         nowMs
     );
     const currencies = new Set(limits.map((row) => row.currency ?? runway.currency));
     const { rates } = useValuationIn(db, runway.currency, [...currencies]);
     const values = new Map(
-        [...currencies].map((code) => [code, expenseContributionsFrom(expenses, parts, categories, code, rates)])
+        [...currencies].map((code) => [
+            code,
+            expenseContributionsFrom(expenses, { now, since }, { parts, schedules }, categories, code, rates),
+        ])
     );
     const current = limits.map((row) => {
         const currency = row.currency ?? runway.currency;

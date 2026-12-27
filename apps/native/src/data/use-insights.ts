@@ -1,5 +1,5 @@
-import { rowsByPart } from "@outlayr/money/split";
-import { valueDatedRowsIn } from "@outlayr/money/valuation";
+import { countedLedger, readStart } from "@outlayr/money/installments-by-month";
+import type { SchedulesByPurchase } from "@outlayr/money/installments-by-month";
 import { and, gte, isNull, lte, min } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -29,6 +29,7 @@ import type {
 import { useLanguage } from "@/i18n/context";
 
 import { useMeta } from "./app-meta";
+import { useSchedules } from "./installment-schedules";
 import { useLedgerZone } from "./ledger-zone";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
@@ -42,8 +43,8 @@ export interface UseInsightsResult {
     calendar: Required<InsightsCalendar>;
     categoriesById: Map<string, CategoryMeta>;
     end: Date;
-    /** One row per entry, whole and valued: counts and category-blind sums read these. */
-    entries: InsightsContribution[];
+    /** Every entry on the day it was logged, for counts. What each day spent is in `rows`. */
+    entries: readonly Pick<InsightsContribution, "date" | "income">[];
     /** False when an entry in the viewed window has no rate, so the figures leave it out. */
     exact: boolean;
     /** The empty state turns on this, not on the window being empty. */
@@ -60,6 +61,7 @@ export interface UseInsightsResult {
     priorMeasure: number;
     priorNet: number;
     rows: InsightsContribution[];
+    schedules: SchedulesByPurchase;
     spent: number;
     start: Date;
     total: number;
@@ -86,6 +88,8 @@ export function useInsights(
     const { language } = useLanguage();
 
     const queryStart = windowStart(period, new Date(nowMs), offset - 1, calendar);
+    const schedules = useSchedules(db);
+    const from = readStart(queryStart, schedules);
 
     const txData = useLiveQuery(
         transactions,
@@ -106,11 +110,11 @@ export function useInsights(
                 .where(
                     and(
                         isNull(transactions.deletedAt),
-                        gte(transactions.date, queryStart),
+                        gte(transactions.date, from),
                         lte(transactions.date, new Date(nowMs))
                     )
                 ),
-        [nowMs, queryStart.getTime()],
+        [nowMs, from.getTime()],
         nowMs
     );
 
@@ -141,40 +145,29 @@ export function useInsights(
     // parentId comes from this map, not a join: `useLiveQuery` only invalidates on its watched table, so a joined
     // parentId would survive a re-parent and bucket spend under the old parent.
     const parts = useParts(db, categoriesById);
-    const values = valueDatedRowsIn(txData, displayCurrency, rates);
-    const entries: InsightsContribution[] = txData.map((row, index) => {
-        const value = values[index] ?? null;
-        return {
-            // `amount` is the valued amount from here down, not the row's stored one.
-            amount: value ?? 0,
-            categoryId: row.categoryId,
-            date: row.date,
-            income: row.income,
-            parentId: row.categoryId ? (categoriesById.get(row.categoryId)?.parentId ?? null) : null,
-            unvalued: value === null,
-        };
-    });
-    const rows: InsightsContribution[] = rowsByPart(
-        txData.map((row, index) => {
-            const value = values[index] ?? null;
-            return { ...row, amount: value ?? 0, unvalued: value === null };
-        }),
-        parts,
-        (row) => row.id
-    ).map((row) => ({
+    const counted = countedLedger(
+        txData,
+        { now: new Date(nowMs), since: queryStart },
+        { parts, schedules },
+        displayCurrency,
+        rates
+    );
+    const contributionOf = (row: Omit<InsightsContribution, "parentId">): InsightsContribution => ({
         amount: row.amount,
         categoryId: row.categoryId,
         date: row.date,
         income: row.income,
         parentId: row.categoryId ? (categoriesById.get(row.categoryId)?.parentId ?? null) : null,
         unvalued: row.unvalued,
-    }));
+    });
+    const entries = counted.entries.map(contributionOf);
+    const rows = counted.byCategory.map(contributionOf);
     const now = new Date(nowMs);
     const start = windowStart(period, now, offset, calendar);
     const end = windowEnd(period, now, offset, calendar);
     const exact = !entries.some((entry) => entry.unvalued && entry.date >= start && entry.date < end);
-    const windowsOf = (from: readonly InsightsContribution[]) =>
-        aggregateInsightsWindows(from, categoriesById, period, measure, now, offset, calendar, language);
+    const windowsOf = (contributions: readonly InsightsContribution[]) =>
+        aggregateInsightsWindows(contributions, categoriesById, period, measure, now, offset, calendar, language);
     // Summing parts drifts by a float: 2.51 + 7.55 is over 10.06, enough to tip an even month into overspent.
     const { buckets, income, priorExact, priorIncome, priorSpent, spent } = windowsOf(entries);
     const { categories: composition, priorCategories: priorComposition } = windowsOf(rows);
@@ -200,7 +193,7 @@ export function useInsights(
         calendar,
         categoriesById,
         end,
-        entries,
+        entries: txData,
         exact,
         hasHistory: earliest != null,
         income,
@@ -215,6 +208,7 @@ export function useInsights(
         priorMeasure: measure === "income" ? priorIncome : priorSpent,
         priorNet: priorExact.income && priorExact.spent ? priorIncome - priorSpent : 0,
         rows,
+        schedules,
         spent,
         start,
         total,

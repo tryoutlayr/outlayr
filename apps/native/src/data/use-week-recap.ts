@@ -1,3 +1,4 @@
+import { readStart } from "@outlayr/money/installments-by-month";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, gte, isNull, lte } from "drizzle-orm";
 
@@ -9,6 +10,7 @@ import { weekRecap } from "@/domain/week-recap";
 import type { WeekRecap } from "@/domain/week-recap";
 import { useLanguage } from "@/i18n/context";
 
+import { useSchedules } from "./installment-schedules";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
 import { useValuation } from "./use-valuation";
@@ -20,6 +22,8 @@ export function useWeekRecap(db: Database, nowMs: number, week: Date): WeekRecap
     const { startOfWeek, startOfDay, addDays, parts: dateParts } = zonedCalendar(zone);
     const firstWeekday = dateParts(week.getTime()).weekday + 1;
     const queryStart = startOfDay(addDays(startOfWeek(week, firstWeekday), -7));
+    const schedules = useSchedules(db);
+    const from = readStart(queryStart, schedules);
 
     const txData = useLiveQuery(
         transactions,
@@ -40,11 +44,11 @@ export function useWeekRecap(db: Database, nowMs: number, week: Date): WeekRecap
                 .where(
                     and(
                         isNull(transactions.deletedAt),
-                        gte(transactions.date, queryStart),
+                        gte(transactions.date, from),
                         lte(transactions.date, new Date(nowMs))
                     )
                 ),
-        [nowMs, queryStart.getTime()],
+        [nowMs, from.getTime()],
         nowMs
     );
     const catData = useLiveQuery(categories, () => db.select().from(categories).where(isNull(categories.deletedAt)));
@@ -75,6 +79,7 @@ export function useWeekRecap(db: Database, nowMs: number, week: Date): WeekRecap
         now: new Date(nowMs),
         parts,
         rows,
+        schedules,
         valuation,
         week,
         zone,

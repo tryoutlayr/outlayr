@@ -1,4 +1,5 @@
-import { valuedByPart } from "@outlayr/money/split";
+import { countedLedger } from "@outlayr/money/installments-by-month";
+import type { SchedulesByPurchase } from "@outlayr/money/installments-by-month";
 import type { PartsByEntry } from "@outlayr/money/split";
 import type { RateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
@@ -20,7 +21,9 @@ export interface WeekRecapInput {
     language?: Language;
     now: Date;
     parts: PartsByEntry;
+    /** Read from `readStart` of the week before, so older purchases are there for their installments. */
     rows: readonly RecapRow[];
+    schedules: SchedulesByPurchase;
     valuation: { displayCurrency: string; rates: RateTable };
     week: Date;
 }
@@ -48,6 +51,7 @@ export function weekRecap({
     now,
     parts,
     rows,
+    schedules,
     valuation,
     week,
     zone = DEVICE_ZONE,
@@ -61,12 +65,12 @@ export function weekRecap({
     const ref = new Date(Math.min(now.getTime(), endMs - 1));
     const priorStartMs = startOfDay(addDays(start, -WEEK_DAYS)).getTime();
 
-    // Only the category sums expand: entries, logged days and the spent figure stay one per entry.
-    const expanded = valuedByPart(rows, parts, displayCurrency, rates);
-    const exact = !expanded.some(
+    // Only spending is cut by category and installment: entries and logged days stay one per entry logged.
+    const { byCategory } = countedLedger(rows, { now }, { parts, schedules }, displayCurrency, rates);
+    const exact = !byCategory.some(
         (row) => row.unvalued && row.date.getTime() >= startMs && row.date.getTime() <= ref.getTime()
     );
-    const contributions: InsightsContribution[] = expanded.map((row) => ({
+    const contributions: InsightsContribution[] = byCategory.map((row) => ({
         amount: row.amount,
         categoryId: row.categoryId,
         date: row.date,

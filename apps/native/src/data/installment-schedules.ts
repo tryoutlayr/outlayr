@@ -9,12 +9,10 @@ import { accounts, installmentPlans, installments, transactions } from "@/db/sch
 import { useMeta } from "./app-meta";
 import { Meta } from "./app-meta-core";
 import type { SpendDb } from "./budget-spent";
-import { kept, NO_PENDING_DELETES } from "./deletion-plan";
-import type { PendingDeletes } from "./deletion-plan";
 import { NO_READ, useLiveQuery } from "./live-query";
-import { usePendingDeletes } from "./use-deferred-delete";
 
-const plannedPurchasesQuery = (db: SpendDb, pending: PendingDeletes) =>
+// Deletes waiting on their undo stay in: some readers still hold that purchase, and it would count whole meanwhile.
+const plannedPurchasesQuery = (db: SpendDb) =>
     db
         .select({
             amount: transactions.amount,
@@ -28,15 +26,7 @@ const plannedPurchasesQuery = (db: SpendDb, pending: PendingDeletes) =>
         .from(installmentPlans)
         .innerJoin(accounts, eq(accounts.id, installmentPlans.accountId))
         .innerJoin(transactions, eq(transactions.id, installmentPlans.transactionId))
-        .where(
-            and(
-                isNull(installmentPlans.deletedAt),
-                isNull(transactions.deletedAt),
-                eq(transactions.income, false),
-                kept("installmentPlans", pending),
-                kept("transactions", pending)
-            )
-        );
+        .where(and(isNull(installmentPlans.deletedAt), isNull(transactions.deletedAt), eq(transactions.income, false)));
 
 const dueInstallmentsQuery = (db: SpendDb) =>
     db
@@ -62,11 +52,10 @@ const schedulesFrom = (
 /** The installments each purchase counts by in budgets and insights; none while the person keeps purchases whole. */
 export function useSchedules(db: Database): SchedulesByPurchase {
     const byMonth = useMeta(db, "installmentsByMonth");
-    const pending = usePendingDeletes();
     const purchases = useLiveQuery(
         [installmentPlans, accounts, transactions],
-        () => (byMonth ? plannedPurchasesQuery(db, pending) : NO_READ),
-        [byMonth, pending]
+        () => (byMonth ? plannedPurchasesQuery(db) : NO_READ),
+        [byMonth]
     );
     const due = useLiveQuery(installments, () => (byMonth ? dueInstallmentsQuery(db) : NO_READ), [byMonth]);
     return purchases.length === 0 ? COUNTED_WHOLE : schedulesFrom(purchases, due);
@@ -78,7 +67,7 @@ export const loadSchedules = Effect.fn("InstallmentSchedules.load")(function* lo
         return COUNTED_WHOLE;
     }
     const [purchases, due] = yield* Effect.tryPromise(() =>
-        Promise.all([plannedPurchasesQuery(db, NO_PENDING_DELETES), dueInstallmentsQuery(db)])
+        Promise.all([plannedPurchasesQuery(db), dueInstallmentsQuery(db)])
     );
     return schedulesFrom(purchases, due);
 });

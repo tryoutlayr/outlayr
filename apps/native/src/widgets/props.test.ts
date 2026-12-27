@@ -1,10 +1,11 @@
 import { namedZone } from "@outlayr/money/zoned-calendar";
 import * as Effect from "effect/Effect";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, test, vi } from "vite-plus/test";
 
 import type { SpendDb } from "@/data/budget-spent";
 import { appMeta, budgets, categories, exchangeRates, mainBudget, transactionSplits, transactions } from "@/db/schema";
-import { migratedDatabase, testSpendDb } from "@/db/test-database";
+import { migratedDatabase, storeMetaText, testSpendDb } from "@/db/test-database";
+import { buyLaptop } from "@/db/test-installments";
 import { sqliteWithTables } from "@/db/test-tables";
 
 import { PLACEHOLDERS } from "./placeholders";
@@ -195,6 +196,19 @@ describe("the Ledger widget's entries", () => {
             ["Home", "$30.00"],
         ]);
     });
+});
+
+test("counts one installment in the month's figures while the ledger lists the purchase whole", async () => {
+    const db = migratedDatabase({ foreignKeys: false });
+    const day = (month: number, date: number) => new Date(Date.UTC(2026, month, date, 12));
+    await buyLaptop(db, day(3, 20), [day(4, 10), day(6, 28), day(7, 10)]);
+    storeMetaText(db, "installmentsByMonth", "true");
+
+    const props = await buildWidgetProps(db, NOW);
+
+    expect(props.Insights.windows.month.spent).toBe("$110.00");
+    expect(props.Ledger.entries.map(({ amount }) => amount)).toStrictEqual(["$330.00"]);
+    expect([props.Log.todaySpent, props.Log.todayCount]).toStrictEqual(["$110.00", 0]);
 });
 
 describe("the Budget widget's selections", () => {

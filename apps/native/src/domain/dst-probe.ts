@@ -1,6 +1,7 @@
 import { DEFAULT_CALENDAR, firstOfMonth, startOfDay } from "@outlayr/money/calendar";
 import { utcDateString } from "@outlayr/money/dates";
 import { generateSchedule } from "@outlayr/money/installments";
+import { COUNTED_WHOLE } from "@outlayr/money/installments-by-month";
 import { goalProgress } from "@outlayr/money/savings-goal";
 import { buildRateTable } from "@outlayr/money/valuation";
 
@@ -242,6 +243,7 @@ function answer(argv: string[], input: string): string {
                     income: false,
                     parentId: null,
                 })),
+                schedules: COUNTED_WHOLE,
                 valuation: { displayCurrency: "USD", rates: buildRateTable([]) },
                 week: localDate(15),
             });

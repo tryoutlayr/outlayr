@@ -1,7 +1,9 @@
 import type { QuestionPeriod, VoiceQuestion } from "@outlayr/backend/confect/lib/voiceQuestion";
 import { decimalsFor } from "@outlayr/money/currency";
+import { COUNTED_WHOLE, countedParts } from "@outlayr/money/installments-by-month";
+import type { SchedulesByPurchase } from "@outlayr/money/installments-by-month";
 import { roundMoney } from "@outlayr/money/round";
-import { allocationsFor, rowsByPart } from "@outlayr/money/split";
+import { allocationsFor } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
@@ -113,6 +115,7 @@ export interface OriMeasureInput {
     now: Date;
     parts: PartsByEntry;
     question: VoiceQuestion;
+    schedules?: SchedulesByPurchase;
     transactions: readonly OriTransactionRow[];
     valuation: OriValuation;
 }
@@ -333,6 +336,7 @@ function entryRows(
 
 export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasureInput): OriMeasureAnswer {
     const { accounts, calendar, categoriesById, language, now, parts, question, transactions, valuation } = input;
+    const { schedules = COUNTED_WHOLE } = input;
     const { displayCurrency: currency, rates } = valuation;
     const window = resolveOriWindow(question.period, now, calendar, language);
     const filters = resolveFilters(question, subject, categoriesById, accounts);
@@ -355,29 +359,27 @@ export function buildMeasureAnswer(subject: OriMeasureSubject, input: OriMeasure
                 (accountIds === null || (row.accountId !== null && accountIds.has(row.accountId))) &&
                 (matching === null || matchesText([row.note, row.details], matching))
         );
-    const partIndex = new Map<string, number>();
-    const contributions = rowsByPart(asked, parts, (row) => row.id)
-        .map((row): OriContribution => {
-            const index = partIndex.get(row.id) ?? 0;
-            partIndex.set(row.id, index + 1);
-            const explicit = parts.get(row.id);
-            const ownAmount =
-                row.unvalued && explicit
-                    ? (allocationsFor({ amount: row.originalAmount, categoryId: row.categoryId }, explicit)[index]
-                          ?.amount ?? row.originalAmount)
-                    : row.originalAmount;
-            return {
-                amount: row.amount,
-                categoryId: row.categoryId,
-                currency: row.currency,
-                date: row.date,
-                id: row.id,
-                income: row.income,
-                note: row.note,
-                ownAmount,
-                parentId: row.categoryId === null ? null : (categoriesById.get(row.categoryId)?.parentId ?? null),
-                unvalued: row.unvalued,
+    const contributions = asked
+        .flatMap((row): OriContribution[] => {
+            const cut = (amount: number, code: string) => {
+                const whole = { amount, categoryId: row.categoryId, date: row.date, id: row.id };
+                return countedParts(whole, allocationsFor(whole, parts.get(row.id) ?? []), schedules.get(row.id), code);
             };
+            const own = cut(row.originalAmount, row.currency ?? currency);
+            return cut(row.amount, currency).flatMap(({ allocations, date }, at) =>
+                allocations.map(({ amount, categoryId }, index) => ({
+                    amount,
+                    categoryId,
+                    currency: row.currency,
+                    date,
+                    id: row.id,
+                    income: row.income,
+                    note: row.note,
+                    ownAmount: own[at]?.allocations[index]?.amount ?? row.originalAmount,
+                    parentId: categoryId === null ? null : (categoriesById.get(categoryId)?.parentId ?? null),
+                    unvalued: row.unvalued,
+                }))
+            );
         })
         .filter(({ categoryId }) => categoryIds === null || (categoryId !== null && categoryIds.has(categoryId)));
 

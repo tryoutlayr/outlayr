@@ -1,3 +1,4 @@
+import { COUNTED_WHOLE, schedulesByPurchase } from "@outlayr/money/installments-by-month";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { partsByEntry } from "@outlayr/money/split";
 import { buildRateTable } from "@outlayr/money/valuation";
@@ -27,13 +28,20 @@ function row(overrides: Partial<RecapRow> = {}): RecapRow {
     };
 }
 
-function recap(rows: RecapRow[], displayCurrency = "USD", rates = buildRateTable([]), parts: PartsByEntry = new Map()) {
+function recap(
+    rows: RecapRow[],
+    displayCurrency = "USD",
+    rates = buildRateTable([]),
+    parts: PartsByEntry = new Map(),
+    schedules = COUNTED_WHOLE
+) {
     return monthRecap({
         categoriesById: new Map(),
         month: at(2026, 10, 15),
         now: NOW,
         parts,
         rows,
+        schedules,
         valuation: { displayCurrency, rates },
     });
 }
@@ -73,6 +81,33 @@ describe("monthRecap money", () => {
         expect(result.spent).toBe(150);
         expect(result.priorSpent).toBe(100);
         expect(result.spentChange).toBe(0.5);
+    });
+
+    it("prices only the installments due in the month, at the purchase's rate and at today's", () => {
+        const bought = row({ amount: 300, amountUsd: 300, date: at(2026, 7, 20), id: "laptop" });
+        const later = row({ amount: 90, amountUsd: 90, date: at(2026, 10, 10), id: "phone" });
+        const due = (planId: string, sequence: number, dueDate: Date) => ({ amount: 100, dueDate, planId, sequence });
+        const schedules = schedulesByPurchase(
+            [bought, later].map(({ id }) => ({ currency: "USD", id, transactionId: id })),
+            [
+                due("laptop", 1, at(2026, 8, 5)),
+                due("laptop", 2, at(2026, 9, 5)),
+                due("laptop", 3, at(2026, 10, 5)),
+                due("phone", 1, at(2026, 11, 10)),
+            ],
+            [bought, later]
+        );
+        const moved = buildRateTable([
+            { date: "2026-07-20", quote: "VES", rate: 30 },
+            { date: "2026-10-05", quote: "VES", rate: 36 },
+            { date: "2026-11-02", quote: "VES", rate: 40 },
+        ]);
+        const result = recap([bought, later], "VES", moved, new Map(), schedules);
+        expect(result.spent).toBe(3000);
+        expect(result.priorSpent).toBe(3000);
+        expect(result.spentAtTodayRate).toBe(4000);
+        expect(result.inflation).toBe(1000);
+        expect(result.entries).toBe(1);
     });
 });
 
@@ -114,6 +149,7 @@ describe("monthRecap days", () => {
                 { amount: 30, categoryId: "dining", transactionId: "dinner" },
             ]),
             rows: [row({ amount: 100, categoryId: "food", id: "dinner" })],
+            schedules: COUNTED_WHOLE,
             valuation: { displayCurrency: "USD", rates: buildRateTable([]) },
         });
 

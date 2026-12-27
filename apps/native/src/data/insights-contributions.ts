@@ -1,5 +1,5 @@
+import { countedLedger, readStart } from "@outlayr/money/installments-by-month";
 import { utcDayStart } from "@outlayr/money/ledger-zone";
-import { allocationsFor } from "@outlayr/money/split";
 import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import { and, gte, isNull, lte } from "drizzle-orm";
 import * as Effect from "effect/Effect";
@@ -9,6 +9,7 @@ import { categories, transactions } from "@/db/schema";
 import type { InsightsContribution } from "@/domain/insights";
 
 import type { SpendDb } from "./budget-spent";
+import { loadSchedules } from "./installment-schedules";
 import { livePartsQuery, partsByEntryIn } from "./splits-core";
 import { NO_VALUATION } from "./valuation-source";
 import type { Valuation } from "./valuation-source";
@@ -35,6 +36,7 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
     since?: Date
 ) {
     const from = since && utcDayOf(since);
+    const schedules = yield* loadSchedules(db);
     const [rows, categoryRows, partRows] = yield* Effect.all(
         [
             Effect.tryPromise({
@@ -57,7 +59,7 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
                             and(
                                 isNull(transactions.deletedAt),
                                 lte(transactions.date, now),
-                                from && gte(transactions.date, from)
+                                from && gte(transactions.date, readStart(from, schedules))
                             )
                         ),
             }),
@@ -88,35 +90,30 @@ export const loadContributionLedger = Effect.fn("Insights.loadContributionLedger
         }
     }
 
-    const entries: LedgerContribution[] = rows.map((row, index) => {
-        const value = valued[index] ?? null;
-        return {
-            // `amount` is the valued amount from here down, not the row's stored one.
-            amount: value ?? 0,
-            categoryId: row.categoryId,
-            date: row.date,
-            id: row.id,
-            income: row.income,
-            parentId: row.categoryId ? (parents.get(row.categoryId) ?? null) : null,
-            unvalued: value === null,
-        };
+    const counted = countedLedger(
+        rows,
+        { now, since: from },
+        { parts, schedules },
+        valuation.displayCurrency,
+        valuation.rates
+    );
+    const contributionOf = (row: Omit<LedgerContribution, "parentId">): LedgerContribution => ({
+        amount: row.amount,
+        categoryId: row.categoryId,
+        date: row.date,
+        id: row.id,
+        income: row.income,
+        parentId: row.categoryId ? (parents.get(row.categoryId) ?? null) : null,
+        unvalued: row.unvalued,
     });
 
-    const expanded: LedgerContribution[] = rows.flatMap((row, index) => {
-        const value = valued[index] ?? null;
-        const whole = { amount: value ?? 0, categoryId: row.categoryId };
-        return allocationsFor(whole, parts.get(row.id) ?? []).map(({ amount, categoryId }) => ({
-            amount,
-            categoryId,
-            date: row.date,
-            id: row.id,
-            income: row.income,
-            parentId: categoryId ? (parents.get(categoryId) ?? null) : null,
-            unvalued: value === null,
-        }));
-    });
-
-    return { entries, rows: expanded, wholeById };
+    return {
+        entries: counted.entries.map(contributionOf),
+        /** Every row read, on the day it was logged: for counting entries. */
+        logged: rows,
+        rows: counted.byCategory.map(contributionOf),
+        wholeById,
+    };
 });
 
 export const loadContributions = Effect.fn("Insights.loadContributions")(function* loadContributions(

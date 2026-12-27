@@ -1,3 +1,4 @@
+import { COUNTED_WHOLE } from "@outlayr/money/installments-by-month";
 import { partsByEntry } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { buildRateTable } from "@outlayr/money/valuation";
@@ -43,6 +44,7 @@ function recap(
         now: NOW,
         parts,
         rows,
+        schedules: COUNTED_WHOLE,
         valuation: { displayCurrency: "USD", rates: buildRateTable([]) },
         week,
     });

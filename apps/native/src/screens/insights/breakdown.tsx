@@ -210,7 +210,7 @@ function verdictFor(
     });
 }
 
-function entryCount(rows: readonly InsightsContribution[], income: boolean, bounds: BucketBounds, nowMs: number) {
+function entryCount(rows: UseInsightsResult["entries"], income: boolean, bounds: BucketBounds, nowMs: number) {
     return rows.filter((row) => {
         const time = row.date.getTime();
         return row.income === income && time >= bounds.start && time < bounds.end && time <= nowMs;
