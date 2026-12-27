@@ -39,6 +39,7 @@ import {
     setMerchantRule,
     updateMerchantArtwork,
 } from "./mcpMerchantFunctions";
+import { searchTransfers, updateTransfer } from "./mcpTransferFunctions";
 
 const categoryRows = Effect.fn("McpManagement.categoryRows")(function* categoryRows(userId: string) {
     const reader = yield* DatabaseReader;
@@ -469,7 +470,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(listCategories),
     Layer.provide(createAccount),
     Layer.provide(updateAccount),
-    Layer.provide(logTransfer),
+    Layer.provide(Layer.mergeAll(logTransfer, searchTransfers, updateTransfer)),
     Layer.provide(createBudget),
     Layer.provide(updateBudget),
     Layer.provide(listInstallments),

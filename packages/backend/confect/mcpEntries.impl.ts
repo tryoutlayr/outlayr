@@ -558,7 +558,7 @@ function entryEditRefusal(row: TransactionsDoc, expectedVersion: number) {
         return "Entry not found.";
     }
     if (row.transferId != null) {
-        return "This entry is part of a transfer. Edit it in the Outlayr app.";
+        return "This entry is part of a transfer. Use search_transfers and update_transfer instead.";
     }
     if (row.feeForId != null) {
         return "This entry is a card fee. Edit it in the Outlayr app.";

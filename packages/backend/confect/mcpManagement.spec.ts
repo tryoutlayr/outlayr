@@ -28,6 +28,10 @@ import {
     Merchants,
     SavedBudget,
     SearchMerchantsInput,
+    SearchTransfersInput,
+    Transfer,
+    Transfers,
+    UpdateTransferInput,
     SetMerchantRuleInput,
     UpdateAccountInput,
     UpdateBudgetInput,
@@ -77,6 +81,20 @@ export default GroupSpec.make()
             name: "logTransfer",
             args: () => ({ ...LogTransferInput, user: McpUser }),
             returns: () => LoggedTransfer,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            name: "searchTransfers",
+            args: () => ({ ...SearchTransfersInput, user: McpUser }),
+            returns: () => Transfers,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            name: "updateTransfer",
+            args: () => ({ ...UpdateTransferInput, user: McpUser }),
+            returns: () => Transfer,
         })
     )
     .addFunction(

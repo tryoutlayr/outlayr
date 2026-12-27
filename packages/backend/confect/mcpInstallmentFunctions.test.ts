@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
+import type { Transfer, Transfers } from "./mcpManagement";
 import { authenticatedAs, modules, seedProUser } from "./test.helpers";
 
 type PushRow = FunctionArgs<typeof api.sync.push>["rows"][number];
@@ -69,7 +70,11 @@ const entry = (localId: string, fields: Partial<FieldsOf<"transactions">>): Push
     updatedAt: 1,
 });
 
-const transfer = (localId: string, amount: number, fields: Partial<FieldsOf<"transfers">> = {}): PushRow => {
+const transfer = (
+    localId: string,
+    amount: number,
+    fields: Partial<FieldsOf<"transfers">> = {}
+): Extract<PushRow, { table: "transfers" }> => {
     const date = fields.date ?? at("2026-11-10");
     return {
         deletedAt: null,
@@ -173,6 +178,165 @@ async function connected(rows: PushRow[]) {
         }));
     return { call, link, stored };
 }
+
+describe("reconciling existing transfers", () => {
+    it("finds a movement once past a filtered page, without counting it as income or spending", async () => {
+        const { call } = await connected([
+            entry("prior", { amount: 1, day: Date.parse("2026-10-01T04:00:00Z") }),
+            transfer("other", 50, { date: at("2026-11-11") }),
+            transfer("match", 100, { date: Date.parse("2026-11-11T03:35:10.123Z"), note: "November Card" }),
+            { ...transfer("gone", 100, { note: "card" }), deletedAt: 1 },
+        ]);
+        const filters = {
+            from: "2026-11-10",
+            fromAccountId: "bank",
+            limit: 1,
+            maxAmount: 100,
+            minAmount: 100,
+            query: "CARD",
+            to: "2026-11-10",
+            toAccountId: "card",
+        };
+        const first = (await call("search_transfers", filters)) as typeof Transfers.Type;
+        expect(first).toMatchObject({ nextCursor: expect.any(String), transfers: [] });
+        const second = (await call("search_transfers", {
+            ...filters,
+            cursor: first.nextCursor,
+        })) as typeof Transfers.Type;
+        expect(second.nextCursor).toBeNull();
+        expect(second.transfers).toMatchObject([
+            {
+                amount: 100,
+                currency: "USD",
+                date: "2026-11-10",
+                fromAccountId: "bank",
+                id: "match",
+                timestamp: "2026-11-11T03:35:10.123Z",
+                toAccountId: "card",
+                toAmount: 100,
+                toCurrency: "USD",
+            },
+        ]);
+        await expect(call("spending_summary", { monthsAgo: 1 })).resolves.toMatchObject({ income: 0, spent: 0 });
+    });
+
+    it("clears the note on an allocated payment without repricing it or losing its links", async () => {
+        const date = Date.parse("2026-11-10T12:35:00Z");
+        const { call, link, stored } = await connected([
+            ...LAPTOP,
+            transfer("payment", 120, {
+                date,
+                exchangeRate: 1.25,
+                exchangeRateType: "custom",
+                fromAmountUsd: 125,
+                fromCurrency: "EUR",
+                note: "Wrong reference",
+                splitForId: "split",
+                toAmount: 150,
+                toAmountUsd: 150,
+            }),
+            entry("fee", {
+                amount: 3,
+                date,
+                day: Date.parse("2026-11-10T04:00:00Z"),
+                note: "Bank fee",
+                transferId: "payment",
+            }),
+        ]);
+        await link("payment", [{ installmentId: "laptop-1" }]);
+        const before = await stored();
+        const balances = await call("account_balances");
+        const [payment] = before.transfers;
+        const args = { expectedVersion: payment?.seq, transferId: "payment" };
+        const edited = (await call("update_transfer", {
+            ...args,
+            patch: { date: "2026-11-10", note: null },
+        })) as typeof Transfer.Type;
+        expect(edited).toMatchObject({
+            allocations: [{ amount: 100, planId: "laptop" }],
+            fees: [{ id: "fee", side: "destination" }],
+            id: "payment",
+            note: "",
+            splitForId: "split",
+            timestamp: "2026-11-10T12:35:00.000Z",
+        });
+        await expect(call("update_transfer", { ...args, patch: { amount: 50 } })).resolves.toMatchObject({
+            error: expect.any(String),
+        });
+        await expect(
+            call("update_transfer", { ...args, expectedVersion: edited.version, patch: { toAmount: 99 } })
+        ).resolves.toMatchObject({ error: expect.any(String) });
+        await expect(stored()).resolves.toStrictEqual({
+            ...before,
+            transfers: [{ ...payment, deviceId: "mcp", note: "", seq: edited.version, updatedAt: expect.any(Number) }],
+        });
+        await expect(call("account_balances")).resolves.toStrictEqual(balances);
+    });
+
+    it("updates each balance once and moves or removes the fee with its original row", async () => {
+        const { call, stored } = await connected([transfer("move", 100), account("cash", "asset")]);
+        const edit = async (patch: Record<string, unknown>) => {
+            const [row] = (await stored()).transfers;
+            return call("update_transfer", { expectedVersion: row?.seq, patch, transferId: "move" });
+        };
+        await expect(edit({ timestamp: "2026-11-10T09:27:00" })).resolves.toMatchObject({ error: expect.any(String) });
+        await expect(edit({ timestamp: "2026-11-10T09:27:00Z", date: "2026-11-11" })).resolves.toMatchObject({
+            error: expect.any(String),
+        });
+        await expect(edit({ amount: 80, sourceFee: 2, timestamp: "2026-11-10T09:27:00-04:00" })).resolves.toMatchObject(
+            {
+                amount: 80,
+                fees: [{ accountId: "bank", amount: 2 }],
+                toAmount: 80,
+            }
+        );
+        const [fee] = (await stored()).transactions;
+        await expect(edit({ fromAccountId: "cash", sourceFee: 3 })).resolves.toMatchObject({
+            fees: [{ accountId: "cash", amount: 3, id: fee?.localId }],
+        });
+        await expect(call("search_transfers")).resolves.toMatchObject({
+            transfers: [{ amount: 80, id: "move", timestamp: "2026-11-10T13:27:00.000Z", toAmount: 80 }],
+        });
+        await expect(call("account_balances")).resolves.toMatchObject({
+            accounts: expect.arrayContaining([
+                expect.objectContaining({ balance: 0, id: "bank" }),
+                expect.objectContaining({ balance: -83, id: "cash" }),
+                expect.objectContaining({ balance: 80, id: "card" }),
+            ]),
+        });
+        await expect(edit({ sourceFee: null })).resolves.toMatchObject({ fees: [] });
+        expect((await stored()).transactions).toMatchObject([{ deletedAt: expect.any(Number), localId: fee?.localId }]);
+    });
+
+    it("carries frozen rates with swapped accounts and scales only the corrected leg", async () => {
+        const date = at("2026-11-10");
+        const { call, stored } = await connected([
+            transfer("fx", 100, { date, fromAmountUsd: 125, fromCurrency: "EUR", toAmount: 110, toAmountUsd: 110 }),
+            entry("fee", { accountId: "bank", amount: 2, amountUsd: 2.5, currency: "EUR", date, transferId: "fx" }),
+        ]);
+        const [row] = (await stored()).transfers;
+        await expect(
+            call("update_transfer", {
+                expectedVersion: row?.seq,
+                patch: { fromAccountId: "card", toAccountId: "bank", toAmount: 80 },
+                transferId: "fx",
+            })
+        ).resolves.toMatchObject({ fees: [{ id: "fee", side: "destination" }] });
+        await expect(stored()).resolves.toMatchObject({
+            transactions: [{ accountId: "bank", amountUsd: 2.5 }],
+            transfers: [
+                {
+                    fromAmount: 110,
+                    fromAmountUsd: 110,
+                    fromCurrency: "USD",
+                    toAmount: 80,
+                    toAmountUsd: 100,
+                    toCurrency: "EUR",
+                },
+            ],
+        });
+    });
+});
 
 const statuses = (...expected: [id: string, status: string, remaining: number][]) =>
     expected.map(([id, status, remaining]) => expect.objectContaining({ id, remaining, status }));

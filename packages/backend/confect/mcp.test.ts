@@ -1482,6 +1482,7 @@ describe("the MCP server", () => {
             "log_transfer",
             "update_account",
             "update_entry",
+            "update_transfer",
         ]) {
             expect(names).not.toContain(name);
         }
@@ -1497,6 +1498,10 @@ describe("the MCP server", () => {
             readOnly("tools/call", {
                 arguments: { amount: 1, fromAccountId: "a", toAccountId: "b" },
                 name: "log_transfer",
+            }),
+            readOnly("tools/call", {
+                arguments: { expectedVersion: 0, patch: { note: null }, transferId: "missing" },
+                name: "update_transfer",
             }),
             readOnly("tools/call", {
                 arguments: { entryId: "missing", expectedVersion: 0, note: "Nope" },
@@ -1667,7 +1672,6 @@ describe("the MCP server", () => {
             name: "update_entry",
         });
         expect(refused.body.result?.isError).toBeTruthy();
-        expect(refused.body.result?.content[0]?.text).toContain("Edit it in the Outlayr app");
         await expect(storedEntry(t, owner.userId, "leg")).resolves.toMatchObject({ note: "Moved", seq: leg?.seq });
     });
 

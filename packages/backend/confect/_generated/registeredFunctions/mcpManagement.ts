@@ -21,6 +21,8 @@ export default {
 ["createAccount"]: RegisteredConvexFunction.register({ ...definitions["createAccount"], handler: forward(definitions["createAccount"].handler) }),
 ["updateAccount"]: RegisteredConvexFunction.register({ ...definitions["updateAccount"], handler: forward(definitions["updateAccount"].handler) }),
 ["logTransfer"]: RegisteredConvexFunction.register({ ...definitions["logTransfer"], handler: forward(definitions["logTransfer"].handler) }),
+["searchTransfers"]: RegisteredConvexFunction.register({ ...definitions["searchTransfers"], handler: forward(definitions["searchTransfers"].handler) }),
+["updateTransfer"]: RegisteredConvexFunction.register({ ...definitions["updateTransfer"], handler: forward(definitions["updateTransfer"].handler) }),
 ["createBudget"]: RegisteredConvexFunction.register({ ...definitions["createBudget"], handler: forward(definitions["createBudget"].handler) }),
 ["updateBudget"]: RegisteredConvexFunction.register({ ...definitions["updateBudget"], handler: forward(definitions["updateBudget"].handler) }),
 ["listInstallments"]: RegisteredConvexFunction.register({ ...definitions["listInstallments"], handler: forward(definitions["listInstallments"].handler) }),

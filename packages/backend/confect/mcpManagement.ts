@@ -1,3 +1,4 @@
+import { Cursor } from "@confect/core";
 import { EntryKind } from "@outlayr/money/ledger-view";
 import * as Schema from "effect/Schema";
 
@@ -136,6 +137,62 @@ export const LoggedTransfer = Schema.Struct({
     toAmount: Schema.Number,
     toCurrency: Schema.String,
     version: Version,
+});
+
+const TransferAccounts = {
+    fromAccountId: Schema.optional(Id),
+    toAccountId: Schema.optional(Id),
+};
+export const SearchTransfersInput = {
+    ...TransferAccounts,
+    cursor: Schema.optional(Cursor.Cursor),
+    from: Schema.optional(Schema.String),
+    limit: Schema.optional(Schema.Number),
+    maxAmount: Schema.optional(Schema.Number),
+    minAmount: Schema.optional(Schema.Number),
+    query: Schema.optional(Schema.String),
+    to: Schema.optional(Schema.String),
+};
+export const UpdateTransferInput = {
+    expectedVersion: Version,
+    patch: Schema.Struct({
+        ...TransferAccounts,
+        amount: Schema.optional(Schema.Number),
+        date: Schema.optional(Schema.String),
+        destinationFee: Schema.optional(Schema.NullOr(Schema.Number)),
+        note: Schema.optional(Schema.NullOr(Schema.String)),
+        sourceFee: Schema.optional(Schema.NullOr(Schema.Number)),
+        timestamp: Schema.optional(Schema.String),
+        toAmount: Schema.optional(Schema.Number),
+    }),
+    transferId: Id,
+};
+export const Transfer = Schema.Struct({
+    ...LoggedTransfer.fields,
+    allocations: Schema.mutable(Schema.Array(Schema.Struct({ amount: Schema.Number, planId: Id }))),
+    fees: Schema.mutable(
+        Schema.Array(
+            Schema.Struct({
+                accountId: Schema.NullOr(Id),
+                amount: Schema.Number,
+                currency: Schema.NullOr(Schema.String),
+                id: Id,
+                note: Schema.String,
+                side: Schema.Literals(["source", "destination"]),
+            })
+        )
+    ),
+    from: Schema.NullOr(Name),
+    fromAccountId: Id,
+    installmentPlanId: Schema.NullOr(Id),
+    splitForId: Schema.NullOr(Id),
+    timestamp: Schema.String,
+    to: Schema.NullOr(Name),
+    toAccountId: Id,
+});
+export const Transfers = Schema.Struct({
+    nextCursor: Schema.NullOr(Cursor.Cursor),
+    transfers: Schema.mutable(Schema.Array(Transfer)),
 });
 
 const InstallmentPlan = Schema.Struct({
