@@ -9,6 +9,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
+import { ChangingAmount } from "../changing-money";
 import { DetailRow } from "../detail-row";
 import { KpiBand as SharedKpiBand, KpiCell as SharedKpiCell } from "../kpi-band";
 import type { InstallmentView, PlanView } from "./model";
@@ -61,7 +62,7 @@ export interface KpiCell {
     label: ReactNode;
     note: ReactNode;
     tone?: string;
-    value: ReactNode;
+    value: string;
 }
 
 export function usePlanKpis(view: PlanView): KpiCell[] {
@@ -152,7 +153,7 @@ export function KpiBand({ cells }: { cells: readonly KpiCell[] }) {
                         "mt-1 max-w-full overflow-x-auto overflow-y-hidden tracking-[-0.02em]",
                         cell.tone
                     )}
-                    value={cell.value}
+                    value={<ChangingAmount>{cell.value}</ChangingAmount>}
                 />
             ))}
         </SharedKpiBand>
@@ -185,9 +186,9 @@ export function TrackHero({ view }: { view: PlanView }) {
     );
 }
 
-export function FactRow({ children, label }: { children: ReactNode; label: ReactNode }) {
+export function FactRow({ children, flow, label }: { children: ReactNode; flow?: string; label: ReactNode }) {
     return (
-        <DetailRow>
+        <DetailRow flow={flow}>
             <dt className="text-muted-foreground min-w-0 wrap-anywhere">{label}</dt>
             <dd className="flex min-w-0 shrink-0 items-center justify-end gap-2 font-medium whitespace-nowrap">
                 {children}
@@ -247,11 +248,15 @@ export function PaymentHistory({ view }: { view: PlanView }) {
             ? detail.outside.value
             : (ledger.books.accounts.find((row) => row.localId === payment.from)?.name ?? "");
     return (
-        <section className="mt-8 min-w-0">
+        <section className="mt-8 min-w-0" data-flow="payments">
             <SectionHead right={format(view.paid, view.currency)} title={ui.payments} />
             <dl className="mt-1 flex flex-col">
                 {payments.map((payment) => (
-                    <FactRow key={payment.id} label={`${date.day(payment.day)} · ${accountOf(payment)}`}>
+                    <FactRow
+                        flow={`payment:${payment.id}`}
+                        key={payment.id}
+                        label={`${date.day(payment.day)} · ${accountOf(payment)}`}
+                    >
                         <span className="dash-figure">{format(payment.amount, view.currency)}</span>
                     </FactRow>
                 ))}
@@ -318,7 +323,7 @@ function LateFeeRow({
         return null;
     }
     return (
-        <div className={ROW_WRAP}>
+        <div className={ROW_WRAP} data-flow={`fee:${item.id}`}>
             <div
                 className={cn(grid, ROW_HEAD, sheet ? "min-h-11 sm:min-h-13" : "min-h-13 @min-[40rem]:min-h-14")}
                 data-row-head
@@ -387,7 +392,7 @@ export function ScheduleList({ view, variant = "page" }: { view: PlanView; varia
                 const status = statusOf(view, item, item.sequence > 0 && item.sequence === view.count);
                 return (
                     <Fragment key={item.id}>
-                        <div className={ROW_WRAP} data-overdue={item.overdue || undefined}>
+                        <div className={ROW_WRAP} data-flow={item.id} data-overdue={item.overdue || undefined}>
                             <div
                                 className={cn(grid, ROW_HEAD, rowHeight)}
                                 data-overdue={item.overdue || undefined}

@@ -9,6 +9,7 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { viewTransition } from "@/lib/motion";
+import { reflow } from "@/lib/reflow";
 import { cn } from "@/lib/utils";
 
 import { useRowKeys } from "../recurring/use-row-keys";
@@ -189,7 +190,7 @@ function DebtsBody({ search, setSearch }: { search: DebtsSearch; setSearch: SetD
     );
     const position =
         openRow !== null && at !== -1 ? v2.position({ at: String(at + 1), total: String(order.length) }) : null;
-    const showRail = due.length > 0 && openRow === null;
+    const showRail = due.length > 0;
     const onPlan = (row: DueRow) => {
         open({ accountId: row.account.account.id, kind: "plan" });
     };
@@ -212,8 +213,8 @@ function DebtsBody({ search, setSearch }: { search: DebtsSearch; setSearch: SetD
     }
     return (
         <>
-            <main className="app-page-in @container min-h-dvh min-w-0 px-3.5 pb-5 sm:px-6 sm:pb-6">
-                <div className={cn("flex min-h-dvh min-w-0 flex-col", openRow !== null && "xl:pe-[408px]")}>
+            <main className="app-page-in @container min-h-dvh min-w-0 px-3.5 pb-5 sm:px-6 sm:pb-6" ref={reflow}>
+                <div className="flex min-h-dvh min-w-0 flex-col">
                     <div className="border-app-rule border-b">
                         <PageBar title={title}>{empty ? null : <NewDebtButton />}</PageBar>
                     </div>

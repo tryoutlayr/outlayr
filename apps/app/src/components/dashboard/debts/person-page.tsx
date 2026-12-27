@@ -7,14 +7,15 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import type { AccountRow } from "@/components/dashboard/accounts/model";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { reflow } from "@/lib/reflow";
 import { cn } from "@/lib/utils";
 
+import { ChangingMoney } from "../changing-money";
 import { Progress } from "./figures";
 import { useDebtFlows } from "./flow-context";
 import { askOf, debtSchedule, dueRows } from "./model";
@@ -177,7 +178,7 @@ function PersonKpis({ item, row }: { item: DueRow; row: DebtRow }) {
     if (!settled && schedule !== null) {
         const [payment] = schedule.rows;
         if (payment !== undefined) {
-            nextValue = <RollingMoney currency={currency} value={payment.amount} />;
+            nextValue = <ChangingMoney currency={currency} value={payment.amount} />;
             nextNote = payment.day === null ? v2.late : date.day(payment.day);
         }
     }
@@ -185,17 +186,17 @@ function PersonKpis({ item, row }: { item: DueRow; row: DebtRow }) {
         {
             label: kinds[firstKind],
             note: date.full(originalDay),
-            value: <RollingMoney currency={currency} value={added.total} />,
+            value: <ChangingMoney currency={currency} value={added.total} />,
         },
         {
             label: detail.paidBack,
             note: paidNote,
-            value: <RollingMoney currency={currency} value={repaid.total} />,
+            value: <ChangingMoney currency={currency} value={repaid.total} />,
         },
         {
             label: balanceLabel,
             note: thirdNote,
-            value: <RollingMoney currency={currency} value={item.left} />,
+            value: <ChangingMoney currency={currency} value={item.left} />,
         },
         {
             label: page.nextPayment,
@@ -273,7 +274,7 @@ function MovementTable({ accounts, row }: { accounts: readonly AccountRow[]; row
                     </span>
                 );
                 return (
-                    <div key={movement.id}>
+                    <div data-flow={movement.id} key={movement.id}>
                         <div
                             className={cn(
                                 "border-app-rule text-app-label hidden min-h-[56px] items-center gap-x-2 border-b px-2.5 @min-[40rem]:grid",
@@ -364,7 +365,10 @@ function PlanTable({
     };
     return (
         <div className="mt-2 min-w-0">
-            <div className="bg-app-fill text-app-label flex min-h-[42px] items-center justify-between gap-3 px-2.5 font-semibold">
+            <div
+                className="bg-app-fill text-app-label flex min-h-[42px] items-center justify-between gap-3 px-2.5 font-semibold"
+                data-flow="plan:head"
+            >
                 <span>{page.payoffPlan}</span>
                 <span className="shrink-0">{plan.byDate({ date: date.full(live.targetDay) })}</span>
             </div>
@@ -372,9 +376,11 @@ function PlanTable({
                 const { danger, label } = planRowLabel(payment, index, schedule.rows.length, copy);
                 const lateDay = payment.catchUp ? v2.late : null;
                 const shownDay = payment.day === null ? lateDay : date.day(payment.day);
+                // Counted from the end, so a payment made at the top leaves the rows below it as they were.
+                const key = `plan:${payment.day ?? "late"}-${schedule.rows.length - index}`;
                 const tone = danger ? "text-app-danger-text" : "";
                 return (
-                    <div key={`${payment.day ?? "late"}-${index}`}>
+                    <div data-flow={key} key={key}>
                         <div
                             className={cn(
                                 "border-app-rule text-app-label hidden min-h-[56px] items-center gap-x-2 border-b px-2.5 @min-[40rem]:grid",
@@ -457,7 +463,7 @@ function PlanFooter({
                   start: figure(progress.start, currency),
               }).value;
     return (
-        <div>
+        <div data-flow="plan:foot">
             <div className="flex items-end justify-between gap-4 pt-4 pb-2">
                 <div className="min-w-0">
                     <p className="text-app-body font-semibold">{paid}</p>
@@ -503,7 +509,10 @@ function RunningBalance({ accounts, item, row }: { accounts: readonly AccountRow
             {live !== null && schedule !== null ? <PlanTable item={item} live={live} schedule={schedule} /> : null}
             {settled && ended !== null && ended.endedOn !== null ? <EndedPlan ended={ended} early={early} /> : null}
             {!settled && live === null ? (
-                <div className="border-app-rule mt-2 flex min-h-[56px] items-center justify-between gap-3 border-y px-2.5">
+                <div
+                    className="border-app-rule mt-2 flex min-h-[56px] items-center justify-between gap-3 border-y px-2.5"
+                    data-flow="plan:none"
+                >
                     <span className="text-app-body">{v2.noPlan}</span>
                     <Button
                         onClick={() => open({ accountId: row.account.id, kind: "plan" })}
@@ -532,7 +541,10 @@ function EndedPlan({ ended, early }: { ended: PlanLine; early: number }) {
             ? page.paidEarly({ date: date.day(endedOn), count: String(early) })
             : plan.paidBack({ date: date.day(endedOn) });
     return (
-        <div className="border-app-rule flex min-h-[52px] items-center justify-between gap-3 border-b px-2.5">
+        <div
+            className="border-app-rule flex min-h-[52px] items-center justify-between gap-3 border-b px-2.5"
+            data-flow="plan:ended"
+        >
             <span className="text-app-body font-semibold">{detail.plan}</span>
             <span className="text-muted-foreground text-app-label text-end">{text}</span>
         </div>
@@ -556,7 +568,7 @@ export function DebtsPersonPage({ accountId }: { accountId: string }) {
         next: 0,
     };
     return (
-        <main className="app-page-in @container min-h-dvh min-w-0 px-3.5 pb-6 sm:px-6">
+        <main className="app-page-in @container min-h-dvh min-w-0 px-3.5 pb-6 sm:px-6" ref={reflow}>
             <PersonBar item={item} row={row} />
             <PersonKpis item={item} row={row} />
             <RunningBalance accounts={accounts} item={item} row={row} />

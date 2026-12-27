@@ -53,7 +53,7 @@ function RailRow({ ask, today }: { ask: ReturnType<typeof debtAsks>[number]; tod
         when = date.day(ask.day);
     }
     return (
-        <div className="flex min-h-[62px] items-center gap-2">
+        <div className="flex min-h-[62px] w-full items-center gap-2">
             <span className={cn("dash-figure text-app-label w-[53px] shrink-0", tone)}>{when}</span>
             <span className="flex min-w-0 flex-col">
                 <span className="text-app-body truncate font-medium">{ask.name}</span>
@@ -136,12 +136,21 @@ export function NextThirtyDays({ rows }: { rows: readonly DueRow[] }) {
             </div>
             <div className="flex flex-col">
                 {asks.length === 0 ? (
-                    <p className="border-app-rule text-app-body flex min-h-[56px] items-center border-t">
+                    <p
+                        className="border-app-rule text-app-body flex min-h-[56px] items-center border-t"
+                        data-flow="rail:none"
+                    >
                         {v2.nothingDue}
                     </p>
                 ) : null}
                 {asks.map((ask, index) => {
                     const hot = index === 0 && leadDue;
+                    const same = `${ask.accountId}:${ask.day ?? "late"}:${ask.source}`;
+                    // Counted from the end, so paying the first one keeps the keys of those behind it.
+                    const twins = asks
+                        .slice(index + 1)
+                        .filter((each) => `${each.accountId}:${each.day ?? "late"}:${each.source}` === same);
+                    const key = `rail:${same}:${twins.length}`;
                     const row = (
                         <div
                             className={cn(
@@ -155,7 +164,8 @@ export function NextThirtyDays({ rows }: { rows: readonly DueRow[] }) {
                                       )
                                     : "border-app-rule border-t"
                             )}
-                            key={`${ask.accountId}:${ask.day ?? "late"}:${ask.source}:${index}`}
+                            data-flow={key}
+                            key={key}
                         >
                             <RailRow ask={ask} today={today} />
                         </div>
@@ -164,9 +174,12 @@ export function NextThirtyDays({ rows }: { rows: readonly DueRow[] }) {
                         return row;
                     }
                     return (
-                        <Fragment key={`${ask.accountId}:${ask.day ?? "late"}:${ask.source}:${index}`}>
+                        <Fragment key={key}>
                             {row}
-                            <div className="flex min-h-[52px] items-center justify-between gap-2 px-2">
+                            <div
+                                className="flex min-h-[52px] items-center justify-between gap-2 px-2"
+                                data-flow="rail:action"
+                            >
                                 <span className="text-muted-foreground text-app-caption min-w-0 truncate">
                                     {dueText}
                                 </span>
@@ -177,13 +190,19 @@ export function NextThirtyDays({ rows }: { rows: readonly DueRow[] }) {
                         </Fragment>
                     );
                 })}
-                <div className="border-app-rule text-app-label flex min-h-11 items-center justify-between gap-3 border-t">
+                <div
+                    className="border-app-rule text-app-label flex min-h-11 items-center justify-between gap-3 border-t"
+                    data-flow="rail:get"
+                >
                     <span>{rail.youGet}</span>
                     <span className="dash-figure font-medium tabular-nums">
                         {exactMoney(getSide.exact, money(getSide.total, ledger.currency))}
                     </span>
                 </div>
-                <div className="border-app-rule text-app-label flex min-h-11 items-center justify-between gap-3 border-t">
+                <div
+                    className="border-app-rule text-app-label flex min-h-11 items-center justify-between gap-3 border-t"
+                    data-flow="rail:pay"
+                >
                     <span>{rail.youPay}</span>
                     <span className="dash-figure font-medium tabular-nums">
                         {exactMoney(paySide.exact, money(paySide.total, ledger.currency))}
@@ -203,7 +222,10 @@ export function PhoneWindowFooter({ rows }: { rows: readonly DueRow[] }) {
     const { pay: paySide, get: getSide } = payWindow(ledger, rows, ledger.today);
     const lateTotal = paySide.late + getSide.late;
     return (
-        <div className="border-app-rule text-app-caption flex min-h-[50px] items-center justify-between gap-2 border-t whitespace-nowrap xl:hidden">
+        <div
+            className="border-app-rule text-app-caption flex min-h-[50px] items-center justify-between gap-2 border-t whitespace-nowrap xl:hidden"
+            data-flow="window"
+        >
             <b className="font-semibold">{rail.thirty}</b>
             <span>
                 {rail.youGet}{" "}

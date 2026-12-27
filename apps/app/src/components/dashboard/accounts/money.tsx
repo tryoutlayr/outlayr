@@ -1,9 +1,10 @@
 import { decimalsFor, isPickableCurrency } from "@outlayr/money/currency";
 import type { CSSProperties } from "react";
 
-import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+
+import { ChangingMoney } from "../changing-money";
 
 export function useAccountsMoney() {
     const { money } = useDisplayFormat();
@@ -23,19 +24,21 @@ export function useAccountsMoney() {
     };
 }
 
-/** Rolling figures where Intl writes the currency natively; custom crypto formats swap plainly. */
+/** Fades to its next value where Intl writes the currency natively; custom crypto formats swap plainly. */
 export function AccountMoney({
+    align,
     amount,
     currency,
     sign = "auto",
 }: {
+    align?: "end" | "start";
     amount: number;
     currency: string;
     sign?: "always" | "auto";
 }) {
     const format = useAccountsMoney();
     if (isPickableCurrency(currency) && currency.length === 3) {
-        return <RollingMoney currency={currency} sign={sign} value={amount} />;
+        return <ChangingMoney align={align} currency={currency} sign={sign} value={amount} />;
     }
     return <>{format(amount, currency, sign)}</>;
 }

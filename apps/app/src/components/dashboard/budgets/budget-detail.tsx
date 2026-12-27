@@ -27,8 +27,10 @@ import { ledgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { wholePercentFormat } from "@/lib/percent-format";
+import { reflow } from "@/lib/reflow";
 import { cn } from "@/lib/utils";
 
+import { SteadyLabel } from "../steady-label";
 import { Dot, Meter, MonthStepper, PaceChart, RowMenu, useBudgetMonth, useMonthNames } from "./bud";
 import { BudgetFlowsProvider } from "./budget-flows";
 import { cadenceOf, useWindowNames } from "./cadence";
@@ -183,8 +185,13 @@ function BudgetSteps({ nav }: { nav: ReturnType<typeof useBudgetPeers> }) {
             >
                 <Glyph icon={ArrowUp01Icon} size={15} />
             </Button>
-            <span className="dash-figure text-muted-foreground text-app-label min-w-9 text-center tabular-nums">
-                {copy.position({ at: String(nav.index ?? 0), total: String(nav.total) })}
+            <span className="dash-figure text-muted-foreground text-app-label text-center tabular-nums">
+                <SteadyLabel
+                    className="text-center"
+                    options={[copy.position({ at: String(nav.total), total: String(nav.total) }).value]}
+                >
+                    {copy.position({ at: String(nav.index ?? 0), total: String(nav.total) })}
+                </SteadyLabel>
             </span>
             <Button
                 aria-label={copy.nextBudget.value}
@@ -313,7 +320,12 @@ function DetailHeader({
                     <MonthStepper />
                 </span>
                 <Button onClick={onPrimary} type="button" variant="default">
-                    {primary}
+                    <SteadyLabel
+                        className="text-center"
+                        options={[copy.menu.setLimit.value, copy.menu.editLimit.value, copy.menu.setOverall.value]}
+                    >
+                        {primary}
+                    </SteadyLabel>
                 </Button>
                 <DetailMenu categoryId={categoryId} line={line} name={name} search={search} />
             </div>
@@ -756,12 +768,15 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
             title={copy.transactions}
         >
             {rows.length === 0 ? (
-                <p className="text-muted-foreground text-app-body py-3">{copy.noSpending}</p>
+                <p className="text-muted-foreground text-app-body py-3" data-flow="none">
+                    {copy.noSpending}
+                </p>
             ) : (
                 <ul>
                     {rows.map((row) => (
                         <li
                             className="border-app-rule relative flex min-h-9.5 items-center justify-between gap-3 border-b last:border-b-0"
+                            data-flow={row.id}
                             key={row.id}
                         >
                             <Link
@@ -815,19 +830,35 @@ function DetailLayout({
 }) {
     const motion = useChanged(viewKey);
     return (
-        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6">
+        <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6" ref={reflow}>
             <div className="border-app-rule border-b">{header}</div>
             <div className="mt-5 flex min-w-0 flex-1 flex-col gap-5" data-motion={motion} key={viewKey}>
                 {kpis}
                 <div className="flex min-w-0 flex-col gap-5 @[54rem]:grid @[54rem]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @[54rem]:gap-x-8 @[54rem]:gap-y-0">
                     <div className="contents @[54rem]:flex @[54rem]:min-w-0 @[54rem]:flex-col @[54rem]:gap-5">
-                        {pace ? <div className="order-1 @[54rem]:order-0">{pace}</div> : null}
-                        <div className="order-5 @[54rem]:order-0">{transactions}</div>
+                        {pace ? (
+                            <div className="order-1 @[54rem]:order-0" data-flow="pace">
+                                {pace}
+                            </div>
+                        ) : null}
+                        <div className="order-5 @[54rem]:order-0" data-flow="entries">
+                            {transactions}
+                        </div>
                     </div>
                     <div className="contents @[54rem]:flex @[54rem]:min-w-0 @[54rem]:flex-col @[54rem]:gap-5">
-                        {limit ? <div className="order-2 @[54rem]:order-0">{limit}</div> : null}
-                        {plan ? <div className="order-3 @[54rem]:order-0">{plan}</div> : null}
-                        <div className="order-4 @[54rem]:order-0">{history}</div>
+                        {limit ? (
+                            <div className="order-2 @[54rem]:order-0" data-flow="limit">
+                                {limit}
+                            </div>
+                        ) : null}
+                        {plan ? (
+                            <div className="order-3 @[54rem]:order-0" data-flow="plan">
+                                {plan}
+                            </div>
+                        ) : null}
+                        <div className="order-4 @[54rem]:order-0" data-flow="history">
+                            {history}
+                        </div>
                     </div>
                 </div>
             </div>

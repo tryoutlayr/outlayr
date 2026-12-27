@@ -548,8 +548,8 @@ export function planRows(ledger: Ledger): PlanRow[] {
         return kept;
     }
     const dayOf = (at: number) => isoDay(at, ledger.offsetAt(at));
-    const plans = planStandings(ledger.books, ledger.now).map(
-        ({ account, plan, purchase, rows, standing }): PlanRow => ({
+    const plans = planStandings(ledger.books, ledger.now)
+        .map(({ account, plan, purchase, rows, standing }): PlanRow => ({
             accountId: plan.accountId,
             count: standing.installmentsTotal,
             currency: account.currency,
@@ -565,8 +565,9 @@ export function planRows(ledger: Ledger): PlanRow[] {
                 remaining: each.remaining,
                 sequence: each.row.sequence,
             })),
-        })
-    );
+        }))
+        // Newest first. The id settles the rest, because the server and the browser hold plans in their own order.
+        .toSorted((a, b) => (b.purchaseDay ?? "").localeCompare(a.purchaseDay ?? "") || (a.id < b.id ? -1 : 1));
     plansMemo.set(ledger, plans);
     return plans;
 }
@@ -903,7 +904,8 @@ export function accountEntryPage(
     }
     const flows = flowsOf(ledger, accountId)
         .filter((flow) => flow.day >= from && flow.day <= to)
-        .sort((a, b) => b.at - a.at);
+        // The server and the browser hold rows in their own order, so entries of one moment need the tie broken.
+        .sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
     const entries = {
         rows: entryRows(ledger, limit === undefined ? flows : flows.slice(0, limit)),
         total: flows.length,
@@ -978,7 +980,7 @@ function sharesOf(ledger: Ledger, accountId: string, keep: (flow: AccountFlow) =
             const category = ledger.categories.get(id);
             return category && value > 0 ? [{ ...category, value: roundMoney(value, decimals) }] : [];
         })
-        .toSorted((a, b) => b.value - a.value);
+        .toSorted((a, b) => b.value - a.value || (a.id < b.id ? -1 : 1));
 }
 
 export function spentByCategory(ledger: Ledger, accountId: string, from: string, to: string): CategoryShare[] {

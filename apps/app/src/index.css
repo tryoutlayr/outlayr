@@ -1276,6 +1276,48 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     animation: app-dissolve-out var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
+/* The next amount waits until the last one is gone, so the two never overlap into digits that are neither. */
+.app-money-out {
+    animation: app-dissolve-out 70ms linear both;
+}
+
+.app-money-in {
+    animation: app-dissolve-in var(--duration-app-press) var(--ease-app-dissolve) 70ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-money-out,
+    .app-money-in {
+        animation-duration: 0s;
+        animation-delay: 0s;
+    }
+}
+
+/* Until lib/row-mark.ts has measured the list, the chosen row or day draws its own fill and ring. */
+[data-row-mark] {
+    transition: opacity var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+[data-marked] > [data-row-mark] {
+    opacity: 1;
+}
+
+[data-marked] :is([data-row-head][data-lit="true"], [data-day][aria-pressed="true"]) {
+    background-color: transparent;
+}
+
+[data-marked] [data-row-head][data-lit="true"]:not(:has([data-row-main]:focus-visible))::after,
+[data-marked] [data-day][aria-pressed="true"]:not(:focus-visible)::after {
+    box-shadow: none;
+}
+
+/* The fading copy of a removed row (lib/reflow.ts) must not play its entrance again. */
+[data-flow-leaving],
+[data-flow-leaving] * {
+    animation: none !important;
+    transition: none !important;
+}
+
 /* A reviewed row fades where it stood. lib/flip.ts lifts it out of the flow and slides the rows below into its gap
    with transforms, so a long queue never relays out frame by frame. */
 .app-queue-row {
@@ -1491,66 +1533,14 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     }
 }
 
-/* Goals ledger: rows revealed after first paint rise once, and phone rows share the table's reveal. */
 .app-goal-row:has([data-recurring-opener]:focus-visible) {
     border-radius: var(--radius-app-sm);
     outline: 2px solid var(--color-app-tint);
     outline-offset: -2px;
 }
 
-[data-rows-enter] .app-goal-row {
-    transition:
-        opacity var(--duration-app-dissolve) var(--ease-app-dissolve),
-        transform var(--duration-app-dissolve) var(--ease-app-dissolve),
-        background-color 150ms var(--ease-app-dissolve);
-}
-
-@starting-style {
-    [data-rows-enter] .app-goal-row {
-        opacity: 0;
-        transform: translateY(6px);
-    }
-}
-
-.app-goal-dock[data-closing] {
-    animation: goal-dock-close var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
-@keyframes goal-dock-close {
-    to {
-        width: 0;
-        opacity: 0;
-        translate: 16px 0;
-    }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .app-goals .dash-figure span.transition-transform {
-        transition-timing-function: var(--ease-app-slide);
-        transition-duration: var(--duration-app-slide) !important;
-    }
-}
-
 .app-goal-chart .recharts-line-curve {
     animation: app-wipe-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
-}
-
-[data-goal-exit] {
-    display: grid;
-    grid-template-rows: 1fr;
-    animation: goal-row-exit var(--duration-app-dissolve) var(--ease-app-exit) both;
-}
-
-[data-goal-exit] > div {
-    min-height: 0;
-    overflow: hidden;
-}
-
-@keyframes goal-row-exit {
-    to {
-        opacity: 0;
-        grid-template-rows: 0fr;
-    }
 }
 
 .app-goal-tab {
@@ -1595,11 +1585,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
         animation: app-grow-in var(--duration-app-reveal) cubic-bezier(0.2, 0, 0, 1) both;
     }
 
-    .app-ins-row {
-        animation: app-rise-in var(--duration-app-dissolve) cubic-bezier(0.2, 0, 0, 1) both;
-        animation-delay: min(120ms, calc(var(--i, 0) * 24ms));
-    }
-
     .app-ins-step {
         animation: app-dissolve-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
     }
@@ -1607,7 +1592,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 
 @media (prefers-reduced-motion: reduce) {
     .app-ins-fill,
-    .app-ins-row,
     .app-ins-step,
     .app-ins-sheet,
     .app-ins-drawer {

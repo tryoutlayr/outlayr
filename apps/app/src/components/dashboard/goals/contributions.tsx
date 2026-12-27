@@ -40,7 +40,7 @@ export function ContributionHistory({
                 title={copy.contributions.title}
             />
             {rows.length === 0 ? (
-                <p className="text-muted-foreground text-app-label py-2.5">
+                <p className="text-muted-foreground text-app-label py-2.5" data-flow="none">
                     {copy.contributions.noDeposits({ date: date.full(view.startDay) })}
                 </p>
             ) : (
@@ -81,7 +81,7 @@ export function ContributionHistory({
                     </TableHeader>
                     <TableBody>
                         {shown.map((row) => (
-                            <TableRow className="hover:bg-transparent" key={row.id}>
+                            <TableRow className="hover:bg-transparent" data-flow={row.id} key={row.id}>
                                 <TableCell className={cn(cell, "dash-figure whitespace-nowrap")}>
                                     {date.day(row.day)}
                                 </TableCell>

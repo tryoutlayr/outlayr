@@ -10,14 +10,15 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { upcomingOf } from "@/lib/recurring";
 import type { RecurringModel, Schedule, UpcomingRow } from "@/lib/recurring";
+import { rowMark } from "@/lib/row-mark";
 import { cn } from "@/lib/utils";
 
+import { RowMark } from "../row-mark";
 import { HistoryRows, NextCharges, ScheduleAmount, lateDays, useRepeatLabel, useScheduleMoney } from "./detail";
 import { DetectedStrip } from "./detected";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { useAccountName, useCategoryLook, useDay, useRepeatText } from "./parts";
-import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_WRAP } from "./row-style";
 import type { RecurringSearch, SetRecurringSearch } from "./search";
 import { tabOf } from "./search";
@@ -284,9 +285,8 @@ function AgendaRow({
     } else if (today) {
         subline = <span className="text-muted-foreground text-app-caption leading-4">{copy.groups.today}</span>;
     }
-    const leaving = useLeavingRows();
     return (
-        <div inert={leaving.has(schedule)} className={ROW_WRAP} data-agenda-row={rowKey} data-lit={lit || undefined}>
+        <div className={ROW_WRAP} data-agenda-row={rowKey} data-flow={rowKey} data-lit={lit || undefined}>
             <Collapsible onOpenChange={(open) => onOpenChange(rowKey, open)} open={expanded}>
                 <div
                     className={cn(GRID, ROW_HEAD, "group/rowhead min-h-15 py-2 @max-[47.99rem]:min-h-[65px]")}
@@ -424,7 +424,8 @@ export function UpcomingTimeline({
     useRowKeys(!panelOpen, openKey, () => setExpandedKey(null));
 
     return (
-        <div className="flex min-w-0 flex-col" data-recurring-list tabIndex={-1}>
+        <div className="relative isolate flex min-w-0 flex-col" data-recurring-list ref={rowMark} tabIndex={-1}>
+            <RowMark />
             {showTimeline ? null : (
                 <DetectedStrip
                     actions={actions}
@@ -436,14 +437,14 @@ export function UpcomingTimeline({
                 />
             )}
             {showTimeline && rows.length === 0 ? (
-                <p className="text-muted-foreground text-app-label px-4 py-12 text-center">
+                <p className="text-muted-foreground text-app-label px-4 py-12 text-center" data-flow="nothing">
                     {copy.timeline.nothingScheduled}
                 </p>
             ) : null}
             {showTimeline && rows.length > 0 ? (
                 <>
                     {groups.map((group) => (
-                        <section className="min-w-0" key={group.key}>
+                        <section className="min-w-0" data-flow={group.key} key={group.key}>
                             <GroupHeader group={group} />
                             {group.rows.map((row) => {
                                 const key = ROW_KEY(row);

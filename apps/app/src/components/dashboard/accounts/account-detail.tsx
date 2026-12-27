@@ -35,7 +35,6 @@ import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { EntrySheet } from "@/components/dashboard/transactions/entry-sheet";
 import type { EntryStart } from "@/components/dashboard/transactions/entry-sheet";
 import { rowOf } from "@/components/dashboard/transactions/model";
-import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { useDeleteEntries } from "@/components/dashboard/transactions/use-delete";
 import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { AccountTile } from "@/components/ledger/tiles";
@@ -49,6 +48,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
+import { SwapText } from "@/components/ui/swap-text";
 import { bankOverviewQuery } from "@/lib/account-state";
 import { checkedAccount } from "@/lib/account-writes";
 import { editableDoc } from "@/lib/bulk-writes";
@@ -60,9 +60,11 @@ import { addDays } from "@/lib/ledger";
 import { useSyncedThrough } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { reflow } from "@/lib/reflow";
 import { newTransferValues } from "@/lib/transfer-create";
 import { cn } from "@/lib/utils";
 
+import { ChangingMoney } from "../changing-money";
 import { DetailRow } from "../detail-row";
 import { useAccountFlows } from "./flows";
 import { Glyph } from "./glyph";
@@ -201,23 +203,23 @@ function BalanceBand({ row }: { row: AccountRow }) {
     let checkedLine: ReactNode;
     if (never) {
         checkedLine = (
-            <span className="inline-flex items-center gap-1.5" data-motion="dissolve" key="never">
+            <>
                 <Glyph icon={Clock01Icon} className="text-app-warn shrink-0" size={14} />
                 <span className="text-app-warn">{detail.notChecked}</span>
-            </span>
+            </>
         );
     } else {
         const at = row.checkedAt ?? ledger.now;
         const day = date.day(isoDay(at, ledger.offsetAt(at)));
         checkedLine = (
-            <span className="inline-flex items-center gap-1.5" data-motion="dissolve" key={day}>
+            <>
                 <Glyph
                     icon={stale ? Clock01Icon : Tick02Icon}
                     className={cn("shrink-0", stale && "text-app-warn")}
                     size={14}
                 />
                 <span className={cn(stale && "text-app-warn", "font-mono tabular-nums")}>{day}</span>
-            </span>
+            </>
         );
     }
     let balanceDetail: ReactNode;
@@ -226,7 +228,7 @@ function BalanceBand({ row }: { row: AccountRow }) {
     } else if (priced) {
         balanceDetail = (
             <span className="font-mono tabular-nums">
-                <RollingMoney currency={ledger.currency} value={inMain(ledger, row.balance, row.currency).value} />{" "}
+                <ChangingMoney currency={ledger.currency} value={inMain(ledger, row.balance, row.currency).value} />{" "}
                 {ledger.currency}
             </span>
         );
@@ -237,15 +239,20 @@ function BalanceBand({ row }: { row: AccountRow }) {
         <>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-b py-4 @[48rem]:grid-cols-3 @[48rem]:gap-x-0 @[48rem]:gap-y-0 @[48rem]:py-5.5">
                 <BandCell
-                    figure={<RollingMoney currency={row.currency} value={ledgerAt} />}
+                    figure={<ChangingMoney currency={row.currency} value={ledgerAt} />}
                     label={never ? detail.opening : detail.ledgerAtCheck}
                     tone="text-muted-foreground"
                 >
-                    {checkedLine}
+                    <SwapText
+                        className="[&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5"
+                        swapKey={checkedAt ?? "never"}
+                    >
+                        {checkedLine}
+                    </SwapText>
                 </BandCell>
                 <div className="@[48rem]:border-app-rule @[48rem]:pl-app-gutter min-w-0 @[48rem]:border-l">
                     <BandCell
-                        figure={<RollingMoney currency={row.currency} sign="always" value={since} />}
+                        figure={<ChangingMoney currency={row.currency} sign="always" value={since} />}
                         label={detail.sinceCheck}
                         tone={toneOf(since)}
                     >
@@ -254,7 +261,7 @@ function BalanceBand({ row }: { row: AccountRow }) {
                 </div>
                 <div className="@[48rem]:border-app-rule @[48rem]:pl-app-gutter col-span-2 flex min-w-0 items-start justify-between gap-4 @[48rem]:col-span-1 @[48rem]:items-center @[48rem]:border-l">
                     <BandCell
-                        figure={<RollingMoney currency={row.currency} value={row.balance} />}
+                        figure={<ChangingMoney currency={row.currency} value={row.balance} />}
                         label={isCard(row) || row.kind === "liability" ? detail.balance : detail.balanceNow}
                         tone={row.balance < 0 ? "text-app-spend" : ""}
                     >
@@ -350,7 +357,7 @@ function BankSaysRow({ row }: { row: AccountRow }) {
         void commit.settled.then(() => setBusy(false));
     };
     return (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-b py-3" data-flow="bank">
             <Glyph icon={BankIcon} className="text-app-warn shrink-0" size={16} />
             <span className="text-app-label min-w-0 flex-1 basis-40 wrap-anywhere">
                 <span className="text-muted-foreground block">
@@ -515,7 +522,7 @@ function EntryLine({
     }
     const converted = entry.main ?? inMain(ledger, entry.value, row.currency).value;
     return (
-        <div className="group/row relative flex min-h-14 items-center gap-3 border-b py-2.5">
+        <div className="group/row relative flex min-h-14 items-center gap-3 border-b py-2.5" data-flow={entry.id}>
             <EntryGlyph entry={entry} />
             <div className="min-w-0 flex-1">
                 <button
@@ -595,6 +602,7 @@ function AccountEntriesSection({ className, row }: { className?: string; row: Ac
     return (
         <Section
             className={className}
+            flow="section:entries"
             right={
                 <Button
                     className={LINK_BUTTON}
@@ -610,7 +618,9 @@ function AccountEntriesSection({ className, row }: { className?: string; row: Ac
             title={title}
         >
             {shown.length === 0 ? (
-                <p className="text-muted-foreground text-app-label border-b py-4">{detail.nothingNew}</p>
+                <p className="text-muted-foreground text-app-label border-b py-4" data-flow="entries:none">
+                    {detail.nothingNew}
+                </p>
             ) : (
                 <>
                     {shown.map((entry) => (
@@ -623,10 +633,13 @@ function AccountEntriesSection({ className, row }: { className?: string; row: Ac
                             row={row}
                         />
                     ))}
-                    <div className="text-app-label flex min-h-12 items-center justify-between gap-3 border-b py-2.5">
+                    <div
+                        className="text-app-label flex min-h-12 items-center justify-between gap-3 border-b py-2.5"
+                        data-flow="entries:net"
+                    >
                         <span className="font-semibold">{detail.netChange}</span>
                         <span className={cn("font-mono font-semibold whitespace-nowrap tabular-nums", toneOf(net))}>
-                            <RollingMoney currency={row.currency} sign="always" value={net} />
+                            <ChangingMoney align="end" currency={row.currency} sign="always" value={net} />
                         </span>
                     </div>
                 </>
@@ -717,6 +730,7 @@ function MonthSection({ className, row }: { className?: string; row: AccountRow 
         <>
             <Section
                 className={className}
+                flow="section:month"
                 right={
                     <Button className={LINK_BUTTON} onClick={() => setHistoryOpen(true)} size="sm" variant="ghost">
                         <Glyph icon={TransactionHistoryIcon} className="text-muted-foreground" size={15} />
@@ -768,14 +782,14 @@ function CreditLineSection({ className, row }: { className?: string; row: Accoun
     const { available, used } = cardCreditUse(row.balance, limit);
     const percent = (used / limit) * 100;
     return (
-        <Section className={className} title={detail.creditLine}>
+        <Section className={className} flow="section:credit" title={detail.creditLine}>
             <div className="border-b py-3">
                 <div className="text-app-label flex items-center justify-between gap-3">
                     <span className="text-muted-foreground">{detail.creditUsed}</span>
                     <span className="font-mono font-medium whitespace-nowrap tabular-nums">
                         {detail.creditUsedOf({
-                            limit: <RollingMoney currency={row.currency} value={limit} />,
-                            used: <RollingMoney currency={row.currency} value={used} />,
+                            limit: <ChangingMoney align="end" currency={row.currency} value={limit} />,
+                            used: <ChangingMoney align="end" currency={row.currency} value={used} />,
                         })}
                     </span>
                 </div>
@@ -784,7 +798,7 @@ function CreditLineSection({ className, row }: { className?: string; row: Accoun
             <Line
                 label={detail.available}
                 tone={available < 0 ? "text-app-spend" : ""}
-                value={<RollingMoney currency={row.currency} value={available} />}
+                value={<ChangingMoney align="end" currency={row.currency} value={available} />}
             />
         </Section>
     );
@@ -801,12 +815,12 @@ function SpendingSection({ className, row }: { className?: string; row: AccountR
             decimalsFor(row.currency)
         ) || 0;
     return (
-        <Section className={className} title={detail.spendingSinceCount}>
+        <Section className={className} flow="section:spending" title={detail.spendingSinceCount}>
             {shares.length === 0 ? (
                 <p className="text-muted-foreground text-app-label border-b py-4">{detail.nothingSpent}</p>
             ) : (
                 shares.map((share) => (
-                    <DetailRow key={share.id}>
+                    <DetailRow flow={`spent:${share.id}`} key={share.id}>
                         <span className="flex min-w-0 items-center gap-2">
                             <i className="size-2 shrink-0 rounded-full" style={{ background: share.color }} />
                             <span className="min-w-0 wrap-anywhere">{share.name}</span>
@@ -834,6 +848,7 @@ function InstallmentsSection({ className, row }: { className?: string; row: Acco
     return (
         <Section
             className={className}
+            flow="section:plans"
             right={
                 <Button
                     className={LINK_BUTTON}
@@ -854,6 +869,7 @@ function InstallmentsSection({ className, row }: { className?: string; row: Acco
                     return (
                         <Link
                             className="hover:bg-app-hover rounded-app-sm block border-b px-2 py-3 transition-colors"
+                            data-flow={`plan:${plan.id}`}
                             key={plan.id}
                             params={{ planId: plan.id }}
                             to="/installments/$planId"
@@ -906,17 +922,25 @@ function BankBookSection({ className, row }: { className?: string; row: AccountR
     return (
         <Section
             className={className}
+            flow="section:book"
             right={<span className="text-muted-foreground text-app-caption font-mono font-normal">{row.currency}</span>}
             title={currencyName(row.currency)}
         >
-            <Line label={detail.otherAccounts} value={<RollingMoney currency={row.currency} value={otherSum} />} />
-            <Line label={row.name} value={<RollingMoney currency={row.currency} value={row.balance} />} />
+            <Line
+                label={detail.otherAccounts}
+                value={<ChangingMoney align="end" currency={row.currency} value={otherSum} />}
+            />
+            <Line label={row.name} value={<ChangingMoney align="end" currency={row.currency} value={row.balance} />} />
             <Line
                 label={list.cards}
                 tone="text-app-spend"
-                value={<RollingMoney currency={row.currency} value={cardsSum} />}
+                value={<ChangingMoney align="end" currency={row.currency} value={cardsSum} />}
             />
-            <Line label={detail.bookTotal} strong value={<RollingMoney currency={row.currency} value={total} />} />
+            <Line
+                label={detail.bookTotal}
+                strong
+                value={<ChangingMoney align="end" currency={row.currency} value={total} />}
+            />
         </Section>
     );
 }
@@ -928,10 +952,9 @@ function CheckLine({ row, withAction = false }: { row: AccountRow; withAction?: 
     const date = useDateFormat();
     const { check: needsCheck, never, text } = checkTextOf(row.checkedAt, ledger, date, books);
     return (
-        <span
-            className="inline-flex min-w-0 items-center gap-1.5"
-            data-motion="dissolve"
-            key={`${needsCheck ? "stale" : "fresh"}-${text}`}
+        <SwapText
+            className="[&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5"
+            swapKey={`${needsCheck ? "stale" : "fresh"}-${text}`}
         >
             <span
                 className={cn(
@@ -955,7 +978,7 @@ function CheckLine({ row, withAction = false }: { row: AccountRow; withAction?: 
                     {detail.check}
                 </button>
             ) : null}
-        </span>
+        </SwapText>
     );
 }
 
@@ -978,6 +1001,7 @@ function CashBookSection({ className, row }: { className?: string; row: AccountR
     return (
         <Section
             className={className}
+            flow="section:book"
             right={<span className="text-muted-foreground text-app-caption font-mono font-normal">{row.currency}</span>}
             title={currencyName(row.currency)}
         >
@@ -988,7 +1012,7 @@ function CashBookSection({ className, row }: { className?: string; row: AccountR
                     if (foreign) {
                         converted = priced ? (
                             <div className="text-muted-foreground text-app-caption font-mono font-normal whitespace-nowrap tabular-nums">
-                                <RollingMoney currency={ledger.currency} value={account.value} />
+                                <ChangingMoney align="end" currency={ledger.currency} value={account.value} />
                             </div>
                         ) : (
                             <div className="text-app-warn text-app-caption whitespace-nowrap">{books.noRate}</div>
@@ -1016,14 +1040,18 @@ function CashBookSection({ className, row }: { className?: string; row: AccountR
                                         account.kind === "liability" && "text-app-spend"
                                     )}
                                 >
-                                    <RollingMoney currency={account.currency} value={account.balance} />
+                                    <ChangingMoney align="end" currency={account.currency} value={account.balance} />
                                 </div>
                                 {converted}
                             </div>
                         </div>
                     );
                 })}
-                <Line strong label={detail.bookTotal} value={<RollingMoney currency={row.currency} value={total} />} />
+                <Line
+                    strong
+                    label={detail.bookTotal}
+                    value={<ChangingMoney align="end" currency={row.currency} value={total} />}
+                />
             </div>
         </Section>
     );
@@ -1059,16 +1087,20 @@ function InMainSection({ className, row }: { className?: string; row: AccountRow
         );
     }
     return (
-        <Section className={className} title={detail.inCurrency({ currency: currencyName(ledger.currency) })}>
+        <Section
+            className={className}
+            flow="section:main"
+            title={detail.inCurrency({ currency: currencyName(ledger.currency) })}
+        >
             <Line label={detail.rate} value={rateLine} />
             <Line
                 label={row.name}
-                value={priced ? <RollingMoney currency={ledger.currency} value={row.value} /> : noRate}
+                value={priced ? <ChangingMoney align="end" currency={ledger.currency} value={row.value} /> : noRate}
             />
             <Line
                 strong
                 label={detail.bookTotal}
-                value={priced ? <RollingMoney currency={ledger.currency} value={total} /> : noRate}
+                value={priced ? <ChangingMoney align="end" currency={ledger.currency} value={total} /> : noRate}
             />
         </Section>
     );
@@ -1088,11 +1120,12 @@ function SpentSection({ className, row }: { className?: string; row: AccountRow 
     return (
         <Section
             className={className}
+            flow="section:spent"
             right={<span className="text-muted-foreground text-app-caption font-mono font-normal">{month}</span>}
             title={detail.spentFrom({ name: row.name })}
         >
             {shares.map((share) => (
-                <DetailRow key={share.id}>
+                <DetailRow flow={`spent:${share.id}`} key={share.id}>
                     <span className="min-w-0 wrap-anywhere">{share.name}</span>
                     <span className="shrink-0 font-mono whitespace-nowrap tabular-nums">
                         {money(share.value, row.currency)}
@@ -1124,6 +1157,7 @@ function StatementSection({ className, row }: { className?: string; row: Account
     return (
         <Section
             className={className}
+            flow="section:statement"
             right={
                 <span className="text-muted-foreground text-app-caption font-mono font-normal">
                     {date.day(cycle.closedOn)}
@@ -1149,11 +1183,14 @@ function StatementSection({ className, row }: { className?: string; row: Account
                         label={detail.leftToPay}
                         strong
                         tone={overdue ? "text-app-warn" : ""}
-                        value={<RollingMoney currency={row.currency} value={due} />}
+                        value={<ChangingMoney align="end" currency={row.currency} value={due} />}
                     />
                 </>
             )}
-            <Line label={detail.newCharges} value={<RollingMoney currency={row.currency} value={statement.since} />} />
+            <Line
+                label={detail.newCharges}
+                value={<ChangingMoney align="end" currency={row.currency} value={statement.since} />}
+            />
             <div className="border-b py-3.5">
                 <div className="text-muted-foreground text-app-caption relative flex justify-between">
                     <span>{detail.closed}</span>
@@ -1186,14 +1223,17 @@ function PaymentSection({ className, row }: { className?: string; row: AccountRo
     const { detail, list } = useIntlayer("dashboard-accounts");
     const amounts = cardPayAmounts(ledger, row);
     return (
-        <Section className={className} title={list.payment}>
+        <Section className={className} flow="section:payment" title={list.payment}>
             {amounts.statement === null ? null : (
                 <Line
                     label={detail.statementBalance}
-                    value={<RollingMoney currency={row.currency} value={amounts.statement} />}
+                    value={<ChangingMoney align="end" currency={row.currency} value={amounts.statement} />}
                 />
             )}
-            <Line label={detail.fullBalance} value={<RollingMoney currency={row.currency} value={amounts.full} />} />
+            <Line
+                label={detail.fullBalance}
+                value={<ChangingMoney align="end" currency={row.currency} value={amounts.full} />}
+            />
         </Section>
     );
 }
@@ -1204,8 +1244,12 @@ function LoanSection({ className, row }: { className?: string; row: AccountRow }
     const monthYear = useMonthYear();
     const change = row.balance - row.initialBalance;
     return (
-        <Section className={className} title={detail.loan}>
-            <Line strong label={detail.balance} value={<RollingMoney currency={row.currency} value={row.balance} />} />
+        <Section className={className} flow="section:loan" title={detail.loan}>
+            <Line
+                strong
+                label={detail.balance}
+                value={<ChangingMoney align="end" currency={row.currency} value={row.balance} />}
+            />
             <Line
                 label={
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -1220,7 +1264,7 @@ function LoanSection({ className, row }: { className?: string; row: AccountRow }
             <Line
                 label={columns.change}
                 tone={toneOf(change)}
-                value={<RollingMoney currency={row.currency} sign="always" value={change} />}
+                value={<ChangingMoney align="end" currency={row.currency} sign="always" value={change} />}
             />
         </Section>
     );
@@ -1366,7 +1410,7 @@ function FooterActions({ row }: { row: AccountRow }) {
     const { open } = useAccountFlows();
     const movable = flowsOf(ledger, row.id).length > 0 && moveTargets(ledger.books, row.id).length > 0;
     return (
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t py-4">
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t py-4" data-flow="footer">
             <Button
                 className="text-muted-foreground hover:text-app-ink -ms-3"
                 onClick={() => open({ accountId: row.id, kind: "edit" })}
@@ -1471,7 +1515,7 @@ export function AccountDetail({ accountId }: { accountId: string }) {
     }
     return (
         <DebtFlowsProvider>
-            <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
+            <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6" ref={reflow}>
                 <DetailHeader row={row} />
                 <BalanceBand row={row} />
                 <BankSaysRow row={row} />

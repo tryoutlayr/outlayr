@@ -9,6 +9,7 @@ import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { Button } from "@/components/ui/button";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { reflow } from "@/lib/reflow";
 
 import { useInstallmentFlows } from "./flow-context";
 import { planById, planViews } from "./model";
@@ -104,7 +105,7 @@ function DetailContent({ view }: { view: PlanView }) {
     const { detail } = useIntlayer("dashboard-installments");
     const kpis = usePlanKpis(view);
     return (
-        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
+        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6" ref={reflow}>
             <DetailHeader view={view} />
             <KpiBand cells={kpis} />
             <TrackHero view={view} />

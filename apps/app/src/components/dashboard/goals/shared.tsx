@@ -5,13 +5,13 @@ import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { Button } from "@/components/ui/button";
 import { ChartSpan } from "@/components/ui/chart-motion";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
 import { accountRows } from "../accounts/model";
+import { ChangingMoney } from "../changing-money";
 import { useGoalFlows } from "./flow-context";
 import { contributions, goalChart, monthlyAdded, pacePlan, projectedFinish, standingOf } from "./model";
 import type { Contribution, GoalChart, GoalView, MonthAdded, PacePlan, Projection, Standing } from "./model";
@@ -178,7 +178,7 @@ export function GoalSummary({
         mode = "plain";
     }
     return (
-        <div className="app-goals min-w-0">
+        <div className="min-w-0">
             <div className="text-app-label flex min-h-6 items-center justify-between gap-3">
                 <span className="text-muted-foreground min-w-0 truncate">{view.account.name}</span>
                 <GoalStandingText className="shrink-0" view={view} />
@@ -186,7 +186,7 @@ export function GoalSummary({
             {savedLabel ? <div className="text-app-caption text-muted-foreground mt-2">{savedLabel}</div> : null}
             <div className="mt-1 flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <span className="dash-figure text-app-figure font-medium">
-                    <RollingMoney currency={view.savedCurrency} value={view.saved} />
+                    <ChangingMoney currency={view.savedCurrency} value={view.saved} />
                 </span>
                 <span className="dash-figure text-app-label font-medium">
                     {copy.detail.ofTarget({ amount: format(view.target, view.targetCurrency) })}

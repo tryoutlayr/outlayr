@@ -14,7 +14,6 @@ import { CandidateReview, amountLine } from "./detected-review";
 import type { ReviewPosition } from "./detected-review";
 import type { ScheduleActions } from "./menu";
 import { useChargeMoney, useDay, useRepeatText } from "./parts";
-import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_WRAP } from "./row-style";
 
 export interface CandidateReviewState {
@@ -71,10 +70,9 @@ function QueueRow({
 }) {
     const copy = useIntlayer("dashboard-recurring");
     const words = useIntlayer("dashboard-recurring-detected");
-    const leaving = useLeavingRows();
     const cash = useChargeMoney();
     return (
-        <div inert={leaving.has(candidate)} className={ROW_WRAP} data-lit={lit || undefined}>
+        <div className={ROW_WRAP} data-flow={candidate.key} data-lit={lit || undefined}>
             <div
                 className={cn(
                     ROW_HEAD,
@@ -133,12 +131,11 @@ function PickerRow({
     lit: boolean;
     onSelect: (key: string) => void;
 }) {
-    const leaving = useLeavingRows();
     const cash = useChargeMoney();
     return (
         <div
-            inert={leaving.has(candidate)}
             className={cn(ROW_WRAP, ROW_HEAD, "border-b-0")}
+            data-flow={candidate.key}
             data-lit={lit || undefined}
             data-row-head
         >
@@ -205,22 +202,25 @@ export function DetectedStrip({
         timers.frame(() => review.returnFocus(candidate.key)?.focus());
     };
     return (
-        <section className="min-w-0">
+        <section className="min-w-0" data-flow="detected">
             <div className="border-app-rule flex min-h-13.5 flex-wrap items-center justify-between gap-2 border-b @min-[48rem]:min-h-[62px]">
                 <h2 className="text-app-heading font-semibold">{copy.tabs.detected}</h2>
                 <div className="flex flex-wrap items-center gap-1.5">
-                    <Button onClick={onCollapse} size="sm" type="button" variant="ghost">
-                        {copy.timeline.hide}
-                    </Button>
                     {candidates.length > 1 ? (
                         <Button onClick={onConfirmAll} size="sm" type="button" variant="outline">
                             {copy.detected.confirmAll}
                         </Button>
                     ) : null}
+                    <Button onClick={onCollapse} size="sm" type="button" variant="ghost">
+                        {copy.timeline.hide}
+                    </Button>
                 </div>
             </div>
             {inline && inlineCandidate ? (
-                <div className="mt-6 grid min-w-0 gap-6 @min-[48rem]:grid-cols-[300px_minmax(0,1fr)]">
+                <div
+                    className="mt-6 grid min-w-0 gap-6 @min-[48rem]:grid-cols-[300px_minmax(0,1fr)]"
+                    data-flow="detected-review"
+                >
                     <div className="min-w-0">
                         {candidates.map((candidate) => (
                             <PickerRow
@@ -247,7 +247,7 @@ export function DetectedStrip({
                     </div>
                 </div>
             ) : (
-                <div className="min-w-0">
+                <div className="min-w-0" data-flow="detected-queue">
                     {candidates.map((candidate) => (
                         <QueueRow
                             actions={actions}

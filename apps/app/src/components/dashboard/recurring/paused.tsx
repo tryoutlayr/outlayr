@@ -1,21 +1,22 @@
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { ChangingMoney } from "@/components/dashboard/changing-money";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { isActive, perYearOf } from "@/lib/recurring";
 import type { RecurringKpis, RecurringModel, Schedule } from "@/lib/recurring";
+import { rowMark } from "@/lib/row-mark";
 import { cn } from "@/lib/utils";
 
+import { RowMark } from "../row-mark";
 import { ScheduleAmount } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { heldSince } from "./model";
 import { useAccountName, useChargeMoney, useDay, useRepeatText } from "./parts";
-import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "./row-style";
 import { useRowKeys } from "./use-row-keys";
 
@@ -76,14 +77,14 @@ function PausedKpis({ kpis, model }: { kpis: RecurringKpis; model: RecurringMode
                     label={copy.kpi.pausedSaves}
                     muted={muted}
                     sub={copy.fields.perMonth}
-                    value={<RollingMoney currency={ledger.currency} value={kpis.pausedSaves} />}
+                    value={<ChangingMoney currency={ledger.currency} value={kpis.pausedSaves} />}
                 />
                 <PausedKpiCell
                     className="border-app-rule border-s ps-4"
                     label={copy.paused.wouldCost}
                     muted={muted}
                     sub={copy.fields.perYear}
-                    value={<RollingMoney currency={ledger.currency} value={wouldCost} />}
+                    value={<ChangingMoney currency={ledger.currency} value={wouldCost} />}
                 />
             </dl>
         </section>
@@ -112,9 +113,8 @@ function PausedRow({
     selected: boolean;
     subline: ReactNode;
 }) {
-    const leaving = useLeavingRows();
     return (
-        <div inert={leaving.has(schedule)} className={ROW_WRAP} data-lit={selected || undefined} data-paused-row>
+        <div className={ROW_WRAP} data-flow={schedule.id} data-lit={selected || undefined} data-paused-row>
             <div
                 className={cn(ROW_HEAD, "flex min-h-[60px] min-w-0 flex-wrap items-center gap-3 px-2 py-2")}
                 data-lit={selected || undefined}
@@ -253,7 +253,8 @@ export function PausedBoard({
     const held = order.filter((schedule) => schedule.state !== "active");
     const charging = order.filter((schedule) => schedule.state === "active");
     return (
-        <div className="flex min-w-0 flex-col" data-recurring-list tabIndex={-1}>
+        <div className="relative isolate flex min-w-0 flex-col" data-recurring-list ref={rowMark} tabIndex={-1}>
+            <RowMark />
             <PausedKpis kpis={kpis} model={model} />
             {held.length === 0 && charging.length === 0 ? (
                 <Empty className="gap-3 border-0 p-0 py-12">
@@ -269,7 +270,7 @@ export function PausedBoard({
             ) : (
                 <>
                     {held.length > 0 ? (
-                        <section>
+                        <section data-flow="held">
                             <PausedGroup count={held.length}>{copy.paused.heldHeading}</PausedGroup>
                             {held.map((schedule) => (
                                 <HeldRow
@@ -283,7 +284,7 @@ export function PausedBoard({
                         </section>
                     ) : null}
                     {charging.length > 0 ? (
-                        <section>
+                        <section data-flow="charging">
                             <PausedGroup count={copy.paused.expenses({ count: charging.length })}>
                                 {copy.paused.stillCharging}
                             </PausedGroup>

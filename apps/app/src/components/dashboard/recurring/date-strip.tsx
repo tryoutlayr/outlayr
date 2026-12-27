@@ -50,6 +50,7 @@ export function DateStrip({
                                 selected && "ring-app-tint ring-1 ring-inset",
                                 late && "text-app-danger-text"
                             )}
+                            data-flow={`strip:${day}`}
                             key={day}
                             onClick={() => onPick(day)}
                             type="button"

@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { viewTransition } from "@/lib/motion";
 import { useViewport } from "@/lib/viewport";
 
-import { useDockOpening, useDockedKeys } from "../recurring/dock";
+import { DockedKeys } from "../recurring/dock";
 import { BalanceChart } from "./chart";
 import { ContributionHistory } from "./contributions";
 import { DeadlineRow, FinishScenarios, FinishStrip } from "./finish-strip";
@@ -34,24 +34,16 @@ import type { GoalDetailData } from "./shared";
 function PanelBody({
     children,
     frame,
-    opening,
     step,
 }: {
     children: ReactNode;
-    frame: "docked" | "sheet" | "drawer";
-    opening: boolean;
+    frame: "sheet" | "drawer";
     step?: "next" | "prev";
 }) {
-    let motion = "";
-    if (step) {
-        motion = "app-step-in";
-    } else if (opening) {
-        motion = "app-rise-in";
-    }
     const bottom = frame === "drawer" ? "pb-[max(1.5rem,env(safe-area-inset-bottom))]" : "pb-6";
     return (
         <div
-            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 ${bottom} ${motion}`}
+            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 ${bottom} ${step ? "app-step-in" : ""}`}
             data-step={step}
         >
             {children}
@@ -134,13 +126,11 @@ function DockHeader({
 function GoalBody({
     detail,
     frame,
-    opening,
     step,
     view,
 }: {
     detail: GoalDetailData;
-    frame: "docked" | "sheet" | "drawer";
-    opening: boolean;
+    frame: "sheet" | "drawer";
     step?: "next" | "prev";
     view: GoalView;
 }) {
@@ -158,7 +148,7 @@ function GoalBody({
     const even = expected !== undefined && view.target > 0 ? expected / view.target : null;
     const remaining = view.savedCurrency === view.targetCurrency ? view.progress.remaining : null;
     return (
-        <PanelBody frame={frame} opening={opening} step={step}>
+        <PanelBody frame={frame} step={step}>
             <GoalSummary view={view}>
                 {undated && !reached ? (
                     <>
@@ -225,7 +215,6 @@ function GoalBody({
 }
 
 export function GoalPanel({
-    docked,
     onClose,
     onStep,
     openerOf,
@@ -233,56 +222,34 @@ export function GoalPanel({
     row,
     step,
 }: {
-    docked: boolean;
     onClose: () => void;
     onStep: ((by: 1 | -1) => void) | null;
-    /** The row that opened the panel, or the list itself, for the sheet to hand focus back to. */
+    /** The row that opened the panel, or the list itself, to hand focus back to. */
     openerOf: (id: string) => HTMLElement | null;
     position: ReactNode;
     row: GoalView | null;
     step?: "next" | "prev";
 }) {
     const phone = useViewport({ below: 48 });
-    const animate = useDockOpening(row?.id ?? null);
-    const surface = useRef<HTMLElement>(null);
-    useDockedKeys({ active: docked && row !== null, onClose, onStep, surface });
-    // The sheet slides out after the row clears, and it should carry the row with it.
-    const [shown, setShown] = useState(row);
-    if (row !== null && row !== shown) {
-        setShown(row);
+    const surface = useRef<HTMLDivElement>(null);
+    // The sheet slides out after the row clears, and it should carry the row and its place in the list with it.
+    const [held, setHeld] = useState({ onStep, position, row });
+    if (row !== null && row !== held.row) {
+        setHeld({ onStep, position, row });
     }
+    const { row: shown } = held;
+    const header = row === null ? held : { onStep, position };
     const detail = useGoalDetail(shown);
     if (shown === null || detail === null) {
         return null;
     }
-    let frame: "docked" | "drawer" | "sheet" = "sheet";
-    if (docked) {
-        frame = "docked";
-    } else if (phone) {
-        frame = "drawer";
-    }
-    const body = <GoalBody detail={detail} frame={frame} key={shown.id} opening={animate} step={step} view={shown} />;
-    if (docked) {
-        return (
-            <aside
-                className={`app-goal-dock bg-app-bg border-border sticky top-0 ms-2 -me-6 -mb-6 flex h-[calc(100dvh-4rem)] w-[438px] shrink-0 flex-col self-start overflow-hidden border-s max-xl:hidden ${animate ? "app-dock-in" : ""}`}
-                data-closing={row === null || undefined}
-                inert={row === null}
-                onAnimationEnd={(event) => {
-                    if (event.target === event.currentTarget && row === null) {
-                        setShown(null);
-                    }
-                }}
-                ref={surface}
-            >
-                {/* 437 is the content box: 438 less the left border, fixed so the width tween never reflows it. */}
-                <div className="flex h-full w-[437px] shrink-0 flex-col">
-                    <DockHeader onClose={onClose} onStep={onStep} position={position} view={shown} />
-                    {body}
-                </div>
-            </aside>
-        );
-    }
+    const panel = (
+        <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col" ref={surface} tabIndex={-1}>
+            <DockedKeys active={row !== null} onClose={onClose} onStep={onStep} surface={surface} />
+            <DockHeader onClose={onClose} onStep={header.onStep} position={header.position} view={shown} />
+            <GoalBody detail={detail} frame={phone ? "drawer" : "sheet"} key={shown.id} step={step} view={shown} />
+        </div>
+    );
     if (phone) {
         return (
             <Drawer
@@ -296,8 +263,7 @@ export function GoalPanel({
                     finalFocus={() => openerOf(shown.id)}
                 >
                     <DrawerTitle className="sr-only">{shown.name}</DrawerTitle>
-                    <DockHeader onClose={onClose} onStep={onStep} position={position} view={shown} />
-                    {body}
+                    {panel}
                 </DrawerContent>
             </Drawer>
         );
@@ -305,13 +271,13 @@ export function GoalPanel({
     return (
         <Sheet onOpenChange={(open) => (open ? undefined : onClose())} open={row !== null}>
             <SheetContent
-                className="app-shell ph-no-capture bg-app-bg text-app-ink border-border w-[min(438px,calc(100vw-2rem))] max-w-none gap-0 p-0 shadow-(--shadow-app-sheet)"
+                className="app-shell ph-no-capture border-border bg-app-bg text-app-ink rounded-app-lg inset-y-3 right-3 h-auto w-[min(438px,calc(100vw-2rem))] max-w-none gap-0 border p-0 shadow-(--shadow-app-sheet) duration-(--duration-app-slide)"
                 finalFocus={() => openerOf(shown.id)}
+                initialFocus={surface}
                 side="right"
             >
                 <SheetTitle className="sr-only">{shown.name}</SheetTitle>
-                <DockHeader onClose={onClose} onStep={onStep} position={position} view={shown} />
-                {body}
+                {panel}
             </SheetContent>
         </Sheet>
     );

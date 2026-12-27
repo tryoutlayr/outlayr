@@ -14,9 +14,11 @@ import { useNumberLocale } from "@/lib/exchange-locale";
 import { daysBetween } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
 import { wholePercentFormat } from "@/lib/percent-format";
+import { reflow } from "@/lib/reflow";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
+import { ChangingAmount } from "../changing-money";
 import { DetailRow } from "../detail-row";
 import { KpiBand, KpiCell } from "../kpi-band";
 import { BalanceChart } from "./chart";
@@ -544,7 +546,7 @@ function DetailPage({ goalId }: { goalId: string }) {
         <BalanceArea chart={chart} even={even} hasForecast={hasForecast} pastDue={pastDue} phone={phone} view={view} />
     );
     return (
-        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6">
+        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6" ref={reflow}>
             <DetailHeader phone={phone} view={view} />
             {phone ? (
                 <div className="flex min-w-0 flex-col">
@@ -554,7 +556,9 @@ function DetailPage({ goalId }: { goalId: string }) {
                                 {phoneCells.map((cell) => (
                                     <DetailRow key={cell.key}>
                                         <span className="text-muted-foreground">{cell.label}</span>
-                                        <span className="dash-figure font-medium whitespace-nowrap">{cell.value}</span>
+                                        <span className="dash-figure font-medium whitespace-nowrap">
+                                            <ChangingAmount align="end">{cell.value}</ChangingAmount>
+                                        </span>
                                     </DetailRow>
                                 ))}
                             </div>
@@ -597,7 +601,7 @@ function DetailPage({ goalId }: { goalId: string }) {
                                 )}
                                 key={cell.key}
                                 label={cell.label}
-                                value={cell.value}
+                                value={<ChangingAmount>{cell.value}</ChangingAmount>}
                                 valueClassName="mt-1.5 max-w-full overflow-x-auto overflow-y-hidden tracking-[-0.02em]"
                             />
                         ))}
