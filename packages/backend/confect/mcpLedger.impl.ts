@@ -271,7 +271,7 @@ export const searchTransactionsOf = Effect.fn("McpLedger.searchTransactions")(fu
         )
         .paginate({ cursor: cursor ?? null, numItems });
     const candidates = page.flatMap((row) => {
-        const date = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day)));
+        const date = isoDay(row.day, utcOffsetOf(row.day, zone?.(row.day), row.month));
         if (term !== "" && !row.note.toLowerCase().includes(term)) {
             return [];
         }

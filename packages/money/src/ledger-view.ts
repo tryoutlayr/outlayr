@@ -47,6 +47,7 @@ import { borrowRates, buildRateTable, valueDatedRowsIn } from "./valuation";
 import type { RateTable } from "./valuation";
 
 interface Transaction extends EntrySource {
+    month?: number;
     deletedAt: number | null;
     recurringAnchorDay?: number | null;
     recurringCoefficient: number;
@@ -287,7 +288,7 @@ export function recentTransactions(
         .slice(0, Math.min(Math.max(limit, 1), MAX_ENTRIES))
         .map((row) => {
             const category = row.categoryId ? categoryById.get(row.categoryId) : undefined;
-            const offsetMs = utcOffsetOf(row.day, zone?.(row.day));
+            const offsetMs = utcOffsetOf(row.day, zone?.(row.day), row.month);
             return {
                 account: row.accountId ? (accountNames.get(row.accountId) ?? null) : null,
                 amount: row.amount,
