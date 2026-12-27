@@ -160,6 +160,9 @@
 /* Over-limit and negative amounts: crimson at hue 21 so they never read as the vermilion tint. */
 :root {
     --app-danger-text: oklch(0.5 0.19 21);
+    /* Sticky bars already stop at the padding the page keeps for the phone tabs, so that part is taken off here.
+       With the keyboard up the tabs are gone and the padding is not, and this turns negative. */
+    --app-dock-floor: calc(max(env(safe-area-inset-bottom, 0px), var(--app-bottom-bar, 0px)) - var(--phone-tabs, 0px));
 }
 
 :root[data-theme="dark"] {

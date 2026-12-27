@@ -792,7 +792,7 @@ function SelectionBar({
     ] as const;
     return (
         <SelectionDock
-            className="bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+1.5rem)] xl:bottom-16"
+            className="bottom-[calc(var(--app-dock-floor)+1.5rem)] xl:bottom-16"
             open={count > 0}
             spacerClassName="xl:h-0"
         >

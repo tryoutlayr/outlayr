@@ -186,7 +186,7 @@ function LedgerRow({
         <div
             className={cn(
                 "app-tx-row rounded-app-sm relative -mx-[9px] flex min-h-[71px] min-w-0 items-center gap-2.5 px-[9px] py-1.5 max-xl:min-h-[69px] @4xl:min-h-[54px] @4xl:rounded-none @4xl:border-b",
-                picking && "scroll-mb-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+6rem)]"
+                picking && "[&,&_button]:scroll-mb-[calc(var(--app-dock-floor)+7.5rem)]"
             )}
             data-entry-row={row.id}
             data-state={stateOf(picked, selected)}

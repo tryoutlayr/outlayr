@@ -213,7 +213,7 @@ export function SelectionDock({ className, open, spacerClassName, ...bar }: Sele
             <FloatingBar
                 {...bar}
                 className={cn(
-                    "pointer-events-none sticky bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+1.25rem)] z-30 flex h-0 shrink-0 items-end justify-center",
+                    "pointer-events-none sticky bottom-[calc(var(--app-dock-floor)+1.25rem)] z-30 flex h-0 shrink-0 items-end justify-center",
                     className
                 )}
                 open={open}
