@@ -28,7 +28,6 @@
 @source "../node_modules/panelui-web/dist/components/select/index.js";
 @source "../node_modules/panelui-web/dist/components/sheet/index.js";
 @source "../node_modules/panelui-web/dist/components/table/index.js";
-@source "../node_modules/panelui-web/dist/components/tabs/index.js";
 /* A group-has rule makes Chrome restyle the whole page on any DOM change, 20ms a frame while a toast types its
    title. The app renders none of these parts, and TextField drops its help line itself when an error shows. */
 @source not inline("group-data-[variant=banner]/alert:group-has-[[data-slot=alert-description]]/alert:flex-none");
