@@ -67,7 +67,7 @@ export function Recap({ month: monthKey }: { month: string | undefined }) {
     const mark = recap.exact || hidden ? null : `${currency}?`;
     const money = (amount: number) => formatAmount(Math.abs(amount), currency, showCents, language);
 
-    if (recap.entries === 0) {
+    if (recap.quiet) {
         return (
             <>
                 <CloseToolbar placement="left" />

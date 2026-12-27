@@ -121,7 +121,16 @@ export function BudgetDetailContent({
                 }
                 leftover={budget.leftover}
                 leftPerDayAmount={perDay}
-                onPressTransaction={(txId) => router.push(`/transactions/${txId}`)}
+                onPressTransaction={(row) => {
+                    if (row.installment) {
+                        router.push({
+                            params: { planId: row.installment.planId },
+                            pathname: "/installments/[planId]",
+                        });
+                        return;
+                    }
+                    router.push(`/transactions/${row.id}`);
+                }}
                 overBudget={budget.overBudget}
                 period={closed ? budgetWindowLabel(budget.window, budget.type) : t(budgetPeriodPhrase(budget.type))}
                 spent={budget.spent}

@@ -1,7 +1,6 @@
 import { windowEndMs } from "@outlayr/money/budget-window";
 import type { BudgetWindow } from "@outlayr/money/budget-window";
-import { countedLedger, readStart } from "@outlayr/money/installments-by-month";
-import type { SchedulesByPurchase } from "@outlayr/money/installments-by-month";
+import { valueDatedRowsIn } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { useRouter } from "expo-router";
 import type { ReactElement } from "react";
@@ -14,6 +13,7 @@ import { useLedgerZone } from "@/data/ledger-zone";
 import type { SubscriptionDetail } from "@/data/use-insights-answers";
 import { useValuation } from "@/data/use-valuation";
 import type { Database } from "@/db/client";
+import { asCounted } from "@/domain/counted-row";
 import { formatSentenceDate, monthAbbrevTitle } from "@/domain/dates";
 import { windowShortLabel, windowStart } from "@/domain/insights";
 import type { CategoryMeta, InsightsCalendar, InsightsPeriod } from "@/domain/insights";
@@ -39,7 +39,6 @@ export interface CardsContext {
     nowMs: number;
     offset: number;
     period: InsightsPeriod;
-    schedules: SchedulesByPurchase;
     subscriptions: SubscriptionDetail | null;
     window: BudgetWindow;
 }
@@ -64,21 +63,20 @@ function OverLimitCard({
     const router = useRouter();
     const { displayCurrency, rates } = useValuation(context.db);
     const lastMs = windowEndMs(context.window, context.nowMs);
-    const rows = useBudgetContributions(
-        context.db,
-        card.categoryId,
-        readStart(context.window.start, context.schedules),
-        lastMs
-    );
-    // `rows` hold only this category's share, so there are no parts left to cut.
-    const { entries } = countedLedger(
-        rows,
-        { now: new Date(lastMs), since: context.window.start },
-        { parts: new Map(), schedules: context.schedules },
+    const rows = useBudgetContributions(context.db, card.categoryId, context.window.start, lastMs);
+    const values = valueDatedRowsIn(
+        rows.map((row) => asCounted(row, displayCurrency)),
         displayCurrency,
         rates
     );
-    const [biggest] = entries.filter((row) => !row.unvalued).sort((a, b) => b.amount - a.amount);
+    let biggest: { amount: number; date: Date; note: string } | null = null;
+    for (const [index, row] of rows.entries()) {
+        const value = values[index] ?? null;
+        if (value === null || (biggest !== null && value <= biggest.amount)) {
+            continue;
+        }
+        biggest = { amount: value, date: row.date, note: row.note };
+    }
     const budgetId = context.budgetIds.get(card.categoryId);
 
     const now = new Date(context.nowMs);

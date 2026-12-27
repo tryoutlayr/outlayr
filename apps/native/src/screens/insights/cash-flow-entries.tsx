@@ -85,7 +85,7 @@ export function CashFlowEntries() {
                 contentContainerStyle={{ paddingHorizontal }}
                 contentInset={barInset}
                 contentInsetAdjustmentBehavior="automatic"
-                keyExtractor={(item) => item.id}
+                keyExtractor={(item) => item.key}
                 ListHeaderComponent={
                     <View className="pt-2">
                         <View className="flex-row">
@@ -131,8 +131,17 @@ export function CashFlowEntries() {
                         zone={calendar.zone}
                         currency={currency}
                         dated
-                        menuItems={openRowActions(item, false)}
-                        onPress={(id) => router.push(`/transactions/${id}`)}
+                        menuItems={item.installment ? undefined : openRowActions(item, false)}
+                        onPress={() => {
+                            if (item.installment) {
+                                router.push({
+                                    params: { planId: item.installment.planId },
+                                    pathname: "/installments/[planId]",
+                                });
+                                return;
+                            }
+                            router.push(`/transactions/${item.id}`);
+                        }}
                         rates={rates}
                         transaction={item}
                     />

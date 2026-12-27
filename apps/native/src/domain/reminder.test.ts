@@ -130,6 +130,7 @@ describe("weekly recap", () => {
         movers: [],
         priorEntries: 0,
         priorSpent: 0,
+        quiet: true,
         spent: 0,
         spentChange: null,
         start: weekStart,
@@ -140,7 +141,7 @@ describe("weekly recap", () => {
             currency: "EUR",
             hideAmounts,
             language: "en",
-            recap: { ...base, ...overrides },
+            recap: { ...base, quiet: !overrides.entries && !overrides.spent, ...overrides },
             time: { hour: 20, minute: 0 },
             week: weekStart,
         });
@@ -187,6 +188,11 @@ describe("weekly recap", () => {
 
     it("returns null when neither week has an entry", () => {
         expect(weekly({ entries: 0, priorEntries: 0 })).toBeNull();
+    });
+
+    it("is not quiet when only an installment was counted", () => {
+        const notice = weekly({ entries: 0, spent: 25, topCategory: { amount: 25, name: "Tech" } });
+        expect(notice?.title).toBe("Your week: €25.00");
     });
 
     it("keeps every amount out of a hidden week", () => {

@@ -1,4 +1,4 @@
-import { COUNTED_WHOLE } from "@outlayr/money/installments-by-month";
+import { COUNTED_WHOLE, schedulesByPurchase } from "@outlayr/money/installments-by-month";
 import { partsByEntry } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
 import { buildRateTable } from "@outlayr/money/valuation";
@@ -98,6 +98,29 @@ describe("weekRecap bounds", () => {
         expect(result.entries).toBe(1);
         expect(result.spent).toBe(10);
         expect(result.daysLogged).toBe(1);
+    });
+
+    it("is not quiet when only an older purchase's installment falls in the week", () => {
+        const bought = row({ amount: 80, amountUsd: 80, date: at(2026, 10, 20), id: "laptop" });
+        const due = (sequence: number, dueDate: Date) => ({ amount: 40, dueDate, planId: "laptop", sequence });
+        const schedules = schedulesByPurchase(
+            [{ currency: "USD", id: "laptop", transactionId: "laptop" }],
+            [due(1, at(2026, 10, 27)), due(2, at(2026, 11, 2))],
+            [bought]
+        );
+        const result = weekRecap({
+            categoriesById: new Map(),
+            firstWeekday: 1,
+            now: NOW,
+            parts: new Map(),
+            rows: [bought],
+            schedules,
+            valuation: { displayCurrency: "USD", rates: buildRateTable([]) },
+            week: SUNDAY,
+        });
+        expect(result.entries).toBe(0);
+        expect(result.spent).toBe(40);
+        expect(result.quiet).toBe(false);
     });
 });
 

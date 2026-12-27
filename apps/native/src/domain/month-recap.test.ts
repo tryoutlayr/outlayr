@@ -109,6 +109,20 @@ describe("monthRecap money", () => {
         expect(result.inflation).toBe(1000);
         expect(result.entries).toBe(1);
     });
+
+    it("is not quiet when only an older purchase's installment falls in the month", () => {
+        const bought = row({ amount: 300, amountUsd: 300, date: at(2026, 7, 20), id: "laptop" });
+        const due = (sequence: number, dueDate: Date) => ({ amount: 100, dueDate, planId: "laptop", sequence });
+        const schedules = schedulesByPurchase(
+            [{ currency: "USD", id: "laptop", transactionId: "laptop" }],
+            [due(1, at(2026, 8, 5)), due(2, at(2026, 10, 5)), due(3, at(2026, 11, 5))],
+            [bought]
+        );
+        const result = recap([bought], "USD", buildRateTable([]), new Map(), schedules);
+        expect(result.entries).toBe(0);
+        expect(result.spent).toBe(100);
+        expect(result.quiet).toBe(false);
+    });
 });
 
 describe("monthRecap days", () => {

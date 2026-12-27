@@ -93,7 +93,7 @@ export function WeekRecap({ week: weekKey }: { week: string | undefined }) {
     const recap = useWeekRecap(db, nowMs, week);
     const hidden = use(AmountsHiddenContext);
     const mark = recap.exact || hidden ? null : `${currency}?`;
-    const quiet = recap.entries === 0;
+    const { quiet } = recap;
     const priorLabel = t("insights.weekRecap.priorLabel");
     const change = recap.spentChange;
     // Seeds the latest empty day of this week; a default of today would land outside the week being filled in.

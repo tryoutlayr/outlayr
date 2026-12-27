@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { itemAt } from "@/lib/test-items";
 
-import { capAtDayEnd, groupByDay, groupByDayAsItGrows, groupByMonth, joinDaySections } from "./day-sections";
+import { foldFees, capAtDayEnd, groupByDay, groupByDayAsItGrows, groupByMonth, joinDaySections } from "./day-sections";
 
 function row(day: string, amount: number, income = false) {
     return { amount, day: new Date(`${day}T00:00:00`), income };
@@ -59,6 +59,13 @@ describe("groupByDay", () => {
         }
         expect(section.data).toStrictEqual([{ ...purchase, fees: [fee] }, orphan]);
         expect(section.total).toBeCloseTo(-10.54);
+    });
+
+    it("charges a purchase's fee once when two of its installments share a list", () => {
+        const first = { ...row("2026-07-24", 10), id: "glovo" };
+        const second = { ...row("2026-07-24", 10), id: "glovo" };
+        const fee = { ...row("2026-07-24", 0.44), feeForId: "glovo", id: "fee" };
+        expect(foldFees([first, second, fee])).toStrictEqual([{ ...first, fees: [fee] }, second]);
     });
 });
 

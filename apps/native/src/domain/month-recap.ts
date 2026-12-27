@@ -46,6 +46,8 @@ export interface MonthRecap {
     inflation: number | null;
     movers: CategoryMover[];
     priorSpent: number;
+    /** Nothing logged and nothing counted: an installment falling due counts without an entry. */
+    quiet: boolean;
     spent: number;
     spentAtTodayRate: number;
     spentChange: number | null;
@@ -135,6 +137,7 @@ export function monthRecap({
     for (const entry of aggregate.categories) {
         categoriesTotal += entry.amount;
     }
+    const quiet = entries === 0 && !byCategory.some((row) => !row.income && inMonth(row.date));
 
     return {
         days,
@@ -145,6 +148,7 @@ export function monthRecap({
         inflation: foreign && !missingRate ? roundMoney(spentAtTodayRate - aggregate.spent, decimals) : null,
         movers: categoryMovers(aggregate.categories, aggregate.priorCategories, categoriesTotal),
         priorSpent: aggregate.priorSpent,
+        quiet,
         spent: aggregate.spent,
         spentAtTodayRate: roundMoney(spentAtTodayRate, decimals),
         spentChange: aggregate.priorSpent > 0 ? (aggregate.spent - aggregate.priorSpent) / aggregate.priorSpent : null,

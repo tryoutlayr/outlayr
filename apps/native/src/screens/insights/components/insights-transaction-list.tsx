@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -13,8 +14,8 @@ import { TILE_SIZE } from "@/components/transfer-tile";
 import { cn } from "@/components/tw";
 import { useDatabase } from "@/contexts/local-data-context";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
+import type { InstallmentRow } from "@/data/installment-rows";
 import { useLedgerZone } from "@/data/ledger-zone";
-import type { TransactionWithCategory } from "@/data/transactions";
 import { useNow } from "@/data/use-now";
 import { useValuation } from "@/data/use-valuation";
 import { capAtDayEnd, foldFees, groupByDay, valueRows } from "@/domain/day-sections";
@@ -33,7 +34,7 @@ interface InsightsTransactionListProps {
     onRequestDelete: (id: string) => void;
     /** The screen owns the delete: this list unmounts with its selection, which would flush the write early. */
     pendingDeleteId: string | null;
-    transactions: TransactionWithCategory[];
+    transactions: InstallmentRow[];
 }
 
 export function InsightsTransactionList({
@@ -45,6 +46,7 @@ export function InsightsTransactionList({
     onRequestDelete,
 }: InsightsTransactionListProps) {
     const db = useDatabase();
+    const router = useRouter();
     const zone = useLedgerZone(db);
     const { rates } = useValuation(db);
     const nowMs = useNow();
@@ -58,13 +60,22 @@ export function InsightsTransactionList({
         return <InsightsNoResults />;
     }
 
-    const row = (transaction: TransactionWithCategory) => (
+    const row = (transaction: InstallmentRow) => (
         <TransactionRow
             zone={zone}
             currency={currency}
-            key={transaction.id}
-            menuItems={openRowActions(transaction, false)}
-            onPress={onPress}
+            key={transaction.key}
+            menuItems={transaction.installment ? undefined : openRowActions(transaction, false)}
+            onPress={() => {
+                if (transaction.installment) {
+                    router.push({
+                        params: { planId: transaction.installment.planId },
+                        pathname: "/installments/[planId]",
+                    });
+                    return;
+                }
+                onPress(transaction.id);
+            }}
             rates={rates}
             transaction={transaction}
         />

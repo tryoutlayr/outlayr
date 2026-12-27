@@ -215,6 +215,7 @@ export function Settings() {
     const aiConsent = settings.get("aiConsentV2");
     const smartFill = remoteEnrichmentOn(settings.get);
     const incomeTracking = settings.get("incomeTracking");
+    const installmentsByMonth = settings.get("installmentsByMonth");
     const showUpcoming = settings.get("showUpcoming");
     const animatedCharts = settings.get("animatedCharts");
     const numberEntryType = settings.get("numberEntryType");
@@ -423,6 +424,18 @@ export function Settings() {
                         }}
                         title={t("settings.row.incomeTracking")}
                         value={incomeTracking}
+                    />
+                </RowAnchor>
+                <RowAnchor flash={flashId === "installmentsByMonth"} id="installmentsByMonth" register={registerRow}>
+                    <ToggleRow
+                        detail={t("settings.row.installmentsByMonthDetail")}
+                        icon="Calendar01"
+                        onValueChange={(next) => {
+                            setBool({ db, key: "installmentsByMonth", value: next });
+                        }}
+                        testID="toggle-installments-by-month"
+                        title={t("settings.row.installmentsByMonth")}
+                        value={installmentsByMonth}
                     />
                 </RowAnchor>
                 <RowAnchor flash={flashId === "displayCents"} id="displayCents" register={registerRow}>

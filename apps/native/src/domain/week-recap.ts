@@ -38,6 +38,8 @@ export interface WeekRecap {
     movers: CategoryMover[];
     priorEntries: number;
     priorSpent: number;
+    /** Nothing logged and nothing counted: an installment falling due counts without an entry. */
+    quiet: boolean;
     spent: number;
     spentChange: number | null;
     start: Date;
@@ -112,6 +114,9 @@ export function weekRecap({
         categoriesTotal += entry.amount;
     }
     const [top] = aggregate.categories;
+    const quiet =
+        entries === 0 &&
+        !byCategory.some((row) => !row.income && row.date.getTime() >= startMs && row.date.getTime() <= ref.getTime());
 
     return {
         daily: aggregate.buckets.map((bucket) => bucket.value),
@@ -122,6 +127,7 @@ export function weekRecap({
         movers: categoryMovers(aggregate.categories, aggregate.priorCategories, categoriesTotal),
         priorEntries: aggregate.priorExact.spent ? priorEntries : 0,
         priorSpent: aggregate.priorSpent,
+        quiet,
         spent: aggregate.spent,
         spentChange: aggregate.priorSpent > 0 ? (aggregate.spent - aggregate.priorSpent) / aggregate.priorSpent : null,
         start,

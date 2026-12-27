@@ -5,12 +5,15 @@ import { isExact, valueRowsIn } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 
+import { asCounted } from "./counted-row";
+import type { CountedValue } from "./counted-row";
 import { growing } from "./growing";
 import { DEFAULT_CURRENCY } from "./money";
 
 export interface DayGroupable {
     amount: number;
     amountUsd?: number | null;
+    counted?: CountedValue;
     /** Null: the entry stated no currency, and today's ledger currency cannot be assumed to match. */
     currency?: string | null;
     /** Converts at this instant's rate; `day` is a local midnight, the wrong UTC day for half the world. */
@@ -60,13 +63,19 @@ export function foldFees<T extends DayGroupable>(rows: readonly T[]): WithFee<T>
             }
         }
     }
+    // Two installments of one purchase share its id, and its fee was charged once.
+    const charged = new Set<string>();
     return rows.flatMap((row) => {
         const parent = feeParent(row);
         if (parent !== null && fees.get(parent)?.includes(row)) {
             return [];
         }
-        const folded = row.id === undefined ? undefined : fees.get(row.id);
-        return folded === undefined ? [row] : [{ ...row, fees: folded }];
+        const folded = row.id === undefined || charged.has(row.id) ? undefined : fees.get(row.id);
+        if (row.id === undefined || folded === undefined) {
+            return [row];
+        }
+        charged.add(row.id);
+        return [{ ...row, fees: folded }];
     });
 }
 
@@ -80,14 +89,17 @@ export function valueRows<T extends DayGroupable>(
         return rows;
     }
     const counted = rows.filter((row) => !row.excludedFromTotals);
-    const valuables = counted.map((row) => ({
-        amount: row.amount,
-        amountUsd: row.amountUsd ?? null,
-        currency: row.currency ?? null,
-        // The key `toCells` files the row under, so it lands in its header's cell.
-        dateKey: row.date ? utcDateString(row.date.getTime()) : "",
-        income: row.income,
-    }));
+    const valuables = counted.map((each) => {
+        const row = asCounted(each, currency);
+        return {
+            amount: row.amount,
+            amountUsd: row.amountUsd ?? null,
+            currency: row.currency ?? null,
+            // The key `toCells` files the row under, so it lands in its header's cell.
+            dateKey: row.date ? utcDateString(row.date.getTime()) : "",
+            income: row.income,
+        };
+    });
     const values = valueRowsIn(valuables, currency, rates);
     const valued = new Map<T, number | null>();
     for (const [index, row] of counted.entries()) {
@@ -119,7 +131,7 @@ function groupBy<T extends DayGroupable>(
     for (const section of sections) {
         section.data.sort((a, b) => instant(b) - instant(a));
         section.totals = currencyTotals(
-            section.data.filter((row) => !row.excludedFromTotals),
+            section.data.filter((row) => !row.excludedFromTotals).map((row) => asCounted(row, globalCurrency)),
             globalCurrency,
             rates
         );

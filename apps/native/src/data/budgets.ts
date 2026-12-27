@@ -21,6 +21,7 @@ import type { Database } from "@/db/client";
 import { budgets, mainBudget, transactionSplits, transactions, transfers } from "@/db/schema";
 import { buildBurndown } from "@/domain/budget-burndown";
 import type { Burndown } from "@/domain/budget-burndown";
+import { asCounted } from "@/domain/counted-row";
 import { translateNow } from "@/i18n/runtime";
 import { overBudgetMomentKey, useSeenOverBudgetMoments } from "@/lib/over-budget-moment";
 import { appRuntime } from "@/lib/runtime";
@@ -30,12 +31,13 @@ import { expenseContributionQuery } from "./budget-spent";
 import { budgetsRepo, nextBudgetStart, trimmedBudgetName } from "./budgets-core";
 import { useCategoryMeta } from "./categories";
 import type { CategoryMetaRow } from "./categories";
+import { cutInstallmentRows } from "./installment-rows";
+import type { InstallmentRow } from "./installment-rows";
 import { useSchedules } from "./installment-schedules";
 import { useLiveQuery } from "./live-query";
 import { useParts } from "./splits";
 import { categoryScopedRows, partInScope } from "./splits-core";
 import { useDecoratedRows } from "./transactions";
-import type { TransactionWithCategory } from "./transactions";
 import { lentInTransfers, unsentInOutbox } from "./transactions-core";
 import { usePendingDeletes } from "./use-deferred-delete";
 import { useValuation, useValuationIn } from "./use-valuation";
@@ -393,7 +395,7 @@ export interface CategoryBudgetDetail {
     budget: CategoryBudgetView | null;
     contributions: readonly ExpenseContribution[];
     periodsBack: number;
-    transactions: TransactionWithCategory[];
+    transactions: InstallmentRow[];
 }
 
 export function useCategoryBudget(db: Database, id: string, nowMs: number, periodOffset = 0): CategoryBudgetDetail {
@@ -426,7 +428,6 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
     const earliest = useEarliestContribution(db, row?.categoryId ?? null);
     // The same read the list uses, so the list and its detail can't disagree on what a window inherited.
     const contributions = useExpenseContributions(db, nowMs);
-    const byInstallment = useMeta(db, "installmentsByMonth");
 
     let budget: CategoryBudgetView | null = null;
     if (row && window) {
@@ -436,8 +437,11 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
             periodOffset,
             zone,
             rates,
-            // The list holds purchases whole, so by installment only the contributions tell what the window took.
-            spent: byInstallment ? undefined : sumValuedIn(windowTransactions, displayCurrency, rates),
+            spent: sumValuedIn(
+                windowTransactions.map((each) => asCounted(each, displayCurrency)),
+                displayCurrency,
+                rates
+            ),
         });
         const meta = row.categoryId ? categoryMeta.get(row.categoryId) : undefined;
         budget = categoryBudgetView(row, figures, meta);
@@ -508,8 +512,12 @@ export function useBudgetContributions(
     categoryId: string | null,
     start: Date | null,
     endMs: number
-): TransactionWithCategory[] {
+): InstallmentRow[] {
+    const schedules = useSchedules(db);
+    const { displayCurrency, rates } = useValuation(db);
     const startMs = start ? start.getTime() : endMs + 1;
+    const from = start ? readStart(start, schedules) : null;
+    const fromMs = from ? from.getTime() : startMs;
     const categoryMeta = useCategoryMeta(db);
 
     const contributingIds = contributingCategoryIds(categoryId, categoryMeta);
@@ -532,7 +540,7 @@ export function useBudgetContributions(
                     and(
                         eq(transactions.income, false),
                         isNull(transactions.deletedAt),
-                        gte(transactions.date, new Date(startMs)),
+                        gte(transactions.date, new Date(fromMs)),
                         lte(transactions.date, new Date(endMs)),
                         contributingIds
                             ? or(inArray(transactions.categoryId, contributingIds), partInScope(db, contributingIds))
@@ -540,8 +548,9 @@ export function useBudgetContributions(
                     )
                 )
                 .orderBy(desc(transactions.date), asc(transactions.feeForId)),
-        [contributingKey, startMs, endMs]
+        [contributingKey, fromMs, endMs]
     );
 
-    return useDecoratedRows(db, contributingIds ? categoryScopedRows(data, parts, contributingIds) : data);
+    const rows = useDecoratedRows(db, contributingIds ? categoryScopedRows(data, parts, contributingIds) : data);
+    return cutInstallmentRows(rows, schedules, { endInclusive: true, endMs, startMs }, displayCurrency, rates);
 }

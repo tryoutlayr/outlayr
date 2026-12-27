@@ -85,7 +85,7 @@ export function RecapOffer({ month: monthKey }: { month: string | undefined }) {
         posthog?.capture("monthly_recap_dismissed", { via: via.current });
     });
 
-    if (recap.entries === 0) {
+    if (recap.quiet) {
         return <CloseToolbar placement="left" />;
     }
 

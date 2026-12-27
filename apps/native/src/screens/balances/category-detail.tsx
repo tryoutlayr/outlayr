@@ -208,8 +208,17 @@ export function CategoryDetail({ categoryId, initialMonthOffset }: { categoryId:
                             <TransactionRow
                                 zone={zone}
                                 currency={currency}
-                                key={entry.id}
-                                onPress={(id) => router.push(`/transactions/${id}`)}
+                                key={entry.key}
+                                onPress={() => {
+                                    if (entry.installment) {
+                                        router.push({
+                                            params: { planId: entry.installment.planId },
+                                            pathname: "/installments/[planId]",
+                                        });
+                                        return;
+                                    }
+                                    router.push(`/transactions/${entry.id}`);
+                                }}
                                 rates={rates}
                                 transaction={entry}
                             />

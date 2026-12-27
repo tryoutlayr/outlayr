@@ -17,7 +17,7 @@ vi.mock("./use-valuation", () => ({ useValuation: () => valuation, useValuationI
 
 const NOW = new Date(2026, 9, 18, 15);
 
-// The transaction list under the figure holds no installment, so a figure summed from it would read 0.
+// The figure and the list under it both count the older purchase's installment when the setting is on.
 test.each([
     ["true", 110],
     ["false", 0],

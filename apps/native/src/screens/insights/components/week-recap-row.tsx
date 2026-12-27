@@ -29,7 +29,7 @@ export function WeekRecapRow({ nowMs, wide = false }: { nowMs: number; wide?: bo
     const recap = useWeekRecap(db, nowMs, week);
     const hidden = use(AmountsHiddenContext);
 
-    if (recap.entries === 0) {
+    if (recap.quiet) {
         return null;
     }
 

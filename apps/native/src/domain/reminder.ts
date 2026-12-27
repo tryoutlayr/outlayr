@@ -283,7 +283,7 @@ interface WeeklyRecapCopyInput {
 }
 
 function weeklyRecapTitle({ amount, hideAmounts, recap, say }: WeeklyRecapCopyInput): string {
-    if (recap.entries === 0) {
+    if (recap.quiet) {
         return say("reminder.weekly.quietTitle");
     }
     if (hideAmounts || !recap.exact) {
@@ -293,7 +293,7 @@ function weeklyRecapTitle({ amount, hideAmounts, recap, say }: WeeklyRecapCopyIn
 }
 
 function weeklyRecapBody({ amount, change, hideAmounts, recap, say }: WeeklyRecapCopyInput): string {
-    if (recap.entries === 0) {
+    if (recap.quiet) {
         return hideAmounts || recap.priorSpent <= 0
             ? say("reminder.weekly.quietHidden")
             : say("reminder.weekly.quietBody", { amount: amount(recap.priorSpent) });
@@ -334,7 +334,7 @@ export function weeklyRecapNotice({
     time,
     week,
 }: WeeklyRecapNoticeInput): DatedReminder | null {
-    if (recap.entries === 0 && recap.priorEntries === 0) {
+    if (recap.quiet && recap.priorEntries === 0 && recap.priorSpent === 0) {
         return null;
     }
     const fireAt = addDays(week, 7);

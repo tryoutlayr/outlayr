@@ -28,7 +28,7 @@ export function RecapRow({ nowMs, wide = false }: { nowMs: number; wide?: boolea
     const recap = useMonthRecap(db, nowMs, month);
     const hidden = use(AmountsHiddenContext);
 
-    if (recap.entries === 0) {
+    if (recap.quiet) {
         return null;
     }
 

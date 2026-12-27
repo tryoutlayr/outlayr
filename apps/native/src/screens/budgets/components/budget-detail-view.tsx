@@ -18,12 +18,13 @@ import { useDisplaySettings } from "@/contexts/display-settings-context";
 import { useDatabase } from "@/contexts/local-data-context";
 import { goesWithPendingDelete } from "@/data/card-fees-core";
 import { usePendingRowDelete } from "@/data/installment-reads";
-import type { TransactionWithCategory } from "@/data/transactions";
+import type { InstallmentRow } from "@/data/installment-rows";
 import { useNow } from "@/data/use-now";
 import { useValuation } from "@/data/use-valuation";
 import { budgetDay } from "@/domain/budget-burndown";
 import type { Burndown } from "@/domain/budget-burndown";
 import { leftPerDay } from "@/domain/budget-math";
+import { asCounted } from "@/domain/counted-row";
 import { groupByDay } from "@/domain/day-sections";
 import { formatAmount } from "@/domain/money";
 import { coverageNote, coverageOf } from "@/domain/valuation-coverage";
@@ -46,7 +47,7 @@ interface BudgetDetailViewProps {
     editor?: ReactNode;
     leftover: number;
     leftPerDayAmount?: number | null;
-    onPressTransaction: (id: string) => void;
+    onPressTransaction: (row: InstallmentRow) => void;
     overBudget: boolean;
     period: string;
     spent: number;
@@ -54,7 +55,7 @@ interface BudgetDetailViewProps {
     /** Set in a detail pane, where the pane carries the title the pushed screen's header would. */
     tile?: ReactNode;
     title?: string;
-    transactions: TransactionWithCategory[];
+    transactions: InstallmentRow[];
     window: BudgetWindow;
 }
 
@@ -89,7 +90,14 @@ export function BudgetDetailView({
     const openRowActions = useTransactionRowActions(nowMs, requestDelete);
     const rows = transactions.filter((row) => !goesWithPendingDelete(row, pendingId, pendingCuotas));
     const sections = groupByDay(rows, currency, rates, window.zone);
-    const note = coverageNote(coverageOf(transactions, displayCurrency, rates), t);
+    const note = coverageNote(
+        coverageOf(
+            transactions.map((row) => asCounted(row, displayCurrency)),
+            displayCurrency,
+            rates
+        ),
+        t
+    );
 
     return (
         <InlineEditorKeyboard>
@@ -102,7 +110,7 @@ export function BudgetDetailView({
                 // `keyboardShouldPersistTaps` stays default so a tap outside blurs the field, which commits the name.
                 keyboardDismissMode="on-drag"
                 sections={sections}
-                keyExtractor={(item) => item.id}
+                keyExtractor={(item) => item.key}
                 stickySectionHeadersEnabled={false}
                 recycleItems
                 contentContainerClassName="pt-2 pb-safe-offset-10"
@@ -142,8 +150,8 @@ export function BudgetDetailView({
                         transaction={item}
                         currency={currency}
                         rates={rates}
-                        onPress={onPressTransaction}
-                        menuItems={openRowActions(item, false)}
+                        onPress={() => onPressTransaction(item)}
+                        menuItems={item.installment ? undefined : openRowActions(item, false)}
                     />
                 )}
             />

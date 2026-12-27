@@ -638,6 +638,22 @@ const settings = {
             pt: "Controle de receitas",
             "pt-PT": "Controlo de receitas",
         }),
+        "settings.row.installmentsByMonth": t({
+            en: "Count installments by month",
+            de: "Raten nach Monat zählen",
+            es: "Contar cuotas por mes",
+            fr: "Compter les échéances par mois",
+            pt: "Contar parcelas por mês",
+            "pt-PT": "Contar prestações por mês",
+        }),
+        "settings.row.installmentsByMonthDetail": t({
+            en: "Use due dates in budgets and insights.",
+            de: "Fälligkeiten in Budgets und Auswertungen verwenden.",
+            es: "Usa las fechas de vencimiento en presupuestos y estadísticas.",
+            fr: "Utilise les dates d'échéance dans les budgets et les statistiques.",
+            pt: "Usa as datas de vencimento em orçamentos e estatísticas.",
+            "pt-PT": "Usa as datas de vencimento em orçamentos e estatísticas.",
+        }),
         "settings.row.integrations": t({
             en: "Integrations",
             de: "Integrationen",

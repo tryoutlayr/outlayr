@@ -77,6 +77,13 @@ export const SETTINGS_SEARCH_INDEX = [
         target: "row",
     },
     {
+        id: "installmentsByMonth",
+        title: "settings.row.installmentsByMonth",
+        icon: "Calendar01",
+        section: "settings.section.money",
+        target: "row",
+    },
+    {
         id: "displayCents",
         title: "settings.row.displayCents",
         icon: "BadgeCent",

@@ -308,6 +308,16 @@ export const features = {
             { see: "Groceries" },
         ],
     },
+    "installments-by-month": {
+        link: "/settings",
+        proves: "Settings offers the switch to count installments by month, with its due-date description.",
+        says: ["count installments by month", "installments by due date", "use due dates in budgets and insights"],
+        steps: [
+            { see: "Count installments by month" },
+            { see: "Use due dates in budgets and insights." },
+            { press: 'id="toggle-installments-by-month"' },
+        ],
+    },
     "installment-purchase": {
         link: "/installments/new",
         proves: "A purchase can be split into payments: pick where, enter the total, review the plan, save it to the log.",
