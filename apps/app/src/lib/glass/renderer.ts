@@ -4,7 +4,7 @@ import type { GlassEngine, GlassLens, GlassView, Rgb } from "#liquid-glass/engin
 
 import { createSpring } from "../spring";
 
-/** How far a travelling selection swells on each side, in pixels, when its track leaves the room. */
+/** How far a travelling selection swells on each side, in pixels. */
 const SWELL = 5;
 /** Below this speed, in pixels a second, a selection has arrived and settles back onto the track. */
 const LANDED = 120;
@@ -18,11 +18,14 @@ function skipped(node: Element) {
     return node.matches("[data-glass-skip]");
 }
 
-function outset(box: DOMRect, track: DOMRect, by: number) {
-    const room = Math.max(
-        0,
-        Math.min(by, box.left - track.left, track.right - box.right, box.top - track.top, track.bottom - box.bottom)
-    );
+function outset(box: DOMRect, track: Element, by: number) {
+    let room = by;
+    // A track that clips would cut the pill flat, and one that scrolls would gain a scrollbar.
+    if (getComputedStyle(track).overflow !== "visible") {
+        const edge = track.getBoundingClientRect();
+        room = Math.min(by, box.left - edge.left, edge.right - box.right, box.top - edge.top, edge.bottom - box.bottom);
+        room = Math.max(0, room);
+    }
     return new DOMRect(box.x - room, box.y - room, box.width + room * 2, box.height + room * 2);
 }
 
@@ -41,7 +44,7 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
     const dark = document.documentElement.dataset.theme === "dark";
     const scale = rest.width / layout;
     const track = (host.dataset.slot === "tabs-indicator" ? host.parentElement : host) ?? host;
-    const box = lift ? outset(rest, track.getBoundingClientRect(), SWELL * lift * scale) : rest;
+    const box = lift ? outset(rest, track, SWELL * lift * scale) : rest;
     const swell = (rest.left - box.left) / scale;
     const width = box.width / scale;
     const height = box.height / scale;
