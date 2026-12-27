@@ -255,11 +255,11 @@ export function RuleForm({
                     onValueChange={(value) => onChange({ ...draft, match: value === "any" ? "any" : "all" })}
                     value={draft.match}
                 >
-                    <TabsList className="bg-app-rail gap-0.5 p-0.5 group-data-horizontal/tabs:h-7">
-                        <TabsTrigger className="text-app-caption h-6 flex-none px-2.5" value="all">
+                    <TabsList className="bg-app-rail gap-0.5 group-data-horizontal/tabs:h-7">
+                        <TabsTrigger className="text-app-caption h-full flex-none px-2.5" value="all">
                             {sheet.all}
                         </TabsTrigger>
-                        <TabsTrigger className="text-app-caption h-6 flex-none px-2.5" value="any">
+                        <TabsTrigger className="text-app-caption h-full flex-none px-2.5" value="any">
                             {sheet.any}
                         </TabsTrigger>
                     </TabsList>
