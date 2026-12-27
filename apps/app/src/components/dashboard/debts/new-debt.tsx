@@ -1111,7 +1111,7 @@ function VerbControl({
         >
             {choices.map((each) => (
                 <ToggleGroupItem
-                    className="text-app-muted @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] font-[550] tracking-[-0.03em] whitespace-nowrap hover:bg-transparent data-pressed:bg-transparent data-pressed:shadow-none"
+                    className="text-app-muted @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] leading-[1.1] font-[550] tracking-[-0.03em] hover:bg-transparent data-pressed:bg-transparent data-pressed:shadow-none"
                     key={each}
                     value={each}
                 >
@@ -1243,10 +1243,10 @@ function DueRow({
         <>
             <div className={cn(PAIR, "@max-[32rem]:block @max-[32rem]:py-[13px]")}>
                 <span className="text-app-body text-app-ink block">{label}</span>
-                <div className="flex items-center gap-1.5 @max-[32rem]:mt-[9px] @max-[32rem]:grid @max-[32rem]:grid-cols-[1fr_.75fr_1.24fr_1fr] @max-[32rem]:gap-1">
+                <div className="flex items-center gap-1.5 @max-[32rem]:mt-[9px] @max-[32rem]:flex-wrap">
                     <ToggleGroup
                         aria-label={label.value}
-                        className="flex items-center @max-[32rem]:col-span-3 @max-[32rem]:grid @max-[32rem]:w-full @max-[32rem]:grid-cols-subgrid"
+                        className="flex items-center @max-[32rem]:flex-auto"
                         onValueChange={(next) => {
                             if (next.length === 0) {
                                 onDay(null);
@@ -1263,7 +1263,7 @@ function DueRow({
                     >
                         {quickEntries.map((entry) => (
                             <ToggleGroupItem
-                                className={cn(QUICK_BUTTON, "@max-[32rem]:w-full")}
+                                className={cn(QUICK_BUTTON, "@max-[32rem]:flex-auto")}
                                 key={entry.key}
                                 value={entry.key}
                             >
@@ -1281,7 +1281,7 @@ function DueRow({
                         onPick={onDay}
                         selected={planDay !== null && quickSelected === null}
                         triggerClassName={cn(
-                            "text-app-label text-app-ink @max-[32rem]:text-app-caption h-[34px] px-2.5 font-medium @max-[32rem]:h-10 @max-[32rem]:w-full @max-[32rem]:px-1"
+                            "text-app-label text-app-ink @max-[32rem]:text-app-caption h-[34px] px-2.5 font-medium @max-[32rem]:h-10 @max-[32rem]:w-auto @max-[32rem]:flex-auto @max-[32rem]:px-1"
                         )}
                     >
                         <HugeiconsIcon aria-hidden icon={Calendar03Icon} size={16} strokeWidth={1.65} />
