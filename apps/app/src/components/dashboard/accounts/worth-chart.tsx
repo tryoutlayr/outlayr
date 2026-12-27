@@ -159,7 +159,7 @@ export function WorthChart({
                             const datum = item.payload as WorthDatum | undefined;
                             return datum ? date.full(datum.day) : undefined;
                         }}
-                        lens={lens}
+                        lens={lens ? data.map((datum) => `${datum.day} ${datum.value}`).join(",") + shownIn : undefined}
                         valueFormatter={(value) => money(Number(value), shownIn)}
                     />
                     <Line

@@ -1,6 +1,6 @@
 import { useMirror } from "@outlayr/shared/lifecycle";
 import { useBox } from "@outlayr/shared/use-box";
-import { useId, useRef, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 
 import { ChartGroup, ChartPath, placeDots, useChartAnimated } from "@/components/ui/chart-motion";
@@ -362,6 +362,10 @@ export function RunningNetChart({
                 : `${entriesLabel(activePoint.entries.length)} ${formatSigned(-activePoint.spent)}`;
     }
     const lastDay = flow.days.at(-1) ?? null;
+    const pictureKey = [
+        ...flow.days.map((day) => `${day.day} ${valueOf(day, incomeTracking)} ${categoryColor(day.topCategoryId)}`),
+        lastDay ? formatAmount(valueOf(lastDay, incomeTracking)) : "",
+    ].join(",");
     const { days } = flow;
     const activeIndex =
         activeDay === null
@@ -452,34 +456,10 @@ export function RunningNetChart({
                             strokeWidth={2.5}
                         />
                     )}
-                    {markers.map(({ day, x, label, labelX, fits }) => {
+                    {markers.map(({ day, x }) => {
                         const markerY = yOf(valueOf(day, incomeTracking));
-                        const named = fits && activeDay === null;
                         return (
                             <g key={`deposit-${day.day}`}>
-                                {fits ? (
-                                    <text
-                                        fill="var(--color-app-ink)"
-                                        style={{
-                                            fontFamily: "var(--font-mono, monospace)",
-                                            fontSize: LABEL_FONT,
-                                            fontWeight: 500,
-                                            opacity: named ? 1 : 0,
-                                            transition: dissolve,
-                                        }}
-                                        x={labelX}
-                                        y={plotTop - LABEL_LIFT}
-                                    >
-                                        {label}
-                                    </text>
-                                ) : null}
-                                <circle
-                                    cx={x}
-                                    cy={plotTop - 8}
-                                    fill="var(--color-app-income)"
-                                    r={3.5}
-                                    style={{ opacity: named ? 0 : 1, transition: dissolve }}
-                                />
                                 <ChartPath
                                     d={`M${x} ${plotTop - 2}V${Math.max(plotTop, markerY - 9)}`}
                                     fill="none"
@@ -547,23 +527,45 @@ export function RunningNetChart({
                     )}
                 </svg>
                 {/* Outside the drawing, because the lens keeps showing the picture it took of it. */}
-                {markers.map(({ day, read }) => (
-                    <span
-                        aria-hidden
-                        className="text-app-ink pointer-events-none absolute left-0 font-mono leading-none font-medium whitespace-nowrap"
-                        data-glass-skip=""
-                        key={day.day}
-                        style={{
-                            fontSize: LABEL_FONT,
-                            opacity: activeDay === day.day ? 1 : 0,
-                            top: plotTop - LABEL_LIFT - 11,
-                            transition: dissolve,
-                            translate: read.x,
-                        }}
-                    >
-                        {read.text}
-                    </span>
-                ))}
+                {markers.map(({ day, x, label, labelX, read, fits }) => {
+                    const named = fits && activeDay === null;
+                    const amounts = [
+                        { key: "idle", on: named, text: fits ? label : "", x: labelX },
+                        { key: "read", on: activeDay === day.day, text: read.text, x: read.x },
+                    ];
+                    return (
+                        <Fragment key={day.day}>
+                            {amounts.map((amount) => (
+                                <span
+                                    aria-hidden
+                                    className="text-app-ink pointer-events-none absolute left-0 font-mono leading-none font-medium whitespace-nowrap"
+                                    data-glass-skip=""
+                                    key={amount.key}
+                                    style={{
+                                        fontSize: LABEL_FONT,
+                                        opacity: amount.on ? 1 : 0,
+                                        top: plotTop - LABEL_LIFT - 11,
+                                        transition: dissolve,
+                                        translate: amount.x,
+                                    }}
+                                >
+                                    {amount.text}
+                                </span>
+                            ))}
+                            <span
+                                aria-hidden
+                                className="bg-app-income pointer-events-none absolute -left-[3.5px] size-[7px] rounded-full"
+                                data-glass-skip=""
+                                style={{
+                                    opacity: named ? 0 : 1,
+                                    top: plotTop - 11.5,
+                                    transition: dissolve,
+                                    translate: x,
+                                }}
+                            />
+                        </Fragment>
+                    );
+                })}
                 {flow.days.length ? (
                     <ChartProbe
                         active={activePoint !== null}
@@ -572,7 +574,7 @@ export function RunningNetChart({
                                 ? categoryColor(activePoint.topCategoryId)
                                 : "var(--color-app-muted)"
                         }
-                        lens
+                        lens={pictureKey}
                         magnify={activeDay !== selectedValid || hoverDay !== null}
                         plot={{ height: plotBottom - plotTop, width: plotRight - plotLeft, x: plotLeft, y: plotTop }}
                         pointAt={(x) =>

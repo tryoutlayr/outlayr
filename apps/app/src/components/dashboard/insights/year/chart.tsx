@@ -24,10 +24,10 @@ const pathOf = (points: readonly MonthPoint[]) =>
 
 const monthLetter = (label: string) => [...label][0] ?? "";
 
-/** A line keeps its key while it covers the same months. Only the last one can grow or shrink, as no gap follows it. */
+/** A line keeps its key while it covers the same months. Any other line is a new one, not this one stretched. */
 function lineKey({ segments }: YearPlot, month: number | undefined) {
     const line = segments.find((points) => points.some((point) => point.index === month));
-    return `${line?.[0]?.index}-${line === segments.at(-1) ? "" : line?.at(-1)?.index}`;
+    return `${line?.[0]?.index}-${line?.at(-1)?.index}`;
 }
 
 /** The filled mark. It springs with the line's own heights, so it stays on the line while either one moves. */

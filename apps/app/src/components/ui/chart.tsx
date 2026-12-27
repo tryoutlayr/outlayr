@@ -198,7 +198,7 @@ export function ChartCursor({
     active: boolean;
     children?: React.ReactNode;
     color: string;
-    lens?: boolean;
+    lens?: string;
 }) {
     const host = React.useContext(HostContext);
     const redraw = React.useContext(RedrawContext);
@@ -247,10 +247,10 @@ export function ChartCursor({
 interface ChartTooltipProps extends Omit<ChartTooltipContentProps, "active" | "color" | "label" | "payload"> {
     /** The marker's. Each row of the tooltip keeps the colour of its own line. */
     color: string;
-    lens?: boolean;
+    lens?: string;
 }
 
-function TooltipMarks({ lens, marker, ...content }: ChartTooltipContentProps & { lens?: boolean; marker: string }) {
+function TooltipMarks({ lens, marker, ...content }: ChartTooltipContentProps & { lens?: string; marker: string }) {
     return (
         <ChartCursor active={content.active === true && !!content.payload?.length} color={marker} lens={lens}>
             <ChartTooltipContent {...content} />

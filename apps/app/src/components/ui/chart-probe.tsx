@@ -38,7 +38,7 @@ function sideOf(x: number, reach: number, width: number, above: boolean) {
     return above ? 1 : 3;
 }
 
-/** The tooltip changes side by going round the marker, never across it: over the top when both ends have room. */
+/** The tooltip changes side by going round the marker, never across it. `over` takes it over the top. */
 function turnTo(side: number, from: number, over: boolean) {
     const steps = (((side - from) % 4) + 4) % 4;
     if (steps === 2) {
@@ -49,12 +49,12 @@ function turnTo(side: number, from: number, over: boolean) {
 }
 
 interface ChartProbeProps {
-    /** Whether something is being read. The marks grow in at that point and shrink away where they are left. */
+    /** Whether something is being read. The marks grow in at that point and shrink away on the last one. */
     active: boolean;
     children?: ReactNode;
     color: string;
-    /** Draws the magnifying lens. */
-    lens?: boolean;
+    /** Draws the magnifying lens. Names all the chart draws besides its line, so new labels get a new picture. */
+    lens?: string;
     /** False shows the marks and puts the lens away, for a point that stays pinned with nobody reading it. */
     magnify?: boolean;
     plot: Plot;
@@ -71,7 +71,7 @@ export function ChartProbe({
     active,
     children,
     color,
-    lens = false,
+    lens,
     magnify = true,
     plot,
     pointAt,
@@ -81,11 +81,11 @@ export function ChartProbe({
 }: ChartProbeProps) {
     const animated = useChartAnimated();
     // Nothing is read any more while the marks leave, so they keep what they last said.
-    const [last, setLast] = useState({ children, color });
-    if (active && (last.children !== children || last.color !== color)) {
-        setLast({ children, color });
+    const [last, setLast] = useState({ children, color, x });
+    if (active && (last.children !== children || last.color !== color || last.x !== x)) {
+        setLast({ children, color, x });
     }
-    const shown = active ? { children, color } : last;
+    const shown = active ? { children, color, x } : last;
     const guide = useRef<HTMLSpanElement>(null);
     const glass = useRef<HTMLSpanElement>(null);
     const marker = useRef<HTMLSpanElement>(null);
@@ -94,7 +94,7 @@ export function ChartProbe({
     const quarter = useRef(0);
     const picture = useRef({ count: 0, line: "" });
     const pictured = useTimers();
-    const size = lens ? 2 * lensReach(width) : 0;
+    const size = lens === undefined ? 0 : 2 * lensReach(width);
     const reach = magnify ? size / 2 : 0;
     const gap = reach + 12;
     const draw = useLatest(() => {
@@ -102,12 +102,14 @@ export function ChartProbe({
         const point = pointAt(frame.x);
         const reveal = clamp(frame.reveal, 1);
         const open = clamp(frame.lens, 1);
-        for (const { current } of [guide, marker, tip]) {
-            if (current) {
-                current.style.visibility = reveal ? "visible" : "hidden";
-                current.style.opacity = `${reveal}`;
+        const show = (element: HTMLElement | null, opacity: number) => {
+            if (element) {
+                element.style.visibility = reveal ? "visible" : "hidden";
+                element.style.opacity = `${opacity}`;
             }
-        }
+        };
+        show(guide.current, reveal);
+        show(marker.current, reveal);
         if (guide.current) {
             guide.current.style.translate = `${point.x}px ${plot.y}px`;
         }
@@ -128,24 +130,42 @@ export function ChartProbe({
             const angle = (frame.turn / 100) * (Math.PI / 2);
             // The lens pushes the tooltip out as it opens.
             const away = 12 + (open * size) / 2;
-            const left = point.x - offsetWidth / 2 + Math.cos(angle) * (offsetWidth / 2 + away);
-            const top = point.y - offsetHeight / 2 - Math.sin(angle) * (offsetHeight / 2 + away);
-            tip.current.style.translate = `${clamp(left, width - offsetWidth)}px ${
-                plot.y + clamp(top - plot.y, plot.height - offsetHeight)
-            }px`;
+            const left = clamp(
+                point.x - offsetWidth / 2 + Math.cos(angle) * (offsetWidth / 2 + away),
+                width - offsetWidth
+            );
+            const top =
+                plot.y +
+                clamp(
+                    point.y - offsetHeight / 2 - Math.sin(angle) * (offsetHeight / 2 + away) - plot.y,
+                    plot.height - offsetHeight
+                );
+            tip.current.style.translate = `${left}px ${top}px`;
+            // On a steep line neither way round has room for it all along. It clears there, and only on its way.
+            const clear = Math.max(
+                left - point.x,
+                point.x - left - offsetWidth,
+                top - point.y,
+                point.y - top - offsetHeight
+            );
+            const turning = clamp(Math.abs(frame.turn - quarter.current * 100) / 25, 1);
+            show(tip.current, reveal * (1 - turning * (1 - clamp(clear / 8, 1))));
         }
     });
     useChartSpring(
         () => {
             if (!active) {
-                return { ...position.current, lens: 0, reveal: 0 };
+                // On to the point the tooltip still names, so marks left in a hurry do not turn back.
+                return { lens: 0, reveal: 0, turn: quarter.current * 100, x: shown.x };
             }
             const tipWidth = tip.current?.offsetWidth ?? 0;
             const tipHeight = tip.current?.offsetHeight ?? 0;
-            const hasRoom = (at: number) => pointAt(at).y - gap - tipHeight >= plot.y;
-            const above = hasRoom(x);
-            const over = above && hasRoom(position.current.x);
-            const side = sideOf(x, gap + tipWidth, width, above);
+            const from = position.current.x;
+            const heights = Array.from({ length: 13 }, (_, step) => pointAt(from + ((x - from) * step) / 12).y);
+            const above = Math.min(...heights) - plot.y;
+            const below = plot.y + plot.height - Math.max(...heights);
+            const over = above >= Math.min(gap + tipHeight, below);
+            const side = sideOf(x, gap + tipWidth, width, pointAt(x).y - gap - tipHeight >= plot.y);
             quarter.current = position.current.reveal ? turnTo(side, quarter.current, over) : side;
             return { lens: magnify ? 1 : 0, reveal: 1, turn: quarter.current * 100, x };
         },
@@ -161,6 +181,17 @@ export function ChartProbe({
                 active && !position.current.reveal ? { lens: 0, reveal: 0, turn: quarter.current * 100, x } : null,
         }
     );
+    const takePicture = (line: string) => {
+        if (glass.current) {
+            // Counted, because a line can land on the shape of an earlier picture.
+            picture.current = { count: picture.current.count + 1, line };
+            glass.current.dataset.glassRevision = String(picture.current.count);
+            repaintGlass(glass.current);
+        }
+    };
+    useLayoutMirror([lens], () => {
+        takePicture(picture.current.line);
+    });
     useLayoutMirror([redrawRef], () => {
         if (!redrawRef) {
             return;
@@ -174,9 +205,7 @@ export function ChartProbe({
                     node.dataset.morphing = "";
                 } else {
                     if (picture.current.line !== line || node.dataset.morphing !== undefined) {
-                        // Counted, because a line can land on the shape of an earlier picture.
-                        picture.current = { count: picture.current.count + 1, line };
-                        node.dataset.glassRevision = String(picture.current.count);
+                        takePicture(line);
                     }
                     pictured.after(PICTURE_DELAY, () => {
                         delete node.dataset.morphing;
@@ -198,7 +227,7 @@ export function ChartProbe({
                 ref={guide}
                 style={{ height: plot.height }}
             />
-            {lens ? (
+            {lens === undefined ? null : (
                 <GlassLens
                     animated={animated}
                     // The rim stands in for the glass until it has loaded.
@@ -210,7 +239,7 @@ export function ChartProbe({
                     x={0}
                     y={0}
                 />
-            ) : null}
+            )}
             <span
                 aria-hidden
                 className="border-app-bg pointer-events-none invisible absolute -top-1.25 -left-1.25 size-2.5 rounded-full border-2"
