@@ -125,7 +125,15 @@ const STATIC_CHARTS = `:root :is(${[
     ".app-segment-in",
     ".app-days-in > button",
     ".app-days-in > span > span",
-].join(",")}){animation:none}`;
+    ".app-goal-chart .recharts-line-curve",
+    "[data-flow-net]",
+    '[data-flow-waterfall="bar"]',
+    "[data-rank-line]",
+    '[data-recap="bar"]',
+    '[data-report="bar"]',
+    '[data-year="dot"]',
+    '[data-year="line"]',
+].join(",")}){animation:none}:root [data-rank-move]{transition:none}`;
 
 /** `bare` drops the sidebar and the scroll pane: onboarding owns the whole window. */
 export function DashboardShell({ bare = false, children }: { bare?: boolean; children: ReactNode }) {

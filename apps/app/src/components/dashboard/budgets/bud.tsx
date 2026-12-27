@@ -14,6 +14,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
@@ -241,17 +242,18 @@ export function Meter({
                 value={fill * PERCENT}
             />
             {overShare > 0 ? (
-                <i
+                <ChartSpan
                     aria-hidden
                     className="bg-app-danger-text absolute inset-y-0 end-0 block rounded-e-full"
-                    style={{ width: `${overShare * PERCENT}%` }}
+                    value={overShare * PERCENT}
                 />
             ) : null}
             {todayShare === null ? null : (
-                <i
+                <ChartSpan
                     aria-hidden
-                    className="bg-app-ink absolute inset-y-0 block w-px motion-safe:animate-[app-dissolve-in_var(--duration-app-dissolve)_var(--ease-app-dissolve)_both]"
-                    style={{ left: `calc(${clamp(todayShare) * PERCENT}% - 0.5px)` }}
+                    className="bg-app-ink absolute inset-y-0 block w-px -translate-x-1/2 motion-safe:animate-[app-dissolve-in_var(--duration-app-dissolve)_var(--ease-app-dissolve)_both]"
+                    dimension="left"
+                    value={clamp(todayShare) * PERCENT}
                 />
             )}
         </span>

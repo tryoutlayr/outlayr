@@ -14,6 +14,7 @@ import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committe
 import { AccountTile } from "@/components/ledger/tiles";
 import { anyPendingDraft, useAmountDraft } from "@/components/ui/amount-draft";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { DateField } from "@/components/ui/date-field";
 import { ExchangeField } from "@/components/ui/exchange-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -836,14 +837,13 @@ function TransferPreview({ after, view }: { after: number; view: GoalView }) {
     return (
         <div className="app-rise-in flex flex-col gap-2 pt-1">
             <div className="bg-app-strong rounded-app-xs relative h-1.5 overflow-hidden">
-                <i
-                    className="bg-app-ink block h-full rounded-[inherit] transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)"
-                    style={{ width: `${fraction * 100}%` }}
-                />
+                <ChartSpan className="bg-app-ink block h-full rounded-[inherit]" value={fraction * 100} />
                 {even === null ? null : (
-                    <i
-                        className="bg-app-ink absolute top-1/2 h-3.5 w-0.5 -translate-y-1/2"
-                        style={{ left: `calc(${even * 100}% - 1px)`, boxShadow: "0 0 0 1px var(--color-app-bg)" }}
+                    <ChartSpan
+                        className="bg-app-ink absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2"
+                        value={even * 100}
+                        dimension="left"
+                        style={{ boxShadow: "0 0 0 1px var(--color-app-bg)" }}
                     />
                 )}
             </div>

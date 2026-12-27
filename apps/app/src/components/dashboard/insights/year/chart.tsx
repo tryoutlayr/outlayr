@@ -3,12 +3,14 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { ChartPath, ChartSpan, useChartSpring } from "@/components/ui/chart-motion";
+import { heightOn } from "@/components/ui/chart-outline";
 import { cn } from "@/lib/utils";
 
 import { useInsightsFormat } from "../format";
 import { FIGURE, stepStyle } from "../parts";
 import { bestMonthOf, monthValue, plotOf } from "./model";
-import type { MonthPoint, YearModel } from "./model";
+import type { MonthPoint, YearModel, YearPlot } from "./model";
 import type { Measure } from "./options";
 
 const PLOT_HEIGHT = "h-[122px] @[440px]:h-[150px] @[820px]:h-[236px]";
@@ -21,6 +23,40 @@ const pathOf = (points: readonly MonthPoint[]) =>
     points.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.index)} ${point.y}`).join(" ");
 
 const monthLetter = (label: string) => [...label][0] ?? "";
+
+/** A line keeps its key while it covers the same months. Any other line is a new one, not this one stretched. */
+function lineKey({ segments }: YearPlot, month: number | undefined) {
+    const line = segments.find((points) => points.some((point) => point.index === month));
+    return `${line?.[0]?.index}-${line?.at(-1)?.index}`;
+}
+
+/** The filled mark. It springs with the line's own heights, so it stays on the line while either one moves. */
+function YearMarker({ index, plot }: { index: number; plot: YearPlot }) {
+    const ref = useRef<HTMLSpanElement>(null);
+    const known = plot.points.flatMap((point) => (point === null ? [] : [{ x: xOf(point.index), y: point.y }]));
+    const heights = Array.from({ length: CHART_MONTHS }, (_, month) => heightOn(known, xOf(month)));
+    useChartSpring<string>(
+        () => ({ ...Object.fromEntries(heights.entries()), x: xOf(index) }),
+        (frame) => {
+            const x = frame.x ?? 0;
+            const live = heights.map((height, month) => ({ x: xOf(month), y: frame[month] ?? height }));
+            if (ref.current) {
+                ref.current.style.left = `${x}%`;
+                ref.current.style.top = `${heightOn(live, x)}%`;
+            }
+        },
+        // There is no line to ride over a missing month.
+        { plotOf: () => lineKey(plot, index) }
+    );
+    return (
+        <span
+            className="bg-app-ink absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            data-year="dot"
+            ref={ref}
+            style={stepStyle(index, { left: `${xOf(index)}%`, top: `${heights[index] ?? 0}%` })}
+        />
+    );
+}
 
 interface YearChartProps {
     action?: ReactNode;
@@ -38,6 +74,7 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
     const plot = plotOf(model, measure);
     const best = bestMonthOf(model.months, measure);
     const emphasis = selected ?? best?.key ?? null;
+    const marked = plot.points.findIndex((point) => point !== null && point.key === emphasis);
     const activeKeys = model.months.filter((month) => month.active).map((month) => month.key);
     const [focusKey, setFocusKey] = useState<string | null>(null);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -106,17 +143,17 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
             <figure
                 aria-label={copy.chart.aria({ measure: copy.measure[measure].value, year: model.year }).value}
                 className="m-0 min-w-0"
-                key={`${model.year}:${measure}`}
             >
                 <div className="relative mt-4 min-w-0">
                     <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 top-0", PLOT_HEIGHT)}>
                         <span className="border-app-rule absolute inset-x-0 top-0 border-t" />
                         <span className="border-app-rule absolute inset-x-0 bottom-0 border-b" />
                         {model.activeCount === 0 ? null : (
-                            <span
+                            <ChartSpan
                                 className="border-app-muted absolute inset-x-0 -translate-y-1/2 border-t border-dashed"
                                 data-year="average"
-                                style={{ top: `${plot.averageY}%` }}
+                                dimension="top"
+                                value={plot.averageY}
                             />
                         )}
                         {plot.segments.some((segment) => segment.length > 1) ? (
@@ -128,11 +165,11 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                                 {plot.segments
                                     .filter((segment) => segment.length > 1)
                                     .map((segment) => (
-                                        <path
+                                        <ChartPath
                                             d={pathOf(segment)}
                                             data-year="line"
                                             fill="none"
-                                            key={segment[0]?.key ?? ""}
+                                            key={lineKey(plot, segment[0]?.index)}
                                             stroke="var(--color-app-ink)"
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
@@ -149,7 +186,7 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                             const label = fmt.month(month.key);
                             if (!month.active || point === null) {
                                 return (
-                                    <div aria-hidden key={month.key} className="min-w-0 text-center">
+                                    <div aria-hidden key={index} className="min-w-0 text-center">
                                         <span className={cn("block", PLOT_HEIGHT)} />
                                         <span
                                             className={cn(
@@ -171,7 +208,6 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                                 );
                             }
                             const value = monthValue(month, measure);
-                            const marked = emphasis === month.key;
                             return (
                                 <button
                                     aria-label={
@@ -185,7 +221,7 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                                     className="focus-visible:outline-app-tint block min-w-0 rounded-none border-0 bg-transparent p-0 text-center outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
                                     data-inspected={selected === month.key ? "true" : undefined}
                                     data-year-month={month.key}
-                                    key={month.key}
+                                    key={index}
                                     onClick={() => onSelect(month.key)}
                                     onFocus={() => setFocusKey(month.key)}
                                     onKeyDown={(event) => onKeyDown(event, month.key)}
@@ -193,21 +229,21 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                                     type="button"
                                 >
                                     <span className={cn("relative block", PLOT_HEIGHT)}>
-                                        <span
+                                        <ChartSpan
                                             aria-hidden
-                                            className={cn(
-                                                "border-app-ink absolute left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2",
-                                                marked ? "bg-app-ink size-3.5" : "bg-app-bg size-2.5"
-                                            )}
+                                            basis={lineKey(plot, index)}
+                                            className="border-app-ink bg-app-bg absolute left-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
                                             data-year="dot"
-                                            style={stepStyle(index, { top: `${point.y}%` })}
+                                            dimension="top"
+                                            style={stepStyle(index)}
+                                            value={point.y}
                                         />
                                     </span>
                                     <span
                                         className={cn(
                                             "text-app-label block font-medium tabular-nums",
                                             LABEL_PAD,
-                                            marked ? "text-app-ink" : "text-muted-foreground"
+                                            marked === index ? "text-app-ink" : "text-muted-foreground"
                                         )}
                                     >
                                         <span className="hidden @[440px]:inline">{label}</span>
@@ -220,6 +256,11 @@ export function YearChart({ action, measure, model, onSelect, selected }: YearCh
                             );
                         })}
                     </div>
+                    {marked === -1 ? null : (
+                        <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 top-0", PLOT_HEIGHT)}>
+                            <YearMarker index={marked} plot={plot} />
+                        </div>
+                    )}
                 </div>
                 <figcaption className="sr-only">
                     {title.value} · {model.year}

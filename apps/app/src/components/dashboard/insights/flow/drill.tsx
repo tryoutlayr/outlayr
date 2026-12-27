@@ -8,6 +8,7 @@ import { useIntlayer } from "react-intlayer";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
@@ -128,13 +129,13 @@ function MerchantBars({
             />
             <div aria-hidden className="mt-3 mb-2 flex h-12 gap-0.5 overflow-hidden rounded-[2px]">
                 {drill.merchants.map((merchant, index) => (
-                    <span
+                    <ChartSpan
+                        value={Math.max(merchant.share, 0) * 100}
                         className="h-full"
                         key={merchant.key}
                         style={{
                             background: shareTint(color, index),
                             minWidth: merchant.share > 0 ? 2 : 0,
-                            width: `${Math.max(merchant.share, 0) * 100}%`,
                         }}
                     />
                 ))}
@@ -163,11 +164,11 @@ function MerchantBars({
                                     aria-hidden
                                     className="bg-app-fill h-[7px] min-w-0 flex-1 overflow-hidden rounded-[2px]"
                                 >
-                                    <span
+                                    <ChartSpan
+                                        value={Math.min(Math.max(merchant.share, 0), 1) * 100}
                                         className="block h-full rounded-[2px]"
                                         style={{
                                             background: shareTint(color, 0),
-                                            width: `${Math.min(Math.max(merchant.share, 0), 1) * 100}%`,
                                         }}
                                     />
                                 </span>

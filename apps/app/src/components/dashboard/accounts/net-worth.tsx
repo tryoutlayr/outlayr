@@ -264,6 +264,7 @@ function WorthChartSection({ model, range }: { model: NetWorthModel; range: Wort
                         color="var(--color-app-worth)"
                         data={data}
                         label={net.overTime.value}
+                        lens
                         range={range}
                         valueAxis={false}
                     />

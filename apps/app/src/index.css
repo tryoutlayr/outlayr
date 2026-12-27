@@ -1603,10 +1603,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-.app-goal-row .app-chart-in {
-    transition: width var(--duration-app-dissolve) var(--ease-app-dissolve);
-}
-
 [data-goal-reached] .app-goal-badge-in {
     animation: app-badge-tick var(--duration-app-dissolve) var(--ease-app-dissolve) 200ms both;
 }

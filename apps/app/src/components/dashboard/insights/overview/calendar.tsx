@@ -5,6 +5,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { ChartHighlight, ChartSpan } from "@/components/ui/chart-motion";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
@@ -58,10 +59,12 @@ function Dot({ className, color, size }: { className?: string; color: string; si
         return null;
     }
     return (
-        <span
+        <ChartSpan
             aria-hidden
             className={cn("inline-block aspect-square shrink-0 rounded-full", className)}
-            style={{ background: color, width: size }}
+            style={{ background: color }}
+            unit="px"
+            value={size}
         />
     );
 }
@@ -163,7 +166,8 @@ function YearCalendar({ book, onSelect, selected }: CalendarProps & { book: Extr
 
     return (
         <>
-            <div className="border-app-rule grid grid-cols-2 border-b border-l md:grid-cols-4">
+            <div className="border-app-rule relative grid grid-cols-2 border-b border-l md:grid-cols-4">
+                <ChartHighlight active={selected} className="border-app-ink z-10 border" />
                 {book.months.map((month, index) => {
                     const monthName = dayFmt.monthShort(month.key);
                     const monthYear = dayFmt.monthYear(month.key);
@@ -200,10 +204,11 @@ function YearCalendar({ book, onSelect, selected }: CalendarProps & { book: Extr
                         <button
                             aria-label={label}
                             aria-pressed={on}
+                            data-chart-active={on ? "" : undefined}
                             className={cn(
                                 "border-app-rule relative min-h-[120px] border-t border-r p-4 text-left transition-colors outline-none md:min-h-[140px] md:p-5",
                                 "focus-visible:outline-app-tint focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
-                                on ? "bg-app-group shadow-[inset_0_0_0_1px_var(--color-app-ink)]" : "hover:bg-app-hover"
+                                on ? "bg-app-group" : "hover:bg-app-hover"
                             )}
                             data-daybook="cell"
                             data-daybook-key={month.key}
@@ -519,11 +524,12 @@ function DayCalendar({
             <button
                 aria-label={label}
                 aria-pressed={on}
+                data-chart-active={on ? "" : undefined}
                 className={cn(
                     "border-app-rule relative min-w-0 border-t border-r p-0 text-left transition-colors outline-none",
                     blankClass,
                     "focus-visible:outline-app-tint focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
-                    on ? "bg-app-group shadow-[inset_0_0_0_1px_var(--color-app-ink)]" : "hover:bg-app-hover"
+                    on ? "bg-app-group" : "hover:bg-app-hover"
                 )}
                 data-daybook="cell"
                 data-daybook-key={cell.day}
@@ -622,7 +628,8 @@ function DayCalendar({
 
     return (
         <div className="border-app-rule @container min-w-0 border-b border-l" key={`${book.period.key}:${book.kind}`}>
-            <div className="grid min-w-0 grid-cols-[repeat(7,minmax(0,1fr))]">
+            <div className="relative grid min-w-0 grid-cols-[repeat(7,minmax(0,1fr))]">
+                <ChartHighlight active={selected} className="border-app-ink z-10 border" />
                 {letters.map((letter, index) => (
                     <div
                         className="text-muted-foreground text-app-caption py-1.5 text-center"

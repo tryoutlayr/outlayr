@@ -6,6 +6,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { Button } from "@/components/ui/button";
+import { ChartSpan, useChartSize } from "@/components/ui/chart-motion";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -65,6 +66,7 @@ export function GoalBar({
     const format = useGoalMoney();
     const share = clamp(value);
     const tickShare = clamp(even ?? 0);
+    const tickRef = useChartSize<HTMLButtonElement>(tickShare * PERCENT, "left");
     const showTick = !reached && even !== null && even !== undefined;
     let tick: ReactNode = null;
     if (showTick) {
@@ -78,6 +80,7 @@ export function GoalBar({
                             <button
                                 aria-label={label}
                                 className={TICK_BUTTON}
+                                ref={tickRef}
                                 style={{ left: `${tickShare * PERCENT}%` }}
                                 type="button"
                             >
@@ -92,20 +95,21 @@ export function GoalBar({
             );
         } else {
             tick = (
-                <span
+                <ChartSpan
                     aria-hidden
                     className="pointer-events-none absolute top-1/2 z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
-                    style={{ left: `${tickShare * PERCENT}%` }}
+                    dimension="left"
+                    value={tickShare * PERCENT}
                 >
                     {visual}
-                </span>
+                </ChartSpan>
             );
         }
     }
     return (
         <span className={cn("relative block", className)}>
             <span className={TRACK}>
-                <span className={FILL} style={{ width: `${(reached ? 1 : share) * PERCENT}%` }} />
+                <ChartSpan className={FILL} value={(reached ? 1 : share) * PERCENT} />
                 {tick}
             </span>
         </span>

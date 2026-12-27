@@ -1,3 +1,4 @@
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { wholePercentFormat } from "@/lib/percent-format";
 
@@ -24,7 +25,7 @@ export function Progress({
                 aria-hidden
                 className={`bg-app-fill flex min-w-0 flex-1 overflow-hidden rounded-full ${compact ? "h-1.5" : "h-2"}`}
             >
-                <i className={`block h-full rounded-full ${tone}`} style={{ width: `${width}%` }} />
+                <ChartSpan className={`block h-full rounded-full ${tone}`} value={width} />
             </span>
             <span
                 className={

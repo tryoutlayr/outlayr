@@ -1,10 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import * as RechartsPrimitive from "recharts";
 import type { TooltipPayloadEntry, TooltipValueType } from "recharts";
 
 import { cn } from "@/lib/utils";
+
+import { ChartDot, placeDots, usePathMotion } from "./chart-motion";
+import type { PathTrip } from "./chart-motion";
+import { heightAt, outlineOf, stretchesOf } from "./chart-outline";
+import { ChartProbe } from "./chart-probe";
 
 const INITIAL_DIMENSION = { height: 200, width: 320 } as const;
 
@@ -17,6 +23,15 @@ export type ChartConfig = Record<
 >;
 
 const ChartContext = React.createContext<ChartConfig | null>(null);
+
+type Redraw = React.ComponentProps<typeof ChartProbe>["redrawRef"];
+const HostContext = React.createContext<HTMLDivElement | null>(null);
+const RedrawContext = React.createContext<Redraw>(undefined);
+type Order = 0 | 1 | 2;
+type Trip = React.RefObject<PathTrip | null>;
+/** One for each `order` a chart can use. */
+const newTrips = (): readonly [Trip, Trip, Trip] => [{ current: null }, { current: null }, { current: null }];
+const TripsContext = React.createContext(newTrips());
 
 function useChart() {
     const config = React.useContext(ChartContext);
@@ -52,30 +67,206 @@ function ChartContainer({
         height: number;
     };
 }) {
+    const [host, setHost] = React.useState<HTMLDivElement | null>(null);
+    const redraw: NonNullable<Redraw> = React.useRef(null);
+    const [trips] = React.useState(newTrips);
     const uniqueId = React.useId();
     const chartId = `chart-${id ?? uniqueId.replaceAll(":", "")}`;
 
     return (
         <ChartContext.Provider value={config}>
             <div
+                ref={setHost}
                 data-slot="chart"
                 data-chart={chartId}
                 className={cn(
-                    "rounded-app-sm has-[.recharts-surface:focus-visible]:outline-app-tint flex justify-center has-[.recharts-surface:focus-visible]:outline-2 has-[.recharts-surface:focus-visible]:outline-offset-2 [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden",
+                    "rounded-app-sm has-[.recharts-surface:focus-visible]:outline-app-tint relative isolate flex justify-center has-[.recharts-surface:focus-visible]:outline-2 has-[.recharts-surface:focus-visible]:outline-offset-2 [&_.recharts-layer]:outline-hidden [&_.recharts-surface]:outline-hidden",
+                    // Recharts wraps the plot in a box of no size, and the lens leaves empty boxes out.
+                    "[&_.recharts-responsive-container>div]:size-full!",
                     className
                 )}
                 {...props}
             >
                 <ChartStyle config={config} id={chartId} />
-                <RechartsPrimitive.ResponsiveContainer initialDimension={initialDimension}>
-                    {children}
-                </RechartsPrimitive.ResponsiveContainer>
+                <HostContext.Provider value={host}>
+                    <RedrawContext.Provider value={redraw}>
+                        <TripsContext.Provider value={trips}>
+                            <RechartsPrimitive.ResponsiveContainer initialDimension={initialDimension}>
+                                {children}
+                            </RechartsPrimitive.ResponsiveContainer>
+                        </TripsContext.Provider>
+                    </RedrawContext.Provider>
+                </HostContext.Provider>
             </div>
         </ChartContext.Provider>
     );
 }
 
-const ChartTooltip = RechartsPrimitive.Tooltip;
+function ChartCurve({ order, points, ...props }: RechartsPrimitive.CurveProps & { order: Order }) {
+    const ref = React.useRef<SVGPathElement>(null);
+    const redraw = React.useContext(RedrawContext);
+    const trips = React.useContext(TripsContext);
+    const onDraw = (line: string, moving: boolean) => {
+        // Recharts draws the points in a layer of their own, away from their line.
+        const dots = ref.current?.ownerSVGElement?.querySelectorAll(`[data-chart-point="${order}"]`);
+        if (dots?.length) {
+            placeDots(dots, outlineOf(line).points);
+        }
+        redraw?.current?.(line, moving);
+    };
+    usePathMotion(ref, trips[order], { onDraw, points });
+    return (
+        <RechartsPrimitive.Curve
+            className="recharts-line-curve"
+            clipPath={props.clipPath}
+            data-chart-line={order}
+            fill="none"
+            pathRef={ref}
+            points={points}
+            stroke={props.stroke}
+            strokeDasharray={props.strokeDasharray}
+            strokeWidth={props.strokeWidth}
+            type={props.type}
+        />
+    );
+}
+
+// oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Recharts names its custom renderer.
+const drawnBy = (mark: React.JSX.Element) => ({ shape: mark });
+
+/** Spread onto a Recharts Line. The marker rides the lowest `order` that reaches its position. */
+export const chartLine = (order: Order = 0) => ({
+    activeDot: false,
+    isAnimationActive: false,
+    ...drawnBy(<ChartCurve order={order} />),
+});
+
+interface PointProps {
+    cx?: number;
+    cy?: number;
+    fill?: string;
+}
+
+/** For a straight Line's `dot`. The line places these while it travels. */
+export function ChartPoint({ cx, cy, fill, order = 0 }: PointProps & { order?: Order }) {
+    return cx === undefined || cy === undefined ? null : (
+        <circle
+            cx={cx}
+            cy={cy}
+            data-chart-point={order}
+            fill={fill}
+            r={2.5}
+            stroke="var(--color-app-bg)"
+            strokeWidth={1}
+        />
+    );
+}
+
+function Today({ cx, cy, fill }: PointProps) {
+    return cx === undefined || cy === undefined ? null : (
+        <ChartDot cx={cx} cy={cy} data-chart-point="" fill={fill} r={4} stroke="var(--color-app-bg)" strokeWidth={2} />
+    );
+}
+
+/** Spread onto a ReferenceDot for the day the ledger is on. */
+export const chartToday = (color: string) => ({ ...drawnBy(<Today />), fill: color });
+
+const drawnLines = new WeakMap<SVGPathElement, { d: string; stretches: ReturnType<typeof stretchesOf> }>();
+
+/** A long line costs milliseconds to parse, and it only changes while it travels. */
+function readStretches(line: SVGPathElement) {
+    const d = line.getAttribute("d") ?? "";
+    const known = drawnLines.get(line);
+    if (known?.d === d) {
+        return known.stretches;
+    }
+    const stretches = stretchesOf(d);
+    drawnLines.set(line, { d, stretches });
+    return stretches;
+}
+
+/**
+ * Recharts still decides which data point is active. This only draws the marks for it. Keep it mounted between two
+ * readings, or the marks have no way to leave.
+ */
+export function ChartCursor({
+    active: reading,
+    children,
+    color,
+    lens,
+}: {
+    active: boolean;
+    children?: React.ReactNode;
+    color: string;
+    lens?: string;
+}) {
+    const host = React.useContext(HostContext);
+    const redraw = React.useContext(RedrawContext);
+    const plot = RechartsPrimitive.usePlotArea();
+    const active = RechartsPrimitive.useActiveTooltipCoordinate();
+    const label = RechartsPrimitive.useActiveTooltipLabel();
+    const scale = RechartsPrimitive.useXAxisScale();
+    const width = RechartsPrimitive.useChartWidth();
+    if (!host || !plot || !width) {
+        return null;
+    }
+    const pointAt = (x: number) => {
+        const lines = [...host.querySelectorAll<SVGPathElement>("[data-chart-line]")].toSorted(
+            (a, b) => Number(a.dataset.chartLine) - Number(b.dataset.chartLine)
+        );
+        for (const line of lines) {
+            const y = heightAt(readStretches(line), x);
+            if (y !== null) {
+                return { x, y };
+            }
+        }
+        // A single day has a point and no line.
+        return {
+            x,
+            y: host.querySelector<SVGCircleElement>("[data-chart-point]")?.cy.baseVal.value ?? active?.y ?? plot.y,
+        };
+    };
+    return createPortal(
+        <ChartProbe
+            active={reading && active !== undefined}
+            color={color}
+            lens={lens}
+            plot={plot}
+            pointAt={pointAt}
+            redrawRef={redraw}
+            width={width}
+            // A resize moves the point, and Recharts keeps the old coordinate until the pointer moves again.
+            x={scale?.(label) ?? active?.x ?? plot.x}
+        >
+            {children}
+        </ChartProbe>,
+        host
+    );
+}
+
+interface ChartTooltipProps extends Omit<ChartTooltipContentProps, "active" | "color" | "label" | "payload"> {
+    /** The marker's. Each row of the tooltip keeps the colour of its own line. */
+    color: string;
+    lens?: string;
+}
+
+function TooltipMarks({ lens, marker, ...content }: ChartTooltipContentProps & { lens?: string; marker: string }) {
+    return (
+        <ChartCursor active={content.active === true && !!content.payload?.length} color={marker} lens={lens}>
+            <ChartTooltipContent {...content} />
+        </ChartCursor>
+    );
+}
+
+function ChartTooltip({ color, ...content }: ChartTooltipProps) {
+    return (
+        <RechartsPrimitive.Tooltip
+            content={<TooltipMarks {...content} marker={color} />}
+            cursor={false}
+            isAnimationActive={false}
+        />
+    );
+}
 
 export interface ChartTooltipContentProps extends Omit<React.ComponentProps<"div">, "color" | "content"> {
     active?: boolean;
@@ -204,4 +395,4 @@ function ChartTooltipContent({
     );
 }
 
-export { ChartContainer, ChartStyle, ChartTooltip, ChartTooltipContent, useChart };
+export { ChartContainer, ChartStyle, ChartTooltip };

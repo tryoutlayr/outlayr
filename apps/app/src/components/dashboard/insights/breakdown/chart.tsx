@@ -1,9 +1,10 @@
 import { useBox } from "@outlayr/shared/use-box";
-import { useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import { useRef, useState } from "react";
+import type { ComponentProps, KeyboardEvent, PointerEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
+import { ChartDot, ChartGroup, ChartPath, ChartSpan, useChartSpring } from "@/components/ui/chart-motion";
 import type { Period } from "@/lib/dashboard-series-period";
 import { cn } from "@/lib/utils";
 
@@ -88,10 +89,9 @@ function geometryOf(chart: RankChart, mode: ChartMode, width: number): Geometry 
     const axisTop = compact ? AXIS_TOP_PHONE : AXIS_TOP_DESKTOP;
     const rankHeight = axisTop + chart.maxRank * ROW_HEIGHT + AXIS_BOTTOM;
     const labelRoom = axisTop + chart.visible.length * labelGap + AXIS_BOTTOM;
-    let height = compact ? AMOUNT_HEIGHT_PHONE : AMOUNT_HEIGHT_DESKTOP;
-    if (mode === "rank") {
-        height = Math.max(rankHeight, labelRoom);
-    }
+    // Amounts take the height of the ranks when that is enough, so a switch of measure leaves the page below alone.
+    const amountHeight = compact ? AMOUNT_HEIGHT_PHONE : AMOUNT_HEIGHT_DESKTOP;
+    const height = Math.max(rankHeight, labelRoom, mode === "amount" ? amountHeight : 0);
     const plotTop = axisTop + 4;
     const plotBottom = height - AXIS_BOTTOM;
     const count = chart.columns.length;
@@ -124,7 +124,8 @@ function geometryOf(chart: RankChart, mode: ChartMode, width: number): Geometry 
     };
 }
 
-function smoothPath(segment: readonly Point[]) {
+/** Both measures draw the same commands, so a rank line's bends relax on the way to an amount's straight runs. */
+function linePath(segment: readonly Point[], mode: ChartMode) {
     const [first, ...rest] = segment;
     if (first === undefined) {
         return "";
@@ -133,7 +134,8 @@ function smoothPath(segment: readonly Point[]) {
     let previous = first;
     for (const point of rest) {
         const dx = point.x - previous.x;
-        d += ` C${previous.x + dx * 0.45} ${previous.y} ${previous.x + dx * 0.55} ${point.y} ${point.x} ${point.y}`;
+        const [reach, rise] = mode === "rank" ? [0.45, 0] : [1 / 3, (point.y - previous.y) / 3];
+        d += ` C${previous.x + dx * reach} ${previous.y + rise} ${point.x - dx * reach} ${point.y - rise} ${point.x} ${point.y}`;
         previous = point;
     }
     return d;
@@ -258,8 +260,7 @@ const CHART_CSS = `
 @keyframes app-rank-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   [data-rank-line] { stroke-dasharray: 1; animation: app-rank-draw var(--duration-app-dissolve) var(--ease-app-slide) both; }
-  [data-rank-move] { transition: transform var(--duration-app-dissolve) var(--ease-app-dissolve), opacity var(--duration-app-dissolve) var(--ease-app-dissolve); }
-  [data-rank-label] { transition: transform var(--duration-app-dissolve) var(--ease-app-dissolve), opacity var(--duration-app-dissolve) var(--ease-app-dissolve); }
+  [data-rank-move] { transition: opacity var(--duration-app-dissolve) var(--ease-app-dissolve); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-rank-line] { animation: none; stroke-dasharray: none; }
@@ -327,12 +328,10 @@ function SinglePeriodBars({
                                 <span className="text-app-label min-w-0 truncate font-medium">{name}</span>
                             </span>
                             <span aria-hidden className="bg-app-fill h-2.5 w-full overflow-hidden rounded-xs">
-                                <span
+                                <ChartSpan
                                     className="block h-full rounded-xs"
-                                    style={{
-                                        background: color,
-                                        width: `${top === 0 ? 0 : Math.min((Math.abs(value) / top) * 100, 100)}%`,
-                                    }}
+                                    style={{ background: color }}
+                                    value={top === 0 ? 0 : Math.min((Math.abs(value) / top) * 100, 100)}
                                 />
                             </span>
                             <span className="dash-figure text-app-label text-right font-medium whitespace-nowrap">
@@ -401,13 +400,13 @@ function ChartSeries({
                 return (
                     <g data-rank-move key={series.id} style={{ opacity: lit ? 1 : DIM }}>
                         {segments.map((segment, index) => {
-                            const d = mode === "rank" ? smoothPath(segment) : straightPath(segment);
+                            const d = linePath(segment, mode);
                             if (segment.length < 2) {
                                 return null;
                             }
                             return (
-                                <g key={`${mode}-${series.id}-${index}`}>
-                                    <path
+                                <g key={index}>
+                                    <ChartPath
                                         data-rank-line
                                         d={d}
                                         fill="none"
@@ -416,7 +415,7 @@ function ChartSeries({
                                         strokeLinecap="round"
                                         strokeWidth={(active ? activeWidth : lineWidth) + 5}
                                     />
-                                    <path
+                                    <ChartPath
                                         data-rank-line
                                         d={d}
                                         fill="none"
@@ -430,20 +429,15 @@ function ChartSeries({
                         })}
                         {points.map((point) =>
                             point === null ? null : (
-                                <g
-                                    data-rank-move
+                                <ChartDot
+                                    cx={point.x}
+                                    cy={point.y}
+                                    fill={color}
                                     key={point.index}
-                                    style={{ transform: `translate(${point.x}px, ${point.y}px)` }}
-                                >
-                                    <circle
-                                        cx={0}
-                                        cy={0}
-                                        fill={color}
-                                        r={dotRadius(active, scrubIndex === point.index)}
-                                        stroke="var(--color-app-bg)"
-                                        strokeWidth={2}
-                                    />
-                                </g>
+                                    r={dotRadius(active, scrubIndex === point.index)}
+                                    stroke="var(--color-app-bg)"
+                                    strokeWidth={2}
+                                />
                             )
                         )}
                         <path
@@ -466,6 +460,19 @@ function ChartSeries({
             })}
         </>
     );
+}
+
+function RankLabel({ style, y, ...props }: ComponentProps<typeof Button> & { y: number }) {
+    const ref = useRef<HTMLButtonElement>(null);
+    useChartSpring(
+        () => ({ y }),
+        (frame) => {
+            if (ref.current) {
+                ref.current.style.translate = `0 ${frame.y}px`;
+            }
+        }
+    );
+    return <Button {...props} ref={ref} style={{ ...style, translate: `0 ${y}px` }} />;
 }
 
 export function MoverChart({
@@ -544,6 +551,8 @@ export function MoverChart({
                       return [{ id: series.id, name: labelOf(series), rank: series.ranks[scrubIndex] ?? null, value }];
                   })
                   .toSorted((a, b) => (a.rank ?? Number.POSITIVE_INFINITY) - (b.rank ?? Number.POSITIVE_INFINITY));
+
+    const read = readout.find((item) => item.id === activeId);
 
     const orderAt = (index: number) =>
         [...chart.visible].toSorted((a, b) => {
@@ -638,25 +647,36 @@ export function MoverChart({
                     type="range"
                     value={scrubIndex ?? count - 1}
                 />
-                <div aria-live="polite" className="text-app-label flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
+                {/* One line, or the chart moves under a finger on a phone. A name that does not fit is left out. */}
+                <div aria-live="polite" className="text-app-label flex h-5 items-center gap-2 whitespace-nowrap">
                     {scrubColumn === undefined ? null : (
                         <>
-                            <span className="text-app-ink font-medium">{formatMonth(scrubColumn)}</span>
-                            {readout.map((item) => (
-                                <span
-                                    className={cn(
-                                        "whitespace-nowrap",
-                                        item.id === activeId ? "text-app-ink font-medium" : "text-muted-foreground"
-                                    )}
-                                    key={item.id}
-                                >
-                                    {item.name} {formatAmount(item.value)}
+                            <span className="text-app-ink shrink-0 font-medium">{formatMonth(scrubColumn)}</span>
+                            {read === undefined ? null : (
+                                <span className="text-app-ink flex min-w-0 gap-1 font-medium">
+                                    <span className="truncate">{read.name}</span>{" "}
+                                    <span className="shrink-0">{formatAmount(read.value)}</span>
                                 </span>
-                            ))}
+                            )}
+                            <span className="text-muted-foreground flex h-5 min-w-0 flex-1 flex-wrap gap-x-2 overflow-hidden leading-5 before:h-5 before:w-0">
+                                {readout.map((item) =>
+                                    item === read ? null : (
+                                        <span key={item.id}>
+                                            {item.name} {formatAmount(item.value)}
+                                        </span>
+                                    )
+                                )}
+                            </span>
                         </>
                     )}
                 </div>
-                <div className="relative" style={{ height }}>
+                {/* The drawing takes its new size at once, so what the box has not reached yet stays hidden. */}
+                <ChartSpan
+                    className="relative block [clip-path:inset(-8px_-100vw_-4px)]"
+                    dimension="height"
+                    unit="px"
+                    value={height}
+                >
                     <svg
                         aria-hidden
                         className="block"
@@ -686,32 +706,29 @@ export function MoverChart({
                                       </text>
                                   );
                               })
-                            : scale.ticks.map((tick) => {
-                                  const y = yOfAmount(tick);
-                                  return (
-                                      <g key={tick}>
-                                          <path
-                                              d={`M${plotLeft} ${y}H${plotRight}`}
-                                              fill="none"
-                                              stroke={tick === 0 ? "var(--color-app-ghost)" : "var(--color-app-rule)"}
-                                              strokeWidth={1}
-                                          />
-                                          <text
-                                              fill="var(--color-app-muted)"
-                                              style={{
-                                                  fontFamily: "var(--font-mono)",
-                                                  fontSize: TICK_FONT,
-                                                  fontWeight: 500,
-                                              }}
-                                              textAnchor="end"
-                                              x={plotLeft - 8}
-                                              y={y + 4}
-                                          >
-                                              {formatAxis(tick)}
-                                          </text>
-                                      </g>
-                                  );
-                              })}
+                            : scale.ticks.map((tick) => (
+                                  <ChartGroup key={tick} x={0} y={yOfAmount(tick)}>
+                                      <path
+                                          d={`M${plotLeft} 0H${plotRight}`}
+                                          fill="none"
+                                          stroke={tick === 0 ? "var(--color-app-ghost)" : "var(--color-app-rule)"}
+                                          strokeWidth={1}
+                                      />
+                                      <text
+                                          fill="var(--color-app-muted)"
+                                          style={{
+                                              fontFamily: "var(--font-mono)",
+                                              fontSize: TICK_FONT,
+                                              fontWeight: 500,
+                                          }}
+                                          textAnchor="end"
+                                          x={plotLeft - 8}
+                                          y={4}
+                                      >
+                                          {formatAxis(tick)}
+                                      </text>
+                                  </ChartGroup>
+                              ))}
                         {columns.map((column, index) => (
                             <g key={column.key}>
                                 {mode === "rank" ? (
@@ -738,13 +755,15 @@ export function MoverChart({
                             </g>
                         ))}
                         {scrubIndex === null ? null : (
-                            <path
-                                d={`M${xOf(scrubIndex)} ${axisTop - 2}V${plotBottom}`}
-                                fill="none"
-                                stroke="var(--color-app-rule)"
-                                strokeDasharray="3 3"
-                                strokeWidth={1}
-                            />
+                            <ChartGroup x={xOf(scrubIndex)} y={0}>
+                                <path
+                                    d={`M0 ${axisTop - 2}V${plotBottom}`}
+                                    fill="none"
+                                    stroke="var(--color-app-rule)"
+                                    strokeDasharray="3 3"
+                                    strokeWidth={1}
+                                />
+                            </ChartGroup>
                         )}
                         <ChartSeries
                             activeId={activeId}
@@ -768,21 +787,24 @@ export function MoverChart({
                         const wantsLeader = mode === "amount" || displaced;
                         const inGutter = item.pointX >= plotRight - 1;
                         const leader = wantsLeader && inGutter;
+                        const litOpacity = lit ? 1 : DIM;
+                        const leaderOpacity = leader ? litOpacity : 0;
                         const startX = item.pointX + 5;
                         const bendX = Math.min(Math.max(plotRight + 12, startX), labelX - 12);
                         return (
                             <span key={item.id}>
-                                {leader ? (
+                                {inGutter ? (
                                     <svg
                                         aria-hidden
                                         className="pointer-events-none absolute inset-0"
                                         data-rank-move
                                         height={height}
-                                        style={{ overflow: "visible", opacity: lit ? 1 : DIM }}
+                                        // Drawn without being seen in the ranks, so it leaves from there with its name.
+                                        style={{ overflow: "visible", opacity: leaderOpacity }}
                                         viewBox={`0 0 ${width} ${height}`}
                                         width={width}
                                     >
-                                        <path
+                                        <ChartPath
                                             d={`M${startX} ${item.pointY} H${bendX} L${labelX - 12} ${item.y}`}
                                             fill="none"
                                             stroke={color}
@@ -790,30 +812,29 @@ export function MoverChart({
                                         />
                                     </svg>
                                 ) : null}
-                                <Button
+                                <RankLabel
                                     aria-pressed={selected}
                                     className="rounded-app-xs text-app-label text-app-ink absolute top-0 h-auto min-h-5 justify-between gap-2 px-0 py-0 text-left font-medium hover:bg-transparent focus-visible:bg-transparent"
                                     data-inspected={selected ? "true" : undefined}
-                                    data-rank-label
                                     onClick={() => choose(item.id)}
                                     onPointerEnter={() => setHoverId(item.id)}
                                     onPointerLeave={() => setHoverId(null)}
                                     style={{
                                         color: wantsLeader && !leader ? color : undefined,
                                         left: labelX,
-                                        transform: `translateY(${item.y - 10}px)`,
                                         width: width - labelX,
                                     }}
                                     type="button"
                                     variant="ghost"
+                                    y={item.y - 10}
                                 >
                                     <span className="min-w-0 truncate">{item.name}</span>
                                     <span className="dash-figure shrink-0 whitespace-nowrap">{item.amount}</span>
-                                </Button>
+                                </RankLabel>
                             </span>
                         );
                     })}
-                </div>
+                </ChartSpan>
                 <span className="sr-only" id="insights-rank-hint">
                     {copy.keyboard.hint.value}
                 </span>

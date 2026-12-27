@@ -2,10 +2,11 @@ import type { CSSProperties } from "react";
 import { Text } from "recharts";
 import type { XAxisTickContentProps } from "recharts";
 
-/** Axis tick that anchors the first label to the start and the last to the end. */
+/** Axis tick that anchors the first label to the start and the last to the end, unless the plot is inset for both. */
 export function EdgeTick({
     className,
     index,
+    inset = false,
     payload,
     style,
     textAnchor,
@@ -14,11 +15,13 @@ export function EdgeTick({
     visibleTicksCount,
     x,
     y,
-}: XAxisTickContentProps & { className?: string; style?: CSSProperties }) {
+}: XAxisTickContentProps & { className?: string; inset?: boolean; style?: CSSProperties }) {
     const value = String(payload.value);
     const label = tickFormatter?.(value, index) ?? value;
     let anchor = textAnchor;
-    if (index === 0) {
+    if (inset) {
+        anchor = "middle";
+    } else if (index === 0) {
         anchor = "start";
     } else if (index === visibleTicksCount - 1) {
         anchor = "end";
@@ -27,7 +30,7 @@ export function EdgeTick({
         <Text
             className={className}
             fill="var(--color-app-muted)"
-            style={{ fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", ...style }}
+            style={{ fontFamily: "var(--font-mono, monospace)", fontVariantNumeric: "tabular-nums", ...style }}
             textAnchor={anchor}
             verticalAnchor={verticalAnchor}
             x={x}

@@ -6,6 +6,7 @@ import { useCategoryName } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { NO_TAG } from "@/components/dashboard/transactions/options";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { round } from "@/lib/dashboard-series-ledger";
 import type { Ledger, LedgerRow, Scope } from "@/lib/dashboard-series-ledger";
@@ -199,11 +200,11 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                                     aria-hidden
                                     className="bg-app-fill h-[7px] min-w-0 flex-1 overflow-hidden rounded-[2px]"
                                 >
-                                    <span
+                                    <ChartSpan
+                                        value={Math.min(Math.max(merchant.width, 0), 1) * 100}
                                         className="block h-full rounded-[2px]"
                                         style={{
                                             background: color,
-                                            width: `${Math.min(Math.max(merchant.width, 0), 1) * 100}%`,
                                         }}
                                     />
                                 </span>

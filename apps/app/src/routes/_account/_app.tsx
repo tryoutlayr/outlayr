@@ -210,6 +210,9 @@ export const Route = createFileRoute("/_account/_app")({
     }),
 });
 
+/** Charts here move to the new period themselves. A crossfade would lay a still copy of the old one over them. */
+const CHARTS_TRAVEL = /^\/(?:budgets|insights\/(?:breakdown|cash-flow|recap|year))/u;
+
 function App() {
     const { lostProfileId, productNewsChecked, synced } = Route.useLoaderData();
     const { checkout, restore } = Route.useSearch();
@@ -609,7 +612,10 @@ function LiveDashboard({ bare, books, children }: { bare: boolean; books: Ledger
                 resetScroll: false,
                 search: (prev) => ({ ...prev, ...searchPatch(patch) }),
                 to: ".",
-                viewTransition: "period" in patch || "range" in patch ? viewTransition("dissolve") : undefined,
+                viewTransition:
+                    ("period" in patch || "range" in patch) && !CHARTS_TRAVEL.test(pathname)
+                        ? viewTransition("dissolve")
+                        : undefined,
             }),
     };
     return (

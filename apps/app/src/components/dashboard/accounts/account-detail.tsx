@@ -658,8 +658,7 @@ function HistoryDialog({
     const owes = row.kind !== "asset";
     const days = rangeDays(ledger, range);
     const first = days[0] ?? ledger.today;
-    const [opening, ...closes] = accountSeries(ledger, row.id, [addDays(first, -1), ...days]);
-    const data = [...(opening ? [{ ...opening, day: first }] : []), ...closes].map((point) => ({
+    const data = accountSeries(ledger, row.id, [addDays(first, -1), ...days]).map((point) => ({
         ...point,
         value: owes ? -point.value : point.value,
     }));

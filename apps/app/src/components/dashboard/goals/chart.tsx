@@ -7,7 +7,6 @@ import {
     Line,
     LineChart,
     ReferenceDot,
-    ReferenceLine,
     XAxis,
     YAxis,
     useActiveTooltipLabel,
@@ -17,7 +16,7 @@ import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { ChartContainer } from "@/components/ui/chart";
+import { chartLine, ChartContainer, ChartCursor, chartToday } from "@/components/ui/chart";
 import { useChartMotion } from "@/lib/chart-motion";
 import { cn } from "@/lib/utils";
 
@@ -37,15 +36,13 @@ function GoalTick(props: XAxisTickContentProps) {
     return <EdgeTick {...props} style={{ fontSize: 11 }} />;
 }
 
-function ChartCursor({ onChange }: { onChange: (timestamp: number | null) => void }) {
+function GoalCursor({ onChange }: { onChange: (timestamp: number | null) => void }) {
     const label = useActiveTooltipLabel();
     const timestamp = useIsTooltipActive() && label !== undefined ? Number(label) : null;
     useMirror([timestamp], ([value]) => {
         onChange(value);
     });
-    return timestamp === null ? null : (
-        <ReferenceLine stroke={MUTED} strokeDasharray="4 4" strokeWidth={1} x={timestamp} />
-    );
+    return <ChartCursor active={timestamp !== null} color={INK} />;
 }
 
 function LegendMark({ color, dash }: { color: string; dash?: string }) {
@@ -166,9 +163,9 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
                         />
                         {hasPace ? (
                             <Line
+                                {...chartLine(2)}
                                 dataKey="pace"
                                 dot={false}
-                                isAnimationActive={false}
                                 stroke={MUTED}
                                 strokeDasharray="6 4"
                                 strokeWidth={1.25}
@@ -177,9 +174,9 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
                         ) : null}
                         {hasProjection ? (
                             <Line
+                                {...chartLine(1)}
                                 dataKey="projected"
                                 dot={false}
-                                isAnimationActive={false}
                                 stroke={INK}
                                 strokeDasharray="2 5"
                                 strokeWidth={2}
@@ -187,24 +184,17 @@ export function BalanceChart({ chart, mode, view }: { chart: GoalChart; mode: "w
                             />
                         ) : null}
                         <Line
+                            {...chartLine()}
                             dataKey="balance"
                             dot={false}
-                            isAnimationActive={false}
                             stroke={INK}
                             strokeWidth={2}
                             type="monotone"
                         />
                         {today?.balance === null || today?.balance === undefined ? null : (
-                            <ReferenceDot
-                                fill={INK}
-                                r={4}
-                                stroke="var(--color-app-bg)"
-                                strokeWidth={2}
-                                x={today.timestamp}
-                                y={today.balance}
-                            />
+                            <ReferenceDot {...chartToday(INK)} x={today.timestamp} y={today.balance} />
                         )}
-                        <ChartCursor onChange={setActiveTime} />
+                        <GoalCursor onChange={setActiveTime} />
                     </LineChart>
                 </ChartContainer>
             </div>

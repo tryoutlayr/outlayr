@@ -3,6 +3,7 @@ import { useBox } from "@outlayr/shared/use-box";
 import { useId, useState } from "react";
 import type { KeyboardEvent } from "react";
 
+import { ChartPath, ChartRect } from "@/components/ui/chart-motion";
 import { useViewport } from "@/lib/viewport";
 
 import { stepKey } from "./model";
@@ -257,10 +258,9 @@ export function WaterfallChart({
         }
     };
 
-    const activeIndex = Math.max(
-        flow.bars.findIndex((bar) => bar.id === activeId),
-        0
-    );
+    const current = flow.bars.findIndex((bar) => bar.id === activeId);
+    const activeIndex = Math.max(current, 0);
+    const highlighted = current === -1 ? flow.bars.findIndex((bar) => barKeyOf(bar) === selectedKey) : current;
     const keyboardInput = (
         <input
             aria-describedby={hintId}
@@ -293,15 +293,26 @@ export function WaterfallChart({
                     <svg
                         aria-hidden
                         className="block w-full"
+                        onPointerLeave={() => setHoverId(null)}
                         height={height}
                         viewBox={`0 0 ${chartWidth} ${height}`}
                         width="100%"
                     >
+                        {highlighted === -1 ? null : (
+                            <ChartRect
+                                pointerEvents="none"
+                                fill="var(--color-app-fill)"
+                                height={COMPACT_ROW}
+                                rx={4}
+                                width={chartWidth}
+                                x={0}
+                                y={2 + highlighted * COMPACT_ROW}
+                            />
+                        )}
                         {flow.bars.map((bar, index) => {
                             const rowY = 8 + index * COMPACT_ROW;
                             const x0 = scale.xOf(bar.start);
                             const x1 = scale.xOf(bar.end);
-                            const active = activeId === bar.id;
                             const selected = selectedKey !== null && selectedKey === barKeyOf(bar);
                             const endX = scale.xOf(bar.end);
                             const label = labelOf(bar);
@@ -316,23 +327,12 @@ export function WaterfallChart({
                                     key={bar.id}
                                     onClick={interactive ? () => selectBar(bar) : undefined}
                                     onPointerEnter={() => setHoverId(bar.id)}
-                                    onPointerLeave={() => setHoverId(null)}
                                     style={{
                                         animationDelay: `${Math.min(index * 12, 96)}ms`,
                                         cursor: interactive ? "pointer" : "default",
                                     }}
                                     tabIndex={interactive ? -1 : undefined}
                                 >
-                                    {active || selected ? (
-                                        <rect
-                                            fill="var(--color-app-fill)"
-                                            height={COMPACT_ROW}
-                                            rx={4}
-                                            width={chartWidth}
-                                            x={0}
-                                            y={rowY - 6}
-                                        />
-                                    ) : null}
                                     <rect
                                         fill="transparent"
                                         height={COMPACT_ROW}
@@ -340,7 +340,7 @@ export function WaterfallChart({
                                         x={0}
                                         y={rowY - 6}
                                     />
-                                    <rect
+                                    <ChartRect
                                         fill={barFillOf(bar, categoryColor)}
                                         height={COMPACT_BAR_HEIGHT}
                                         rx={2}
@@ -351,7 +351,7 @@ export function WaterfallChart({
                                         y={rowY}
                                     />
                                     {index < flow.bars.length - 1 ? (
-                                        <path
+                                        <ChartPath
                                             d={`M${endX} ${rowY + COMPACT_BAR_HEIGHT}V${rowY + COMPACT_ROW}`}
                                             fill="none"
                                             stroke="var(--color-app-muted)"
@@ -372,7 +372,11 @@ export function WaterfallChart({
                                         {label}
                                     </text>
                                     <text
-                                        fill={active || selected ? "var(--color-app-ink)" : "var(--color-app-muted)"}
+                                        fill={
+                                            highlighted === index || selected
+                                                ? "var(--color-app-ink)"
+                                                : "var(--color-app-muted)"
+                                        }
                                         style={{
                                             fontFamily: "var(--font-mono)",
                                             fontSize: LABEL_FONT,
@@ -418,17 +422,28 @@ export function WaterfallChart({
                 <svg
                     aria-hidden
                     className="block w-full"
+                    onPointerLeave={() => setHoverId(null)}
                     height={height}
                     viewBox={`0 0 ${chartWidth} ${height}`}
                     width="100%"
                 >
+                    {highlighted === -1 ? null : (
+                        <ChartRect
+                            pointerEvents="none"
+                            fill="var(--color-app-fill)"
+                            height={plotBottom - plotTop + 46}
+                            rx={6}
+                            width={geometry.barWidth + geometry.gap}
+                            x={columnX(highlighted, geometry) - geometry.gap / 2}
+                            y={plotTop - 34}
+                        />
+                    )}
                     {flow.bars.map((bar, index) => {
                         const x = columnX(index, geometry);
                         const yStart = yOf(bar.start);
                         const yEnd = yOf(bar.end);
                         const top = Math.min(yStart, yEnd);
                         const barHeight = Math.max(Math.abs(yStart - yEnd), bar.amount === 0 ? 0 : 1.5);
-                        const active = activeId === bar.id;
                         const selected = selectedKey !== null && selectedKey === barKeyOf(bar);
                         const label = labelOf(bar);
                         const amountLabel = barDisplayAmount(bar, formatAmount, formatSigned);
@@ -442,24 +457,20 @@ export function WaterfallChart({
                                 key={bar.id}
                                 onClick={interactive ? () => selectBar(bar) : undefined}
                                 onPointerEnter={() => setHoverId(bar.id)}
-                                onPointerLeave={() => setHoverId(null)}
                                 style={{
                                     animationDelay: `${Math.min(index * 12, 96)}ms`,
                                     cursor: interactive ? "pointer" : "default",
                                 }}
                                 tabIndex={interactive ? -1 : undefined}
                             >
-                                {active || selected ? (
-                                    <rect
-                                        fill="var(--color-app-fill)"
-                                        height={plotBottom - plotTop + 46}
-                                        rx={6}
-                                        width={geometry.barWidth + geometry.gap}
-                                        x={x - geometry.gap / 2}
-                                        y={plotTop - 34}
-                                    />
-                                ) : null}
                                 <rect
+                                    fill="transparent"
+                                    height={plotBottom - plotTop + 46}
+                                    width={geometry.barWidth + geometry.gap}
+                                    x={x - geometry.gap / 2}
+                                    y={plotTop - 34}
+                                />
+                                <ChartRect
                                     fill={barFillOf(bar, categoryColor)}
                                     height={barHeight}
                                     rx={3}
@@ -470,7 +481,7 @@ export function WaterfallChart({
                                     y={top}
                                 />
                                 {index < flow.bars.length - 1 ? (
-                                    <path
+                                    <ChartPath
                                         d={`M${x + geometry.barWidth} ${yEnd}H${columnX(index + 1, geometry)}`}
                                         fill="none"
                                         stroke="var(--color-app-muted)"
@@ -492,11 +503,15 @@ export function WaterfallChart({
                                     {amountLabel}
                                 </text>
                                 <text
-                                    fill={active || selected ? "var(--color-app-ink)" : "var(--color-app-muted)"}
+                                    fill={
+                                        highlighted === index || selected
+                                            ? "var(--color-app-ink)"
+                                            : "var(--color-app-muted)"
+                                    }
                                     style={{
                                         fontFamily: "var(--font-app-sans)",
                                         fontSize: NAME_FONT,
-                                        fontWeight: active || selected ? 600 : 500,
+                                        fontWeight: highlighted === index || selected ? 600 : 500,
                                     }}
                                     textAnchor="middle"
                                     x={x + geometry.barWidth / 2}

@@ -900,7 +900,7 @@ function CategoryPage({
                 )
             }
             transactions={<TransactionsSection detail={detail} />}
-            viewKey={`${periodKey}:${detail.categoryId}`}
+            viewKey={detail.categoryId}
         />
     );
 }
@@ -939,7 +939,7 @@ function OverallLinePage({
             pace={pace}
             plan={null}
             transactions={<TransactionsSection detail={detail} />}
-            viewKey={`${periodKey}:${OVERALL}`}
+            viewKey={OVERALL}
         />
     );
 }
@@ -948,12 +948,10 @@ function AllBudgetsPage({
     detail,
     nav,
     overview,
-    periodKey,
 }: {
     detail: BudgetDetail;
     nav: ReturnType<typeof useBudgetPeers>;
     overview: BudgetsOverview;
-    periodKey: string;
 }) {
     const copy = useIntlayer("dashboard-budget-detail");
     const search = useTransactionSearch(detail);
@@ -977,7 +975,7 @@ function AllBudgetsPage({
             pace={pace}
             plan={null}
             transactions={<TransactionsSection detail={detail} />}
-            viewKey={`${periodKey}:${OVERALL}`}
+            viewKey={OVERALL}
         />
     );
 }
@@ -1009,14 +1007,7 @@ export function DetailPage({ categoryId }: { categoryId: string }) {
             return <OverallLinePage detail={detail} line={detail.line} nav={nav} periodKey={period.key} />;
         }
         const overview = budgetsOverview(ledger, period);
-        return (
-            <AllBudgetsPage
-                detail={allBudgetsDetail(ledger, period)}
-                nav={nav}
-                overview={overview}
-                periodKey={period.key}
-            />
-        );
+        return <AllBudgetsPage detail={allBudgetsDetail(ledger, period)} nav={nav} overview={overview} />;
     }
     const detail = budgetDetail(ledger, categoryId, period);
     if (!detail) {

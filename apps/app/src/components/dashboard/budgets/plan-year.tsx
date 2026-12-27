@@ -16,6 +16,7 @@ import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { Button } from "@/components/ui/button";
+import { ChartHighlight, ChartSpan } from "@/components/ui/chart-motion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { periodKindOf } from "@/lib/dashboard-series-period";
 import { viewTransition } from "@/lib/motion";
@@ -315,8 +316,7 @@ function YearRow({
                     onClick={() => selection.select(index)}
                     tabIndex={-1}
                     className={cn(
-                        "dash-figure text-app-label hover:bg-app-highlight self-stretch px-1 py-2 text-center whitespace-nowrap",
-                        index === selection.index && "bg-app-highlight",
+                        "dash-figure text-app-label not-aria-pressed:hover:bg-app-highlight self-stretch px-1 py-2 text-center whitespace-nowrap",
                         strong && "font-semibold",
                         value !== null && value < 0 && "text-app-danger-text"
                     )}
@@ -371,6 +371,18 @@ function MonthTooltipBody({ month }: { month: MonthProjection }) {
     );
 }
 
+/** One band down the selected month, so it slides across every row of a table at once. */
+function MonthHighlight({ index }: { index: number }) {
+    return (
+        <>
+            <div aria-hidden className={cn(YR_GRID, "pointer-events-none absolute inset-0 items-stretch")}>
+                <span data-chart-active="" style={{ gridColumn: index + 2 }} />
+            </div>
+            <ChartHighlight active={index} className="bg-app-highlight -z-10" />
+        </>
+    );
+}
+
 function YearChartRow({ months, selection }: { months: readonly MonthProjection[]; selection: MonthSelection }) {
     const copy = useIntlayer("dashboard-budgets-plan");
     const maxPositive = Math.max(...months.map((month) => Math.max(0, month.left)), 1);
@@ -392,24 +404,23 @@ function YearChartRow({ months, selection }: { months: readonly MonthProjection[
                         aria-label={selection.labels[index]}
                         aria-pressed={index === selection.index}
                         onClick={() => selection.select(index)}
-                        className={cn(
-                            "hover:bg-app-highlight focus-visible:ring-app-tint relative focus-visible:ring-2 focus-visible:outline-none",
-                            index === selection.index && "bg-app-highlight"
-                        )}
-                        key={month.key}
+                        className="not-aria-pressed:hover:bg-app-highlight focus-visible:ring-app-tint relative focus-visible:ring-2 focus-visible:outline-none"
+                        key={index}
                         style={{ height: CHART_HEIGHT }}
                     >
                         <span className="bg-app-rule absolute inset-x-0 block h-px" style={{ top: CHART_BASE }} />
                         {height > 0 ? (
-                            <i
+                            <ChartSpan
                                 className="app-bar-scale-in absolute right-[28%] left-[28%] block rounded-xs"
+                                dimension="height"
                                 style={{
                                     background: negative ? "var(--color-app-danger-text)" : "var(--color-app-muted)",
-                                    height,
                                     top: negative ? CHART_BASE : undefined,
                                     bottom: negative ? undefined : CHART_BOTTOM,
                                     transformOrigin: negative ? "50% 0" : "50% 100%",
                                 }}
+                                unit="px"
+                                value={height}
                             />
                         ) : null}
                     </button>
@@ -469,15 +480,15 @@ function CompactMonths({
                                 <b className="font-semibold">{names.short(month.key)}</b>
                                 <span className="border-app-rule relative ml-5 h-3 border-s">
                                     {bar > 0 ? (
-                                        <i
+                                        <ChartSpan
                                             className="app-bar-grow-in absolute inset-y-0.5 left-0 block rounded-xs"
                                             style={{
                                                 background:
                                                     month.left < 0
                                                         ? "var(--color-app-danger-text)"
                                                         : "var(--color-app-muted)",
-                                                width: `${bar}%`,
                                             }}
+                                            value={bar}
                                         />
                                     ) : null}
                                 </span>
@@ -586,18 +597,13 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                     </span>
                 </div>
             ) : null}
-            <div className={cn("mt-2", !focus && "mt-0")}>
+            <div className={cn("relative isolate mt-2", !focus && "mt-0")}>
+                <MonthHighlight index={selectedIndex} />
                 <YearChartRow selection={selection} months={months} />
                 <div className={cn(YR_GRID, "border-app-rule border-b font-semibold")}>
                     <div className="text-app-label py-2 text-start">{ledger.currency}</div>
-                    {months.map((month, index) => (
-                        <div
-                            className={cn(
-                                "text-app-label px-1 py-2 text-center whitespace-nowrap",
-                                index === selectedIndex && "bg-app-highlight"
-                            )}
-                            key={month.key}
-                        >
+                    {months.map((month) => (
+                        <div className="text-app-label px-1 py-2 text-center whitespace-nowrap" key={month.key}>
                             <Tooltip>
                                 <TooltipTrigger
                                     render={
@@ -721,15 +727,13 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
                 />
             </div>
             {!detailOpen && outLines.length > 0 ? (
-                <div className="mt-4">
+                <div className="relative isolate mt-4">
+                    <MonthHighlight index={selectedIndex} />
                     <div className={cn(YR_GRID, "border-app-rule border-b")}>
                         <div className="text-app-body py-2 text-start font-medium">{copy.grid.spendingByCategory}</div>
                         {months.map((month, index) => (
                             <div
-                                className={cn(
-                                    "text-muted-foreground text-app-micro px-1 py-2 text-center whitespace-nowrap",
-                                    index === selectedIndex && "bg-app-highlight"
-                                )}
+                                className="text-muted-foreground text-app-micro px-1 py-2 text-center whitespace-nowrap"
                                 key={month.key}
                             >
                                 {labelAt(index)}
@@ -794,7 +798,7 @@ function PlanYearBody() {
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
             <YearBar empty={empty} primaryMonth={primaryMonth} year={year} />
-            <div className="flex min-w-0 flex-1 flex-col" data-motion="dissolve" key={year.year}>
+            <div className="flex min-w-0 flex-1 flex-col" data-motion="dissolve">
                 {empty ? (
                     <EmptyYear plan={plan} primaryMonth={primaryMonth} />
                 ) : (

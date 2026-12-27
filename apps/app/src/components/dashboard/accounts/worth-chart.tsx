@@ -6,7 +6,7 @@ import type { XAxisTickContentProps } from "recharts";
 
 import { useDateFormat, useWholeMoney } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { chartLine, ChartContainer, ChartPoint, ChartTooltip } from "@/components/ui/chart";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
@@ -40,8 +40,16 @@ export function useMonthShort() {
 }
 
 function WorthTick(props: XAxisTickContentProps) {
-    return <EdgeTick {...props} className="text-app-caption" />;
+    // The lens draws its picture of the chart without the page's classes or variables.
+    return <EdgeTick {...props} style={{ fontSize: "var(--text-app-caption, 12px)" }} />;
 }
+
+function InsetTick(props: XAxisTickContentProps) {
+    return <EdgeTick {...props} inset style={{ fontSize: "var(--text-app-caption, 12px)" }} />;
+}
+
+/** Keeps the whole lens on a phone's screen when it stands on the first or the last point. */
+const LENS_INSET = { left: 20, right: 14 };
 
 /** One series over time: a line with dashed rules and a tooltip, in the shadcn chart. */
 export function WorthChart({
@@ -52,6 +60,7 @@ export function WorthChart({
     currency,
     data,
     label,
+    lens = false,
     range,
     valueAxis = true,
 }: {
@@ -65,6 +74,8 @@ export function WorthChart({
     currency?: string;
     data: readonly WorthDatum[];
     label: string;
+    /** Magnifies the line under the pointer. */
+    lens?: boolean;
     range: WorthRange;
     /** Hidden grid-only model for the net worth chart; history keeps its value labels. */
     valueAxis?: boolean;
@@ -81,7 +92,9 @@ export function WorthChart({
     const grid = [floor, (floor + top) / 2, top];
     const ticks = tickIndexes(data.length, monthly ? MONTHLY_TICKS : DAILY_TICKS)
         .map((index) => data[index]?.day)
-        .filter((day): day is string => day !== undefined);
+        .filter((day): day is string => day !== undefined)
+        // An account's history opens on the day before its first month end, which would name that month twice.
+        .filter((day, index, days) => !monthly || day.slice(0, 7) !== days[index - 1]?.slice(0, 7));
     const formatTick = (value: string) => (monthly ? month(value) : date.day(value));
     const axis = (value: number) => {
         // Steps under a hundred would round to the same compact label twice.
@@ -96,12 +109,16 @@ export function WorthChart({
     return (
         <div className={cn("w-full min-w-0", className)} style={className ? undefined : { aspectRatio }}>
             <ChartContainer aria-label={label} className="h-full w-full" config={{ value: { color, label } }}>
-                <LineChart data={data.map((datum) => ({ ...datum }))} margin={{ bottom: 4, left: 0, right: 8, top: 8 }}>
+                <LineChart
+                    data={data.map((datum) => ({ ...datum }))}
+                    margin={{ bottom: 4, left: valueAxis ? 0 : 2, right: 8, top: 8 }}
+                >
                     <XAxis
                         axisLine={false}
                         dataKey="day"
                         interval={0}
-                        tick={WorthTick}
+                        padding={lens ? LENS_INSET : undefined}
+                        tick={lens ? InsetTick : WorthTick}
                         tickFormatter={formatTick}
                         tickLine={false}
                         ticks={ticks}
@@ -134,30 +151,21 @@ export function WorthChart({
                         />
                     ) : null}
                     <ChartTooltip
-                        content={
-                            <ChartTooltipContent
-                                className="min-w-36"
-                                hideLabel
-                                itemCaption={(item) => {
-                                    // SAFETY: Recharts puts each Line's data row object in payload.
-                                    const datum = item.payload as WorthDatum | undefined;
-                                    return datum ? date.full(datum.day) : undefined;
-                                }}
-                                valueFormatter={(value) => money(Number(value), shownIn)}
-                            />
-                        }
-                        cursor={{ stroke: "var(--color-app-rule)", strokeDasharray: "3 3", strokeWidth: 1 }}
+                        className="min-w-36"
+                        color={color}
+                        hideLabel
+                        itemCaption={(item) => {
+                            // SAFETY: Recharts puts each Line's data row object in payload.
+                            const datum = item.payload as WorthDatum | undefined;
+                            return datum ? date.full(datum.day) : undefined;
+                        }}
+                        lens={lens ? data.map((datum) => `${datum.day} ${datum.value}`).join(",") + shownIn : undefined}
+                        valueFormatter={(value) => money(Number(value), shownIn)}
                     />
                     <Line
-                        activeDot={{
-                            fill: color,
-                            r: 4,
-                            stroke: "var(--color-app-bg)",
-                            strokeWidth: 2,
-                        }}
+                        {...chartLine()}
                         dataKey="value"
-                        dot={{ fill: color, r: 2.5, stroke: "var(--color-app-bg)", strokeWidth: 1 }}
-                        isAnimationActive={false}
+                        dot={<ChartPoint fill={color} />}
                         name="value"
                         stroke={color}
                         strokeWidth={2}
