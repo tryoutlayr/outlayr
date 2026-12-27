@@ -197,7 +197,7 @@ function EnterCode() {
     const formId = useId();
     const inputId = useId();
     const [typed, setTyped] = useState("");
-    const [problem, setProblem] = useState<ReactNode>(null);
+    const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [claim, setClaim] = useState<{ code: string; name: string | null } | null>(null);
     const [claiming, setClaiming] = useState(false);
@@ -205,7 +205,7 @@ function EnterCode() {
         event.preventDefault();
         const code = normalizeReferralCode(typed);
         if (code === null) {
-            setProblem(copy.wrongCode);
+            setProblem(copy.wrongCode.value);
             return;
         }
         setBusy(true);
@@ -214,13 +214,13 @@ function EnterCode() {
             async () => {
                 const inviter = await convexClient().query(api.referrals.inviter, { code });
                 if (inviter === null) {
-                    setProblem(copy.refusal.invalid);
+                    setProblem(copy.refusal.invalid.value);
                 } else {
                     setClaim({ code, name: inviter.name });
                     setClaiming(true);
                 }
             },
-            { done: () => setBusy(false), failed: () => setProblem(copy.refusal.offline) }
+            { done: () => setBusy(false), failed: () => setProblem(copy.refusal.offline.value) }
         );
     };
     return (
@@ -270,7 +270,7 @@ function EnterCode() {
                 }}
                 onRefused={(reason) => {
                     setClaiming(false);
-                    setProblem(copy.refusal[reason]);
+                    setProblem(copy.refusal[reason].value);
                 }}
                 open={claiming}
             />

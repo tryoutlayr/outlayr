@@ -1,3 +1,4 @@
+import { copyShown } from "@/components/ui/fade";
 import { flowsIn, still } from "@/components/ui/flow-motion";
 import { createSpring } from "@/lib/spring";
 
@@ -307,7 +308,7 @@ export function createSplitMotion() {
                 node.style.transform = "";
                 const place = node.getBoundingClientRect();
                 node.style.transform = drawn;
-                const copy = node.cloneNode(true);
+                const copy = copyShown(node);
                 if (copy instanceof HTMLElement && place.width > 0) {
                     still(copy);
                     leaving = { copy, place, scrolls: [...node.querySelectorAll("*")].map((each) => each.scrollTop) };

@@ -1,4 +1,5 @@
 import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -91,7 +92,10 @@ export function ReviewTable({
     const { columns, review } = copy;
     const { money } = useDisplayFormat();
     const day = useEntryDay();
-    const rowsEnter = useRowsEnter();
+    // Locked from the start means the rows were on screen before saving began.
+    const [replaced] = useState(disabled);
+    const entering = useRowsEnter();
+    const rowsEnter = replaced ? {} : entering;
     const allChecked =
         selectable.length > 0 && selectable.every((row) => (bulk ? selected.has(row.index) : row.ticked));
     const someChecked = selectable.some((row) => (bulk ? selected.has(row.index) : row.ticked));

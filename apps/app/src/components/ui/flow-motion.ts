@@ -1,5 +1,7 @@
 import { createSpring } from "@/lib/spring";
 
+import { copyShown, fadeIn, shownOf, stillFading } from "./fade";
+
 import "./flow-motion.css";
 
 /** Layout place on the page, and size. */
@@ -34,18 +36,10 @@ function shiftOf(moved: number, grown: number) {
 
 const same = (one: Point, other: Point) => one.x === other.x && one.y === other.y;
 
-/** Fades in something that has just come on screen. */
-export function arrive(node: HTMLElement) {
-    node.dataset.flowIn = "";
-    const done = (event: AnimationEvent) => {
-        if (event.target === node) {
-            // Left in place, it would play again when React moves the node.
-            delete node.dataset.flowIn;
-            node.removeEventListener("animationend", done);
-        }
-    };
-    node.addEventListener("animationend", done);
-}
+const ARRIVE_DELAY_MS = 50;
+
+/** Fades in what has just come on screen, once what stays has mostly moved out of the way. */
+export const arrive = (node: HTMLElement) => fadeIn(node, stillFading() ? 0 : ARRIVE_DELAY_MS);
 
 const GROUP = "[data-flow-group], form";
 const SETTLED_MS = 100;
@@ -107,7 +101,7 @@ function itemsOf(region: HTMLElement) {
 
 /** A row only keeps its columns inside a table of its own. */
 function copyOf(node: HTMLElement, group: Element | null) {
-    const copy = node.cloneNode(true);
+    const copy = copyShown(node);
     const table = group?.closest("table");
     if (!(node instanceof HTMLTableRowElement && copy instanceof HTMLTableRowElement && group && table)) {
         return copy;
@@ -138,13 +132,17 @@ export function still(copy: HTMLElement) {
 }
 
 /** Draws the copy where the original was, and fades it out. */
-function leave(region: HTMLElement, copy: Node, box: Box) {
+function leave(region: HTMLElement, copy: Node, box: Box, group: Element | null = null) {
     if (!(copy instanceof HTMLElement) || !box.height) {
         return;
     }
     still(copy);
     const origin = placeOf(region);
     copy.dataset.flowOut = "";
+    // Beside the region it is out of anything around it that was still fading in.
+    for (let around = group; around && region.contains(around); around = around.parentElement) {
+        copy.style.opacity = String(Number(copy.style.opacity || 1) * shownOf(around));
+    }
     Object.assign(copy.style, {
         height: `${box.height}px`,
         left: `${region.offsetLeft + box.left - origin.left - region.scrollLeft}px`,
@@ -259,7 +257,7 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
             node.style.translate = "";
             const inside = gone.some(([other]) => other !== node && other.contains(node));
             if (glide && !inside && !node.isConnected && inView(item.top, item.height)) {
-                leave(region, copyOf(node, item.group), item);
+                leave(region, copyOf(node, item.group), item, item.group);
             }
         }
         const carried = new Map<Element, number>();
@@ -395,7 +393,7 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
     return {
         left: () => ({
             box: { ...placeOf(region), height: natural, width: region.offsetWidth },
-            copy: region.cloneNode(true),
+            copy: copyShown(region),
             height: shown,
             places: new Map([...items.keys()].map((node) => [node.dataset.flowKey ?? "", drawn(node)])),
         }),

@@ -1,3 +1,4 @@
+import { copyShown } from "@/components/ui/fade";
 import { arrive, still } from "@/components/ui/flow-motion";
 
 interface View {
@@ -50,7 +51,7 @@ export function viewMotion(region: HTMLElement | null) {
     sizes.observe(list);
     return () => {
         sizes.disconnect();
-        const copy = list.cloneNode(true);
+        const copy = copyShown(list);
         if (!(copy instanceof HTMLElement)) {
             return;
         }

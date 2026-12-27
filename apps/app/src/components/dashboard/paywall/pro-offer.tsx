@@ -271,7 +271,7 @@ export function OfferLinks({
                     onClick={onRestore}
                     type="button"
                 >
-                    {restoring ? copy.restoring : copy.restore}
+                    <SwapText swapKey={restoring}>{restoring ? copy.restoring : copy.restore}</SwapText>
                 </button>
             ) : null}
             {recovery}
