@@ -5,8 +5,8 @@ import { View } from "react-native";
 
 import { RowAmount } from "@/components/amount-text";
 import { CategoryIconTile } from "@/components/category-icon-tile";
-import { FirstRun } from "@/components/first-run";
 import { MonoLabel } from "@/components/mono-label";
+import { StepFrame } from "@/components/ori-step/step-frame";
 import { ROW_TYPE } from "@/components/row-type";
 import { Text } from "@/components/text";
 import { TILE_RADIUS, TILE_SIZE } from "@/components/transfer-tile";
@@ -39,7 +39,8 @@ export function OnboardingBankTexts({ bankTexts }: { bankTexts: BankTexts }) {
     };
 
     return (
-        <FirstRun
+        <StepFrame
+            step="first-entry"
             action={
                 bankTexts.done
                     ? { label: t("common.continue"), onPress: next }
@@ -57,7 +58,7 @@ export function OnboardingBankTexts({ bankTexts }: { bankTexts: BankTexts }) {
             title={t("onboarding.bankTexts.title")}
         >
             <BankTextProof />
-        </FirstRun>
+        </StepFrame>
     );
 }
 

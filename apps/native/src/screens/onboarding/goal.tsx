@@ -16,6 +16,8 @@ import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import type { MoneyGoal } from "@/domain/money-goal";
+import type { OnboardingArm } from "@/domain/onboarding-arm";
+import { nextAfterGoal } from "@/domain/onboarding-steps";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
 import { useHaptics } from "@/lib/use-haptics";
@@ -36,7 +38,7 @@ interface GoalRow {
     value: MoneyGoal;
 }
 
-const GOALS: readonly GoalRow[] = [
+export const GOALS: readonly GoalRow[] = [
     {
         answer: "onboarding.goal.answer.track",
         icon: "ChartBarIncreasing",
@@ -72,7 +74,7 @@ const ANSWER_RISE = new Keyframe({
     .delay(200)
     .reduceMotion(ReduceMotion.System);
 
-function useChooseGoal(editing: boolean) {
+export function useChooseGoal(editing: boolean, arm: OnboardingArm) {
     const db = useDatabase();
     const router = useRouter();
     const choosing = useRef(false);
@@ -92,7 +94,7 @@ function useChooseGoal(editing: boolean) {
                     router.back();
                     return;
                 }
-                router.push("/onboarding/money");
+                router.push(nextAfterGoal(arm));
             },
         },
         SILENT
@@ -109,7 +111,7 @@ function useChooseGoal(editing: boolean) {
 export function WelcomeGoals() {
     const t = useTranslation();
     const haptics = useHaptics();
-    const choose = useChooseGoal(false);
+    const choose = useChooseGoal(false, "short");
     // SAFETY: both tokens are defined in both colour schemes.
     const [ink, muted] = useCSSVariable(["--color-fr-ink", "--color-fr-muted"]) as [string, string];
     return (
@@ -147,7 +149,7 @@ export function OnboardingGoal() {
     const editing = edit === "1";
     const [picked, setPicked] = useState<MoneyGoal | null>(stored);
     const [hop, setHop] = useState(0);
-    const choose = useChooseGoal(editing);
+    const choose = useChooseGoal(editing, "current");
     // SAFETY: declared in global.css for both schemes, so it always resolves.
     const [ink] = useCSSVariable(["--color-fr-ink"]) as [string];
 

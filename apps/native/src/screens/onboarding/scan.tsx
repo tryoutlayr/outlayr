@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { ProviderSignInButtons } from "@/components/account/provider-sign-in-buttons";
-import { FirstRun } from "@/components/first-run";
 import { SmileProgress } from "@/components/first-run-parts";
+import { StepFrame } from "@/components/ori-step/step-frame";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useAiGate } from "@/hooks/use-ai-gate";
@@ -49,7 +49,8 @@ export function EntryAdoptionGate({ children, door }: { children: ReactNode; doo
     });
     if (failed !== null) {
         return (
-            <FirstRun
+            <StepFrame
+                step="first-entry"
                 action={{
                     label: t("common.retry"),
                     onPress: () => {
@@ -113,7 +114,8 @@ function ScanSignInUnavailable() {
     const router = useRouter();
     const t = useTranslation();
     return (
-        <FirstRun
+        <StepFrame
+            step="first-entry"
             body={t("onboarding.scan.signInBody")}
             layout="plain"
             progress={progress}
@@ -129,7 +131,8 @@ function ScanSignInButtons({ client }: { client: AuthClient }) {
     const t = useTranslation();
     const { restoring, signIn } = useEntrySignIn(client);
     return (
-        <FirstRun
+        <StepFrame
+            step="first-entry"
             body={t("onboarding.scan.signInBody")}
             error={signIn.error}
             layout="plain"
@@ -138,6 +141,6 @@ function ScanSignInButtons({ client }: { client: AuthClient }) {
             title={t("onboarding.scan.signInTitle")}
         >
             <ProviderSignInButtons busy={signIn.busy} disabled={restoring} start={signIn.start} />
-        </FirstRun>
+        </StepFrame>
     );
 }

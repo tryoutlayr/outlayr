@@ -29,6 +29,7 @@ import { DEFAULT_CURRENCY } from "@/domain/money";
 import { MoneyGoal } from "@/domain/money-goal";
 import { AccountPick } from "@/domain/onboarding-accounts";
 import { OnboardingArm } from "@/domain/onboarding-arm";
+import { NO_PICKS, OnboardingPicks } from "@/domain/onboarding-picks";
 import { SyncLimit } from "@/domain/sync-limit";
 import { firstLocale } from "@/i18n/device-language";
 import { DEFAULT_ACCENT_VALUE } from "@/lib/accent-options";
@@ -197,6 +198,8 @@ const BOOKKEEPING = defineMeta({
     // `firstLaunch` cannot stand in: bootstrap writes it before any screen exists.
     // Unset for installs that finished the first run before the experiment, so its extras never reach them.
     onboardingArm: { default: null, schema: OnboardingArm, scope: "device" },
+    // Answers only the Ori first run asks for, kept so a relaunch or an edit from the plan finds them.
+    onboardingPicks: { default: NO_PICKS, schema: Schema.fromJsonString(OnboardingPicks), scope: "device" },
     proTutorialDue: { default: false, schema: BoolText, scope: "device" },
     proTutorialSeen: { default: false, schema: BoolText, scope: "device" },
     onboardingComplete: { default: false, schema: BoolText, scope: "device" },

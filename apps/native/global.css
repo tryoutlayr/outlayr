@@ -191,6 +191,11 @@
             --fr-paper: #ffffff;
             --fr-paper-ink: #17150f;
             --fr-paper-total: #c2371b;
+            /* The Ori first run: the icon's vermilion and amber as full grounds, the same in both themes. */
+            --fr-brand: #c2371b;
+            --fr-on-brand: #fbf6ec;
+            --fr-brand-ink: #17150f;
+            --fr-marker: #f3bd52;
 
             /* Material 3 colour roles, the vocabulary Android screens are
                written in (`bg-m3-primary`, `text-m3-on-surface`). These are
@@ -351,6 +356,11 @@
             --fr-paper: #f2efe8;
             --fr-paper-ink: #17150f;
             --fr-paper-total: #c2371b;
+            /* The Ori first run: the icon's vermilion and amber as full grounds, the same in both themes. */
+            --fr-brand: #c2371b;
+            --fr-on-brand: #fbf6ec;
+            --fr-brand-ink: #17150f;
+            --fr-marker: #f3bd52;
 
             /* See the light-mode note; the same token behind each role. The
                container ladder runs the other way here, as M3's does: lowest
@@ -429,6 +439,10 @@
     --color-fr-paper: var(--fr-paper);
     --color-fr-paper-ink: var(--fr-paper-ink);
     --color-fr-paper-total: var(--fr-paper-total);
+    --color-fr-brand: var(--fr-brand);
+    --color-fr-on-brand: var(--fr-on-brand);
+    --color-fr-brand-ink: var(--fr-brand-ink);
+    --color-fr-marker: var(--fr-marker);
 
     --color-m3-primary: var(--m3-primary);
     --color-m3-on-primary: var(--m3-on-primary);

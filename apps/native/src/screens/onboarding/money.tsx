@@ -21,6 +21,8 @@ import { useAccounts } from "@/data/accounts";
 import { useGlobalCurrency, useMeta } from "@/data/app-meta";
 import { accountPicksFor, CASH_PICK, splitByFreeLimits } from "@/domain/onboarding-accounts";
 import type { AccountPick } from "@/domain/onboarding-accounts";
+import type { OnboardingArm } from "@/domain/onboarding-arm";
+import { nextAfterMoney } from "@/domain/onboarding-steps";
 import { FREE_ACCOUNTS, FREE_CURRENCIES } from "@/domain/pro-limits";
 import { useLongWait } from "@/hooks/use-long-wait";
 import { useShortOnboarding } from "@/hooks/use-onboarding-arm";
@@ -69,7 +71,7 @@ function PickRow({
     );
 }
 
-function currencyName(code: string, language: string) {
+export function currencyName(code: string, language: string) {
     try {
         const name = new Intl.DisplayNames([language], { type: "currency", fallback: "none" }).of(code);
         if (name) {
@@ -81,14 +83,12 @@ function currencyName(code: string, language: string) {
     return currencyDisplayFor(code).name;
 }
 
-export function OnboardingMoney() {
-    const short = useShortOnboarding();
-    const { language } = useLanguage();
+/** What the money step reads and saves, whichever flow draws it. */
+export function useMoneyStep(arm: OnboardingArm) {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
     const haptics = useHaptics();
-    const reduced = useReducedMotion();
     const region = useRegionCode();
     const stored = useGlobalCurrency(db);
     const waitingBefore = useMeta(db, "onboardingWaitingAccounts");
@@ -97,7 +97,7 @@ export function OnboardingMoney() {
     const sheet = useRef<BottomSheetModal>(null);
     const chosen = useMeta(db, "currencyChosen");
     const [code, setCode] = useState(() => {
-        const local = short && !chosen ? firstLocale()?.currencyCode : null;
+        const local = arm === "short" && !chosen ? firstLocale()?.currencyCode : null;
         return local && isPickableCurrency(local) ? local : stored;
     });
     // Free limits until Pro is confirmed: a stalled store lookup must not let a Free user past both caps.
@@ -129,7 +129,6 @@ export function OnboardingMoney() {
 
     const fresh = picks.filter((pick) => picked.has(pick.id) && !isHeld(pick));
     const { now, waiting } = splitByFreeLimits(fresh, accounts, locked);
-    const display = currencyDisplayFor(code);
     const liveMoney = receiptMoneyValue(
         [...held.map((account) => account.name), ...fresh.map((pick) => pick.label)],
         code
@@ -152,7 +151,7 @@ export function OnboardingMoney() {
                     router.back();
                     return;
                 }
-                router.push("/onboarding/first-entry");
+                router.push(nextAfterMoney(arm));
             },
         },
         SILENT
@@ -188,6 +187,54 @@ export function OnboardingMoney() {
             selected={code}
         />
     );
+    const overFree =
+        waiting.length > 0
+            ? t("onboarding.accounts.overFree", {
+                  accounts: FREE_ACCOUNTS,
+                  count: waiting.length,
+                  currencies: FREE_CURRENCIES,
+              })
+            : undefined;
+
+    return {
+        code,
+        failed,
+        hop,
+        isChecked: (pick: AccountPick) => isHeld(pick) || picked.has(pick.id),
+        isHeld,
+        liveMoney,
+        openCurrencies: () => sheet.current?.present(),
+        overFree,
+        picker,
+        picks,
+        save,
+        saving,
+        slow,
+        toggle,
+    };
+}
+
+export function OnboardingMoney() {
+    const short = useShortOnboarding();
+    const { language } = useLanguage();
+    const t = useTranslation();
+    const reduced = useReducedMotion();
+    const {
+        code,
+        failed,
+        hop,
+        isChecked,
+        isHeld,
+        liveMoney,
+        openCurrencies,
+        overFree,
+        picker,
+        picks,
+        save,
+        saving,
+        slow,
+        toggle,
+    } = useMoneyStep(short ? "short" : "current");
 
     if (short) {
         return (
@@ -205,12 +252,7 @@ export function OnboardingMoney() {
                             {`${code} · ${currencyName(code, language)}`}
                         </Text>
                     </View>
-                    <Button
-                        className="rounded-full"
-                        disabled={saving}
-                        onPress={() => sheet.current?.present()}
-                        variant="ghost"
-                    >
+                    <Button className="rounded-full" disabled={saving} onPress={openCurrencies} variant="ghost">
                         <Text className="font-sans-medium text-body text-fr-ink">
                             {t("onboarding.currency.change")}
                         </Text>
@@ -230,15 +272,7 @@ export function OnboardingMoney() {
             }}
             error={failed ? t("onboarding.accounts.failed") : null}
             aside={<LiveReceipt live={{ value: liveMoney }} ori={{ hop, pose: "point" }} through="money" />}
-            footnote={
-                waiting.length > 0
-                    ? t("onboarding.accounts.overFree", {
-                          accounts: FREE_ACCOUNTS,
-                          count: waiting.length,
-                          currencies: FREE_CURRENCIES,
-                      })
-                    : undefined
-            }
+            footnote={overFree}
             layout="beside"
             ori={{ hop, pose: "point" }}
             progress={STEP_PROGRESS.money}
@@ -252,10 +286,10 @@ export function OnboardingMoney() {
                         accessibilityHint={t("onboarding.currency.openHint")}
                         accessibilityRole="button"
                         className="border-fr-rule mb-1 flex-row items-center justify-between border-y py-3.5 active:opacity-60"
-                        onPress={() => sheet.current?.present()}
+                        onPress={openCurrencies}
                     >
                         <Text className="text-body text-fr-ink">
-                            {t("onboarding.money.totals", { currency: display.name })}
+                            {t("onboarding.money.totals", { currency: currencyDisplayFor(code).name })}
                         </Text>
                         <MonoLabel className="text-fr-muted">{t("onboarding.currency.change")}</MonoLabel>
                     </Pressable>
@@ -264,7 +298,7 @@ export function OnboardingMoney() {
                     {picks.map((pick, index) => (
                         <Animated.View entering={riseEntering(3 + index, reduced)} key={pick.id}>
                             <PickRow
-                                checked={isHeld(pick) || picked.has(pick.id)}
+                                checked={isChecked(pick)}
                                 disabled={isHeld(pick) || saving}
                                 onToggle={() => toggle(pick.id)}
                                 pick={pick}

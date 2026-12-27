@@ -2,6 +2,8 @@ import type { OnboardingArm } from "@/domain/onboarding-arm";
 import { researchClient } from "@/lib/posthog";
 
 export const ONBOARDING_FLAG = "onboarding-short-flow";
+/** The Ori redesign. Missing in PostHog, off or unanswered all read as off. */
+export const ORI_ONBOARDING_FLAG = "onboarding-ori-redesign";
 
 /** The welcome screen waits this long for a first launch's flags before falling back to the current flow. */
 const WAIT_MS = 2500;
@@ -26,6 +28,10 @@ function readVariant() {
     return variantArm(researchClient()?.getFeatureFlag(ONBOARDING_FLAG, { sendFeatureFlagEvent: false }));
 }
 
+function redesignOn() {
+    return researchClient()?.getFeatureFlag(ORI_ONBOARDING_FLAG, { sendFeatureFlagEvent: false }) === true;
+}
+
 /**
  * A first launch has no cached flags, so this waits for the client (it starts after the device choices load) and
  * its first flag response. Only an answered flag counts as enrolled, and only then is exposure recorded.
@@ -43,6 +49,12 @@ export function chooseOnboardingArm(signal: AbortSignal): Promise<ArmChoice> {
         };
         const abort = () => settle(OUTSIDE);
         const answer = () => {
+            // Read before the experiment and without exposure, so a redesigned install never counts in either arm.
+            if (redesignOn()) {
+                researchClient()?.register({ onboarding_flow: "ori" });
+                settle({ arm: "ori", enrolled: false });
+                return true;
+            }
             const arm = readVariant();
             if (arm === null) {
                 return false;

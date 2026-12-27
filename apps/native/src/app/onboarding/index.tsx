@@ -19,5 +19,5 @@ export default function OnboardingIndex() {
         router.push("/onboarding/import/money-manager/open");
     });
 
-    return arm === null ? <View className="bg-fr-ground flex-1" /> : <OnboardingWelcome short={arm === "short"} />;
+    return arm === null ? <View className="bg-fr-ground flex-1" /> : <OnboardingWelcome arm={arm} />;
 }

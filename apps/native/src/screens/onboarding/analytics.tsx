@@ -3,8 +3,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
-import { FirstRun } from "@/components/first-run";
 import { ToggleRow } from "@/components/list/list-row";
+import { StepFrame } from "@/components/ori-step/step-frame";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
@@ -91,17 +91,19 @@ export function OnboardingAnalytics() {
     };
 
     return (
-        <FirstRun
+        <StepFrame
             action={{ label: t("common.continue"), onPress: answer }}
             aside={<LiveReceipt month={numpadToNumber(amount ?? "")} ori={{ pose: "happy" }} through="done" />}
             body={t("onboarding.analytics.body")}
             footnote={footnote}
             layout="stage"
             ori={{ pose: "happy" }}
+            oriTitle={t("onboarding.ori.analytics.title")}
             progress={STEP_PROGRESS.analytics}
+            step="analytics"
             title={t("onboarding.analytics.title")}
         >
             {toggles}
-        </FirstRun>
+        </StepFrame>
     );
 }

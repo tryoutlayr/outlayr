@@ -22,6 +22,7 @@ import { useIsDark } from "@/theme/use-is-dark";
 
 import type { OriPose } from "./ori";
 import { Text } from "./text";
+import { cn } from "./tw";
 
 // On short Android phones the three-button bar leaves no room for the keypad,
 // so the step's spacing tightens.
@@ -197,7 +198,10 @@ export const WIDE_TITLE_CLASS = "font-sans-semibold text-fr-ink text-[34px] lead
 
 const DISABLED_OPACITY = 0.35;
 
-export function InkButton({ action }: { action: FirstRunAction }) {
+/** `brand` is the Ori first run's vermilion ground, where ink would sink: amber carries the action there. */
+export type FirstRunTone = "ground" | "brand";
+
+export function InkButton({ action, tone = "ground" }: { action: FirstRunAction; tone?: FirstRunTone }) {
     const reduced = useReducedMotion();
     const disabled = action.disabled === true;
     const shade = useSharedValue(disabled ? DISABLED_OPACITY : 1);
@@ -209,7 +213,10 @@ export function InkButton({ action }: { action: FirstRunAction }) {
     return (
         <Animated.View style={shadeStyle}>
             <Button
-                className="bg-fr-ink rounded-full border-0 opacity-100 shadow-none"
+                className={cn(
+                    "rounded-full border-0 opacity-100 shadow-none",
+                    tone === "brand" ? "bg-fr-marker" : "bg-fr-ink"
+                )}
                 disabled={disabled}
                 fullWidth
                 onPress={action.onPress}
@@ -217,7 +224,10 @@ export function InkButton({ action }: { action: FirstRunAction }) {
                 size="lg"
             >
                 <Text
-                    className="font-sans-semibold text-body text-fr-ground text-center"
+                    className={cn(
+                        "font-sans-semibold text-body text-center",
+                        tone === "brand" ? "text-fr-brand-ink" : "text-fr-ground"
+                    )}
                     maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
                 >
                     {action.label}
@@ -227,7 +237,7 @@ export function InkButton({ action }: { action: FirstRunAction }) {
     );
 }
 
-function GhostButton({ label, onPress }: FirstRunLink) {
+function GhostButton({ label, onPress, tone }: FirstRunLink & { tone: FirstRunTone }) {
     const reduced = useReducedMotion();
     return (
         <Button
@@ -239,7 +249,10 @@ function GhostButton({ label, onPress }: FirstRunLink) {
             variant="ghost"
         >
             <Text
-                className="font-sans-medium text-body text-fr-ink text-center"
+                className={cn(
+                    "font-sans-medium text-body text-center",
+                    tone === "brand" ? "text-fr-on-brand" : "text-fr-ink"
+                )}
                 maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
             >
                 {label}
@@ -272,11 +285,13 @@ export function Footer({
     footnote,
     links,
     skip,
+    tone = "ground",
 }: {
     footerHidden: boolean;
     footnote?: ReactNode;
     links?: readonly FirstRunLink[];
     skip?: FirstRunSkip;
+    tone?: FirstRunTone;
 }) {
     const ghosts = skip ? [skip, ...(links ?? [])] : (links ?? []);
     return (
@@ -289,7 +304,7 @@ export function Footer({
             {ghosts.length > 0 ? (
                 <View className={footnote ? "pt-1" : "-mb-2 pt-1"}>
                     {ghosts.map((ghost) => (
-                        <GhostButton key={ghost.label} {...ghost} />
+                        <GhostButton key={ghost.label} tone={tone} {...ghost} />
                     ))}
                 </View>
             ) : null}

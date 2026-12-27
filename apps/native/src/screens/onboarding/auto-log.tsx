@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { ScrollView, View } from "react-native";
 
 import { AutoLogSourceRow } from "@/components/auto-log-source-row";
-import { FirstRun } from "@/components/first-run";
+import { StepFrame } from "@/components/ori-step/step-frame";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { useAutoLogSources } from "@/hooks/use-auto-log-sources";
@@ -48,7 +48,8 @@ function AutoLogSources() {
     };
 
     return (
-        <FirstRun
+        <StepFrame
+            step="first-entry"
             action={{ label: t("common.continue"), onPress: skipUnset }}
             layout="stage"
             ori={{ pose: "idea" }}
@@ -62,6 +63,6 @@ function AutoLogSources() {
                     ))}
                 </View>
             </ScrollView>
-        </FirstRun>
+        </StepFrame>
     );
 }

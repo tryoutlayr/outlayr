@@ -244,6 +244,11 @@ export function materialVariables(scheme: MaterialRoleColors, theme: MaterialThe
         "danger-on-wash": toward("danger-on-wash"),
         expense: m3.onSurface,
         foreground: m3.onSurface,
+        // Ori's own colours: she is drawn against them, so the wallpaper never moves them.
+        "fr-brand": "#c2371b",
+        "fr-brand-ink": "#17150f",
+        "fr-marker": "#f3bd52",
+        "fr-on-brand": "#fbf6ec",
         "fr-card": m3.surfaceContainerLow,
         "fr-ground": m3.surface,
         "fr-paper": m3.surfaceContainer,

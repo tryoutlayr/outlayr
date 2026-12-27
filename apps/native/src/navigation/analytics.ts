@@ -43,6 +43,7 @@ export function tabListeners({ route }: { route: { name: string } }) {
 }
 
 const ONBOARDING_STEPS = {
+    ai: "ai",
     analytics: "analytics",
     "auto-log": "auto_log",
     bank: "bank",
@@ -55,9 +56,12 @@ const ONBOARDING_STEPS = {
     index: "welcome",
     money: "money",
     plan: "loading",
+    priorities: "priorities",
     pro: "paywall",
+    reminder: "reminder",
     scan: "scan",
     spend: "spend",
+    subscriptions: "subscriptions",
     voice: "voice",
 } as const;
 
@@ -67,7 +71,7 @@ function isOnboardingRoute(route: string): route is OnboardingRoute {
     return Object.hasOwn(ONBOARDING_STEPS, route);
 }
 
-/** The funnel's steps for both arms; guides and the import's inner screens fold into their step. */
+/** The funnel's steps for every arm; guides and the import's inner screens fold into their step. */
 export function onboardingStep(screen: string) {
     const [group, route = "index"] = screen.split("/");
     return group === "onboarding" && isOnboardingRoute(route) ? ONBOARDING_STEPS[route] : undefined;

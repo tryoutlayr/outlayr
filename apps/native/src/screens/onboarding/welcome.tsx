@@ -6,6 +6,7 @@ import { FirstRun } from "@/components/first-run";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useGlobalCurrency } from "@/data/app-meta";
 import { formatAmount } from "@/domain/money";
+import type { OnboardingArm } from "@/domain/onboarding-arm";
 import { welcomeExampleAmount } from "@/domain/welcome-example";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { authClient } from "@/lib/auth-client";
@@ -20,10 +21,11 @@ import { useAtomAction } from "@/state/use-atom-action";
 
 import { ExistingAccountSheet } from "./existing-account-sheet";
 import { WelcomeGoals } from "./goal";
+import { OriWelcome } from "./ori/welcome";
 import { QuietReceiptRow } from "./receipt-parts";
 import { existingHeldForSignIn, holdExistingForSignIn } from "./scan-sign-in";
 
-export function OnboardingWelcome({ short }: { short: boolean }) {
+export function OnboardingWelcome({ arm }: { arm: OnboardingArm }) {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
@@ -79,6 +81,21 @@ export function OnboardingWelcome({ short }: { short: boolean }) {
         finish();
     });
 
+    const start = {
+        label: t("onboarding.welcome.start"),
+        onPress: () => {
+            // Only a sign-in begun here should finish as an existing account.
+            holdExistingForSignIn(false);
+            router.push("/onboarding/goal");
+        },
+    };
+    const exampleRow =
+        example === null ? undefined : (
+            <QuietReceiptRow
+                label={t("onboarding.welcome.today")}
+                value={t("onboarding.welcome.left", { amount: formatAmount(example, currency, false, language) })}
+            />
+        );
     const welcome = {
         title: t("onboarding.welcome.title"),
         body: t("onboarding.welcome.body"),
@@ -105,34 +122,13 @@ export function OnboardingWelcome({ short }: { short: boolean }) {
 
     return (
         <>
-            {short ? (
+            {arm === "ori" ? <OriWelcome action={start} example={exampleRow} links={welcome.links} /> : null}
+            {arm === "short" ? (
                 <FirstRun {...welcome} layout="stage">
                     <WelcomeGoals />
                 </FirstRun>
-            ) : (
-                <FirstRun
-                    {...welcome}
-                    action={{
-                        label: t("onboarding.welcome.start"),
-                        onPress: () => {
-                            // Only a sign-in begun here should finish as an existing account.
-                            holdExistingForSignIn(false);
-                            router.push("/onboarding/goal");
-                        },
-                    }}
-                    coverLine={
-                        example === null ? undefined : (
-                            <QuietReceiptRow
-                                label={t("onboarding.welcome.today")}
-                                value={t("onboarding.welcome.left", {
-                                    amount: formatAmount(example, currency, false, language),
-                                })}
-                            />
-                        )
-                    }
-                    layout="cover"
-                />
-            )}
+            ) : null}
+            {arm === "current" ? <FirstRun {...welcome} action={start} coverLine={exampleRow} layout="cover" /> : null}
             {authClient === null ? null : (
                 <ExistingAccountSheet client={authClient} onOpenChange={setSignInOpen} open={signInOpen} />
             )}

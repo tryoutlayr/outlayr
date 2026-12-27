@@ -10,6 +10,7 @@ import type { Database } from "@/db/client";
 import type { MoneyGoal } from "@/domain/money-goal";
 import type { AccountPick } from "@/domain/onboarding-accounts";
 import type { OnboardingArm } from "@/domain/onboarding-arm";
+import type { OnboardingPicks } from "@/domain/onboarding-picks";
 import { armChosenReminder, askForReminder, settleChosenReminder } from "@/lib/chosen-reminder";
 import { trackOnboarding } from "@/lib/onboarding-events";
 import { posthog } from "@/lib/posthog";
@@ -143,6 +144,17 @@ export const setOnboardingArmCommand = createRuntimeCommand(appRuntime, {
         yield* Meta.set(input.db, "onboardingArm", input.arm);
     }),
     label: "onboarding:set-arm",
+});
+
+export const setOnboardingPicksCommand = createRuntimeCommand(appRuntime, {
+    execute: Effect.fn("Onboarding.setPicks")(function* setPicks(input: {
+        db: Database;
+        picks: Partial<OnboardingPicks>;
+    }) {
+        const saved = yield* Meta.get(input.db, "onboardingPicks");
+        yield* Meta.set(input.db, "onboardingPicks", { ...saved, ...input.picks });
+    }),
+    label: "onboarding:set-picks",
 });
 
 export const setMoneyGoalCommand = createRuntimeCommand(appRuntime, {

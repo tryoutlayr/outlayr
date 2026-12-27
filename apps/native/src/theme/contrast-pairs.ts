@@ -56,8 +56,10 @@ export const M3_TEXT_ON = {
 
 /** `--fr-vermilion` is the eyebrow only; on a dark `bg-fr-card` it would fail the floor (4.42:1). */
 export const FIRST_RUN_TEXT = {
+    "fr-brand-ink": ["fr-marker", "fr-on-brand"],
     "fr-ink": ["fr-ground", "fr-card"],
     "fr-muted": ["fr-ground", "fr-card"],
+    "fr-on-brand": ["fr-brand"],
     "fr-paper-ink": ["fr-paper"],
     "fr-paper-total": ["fr-paper"],
     "fr-vermilion": ["fr-ground"],
