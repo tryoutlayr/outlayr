@@ -260,7 +260,7 @@ const editFees = Effect.fn("McpTransfers.editFees")(function* editFees(
             // Concurrent offline writes can leave two fees on a side. Reconciliation retains only one.
             if (extra) {
                 return yield* managementError(
-                    `Multiple ${side} fees found. Specify their total as ${side}Fee or clear it.`
+                    `Multiple ${side} fees found. Set ${side}Fee to the replacement amount in ${currency} or null to clear them.`
                 );
             }
             if (previous.currency !== null && previous.currency !== currency) {
