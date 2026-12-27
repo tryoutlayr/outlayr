@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { NEARLY_GONE, dissolve, opacityOf } from "@/lib/dissolve";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
@@ -7,27 +8,53 @@ interface Look {
     align?: "end" | "start";
 }
 
-/** An amount fades out before its next value fades in. Rolling or overlapping digits would read as a third amount. */
-export function ChangingAmount({ align = "start", children: text }: Look & { children: string }) {
-    const [{ changed, leaving, shown }, setState] = useState({ changed: false, leaving: "", shown: text });
-    if (shown !== text) {
-        // While the first amount is still leaving, the one in between has not been seen, and never needs to be.
-        setState({ changed: true, leaving: leaving || shown, shown: text });
+const EDGE = { end: "end-0", start: "start-0" };
+
+function enter(node: HTMLElement | null) {
+    if (!node) {
+        return;
     }
+    const others = [...(node.parentElement?.children ?? [])].filter((each) => each !== node);
+    const delay = NEARLY_GONE * Math.max(0, ...others.map(opacityOf));
+    dissolve(node, { delay, from: 0, to: 1 });
+}
+
+/** An amount is nearly gone before its next value shows. Rolling or overlapping digits would read as a third amount. */
+export function ChangingAmount({ align = "start", children: text }: Look & { children: string }) {
+    const [{ changed, layers, shown }, setState] = useState({ changed: false, layers: [text], shown: text });
+    if (shown !== text) {
+        // An amount that comes back while it is still leaving turns around where it is.
+        setState({ changed: true, layers: layers.includes(text) ? layers : [...layers, text], shown: text });
+    }
+    const leave = (node: HTMLElement | null) => {
+        const gone = node?.textContent;
+        if (node) {
+            dissolve(node, {
+                onEnd: () =>
+                    setState((state) => ({
+                        ...state,
+                        layers: state.layers.filter((each) => each === state.shown || each !== gone),
+                    })),
+                to: 0,
+            });
+        }
+    };
     return (
         <span className="relative inline-block">
-            {leaving ? (
-                <span
-                    aria-hidden
-                    className={cn("app-money-out absolute top-0", align === "end" ? "end-0" : "start-0")}
-                    onAnimationEnd={() => setState((state) => ({ ...state, leaving: "" }))}
-                >
-                    {leaving}
-                </span>
-            ) : null}
-            <span className={cn("inline-block", changed && "app-money-in")} key={text}>
-                {text}
-            </span>
+            {layers.map((each) => {
+                const current = each === shown;
+                const fade = current ? enter : leave;
+                return (
+                    <span
+                        aria-hidden={current ? undefined : true}
+                        className={cn("inline-block", !current && "absolute top-0", !current && EDGE[align])}
+                        key={each}
+                        ref={changed ? fade : undefined}
+                    >
+                        {each}
+                    </span>
+                );
+            })}
         </span>
     );
 }

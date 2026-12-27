@@ -1276,23 +1276,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     animation: app-dissolve-out var(--duration-app-dissolve) var(--ease-app-dissolve) both;
 }
 
-/* The next amount waits until the last one is gone, so the two never overlap into digits that are neither. */
-.app-money-out {
-    animation: app-dissolve-out 70ms linear both;
-}
-
-.app-money-in {
-    animation: app-dissolve-in var(--duration-app-press) var(--ease-app-dissolve) 70ms both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .app-money-out,
-    .app-money-in {
-        animation-duration: 0s;
-        animation-delay: 0s;
-    }
-}
-
 /* Until lib/row-mark.ts has measured the list, the chosen row or day draws its own fill and ring. */
 [data-row-mark] {
     transition: opacity var(--duration-app-dissolve) var(--ease-app-dissolve);
@@ -1314,6 +1297,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 
 /* A row crossing others is solid. The mark of a chosen row is drawn behind all of them, so that row wears its own. */
 [data-flow-over] {
+    position: relative;
     z-index: 1;
     background-color: var(--color-app-page);
 }

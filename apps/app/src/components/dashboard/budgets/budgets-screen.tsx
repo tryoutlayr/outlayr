@@ -219,8 +219,12 @@ function Hero({ model }: { model: BudgetsOverview }) {
                 {sub ? <p className="text-muted-foreground text-app-body mt-1">{sub}</p> : null}
                 {verdict || action ? (
                     <div className="mt-4 flex flex-wrap items-center gap-3">
-                        {verdict ? <span className="text-app-label">{verdict}</span> : null}
-                        <span data-flow="overall">{action}</span>
+                        {action}
+                        {verdict ? (
+                            <span className="text-app-label" data-flow={`verdict:${period.key}`} key={period.key}>
+                                {verdict}
+                            </span>
+                        ) : null}
                     </div>
                 ) : null}
             </div>
