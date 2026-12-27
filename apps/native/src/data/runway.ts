@@ -17,7 +17,7 @@ import type {
 import { projectRunway } from "@/domain/runway";
 import { createCommand } from "@/state/atom-command";
 
-import { useOpenAccounts, useOverviewOf } from "./accounts";
+import { useAccounts, useOverviewOf } from "./accounts";
 import { useGlobalCurrency, useMeta } from "./app-meta";
 import { Meta } from "./app-meta-core";
 import type { PendingDeletes } from "./deletion-plan";
@@ -102,8 +102,8 @@ export function useRunwayLedger(db: Database, nowMs: number) {
     const goalsOn = useMeta(db, "runwayGoals");
     const pending = usePendingDeletes();
     const pendingGoalId = useDeferredDelete("goal").pendingId;
-    const all = useOpenAccounts(db);
-    const accounts = pending.account === null ? all : all.filter((account) => account.id !== pending.account);
+    const all = useAccounts(db);
+    const accounts = all.filter((account) => account.archivedAt === null && account.id !== pending.account);
     const { cells, overview, rates } = useOverviewOf(db, accounts, displayCurrency, nowMs);
     const zoneCalendar = zonedCalendar(zone);
     const now = new Date(nowMs);
@@ -245,6 +245,7 @@ export function useRunwayLedger(db: Database, nowMs: number) {
 
     const input: RunwayInput = {
         accounts: accountInputs,
+        archivedNames: new Map(all.filter((account) => account.archivedAt !== null).map(({ id, name }) => [id, name])),
         currency: displayCurrency,
         dues: dueInputs,
         goals: goalInputs,

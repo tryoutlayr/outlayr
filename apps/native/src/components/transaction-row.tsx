@@ -268,7 +268,7 @@ export function rowFigure(transaction: RowTransaction, currency: string, isTrans
     return { ...shown, feeIn: true, total: shown.amount + (transaction.income ? -fee.amount : fee.amount) };
 }
 
-/** Optional fields: most reads use `LOG_COLUMNS`, which leaves the free text out; only search carries it. */
+/** Most reads use `LOG_COLUMNS`, which leaves free text out. Search and transfers carry it separately. */
 export type RowTransaction = TransactionWithCategory & {
     details?: string | null;
     ends?: TransferLogRow["ends"];

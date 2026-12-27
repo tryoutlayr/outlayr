@@ -19,7 +19,7 @@ export type RunwaySource =
     | { kind: "card"; accountId: string; overdue: boolean }
     | { kind: "debt"; accountId: string }
     | { kind: "loan"; accountId: string; number: number; count: number }
-    | { kind: "transfer"; id: string }
+    | { kind: "transfer"; id: string; note: string }
     | { kind: "reserve" };
 
 export interface RunwayEntry {
@@ -169,6 +169,7 @@ export interface RunwayGoalInput {
 
 export interface RunwayInput {
     accounts: readonly RunwayAccountInput[];
+    archivedNames?: ReadonlyMap<string, string>;
     currency: string;
     dues: readonly RunwayDueInput[];
     goals: readonly RunwayGoalInput[];
@@ -725,7 +726,6 @@ function projectTransfers(
         if (fromIncluded === toIncluded) {
             continue;
         }
-        const name = transfer.note.trim() || `${nameOf(transfer.fromAccountId)} → ${nameOf(transfer.toAccountId)}`;
         const amount = fromIncluded
             ? restate(transfer.fromAmount, transfer.fromCurrency, currency, dateKey, rates)
             : restate(transfer.toAmount, transfer.toCurrency, currency, dateKey, rates);
@@ -736,8 +736,8 @@ function projectTransfers(
             amount: minor(fromIncluded ? -amount.value : amount.value, decimals),
             date: day,
             id: `transfer:${transfer.id}`,
-            name,
-            source: { id: transfer.id, kind: "transfer" },
+            name: `${nameOf(transfer.fromAccountId)} → ${nameOf(transfer.toAccountId)}`,
+            source: { id: transfer.id, kind: "transfer", note: transfer.note.trim() },
         });
     }
     return { entries, exact };
@@ -908,7 +908,7 @@ export function projectRunway(input: RunwayInput): Runway {
     };
     const classification = classifyAccounts(inputAccounts, goals, overrides, loans, ledger.decimals);
     const loanIds = new Set(loans.map((loan) => loan.accountId));
-    const nameOf = (id: string): string => classification.accountNames.get(id) ?? "";
+    const nameOf = (id: string): string => classification.accountNames.get(id) ?? input.archivedNames?.get(id) ?? "–";
     const seeds = goalSeedsOf(ledger, goals, contributionsOf(ledger, goals, transfers));
 
     const projected = projectTransactions(ledger, transactions, classification.includedIds, seeds);

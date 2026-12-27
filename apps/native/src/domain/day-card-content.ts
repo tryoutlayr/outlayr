@@ -11,9 +11,12 @@ interface CardableTransaction {
     categoryName: string | null;
     currency: string | null;
     date: Date;
+    details?: string | null;
     fees?: readonly CardableTransaction[];
+    id: string;
     income: boolean;
     note: string;
+    transferId: string | null;
 }
 
 export interface CardableSection {
@@ -52,11 +55,13 @@ export function dayCardContent(
             .map((row) => {
                 const code = row.currency ?? options.currency;
                 const magnitude = figure(row.amount, code, options.showCents);
+                const label = options.swapTimeLabel
+                    ? row.categoryName
+                    : formatTime(row.date, options.use24Hour, undefined, options.zone);
+                const transferNote = row.transferId === row.id ? row.details : null;
                 return {
                     amount: `${row.income ? "+" : "-"}${magnitude}`,
-                    meta: options.swapTimeLabel
-                        ? (row.categoryName ?? "")
-                        : formatTime(row.date, options.use24Hour, undefined, options.zone),
+                    meta: [label, transferNote].filter(Boolean).join(" · "),
                     note: row.note,
                 };
             }),

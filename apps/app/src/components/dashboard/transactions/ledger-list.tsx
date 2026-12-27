@@ -168,6 +168,7 @@ function LedgerRow({
     const home = useIntlayer("dashboard-home");
     const figure = figureOf(ledger, row);
     const transfer = "fromId" in row;
+    const transferNote = transfer ? list.transferNote(row.id).trim() : "";
     const raw = transfer ? undefined : list.catalog.transaction(row.id);
     const name = transfer
         ? `${list.names.account(row.fromId)} → ${list.names.account(row.toId)}`
@@ -258,6 +259,12 @@ function LedgerRow({
                                         <span className="min-w-0 truncate font-mono tabular-nums">
                                             {money(fee, ledger.currency)} {home.transactions.feeWord}
                                         </span>
+                                    </>
+                                ) : null}
+                                {transferNote ? (
+                                    <>
+                                        <span aria-hidden>·</span>
+                                        <span className="min-w-0 truncate">{transferNote}</span>
                                     </>
                                 ) : null}
                             </>

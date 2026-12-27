@@ -336,7 +336,7 @@ export function EntryDetail({
     const named = row.note.trim();
     const title = named === "" ? (row.categoryName ?? named) : named;
     // An entry saved without a merchant takes its category's name, and nobody spends "at Groceries".
-    const spoken = !future && (isTransfer || (title !== "" && title !== row.categoryName));
+    const spoken = !future && (isTransfer ? row.ends != null : title !== "" && title !== row.categoryName);
     const heading = spoken
         ? entrySentence({
               accountName: facts.accountName,
@@ -395,7 +395,7 @@ export function EntryDetail({
                     accountName={facts.accountName}
                     date={date}
                     isTransfer={isTransfer}
-                    note={isTransfer ? row.note.trim() : (facts.details ?? "").trim()}
+                    note={((isTransfer ? row.details : facts.details) ?? "").trim()}
                     row={row}
                     t={t}
                 />
