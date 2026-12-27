@@ -32,6 +32,18 @@ function outset(box: DOMRect, track: Element, swell: number, scale: number) {
     return new DOMRect(box.x - room, box.y - room, box.width + room * 2, box.height + room * 2);
 }
 
+/** The colour the glass lies on: the nearest opaque background, or the glass bar that stands in for one. */
+function backing(engine: GlassEngine, from: Element | null, fallback: string) {
+    for (let node = from; node; node = node.parentElement) {
+        const bar = node.querySelector(":scope > [data-glass=surface]");
+        const { backgroundColor } = getComputedStyle(bar ?? node);
+        if (engine.resolveColor(backgroundColor)[3] === 1) {
+            return rgb(engine, backgroundColor);
+        }
+    }
+    return rgb(engine, fallback);
+}
+
 function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repaint: () => void): GlassLens | null {
     const host = element.parentElement;
     const rest = element.getBoundingClientRect();
@@ -52,7 +64,8 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
     const width = box.width / scale;
     const height = box.height / scale;
     const color = rgb(engine, style.color);
-    const surface = rgb(engine, style.getPropertyValue("--color-app-bg"));
+    const under = floating ? host.parentElement : track;
+    const surface = backing(engine, under, style.getPropertyValue("--color-app-page"));
     const half = Math.min(width, height) / 2;
     const radius = Math.min(half, Number.parseFloat(style.borderTopLeftRadius) + swell);
     const depth = Math.min(32, half * (zoom ? 0.34 : 0.32));
@@ -113,9 +126,7 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
                     cacheKey: `${document.documentElement.dataset.theme}:${element.dataset.glassRevision ?? ""}`,
                     onStale: repaint,
                 };
-                // A floating bar's own backing is skipped with its canvas, so its colour stands in for it.
-                const bar = selection && track.querySelector(":scope > [data-glass=surface]");
-                back.fillStyle = rgbCss(bar ? rgb(engine, getComputedStyle(bar).color) : surface);
+                back.fillStyle = rgbCss(surface);
                 back.fillRect(0, 0, width, height);
                 back.save();
                 back.scale(1 / scale, 1 / scale);
