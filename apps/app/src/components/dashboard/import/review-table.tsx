@@ -20,7 +20,7 @@ import { ReviewCategoryPick } from "./review-category";
 import { IMPORT_ROW, importRowStyle } from "./row-motion";
 
 const CELL = "h-[46px] px-3 py-0 align-middle text-app-label";
-const RING_GAP = "after:inset-y-[2.5px]!";
+const RING_GAP = "after:inset-x-0! after:inset-y-[2.5px]!";
 
 export function SelectAllBox({
     all,
@@ -56,7 +56,7 @@ interface ReviewTableProps {
     onCategory: (row: ModelRow, choice: CategoryChoice) => void;
     onFocus: (index: number | null) => void;
     onImportAnyway: (row: ModelRow) => void;
-    onSelect: (row: ModelRow, on: boolean) => void;
+    onSelect: (row: ModelRow, on: boolean, range: boolean) => void;
     onSelectAll: (on: boolean) => void;
     onSkipDuplicate: (row: ModelRow) => void;
     onTick: (row: ModelRow, on: boolean) => void;
@@ -114,7 +114,7 @@ export function ReviewTable({
     return (
         <>
             <div className="hidden @min-[56rem]:block">
-                <Table {...rowsEnter}>
+                <Table {...rowsEnter} className={cn(bulk && "select-none")}>
                     <TableHeader>
                         <TableRow className="border-b-0 hover:bg-transparent">
                             <TableHead className="h-10 w-11 ps-4 pe-1">
@@ -175,7 +175,7 @@ export function ReviewTable({
                     </TableBody>
                 </Table>
             </div>
-            <ul className="group/rows flex flex-col @min-[56rem]:hidden" {...rowsEnter}>
+            <ul className={cn("group/rows flex flex-col @min-[56rem]:hidden", bulk && "select-none")} {...rowsEnter}>
                 {rows.map((row, index) => {
                     const duplicate = row.duplicate !== null;
                     const allowReason = duplicate && !bulk;
@@ -203,7 +203,7 @@ export function ReviewTable({
                                         disabled={disabled || row.skippedAccount}
                                         duplicate={duplicate}
                                         name={row.name}
-                                        onSelect={(checked) => onSelect(row, checked)}
+                                        onSelect={(checked, range) => onSelect(row, checked, range)}
                                     />
                                 ) : (
                                     <InclusionCheck
@@ -240,13 +240,11 @@ export function ReviewTable({
                                         title={row.name}
                                         variant="quiet"
                                     />
-                                    <span className="dash-figure text-muted-foreground text-app-label ms-auto flex-none whitespace-nowrap">
-                                        {day(row.at)}
+                                    <span className="text-muted-foreground text-app-label ms-auto flex shrink-0 flex-col items-end whitespace-nowrap">
+                                        <span className="dash-figure">{day(row.at)}</span>
+                                        {bulk ? statusOf(row) : null}
                                     </span>
                                 </div>
-                                {bulk ? (
-                                    <span className="text-muted-foreground text-app-label block">{statusOf(row)}</span>
-                                ) : null}
                                 {hasAccountColumn ? (
                                     <span className="text-muted-foreground text-app-label mt-1 block wrap-anywhere">
                                         {accountLabel(row)}
@@ -320,7 +318,7 @@ function BulkCheck({
     disabled: boolean;
     duplicate: boolean;
     name: string;
-    onSelect: (checked: boolean) => void;
+    onSelect: (checked: boolean, range: boolean) => void;
 }) {
     if (duplicate) {
         return <span aria-hidden className="size-4" />;
@@ -331,7 +329,7 @@ function BulkCheck({
             checked={checked}
             className="after:-inset-3.5"
             disabled={disabled}
-            onCheckedChange={onSelect}
+            onCheckedChange={(next, { event }) => onSelect(next, "shiftKey" in event && event.shiftKey === true)}
         />
     );
 }
@@ -371,7 +369,7 @@ function FragmentRow({
     onCategory: (row: ModelRow, choice: CategoryChoice) => void;
     onFocus: (index: number | null) => void;
     onImportAnyway: (row: ModelRow) => void;
-    onSelect: (row: ModelRow, on: boolean) => void;
+    onSelect: (row: ModelRow, on: boolean, range: boolean) => void;
     onSkipDuplicate: (row: ModelRow) => void;
     onTick: (row: ModelRow, on: boolean) => void;
     row: ModelRow;
@@ -397,7 +395,7 @@ function FragmentRow({
                             disabled={disabled}
                             duplicate={duplicate}
                             name={row.name}
-                            onSelect={(checked) => onSelect(row, checked)}
+                            onSelect={(checked, range) => onSelect(row, checked, range)}
                         />
                     ) : (
                         <InclusionCheck

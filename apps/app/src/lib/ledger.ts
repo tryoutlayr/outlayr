@@ -93,6 +93,12 @@ export function compactMoney(amount: number, currency: string, numberLocale = "e
         .join("");
 }
 
+/** The widest text a total up to `most` can take, either sign. A few cents still print when cents are off. */
+export function widestMoney(print: (amount: number) => string, most: number) {
+    const [full, small] = [print(-most), print(-Math.min(most, 0.49))];
+    return small.length > full.length ? small : full;
+}
+
 /** The mark `money` opens a figure with: the locale's symbol, or the code where it has none. */
 export function currencyMark(currency: string, numberLocale = "en-US"): string {
     // Intl spells the bolivar's code out; moneyGroups prints Bs instead.

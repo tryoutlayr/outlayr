@@ -2,10 +2,11 @@ import DatabaseSync01Icon from "@hugeicons/core-free-icons/DatabaseSync01Icon";
 import LockKeyIcon from "@hugeicons/core-free-icons/LockKeyIcon";
 import WifiOff01Icon from "@hugeicons/core-free-icons/WifiOff01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useLocation, useMatch, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth } from "convex/react";
 import { Button } from "panelui-web/button";
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -13,9 +14,11 @@ import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { useOnline } from "@/hooks/use-online";
 import { ledgerCommitter } from "@/lib/ledger-committer";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { createSpring } from "@/lib/spring";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
 import { cn } from "@/lib/utils";
 
+import { FloatingBar, Steady } from "../floating-bar";
 import { StatusBarsNode } from "./status-bars";
 
 const useSync = () => useSyncExternalStore(subscribeSync, readSync, () => INITIAL_SYNC);
@@ -39,11 +42,33 @@ function ClockTime({ at }: { at: number }) {
     return clockTime(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
 }
 
-const CARD =
-    "app-shell ph-no-capture bg-popover text-popover-foreground border-border rounded-app-xl text-app-label fixed end-4 bottom-4 z-40 flex w-[min(20rem,calc(100vw-2rem))] items-center gap-3 border p-3 shadow-(--shadow-app-popover)";
+const SYNC_BAR =
+    "ph-no-capture pointer-events-none fixed end-4 bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+1rem)] z-40 w-max max-w-[calc(100vw-2rem)] transition-[bottom] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-has-[[data-selection-open]]/main:bottom-[calc(var(--app-bottom-bar,env(safe-area-inset-bottom))+5.5rem)] motion-reduce:transition-none lg:group-has-[[data-page-footer]]/main:bottom-28 lg:group-has-[[data-selection-open]]/main:bottom-48 xl:group-has-[[data-page-footer]]/main:bottom-16 xl:group-has-[[data-selection-open]]/main:bottom-32";
+
+const SYNC_OUTPUT = "text-app-label flex max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2";
 
 const BAR =
     "border-border text-app-label mb-3 flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-y ps-4 pe-2 py-1";
+
+function SyncProgress({ percent }: { percent: number }) {
+    const fill = useRef<HTMLSpanElement>(null);
+    const motion = useRef<ReturnType<typeof createSpring<"width">> | null>(null);
+    useLayoutMirror([percent], () => {
+        motion.current ??= createSpring({ width: 0 }, "settle", ({ width }) => {
+            if (fill.current) {
+                fill.current.style.width = `${width}%`;
+            }
+        });
+        motion.current.to({ width: percent });
+        return undefined;
+    });
+    useOnUnmount(() => motion.current?.stop());
+    return (
+        <span aria-hidden className="bg-app-fill h-1 w-16 shrink-0 overflow-hidden rounded-full">
+            <span className="bg-foreground block h-full w-0" ref={fill} />
+        </span>
+    );
+}
 
 export function SyncCard() {
     const online = useOnline();
@@ -55,22 +80,27 @@ export function SyncCard() {
     } else if (online && status === "upToDate" && draining) {
         setDraining(false);
     }
-    if (!online) {
-        return null;
-    }
-    if (!draining || status !== "syncing" || peak === 0) {
-        return null;
-    }
-    const done = peak - waiting;
+    const open = online && draining && status === "syncing" && peak > 0;
+    const done = peak > 0 ? Math.min(peak, Math.max(0, peak - waiting)) : 0;
+    const percent = peak > 0 ? (done / peak) * 100 : 0;
     return (
-        <output className={CARD}>
-            <HugeiconsIcon className="text-app-muted shrink-0" icon={DatabaseSync01Icon} size={16} />
-            <span className="font-medium">{copy.syncing}</span>
-            <span className="bg-app-fill h-1 min-w-0 flex-1 overflow-hidden rounded-full">
-                <span className="bg-foreground block h-full" style={{ width: `${(done / peak) * 100}%` }} />
-            </span>
-            <span className="text-muted-foreground shrink-0 font-mono">{copy.progress({ done, total: peak })}</span>
-        </output>
+        <FloatingBar anchor="end" className={SYNC_BAR} open={open}>
+            {open ? (
+                <output className={SYNC_OUTPUT}>
+                    <span className="text-app-muted shrink-0">
+                        <HugeiconsIcon icon={DatabaseSync01Icon} size={16} />
+                    </span>
+                    <span className="font-medium">{copy.syncing}</span>
+                    <SyncProgress percent={percent} />
+                    <Steady
+                        className="text-muted-foreground dash-figure shrink-0 text-end"
+                        widest={String(copy.progress({ done: peak, total: peak }))}
+                    >
+                        {copy.progress({ done, total: peak })}
+                    </Steady>
+                </output>
+            ) : null}
+        </FloatingBar>
     );
 }
 

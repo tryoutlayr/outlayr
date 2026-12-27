@@ -8,11 +8,18 @@ interface SelectionScopeProps {
     net: string;
     onSelectAll: () => void;
     onSelectPage: () => void;
-    pageCount: number;
+    hasUnselectedOnPage: boolean;
 }
 
-/** What the checked set covers, stated under the list before an action writes anything. */
-export function SelectionScope({ count, matchCount, net, onSelectAll, onSelectPage, pageCount }: SelectionScopeProps) {
+/** What the checked set covers, shown in More before an action writes anything. */
+export function SelectionScope({
+    count,
+    matchCount,
+    net,
+    onSelectAll,
+    onSelectPage,
+    hasUnselectedOnPage,
+}: SelectionScopeProps) {
     const { selection } = useIntlayer("dashboard-ledger");
     const { pageSelect, selectMatches } = useIntlayer("dashboard-transaction-actions");
     const { locale } = useLocale();
@@ -25,7 +32,7 @@ export function SelectionScope({ count, matchCount, net, onSelectAll, onSelectPa
                 <span className="text-app-label font-mono font-medium tabular-nums">{net}</span>
             </span>
             <span className="flex flex-wrap items-center gap-2">
-                {pageCount > 0 && count < pageCount ? (
+                {hasUnselectedOnPage ? (
                     <Button
                         className="text-app-label h-8 px-2.5 font-normal"
                         onClick={onSelectPage}

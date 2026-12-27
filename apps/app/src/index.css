@@ -160,6 +160,9 @@
 /* Over-limit and negative amounts: crimson at hue 21 so they never read as the vermilion tint. */
 :root {
     --app-danger-text: oklch(0.5 0.19 21);
+    /* Sticky bars already stop at the padding the page keeps for the phone tabs, so that part is taken off here.
+       With the keyboard up the tabs are gone and the padding is not, and this turns negative. */
+    --app-dock-floor: calc(max(env(safe-area-inset-bottom, 0px), var(--app-bottom-bar, 0px)) - var(--phone-tabs, 0px));
 }
 
 :root[data-theme="dark"] {
@@ -1197,9 +1200,7 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 
 /* Transactions desk: row fill dissolves on selection and rows rise once after mount. */
 .app-tx-row {
-    transition:
-        background-color var(--duration-app-dissolve) var(--ease-app-dissolve),
-        box-shadow var(--duration-app-dissolve) var(--ease-app-dissolve);
+    transition: background-color var(--duration-app-dissolve) var(--ease-app-dissolve);
 }
 
 .app-tx-row:hover {
@@ -1240,17 +1241,25 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     }
 }
 
-.app-tx-row[data-state="selected"],
-.app-tx-row[data-state="picked"] {
-    background-color: var(--color-app-fill);
-    box-shadow:
-        0 1px 2px var(--color-app-panel-shadow),
-        inset 0 0 0 1px var(--color-app-rule);
+/* Drawn inside the row, so a neighbor never covers an edge and two picked rows keep separate rings. */
+.app-tx-row::after {
+    content: "";
+    position: absolute;
+    inset: 1px 0;
+    border: 1px solid var(--color-app-tint);
+    border-radius: var(--radius-app-sm);
+    background-color: color-mix(in oklab, var(--color-app-tint) 7%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-app-dissolve) var(--ease-app-dissolve);
+}
+
+.app-tx-row:is([data-state="selected"], [data-state="picked"])::after {
+    opacity: 1;
 }
 
 .app-tx-row:has(:focus-visible) {
     background-color: transparent;
-    box-shadow: none;
     outline: 2px solid var(--color-app-tint);
     outline-offset: -2px;
 }

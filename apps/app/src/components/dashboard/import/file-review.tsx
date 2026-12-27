@@ -1,6 +1,6 @@
-import { useEventListener } from "@outlayr/shared/lifecycle";
+import { useEventListener, useOnChange } from "@outlayr/shared/lifecycle";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -12,9 +12,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { balanceCheckable } from "@/lib/import-file";
 import type { CategoryChoice } from "@/lib/import-plan";
+import { widestMoney } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 
+import { SelectionDock, Steady } from "../floating-bar";
 import { projectBalance, statementVerdict } from "./done-totals";
 import type { BalanceProjection } from "./done-totals";
 import { changeIntoAccount } from "./draft";
@@ -110,6 +112,15 @@ function netTotals(rows: readonly ModelRow[]) {
     return totals;
 }
 
+/** Per currency, the largest amount a selection can add up to in either direction. */
+function widestNets(rows: readonly ModelRow[]) {
+    const income = netTotals(rows.filter((row) => row.income));
+    const spent = netTotals(rows.filter((row) => !row.income));
+    return new Map(
+        [...netTotals(rows).keys()].map((code) => [code, Math.max(income.get(code) ?? 0, -(spent.get(code) ?? 0))])
+    );
+}
+
 function useAccountLabel(model: FileModel, accountId: string | null, hasAccountColumn: boolean) {
     const copy = useIntlayer("dashboard-import");
     const { match, review } = copy;
@@ -201,42 +212,37 @@ function tabsOf(
     return tabs;
 }
 
-function ReviewToolbar({
+/** Bulk edit starts from the footer, so its bar keeps a free strip under that footer at all times. */
+function BulkBar({
     bulk,
     editLocked,
     entering,
-    filter,
     mixed,
     money,
     onApplyCategory,
     onExitBulk,
-    onFilter,
     onLeaveOut,
     pickedCount,
     selectedNet,
     shared,
-    tabs,
+    widest,
 }: {
     bulk: boolean;
     editLocked: boolean;
     entering: readonly ModelRow[];
-    filter: Filter;
     mixed: boolean;
     money: (amount: number, currency: string, sign?: "always" | "auto") => string;
     onApplyCategory: (choice: CategoryChoice) => void;
     onExitBulk: () => void;
-    onFilter: (next: Filter) => void;
     onLeaveOut: () => void;
     pickedCount: number;
     selectedNet: ReadonlyMap<string, number>;
     shared: CategoryChoice | null;
-    tabs: readonly { count: number; label: ReactNode; short: string; value: Filter }[];
+    widest: { count: number; nets: ReadonlyMap<string, number> };
 }) {
     const copy = useIntlayer("dashboard-import");
     const reviewCopy = useIntlayer("dashboard-import-review");
-    if (!bulk) {
-        return <ReviewTabs filter={filter} locked={editLocked} onFilter={onFilter} tabs={tabs} />;
-    }
+    const nets = [...selectedNet];
     const picker = mixed ? (
         <ReviewCategoryPick
             choice={null}
@@ -261,44 +267,56 @@ function ReviewToolbar({
         />
     );
     return (
-        <div className="app-bulk-in flex min-h-[52px] flex-wrap items-center gap-x-3 gap-y-2 border-b py-2">
-            <span className="text-app-label flex flex-wrap items-baseline gap-x-2">
-                <b className="text-app-body text-app-ink font-medium">{reviewCopy.review.bulkEdit}</b>
-                <span className="text-muted-foreground">{reviewCopy.review.bulkSelected({ count: pickedCount })}</span>
-                {pickedCount > 0 ? (
-                    <span className="dash-figure flex flex-col">
-                        {[...selectedNet].map(([code, total]) => (
-                            <span className={netTone(total)} key={code}>
-                                {money(total, code, "always")}
-                            </span>
-                        ))}
+        <SelectionDock open={bulk} spacerClassName="@min-[56rem]:h-20" surfaceClassName="rounded-app-2xl">
+            <div className="text-app-label flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <b className="text-app-body text-app-ink font-medium">{reviewCopy.review.bulkEdit}</b>
+                    <Steady
+                        className="text-muted-foreground"
+                        widest={String(reviewCopy.review.bulkSelected({ count: widest.count }))}
+                    >
+                        {reviewCopy.review.bulkSelected({ count: pickedCount })}
+                    </Steady>
+                    <span className="dash-figure flex min-w-0 flex-col">
+                        {[...widest.nets].map(([code, total], line) => {
+                            const net = nets[line];
+                            return (
+                                <Steady
+                                    className={net && netTone(net[1])}
+                                    key={code}
+                                    widest={widestMoney((amount) => money(amount, code, "always"), total)}
+                                >
+                                    {net ? money(net[1], net[0], "always") : "\u00A0"}
+                                </Steady>
+                            );
+                        })}
                     </span>
-                ) : null}
-            </span>
-            <span className="ms-auto flex flex-wrap items-center gap-2">
-                {picker}
-                <Button
-                    className="text-app-ink max-sm:min-h-11"
-                    disabled={editLocked}
-                    onClick={onLeaveOut}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                >
-                    {copy.review.skip}
-                </Button>
-                <Button
-                    className="text-app-ink max-sm:min-h-11"
-                    disabled={editLocked}
-                    onClick={onExitBulk}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                >
-                    {reviewCopy.review.exitBulk}
-                </Button>
-            </span>
-        </div>
+                </span>
+                <span className="flex min-w-0 flex-wrap items-center gap-2 sm:ms-auto">
+                    {picker}
+                    <Button
+                        className="text-app-ink max-sm:min-h-11"
+                        disabled={editLocked}
+                        onClick={onLeaveOut}
+                        size="sm"
+                        type="button"
+                        variant="ghost"
+                    >
+                        {copy.review.skip}
+                    </Button>
+                    <Button
+                        className="text-app-ink max-sm:min-h-11"
+                        disabled={editLocked}
+                        onClick={onExitBulk}
+                        size="sm"
+                        type="button"
+                        variant="ghost"
+                    >
+                        {reviewCopy.review.exitBulk}
+                    </Button>
+                </span>
+            </div>
+        </SelectionDock>
     );
 }
 
@@ -361,6 +379,12 @@ function MetaButtons({
 }) {
     const copy = useIntlayer("dashboard-import");
     const reviewCopy = useIntlayer("dashboard-import-review");
+    const trigger = useRef<HTMLButtonElement>(null);
+    useOnChange([bulk], ([active]) => {
+        if (!active) {
+            trigger.current?.focus({ preventScroll: true });
+        }
+    });
     if (bulk) {
         return (
             <>
@@ -402,6 +426,7 @@ function MetaButtons({
             <Button
                 className="text-app-ink max-sm:min-h-11"
                 disabled={disabled}
+                ref={trigger}
                 onClick={onBulk}
                 size="sm"
                 type="button"
@@ -633,6 +658,7 @@ export function ReviewStep({
     const navigate = useNavigate();
     const fromData = useContext(ImportOriginContext);
     const [filter, setFilter] = useState<Filter>("all");
+    const lastPick = useRef<number | null>(null);
     const [selected, setSelected] = useState<readonly number[]>([]);
     const [page, setPage] = useState(0);
     const [bulk, setBulk] = useState(false);
@@ -670,8 +696,9 @@ export function ReviewStep({
     const current = Math.min(page, pages - 1);
     const shown = visible.slice(current * PAGE, current * PAGE + PAGE);
     const chosen = new Set(selected);
-    const picked = model.rows.filter((row) => chosen.has(row.index));
     const selectable = visible.filter((row) => !row.skippedAccount && row.duplicate === null);
+    // Recategorizing a checked row can move it off this tab, and a bulk action must not reach a hidden row.
+    const picked = selectable.filter((row) => chosen.has(row.index));
     const includedVisible = selectable.filter((row) => row.ticked);
     const allIncluded = selectable.length > 0 && includedVisible.length === selectable.length;
     const someIncluded = includedVisible.length > 0;
@@ -732,10 +759,18 @@ export function ReviewStep({
         });
     };
 
-    const select = (row: ModelRow, on: boolean) => {
-        setSelected((indexes) =>
-            on ? [...new Set([...indexes, row.index])] : indexes.filter((index) => index !== row.index)
-        );
+    const select = (row: ModelRow, on: boolean, range: boolean) => {
+        const anchor = lastPick.current;
+        const start =
+            range && anchor !== null && chosen.has(anchor) ? selectable.findIndex((item) => item.index === anchor) : -1;
+        const end = start < 0 ? -1 : selectable.indexOf(row);
+        if (start >= 0 && end >= 0) {
+            const span = selectable.slice(Math.min(start, end), Math.max(start, end) + 1);
+            setSelected([...new Set([...selected, ...span.map((item) => item.index)])]);
+            return;
+        }
+        lastPick.current = row.index;
+        setSelected(on ? [...selected, row.index] : selected.filter((index) => index !== row.index));
     };
 
     const selectAll = (on: boolean) => {
@@ -779,10 +814,9 @@ export function ReviewStep({
     };
 
     const enterBulk = () => {
+        lastPick.current = null;
         setBulk(true);
         setSelected([]);
-        setFilter("all");
-        setPage(0);
         setFocused(null);
     };
 
@@ -837,22 +871,24 @@ export function ReviewStep({
     }
 
     const selectedNet = netTotals(picked);
-    const tabsToolbar = (
-        <ReviewToolbar
+    const tabsToolbar = <ReviewTabs filter={effective} locked={editLocked} onFilter={switchFilter} tabs={tabs} />;
+    const bulkBar = (
+        <BulkBar
             bulk={bulk}
             editLocked={editLocked}
             entering={entering}
-            filter={effective}
             mixed={mixed}
             money={money}
             onApplyCategory={applyCategory}
             onExitBulk={exitBulk}
-            onFilter={switchFilter}
             onLeaveOut={leaveOut}
             pickedCount={picked.length}
             selectedNet={selectedNet}
             shared={shared}
-            tabs={tabs}
+            widest={{
+                count: selectable.length,
+                nets: widestNets(selectable),
+            }}
         />
     );
     const verdictNotice = verdict && account ? { account: account.name, end: verdict.end, off: verdict.off } : null;
@@ -913,7 +949,7 @@ export function ReviewStep({
                     verdict={verdictNotice}
                 />
                 <div className="mt-4">{tabsToolbar}</div>
-                <div className={bulk ? "mt-1" : "mt-2"}>
+                <div className="mt-2">
                     {bulk ? null : (
                         <PhoneListHeader
                             accountPicker={
@@ -1001,6 +1037,7 @@ export function ReviewStep({
                     retryDisabled={state.disabled}
                     startOverDisabled={startOverDisabled}
                 />
+                {bulkBar}
             </section>
         </FileShell>
     );

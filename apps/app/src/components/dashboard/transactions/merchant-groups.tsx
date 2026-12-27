@@ -414,7 +414,7 @@ export function MerchantGroups({
                                     {group.rows.map((row) => (
                                         <button
                                             aria-current={selected === row.id ? "true" : undefined}
-                                            className="text-app-label hover:bg-app-hover focus-visible:ring-ring flex min-h-10 w-full items-center gap-3 border-b px-1 py-2 text-start outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset"
+                                            className="aria-[current=true]:outline-app-tint text-app-label hover:bg-app-hover focus-visible:ring-ring flex min-h-10 w-full items-center gap-3 border-b px-1 py-2 text-start outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset aria-[current=true]:outline aria-[current=true]:-outline-offset-1"
                                             data-entry-opener={row.id}
                                             key={row.id}
                                             onClick={() => onOpen(row)}
