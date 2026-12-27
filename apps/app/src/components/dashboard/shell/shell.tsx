@@ -15,7 +15,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { useOnMount } from "@outlayr/shared/lifecycle";
 import { useLocation, useMatch } from "@tanstack/react-router";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -34,6 +34,7 @@ import { useDocked } from "../insights/use-wide";
 import { NotificationsBell } from "./account-menu";
 import { MobileBar, useSectionTitle } from "./mobile-bar";
 import { setPaletteOpen } from "./palette-open";
+import { PhoneTabs } from "./phone-tabs";
 import { ShellReady } from "./shell-ready";
 import { Sidebar as DashboardSidebar } from "./sidebar";
 import { StatusBars } from "./status-bars";
@@ -81,12 +82,12 @@ function WorkspaceBar() {
             data-slot="workspace-bar"
         >
             <div className="flex min-w-0 items-center gap-2.5">
-                {state === "collapsed" && !isMobile ? (
+                <div data-expand-sidebar="" data-fold={state} inert={state !== "collapsed" || isMobile}>
                     <SidebarTrigger
                         className="text-muted-foreground hover:text-app-ink -ms-2"
                         label={nav.collapse.value}
                     />
-                ) : null}
+                </div>
                 <div className="text-app-ink flex min-w-0 items-center gap-2.5 font-medium">
                     <HugeiconsIcon className="shrink-0" icon={Icon} size={18} strokeWidth={1.6} />
                     <span className="truncate">{title}</span>
@@ -194,8 +195,13 @@ export function DashboardShell({ bare = false, children }: { bare?: boolean; chi
                             >
                                 <MobileBar />
                                 <StatusBars placement="shell" />
-                                <ShellReady value>{children}</ShellReady>
+                                <ShellReady value>
+                                    {/* A page and its skeleton read the same lazy text, so a first visit suspends both.
+                                        Without this boundary the sidebar and the tab bar vanish with them. */}
+                                    <Suspense fallback={null}>{children}</Suspense>
+                                </ShellReady>
                             </div>
+                            <PhoneTabs />
                         </SidebarInset>
                     </FlowRoot>
                 </SidebarProvider>

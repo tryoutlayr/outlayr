@@ -2,6 +2,7 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -10,9 +11,10 @@ import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_WIDTH = "18.75rem";
@@ -42,6 +44,29 @@ function useSidebarOptional() {
     return React.useContext(SidebarContext);
 }
 
+// Set on the parts marked `data-fold`, not the wrapper: the whole page would inherit it and restyle every frame.
+function useFold(open: boolean) {
+    const wrapper = React.useRef<HTMLDivElement>(null);
+    const parts = React.useRef<Iterable<HTMLElement>>([]);
+    const spring = React.useRef<ReturnType<typeof createSpring<"amount">>>(null);
+    useLayoutMirror([open], () => {
+        parts.current = wrapper.current?.querySelectorAll<HTMLElement>("[data-fold]") ?? [];
+        const next = { amount: Number(open) };
+        if (spring.current) {
+            spring.current.to(next);
+            return;
+        }
+        spring.current = createSpring(next, "glide", ({ amount }) => {
+            for (const part of parts.current) {
+                part.style.setProperty("--sidebar-open", String(amount));
+                part.style.setProperty("--sidebar-accounts", `${amount}fr`);
+            }
+        });
+    });
+    useOnUnmount(() => spring.current?.stop());
+    return wrapper;
+}
+
 function SidebarProvider({
     defaultOpen = true,
     open: openProp,
@@ -57,8 +82,13 @@ function SidebarProvider({
 }) {
     const isMobile = useIsMobile();
     const [openMobile, setOpenMobile] = React.useState(false);
+    // Widening the window unmounts the drawer without closing it, and it would reopen on the way back.
+    if (openMobile && !isMobile) {
+        setOpenMobile(false);
+    }
     const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
     const open = openProp ?? uncontrolledOpen;
+    const wrapper = useFold(open);
 
     const setOpen = (next: boolean) => {
         if (setOpenProp) {
@@ -109,6 +139,7 @@ function SidebarProvider({
         // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches this value, and useMemo is banned here.
         <SidebarContext.Provider value={contextValue}>
             <div
+                ref={wrapper}
                 data-slot="sidebar-wrapper"
                 style={styleVars}
                 className={cn("group/sidebar-wrapper flex min-h-svh w-full", className)}
@@ -141,8 +172,7 @@ function Sidebar({
                     className="bg-sidebar text-sidebar-foreground border-sidebar-border w-[min(19.5rem,calc(100vw-5rem))] gap-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
                 >
                     <SheetHeader className="sr-only">
-                        <SheetTitle>Sidebar</SheetTitle>
-                        <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+                        <SheetTitle>{ariaLabel}</SheetTitle>
                     </SheetHeader>
                     <nav
                         aria-label={ariaLabel}
@@ -161,23 +191,17 @@ function Sidebar({
 
     return (
         <div
-            className="group peer text-sidebar-foreground hidden lg:block"
+            className="group peer text-sidebar-foreground relative hidden shrink-0 lg:block"
+            data-fold={state}
             data-state={state}
             data-collapsible={state === "collapsed" ? "icon" : ""}
             data-slot="sidebar"
         >
-            <div
-                data-slot="sidebar-gap"
-                className="relative w-(--sidebar-width) bg-transparent transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+1.5rem)]"
-            />
             <nav
                 aria-label={ariaLabel}
                 data-desktop-sidebar
                 data-slot="sidebar-container"
-                className={cn(
-                    "fixed inset-y-0 left-0 z-10 hidden h-svh w-(--sidebar-width) p-3 transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+1.5rem)] lg:flex",
-                    className
-                )}
+                className={cn("absolute inset-0 z-10 flex p-3", className)}
                 {...props}
             >
                 <div
@@ -192,7 +216,7 @@ function Sidebar({
     );
 }
 
-/** The pressed trigger unmounts with the fold, so focus moves to the one that replaces it. */
+/** The fold hides the pressed trigger, so focus moves to the one that replaces it. */
 function toggleAndRefocus(toggle: () => void, wasExpanded: boolean) {
     flushSync(toggle);
     const target = wasExpanded
@@ -278,7 +302,7 @@ function SidebarSeparator({ className, ...props }: React.ComponentProps<typeof S
         <Separator
             data-slot="sidebar-separator"
             data-sidebar="separator"
-            className={cn("bg-sidebar-border mx-2 w-auto", className)}
+            className={cn("bg-sidebar-border mx-2 data-horizontal:w-auto", className)}
             {...props}
         />
     );
@@ -316,7 +340,7 @@ function SidebarGroupLabel({
         props: mergeProps<"div">(
             {
                 className: cn(
-                    "text-sidebar-foreground/60 ring-sidebar-ring rounded-app-sm text-app-caption flex h-8 shrink-0 items-center px-2 font-medium outline-hidden transition-[margin,opacity] duration-(--duration-app-press) group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+                    "text-sidebar-foreground/60 ring-sidebar-ring rounded-app-sm text-app-caption flex h-8 shrink-0 items-center px-2 font-medium outline-hidden focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
                     className
                 ),
             },
@@ -388,13 +412,13 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-    "peer/menu-button group/menu-button ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:[&>svg]:text-sidebar-primary rounded-app-sm text-app-body flex w-full items-center gap-2.5 overflow-hidden px-3 py-2 text-left outline-hidden transition-[width,height,padding,background-color,color] group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:font-medium [&_svg]:size-5 [&_svg]:shrink-0 [&>span:last-child]:truncate group-data-[collapsible=icon]:[&>span:last-child]:sr-only",
+    "peer/menu-button group/menu-button ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:text-sidebar-accent-foreground data-active:[&>svg]:text-sidebar-primary rounded-app-sm text-app-body flex w-full items-center gap-2.5 overflow-hidden px-3 py-2 text-left outline-hidden transition-colors focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:font-medium [&_svg]:size-5 [&_svg]:shrink-0 [&>span:last-child]:truncate",
     {
         variants: {
             variant: {
                 default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 outline:
-                    "bg-background hover:bg-sidebar-accent hover:text-sidebar-accent-foreground shadow-[0_0_0_1px_var(--color-sidebar-border)] hover:shadow-[0_0_0_1px_var(--color-sidebar-accent)]",
+                    "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground bg-transparent shadow-[0_0_0_1px_var(--color-sidebar-border)] hover:shadow-[0_0_0_1px_var(--color-sidebar-accent)]",
             },
             size: {
                 default: "text-app-body h-9.5",
@@ -445,9 +469,10 @@ function SidebarMenuButton({
     }
 
     return (
-        <Tooltip>
+        // Disabled rather than unwrapped: remounting the link on a fold would drop the focus it holds.
+        <Tooltip disabled={state !== "collapsed" || isMobile}>
             {comp}
-            <TooltipContent side="right" align="center" hidden={state !== "collapsed" || isMobile}>
+            <TooltipContent side="right" align="center">
                 {tooltip}
             </TooltipContent>
         </Tooltip>

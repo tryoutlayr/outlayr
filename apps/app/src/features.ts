@@ -15,6 +15,12 @@ export interface Feature {
 }
 
 export const features = {
+    navigation: {
+        link: "/",
+        proves: "Transactions opens the signed-in ledger from Home through the primary navigation.",
+        says: ["tab bar", "sidebar", "navigation"],
+        steps: [{ press: 'label="Transactions"' }, { see: "Corner coffee" }],
+    },
     debts: {
         link: "/debts",
         proves: "Debts opens on the deadline book with its next 30 days rail, a row opens its schedule in the inspector, and the full page runs the person's balance.",

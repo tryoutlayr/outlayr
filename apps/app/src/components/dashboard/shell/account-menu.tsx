@@ -293,7 +293,7 @@ export function UserMenu() {
                         }
                     >
                         <CardAvatar name={name} size={32} />
-                        <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
+                        <span className="grid min-w-0 flex-1 leading-tight">
                             <b className="text-sidebar-foreground text-app-label flex min-h-[18px] items-center gap-1.5 font-[550]">
                                 <VerifiedName name={name} verified={verified} />
                             </b>
@@ -302,7 +302,7 @@ export function UserMenu() {
                             </small>
                         </span>
                         <HugeiconsIcon
-                            className="text-sidebar-foreground/50 ms-auto size-4! group-data-[collapsible=icon]:hidden"
+                            className="text-sidebar-foreground/50 ms-auto size-4!"
                             icon={UnfoldMoreIcon}
                             strokeWidth={1.6}
                         />
