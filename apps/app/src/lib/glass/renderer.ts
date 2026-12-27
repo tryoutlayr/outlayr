@@ -135,9 +135,10 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
     };
 }
 
-// The snapshot draws glyphs at their CSS size, so labels in a popup that is still zooming in would not match.
+// The snapshot draws glyphs at their CSS size, so labels in a popup that is zooming in or out would not match.
 function scaled(element: HTMLElement) {
-    return Math.abs(element.getBoundingClientRect().width - element.offsetWidth) > 1;
+    const { width, height } = element.getBoundingClientRect();
+    return Math.abs(width - element.offsetWidth) > 1 || Math.abs(height - element.offsetHeight) > 1;
 }
 
 export function startGlass(compiled: () => void) {
@@ -181,7 +182,7 @@ export function startGlass(compiled: () => void) {
             lens: () => lensFor(element, engine, lift, repaint),
             drawn() {
                 finishCompile();
-                element.toggleAttribute("data-glass-lifted", lift > 0);
+                element.toggleAttribute("data-glass-lifted", lift > 0 && !scaled(element));
                 if (element.dataset.glassReady === undefined) {
                     element.dataset.glassReady = "";
                 }
@@ -218,10 +219,12 @@ export function startGlass(compiled: () => void) {
                 if (lost) {
                     return;
                 }
-                const travelling = speed > LANDED && (raised || !scaled(element));
-                if (element.dataset.glass === "selection" && raised !== travelling) {
-                    raised = travelling;
-                    raise.to({ lift: raised ? 1 : 0 });
+                if (element.dataset.glass === "selection") {
+                    const travelling = speed > LANDED && (raised || !scaled(element));
+                    if (raised !== travelling) {
+                        raised = travelling;
+                        raise.to({ lift: raised ? 1 : 0 });
+                    }
                 }
                 repaint();
             },

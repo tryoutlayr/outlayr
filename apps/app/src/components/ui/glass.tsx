@@ -24,6 +24,7 @@ function position(element: HTMLElement, box: Box, speed = 0) {
 }
 
 function travel(element: HTMLElement, box: Box, zoom: boolean) {
+    element.style.display = "";
     position(element, box);
     return createSpring(box, zoom ? "track" : "settle", (frame, speed) => position(element, frame, speed));
 }
@@ -66,8 +67,9 @@ function Lens({
         if (!next.width || !next.height) {
             // An unmeasured lens keeps its CSS box. One that collapses goes at once and reappears in place.
             if (spring.current) {
-                spring.current.jump(next);
+                spring.current.stop();
                 spring.current = null;
+                node.style.display = "none";
             }
             return;
         }
