@@ -3,7 +3,10 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
+import type { ReactNode } from "react";
 
+import { observeSelection } from "@/lib/selection";
+import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 
 import { GlassTabLens } from "./glass";
@@ -12,19 +15,19 @@ function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive
     return (
         <TabsPrimitive.Root
             data-slot="tabs"
-            data-orientation={orientation}
-            className={cn("group/tabs flex gap-2 data-horizontal:flex-col", className)}
+            orientation={orientation}
+            className={cn("group/tabs flex min-w-0 gap-2 data-horizontal:flex-col", className)}
             {...props}
         />
     );
 }
 
 const tabsListVariants = cva(
-    "group/tabs-list text-muted-foreground relative isolate inline-flex w-fit items-center justify-center rounded-lg p-[3px] group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
+    "group/tabs-list text-muted-foreground rounded-app-sm relative isolate inline-flex w-fit max-w-full [scrollbar-width:none] items-center justify-center-safe p-[3px] data-horizontal:overflow-x-auto data-vertical:h-fit data-vertical:flex-col data-[variant=line]:rounded-none",
     {
         variants: {
             variant: {
-                default: "bg-muted",
+                default: "bg-app-fill",
                 line: "gap-1 bg-transparent",
             },
             size: {
@@ -39,45 +42,12 @@ const tabsListVariants = cva(
     }
 );
 
-// The active tab's background or underline is one element that travels between tabs instead of fading per tab.
-const tabsIndicatorVariants = cva(
-    "pointer-events-none absolute top-0 left-0 -z-1 w-(--active-tab-width) translate-x-(--active-tab-left) transition-[translate,width,height] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)",
-    {
-        variants: {
-            variant: {
-                default:
-                    "bg-background dark:border-input dark:bg-input/30 h-(--active-tab-height) translate-y-(--active-tab-top) rounded-md border border-transparent shadow-sm",
-                // Measured from the tab's top, not the list's bottom: a wrapping list outgrows its fixed height.
-                line: "bg-foreground h-0.5",
-            },
-            underline: {
-                below: "",
-                flush: "",
-            },
-        },
-        compoundVariants: [
-            {
-                className: "translate-y-[calc(var(--active-tab-top)+var(--active-tab-height)+3px)]",
-                underline: "below",
-                variant: "line",
-            },
-            {
-                className: "translate-y-[calc(var(--active-tab-top)+var(--active-tab-height)-2px)]",
-                underline: "flush",
-                variant: "line",
-            },
-        ],
-        defaultVariants: {
-            underline: "below",
-            variant: "default",
-        },
-    }
-);
+// Base UI types its refs as nullable, though React 19 calls a ref with a cleanup only on mount.
+const watchList = (list: HTMLElement | null) => (list ? observeSelection(list) : undefined);
 
 function TabsList({
     children,
     className,
-    glass = false,
     indicatorClassName,
     underline = "below",
     variant = "default",
@@ -85,7 +55,6 @@ function TabsList({
     ...props
 }: TabsPrimitive.List.Props &
     VariantProps<typeof tabsListVariants> & {
-        glass?: boolean;
         /** Styles the travelling active background (or underline, for `line`), not the tab itself. */
         indicatorClassName?: string;
         size?: "default" | "input";
@@ -94,6 +63,7 @@ function TabsList({
     }) {
     return (
         <TabsPrimitive.List
+            ref={watchList}
             data-slot="tabs-list"
             data-variant={variant}
             data-size={size}
@@ -101,14 +71,21 @@ function TabsList({
             {...props}
         >
             {children}
-            {glass ? (
-                <GlassTabLens className={indicatorClassName} />
-            ) : (
+            {variant === "line" ? (
                 <TabsPrimitive.Indicator
                     data-slot="tabs-indicator"
-                    className={cn(tabsIndicatorVariants({ underline, variant }), indicatorClassName)}
+                    data-underline={underline}
+                    className={cn(
+                        "bg-app-ink pointer-events-none absolute top-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left)",
+                        underline === "below"
+                            ? "translate-y-[calc(var(--active-tab-top)+var(--active-tab-height)+3px)]"
+                            : "translate-y-[calc(var(--active-tab-top)+var(--active-tab-height)-2px)]",
+                        indicatorClassName
+                    )}
                     renderBeforeHydration
                 />
+            ) : (
+                <GlassTabLens className={indicatorClassName} />
             )}
         </TabsPrimitive.List>
     );
@@ -119,7 +96,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         <TabsPrimitive.Tab
             data-slot="tabs-trigger"
             className={cn(
-                "text-foreground/60 hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring dark:text-muted-foreground dark:hover:text-foreground data-active:text-foreground dark:data-active:text-foreground relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                "text-app-muted not-data-active:hover:text-app-ink focus-visible:border-app-tint focus-visible:ring-app-tint/25 focus-visible:outline-app-tint data-active:text-app-ink rounded-app-xs text-app-label relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 border border-transparent px-1.5 py-0.5 font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-vertical:w-full data-vertical:justify-start [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 className
             )}
             {...props}
@@ -127,14 +104,55 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     );
 }
 
+function followPanelHeight(content: HTMLDivElement) {
+    const viewport = content.parentElement;
+    if (!viewport) {
+        return;
+    }
+    let target = content.offsetHeight;
+    const spring = createSpring({ height: target }, "glide", ({ height }) => {
+        viewport.style.height = height === target ? "" : `${height}px`;
+        viewport.style.overflowY = height === target ? "" : "clip";
+    });
+    const resize = new ResizeObserver(() => {
+        const next = content.offsetHeight;
+        if (target !== next) {
+            viewport.style.height ||= `${target}px`;
+            viewport.style.overflowY = "clip";
+            target = next;
+            spring.to({ height: next });
+        }
+    });
+    resize.observe(content);
+    return () => {
+        resize.disconnect();
+        spring.stop();
+    };
+}
+
+/** Eases the height when the content below a tab list changes size, so what follows does not jump. */
+function TabsPanels({ children }: { children: ReactNode }) {
+    return (
+        <div className="min-w-0">
+            <div className="flow-root" ref={followPanelHeight}>
+                {children}
+            </div>
+        </div>
+    );
+}
+
 function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
     return (
         <TabsPrimitive.Panel
             data-slot="tabs-content"
-            className={cn("flex-1 text-sm outline-none", className)}
+            // The first panel paints at once; only a swap dissolves.
+            render={(panel, { tabActivationDirection }) => (
+                <div {...panel} data-motion={tabActivationDirection === "none" ? undefined : "dissolve"} />
+            )}
+            className={cn("flex-1 text-sm outline-none data-ending-style:hidden", className)}
             {...props}
         />
     );
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants };
+export { Tabs, TabsList, TabsTrigger, TabsContent, TabsPanels, tabsListVariants };

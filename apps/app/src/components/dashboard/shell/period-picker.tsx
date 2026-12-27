@@ -549,15 +549,10 @@ export function PeriodPicker({
                                 value={tab}
                             >
                                 <div className="text-app-label text-app-ink flex items-center justify-between py-1 pe-6 font-normal">
-                                    <TabsList
-                                        aria-label={copy.period.value}
-                                        className="h-auto gap-4 rounded-none bg-transparent p-0"
-                                        indicatorClassName="bg-app-ink"
-                                        variant="line"
-                                    >
+                                    <TabsList aria-label={copy.period.value} className="group-data-horizontal/tabs:h-8">
                                         {RANGE_TABS.map((each) => (
                                             <TabsTrigger
-                                                className="text-app-label text-app-muted data-active:text-app-ink h-auto rounded-none border-0 bg-transparent px-0 py-1 font-medium shadow-none"
+                                                className="text-app-label data-active:text-app-tint h-full flex-none px-2"
                                                 key={each}
                                                 value={each}
                                             >

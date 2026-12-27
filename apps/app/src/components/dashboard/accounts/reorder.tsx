@@ -69,10 +69,7 @@ function SortTabs({ onPick, value }: { onPick: (sort: AccountSort) => void; valu
             }}
             value={value}
         >
-            <TabsList
-                className="bg-app-rail rounded-app-sm h-8 p-0.75"
-                indicatorClassName="bg-app-group rounded-app-xs shadow-(--shadow-app-segment)"
-            >
+            <TabsList className="bg-app-rail rounded-app-sm h-8 p-0.75" indicatorClassName="rounded-app-xs">
                 {SORTS.map((each) => (
                     <TabsTrigger
                         className="text-app-label text-muted-foreground data-active:text-app-ink rounded-app-xs flex-none px-3 font-medium shadow-none"

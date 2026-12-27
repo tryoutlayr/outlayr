@@ -136,7 +136,6 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                 <TabsList
                     aria-label={copy.use.value}
                     className="bg-app-segment rounded-app-lg h-10 w-full p-1 max-sm:h-auto! max-sm:min-h-11"
-                    indicatorClassName="bg-app-float border-transparent shadow-(--shadow-app-segment)"
                 >
                     <TabsTrigger className={SEGMENT_TRIGGER} value="match">
                         {copy.outlayrs}
@@ -155,7 +154,6 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                     <TabsList
                         aria-label={copy.title.value}
                         className="bg-app-segment rounded-app-lg h-10 w-full p-1 max-sm:h-auto! max-sm:min-h-11"
-                        indicatorClassName="bg-app-float border-transparent shadow-(--shadow-app-segment)"
                     >
                         <TabsTrigger className={SEGMENT_TRIGGER} value="expenses">
                             {copy.expenses}

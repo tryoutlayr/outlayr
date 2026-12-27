@@ -20,7 +20,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { carriedId, monthEvents } from "@/lib/recurring";
 import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
@@ -328,10 +328,10 @@ function ScreenTabs({
             value={[calendarOn ? "calendar" : "list"]}
             variant="segmented"
         >
-            <ToggleGroupItem className="text-app-label h-full px-3" value="list">
+            <ToggleGroupItem className="text-app-label h-full px-1.5" value="list">
                 {copy.tabs.list}
             </ToggleGroupItem>
-            <ToggleGroupItem className="text-app-label h-full px-3" value="calendar">
+            <ToggleGroupItem className="text-app-label h-full px-1.5" value="calendar">
                 {copy.tabs.calendar}
             </ToggleGroupItem>
         </ToggleGroup>
@@ -873,13 +873,15 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                 <NothingYet add={add} />
             ) : (
                 <>
-                    <ScreenKpis
-                        data={data}
-                        onPickDay={pickDay}
-                        reviewing={picked !== null}
-                        selectedDay={dayOf(search) ?? ledger.today}
-                        tab={tab}
-                    />
+                    <TabsPanels>
+                        <ScreenKpis
+                            data={data}
+                            onPickDay={pickDay}
+                            reviewing={picked !== null}
+                            selectedDay={dayOf(search) ?? ledger.today}
+                            tab={tab}
+                        />
+                    </TabsPanels>
                     <ScreenTabs
                         calendarOn={calendarOn}
                         candidates={candidates.length}

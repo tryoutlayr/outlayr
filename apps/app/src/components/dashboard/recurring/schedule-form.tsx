@@ -15,7 +15,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { money, addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -338,17 +338,19 @@ function CustomFields({
                     onInvalid={onEndInvalid}
                     values={customDraft}
                 />
-                {customDraft.endDay === null ? null : (
-                    <Slot error={endingError} label={copy.fields.endDate}>
-                        <DayField
-                            invalid={endingError !== null}
-                            label={copy.fields.endDate.value}
-                            onChange={(endDay) => onChange({ ...customDraft, endDay })}
-                            onInvalid={onEndInvalid}
-                            value={customDraft.endDay}
-                        />
-                    </Slot>
-                )}
+                <TabsPanels>
+                    {customDraft.endDay === null ? null : (
+                        <Slot error={endingError} label={copy.fields.endDate}>
+                            <DayField
+                                invalid={endingError !== null}
+                                label={copy.fields.endDate.value}
+                                onChange={(endDay) => onChange({ ...customDraft, endDay })}
+                                onInvalid={onEndInvalid}
+                                value={customDraft.endDay}
+                            />
+                        </Slot>
+                    )}
+                </TabsPanels>
             </div>
             <Slot label={copy.fields.nextCharges}>
                 <PreviewList amount={shownAmount} rows={rows} />

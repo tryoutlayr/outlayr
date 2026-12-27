@@ -327,9 +327,7 @@ export function TransferDialog({
                     submit();
                 }}
             >
-                {onKind ? (
-                    <KindTabs onPick={(next) => onKind(next === "income")} transfer value="transfer" wide />
-                ) : null}
+                {onKind ? <KindTabs onPick={(next) => onKind(next === "income")} transfer value="transfer" /> : null}
                 <ExchangeField
                     amount={{
                         autoFocus: true,
@@ -490,9 +488,7 @@ export function TransferNoAccounts({
             title={flows.newTransfer}
         >
             <div className="flex flex-col gap-3.5">
-                {onKind ? (
-                    <KindTabs onPick={(next) => onKind(next === "income")} transfer value="transfer" wide />
-                ) : null}
+                {onKind ? <KindTabs onPick={(next) => onKind(next === "income")} transfer value="transfer" /> : null}
                 <p className="border-border text-app-label text-muted-foreground border-y py-2.5">{transfer.intro}</p>
             </div>
         </DialogFrame>

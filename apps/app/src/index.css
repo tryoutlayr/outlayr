@@ -345,37 +345,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     border-color: color-mix(in srgb, var(--color-app-tint) 35%, var(--color-app-bg));
 }
 
-.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] {
-    background-color: var(--color-app-rail);
-    padding: 3px;
-    border-radius: var(--radius-app-sm);
-}
-
-.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] > [data-slot="tabs-trigger"] {
-    height: 28px;
-    padding-inline: 11px;
-    font-size: var(--text-app-label);
-}
-
-.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] > [data-slot="tabs-indicator"] {
-    border-radius: var(--radius-app-xs);
-    background-color: var(--color-app-group);
-    box-shadow: var(--shadow-app-segment);
-    transition-duration: var(--duration-app-dissolve);
-    transition-timing-function: var(--ease-app-dissolve);
-}
-
-.app-shell [data-slot="tabs"][data-variant="underline"] > [data-slot="tabs-list"] > [data-slot="tabs-indicator"] {
-    background-color: var(--color-app-tint);
-}
-
-.app-shell
-    [data-slot="tabs"][data-variant="underline"]
-    > [data-slot="tabs-list"]
-    > [data-slot="tabs-trigger"][data-active] {
-    color: var(--color-app-tint);
-}
-
 .app-shell :is([data-slot="input-group"], [data-slot="input"]:not([data-slot="input-group"] *)) {
     background-color: var(--color-app-input);
 }
@@ -1365,21 +1334,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 
 .app-settings-status {
     animation: app-settings-status-in var(--duration-app-press) var(--ease-app-dissolve) both;
-}
-
-/* Settings tabs are neutral: the accent is kept for primary actions. */
-.app-settings-pane
-    [data-slot="tabs"][data-variant="underline"]
-    > [data-slot="tabs-list"]
-    > [data-slot="tabs-indicator"] {
-    background-color: var(--color-app-ink);
-}
-
-.app-settings-pane
-    [data-slot="tabs"][data-variant="underline"]
-    > [data-slot="tabs-list"]
-    > [data-slot="tabs-trigger"][data-active] {
-    color: var(--color-app-ink);
 }
 
 .app-settings-pane [data-setting-marked] {

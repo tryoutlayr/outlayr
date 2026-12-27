@@ -19,7 +19,7 @@ import { ExchangeField } from "@/components/ui/exchange-field";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
 import { parseAmount } from "@/lib/account-writes";
 import { wallInstant, wallText } from "@/lib/entry-writes";
 import { useNumberLocale } from "@/lib/exchange-locale";
@@ -199,7 +199,7 @@ function DeadlineTabs({ onPick, value }: { onPick: (next: "none" | "date") => vo
             }}
             value={value}
         >
-            <TabsList glass aria-label={dialog.deadline.value} className="bg-app-fill w-full p-1" size="input">
+            <TabsList aria-label={dialog.deadline.value} className="bg-app-fill w-full p-1" size="input">
                 <TabsTrigger
                     className="h-full flex-1 duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)"
                     value="none"
@@ -486,22 +486,24 @@ function GoalDeadlineSection({
 }) {
     const { dialog } = useIntlayer("dashboard-goals");
     return (
-        <>
+        <div>
             <DeadlineTabs onPick={onPick} value={tab} />
-            {tab === "date" ? (
-                <div className="app-goal-tab">
-                    <DeadlineField
-                        bad={bad}
-                        day={day}
-                        focusRef={focusRef}
-                        label={dialog.deadline.value}
-                        min={min}
-                        onDay={onDay}
-                        onInvalid={onInvalid}
-                    />
-                </div>
-            ) : null}
-        </>
+            <TabsPanels>
+                {tab === "date" ? (
+                    <div className="app-goal-tab pt-3">
+                        <DeadlineField
+                            bad={bad}
+                            day={day}
+                            focusRef={focusRef}
+                            label={dialog.deadline.value}
+                            min={min}
+                            onDay={onDay}
+                            onInvalid={onInvalid}
+                        />
+                    </div>
+                ) : null}
+            </TabsPanels>
+        </div>
     );
 }
 
