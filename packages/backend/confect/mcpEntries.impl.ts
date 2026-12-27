@@ -2,7 +2,7 @@ import { decimalsFor, isPickableCurrency } from "@outlayr/money/currency";
 import { deletionPlan } from "@outlayr/money/entry-deletion";
 import { entryRow } from "@outlayr/money/entry-row";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
-import { isoDay, zoneCalendar } from "@outlayr/money/ledger-zone";
+import { isoDay, utcOffsetOf, zoneCalendar } from "@outlayr/money/ledger-zone";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { roundMoney } from "@outlayr/money/round";
 import * as Clock from "effect/Clock";
@@ -29,7 +29,7 @@ import { dieAsConvexError } from "./lib/convexError";
 import { scheduleCellRefresh } from "./lib/ledgerCells";
 import { entryAmount, insertEntryRow, loadMerchantMemory, newestMatchingCategory } from "./lib/mcpEntryWrite";
 import { handleErrors, managementError, requirePro, writeRates } from "./lib/mcpManagement";
-import { isoTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
+import { isoTimestamp, parseTimestamp, resolveEntryInstant } from "./lib/mcpTimestamp";
 import { artworkOf, findMerchantRule, merchantLook, ruleLook } from "./lib/merchantRules";
 import type { MerchantLook } from "./lib/merchantRules";
 import { MAX_AMOUNT } from "./lib/sanitizeLimits";
@@ -348,6 +348,9 @@ const listTags = FunctionImpl.make(spec, "listTags", ({ user }) =>
     }).pipe(Effect.orDie)
 );
 
+// Search and recent transactions retain the original filing day even if the ledger changes zones.
+const filedDay = (row: TransactionsDoc, offsetAt: OffsetAt) => isoDay(row.day, utcOffsetOf(row.day, offsetAt(row.day)));
+
 const logEntry = FunctionImpl.make(
     spec,
     "logEntry",
@@ -392,7 +395,6 @@ const logEntry = FunctionImpl.make(
             const accounts = accountRows.filter((row) => row.deletedAt === null);
             const now = yield* Clock.currentTimeMillis;
             const offsetAt = yield* zoneOffset(userId, now);
-            const date = yield* resolveEntryInstant(args, now, offsetAt);
             const { idempotencyKey } = args;
             const localId = idempotencyKey ? yield* keyedLocalId(userId, idempotencyKey) : SecureRandom.uuidV4Unsafe();
             const logged = yield* reader
@@ -405,7 +407,7 @@ const logEntry = FunctionImpl.make(
                 }
                 if (
                     !sameLoggedEntry(logged, amount, currency, income, repeat, offsetAt) ||
-                    (args.timestamp !== undefined && date !== logged.date)
+                    (args.timestamp !== undefined && parseTimestamp(args.timestamp) !== logged.date)
                 ) {
                     return yield* new IdempotencyKeyReused();
                 }
@@ -417,7 +419,7 @@ const logEntry = FunctionImpl.make(
                     account: accounts.find((row) => row.localId === logged.accountId)?.name ?? null,
                     category: categories.find((row) => row.localId === logged.categoryId)?.name ?? null,
                     categoryId: logged.categoryId,
-                    date: isoDay(logged.date, offsetAt(logged.date)),
+                    date: filedDay(logged, offsetAt),
                     details: logged.details,
                     merchant: { ...artworkOf(logged), name: logged.note },
                     note: logged.note,
@@ -435,6 +437,7 @@ const logEntry = FunctionImpl.make(
             const details = args.details?.trim() || null;
             const account = args.account ? yield* named(accounts, args.account, "account") : null;
 
+            const date = yield* resolveEntryInstant(args, now, offsetAt);
             const entryDay = isoDay(date, offsetAt(date));
             const endInstant = yield* repeatEnd(repeat, entryDay, offsetAt);
             const liveTags = tagRows.filter((tag) => tag.deletedAt === null && tag.name !== "");
@@ -649,6 +652,10 @@ function editedAmount(
     return Effect.succeed(amount);
 }
 
+const repeatsFiledTime = (row: TransactionsDoc, args: EntryEditArgs, offsetAt: OffsetAt) =>
+    args.date?.trim() === filedDay(row, offsetAt) &&
+    (args.timestamp === undefined || parseTimestamp(args.timestamp) === row.date);
+
 const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* resolveEntryEdit(
     row: TransactionsDoc,
     args: EntryEditArgs,
@@ -667,7 +674,9 @@ const resolveEntryEdit = Effect.fn("McpEntries.resolveEntryEdit")(function* reso
     const amount = yield* editedAmount(args.amount, row.amount, currency, currency !== storedCurrency);
     const income = args.kind === undefined ? row.income : args.kind === "income";
     const kind = income ? ("income" as const) : ("expense" as const);
-    const date = yield* resolveEntryInstant(args, now, offsetAt, row.date);
+    const date = repeatsFiledTime(row, args, offsetAt)
+        ? row.date
+        : yield* resolveEntryInstant(args, now, offsetAt, row.date);
     const [categoryRows, accountRows] = yield* Effect.all(
         [
             reader
@@ -730,7 +739,7 @@ const entryView = (row: TransactionsDoc, edit: EntryEdit, offsetAt: OffsetAt, ve
     category: edit.category?.deletedAt === null ? edit.category.name : null,
     categoryId: edit.categoryId,
     currency: edit.currency,
-    date: isoDay(edit.date, offsetAt(edit.date)),
+    date: canonicalMoved(row, edit) ? isoDay(edit.date, offsetAt(edit.date)) : filedDay(row, offsetAt),
     timestamp: isoTimestamp(edit.date),
     details: edit.details,
     id: row.localId,

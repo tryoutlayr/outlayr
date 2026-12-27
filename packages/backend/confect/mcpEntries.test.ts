@@ -192,7 +192,8 @@ describe("log_entry", () => {
         const owner = await ledger(t);
         const user = { connectionId: "test", scopes: ["ledger:read", "ledger:edit"], userId: owner.userId };
         const args = { amount: 5, category: "Coffee", date: "2026-10-09", kind: "expense" } as const;
-        const later = await log(t, owner, { ...args, timestamp: "2026-10-09T12:35-04:00" });
+        const lunch = { ...args, idempotencyKey: "lunch", timestamp: "2026-10-09T12:35-04:00" };
+        const later = await log(t, owner, lunch);
         const earlier = await log(t, owner, { ...args, timestamp: "2026-10-09T09:27:00.123-04:00" });
         const expected = [
             { date: args.date, id: later.id, timestamp: "2026-10-09T16:35:00.000Z" },
@@ -217,6 +218,29 @@ describe("log_entry", () => {
             timestamp: "2026-10-10T01:15:00.000Z",
             version: moved.version,
         });
+
+        // Both entries now fall on the next day in Tokyo. Echoing the filed day must not reset either time.
+        await authenticatedAs(t, owner).mutation(api.sync.push, {
+            deviceId: "phone",
+            rows: [
+                {
+                    deletedAt: null,
+                    fields: { value: "Asia/Tokyo" },
+                    localId: "timeZone",
+                    table: "appMeta",
+                    updatedAt: 1,
+                },
+            ],
+        });
+        await expect(log(t, owner, lunch)).resolves.toStrictEqual(later);
+        const [read] = (await search()).entries;
+        const edited = await t.mutation(internal.mcpEntries.updateEntry, {
+            ...change,
+            date: read?.date ?? "",
+            expectedVersion: moved.version,
+            note: "Late coffee",
+        });
+        expect(edited).toMatchObject({ date: args.date, timestamp: moved.timestamp });
     });
 
     it("rejects ambiguous times, invalid offsets, calendar rollovers and a conflicting ledger day", async () => {
