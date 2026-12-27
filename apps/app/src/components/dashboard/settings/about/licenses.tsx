@@ -9,8 +9,14 @@ import { SheetContent } from "@/components/ui/sheet-content";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-import licenses from "../../../../../../native/src/screens/settings/licenses.json";
+import nativeLicenses from "../../../../../../native/src/screens/settings/licenses.json";
+import glassLicense from "../../../../../vendor/liquid-glass/LICENSE?raw";
 import { SettingsSection } from "../parts";
+
+const licenses = [
+    ...nativeLicenses,
+    { license: "MIT", name: "liquid-glass", pod: false, text: glassLicense, version: "4.0.5" },
+];
 
 const NAMED = ["MIT", "Apache-2.0", "ISC"] as const;
 const COLLAPSED = 11;

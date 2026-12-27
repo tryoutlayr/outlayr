@@ -3,6 +3,10 @@
     "private": true,
     "type": "module",
     "imports": {
+        "#liquid-glass/*": {
+            "types": "./vendor/liquid-glass/types/*.d.ts",
+            "default": "./vendor/liquid-glass/*.ts"
+        },
         "#nav-icons": "./src/components/dashboard/shell/nav-icons.ts"
     },
     "scripts": {

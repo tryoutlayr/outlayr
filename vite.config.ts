@@ -13,6 +13,7 @@ import type { OxlintOverride } from "vite-plus/lint";
 const projectIgnores = [
     ".impeccable",
     "apps/screenshots/*",
+    "apps/app/vendor/liquid-glass",
     "apps/site/src/stageshow",
     "apps/site/emdash-env.d.ts",
     "!apps/screenshots/scripts",
