@@ -755,7 +755,7 @@ function DeskSheet({
 }
 
 const SELECTION_BUTTON =
-    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2";
+    "hover:bg-app-hover focus-visible:outline-app-tint aria-expanded:bg-app-hover flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 outline-offset-[-2px] focus-visible:outline-2 max-[22.5rem]:min-w-9 max-[22.5rem]:px-0";
 
 function SelectionBar({
     count,
@@ -888,6 +888,11 @@ function Keys({ onClear, onOpen, onPick, onStep, searchField, surface }: KeysPro
     return null;
 }
 
+function ClearKey({ onClear }: { onClear: () => void }) {
+    useHotkeys([{ callback: onClear, hotkey: "Escape" }], LIST_KEY_OPTIONS);
+    return null;
+}
+
 function positionOf<Label extends ReactNode>(
     index: number,
     total: number,
@@ -1003,10 +1008,10 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
             pane?.focus({ preventScroll: true });
             return undefined;
         }
-        const target = [...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]") ?? [])].find(
-            (each) => each.dataset.entryOpener === focusRequest.id
-        );
-        target?.focus({ preventScroll: focusRequest.still });
+        const openers = [...(surface.current?.querySelectorAll<HTMLElement>("[data-entry-opener]") ?? [])];
+        const target = openers.find((each) => each.dataset.entryOpener === focusRequest.id);
+        // The last checked row can be on another page or deleted by the time the selection clears.
+        (target ?? (focusRequest.still ? openers[0] : undefined))?.focus({ preventScroll: focusRequest.still });
         return undefined;
     });
 
@@ -1735,8 +1740,11 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     );
 
     const keys = () => {
-        if ((queuing || drafting) && picked.length === 0) {
-            return <QueueKeys enabled={queuing && docked} queue={queue} />;
+        if (queuing && docked) {
+            return <QueueKeys enabled queue={picked.length > 0 ? { ...queue, leave: clearPicked } : queue} />;
+        }
+        if (queuing || drafting) {
+            return picked.length > 0 ? <ClearKey onClear={clearPicked} /> : null;
         }
         return (
             <Keys
@@ -1903,7 +1911,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                                 setPickedIds((current) => new Set([...current, ...shown.map((row) => row.id)]));
                                 setAction(null);
                             }}
-                            hasUnselectedOnPage={shown.some((row) => !pickedIds.has(row.id))}
+                            hasUnselectedOnPage={!queuing && shown.some((row) => !pickedIds.has(row.id))}
                         />
                     }
                     picked={picked}

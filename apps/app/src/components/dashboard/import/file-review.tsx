@@ -675,8 +675,9 @@ export function ReviewStep({
     const current = Math.min(page, pages - 1);
     const shown = visible.slice(current * PAGE, current * PAGE + PAGE);
     const chosen = new Set(selected);
-    const picked = model.rows.filter((row) => chosen.has(row.index));
     const selectable = visible.filter((row) => !row.skippedAccount && row.duplicate === null);
+    // Recategorizing a checked row can move it off this tab, and a bulk action must not reach a hidden row.
+    const picked = selectable.filter((row) => chosen.has(row.index));
     const includedVisible = selectable.filter((row) => row.ticked);
     const allIncluded = selectable.length > 0 && includedVisible.length === selectable.length;
     const someIncluded = includedVisible.length > 0;
