@@ -170,7 +170,7 @@ describe("countedLedger", () => {
         const window = { now: day("2026-12-27"), since: day("2026-12-01") };
         const { byCategory, entries } = countedLedger([bought], window, { parts, schedules }, "EUR", rates);
         expect(entries.map(({ amount, date, installment }) => ({ amount, date, installment }))).toStrictEqual([
-            { amount: 180, date: day("2026-12-08"), installment: { of: 3, sequence: 2 } },
+            { amount: 180, date: day("2026-12-08"), installment: { of: 3, planId: "plan", sequence: 2 } },
         ]);
         expect(byCategory.map(({ amount, categoryId }) => [categoryId, amount])).toStrictEqual([
             ["shopping", 135],

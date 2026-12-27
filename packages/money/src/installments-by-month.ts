@@ -34,6 +34,7 @@ export interface PurchaseSchedule {
     boughtOn: Date;
     /** In the plan's currency: the upfront payment and whatever no installment covers. */
     onPurchaseDay: number;
+    planId: string;
     rows: readonly Installment[];
 }
 
@@ -42,9 +43,10 @@ export type SchedulesByPurchase = ReadonlyMap<string, PurchaseSchedule>;
 
 export const COUNTED_WHOLE: SchedulesByPurchase = new Map();
 
-/** Which installment of how many. */
+/** Which installment of how many, and the plan that shows them all. */
 export interface InstallmentPosition {
     of: number;
+    planId: string;
     sequence: number;
 }
 
@@ -84,13 +86,13 @@ export function schedulesByPurchase(
         const rows = rowsByPlan.get(plan.id);
         const purchase = purchaseById.get(plan.transactionId);
         if (rows && purchase && !schedules.has(purchase.id)) {
-            schedules.set(purchase.id, scheduleOf(purchase, plan.currency, rows));
+            schedules.set(purchase.id, scheduleOf(purchase, plan, rows));
         }
     }
     return schedules;
 }
 
-function scheduleOf(purchase: PurchaseSource, currency: string, installments: readonly Installment[]) {
+function scheduleOf(purchase: PurchaseSource, { currency, id }: PlanSource, installments: readonly Installment[]) {
     const rows = installments
         .filter((row) => row.sequence > 0)
         .sort((a, b) => a.sequence - b.sequence || a.dueDate.getTime() - b.dueDate.getTime() || a.amount - b.amount);
@@ -101,6 +103,7 @@ function scheduleOf(purchase: PurchaseSource, currency: string, installments: re
     return {
         boughtOn: purchase.date,
         onPurchaseDay: upfront + (uncovered > price * ROUNDING_SHARE ? uncovered : 0),
+        planId: id,
         rows,
     };
 }
@@ -128,7 +131,7 @@ export function countedParts(
     if (!schedule) {
         return [whole];
     }
-    const { onPurchaseDay, rows } = schedule;
+    const { onPurchaseDay, planId, rows } = schedule;
     const total = rows.reduce((sum, row) => sum + row.amount, onPurchaseDay);
     if (rows.length === 0 || !(total > 0)) {
         return [whole];
@@ -138,7 +141,7 @@ export function countedParts(
         ...(onPurchaseDay > 0 ? [{ date, installment: null, key: id, weight: onPurchaseDay }] : []),
         ...rows.map((row, index) => ({
             date: row.dueDate,
-            installment: { of: rows.length, sequence: row.sequence },
+            installment: { of: rows.length, planId, sequence: row.sequence },
             key: `${id}:${index}`,
             weight: row.amount,
         })),
