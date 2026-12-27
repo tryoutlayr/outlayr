@@ -135,78 +135,83 @@ export function ChartGroup({ x, y, ...props }: ComponentProps<"g"> & Numeric<"x"
     return <g {...props} ref={ref} transform={`translate(${x} ${y})`} />;
 }
 
+/** A line's trip. It can outlive the element that draws it. */
+export interface PathTrip {
+    commands: string;
+    drawn: string;
+    moving: boolean;
+    plot: number;
+    show: (d: string, moving: boolean) => void;
+    spring: ReturnType<typeof createSpring<string>> | null;
+    target: string;
+}
+
 /**
  * Moves a path that React or Recharts has just committed from the shape on screen to its new one. `onDraw` runs
- * after every write, for marks that read the live line.
+ * after every write, for marks that read the live line. The caller keeps the trip and stops it: Recharts replaces the
+ * path element whenever its data changes, so there it has to outlive this hook.
  */
 export function usePathMotion(
     ref: RefObject<SVGPathElement | null>,
     revision: CurveProps["points"] | string,
+    tripRef: RefObject<PathTrip | null>,
     onDraw?: (d: string, moving: boolean) => void
 ) {
     const animated = useChartAnimated();
     const notify = useLatest(onDraw);
-    const live = useRef<{
-        drawn: string;
-        plot: number;
-        commands: string;
-        spring: ReturnType<typeof createSpring<string>> | null;
-        target: string;
-    } | null>(null);
     useLayoutMirror([ref, revision, animated], () => {
         const path = ref.current;
         const d = path?.getAttribute("d");
         if (!path || !d) {
-            live.current?.spring?.stop();
-            live.current = null;
+            tripRef.current?.spring?.stop();
+            tripRef.current = null;
             return;
         }
-        const last = live.current;
+        const show = (next: string, moving: boolean) => {
+            path.setAttribute("d", next);
+            if (tripRef.current) {
+                tripRef.current.drawn = next;
+                tripRef.current.moving = moving;
+            }
+            notify.current?.(next, moving);
+        };
+        const last = tripRef.current;
         // React leaves an unchanged attribute alone, so the path can still hold a frame of the trip in progress.
         const target = d === last?.drawn ? last.target : d;
         const plot = plotWidth(path);
-        if (last && target === last.target && animated && plot === last.plot) {
-            return;
-        }
         const next = outlineOf(target);
         const commands = next.gaps.join("#");
-        const land = () => {
-            last?.spring?.stop();
-            path.setAttribute("d", target);
-            live.current = { drawn: target, plot, commands, spring: null, target };
-            notify.current?.(target, false);
-        };
         if (!last || !animated || plot !== last.plot) {
-            land();
+            last?.spring?.stop();
+            tripRef.current = { commands, drawn: target, moving: false, plot, show, spring: null, target };
+            show(target, false);
             return;
         }
-        let { spring } = last;
-        if (!spring || commands !== last.commands) {
+        last.show = show;
+        if (target === last.target) {
+            show(last.drawn, last.moving);
+            return;
+        }
+        last.target = target;
+        if (!last.spring || commands !== last.commands) {
             const start = travelBetween(outlineOf(last.drawn), next);
+            last.spring?.stop();
+            last.commands = commands;
+            last.spring = null;
             if (!start) {
-                land();
+                show(target, false);
                 path.animate([{ opacity: 0 }, { opacity: 1 }], 180);
                 return;
             }
-            spring?.stop();
-            spring = createSpring<string>(start, "settle", (frame, speed) => {
-                const drawn = next.gaps.map((gap, index) => gap + (frame[index] ?? "")).join("");
-                path.setAttribute("d", drawn);
-                if (live.current) {
-                    live.current.drawn = drawn;
-                }
-                notify.current?.(drawn, speed > 0);
+            last.spring = createSpring<string>(start, "settle", (frame, speed) => {
+                last.show(next.gaps.map((gap, index) => gap + (frame[index] ?? "")).join(""), speed > 0);
             });
-            live.current = { drawn: d, plot, commands, spring, target };
-            spring.jump(start);
+            last.spring.jump(start);
         } else {
-            path.setAttribute("d", last.drawn);
-            notify.current?.(last.drawn, true);
-            last.target = target;
+            show(last.drawn, true);
         }
-        spring.to(Object.fromEntries(next.values.entries()));
+        last.spring.to(Object.fromEntries(next.values.entries()));
     });
-    useOnUnmount(() => live.current?.spring?.stop());
 }
 
 export function ChartPath({
@@ -214,7 +219,9 @@ export function ChartPath({
     ...props
 }: ComponentProps<"path"> & { onDraw?: (d: string, moving: boolean) => void }) {
     const ref = useRef<SVGPathElement>(null);
-    usePathMotion(ref, props.d, onDraw);
+    const tripRef = useRef<PathTrip | null>(null);
+    usePathMotion(ref, props.d, tripRef, onDraw);
+    useOnUnmount(() => tripRef.current?.spring?.stop());
     return <path {...props} ref={ref} />;
 }
 

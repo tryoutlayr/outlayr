@@ -316,7 +316,7 @@ function YearRow({
                     onClick={() => selection.select(index)}
                     tabIndex={-1}
                     className={cn(
-                        "dash-figure text-app-label hover:bg-app-highlight self-stretch px-1 py-2 text-center whitespace-nowrap",
+                        "dash-figure text-app-label not-aria-pressed:hover:bg-app-highlight self-stretch px-1 py-2 text-center whitespace-nowrap",
                         strong && "font-semibold",
                         value !== null && value < 0 && "text-app-danger-text"
                     )}
@@ -404,7 +404,7 @@ function YearChartRow({ months, selection }: { months: readonly MonthProjection[
                         aria-label={selection.labels[index]}
                         aria-pressed={index === selection.index}
                         onClick={() => selection.select(index)}
-                        className="hover:bg-app-highlight focus-visible:ring-app-tint relative focus-visible:ring-2 focus-visible:outline-none"
+                        className="not-aria-pressed:hover:bg-app-highlight focus-visible:ring-app-tint relative focus-visible:ring-2 focus-visible:outline-none"
                         key={index}
                         style={{ height: CHART_HEIGHT }}
                     >

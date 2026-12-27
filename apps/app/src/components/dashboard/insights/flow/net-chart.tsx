@@ -3,7 +3,7 @@ import { useBox } from "@outlayr/shared/use-box";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 
-import { ChartDot, ChartGroup, ChartPath } from "@/components/ui/chart-motion";
+import { ChartGroup, ChartPath } from "@/components/ui/chart-motion";
 import { outlineOf } from "@/components/ui/chart-outline";
 import { ChartProbe } from "@/components/ui/chart-probe";
 import { useViewport } from "@/lib/viewport";
@@ -81,12 +81,15 @@ function linePathOf(flow: RunningNet, incomeTracking: boolean, geometry: NetGeom
 /** The line starts on zero, so closing the path from its last day draws the floor. */
 const fillPathOf = (line: string) => `${line}V${outlineOf(line).points[0]?.y ?? 0}Z`;
 
+/** Where each day sits on the drawn steps: the end of every climb. */
+const dayPointsOf = (line: string) => outlineOf(line).points.filter((_, index) => index % 2 === 1);
+
 /**
  * The marker's place on the drawn steps. Each day spends the end of its share of the trip on the step itself, so a
  * scrub climbs the line instead of jumping between two heights.
  */
 function stepPoint(line: string, position: number) {
-    const days = outlineOf(line).points.filter((_, index) => index % 2 === 1);
+    const days = dayPointsOf(line);
     const index = Math.min(Math.max(position, 0), days.length - 1);
     const from = days[Math.floor(index)] ?? { x: 0, y: 0 };
     const to = days[Math.floor(index) + 1] ?? from;
@@ -243,11 +246,17 @@ export function RunningNetChart({
     const { compact, height, plotBottom, plotLeft, plotRight, plotTop, ticks, xOf, yOf } = geometry;
     const linePath = linePathOf(flow, incomeTracking, geometry);
     const area = useRef<SVGPathElement>(null);
+    const dots = useRef<SVGGElement>(null);
     const drawn = useRef(linePath);
     const redraw = useRef<((line: string, moving: boolean) => void) | null>(null);
     const followLine = (line: string, moving: boolean) => {
         drawn.current = line;
         area.current?.setAttribute("d", fillPathOf(line));
+        for (const [index, { x, y }] of dayPointsOf(line).entries()) {
+            const dot = dots.current?.children[index];
+            dot?.setAttribute("cx", String(x));
+            dot?.setAttribute("cy", String(y));
+        }
         redraw.current?.(line, moving);
     };
     const selectedValid = selectedDay !== null && flow.days.some((day) => day.day === selectedDay) ? selectedDay : null;
@@ -465,20 +474,24 @@ export function RunningNetChart({
                             </g>
                         );
                     })}
-                    {flow.days.map((day) => (
-                        <ChartDot
-                            cx={xOf(day.index)}
-                            cy={yOf(valueOf(day, incomeTracking))}
-                            data-flow-net="dot"
-                            fill={
-                                day.topCategoryId === null ? "var(--color-app-muted)" : categoryColor(day.topCategoryId)
-                            }
-                            key={day.index}
-                            r={compact ? 2.8 : 4.5}
-                            stroke="var(--color-app-bg)"
-                            strokeWidth={1.6}
-                        />
-                    ))}
+                    <g ref={dots}>
+                        {flow.days.map((day) => (
+                            <circle
+                                cx={xOf(day.index)}
+                                cy={yOf(valueOf(day, incomeTracking))}
+                                data-flow-net="dot"
+                                fill={
+                                    day.topCategoryId === null
+                                        ? "var(--color-app-muted)"
+                                        : categoryColor(day.topCategoryId)
+                                }
+                                key={day.index}
+                                r={compact ? 2.8 : 4.5}
+                                stroke="var(--color-app-bg)"
+                                strokeWidth={1.6}
+                            />
+                        ))}
+                    </g>
                     {ticksToShow.map((index) => {
                         const day = flow.days[index];
                         if (day === undefined) {

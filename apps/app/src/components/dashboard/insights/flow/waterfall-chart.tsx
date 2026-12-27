@@ -463,6 +463,13 @@ export function WaterfallChart({
                                 }}
                                 tabIndex={interactive ? -1 : undefined}
                             >
+                                <rect
+                                    fill="transparent"
+                                    height={plotBottom - plotTop + 46}
+                                    width={geometry.barWidth + geometry.gap}
+                                    x={x - geometry.gap / 2}
+                                    y={plotTop - 34}
+                                />
                                 <ChartRect
                                     fill={barFillOf(bar, categoryColor)}
                                     height={barHeight}

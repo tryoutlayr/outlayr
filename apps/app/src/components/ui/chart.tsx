@@ -1,5 +1,6 @@
 "use client";
 
+import { useOnUnmount } from "@outlayr/shared/lifecycle";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import * as RechartsPrimitive from "recharts";
@@ -8,7 +9,8 @@ import type { TooltipPayloadEntry, TooltipValueType } from "recharts";
 import { cn } from "@/lib/utils";
 
 import { ChartDot, usePathMotion } from "./chart-motion";
-import { heightAt, stretchesOf } from "./chart-outline";
+import type { PathTrip } from "./chart-motion";
+import { heightAt, outlineOf, stretchesOf } from "./chart-outline";
 import { ChartProbe } from "./chart-probe";
 
 const INITIAL_DIMENSION = { height: 200, width: 320 } as const;
@@ -26,6 +28,11 @@ const ChartContext = React.createContext<ChartConfig | null>(null);
 type Redraw = React.ComponentProps<typeof ChartProbe>["redrawRef"];
 const HostContext = React.createContext<HTMLDivElement | null>(null);
 const RedrawContext = React.createContext<Redraw>(undefined);
+type Order = 0 | 1 | 2;
+type Trip = React.RefObject<PathTrip | null>;
+/** One for each `order` a chart can use. */
+const newTrips = (): readonly [Trip, Trip, Trip] => [{ current: null }, { current: null }, { current: null }];
+const TripsContext = React.createContext(newTrips());
 
 function useChart() {
     const config = React.useContext(ChartContext);
@@ -63,6 +70,12 @@ function ChartContainer({
 }) {
     const [host, setHost] = React.useState<HTMLDivElement | null>(null);
     const redraw: NonNullable<Redraw> = React.useRef(null);
+    const [trips] = React.useState(newTrips);
+    useOnUnmount(() => {
+        for (const trip of trips) {
+            trip.current?.spring?.stop();
+        }
+    });
     const uniqueId = React.useId();
     const chartId = `chart-${id ?? uniqueId.replaceAll(":", "")}`;
 
@@ -83,9 +96,11 @@ function ChartContainer({
                 <ChartStyle config={config} id={chartId} />
                 <HostContext.Provider value={host}>
                     <RedrawContext.Provider value={redraw}>
-                        <RechartsPrimitive.ResponsiveContainer initialDimension={initialDimension}>
-                            {children}
-                        </RechartsPrimitive.ResponsiveContainer>
+                        <TripsContext.Provider value={trips}>
+                            <RechartsPrimitive.ResponsiveContainer initialDimension={initialDimension}>
+                                {children}
+                            </RechartsPrimitive.ResponsiveContainer>
+                        </TripsContext.Provider>
                     </RedrawContext.Provider>
                 </HostContext.Provider>
             </div>
@@ -93,10 +108,20 @@ function ChartContainer({
     );
 }
 
-function ChartCurve({ order, points, ...props }: RechartsPrimitive.CurveProps & { order: number }) {
+function ChartCurve({ order, points, ...props }: RechartsPrimitive.CurveProps & { order: Order }) {
     const ref = React.useRef<SVGPathElement>(null);
     const redraw = React.useContext(RedrawContext);
-    usePathMotion(ref, points, (line, moving) => redraw?.current?.(line, moving));
+    const trips = React.useContext(TripsContext);
+    usePathMotion(ref, points, trips[order], (line, moving) => {
+        const dots = ref.current?.closest(".recharts-line")?.querySelectorAll("[data-chart-point]");
+        if (dots?.length) {
+            for (const [index, { x, y }] of outlineOf(line).points.entries()) {
+                dots[index]?.setAttribute("cx", String(x));
+                dots[index]?.setAttribute("cy", String(y));
+            }
+        }
+        redraw?.current?.(line, moving);
+    });
     return (
         <RechartsPrimitive.Curve
             className="recharts-line-curve"
@@ -117,29 +142,33 @@ function ChartCurve({ order, points, ...props }: RechartsPrimitive.CurveProps & 
 const drawnBy = (mark: React.JSX.Element) => ({ shape: mark });
 
 /** Spread onto a Recharts Line. The marker rides the lowest `order` that reaches its position. */
-export const chartLine = (order = 0) => ({
+export const chartLine = (order: Order = 0) => ({
     activeDot: false,
     isAnimationActive: false,
     ...drawnBy(<ChartCurve order={order} />),
 });
 
-/** For a Line's `dot`, so each point travels with its line. */
-export function ChartPoint({ cx, cy, fill, r = 2.5 }: { cx?: number; cy?: number; fill?: string; r?: number }) {
+interface PointProps {
+    cx?: number;
+    cy?: number;
+    fill?: string;
+}
+
+/** For a straight Line's `dot`. The line places these while it travels. */
+export function ChartPoint({ cx, cy, fill }: PointProps) {
     return cx === undefined || cy === undefined ? null : (
-        <ChartDot
-            cx={cx}
-            cy={cy}
-            data-chart-point=""
-            fill={fill}
-            r={r}
-            stroke="var(--color-app-bg)"
-            strokeWidth={r > 3 ? 2 : 1}
-        />
+        <circle cx={cx} cy={cy} data-chart-point="" fill={fill} r={2.5} stroke="var(--color-app-bg)" strokeWidth={1} />
+    );
+}
+
+function Today({ cx, cy, fill }: PointProps) {
+    return cx === undefined || cy === undefined ? null : (
+        <ChartDot cx={cx} cy={cy} data-chart-point="" fill={fill} r={4} stroke="var(--color-app-bg)" strokeWidth={2} />
     );
 }
 
 /** Spread onto a ReferenceDot for the day the ledger is on. */
-export const chartToday = (color: string) => ({ ...drawnBy(<ChartPoint />), fill: color, r: 4 });
+export const chartToday = (color: string) => ({ ...drawnBy(<Today />), fill: color });
 
 const drawnLines = new WeakMap<SVGPathElement, { d: string; stretches: ReturnType<typeof stretchesOf> }>();
 
