@@ -1,10 +1,12 @@
-import type { CSSProperties } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { rowMark } from "@/lib/row-mark";
 import { cn } from "@/lib/utils";
 
+import { ChangingMoney } from "../changing-money";
+import { RowMark } from "../row-mark";
 import type { PlanView } from "./model";
 import { PlanMenu, useCadenceShort, useConverted, usePlanTerms } from "./parts";
 import { finalDayOf } from "./plan-parts";
@@ -13,11 +15,9 @@ import { PlanTrackView } from "./tracks";
 
 const FULL_GRID =
     "grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.95fr)_minmax(7rem,auto)_1.75rem] gap-x-4";
-const COMPACT_GRID =
-    "grid grid-cols-[minmax(0,1.25fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(7rem,auto)_1.75rem] gap-x-4";
 const PHONE_GRID = "grid grid-cols-[minmax(0,1fr)_72px_6.25rem_1.75rem] items-center gap-x-2.5";
 
-function PaidCell({ compact, view }: { compact?: boolean; view: PlanView }) {
+function PaidCell({ view }: { view: PlanView }) {
     const { ui } = useIntlayer("dashboard-installments");
     const { money: format } = useDisplayFormat();
     const partial = view.rows.find((row) => row.status === "partial");
@@ -27,7 +27,7 @@ function PaidCell({ compact, view }: { compact?: boolean; view: PlanView }) {
         : progress;
     return (
         <span className="flex min-w-0 flex-col gap-1.5">
-            <PlanTrackView className={compact ? undefined : "max-w-[168px]"} view={view} />
+            <PlanTrackView className="max-w-[168px]" view={view} />
             <span className="dash-figure text-muted-foreground text-app-caption min-w-0">{line}</span>
         </span>
     );
@@ -35,7 +35,6 @@ function PaidCell({ compact, view }: { compact?: boolean; view: PlanView }) {
 
 function NextCell({ view }: { view: PlanView }) {
     const { ui } = useIntlayer("dashboard-installments");
-    const { money: format } = useDisplayFormat();
     const date = useDateFormat();
     const converted = useConverted();
     if (view.finished) {
@@ -60,7 +59,7 @@ function NextCell({ view }: { view: PlanView }) {
     return (
         <span className="flex min-w-0 flex-col leading-5">
             <span className="dash-figure text-app-label font-medium tabular-nums">
-                {format(next.remaining, view.currency)}
+                <ChangingMoney currency={view.currency} value={next.remaining} />
             </span>
             <span
                 className={cn(
@@ -86,7 +85,7 @@ function LeftCell({ view }: { view: PlanView }) {
     return (
         <span className="flex min-w-0 flex-col text-end leading-5">
             <span className="dash-figure text-app-label font-medium tabular-nums">
-                {format(view.left, view.currency)}
+                <ChangingMoney align="end" currency={view.currency} value={view.left} />
             </span>
             {sub ? <span className="text-muted-foreground text-app-caption min-w-0 truncate">{sub}</span> : null}
         </span>
@@ -94,14 +93,10 @@ function LeftCell({ view }: { view: PlanView }) {
 }
 
 function DesktopPlanRow({
-    compact,
-    index,
     onOpen,
     selected,
     view,
 }: {
-    compact: boolean;
-    index: number;
     onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: boolean;
     view: PlanView;
@@ -111,19 +106,16 @@ function DesktopPlanRow({
     const cadence = useCadenceShort();
     const { money: format } = useDisplayFormat();
     const overdue = view.overdue !== null;
-    const grid = compact ? COMPACT_GRID : FULL_GRID;
-    const span = compact ? "col-span-4" : "col-span-5";
     const progress = ui.indexOf({ index: view.paidCount, count: view.count }).value;
     return (
         <div
-            className={cn(ROW_WRAP, "app-ins-row")}
+            className={ROW_WRAP}
+            data-flow={`wide:${view.id}`}
             data-lit={selected || undefined}
             data-overdue={(!selected && overdue) || undefined}
-            // SAFETY: --i is a custom property the row entry animation reads; CSSProperties does not list it.
-            style={{ "--i": Math.min(index, 5) } as CSSProperties}
         >
             <div
-                className={cn(grid, ROW_HEAD, "min-h-15.5 items-center px-3")}
+                className={cn(FULL_GRID, ROW_HEAD, "min-h-15.5 items-center px-3")}
                 data-lit={selected || undefined}
                 data-overdue={(!selected && overdue) || undefined}
                 data-row-head
@@ -137,10 +129,7 @@ function DesktopPlanRow({
                             amount: format(view.left, view.currency),
                         }).value
                     }
-                    className={cn(
-                        span,
-                        "relative z-0 grid h-full cursor-pointer appearance-none grid-cols-subgrid items-center border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none"
-                    )}
+                    className="relative z-0 col-span-5 grid h-full cursor-pointer appearance-none grid-cols-subgrid items-center border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none"
                     data-installments-opener={view.id}
                     data-row-main
                     onClick={(event) => onOpen(view.id, event.currentTarget)}
@@ -152,15 +141,13 @@ function DesktopPlanRow({
                             {view.account.name}
                         </span>
                     </span>
-                    {compact ? null : (
-                        <span className="flex min-w-0 flex-col leading-5">
-                            <span className="dash-figure text-app-label min-w-0 truncate">{terms(view)}</span>
-                            <span className="text-muted-foreground text-app-caption min-w-0 truncate">
-                                {cadence(view.cadence) ?? ""}
-                            </span>
+                    <span className="flex min-w-0 flex-col leading-5">
+                        <span className="dash-figure text-app-label min-w-0 truncate">{terms(view)}</span>
+                        <span className="text-muted-foreground text-app-caption min-w-0 truncate">
+                            {cadence(view.cadence) ?? ""}
                         </span>
-                    )}
-                    <PaidCell compact={compact} view={view} />
+                    </span>
+                    <PaidCell view={view} />
                     <NextCell view={view} />
                     <LeftCell view={view} />
                 </button>
@@ -173,12 +160,10 @@ function DesktopPlanRow({
 }
 
 function PhonePlanRow({
-    index,
     onOpen,
     selected,
     view,
 }: {
-    index: number;
     onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: boolean;
     view: PlanView;
@@ -200,11 +185,10 @@ function PhonePlanRow({
     }
     return (
         <div
-            className={cn(ROW_WRAP, "app-ins-row")}
+            className={ROW_WRAP}
+            data-flow={`phone:${view.id}`}
             data-lit={selected || undefined}
             data-overdue={(!selected && overdue) || undefined}
-            // SAFETY: --i is a custom property the row entry animation reads; CSSProperties does not list it.
-            style={{ "--i": Math.min(index, 5) } as CSSProperties}
         >
             <div
                 className={cn(PHONE_GRID, ROW_HEAD, "min-h-15 px-1 py-2")}
@@ -246,7 +230,7 @@ function PhonePlanRow({
                     </span>
                     <span className="flex min-w-0 flex-col text-end leading-5">
                         <span className="dash-figure text-app-label font-medium tabular-nums">
-                            {format(view.left, view.currency)}
+                            <ChangingMoney align="end" currency={view.currency} value={view.left} />
                         </span>
                         {approx ? <span className="text-muted-foreground text-app-caption">{approx}</span> : null}
                     </span>
@@ -260,47 +244,39 @@ function PhonePlanRow({
 }
 
 export function PlanRows({
-    compact = false,
     onOpen,
     selected,
     views,
 }: {
-    compact?: boolean;
     onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: string | null;
     views: readonly PlanView[];
 }) {
     const { columns, ui, status } = useIntlayer("dashboard-installments");
     const finished = views.length > 0 && views.every((view) => view.finished);
-    const grid = compact ? COMPACT_GRID : FULL_GRID;
     return (
         <>
-            <div className="@max-[39.99rem]:hidden">
+            <div className="relative isolate @max-[39.99rem]:hidden" data-flow="wide" ref={rowMark}>
+                <RowMark />
                 <div
                     className={cn(
-                        grid,
+                        FULL_GRID,
                         "text-muted-foreground text-app-caption border-app-rule h-9 items-center border-b px-3 font-medium"
                     )}
                 >
                     <span>{ui.columns.purchase}</span>
-                    {compact ? null : <span>{ui.columns.terms}</span>}
+                    <span>{ui.columns.terms}</span>
                     <span>{status.paid}</span>
                     <span>{finished ? columns.paidOff : ui.columns.nextPayment}</span>
                     <span className="text-end">{columns.leftToPay}</span>
                     <span />
                 </div>
-                {views.map((view, index) => (
-                    <DesktopPlanRow
-                        compact={compact}
-                        index={index}
-                        key={view.id}
-                        onOpen={onOpen}
-                        selected={selected === view.id}
-                        view={view}
-                    />
+                {views.map((view) => (
+                    <DesktopPlanRow key={view.id} onOpen={onOpen} selected={selected === view.id} view={view} />
                 ))}
             </div>
-            <div className="@min-[40rem]:hidden">
+            <div className="relative isolate @min-[40rem]:hidden" data-flow="phone" ref={rowMark}>
+                <RowMark />
                 <div
                     className={cn(
                         PHONE_GRID,
@@ -312,14 +288,8 @@ export function PlanRows({
                     <span className="text-end">{columns.leftToPay}</span>
                     <span />
                 </div>
-                {views.map((view, index) => (
-                    <PhonePlanRow
-                        index={index}
-                        key={view.id}
-                        onOpen={onOpen}
-                        selected={selected === view.id}
-                        view={view}
-                    />
+                {views.map((view) => (
+                    <PhonePlanRow key={view.id} onOpen={onOpen} selected={selected === view.id} view={view} />
                 ))}
             </div>
         </>

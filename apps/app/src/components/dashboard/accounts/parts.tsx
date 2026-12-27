@@ -18,6 +18,7 @@ import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
+import { SteadyLabel } from "../steady-label";
 import { Glyph } from "./glyph";
 import type { AccountSort } from "./model";
 
@@ -38,16 +39,19 @@ export function SectionHead({ count, right, title }: { count?: number; right?: R
 export function Section({
     children,
     className,
+    flow,
     right,
     title,
 }: {
     children: ReactNode;
     className?: string;
+    /** Names the section to `reflow`, so it glides when one above it grows or goes. */
+    flow?: string;
     right?: ReactNode;
     title: ReactNode;
 }) {
     return (
-        <section className={cn("min-w-0", className)}>
+        <section className={cn("min-w-0", className)} data-flow={flow}>
             <SectionHead right={right} title={title} />
             {children}
         </section>
@@ -65,7 +69,16 @@ export function Meter({ className = "", max, value }: { className?: string; max:
     );
 }
 
-export function SortMenu({ onSort, sort }: { onSort: (sort: AccountSort) => void; sort: AccountSort }) {
+export function SortMenu({
+    hidden = false,
+    onSort,
+    sort,
+}: {
+    /** Keeps the room, so the row it sits in never changes. */
+    hidden?: boolean;
+    onSort: (sort: AccountSort) => void;
+    sort: AccountSort;
+}) {
     const { actions } = useIntlayer("dashboard-accounts");
     const navigate = useNavigate();
     const phone = useViewport({ below: 40 });
@@ -75,14 +88,13 @@ export function SortMenu({ onSort, sort }: { onSort: (sort: AccountSort) => void
             {sort === value ? <Glyph icon={Tick02Icon} className="text-app-tint ms-auto" size={16} /> : null}
         </DropdownMenuItem>
     );
-    let label: ReactNode = sort === "order" ? actions.sortByOrder : actions.sortByBalance;
-    if (phone) {
-        label = sort === "order" ? actions.yourOrder : actions.byBalance;
-    }
+    const labels = phone
+        ? { balance: actions.byBalance.value, order: actions.yourOrder.value }
+        : { balance: actions.sortByBalance.value, order: actions.sortByOrder.value };
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" />}>
-                {label}
+            <DropdownMenuTrigger render={<Button className={cn(hidden && "invisible")} variant="ghost" />}>
+                <SteadyLabel options={Object.values(labels)}>{labels[sort]}</SteadyLabel>
                 <Glyph icon={ChevronDownIcon} className="text-muted-foreground" size={14} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-50" sideOffset={4}>

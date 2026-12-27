@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { flowInside } from "@/components/ui/flow-motion";
 import { cn } from "@/lib/utils";
 
 import { useOpener, usePhoneDialog } from "./budgets/dialogs/shell";
@@ -124,7 +125,9 @@ export function ResponsiveDialog({
                     <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={1.8} />
                 </Button>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">{children}</div>
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain" ref={flowInside}>
+                {children}
+            </div>
             <footer
                 className={cn(
                     "border-app-rule bg-app-band flex shrink-0 items-center justify-end gap-2 border-t px-[17px]",
@@ -179,6 +182,7 @@ export function ResponsiveDialog({
                     !phone && actions && "gap-4",
                     bodyClassName
                 )}
+                ref={flowInside}
             >
                 {alert ? (
                     <Description className="text-app-body text-app-ink flex flex-col gap-2 text-wrap">

@@ -20,7 +20,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { daysBetween } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
+import { reflow } from "@/lib/reflow";
 
+import { ChangingAmount } from "../changing-money";
 import {
     Dot,
     ForecastCell,
@@ -211,15 +213,18 @@ function Hero({ model }: { model: BudgetsOverview }) {
                 <p
                     aria-live="polite"
                     className={`dash-figure text-app-display mt-1.5 font-[550] tracking-tight tabular-nums ${tone}`}
-                    key={`${period.key}:${value}`}
                 >
-                    <span className="app-rise-in inline-block">{value}</span>
+                    <ChangingAmount>{value}</ChangingAmount>
                 </p>
                 {sub ? <p className="text-muted-foreground text-app-body mt-1">{sub}</p> : null}
                 {verdict || action ? (
                     <div className="mt-4 flex flex-wrap items-center gap-3">
-                        {verdict ? <span className="text-app-label">{verdict}</span> : null}
                         {action}
+                        {verdict ? (
+                            <span className="text-app-label" data-flow={`verdict:${period.key}`} key={period.key}>
+                                {verdict}
+                            </span>
+                        ) : null}
                     </div>
                 ) : null}
             </div>
@@ -300,7 +305,11 @@ function LineRow({
     const left = line.standing.remaining;
     const current = model.phase === "current";
     return (
-        <TableRow className="app-rise-in group relative h-14 border-b" style={stagger(index)}>
+        <TableRow
+            className="app-rise-in group relative h-14 border-b"
+            data-flow={`wide:${line.id}`}
+            style={stagger(index)}
+        >
             <TableCell className="ps-2.5 pe-2 align-middle">
                 <Link
                     className={NAME_LINK}
@@ -375,7 +384,11 @@ function CompactLine({
     const left = line.standing.remaining;
     const current = model.phase === "current";
     return (
-        <li className="app-rise-in border-app-rule relative border-b py-3" style={stagger(index)}>
+        <li
+            className="app-rise-in border-app-rule relative border-b py-3"
+            data-flow={`phone:${line.id}`}
+            style={stagger(index)}
+        >
             <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-2.25">
                     <span className="mt-1.5 flex-none">
@@ -465,7 +478,7 @@ function AllRow({ index, model, todayShare }: { index: number; model: BudgetsOve
     const { pace } = model;
     const status = statusFor(model.phase, limit, spent, ledger.currency);
     return (
-        <TableRow className="app-rise-in group relative h-14 border-b" style={stagger(index)}>
+        <TableRow className="app-rise-in group relative h-14 border-b" data-flow="wide:all" style={stagger(index)}>
             <TableCell className="ps-2.5 pe-2 align-middle">
                 <Link
                     className={NAME_LINK}
@@ -551,7 +564,7 @@ function CompactAll({
     const { pace } = model;
     const status = statusFor(model.phase, limit, spent, ledger.currency);
     return (
-        <li className="app-rise-in border-app-rule relative border-b py-3" style={stagger(index)}>
+        <li className="app-rise-in border-app-rule relative border-b py-3" data-flow="phone:all" style={stagger(index)}>
             <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-2.25">
                     <span className="mt-1.5 flex-none">
@@ -782,7 +795,7 @@ function WithoutLimit({ model, onOpenAll }: { model: BudgetsOverview; onOpenAll:
         return null;
     }
     return (
-        <section className="mt-5 min-w-0">
+        <section className="mt-5 min-w-0" data-flow="open">
             <div className="flex items-center justify-between gap-3">
                 <h2 className="text-app-heading leading-6 font-[550] tracking-tight">{copy.month.withoutLimit}</h2>
                 <Button onClick={onOpenAll} size="sm" type="button" variant="ghost">
@@ -791,7 +804,11 @@ function WithoutLimit({ model, onOpenAll }: { model: BudgetsOverview; onOpenAll:
             </div>
             <ul className="mt-1 grid min-w-0 gap-x-5 @[36rem]:grid-cols-2">
                 {shown.map((line) => (
-                    <li className="min-w-0 @max-[36rem]:[&:nth-child(n+3)]:hidden" key={line.categoryId}>
+                    <li
+                        className="min-w-0 @max-[36rem]:[&:nth-child(n+3)]:hidden"
+                        data-flow={`open:${line.categoryId}`}
+                        key={line.categoryId}
+                    >
                         <OpenRow line={line} />
                     </li>
                 ))}
@@ -804,7 +821,7 @@ function OpenList({ open }: { open: readonly OpenLine[] }) {
     return (
         <ul className="min-w-0">
             {open.map((line) => (
-                <li className="min-w-0" key={line.categoryId}>
+                <li className="min-w-0" data-flow={`open:${line.categoryId}`} key={line.categoryId}>
                     <OpenRow line={line} />
                 </li>
             ))}
@@ -823,7 +840,10 @@ function FooterTotals({ model }: { model: BudgetsOverview }) {
     ];
     return (
         <>
-            <div className="text-app-label hidden flex-wrap items-center justify-end gap-x-7 gap-y-1 py-4 @[40rem]:flex">
+            <div
+                className="text-app-label hidden flex-wrap items-center justify-end gap-x-7 gap-y-1 py-4 @[40rem]:flex"
+                data-flow="wide:totals"
+            >
                 {items.map((item) => (
                     <span
                         className={item.total ? "text-app-ink font-medium" : "text-muted-foreground"}
@@ -838,7 +858,7 @@ function FooterTotals({ model }: { model: BudgetsOverview }) {
                     </span>
                 ))}
             </div>
-            <div className="text-app-label flex flex-col py-2 @[40rem]:hidden">
+            <div className="text-app-label flex flex-col py-2 @[40rem]:hidden" data-flow="phone:totals">
                 {items.map((item) => (
                     <div
                         className="border-app-rule flex items-center justify-between border-b py-2 last:border-b-0"
@@ -863,7 +883,7 @@ function NoBudgets({ model }: { model: BudgetsOverview }) {
     const categoryName = useCategoryName();
     const spent = model.open.slice(0, 3);
     return (
-        <div className="flex min-w-0 flex-1 flex-col gap-8 pt-8 @[44rem]:pt-14">
+        <div className="flex min-w-0 flex-1 flex-col gap-8 pt-8 @[44rem]:pt-14" data-flow="first">
             <section className="flex flex-col items-center gap-3 px-4 text-center">
                 <h2 className="text-app-heading font-semibold">{copy.month.firstBudgetTitle}</h2>
                 <p className="text-app-body">
@@ -929,7 +949,7 @@ function NoData() {
     const { open } = useBudgetFlows();
     const { open: openEntry } = useAccountFlows();
     return (
-        <div className="flex min-w-0 flex-1 flex-col items-center gap-16 pt-8 pb-16 @[44rem]:pt-16">
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-16 pt-8 pb-16 @[44rem]:pt-16" data-flow="none">
             <section className="flex flex-col items-center gap-3 px-4 text-center">
                 <h2 className="text-app-heading font-semibold">{copy.month.startWithLimit}</h2>
                 <p className="text-app-body">{copy.month.startWithLimitLine}</p>
@@ -1012,7 +1032,7 @@ function BudgetsTabs({
 
 function EmptyTab({ action, label }: { action: ReactNode; label: ReactNode }) {
     return (
-        <div className="flex min-h-72 flex-col items-center justify-center gap-4 px-4 text-center">
+        <div className="flex min-h-72 flex-col items-center justify-center gap-4 px-4 text-center" data-flow="empty">
             <p className="text-app-title font-semibold">{label}</p>
             {action}
         </div>
@@ -1075,15 +1095,20 @@ export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setS
             );
         }
         content = (
-            <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-col" data-flow="content">
                 <Hero model={model} />
-                <div className="border-app-rule mt-1 flex min-h-11 items-center justify-between gap-3 border-b">
+                <div
+                    className="border-app-rule mt-1 flex min-h-11 items-center justify-between gap-3 border-b"
+                    data-flow="tabs"
+                >
                     <BudgetsTabs counts={counts} onTab={onTab} tab={tab} />
                     <span className="text-muted-foreground text-app-label dash-figure hidden whitespace-nowrap @[40rem]:inline">
                         <TabMeta model={model} />
                     </span>
                 </div>
-                {tabBody}
+                <div data-flow="body" data-motion={motion} key={tab}>
+                    {tabBody}
+                </div>
             </div>
         );
     } else if (model.hasData) {
@@ -1091,17 +1116,21 @@ export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setS
     }
     return (
         <main className="app-page-in @container min-h-dvh min-w-0 px-4 pb-6 sm:px-6">
-            <div className="flex min-h-dvh min-w-0 flex-col">
+            <div className="flex min-h-dvh min-w-0 flex-col" ref={reflow}>
                 <div className="border-app-rule border-b">
                     <PageBar title={copy.title}>
                         <div className="flex items-center gap-1">
-                            <span className="@max-[44rem]:hidden">
+                            <span className="@max-[44rem]:hidden" data-flow="month">
                                 <MonthStepper />
                             </span>
-                            <span className="@max-[44rem]:hidden">
+                            <span className="@max-[44rem]:hidden" data-flow="plan">
                                 <PlanButton />
                             </span>
-                            {hasBudgets ? <NewBudgetMenu /> : null}
+                            {hasBudgets ? (
+                                <span data-flow="new">
+                                    <NewBudgetMenu />
+                                </span>
+                            ) : null}
                         </div>
                     </PageBar>
                     <div className="flex items-center justify-between gap-2 pb-2 @[44rem]:hidden">
@@ -1109,9 +1138,7 @@ export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setS
                         <PlanButton />
                     </div>
                 </div>
-                <div className="flex flex-1 flex-col" data-motion={motion} key={tab}>
-                    {content}
-                </div>
+                <div className="flex flex-1 flex-col">{content}</div>
             </div>
         </main>
     );

@@ -8,10 +8,10 @@ import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { ChangingMoney } from "@/components/dashboard/changing-money";
 import { download } from "@/components/dashboard/download";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
-import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -20,7 +20,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Tabs, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { carriedId, monthEvents } from "@/lib/recurring";
 import type { Candidate, Charge, RecurringModel, Schedule } from "@/lib/recurring";
@@ -40,13 +40,13 @@ import {
     stoppedSchedule,
 } from "@/lib/recurring-writes";
 import type { ScheduleDraft } from "@/lib/recurring-writes";
+import { reflow } from "@/lib/reflow";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
 import { KpiBand, KpiCell } from "../kpi-band";
 import { csvOf } from "../transactions/model";
 import { useHandler } from "../transactions/use-handler";
-import { useRowsEnter } from "../use-rows-enter";
 import { UpcomingTimeline, upcomingView } from "./agenda";
 import { AllTable, allSchedules, nextDayOf } from "./all";
 import { ScheduleAsk } from "./ask";
@@ -61,7 +61,6 @@ import { SchedulePanel } from "./drawer";
 import type { ScheduleActions } from "./menu";
 import { useCategoryLook, useDay, useRepeatText } from "./parts";
 import { PausedBoard, pausedOrder } from "./paused";
-import { LeavingRows, useDisplayedRows } from "./row-motion";
 import { ScheduleForm } from "./schedule-form";
 import { NEW_SCHEDULE, RECURRING_TABS, dayOf, monthOf, sortOf, tabOf } from "./search";
 import type { RecurringSearch, RecurringTab, SetRecurringSearch } from "./search";
@@ -167,14 +166,14 @@ function DueKpis({
                     className="pe-4"
                     label={copy.kpi.dueNow}
                     note={dueSub}
-                    value={<RollingMoney currency={ledger.currency} value={kpis.due} />}
+                    value={<ChangingMoney currency={ledger.currency} value={kpis.due} />}
                 />
                 <KpiCell
                     {...cell}
                     className="border-app-rule border-s ps-4 pe-4"
                     label={copy.kpi.perMonth}
                     note={copy.kpi.active({ count: String(active) }).value}
-                    value={<RollingMoney currency={ledger.currency} value={kpis.perMonth} />}
+                    value={<ChangingMoney currency={ledger.currency} value={kpis.perMonth} />}
                 />
             </KpiBand>
             <DateStrip model={model} onPick={onPickDay} selectedDay={selectedDay} />
@@ -197,14 +196,14 @@ function DetectedKpis({ data }: { data: RecurringData }) {
                     className="pe-4"
                     label={copy.kpi.detected}
                     note={words.review.toConfirm({ count: String(model.candidates.length) })}
-                    value={<RollingMoney currency={ledger.currency} value={kpis.detected} />}
+                    value={<ChangingMoney currency={ledger.currency} value={kpis.detected} />}
                 />
                 <KpiCell
                     {...cell}
                     className="border-app-rule border-s ps-4 pe-4"
                     label={copy.kpi.ifConfirmed}
                     note={copy.kpi.perMonth}
-                    value={<RollingMoney currency={ledger.currency} value={kpis.perMonth + kpis.detected} />}
+                    value={<ChangingMoney currency={ledger.currency} value={kpis.perMonth + kpis.detected} />}
                 />
             </KpiBand>
         </section>
@@ -366,7 +365,8 @@ function ScreenTabs({
                 </Tabs>
                 {showToggle ? <div className="hidden @min-[48rem]:flex">{toggle}</div> : null}
             </div>
-            {showToggle ? (
+            {/* Detected opens above the same list, so its row stays or everything below would move up. */}
+            {showToggle || tabValue === "detected" ? (
                 <div className="border-app-rule flex min-h-[52px] items-center justify-between gap-2 border-b py-2 @min-[48rem]:hidden">
                     <span className="text-app-title font-semibold">{monthLabel}</span>
                     {toggle}
@@ -839,9 +839,7 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
         setSearch({ item: null });
     };
 
-    const { leaving, shown } = useDisplayedRows(model);
-    const rowsEnter = useRowsEnter();
-    const fresh = shown.schedules.length === 0 && shown.candidates.length === 0;
+    const fresh = model.schedules.length === 0 && model.candidates.length === 0;
     const add = (
         <Button
             className="max-sm:min-h-11"
@@ -872,15 +870,6 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                 <NothingYet add={add} />
             ) : (
                 <>
-                    <TabsPanels>
-                        <ScreenKpis
-                            data={data}
-                            onPickDay={pickDay}
-                            reviewing={picked !== null}
-                            selectedDay={dayOf(search) ?? ledger.today}
-                            tab={tab}
-                        />
-                    </TabsPanels>
                     <ScreenTabs
                         calendarOn={calendarOn}
                         candidates={candidates.length}
@@ -891,39 +880,44 @@ export function RecurringScreen({ data, search, setSearch, writes }: ScreenProps
                         visibleTabs={visibleTabs}
                     />
                     <div
-                        className="group/rows app-swap-in flex min-w-0 flex-col [[skullet-loading]_&]:animate-none!"
-                        {...rowsEnter}
+                        className="app-swap-in flex min-w-0 flex-col [[skullet-loading]_&]:animate-none!"
                         key={bodyKey}
+                        ref={reflow}
                     >
-                        <LeavingRows value={leaving}>
-                            <CandidateReviewProvider
-                                value={{
-                                    candidate: picked,
-                                    inline: picked !== null && tab === "detected",
-                                    monthlySpend: data.kpis.perMonth,
-                                    onClose: closePanel,
-                                    onConfirm: confirmNow,
-                                    onStep: candidateStep,
-                                    position: candidatePosition,
-                                    returnFocus,
-                                    step: stepDir,
-                                }}
-                            >
-                                <ScreenBody
-                                    dayRail={dayRail}
-                                    actions={actions}
-                                    kpis={data.kpis}
-                                    model={shown}
-                                    onConfirmAll={confirmAll}
-                                    onOpenCandidate={openCandidate}
-                                    panelOpen={panelOpen}
-                                    search={search}
-                                    selectedId={schedule?.id ?? null}
-                                    setSearch={setSearch}
-                                    tab={tab}
-                                />
-                            </CandidateReviewProvider>
-                        </LeavingRows>
+                        <ScreenKpis
+                            data={data}
+                            onPickDay={pickDay}
+                            reviewing={picked !== null}
+                            selectedDay={dayOf(search) ?? ledger.today}
+                            tab={tab}
+                        />
+                        <CandidateReviewProvider
+                            value={{
+                                candidate: picked,
+                                inline: picked !== null && tab === "detected",
+                                monthlySpend: data.kpis.perMonth,
+                                onClose: closePanel,
+                                onConfirm: confirmNow,
+                                onStep: candidateStep,
+                                position: candidatePosition,
+                                returnFocus,
+                                step: stepDir,
+                            }}
+                        >
+                            <ScreenBody
+                                dayRail={dayRail}
+                                actions={actions}
+                                kpis={data.kpis}
+                                model={model}
+                                onConfirmAll={confirmAll}
+                                onOpenCandidate={openCandidate}
+                                panelOpen={panelOpen}
+                                search={search}
+                                selectedId={schedule?.id ?? null}
+                                setSearch={setSearch}
+                                tab={tab}
+                            />
+                        </CandidateReviewProvider>
                     </div>
                 </>
             )}

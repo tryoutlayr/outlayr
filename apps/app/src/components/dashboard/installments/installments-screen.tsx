@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useOnline } from "@/hooks/use-online";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { reflow } from "@/lib/reflow";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
@@ -79,28 +80,28 @@ function ScreenKpis({ summary }: { summary: InstallmentsSummary }) {
         {
             key: "left",
             label: kpi.leftToPay,
-            value: <span className="app-rise-in">{format(summary.left, ledger.currency)}</span>,
+            value: format(summary.left, ledger.currency),
             note: activeNote,
             tone: "",
         },
         {
             key: "soon",
             label: kpi.next30,
-            value: <span className="app-rise-in">{format(summary.soon.amount, ledger.currency)}</span>,
+            value: format(summary.soon.amount, ledger.currency),
             note: payments === 1 ? kpi.paymentsOne : kpi.payments({ count: payments }),
             tone: "",
         },
         {
             key: "overdue",
             label: kpi.overdue,
-            value: <span className="app-rise-in">{format(overdue?.amount ?? 0, ledger.currency)}</span>,
+            value: format(overdue?.amount ?? 0, ledger.currency),
             note: overdue ? kpi.since({ date: date.day(overdue.since) }) : kpi.nothingOverdue,
             tone: (overdue?.amount ?? 0) > 0 ? "text-app-warn" : "",
         },
         {
             key: "paid",
             label: kpi.paidSoFar,
-            value: <span className="app-rise-in">{format(summary.paid, ledger.currency)}</span>,
+            value: format(summary.paid, ledger.currency),
             note:
                 summary.paid === 0
                     ? v2.noPayments
@@ -210,7 +211,10 @@ function OfflineLine() {
 
 function EmptyRow({ action, line, title }: { action?: ReactNode; line: string; title: string }) {
     return (
-        <div className="border-app-rule flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b px-1 py-6">
+        <div
+            className="border-app-rule flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b px-1 py-6"
+            data-flow="empty"
+        >
             <div className="min-w-0">
                 <p className="text-app-body font-semibold">{title}</p>
                 <p className="text-muted-foreground text-app-label mt-1">{line}</p>
@@ -227,7 +231,7 @@ function DebtFreeLine({ day }: { day: string | null }) {
         return null;
     }
     return (
-        <div className="text-app-label flex h-12 items-center justify-between gap-3 px-3">
+        <div className="text-app-label flex h-12 items-center justify-between gap-3 px-3" data-flow="free">
             <span className="text-muted-foreground">{ui.debtFreeBy}</span>
             <span className="dash-figure">{date.full(day)}</span>
         </div>
@@ -251,7 +255,7 @@ function Toolbar({
 }) {
     const { title, ui, tabs, comingUp } = useIntlayer("dashboard-installments");
     return (
-        <div className="border-app-rule flex min-h-12 items-center justify-between gap-3 border-b">
+        <div className="border-app-rule flex min-h-12 items-center justify-between gap-3 border-b" data-flow="toolbar">
             <Tabs
                 className="min-w-0 gap-0"
                 onValueChange={(value) => {
@@ -288,7 +292,6 @@ function PlansBody({
     active,
     allActive,
     allPaidOff,
-    compact,
     free,
     onAccount,
     onOpen,
@@ -299,7 +302,6 @@ function PlansBody({
     active: readonly PlanView[];
     allActive: number;
     allPaidOff: number;
-    compact: boolean;
     free: string | null;
     onAccount: (id: string) => void;
     onOpen: (planId: string, opener: HTMLButtonElement) => void;
@@ -326,7 +328,7 @@ function PlansBody({
     }
     return (
         <>
-            <PlanRows compact={compact} onOpen={onOpen} selected={selected} views={active} />
+            <PlanRows onOpen={onOpen} selected={selected} views={active} />
             <DebtFreeLine day={free} />
         </>
     );
@@ -619,7 +621,6 @@ export function InstallmentsScreen({
                 active={activeShown}
                 allActive={summary.active.length}
                 allPaidOff={summary.paidOff.length}
-                compact={wide && dock !== null}
                 free={free}
                 onAccount={onAccount}
                 onOpen={onOpen}
@@ -663,10 +664,7 @@ export function InstallmentsScreen({
     }
 
     return (
-        <main
-            className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6 sm:pb-6"
-            style={wide && dockPlan !== null ? { paddingInlineEnd: 412 } : undefined}
-        >
+        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-5 sm:px-6 sm:pb-6" ref={reflow}>
             <div className="border-b">
                 <PageBar title={title}>
                     <span className="@max-[39.99rem]:hidden">
@@ -680,7 +678,7 @@ export function InstallmentsScreen({
             </div>
             {online ? null : <OfflineLine />}
             {emptyList ? (
-                <div className="mt-8">
+                <div className="mt-8" data-flow="first">
                     <EmptyRow line={ui.noPlansLine.value} title={ui.noPlansTitle.value} />
                 </div>
             ) : (
@@ -694,8 +692,8 @@ export function InstallmentsScreen({
                         onTab={(next) => setTab(next)}
                         tab={tab}
                     />
-                    <div className="outline-none" data-installments-list ref={list} tabIndex={-1}>
-                        <div className="app-swap-in min-w-0" key={`${tab}-${month}-${account}`}>
+                    <div className="outline-none" data-flow="list" data-installments-list ref={list} tabIndex={-1}>
+                        <div className="app-swap-in min-w-0" key={tab}>
                             {body}
                         </div>
                     </div>

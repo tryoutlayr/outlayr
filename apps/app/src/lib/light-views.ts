@@ -14,7 +14,7 @@ import { periodKeyOf, periodOf, shiftPeriodKey } from "./dashboard-series-period
 import type { Period } from "./dashboard-series-period";
 import type { LightPath } from "./ledger-window";
 
-export function viewCovered(ledger: Ledger, period: Period, pathname: string, search: PageSearch) {
+export function viewCovered(ledger: Ledger, period: Period, pathname: string, search: PageSearch & { tab?: string }) {
     if (ledger.opening === null) {
         return true;
     }
@@ -30,8 +30,9 @@ export function viewCovered(ledger: Ledger, period: Period, pathname: string, se
             return accountsCovered(ledger);
         }
         case "/budgets": {
-            // Details and edits can read arbitrarily old windows. Only the unfiltered overview has a fixed lookback.
-            if (Object.keys(search).length || !homeCovered(ledger, period)) {
+            // Details and edits can read arbitrarily old windows. Only the unfiltered overview has a fixed lookback,
+            // and its tabs are three lists of that same overview.
+            if (Object.keys(search).some((key) => key !== "tab") || !homeCovered(ledger, period)) {
                 return false;
             }
             const first = periodOf(shiftPeriodKey(period.key, -LOOKBACK), ledger.firstDayOfMonth);

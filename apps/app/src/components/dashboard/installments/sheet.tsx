@@ -13,6 +13,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 import { useViewport } from "@/lib/viewport";
 
+import { ChangingMoney } from "../changing-money";
 import { useInstallmentFlows } from "./flow-context";
 import type { PlanView } from "./model";
 import { PlanMenu, usePlanTerms } from "./parts";
@@ -101,7 +102,9 @@ function PanelBody({ view }: { view: PlanView }) {
             </div>
             <dl className="mt-3 flex flex-col">
                 <FactRow label={kpi.leftToPay}>
-                    <span className="dash-figure">{format(view.left, view.currency)}</span>
+                    <span className="dash-figure">
+                        <ChangingMoney align="end" currency={view.currency} value={view.left} />
+                    </span>
                 </FactRow>
             </dl>
             <div className="mt-4 flex min-w-0 items-baseline justify-between gap-3 border-b pb-2.5">

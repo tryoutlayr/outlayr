@@ -4,16 +4,14 @@ import ArrowDownLeft01Icon from "@hugeicons/core-free-icons/ArrowDownLeft01Icon"
 import ArrowUpRight01Icon from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
 import Sorting05Icon from "@hugeicons/core-free-icons/Sorting05Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
-import { useOnChange, useTimers } from "@outlayr/shared/lifecycle";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -25,13 +23,17 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
+import { rowMark } from "@/lib/row-mark";
 import { cn } from "@/lib/utils";
 
+import { ChangingMoney } from "../changing-money";
 import { KpiBand as SharedKpiBand, KpiCell } from "../kpi-band";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "../recurring/row-style";
+import { RowMark } from "../row-mark";
+import { SteadyLabel } from "../steady-label";
 import { useDebtFlows } from "./flow-context";
 import { askOf, debtSchedule, dueBucket, rowSections } from "./model";
-import type { DebtsModel, DebtRow, DueBucket, DueRow } from "./model";
+import type { DebtsModel, DebtRow, DueRow } from "./model";
 import { DebtMenu, useDebtSide } from "./parts";
 
 export type Tab = "open" | "owesYou" | "youOwe" | "settled";
@@ -41,8 +43,6 @@ export const TABS: readonly Tab[] = ["open", "owesYou", "youOwe", "settled"];
 
 const GRID = "grid-cols-[15%_minmax(0,1fr)_24%_23%_28px] gap-x-1.5 px-[9px]";
 const PHONE_GRID = "grid-cols-[52px_minmax(0,1fr)_auto_28px] gap-x-2 px-1";
-const EXIT =
-    "data-[leaving=true]:motion-safe:animate-[goal-row-exit_var(--duration-app-dissolve)_var(--ease-app-exit)_both]";
 
 export const settledDue = (rows: readonly DebtRow[]): DueRow[] =>
     rows.map((row) => ({
@@ -98,7 +98,7 @@ export function KpiBand({ model }: { model: DebtsModel }) {
     }
     const figure = (value: number, exact: boolean) =>
         exact ? (
-            <RollingMoney currency={ledger.currency} value={value} />
+            <ChangingMoney currency={ledger.currency} value={value} />
         ) : (
             <span className="text-muted-foreground">{book.incomplete}</span>
         );
@@ -249,12 +249,13 @@ export function BookControls({
                     ))}
                 </TabsList>
             </Tabs>
-            {tab === "settled" || empty ? null : <SortButton onSort={onSort} sort={sort} />}
+            {empty ? null : <SortButton hidden={tab === "settled"} onSort={onSort} sort={sort} />}
         </div>
     );
 }
 
-function SortButton({ onSort, sort }: { onSort: (sort: Sort) => void; sort: Sort }) {
+/** Settled debts have no order to pick, but the button keeps its room so the tabs stay where they are. */
+function SortButton({ hidden, onSort, sort }: { hidden: boolean; onSort: (sort: Sort) => void; sort: Sort }) {
     const { v2 } = useIntlayer("dashboard-debts");
     const current = sort === "due" ? v2.byDueDate : v2.byWhoOwes;
     return (
@@ -263,14 +264,16 @@ function SortButton({ onSort, sort }: { onSort: (sort: Sort) => void; sort: Sort
                 render={
                     <Button
                         aria-label={current.value}
-                        className="h-8 shrink-0 px-3 max-[40rem]:w-8 max-[40rem]:px-0"
+                        className={cn("h-8 shrink-0 px-3 max-[40rem]:w-8 max-[40rem]:px-0", hidden && "invisible")}
                         size="sm"
                         type="button"
                         variant="outline"
                     />
                 }
             >
-                <span className="hidden @min-[40rem]:inline">{current}</span>
+                <span className="hidden @min-[40rem]:inline">
+                    <SteadyLabel options={[v2.byDueDate.value, v2.byWhoOwes.value]}>{current}</SteadyLabel>
+                </span>
                 <Glyph className="hidden @min-[40rem]:inline" icon={ArrowDown01Icon} size={14} />
                 <Glyph className="@min-[40rem]:hidden" icon={Sorting05Icon} size={16} />
             </DropdownMenuTrigger>
@@ -288,20 +291,12 @@ function SortButton({ onSort, sort }: { onSort: (sort: Sort) => void; sort: Sort
     );
 }
 
-interface DisplayRow {
-    item: DueRow;
-    key: string;
-    leaving: boolean;
-    settled: boolean;
-}
-
 interface DisplaySection {
-    bucket: DueBucket | null;
     key: string;
     label: ReactNode;
     range: string | null;
     red: boolean;
-    rows: DisplayRow[];
+    rows: DueRow[];
 }
 
 function useLabeledSections(rows: readonly DueRow[], sort: Sort, tab: Tab, today: string): DisplaySection[] {
@@ -331,118 +326,31 @@ function useLabeledSections(rows: readonly DueRow[], sort: Sort, tab: Tab, today
                 section.key.slice(0, 4) === today.slice(0, 4) ? date.month(section.key) : date.monthYear(section.key);
         }
         return {
-            bucket: section.bucket,
             key: section.key,
             label,
             range,
             red,
-            rows: section.rows.map((item) => ({
-                item,
-                key: item.account.account.id,
-                leaving: false,
-                settled,
-            })),
+            rows: section.rows,
         };
     });
 }
 
-function useEnteringIds(ids: readonly string[], resetKey: string) {
-    const [entering, setEntering] = useState<ReadonlySet<string>>(() => new Set());
-    const seen = useRef({ key: resetKey, ids: new Set(ids) });
-    const timers = useTimers();
-    useOnChange([resetKey, ids.join("|")], () => {
-        if (seen.current.key !== resetKey) {
-            seen.current = { key: resetKey, ids: new Set(ids) };
-            setEntering(new Set());
-            return;
-        }
-        const fresh = ids.filter((id) => !seen.current.ids.has(id));
-        seen.current = { key: resetKey, ids: new Set(ids) };
-        if (fresh.length === 0) {
-            return;
-        }
-        setEntering(new Set(fresh));
-        return timers.after(260, () => setEntering(new Set()));
-    });
-    return entering;
-}
-
-const idsOf = (sections: readonly DisplaySection[]) =>
-    sections.flatMap((section) => section.rows.map((row) => row.key)).join("|");
-
-function useLeavingSections(current: DisplaySection[], resetKey: string) {
-    const [previous, setPrevious] = useState<{ key: string; sections: DisplaySection[] }>({
-        key: resetKey,
-        sections: current,
-    });
-    const timers = useTimers();
-    let base = previous.sections;
-    if (previous.key !== resetKey) {
-        base = current;
-        setPrevious({ key: resetKey, sections: current });
-    }
-    const currentIds = idsOf(current);
-    const live = new Set(current.flatMap((section) => section.rows.map((row) => row.key)));
-    const leaving = base.flatMap((section) =>
-        section.rows.flatMap((row, index) =>
-            live.has(row.key) ? [] : [{ item: row.item, index, key: row.key, section, settled: row.settled }]
-        )
-    );
-    useOnChange([currentIds, resetKey], () => {
-        if (leaving.length === 0) {
-            setPrevious({ key: resetKey, sections: current });
-            return;
-        }
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            setPrevious({ key: resetKey, sections: current });
-            return;
-        }
-        return timers.after(220, () => setPrevious({ key: resetKey, sections: current }));
-    });
-    const currentByKey = new Map(current.map((section) => [section.key, section]));
-    const shown: DisplaySection[] = [];
-    for (const section of base) {
-        const liveSection = currentByKey.get(section.key);
-        const mine = leaving.filter((entry) => entry.section.key === section.key);
-        if (liveSection === undefined) {
-            if (mine.length > 0) {
-                shown.push({
-                    ...section,
-                    rows: mine.map((entry) => ({
-                        item: entry.item,
-                        key: entry.key,
-                        leaving: true,
-                        settled: entry.settled,
-                    })),
-                });
-            }
-            continue;
-        }
-        if (shown.some((each) => each.key === liveSection.key)) {
-            continue;
-        }
-        const rows = liveSection.rows.map((row) => ({ ...row }));
-        for (const entry of mine) {
-            rows.splice(Math.min(entry.index, rows.length), 0, {
-                item: entry.item,
-                key: entry.key,
-                leaving: true,
-                settled: entry.settled,
-            });
-        }
-        shown.push({ ...liveSection, rows });
-    }
-    for (const section of current) {
-        if (!shown.some((each) => each.key === section.key)) {
-            shown.push(section);
-        }
-    }
-    return shown;
-}
-
-function GroupHead({ label, range, red }: { label: ReactNode; range: string | null; red: boolean }) {
+function GroupHead({
+    flow,
+    label,
+    range,
+    red,
+}: {
+    flow: string;
+    label: ReactNode;
+    range: string | null;
+    red: boolean;
+}) {
     return (
-        <div className="border-app-rule text-app-label @max-[39rem]:text-app-caption flex min-h-[35px] items-center gap-2.5 border-y px-[9px] font-semibold @max-[39rem]:min-h-[32px] @max-[39rem]:px-1">
+        <div
+            data-flow={flow}
+            className="border-app-rule text-app-label @max-[39rem]:text-app-caption flex min-h-[35px] items-center gap-2.5 border-y px-[9px] font-semibold @max-[39rem]:min-h-[32px] @max-[39rem]:px-1"
+        >
             <span className={red ? "text-app-danger-text" : undefined}>{label}</span>
             {range === null ? null : (
                 <span className="text-muted-foreground text-app-caption font-normal">{range}</span>
@@ -683,10 +591,8 @@ function rowView({
 }
 
 function BookRow({
-    entering,
     item,
     lastInGroup,
-    leaving,
     onOpen,
     phone,
     selected,
@@ -694,10 +600,8 @@ function BookRow({
     sort,
     today,
 }: {
-    entering: boolean;
     item: DueRow;
     lastInGroup: boolean;
-    leaving: boolean;
     onOpen: (row: DebtRow) => void;
     phone: boolean;
     selected: boolean;
@@ -725,39 +629,34 @@ function BookRow({
         today,
     });
     const highlight = menuOpen || selected;
-    const wrapper = cn(ROW_WRAP, "grid grid-rows-[1fr]", entering && !leaving && "app-row-in", EXIT);
     return (
         <div
-            className={wrapper}
-            data-key={item.account.account.id}
-            data-leaving={leaving ? "true" : undefined}
+            className={ROW_WRAP}
+            data-flow={`${phone ? "phone" : "wide"}:${debt.account.id}`}
             data-lit={highlight || undefined}
-            inert={leaving || undefined}
         >
-            <div className="min-h-0 overflow-hidden">
-                <RowHead
-                    accountName={view.accountName}
-                    ariaLabel={view.ariaLabel}
-                    balance={<RowBalance amount={view.balance} inFlow={view.inFlow} settled={settled} />}
-                    dateText={view.dateText}
-                    highlight={highlight}
-                    late={view.late}
-                    lastInGroup={lastInGroup}
-                    menu={<DebtMenu next={askOf(item)} onOpenChange={setMenuOpen} row={debt} />}
-                    movementLabel={view.movementLabel}
-                    nextAmountText={view.nextAmountText}
-                    nextSub={view.nextSub}
-                    noPlan={view.noPlan}
-                    onOpen={() => onOpen(debt)}
-                    openerId={item.account.account.id}
-                    phone={phone}
-                    selected={selected}
-                    settled={settled}
-                    scheduleExists={view.scheduleExists}
-                    subtitle={view.subtitle}
-                    payBy={view.payBy}
-                />
-            </div>
+            <RowHead
+                accountName={view.accountName}
+                ariaLabel={view.ariaLabel}
+                balance={<RowBalance amount={view.balance} inFlow={view.inFlow} settled={settled} />}
+                dateText={view.dateText}
+                highlight={highlight}
+                late={view.late}
+                lastInGroup={lastInGroup}
+                menu={<DebtMenu next={askOf(item)} onOpenChange={setMenuOpen} row={debt} />}
+                movementLabel={view.movementLabel}
+                nextAmountText={view.nextAmountText}
+                nextSub={view.nextSub}
+                noPlan={view.noPlan}
+                onOpen={() => onOpen(debt)}
+                openerId={item.account.account.id}
+                phone={phone}
+                selected={selected}
+                settled={settled}
+                scheduleExists={view.scheduleExists}
+                subtitle={view.subtitle}
+                payBy={view.payBy}
+            />
         </div>
     );
 }
@@ -791,40 +690,50 @@ function HeadRow({ phone, settled }: { phone: boolean; settled: boolean }) {
 }
 
 function ListBlock({
-    entering,
     onOpen,
     phone,
+    sections,
     selected,
     settledList,
-    shown,
     sort,
     today,
 }: {
-    entering: ReadonlySet<string>;
     onOpen: (row: DebtRow) => void;
     phone: boolean;
+    sections: readonly DisplaySection[];
     selected: string | null;
     settledList: boolean;
-    shown: readonly DisplaySection[];
     sort: Sort;
     today: string;
 }) {
     return (
-        <div className={phone ? "@min-[40rem]:hidden" : "hidden @min-[40rem]:block"} data-recurring-list tabIndex={-1}>
+        <div
+            className={cn("relative isolate", phone ? "@min-[40rem]:hidden" : "hidden @min-[40rem]:block")}
+            data-flow={phone ? "phone" : "wide"}
+            data-recurring-list
+            ref={rowMark}
+            tabIndex={-1}
+        >
+            <RowMark />
             <HeadRow phone={phone} settled={settledList} />
-            {shown.map((section) => (
+            {sections.map((section) => (
                 <Fragment key={section.key}>
-                    {settledList ? null : <GroupHead label={section.label} range={section.range} red={section.red} />}
-                    {section.rows.map((display, index) => (
+                    {settledList ? null : (
+                        <GroupHead
+                            flow={`${phone ? "phone" : "wide"}:${section.key}`}
+                            label={section.label}
+                            range={section.range}
+                            red={section.red}
+                        />
+                    )}
+                    {section.rows.map((item, index) => (
                         <BookRow
-                            entering={entering.has(display.key)}
-                            item={display.item}
-                            key={display.key}
+                            item={item}
+                            key={item.account.account.id}
                             lastInGroup={index === section.rows.length - 1}
-                            leaving={display.leaving}
                             onOpen={onOpen}
                             phone={phone}
-                            selected={selected === display.key}
+                            selected={selected === item.account.account.id}
                             settled={settledList}
                             sort={sort}
                             today={today}
@@ -852,19 +761,12 @@ export function BookList({
     today: string;
 }) {
     const sections = useLabeledSections(rows, sort, tab, today);
-    const resetKey = `${tab}-${sort}`;
-    const entering = useEnteringIds(
-        rows.map((item) => item.account.account.id),
-        resetKey
-    );
-    const shown = useLeavingSections(sections, resetKey);
     const settledList = tab === "settled";
     const shared = {
-        entering,
         onOpen,
+        sections,
         selected,
         settledList,
-        shown,
         sort,
         today,
     };
@@ -879,7 +781,7 @@ export function BookList({
 export function EmptyDebts() {
     const { empty } = useIntlayer("dashboard-debts");
     return (
-        <Empty className="gap-3 border-0 p-0 py-16">
+        <Empty className="gap-3 border-0 p-0 py-16" data-flow="empty">
             <EmptyHeader className="max-w-[420px] gap-2">
                 <EmptyTitle className="text-app-title font-semibold tracking-tight">{empty.title}</EmptyTitle>
                 <EmptyDescription className="text-muted-foreground text-app-label">{empty.line}</EmptyDescription>
@@ -901,7 +803,7 @@ export function EmptyTab({ counts, onTab, tab }: { counts: Record<Tab, number>; 
         youOwe: tabs.youOwe,
     };
     return (
-        <Empty className="gap-3 border-0 p-0 py-16">
+        <Empty className="gap-3 border-0 p-0 py-16" data-flow="empty">
             <EmptyHeader className="max-w-[420px] gap-2">
                 <EmptyTitle className="text-app-title font-semibold tracking-tight">{empty.tabTitle}</EmptyTitle>
             </EmptyHeader>

@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { flowInside } from "@/components/ui/flow-motion";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
@@ -84,6 +85,7 @@ export function GoalDialog({
                             "flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 pt-2 pb-5",
                             bodyClassName
                         )}
+                        ref={flowInside}
                     >
                         {children}
                     </div>
@@ -119,6 +121,7 @@ export function GoalDialog({
                 </div>
                 <div
                     className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-2 pb-3.5", bodyClassName)}
+                    ref={flowInside}
                 >
                     {children}
                 </div>

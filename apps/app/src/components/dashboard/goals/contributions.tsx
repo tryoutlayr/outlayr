@@ -40,69 +40,71 @@ export function ContributionHistory({
                 title={copy.contributions.title}
             />
             {rows.length === 0 ? (
-                <p className="text-muted-foreground text-app-label py-2.5">
+                <p className="text-muted-foreground text-app-label py-2.5" data-flow="none">
                     {copy.contributions.noDeposits({ date: date.full(view.startDay) })}
                 </p>
             ) : (
-                <Table className="max-sm:[&_td]:text-app-caption sm:table-fixed max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
-                    <colgroup>
-                        {compact ? (
-                            <>
-                                <col style={{ width: "34%" }} />
-                                <col style={{ width: "33%" }} />
-                                <col style={{ width: "33%" }} />
-                            </>
-                        ) : (
-                            <>
-                                <col style={{ width: "17%" }} />
-                                <col style={{ width: "37%" }} />
-                                <col style={{ width: "23%" }} />
-                                <col style={{ width: "23%" }} />
-                            </>
-                        )}
-                    </colgroup>
-                    <TableHeader>
-                        <TableRow className="hover:bg-transparent">
-                            <TableHead className="text-app-caption text-muted-foreground h-8 px-1.5 font-normal">
-                                {copy.columns.date}
-                            </TableHead>
-                            {compact ? null : (
-                                <TableHead className="text-app-caption text-muted-foreground h-8 px-1.5 font-normal">
-                                    {copy.columns.from}
-                                </TableHead>
+                <div data-flow="list">
+                    <Table className="max-sm:[&_td]:text-app-caption sm:table-fixed max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
+                        <colgroup>
+                            {compact ? (
+                                <>
+                                    <col style={{ width: "34%" }} />
+                                    <col style={{ width: "33%" }} />
+                                    <col style={{ width: "33%" }} />
+                                </>
+                            ) : (
+                                <>
+                                    <col style={{ width: "17%" }} />
+                                    <col style={{ width: "37%" }} />
+                                    <col style={{ width: "23%" }} />
+                                    <col style={{ width: "23%" }} />
+                                </>
                             )}
-                            <TableHead className="text-app-caption text-muted-foreground h-8 px-1.5 text-right font-normal">
-                                {copy.columns.added}
-                            </TableHead>
-                            <TableHead className="text-app-caption text-muted-foreground h-8 px-1.5 text-right font-normal">
-                                {copy.columns.balance}
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {shown.map((row) => (
-                            <TableRow className="hover:bg-transparent" key={row.id}>
-                                <TableCell className={cn(cell, "dash-figure whitespace-nowrap")}>
-                                    {date.day(row.day)}
-                                </TableCell>
+                        </colgroup>
+                        <TableHeader>
+                            <TableRow className="hover:bg-transparent">
+                                <TableHead className="text-app-caption text-muted-foreground h-8 px-1.5 font-normal">
+                                    {copy.columns.date}
+                                </TableHead>
                                 {compact ? null : (
-                                    <TableCell
-                                        className={cn(cell, "min-w-0 truncate max-sm:max-w-24")}
-                                        title={row.from}
-                                    >
-                                        {row.from}
-                                    </TableCell>
+                                    <TableHead className="text-app-caption text-muted-foreground h-8 px-1.5 font-normal">
+                                        {copy.columns.from}
+                                    </TableHead>
                                 )}
-                                <TableCell className={cn(cell, "dash-figure text-right whitespace-nowrap")}>
-                                    {format(row.added, currency, "always")}
-                                </TableCell>
-                                <TableCell className={cn(cell, "dash-figure text-right whitespace-nowrap")}>
-                                    {format(row.balance, currency)}
-                                </TableCell>
+                                <TableHead className="text-app-caption text-muted-foreground h-8 px-1.5 text-right font-normal">
+                                    {copy.columns.added}
+                                </TableHead>
+                                <TableHead className="text-app-caption text-muted-foreground h-8 px-1.5 text-right font-normal">
+                                    {copy.columns.balance}
+                                </TableHead>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                        </TableHeader>
+                        <TableBody>
+                            {shown.map((row) => (
+                                <TableRow className="hover:bg-transparent" data-flow={row.id} key={row.id}>
+                                    <TableCell className={cn(cell, "dash-figure whitespace-nowrap")}>
+                                        {date.day(row.day)}
+                                    </TableCell>
+                                    {compact ? null : (
+                                        <TableCell
+                                            className={cn(cell, "min-w-0 truncate max-sm:max-w-24")}
+                                            title={row.from}
+                                        >
+                                            {row.from}
+                                        </TableCell>
+                                    )}
+                                    <TableCell className={cn(cell, "dash-figure text-right whitespace-nowrap")}>
+                                        {format(row.added, currency, "always")}
+                                    </TableCell>
+                                    <TableCell className={cn(cell, "dash-figure text-right whitespace-nowrap")}>
+                                        {format(row.balance, currency)}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
             )}
         </section>
     );

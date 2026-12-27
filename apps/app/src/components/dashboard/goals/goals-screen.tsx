@@ -1,10 +1,9 @@
 import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
-import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { useOnChange } from "@outlayr/shared/lifecycle";
-import { useState } from "react";
-import type { AnimationEvent, ReactNode } from "react";
+import { useRef, useState } from "react";
+import type { AnimationEvent, FocusEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -13,16 +12,15 @@ import { useDateFormat, useMonthYear } from "@/components/dashboard/home/format"
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { Sampled, useSample } from "@/components/dashboard/shell/sampled";
-import { RollingMoney } from "@/components/dashboard/transactions/rolling-money";
-import { useRowsEnter } from "@/components/dashboard/use-rows-enter";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { wholePercentFormat } from "@/lib/percent-format";
+import { reflow } from "@/lib/reflow";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
-import { useDocked } from "../insights/use-wide";
+import { ChangingAmount, ChangingMoney } from "../changing-money";
 import { GoalPanel } from "./dock";
 import { useGoalFlows } from "./flow-context";
 import { GoalFlowsProvider } from "./goal-flows";
@@ -52,11 +50,12 @@ const ROW =
 const PHONE_ROW =
     "app-goal-row relative border-t border-app-rule pt-2 pb-3 transition-colors duration-150 hover:bg-app-hover active:bg-app-fill data-selected:bg-app-tint/6 data-selected:hover:bg-app-tint/6";
 
+const rowOpener = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-recurring-opener="${CSS.escape(id)}"]:not([data-flow-leaving] *)`);
+
 /** Back to the row that opened the panel, or the list itself when a direct link has no row to start from. */
-function openerOf(id: string | null) {
-    const target =
-        id === null ? null : document.querySelector<HTMLElement>(`[data-recurring-opener="${CSS.escape(id)}"]`);
-    return target ?? document.querySelector<HTMLElement>("[data-goals-list]");
+function openerOf(id: string) {
+    return rowOpener(id) ?? document.querySelector<HTMLElement>("[data-goals-list]");
 }
 
 function useGoalsModel() {
@@ -107,12 +106,12 @@ function Kpis({ phone, summary }: { phone: boolean; summary: GoalsSummary }) {
         totals.saved !== null && totals.target !== null && totals.target > 0 ? totals.saved / totals.target : null;
     const savedLabel =
         share === null ? copy.columns.saved.value : copy.kpi.savedWithShare({ percent: percent(share) }).value;
-    const savedValue = totals.saved === null ? "–" : <RollingMoney currency={ledger.currency} value={totals.saved} />;
-    const toGoValue = <RollingMoney currency={ledger.currency} value={summary.toGo} />;
-    const monthlyValue = <RollingMoney currency={ledger.currency} value={summary.monthly} />;
+    const savedValue = totals.saved === null ? "–" : <ChangingMoney currency={ledger.currency} value={totals.saved} />;
+    const toGoValue = <ChangingMoney currency={ledger.currency} value={summary.toGo} />;
+    const monthlyValue = <ChangingMoney currency={ledger.currency} value={summary.monthly} />;
     if (phone) {
         return (
-            <dl className="border-app-rule border-b">
+            <dl className="border-app-rule border-b" data-flow="kpis">
                 <div className="border-app-rule flex min-h-9.5 items-center justify-between gap-3 border-b py-2">
                     <dt className="text-app-label text-muted-foreground">{savedLabel}</dt>
                     <dd className="dash-figure text-app-label font-medium">{savedValue}</dd>
@@ -129,7 +128,7 @@ function Kpis({ phone, summary }: { phone: boolean; summary: GoalsSummary }) {
         );
     }
     return (
-        <div className="border-app-rule flex border-b py-5.5">
+        <div className="border-app-rule flex border-b py-5.5" data-flow="kpis">
             <KpiCell index={0} label={savedLabel} value={savedValue} />
             <KpiCell index={1} label={copy.kpi.toGo} value={toGoValue} />
             <KpiCell index={2} label={copy.panel.neededAMonth} value={monthlyValue} />
@@ -201,9 +200,12 @@ function ReachedHeading({ count, expanded, onToggle }: { count: number; expanded
         >
             <span
                 aria-hidden
-                className="text-muted-foreground inline-flex size-6.5 shrink-0 items-center justify-center"
+                className={cn(
+                    "text-muted-foreground inline-flex size-6.5 shrink-0 items-center justify-center transition-transform duration-(--duration-app-dissolve) ease-(--ease-app-dissolve) motion-reduce:transition-none",
+                    expanded && "rotate-90"
+                )}
             >
-                <Glyph icon={expanded ? ArrowDown01Icon : ArrowRight01Icon} size={16} />
+                <Glyph icon={ArrowRight01Icon} size={16} />
             </span>
             {copy.sections.reached}
             <span className="dash-figure text-muted-foreground text-app-label font-normal">{count}</span>
@@ -287,10 +289,10 @@ function GoalRow({ onOpen, selected, view }: { onOpen: () => void; selected: boo
                 )}
             </td>
             <td className="dash-figure text-end whitespace-nowrap">
-                <RollingMoney currency={view.savedCurrency} value={view.saved} />
+                <ChangingMoney align="end" currency={view.savedCurrency} value={view.saved} />
             </td>
             <td className="dash-figure text-end whitespace-nowrap">
-                <RollingMoney currency={view.targetCurrency} value={view.target} />
+                <ChangingMoney align="end" currency={view.targetCurrency} value={view.target} />
             </td>
             <td className="text-app-ink flex min-w-0 justify-end text-end">
                 {reached ? <ReachedBadge /> : <StandingLabel standing={standingOf(view)} undated={copy.pace.undated} />}
@@ -337,7 +339,7 @@ function PhoneGoalRow({ onOpen, selected, view }: { onOpen: () => void; selected
             </div>
             <div className="text-app-label flex items-center justify-between gap-3">
                 <span className="dash-figure min-w-0 truncate">
-                    {format(view.saved, view.savedCurrency)}
+                    <ChangingAmount>{format(view.saved, view.savedCurrency)}</ChangingAmount>
                     {view.comparable ? (
                         <> {copy.detail.ofTarget({ amount: format(view.target, view.targetCurrency) })}</>
                     ) : null}
@@ -373,47 +375,31 @@ function PhoneGoalRow({ onOpen, selected, view }: { onOpen: () => void; selected
     );
 }
 
-// Keep only the departing rows in their old slots. Totals, selection and Undo always use the live ledger.
-function useLedgerRows(active: GoalView[], reached: GoalView[], showReached: boolean) {
-    const [previous, setPrevious] = useState({ active, reached });
-    const current = new Map([...active, ...reached].map((view) => [view.id, view]));
-    const moving = new Set(
-        previous.active.filter((view) => current.get(view.id)?.progress.reached).map((view) => view.id)
-    );
-    const leaving = new Set<string>();
-    const retain = (next: GoalView[], before: GoalView[]) => {
-        const result = [...next];
-        for (const [index, view] of before.entries()) {
-            const live = current.get(view.id);
-            if (!live) {
-                leaving.add(view.id);
-                result.splice(index, 0, view);
-            } else if (moving.has(view.id)) {
-                result.splice(index, 0, live);
-            }
+/** A goal that was just reached keeps its slot until its badge has ticked, then leaves for the Reached group. */
+function useLedgerRows(active: GoalView[], reached: GoalView[]) {
+    const [previous, setPrevious] = useState(active);
+    const now = new Map(reached.map((view) => [view.id, view]));
+    const moving = new Set(previous.filter((view) => now.has(view.id)).map((view) => view.id));
+    const shown = [...active];
+    let slot = 0;
+    for (const view of previous) {
+        const live = now.get(view.id);
+        if (live) {
+            shown.splice(slot, 0, live);
         }
-        return result;
-    };
-    const shownActive = retain(active, previous.active);
-    const shownReached = retain(
-        reached.filter((view) => !moving.has(view.id)),
-        showReached ? previous.reached : []
-    );
-    const settle = () => setPrevious({ active, reached });
-    if (
-        moving.size === 0 &&
-        leaving.size === 0 &&
-        (active.some((v, i) => v.id !== previous.active[i]?.id) ||
-            reached.some((v, i) => v.id !== previous.reached[i]?.id) ||
-            previous.reached.length !== reached.length)
-    ) {
+        slot += 1;
+    }
+    const settle = () => setPrevious(active);
+    if (moving.size === 0 && (active.length !== previous.length || active.some((v, i) => v.id !== previous[i]?.id))) {
         settle();
     }
-    return { active: shownActive, reached: shownReached, leaving, moving, settle };
+    return { active: shown, moving, reached: reached.filter((view) => !moving.has(view.id)), settle };
 }
 
 function GoalLedger({
     groups,
+    onBlur,
+    onFocus,
     onOpen,
     onToggle,
     phone,
@@ -422,6 +408,8 @@ function GoalLedger({
     showReached,
 }: {
     groups: ReturnType<typeof useLedgerRows>;
+    onBlur: (event: FocusEvent<HTMLElement>) => void;
+    onFocus: (event: FocusEvent<HTMLElement>) => void;
     onOpen: (view: GoalView) => void;
     onToggle: () => void;
     phone: boolean;
@@ -430,31 +418,13 @@ function GoalLedger({
     showReached: boolean;
 }) {
     const copy = useIntlayer("dashboard-goals");
-    const rowsEnter = useRowsEnter();
-    const { active, reached, leaving, moving, settle } = groups;
+    const { active, reached, moving, settle } = groups;
     const row = (view: GoalView) => {
         const props = {
-            "data-goal-exit": leaving.has(view.id) || undefined,
+            "data-flow": view.id,
             "data-goal-reached": moving.has(view.id) || undefined,
-            inert: leaving.has(view.id),
             onAnimationEnd: (event: AnimationEvent<HTMLElement>) => {
-                if (event.animationName === "goal-row-exit") {
-                    const openers = [
-                        ...document.querySelectorAll<HTMLElement>("[data-goals-list] [data-recurring-opener]"),
-                    ];
-                    const index = openers.findIndex((button) => button.dataset.recurringOpener === view.id);
-                    if (
-                        document.activeElement === document.body ||
-                        event.currentTarget.contains(document.activeElement)
-                    ) {
-                        (
-                            openers[index + 1] ??
-                            openers[index - 1] ??
-                            document.querySelector<HTMLElement>("[data-goal-new]")
-                        )?.focus();
-                    }
-                    settle();
-                } else if (moving.has(view.id) && event.animationName === "app-badge-tick") {
+                if (moving.has(view.id) && event.animationName === "app-badge-tick") {
                     settle();
                 }
             },
@@ -462,9 +432,7 @@ function GoalLedger({
         const rowProps = { onOpen: () => onOpen(view), selected: selected?.id === view.id, view };
         return phone ? (
             <div key={view.id} {...props}>
-                <div>
-                    <PhoneGoalRow {...rowProps} />
-                </div>
+                <PhoneGoalRow {...rowProps} />
             </div>
         ) : (
             <tbody className="block" key={view.id} {...props}>
@@ -473,14 +441,21 @@ function GoalLedger({
         );
     };
     return (
-        <div className="@container min-w-0" data-goals-list tabIndex={-1} {...rowsEnter}>
+        <div
+            className="@container min-w-0"
+            data-flow="ledger"
+            data-goals-list
+            onBlur={onBlur}
+            onFocus={onFocus}
+            tabIndex={-1}
+        >
             {active.length > 0 ? (
                 <>
                     <ActiveHeading active={active} groups={shared} phone={phone} />
                     {phone ? (
                         active.map(row)
                     ) : (
-                        <table className="block w-full" aria-label={copy.sections.active.value}>
+                        <table className="block w-full" aria-label={copy.sections.active.value} data-flow="active">
                             <LedgerHeader />
                             {active.map(row)}
                         </table>
@@ -488,13 +463,17 @@ function GoalLedger({
                 </>
             ) : null}
             {reached.length > 0 ? (
-                <div className={cn("min-w-0", active.length > 0 && "border-app-rule border-t")}>
+                <div className={cn("min-w-0", active.length > 0 && "border-app-rule border-t")} data-flow="reached">
                     <ReachedHeading count={reached.length} expanded={showReached} onToggle={onToggle} />
                     {showReached &&
                         (phone ? (
                             reached.map(row)
                         ) : (
-                            <table className="block w-full" aria-label={copy.sections.reached.value}>
+                            <table
+                                className="block w-full"
+                                aria-label={copy.sections.reached.value}
+                                data-flow="reached-list"
+                            >
                                 <LedgerHeader hidden={active.length > 0} />
                                 {reached.map(row)}
                             </table>
@@ -505,11 +484,11 @@ function GoalLedger({
     );
 }
 
-function NewGoal({ variant = "default" }: { variant?: "default" | "outline" }) {
+function NewGoal() {
     const { newGoal } = useIntlayer("dashboard-goals");
     const { open } = useGoalFlows();
     return (
-        <Button className="max-sm:min-h-11" data-goal-new onClick={() => open({ kind: "create" })} variant={variant}>
+        <Button className="max-sm:min-h-11" data-goal-new onClick={() => open({ kind: "create" })} variant="default">
             <Glyph icon={Add01Icon} size={16} />
             {newGoal}
         </Button>
@@ -562,7 +541,10 @@ function EmptyGoals({ kept, month }: { kept: number; month: string }) {
     const suggest = kept > 0 && nudge.monthly > 0;
     const monthName = date.month(month);
     return (
-        <div className="mx-auto mt-8 grid w-full max-w-[860px] grid-cols-1 gap-8 sm:mt-[88px] sm:grid-cols-[240px_minmax(0,1fr)] sm:gap-11">
+        <div
+            className="mx-auto mt-8 grid w-full max-w-[860px] grid-cols-1 gap-8 sm:mt-[88px] sm:grid-cols-[240px_minmax(0,1fr)] sm:gap-11"
+            data-flow="none"
+        >
             <div className="min-w-0">
                 <div className="flex min-h-[58px] items-center justify-between gap-3">
                     <h2 className="text-app-heading font-[550] tracking-tight">{sections.active}</h2>
@@ -652,7 +634,6 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
     const { ledger } = useDashboard();
     const date = useDateFormat();
     const phone = useViewport({ below: 40 });
-    const docked = useDocked();
     const [expanded, setExpanded] = useState<boolean | null>(null);
     const [step, setStep] = useState<{ dir: "next" | "prev"; id: string } | undefined>(undefined);
     const model = useGoalsModel();
@@ -662,7 +643,7 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
     const shared = sharedAccounts(all);
 
     const showReached = (expanded ?? active.length === 0) || selected?.progress.reached === true;
-    const groups = useLedgerRows(active, reached, showReached);
+    const groups = useLedgerRows(active, reached);
     const empty = groups.active.length + groups.reached.length === 0;
     const rows = showReached ? all : active;
     const index = selected === null ? -1 : rows.findIndex((view) => view.id === selected.id);
@@ -673,6 +654,24 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
             setStep(undefined);
             setSearch({ goal: null }, { replace: true });
         }
+    });
+
+    // A goal deleted on another device takes the keyboard's place with it, so the next one gets it.
+    const order = all.map((view) => view.id).join(" ");
+    const lastFocused = useRef("");
+    useOnChange([order], (_, [before]) => {
+        const was = before.split(" ");
+        const gone = was.indexOf(lastFocused.current);
+        const kept = all.some((view) => view.id === lastFocused.current);
+        if (lastFocused.current === "" || gone === -1 || kept || document.activeElement !== document.body) {
+            return undefined;
+        }
+        const next =
+            [...was.slice(gone + 1), ...was.slice(0, gone).toReversed()]
+                .map(rowOpener)
+                .find((opener) => opener !== null) ?? document.querySelector<HTMLElement>("[data-goal-new]");
+        next?.focus({ preventScroll: true });
+        return undefined;
     });
 
     const openRow = (view: GoalView) => {
@@ -700,10 +699,6 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
         }
         setStep(undefined);
         setSearch({ goal: null });
-        // The sheet holds the page inert until it unmounts, so it returns focus itself; the dock is already clear.
-        if (docked) {
-            openerOf(selected?.id ?? null)?.focus();
-        }
     };
     const toggleReached = () => {
         if (showReached && selected?.progress.reached === true) {
@@ -713,41 +708,45 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
     };
     const position = index === -1 ? null : copy.panel.position({ at: String(index + 1), total: String(rows.length) });
     return (
-        <main className="app-goals app-page-in flex min-h-dvh min-w-0 items-start gap-4.5 px-4 pb-6 sm:px-6">
-            <div className="@container flex min-h-dvh min-w-0 flex-1 flex-col">
-                <div className="border-b">
-                    <PageBar title={copy.title}>
-                        {empty ? null : <NewGoal variant={selected === null ? "default" : "outline"} />}
-                    </PageBar>
-                </div>
-                {empty ? (
-                    <EmptyGoals kept={last.kept} month={last.month} />
-                ) : (
-                    <>
-                        {active.length > 0 ? <Kpis phone={phone} summary={summary} /> : null}
-                        {last.income <= 0 ? (
-                            <KpiLine value={<RollingMoney currency={ledger.currency} value={last.income} />}>
-                                {copy.kpi.incomeMonth({ month: date.month(last.month) }).value}
-                            </KpiLine>
-                        ) : null}
-                        {active.length > 0 && summary.excluded.length > 0 ? (
-                            <ExcludedLine active={active.length} excluded={summary.excluded} />
-                        ) : null}
-                        <GoalLedger
-                            groups={groups}
-                            phone={phone}
-                            onOpen={openRow}
-                            onToggle={toggleReached}
-                            selected={selected}
-                            shared={shared}
-                            showReached={showReached}
-                        />
-                    </>
-                )}
+        <main className="app-page-in @container flex min-h-dvh min-w-0 flex-col px-4 pb-6 sm:px-6" ref={reflow}>
+            <div className="border-b">
+                <PageBar title={copy.title}>{empty ? null : <NewGoal />}</PageBar>
             </div>
+            {empty ? (
+                <EmptyGoals kept={last.kept} month={last.month} />
+            ) : (
+                <>
+                    {active.length > 0 ? <Kpis phone={phone} summary={summary} /> : null}
+                    {last.income <= 0 ? (
+                        <KpiLine value={<ChangingMoney currency={ledger.currency} value={last.income} />}>
+                            {copy.kpi.incomeMonth({ month: date.month(last.month) }).value}
+                        </KpiLine>
+                    ) : null}
+                    {active.length > 0 && summary.excluded.length > 0 ? (
+                        <ExcludedLine active={active.length} excluded={summary.excluded} />
+                    ) : null}
+                    <GoalLedger
+                        groups={groups}
+                        onFocus={({ target }) => {
+                            lastFocused.current = target.closest<HTMLElement>("[data-flow]")?.dataset.flow ?? "";
+                        }}
+                        onBlur={({ target }) => {
+                            // A window that loses focus keeps its element, and gives the keyboard back to it later.
+                            if (document.activeElement !== target) {
+                                lastFocused.current = "";
+                            }
+                        }}
+                        phone={phone}
+                        onOpen={openRow}
+                        onToggle={toggleReached}
+                        selected={selected}
+                        shared={shared}
+                        showReached={showReached}
+                    />
+                </>
+            )}
             {empty ? null : (
                 <GoalPanel
-                    docked={docked}
                     onClose={closePanel}
                     onStep={index !== -1 && rows.length > 1 ? stepPanel : null}
                     openerOf={openerOf}

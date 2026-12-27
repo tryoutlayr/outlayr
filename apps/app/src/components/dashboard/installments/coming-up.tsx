@@ -2,7 +2,6 @@ import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { decimalsFor } from "@outlayr/money/currency";
 import { roundMoney } from "@outlayr/money/round";
-import type { CSSProperties } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
@@ -14,6 +13,7 @@ import { daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
+import { ChangingAmount, ChangingMoney } from "../changing-money";
 import { useInstallmentFlows } from "./flow-context";
 import { comingGroups } from "./model";
 import type { ComingGroup, ComingRow, MonthTotal } from "./model";
@@ -77,7 +77,9 @@ export function MonthHeader({
                 </Button>
                 {current ? <span className="sr-only">{v2.currentMonth}</span> : null}
             </div>
-            <span className="dash-figure text-app-label shrink-0 font-medium tabular-nums">{total}</span>
+            <span className="dash-figure text-app-label shrink-0 font-medium tabular-nums">
+                <ChangingAmount align="end">{total}</ChangingAmount>
+            </span>
         </div>
     );
 }
@@ -157,13 +159,11 @@ const PHONE_MAIN =
     "relative z-0 col-span-3 grid h-full cursor-pointer grid-cols-subgrid items-center appearance-none border-0 bg-transparent p-0 text-start font-[inherit] text-[inherit] outline-none";
 
 function DesktopComingRow({
-    index,
     item,
     onOpen,
     selected,
     today,
 }: {
-    index: number;
     item: ComingRow;
     onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: boolean;
@@ -183,11 +183,10 @@ function DesktopComingRow({
     const next = row.id === plan.next?.id;
     return (
         <div
-            className={cn(ROW_WRAP, "app-ins-row")}
+            className={ROW_WRAP}
+            data-flow={`wide:${row.id}`}
             data-lit={selected || undefined}
             data-overdue={(!selected && row.overdue) || undefined}
-            // SAFETY: --i is a custom property the row entry animation reads; CSSProperties does not list it.
-            style={{ "--i": Math.min(index, 5) } as CSSProperties}
         >
             <div
                 className={cn(DESKTOP_GRID, ROW_HEAD, "min-h-15.5")}
@@ -229,11 +228,11 @@ function DesktopComingRow({
                         ) : null}
                     </span>
                     <span className="dash-figure text-muted-foreground text-app-label text-end tabular-nums">
-                        {format(row.leftAfter, plan.currency)}
+                        <ChangingMoney align="end" currency={plan.currency} value={row.leftAfter} />
                     </span>
                     <span className="flex min-w-0 flex-col text-end leading-5">
                         <span className="dash-figure text-app-label font-medium tabular-nums">
-                            {format(row.remaining, plan.currency)}
+                            <ChangingMoney align="end" currency={plan.currency} value={row.remaining} />
                         </span>
                         {approx ? <span className="text-muted-foreground text-app-caption">{approx}</span> : null}
                     </span>
@@ -248,13 +247,11 @@ function DesktopComingRow({
 }
 
 function PhoneComingRow({
-    index,
     item,
     onOpen,
     selected,
     today,
 }: {
-    index: number;
     item: ComingRow;
     onOpen: (planId: string, opener: HTMLButtonElement) => void;
     selected: boolean;
@@ -275,11 +272,10 @@ function PhoneComingRow({
     const progress = amountLabel(plan, row);
     return (
         <div
-            className={cn(ROW_WRAP, "app-ins-row")}
+            className={ROW_WRAP}
+            data-flow={`phone:${row.id}`}
             data-lit={selected || undefined}
             data-overdue={(!selected && row.overdue) || undefined}
-            // SAFETY: --i is a custom property the row entry animation reads; CSSProperties does not list it.
-            style={{ "--i": Math.min(index, 5) } as CSSProperties}
         >
             <div
                 className={cn(PHONE_GRID, ROW_HEAD)}
@@ -316,7 +312,7 @@ function PhoneComingRow({
                     </span>
                     <span className="flex min-w-0 flex-col text-end leading-5">
                         <span className="dash-figure text-app-label font-medium tabular-nums">
-                            {format(row.remaining, plan.currency)}
+                            <ChangingMoney align="end" currency={plan.currency} value={row.remaining} />
                         </span>
                         {approx ? <span className="text-muted-foreground text-app-caption">{approx}</span> : null}
                     </span>
@@ -337,7 +333,9 @@ function GroupHeader({ group }: { group: ComingGroup }) {
     return (
         <div className="border-app-rule text-app-label flex min-h-9 items-center justify-between gap-3 border-b px-2 py-1 font-semibold has-[+[data-lit=true]]:border-b-transparent @min-[40rem]:px-3">
             <span className="min-w-0">{title}</span>
-            <span className="dash-figure shrink-0 font-medium whitespace-nowrap">{total(group.rows)}</span>
+            <span className="dash-figure shrink-0 font-medium whitespace-nowrap">
+                <ChangingAmount align="end">{total(group.rows)}</ChangingAmount>
+            </span>
         </div>
     );
 }
@@ -356,18 +354,14 @@ export function ComingUpRows({
     today: string;
 }) {
     const groups = comingGroups(rows, month, today);
-    const offsets = groups.map((_, index) =>
-        groups.slice(0, index).reduce((count, group) => count + group.rows.length, 0)
-    );
     return (
         <>
-            {groups.map((group, groupIndex) => (
-                <section className="min-w-0" key={group.key}>
+            {groups.map((group) => (
+                <section className="min-w-0" data-flow={group.key} key={group.key}>
                     <GroupHeader group={group} />
                     <div className="@max-[39.99rem]:hidden">
-                        {group.rows.map((item, rowIndex) => (
+                        {group.rows.map((item) => (
                             <DesktopComingRow
-                                index={(offsets[groupIndex] ?? 0) + rowIndex}
                                 item={item}
                                 key={item.row.id}
                                 onOpen={onOpen}
@@ -377,9 +371,8 @@ export function ComingUpRows({
                         ))}
                     </div>
                     <div className="@min-[40rem]:hidden">
-                        {group.rows.map((item, rowIndex) => (
+                        {group.rows.map((item) => (
                             <PhoneComingRow
-                                index={(offsets[groupIndex] ?? 0) + rowIndex}
                                 item={item}
                                 key={item.row.id}
                                 onOpen={onOpen}

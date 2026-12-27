@@ -11,15 +11,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { RecurringModel, Schedule, ScheduleState } from "@/lib/recurring";
 import { remember } from "@/lib/remember";
+import { rowMark } from "@/lib/row-mark";
 import { useUrlText } from "@/lib/url-text";
 import { cn } from "@/lib/utils";
 
 import { Glyph } from "../accounts/glyph";
+import { RowMark } from "../row-mark";
 import { ScheduleAmount, lateDays } from "./detail";
 import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { useAccountName, useCategoryLook, useChargeMoney, useDay, useRepeatText } from "./parts";
-import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_WRAP } from "./row-style";
 import { ALL_SORTS } from "./search";
 import type { AllSort, RecurringSearch, SetRecurringSearch } from "./search";
@@ -34,9 +35,12 @@ const DASH = "–";
 export const nextDayOf = (schedule: Schedule, today: string) =>
     schedule.due.find((charge) => charge.day === today)?.day ?? schedule.next?.day ?? null;
 
-function GroupRow({ children, count }: { children: ReactNode; count: number }) {
+function GroupRow({ children, count, id }: { children: ReactNode; count: number; id: string }) {
     return (
-        <TableRow className="border-app-rule flex h-8 items-center justify-between border-b px-2 hover:bg-transparent has-[+[data-lit=true]]:border-b-transparent">
+        <TableRow
+            data-flow={id}
+            className="border-app-rule flex h-8 items-center justify-between border-b px-2 hover:bg-transparent has-[+[data-lit=true]]:border-b-transparent"
+        >
             <TableCell className="text-muted-foreground text-app-caption flex h-8 w-full items-center justify-between px-0 py-0 font-medium">
                 <span>{children}</span>
                 <span className="dash-figure font-normal">{count}</span>
@@ -175,7 +179,6 @@ export function AllTable({
     const accountName = useAccountName();
     const categoryLook = useCategoryLook();
     const cash = useChargeMoney();
-    const leaving = useLeavingRows();
     const id = useId();
     const [text, setText] = useUrlText(search.q ?? "", (q) => setSearch({ q }, { replace: true }));
     const rows = allSchedules({ locale, model, search, sort, today: ledger.today });
@@ -225,7 +228,8 @@ export function AllTable({
         return { late: false, text: categoryLook(schedule.seed.categoryId)?.name ?? null };
     };
     return (
-        <div className="flex min-w-0 flex-col" data-recurring-list tabIndex={-1}>
+        <div className="relative isolate flex min-w-0 flex-col" data-recurring-list ref={rowMark} tabIndex={-1}>
+            <RowMark />
             <div className="border-app-rule grid grid-cols-1 gap-3 border-b py-3 @min-[34rem]:grid-cols-2 @min-[56rem]:grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))]">
                 <FilterField id={`${id}-search`} label={copy.all.searchLabel}>
                     <InputGroup>
@@ -296,7 +300,7 @@ export function AllTable({
                 </FilterField>
             </div>
             {groups.length === 0 ? (
-                <Empty className="gap-3 border-0 p-0 py-24">
+                <Empty className="gap-3 border-0 p-0 py-24" data-flow="none">
                     <EmptyHeader className="gap-2">
                         <EmptyTitle className="text-app-heading font-semibold tracking-tight">
                             {copy.all.noMatch}
@@ -317,7 +321,7 @@ export function AllTable({
                     </EmptyContent>
                 </Empty>
             ) : (
-                <div className="@container w-full min-w-0">
+                <div className="@container w-full min-w-0" data-flow="table">
                     <Table className="block w-full">
                         <TableHeader className="block">
                             <TableRow
@@ -359,7 +363,9 @@ export function AllTable({
                                 return (
                                     <Fragment key={state}>
                                         {state === "active" ? null : (
-                                            <GroupRow count={group.rows.length}>{copy.groups[state]}</GroupRow>
+                                            <GroupRow count={group.rows.length} id={state}>
+                                                {copy.groups[state]}
+                                            </GroupRow>
                                         )}
                                         {group.rows.map((schedule) => {
                                             const next = nextDayOf(schedule, ledger.today);
@@ -381,7 +387,6 @@ export function AllTable({
                                             }
                                             return (
                                                 <TableRow
-                                                    inert={leaving.has(schedule)}
                                                     className={cn(
                                                         ROW_WRAP,
                                                         ALL_GRID,
@@ -389,6 +394,7 @@ export function AllTable({
                                                         "min-h-[62px] py-2 has-[+[data-lit=true]]:border-b-transparent",
                                                         schedule.state !== "active" && "text-muted-foreground"
                                                     )}
+                                                    data-flow={schedule.id}
                                                     data-lit={selected || undefined}
                                                     data-row-head
                                                     key={schedule.id}

@@ -18,11 +18,14 @@ import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { AccountTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { SwapText } from "@/components/ui/swap-text";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { reorderedAccounts } from "@/lib/account-writes";
 import { currencyOptionsFor } from "@/lib/currency-pick";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { viewTransition } from "@/lib/motion";
+import { reflow } from "@/lib/reflow";
+import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 
 import { DetailRow } from "../detail-row";
@@ -34,26 +37,35 @@ import { AccountMoney } from "./money";
 import { SectionHead } from "./parts";
 
 const SORTS = ["balance", "order"] as const satisfies readonly AccountSort[];
-const SETTLE_MS = 200;
-const SETTLE_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 const moved = (ids: readonly string[], id: string, to: number) => {
     const rest = ids.filter((each) => each !== id);
     return [...rest.slice(0, to), id, ...rest.slice(to)];
 };
 
-const reducedMotion = () =>
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+interface Slot {
+    el: HTMLElement;
+    /** Where the list lays the row out, and where it is drawn on its way there. */
+    rest: number;
+    spring: ReturnType<typeof createSpring<"top">>;
+    top: number;
+}
 
-function translateYOf(node: HTMLElement) {
-    const { transform } = getComputedStyle(node);
-    if (!transform || transform === "none") {
-        return 0;
-    }
-    try {
-        return new DOMMatrixReadOnly(transform).m42;
-    } catch {
-        return 0;
-    }
+function draw({ el, rest, top }: Slot) {
+    el.style.transform = top === rest ? "" : `translateY(${top - rest}px)`;
+}
+
+function slotOf(el: HTMLElement) {
+    const top = el.offsetTop;
+    const slot: Slot = {
+        el,
+        rest: top,
+        spring: createSpring({ top }, "settle", (frame) => {
+            slot.top = frame.top;
+            draw(slot);
+        }),
+        top,
+    };
+    return slot;
 }
 
 function SortTabs({ onPick, value }: { onPick: (sort: AccountSort) => void; value: AccountSort }) {
@@ -89,81 +101,53 @@ function Rows({ onMove, rows }: { onMove: (id: string, to: number) => void; rows
     const timers = useTimers();
     const list = useRef<HTMLDivElement>(null);
     const nodes = useRef(new Map<string, HTMLDivElement>());
-    const running = useRef(new Map<string, Animation>());
-    const tops = useRef(new Map<string, number>());
+    const slots = useRef(new Map<string, Slot>());
     const drag = useRef<{ id: string; pointerY: number; visualTop: number } | null>(null);
     const [dragging, setDragging] = useState<string | null>(null);
     const [focused, setFocused] = useState<string | null>(null);
     const [announced, setAnnounced] = useState("");
     const orderKey = rows.map((row) => row.id).join(",");
 
-    const settle = (id: string, el: HTMLElement, from: number) => {
-        running.current.get(id)?.cancel();
-        running.current.delete(id);
-        if (Math.abs(from) < 0.5 || reducedMotion()) {
-            el.style.transform = "";
-            return;
-        }
-        const animation = el.animate([{ transform: `translateY(${from}px)` }, { transform: "translateY(0px)" }], {
-            duration: SETTLE_MS,
-            easing: SETTLE_EASE,
-        });
-        running.current.set(id, animation);
-        animation.onfinish = () => {
-            if (running.current.get(id) === animation) {
-                running.current.delete(id);
-            }
-        };
-    };
-
     useLayoutMirror([orderKey], () => {
-        const nextTops = new Map<string, number>();
         for (const row of rows) {
             const el = nodes.current.get(row.id);
             if (!el) {
                 continue;
             }
-            const top = el.offsetTop;
-            nextTops.set(row.id, top);
+            const rest = el.offsetTop;
+            const kept = slots.current.get(row.id);
+            if (kept?.el !== el) {
+                kept?.spring.stop();
+                slots.current.set(row.id, slotOf(el));
+                continue;
+            }
+            kept.rest = rest;
             const active = drag.current;
             if (active?.id === row.id) {
-                running.current.get(row.id)?.cancel();
-                running.current.delete(row.id);
-                el.style.transition = "none";
-                el.style.transform = `translateY(${active.visualTop - top}px)`;
-                continue;
+                kept.spring.jump({ top: active.visualTop });
+            } else {
+                draw(kept);
+                kept.spring.to({ top: rest });
             }
-            const previousTop = tops.current.get(row.id);
-            if (previousTop === undefined) {
-                continue;
-            }
-            const current = translateYOf(el);
-            settle(row.id, el, previousTop + current - top);
         }
-        tops.current = nextTops;
     });
 
     useOnUnmount(() => {
-        for (const animation of running.current.values()) {
-            animation.cancel();
+        for (const { spring } of slots.current.values()) {
+            spring.stop();
         }
-        running.current.clear();
     });
 
     const startDrag = (event: PointerEvent, id: string) => {
         if (event.pointerType === "mouse" && event.button !== 0) {
             return;
         }
-        const el = nodes.current.get(id);
-        if (!el) {
+        const slot = slots.current.get(id);
+        if (!slot) {
             return;
         }
-        const current = translateYOf(el);
-        running.current.get(id)?.cancel();
-        running.current.delete(id);
-        el.style.transition = "none";
-        el.style.transform = `translateY(${current}px)`;
-        drag.current = { id, pointerY: event.clientY, visualTop: el.offsetTop + current };
+        slot.spring.stop();
+        drag.current = { id, pointerY: event.clientY, visualTop: slot.top };
         event.currentTarget.setPointerCapture(event.pointerId);
         setDragging(id);
     };
@@ -174,16 +158,14 @@ function Rows({ onMove, rows }: { onMove: (id: string, to: number) => void; rows
         }
         active.visualTop += event.clientY - active.pointerY;
         active.pointerY = event.clientY;
-        const el = nodes.current.get(id);
         const listEl = list.current;
-        if (!el || !listEl) {
+        if (!listEl) {
             return;
         }
-        el.style.transition = "none";
-        el.style.transform = `translateY(${active.visualTop - el.offsetTop}px)`;
+        slots.current.get(id)?.spring.jump({ top: active.visualTop });
         const pointer = event.clientY - listEl.getBoundingClientRect().top;
-        const slots = [...listEl.children].filter((slot): slot is HTMLElement => slot instanceof HTMLElement);
-        const to = slots.filter((slot) => slot.offsetTop + slot.offsetHeight / 2 < pointer).length;
+        const places = [...listEl.children].filter((each): each is HTMLElement => each instanceof HTMLElement);
+        const to = places.filter((each) => each.offsetTop + each.offsetHeight / 2 < pointer).length;
         const from = rows.findIndex((row) => row.id === id);
         // The dragged row counts as a slot above the pointer once it has moved past its own middle.
         const next = to > from ? to - 1 : to;
@@ -201,14 +183,8 @@ function Rows({ onMove, rows }: { onMove: (id: string, to: number) => void; rows
         }
         drag.current = null;
         setDragging(null);
-        const el = nodes.current.get(active.id);
-        if (!el) {
-            return;
-        }
-        const offset = translateYOf(el);
-        el.style.transform = "";
-        el.style.transition = "";
-        settle(active.id, el, offset);
+        const slot = slots.current.get(active.id);
+        slot?.spring.to({ top: slot.rest });
     };
     const onKey = (event: KeyboardEvent, id: string, name: string, index: number) => {
         const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -237,7 +213,7 @@ function Rows({ onMove, rows }: { onMove: (id: string, to: number) => void; rows
                             className={cn(
                                 "flex min-h-14 items-center gap-2 border-b px-2 py-2 sm:gap-3",
                                 raised &&
-                                    "bg-app-group border-app-rule rounded-app-sm relative z-10 border shadow-(--shadow-app-panel)"
+                                    "bg-app-group ring-app-rule rounded-app-sm relative z-10 border-b-transparent shadow-(--shadow-app-panel) ring-1"
                             )}
                             key={row.id}
                             ref={(node) => {
@@ -289,7 +265,7 @@ function Rows({ onMove, rows }: { onMove: (id: string, to: number) => void; rows
                                     row.kind === "liability" && "text-app-spend"
                                 )}
                             >
-                                <AccountMoney amount={row.balance} currency={row.currency} />
+                                <AccountMoney align="end" amount={row.balance} currency={row.currency} />
                             </span>
                         </div>
                     );
@@ -332,10 +308,9 @@ function CheckDate({ row }: { row: AccountRow }) {
     const date = useDateFormat();
     const { check, never, text } = checkTextOf(row.checkedAt, ledger, date, copy);
     return (
-        <span
-            className="inline-flex min-w-0 items-center gap-1.5"
-            data-motion="dissolve"
-            key={`${check ? "stale" : "fresh"}-${text}`}
+        <SwapText
+            className="[&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5"
+            swapKey={`${check ? "stale" : "fresh"}-${text}`}
         >
             <span
                 className={cn(
@@ -360,7 +335,7 @@ function CheckDate({ row }: { row: AccountRow }) {
                     {detail.check}
                 </button>
             ) : null}
-        </span>
+        </SwapText>
     );
 }
 
@@ -504,7 +479,10 @@ export function ReorderAccounts() {
                         title={list.cards}
                     />
                 </div>
-                <div className="flex min-w-0 flex-col gap-7 border-t pt-5 @[48rem]:border-t-0 @[48rem]:border-l @[48rem]:pt-0 @[48rem]:pl-7">
+                <div
+                    ref={reflow}
+                    className="flex min-w-0 flex-col gap-7 border-t pt-5 @[48rem]:border-t-0 @[48rem]:border-l @[48rem]:pt-0 @[48rem]:pl-7"
+                >
                     <section className="min-w-0">
                         <SectionHead
                             right={
@@ -516,7 +494,11 @@ export function ReorderAccounts() {
                         />
                         <div className="flex flex-col">
                             {previewRows.map((row) => (
-                                <div className="flex min-h-14 items-center gap-2.5 border-b py-2" key={row.id}>
+                                <div
+                                    className="flex min-h-14 items-center gap-2.5 border-b py-2"
+                                    data-flow={row.id}
+                                    key={row.id}
+                                >
                                     <AccountTile account={row.look} size="lg" />
                                     <div className="min-w-0 flex-1">
                                         <div className="text-app-body truncate font-[550]" title={row.name}>
@@ -530,14 +512,14 @@ export function ReorderAccounts() {
                                             row.kind === "liability" && "text-app-spend"
                                         )}
                                     >
-                                        <AccountMoney amount={row.balance} currency={row.currency} />
+                                        <AccountMoney align="end" amount={row.balance} currency={row.currency} />
                                     </span>
                                 </div>
                             ))}
                             <div className="text-app-label flex min-h-12 items-center justify-between gap-3 border-b py-2.5">
                                 <span className="font-semibold">{detail.bookTotal}</span>
                                 <span className="font-mono font-semibold whitespace-nowrap tabular-nums">
-                                    <AccountMoney amount={mainTotal} currency={ledger.currency} />
+                                    <AccountMoney align="end" amount={mainTotal} currency={ledger.currency} />
                                 </span>
                             </div>
                         </div>
@@ -549,7 +531,7 @@ export function ReorderAccounts() {
                                 <DetailRow key={book.code}>
                                     <span className="text-app-ink min-w-0 wrap-anywhere">{book.name}</span>
                                     <span className="shrink-0 font-mono font-medium whitespace-nowrap tabular-nums">
-                                        <AccountMoney amount={book.total} currency={book.code} />
+                                        <AccountMoney align="end" amount={book.total} currency={book.code} />
                                     </span>
                                 </DetailRow>
                             ))}

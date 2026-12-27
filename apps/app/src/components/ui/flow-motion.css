@@ -1,0 +1,16 @@
+/* What stays has mostly moved out of the way by the time the new part shows. */
+[data-flow-in] {
+    animation: app-dissolve-in var(--duration-app-dissolve) var(--ease-app-dissolve) 50ms both;
+}
+
+[data-flow-out] {
+    position: absolute;
+    margin: 0;
+    pointer-events: none;
+    animation: app-dissolve-out var(--duration-app-press) var(--ease-app-dissolve) both;
+}
+
+/* A copy would play the entrances of what it copied once more. */
+[data-flow-out] * {
+    animation: none !important;
+}

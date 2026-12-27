@@ -7,6 +7,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useDateFormat } from "@/components/dashboard/home/format";
+import { RowMark } from "@/components/dashboard/row-mark";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
@@ -15,6 +16,7 @@ import { addDays } from "@/lib/ledger";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
 import { monthEvents, upcomingOf } from "@/lib/recurring";
 import type { MonthEvent, RecurringModel, Schedule } from "@/lib/recurring";
+import { dayMark, rowMark } from "@/lib/row-mark";
 import { cn } from "@/lib/utils";
 import { weekStartIso } from "@/lib/week-start";
 
@@ -23,7 +25,6 @@ import type { ScheduleActions } from "./menu";
 import { ScheduleMenu } from "./menu";
 import { spent, weekSpending } from "./model";
 import { useAccountName, useCategoryLook, useChargeMoney, useDay, useRepeatText } from "./parts";
-import { useLeavingRows } from "./row-motion";
 import { ROW_HEAD, ROW_MAIN, ROW_WRAP } from "./row-style";
 import { useRowKeys } from "./use-row-keys";
 
@@ -160,11 +161,10 @@ function MonthRow({
         : repeat.short(chain.type, chain.every);
     const dayText = days.day(event.day, ledger.today);
     const grid = phone
-        ? "grid-cols-[4rem_minmax(0,1fr)_auto] gap-3 px-2.5 py-2"
-        : "grid-cols-[4.5rem_minmax(0,1fr)_5.5rem_7rem_5rem_2rem] gap-2 px-2";
-    const leaving = useLeavingRows();
+        ? "grid-cols-[minmax(4rem,auto)_minmax(0,1fr)_auto] gap-3 px-2.5 py-2"
+        : "grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_7rem_5rem_2rem] gap-2 px-2";
     return (
-        <div inert={leaving.has(schedule)} className={ROW_WRAP} data-lit={lit || undefined} data-month-row={rowKey}>
+        <div className={ROW_WRAP} data-flow={rowKey} data-lit={lit || undefined} data-month-row={rowKey}>
             <Collapsible open={expanded}>
                 <div
                     className={cn(
@@ -292,9 +292,12 @@ function MonthRow({
     );
 }
 
-function RailGroup({ children, right }: { children: ReactNode; right: ReactNode }) {
+function RailGroup({ children, id, right }: { children: ReactNode; id: string; right: ReactNode }) {
     return (
-        <div className="text-muted-foreground border-app-rule text-app-label flex min-h-10 items-center justify-between gap-3 border-b px-2 py-1 font-medium has-[+[data-lit=true]]:border-b-transparent">
+        <div
+            data-flow={id}
+            className="text-muted-foreground border-app-rule text-app-label flex min-h-10 items-center justify-between gap-3 border-b px-2 py-1 font-medium has-[+[data-lit=true]]:border-b-transparent"
+        >
             <span className="min-w-0 wrap-anywhere">{children}</span>
             <span className="dash-figure shrink-0 font-normal whitespace-nowrap">{right}</span>
         </div>
@@ -359,8 +362,8 @@ export function CalendarView({
         onDay(target, targetMonth === month ? undefined : targetMonth);
     };
 
-    const monthNav = (full: boolean) => (
-        <div className={cn("border-app-rule flex min-h-13 items-center gap-0.5 border-b px-1", full && "w-full")}>
+    const monthNav = (
+        <div className="border-app-rule flex min-h-13 items-center gap-0.5 border-b px-1">
             <Button
                 aria-label={copy.calendar.previousMonth.value}
                 className="size-7 max-xl:size-10"
@@ -371,7 +374,7 @@ export function CalendarView({
             >
                 <Glyph icon={ArrowLeft01Icon} size={16} />
             </Button>
-            <h2 aria-live="polite" className="text-app-title mx-1 font-semibold whitespace-nowrap">
+            <h2 aria-live="polite" className="text-app-title mx-1 min-w-38 text-center font-semibold whitespace-nowrap">
                 {format.monthYear(month)}
             </h2>
             <Button
@@ -385,7 +388,7 @@ export function CalendarView({
                 <Glyph icon={ArrowRight01Icon} size={16} />
             </Button>
             <Button
-                className={cn("max-sm:min-h-11", full ? "ms-auto" : "ms-2")}
+                className="ms-2 max-sm:min-h-11"
                 onClick={() => onMonth(null)}
                 size="sm"
                 type="button"
@@ -396,31 +399,7 @@ export function CalendarView({
         </div>
     );
 
-    if (inMonth.length === 0) {
-        return (
-            <div className="flex min-w-0 flex-col" data-recurring-list tabIndex={-1}>
-                {monthNav(true)}
-                <Empty className="gap-3 border-0 p-0 py-24">
-                    <EmptyHeader className="gap-2">
-                        <EmptyTitle className="text-app-heading font-semibold tracking-tight">
-                            {copy.calendar.emptyMonth({ month: format.month(month) })}
-                        </EmptyTitle>
-                        <EmptyDescription className="text-app-label text-muted-foreground max-w-[380px]">
-                            {copy.calendar.emptyMonthLine}
-                        </EmptyDescription>
-                    </EmptyHeader>
-                    {month === todayMonth ? null : (
-                        <EmptyContent>
-                            <Button onClick={() => onMonth(null)} size="sm" type="button" variant="outline">
-                                {copy.calendar.backToMonth({ month: format.month(todayMonth) })}
-                            </Button>
-                        </EmptyContent>
-                    )}
-                </Empty>
-            </div>
-        );
-    }
-
+    const emptyMonth = inMonth.length === 0;
     const [nextEvent] = sortEvents(
         events.filter((event) => event.kind !== "logged" && event.day > selected),
         locale
@@ -510,7 +489,7 @@ export function CalendarView({
     );
 
     const emptyDay = (
-        <div className="flex min-w-0 flex-col px-2">
+        <div className="flex min-w-0 flex-col px-2" data-flow="empty-day">
             <Empty className="gap-3 border-0 p-0 py-20">
                 <EmptyHeader className="gap-2">
                     <EmptyTitle className="text-app-heading font-semibold tracking-tight">
@@ -563,13 +542,17 @@ export function CalendarView({
             {rows(logged)}
             {due.length > 0 ? (
                 <>
-                    <RailGroup right={ledgerMoney.ledger(dueSpend)}>{copy.calendar.dueNow}</RailGroup>
+                    <RailGroup id="due" right={ledgerMoney.ledger(dueSpend)}>
+                        {copy.calendar.dueNow}
+                    </RailGroup>
                     {rows(due)}
                 </>
             ) : null}
             {planned.length > 0 ? (
                 <>
-                    <RailGroup right={paymentCount(planned.length)}>{copy.calendar.laterThisMonth}</RailGroup>
+                    <RailGroup id="planned" right={paymentCount(planned.length)}>
+                        {copy.calendar.laterThisMonth}
+                    </RailGroup>
                     {rows(planned)}
                 </>
             ) : null}
@@ -577,7 +560,7 @@ export function CalendarView({
     );
 
     const rail = phone ? (
-        <div className="border-app-rule min-w-0 border-t">
+        <div className="border-app-rule min-w-0 border-t" data-flow="day">
             {dayHeader}
             {dayList}
         </div>
@@ -589,114 +572,144 @@ export function CalendarView({
     );
 
     return (
-        <div className="flex min-w-0 flex-col xl:flex-row xl:items-start xl:gap-6" data-recurring-list tabIndex={-1}>
-            <div className="min-w-0 xl:w-80 xl:shrink-0">
-                {monthNav(false)}
-                <div className="pt-4">
-                    <div className="text-muted-foreground text-app-label grid grid-cols-7 text-center font-medium">
-                        {days.slice(0, WEEK).map((each) => (
-                            <span className="py-1.5" key={each}>
-                                {format.weekdayShort(each)}
-                            </span>
-                        ))}
-                    </div>
-                    <div data-month-grid>
-                        {weeks.map((week) => {
-                            const from = week[0] ?? `${month}-01`;
-                            const to = week.at(-1) ?? from;
-                            const total = weekSpending(events, month, from, to);
-                            return (
-                                <div className="border-app-rule border-b py-2.5" key={from}>
-                                    <div className="grid grid-cols-7">
-                                        {week.map((each) => {
-                                            const outside = !each.startsWith(month);
-                                            const isSelected = each === selected;
-                                            const dayEvents = byDay.get(each) ?? [];
-                                            const late = dayEvents.some(
-                                                (event) => event.kind === "due" && event.day < today
-                                            );
-                                            let tone = "text-app-ink";
-                                            if (late) {
-                                                tone = "text-app-danger-text";
-                                            } else if (outside) {
-                                                tone = "text-muted-foreground";
-                                            }
-                                            return (
-                                                <button
-                                                    aria-label={`${format.day(each, today)}, ${
-                                                        dayEvents.length === 1
-                                                            ? copy.chargesOne.value
-                                                            : copy.charges({ count: String(dayEvents.length) }).value
-                                                    }`}
-                                                    aria-pressed={isSelected}
-                                                    className={cn(
-                                                        "rounded-app-sm after:rounded-app-sm relative flex h-[38px] min-w-0 flex-col items-center gap-0.75 pt-1 transition-[background-color,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none after:pointer-events-none after:absolute after:inset-0 after:content-[''] focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-app-tint)]",
-                                                        isSelected &&
-                                                            "bg-app-fill after:shadow-[inset_0_0_0_1px_var(--color-app-tint)]",
-                                                        tone
-                                                    )}
-                                                    data-day={each}
-                                                    key={each}
-                                                    onClick={() => onDay(each)}
-                                                    onKeyDown={moveDayFocus}
-                                                    tabIndex={isSelected ? 0 : -1}
-                                                    type="button"
-                                                >
-                                                    <span className="dash-figure text-app-label leading-5">
-                                                        {Number(each.slice(8, 10))}
-                                                    </span>
-                                                    <span
-                                                        aria-hidden
+        <div
+            className="relative isolate flex min-w-0 flex-col xl:flex-row xl:items-start xl:gap-6"
+            data-recurring-list
+            ref={rowMark}
+            tabIndex={-1}
+        >
+            <RowMark />
+            <div className={cn("min-w-0", emptyMonth ? "flex-1" : "xl:w-80 xl:shrink-0")}>
+                {monthNav}
+                {emptyMonth ? (
+                    <Empty className="gap-3 border-0 p-0 py-24" data-flow="empty-month">
+                        <EmptyHeader className="gap-2">
+                            <EmptyTitle className="text-app-heading font-semibold tracking-tight">
+                                {copy.calendar.emptyMonth({ month: format.month(month) })}
+                            </EmptyTitle>
+                            <EmptyDescription className="text-app-label text-muted-foreground max-w-[380px]">
+                                {copy.calendar.emptyMonthLine}
+                            </EmptyDescription>
+                        </EmptyHeader>
+                        {month === todayMonth ? null : (
+                            <EmptyContent>
+                                <Button onClick={() => onMonth(null)} size="sm" type="button" variant="outline">
+                                    {copy.calendar.backToMonth({ month: format.month(todayMonth) })}
+                                </Button>
+                            </EmptyContent>
+                        )}
+                    </Empty>
+                ) : (
+                    <div className="pt-4" data-flow="month">
+                        <div className="text-muted-foreground text-app-label grid grid-cols-7 text-center font-medium">
+                            {days.slice(0, WEEK).map((each) => (
+                                <span className="py-1.5" key={new Date(each).getUTCDay()}>
+                                    {format.weekdayShort(each)}
+                                </span>
+                            ))}
+                        </div>
+                        <div className="relative isolate" data-month-grid ref={dayMark}>
+                            <RowMark />
+                            {weeks.map((week) => {
+                                const from = week[0] ?? `${month}-01`;
+                                const to = week.at(-1) ?? from;
+                                const total = weekSpending(events, month, from, to);
+                                return (
+                                    <div className="border-app-rule border-b py-2.5" data-flow={from} key={from}>
+                                        <div className="grid grid-cols-7">
+                                            {week.map((each) => {
+                                                const outside = !each.startsWith(month);
+                                                const isSelected = each === selected;
+                                                const dayEvents = byDay.get(each) ?? [];
+                                                const late = dayEvents.some(
+                                                    (event) => event.kind === "due" && event.day < today
+                                                );
+                                                let tone = "text-app-ink";
+                                                if (late) {
+                                                    tone = "text-app-danger-text";
+                                                } else if (outside) {
+                                                    tone = "text-muted-foreground";
+                                                }
+                                                return (
+                                                    <button
+                                                        aria-label={`${format.day(each, today)}, ${
+                                                            dayEvents.length === 1
+                                                                ? copy.chargesOne.value
+                                                                : copy.charges({ count: String(dayEvents.length) })
+                                                                      .value
+                                                        }`}
+                                                        aria-pressed={isSelected}
                                                         className={cn(
-                                                            "block size-1 rounded-full bg-current",
-                                                            dayEvents.length === 0 && "opacity-0",
-                                                            outside && dayEvents.length > 0 && "opacity-45"
+                                                            "rounded-app-sm after:rounded-app-sm relative flex h-[38px] min-w-0 flex-col items-center gap-0.75 pt-1 transition-[background-color,color] duration-(--duration-app-press) ease-(--ease-app-dissolve) outline-none after:pointer-events-none after:absolute after:inset-0 after:content-[''] focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-app-tint)]",
+                                                            isSelected &&
+                                                                "bg-app-fill after:shadow-[inset_0_0_0_1px_var(--color-app-tint)]",
+                                                            tone
                                                         )}
-                                                    />
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                    <div className="text-app-label flex items-center justify-between px-2.5 py-1">
-                                        <span className="text-muted-foreground">
-                                            {copy.calendar.weekRange({
-                                                from: date.day(from),
-                                                to: weekRangeText(from, to, (each) => date.day(each)),
+                                                        data-day={each}
+                                                        key={each}
+                                                        onClick={() => onDay(each)}
+                                                        onKeyDown={moveDayFocus}
+                                                        tabIndex={isSelected ? 0 : -1}
+                                                        type="button"
+                                                    >
+                                                        <span className="dash-figure text-app-label leading-5">
+                                                            {Number(each.slice(8, 10))}
+                                                        </span>
+                                                        <span
+                                                            aria-hidden
+                                                            className={cn(
+                                                                "block size-1 rounded-full bg-current",
+                                                                dayEvents.length === 0 && "opacity-0",
+                                                                outside && dayEvents.length > 0 && "opacity-45"
+                                                            )}
+                                                        />
+                                                    </button>
+                                                );
                                             })}
-                                        </span>
-                                        <span
-                                            className={cn(
-                                                "dash-figure",
-                                                total > 0 ? "font-medium" : "text-muted-foreground"
-                                            )}
-                                        >
-                                            {cash.plain(total)}
-                                        </span>
+                                        </div>
+                                        <div className="text-app-label flex items-center justify-between px-2.5 py-1">
+                                            <span className="text-muted-foreground">
+                                                {copy.calendar.weekRange({
+                                                    from: date.day(from),
+                                                    to: weekRangeText(from, to, (each) => date.day(each)),
+                                                })}
+                                            </span>
+                                            <span
+                                                className={cn(
+                                                    "dash-figure",
+                                                    total > 0 ? "font-medium" : "text-muted-foreground"
+                                                )}
+                                            >
+                                                {cash.plain(total)}
+                                            </span>
+                                        </div>
                                     </div>
-                                </div>
-                            );
-                        })}
+                                );
+                            })}
+                        </div>
+                        <dl className="border-app-rule mt-1 border-t" data-flow="totals">
+                            <div className="border-app-rule text-app-label flex min-h-10 items-center justify-between gap-3 border-b py-2.5">
+                                <dt>{copy.calendar.monthSpending({ month: format.month(month) })}</dt>
+                                <dd className="dash-figure font-medium">{cash.plain(spent(inMonth))}</dd>
+                            </div>
+                            <div className="text-app-label flex min-h-10 items-center justify-between gap-3 py-2.5">
+                                <dt>{copy.calendar.income}</dt>
+                                <dd
+                                    className={cn(
+                                        "dash-figure",
+                                        accent.key === "pine"
+                                            ? "text-app-ink font-semibold"
+                                            : "text-app-income font-medium"
+                                    )}
+                                >
+                                    {cash.signed(earned(inMonth), true)}
+                                </dd>
+                            </div>
+                        </dl>
                     </div>
-                    <dl className="border-app-rule mt-1 border-t">
-                        <div className="border-app-rule text-app-label flex min-h-10 items-center justify-between gap-3 border-b py-2.5">
-                            <dt>{copy.calendar.monthSpending({ month: format.month(month) })}</dt>
-                            <dd className="dash-figure font-medium">{cash.plain(spent(inMonth))}</dd>
-                        </div>
-                        <div className="text-app-label flex min-h-10 items-center justify-between gap-3 py-2.5">
-                            <dt>{copy.calendar.income}</dt>
-                            <dd
-                                className={cn(
-                                    "dash-figure",
-                                    accent.key === "pine" ? "text-app-ink font-semibold" : "text-app-income font-medium"
-                                )}
-                            >
-                                {cash.signed(earned(inMonth), true)}
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
+                )}
             </div>
-            {rail}
+            {emptyMonth ? null : rail}
         </div>
     );
 }

@@ -1,15 +1,5 @@
 import { useHotkeys } from "@tanstack/react-hotkeys";
-import { useState } from "react";
 import type { RefObject } from "react";
-
-/** A panel opened after the first paint slides in; one open on the first paint must not. */
-export function useDockOpening(id: string | null) {
-    const [dock, setDock] = useState({ animate: false, id });
-    if (dock.id !== id) {
-        setDock({ animate: true, id });
-    }
-    return dock.animate;
-}
 
 interface DockedKeysProps {
     active: boolean;

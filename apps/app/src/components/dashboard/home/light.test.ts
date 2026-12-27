@@ -338,6 +338,7 @@ describe("Home on the rows since thirteen months back", () => {
         const ledger = prepareLedger(recent, NOW, opening);
         expect(viewCovered(ledger, october, "/budgets", {})).toBe(true);
         expect(budgetsOverview(ledger, october)).toStrictEqual(budgetsOverview(prepareLedger(all, NOW), october));
+        expect(viewCovered(ledger, october, "/budgets", { tab: "over" })).toBe(true);
         expect(viewCovered(ledger, october, "/budgets", { q: "food" })).toBe(false);
         const carrying = opened(books({ rollover: true }));
         expect(viewCovered(prepareLedger(carrying.recent, NOW, carrying.opening), october, "/budgets", {})).toBe(false);
