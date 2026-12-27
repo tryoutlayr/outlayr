@@ -51,7 +51,7 @@ function match(category: Category, query: string, parent: Category | null): Cate
 }
 
 /** Flat, so a child is one tap away; tree order is kept so results do not reshuffle between keystrokes. */
-export function searchCategoryTree(tree: CategoryWithChildren[], query: string): CategoryMatch[] {
+export function searchCategoryTree(tree: readonly CategoryWithChildren[], query: string): CategoryMatch[] {
     const needle = categorySearchKey(query);
     if (needle.length === 0) {
         return [];
@@ -73,7 +73,10 @@ export function searchCategoryTree(tree: CategoryWithChildren[], query: string):
 }
 
 /** Otherwise every parent starts collapsed and a selected subcategory reads as unset. */
-export function expandedForSelectedCategory(tree: CategoryWithChildren[], selectedId: string | null): Set<string> {
+export function expandedForSelectedCategory(
+    tree: readonly CategoryWithChildren[],
+    selectedId: string | null
+): Set<string> {
     if (selectedId == null) {
         return new Set();
     }

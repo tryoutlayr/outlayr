@@ -4,7 +4,7 @@ import type { Database } from "@/db/client";
 import { categories, transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
 
-import { recentCategoryIdsQuery } from "./category-recents";
+import { frequentCategoryIdsQuery, recentCategoryIdsQuery } from "./category-recents";
 
 let clock = 0;
 
@@ -81,5 +81,38 @@ describe("recentCategoryIdsQuery", () => {
         log(db, "paycheck", { income: true });
         expect(ids(db, false)).toStrictEqual(["groceries"]);
         expect(ids(db, true)).toStrictEqual(["paycheck"]);
+    });
+});
+
+describe("frequentCategoryIdsQuery", () => {
+    const DAY = 86_400;
+    const now = 200 * DAY;
+
+    function frequent(db: Database): (string | null)[] {
+        return frequentCategoryIdsQuery(db, false, now * 1000)
+            .all()
+            .map((row) => row.categoryId);
+    }
+
+    it("ranks by uses in the last 90 days, not by the latest one", () => {
+        const db = migratedDatabase();
+        log(db, "coffee", { at: now - 20 * DAY });
+        log(db, "coffee", { at: now - 19 * DAY });
+        log(db, "pets", { at: now - DAY });
+        for (const back of [120, 121, 122]) {
+            log(db, "travel", { at: now - back * DAY });
+        }
+        for (const ahead of [5, 6, 7]) {
+            log(db, "rent", { at: now + ahead * DAY });
+        }
+        expect(frequent(db)).toStrictEqual(["coffee", "pets"]);
+    });
+
+    it("counts neither deleted entries nor income", () => {
+        const db = migratedDatabase();
+        log(db, "coffee", { at: now - DAY });
+        log(db, "pets", { at: now - 2 * DAY, deleted: true });
+        log(db, "salary", { at: now - 3 * DAY, income: true });
+        expect(frequent(db)).toStrictEqual(["coffee"]);
     });
 });

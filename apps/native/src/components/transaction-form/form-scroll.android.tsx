@@ -77,6 +77,7 @@ function useKeyboardOverlap(
 // No identity curtain: below Android's opaque app bar it is a band with a hard top edge. No blur behind the picker
 // either: a Material sheet brings its own scrim.
 export const FormScroll: typeof FormScrollBase = ({
+    behind = false,
     bottomInset,
     children,
     covered = false,
@@ -107,7 +108,12 @@ export const FormScroll: typeof FormScrollBase = ({
 
     return (
         <FormScrollContext value={control}>
-            <View className={covered ? undefined : "flex-1"} onLayout={revealFocused} ref={frame}>
+            <View
+                className={covered ? undefined : "flex-1"}
+                importantForAccessibility={behind ? "no-hide-descendants" : "auto"}
+                onLayout={revealFocused}
+                ref={frame}
+            >
                 <ScrollView
                     className={covered ? "hidden" : undefined}
                     contentContainerStyle={{

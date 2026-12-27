@@ -19,6 +19,7 @@ import type {
     TransactionStage as TransactionStageBase,
     TransactionStageProps,
 } from "./stage";
+import { StageSurface } from "./stage-surface";
 import { useKeyboardShown } from "./use-keyboard-shown";
 import { useStageBack } from "./use-stage-back";
 import { useStageInline } from "./use-stage-inline";
@@ -137,6 +138,7 @@ export const TransactionStage: typeof TransactionStageBase = ({
     backLabel,
     bare = false,
     children,
+    fills = false,
     footer,
     forward = true,
     grow = false,
@@ -211,8 +213,8 @@ export const TransactionStage: typeof TransactionStageBase = ({
             )}
 
             <Animated.View
-                className={cn(bare ? undefined : "pt-3", grow && "grow")}
-                entering={stageBodyEntering(forward)}
+                className={cn(bare ? undefined : "pt-3", grow && "grow", fills && !inline && "flex-1")}
+                entering={fills ? undefined : stageBodyEntering(forward)}
                 key={stepKey}
                 testID="stage-body"
             >
@@ -236,20 +238,25 @@ export const TransactionStage: typeof TransactionStageBase = ({
         );
     }
 
+    const edge = bare ? "pt-2" : "pt-[15px]";
+
     return (
         <FontScaleCapContext value={fontScaleCap}>
-            <View
-                className={cn(
-                    bare ? "pt-2" : "pt-[15px]",
-                    inline ? null : cn("px-4", bare ? null : "bg-m3-surface-container rounded-t-[28px]"),
-                    grow && "grow"
-                )}
-                style={inline ? undefined : bottomPad}
-            >
-                {content}
-
-                {inline ? null : button}
-            </View>
+            {inline ? (
+                <View className={cn(edge, grow && "grow")}>{content}</View>
+            ) : (
+                <StageSurface
+                    className={bare ? edge : cn(edge, "rounded-t-[28px]")}
+                    fill={bare ? null : "bg-m3-surface-container"}
+                    fills={fills}
+                    footer={button}
+                    footerStyle={bottomPad}
+                    grow={grow}
+                    gutter="px-4"
+                >
+                    {content}
+                </StageSurface>
+            )}
         </FontScaleCapContext>
     );
 };

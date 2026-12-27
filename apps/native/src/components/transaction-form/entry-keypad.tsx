@@ -180,6 +180,8 @@ interface KeypadProps {
     income: boolean;
     minorUnits: number;
     onAmountChange: (value: string) => void;
+    /** Every category, in the full form. */
+    onBrowse: () => void;
     onExpand: () => void;
     onKindChange: () => void;
     onPick: (step: "account" | "amount" | "category") => void;
@@ -201,6 +203,7 @@ export function EntryKeypad({
     income,
     minorUnits,
     onAmountChange,
+    onBrowse,
     onExpand,
     onKindChange,
     onPick,
@@ -301,13 +304,26 @@ export function EntryKeypad({
                     {picker ? (
                         <View className="grow gap-2">
                             {picker}
-                            <Pressable
-                                accessibilityRole="button"
-                                className="min-h-12 items-center justify-center"
-                                onPress={back}
-                            >
-                                <Text className="text-tint text-body font-sans-medium">{t("common.back")}</Text>
-                            </Pressable>
+                            <View className="flex-row flex-wrap justify-center gap-x-8">
+                                <Pressable
+                                    accessibilityRole="button"
+                                    className="min-h-12 items-center justify-center"
+                                    onPress={back}
+                                >
+                                    <Text className="text-tint text-body font-sans-medium">{t("common.back")}</Text>
+                                </Pressable>
+                                {step === "category" ? (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        className="min-h-12 items-center justify-center"
+                                        onPress={onBrowse}
+                                    >
+                                        <Text className="text-tint text-body font-sans-medium">
+                                            {t("transaction.category.all")}
+                                        </Text>
+                                    </Pressable>
+                                ) : null}
+                            </View>
                         </View>
                     ) : (
                         <AmountNumpad

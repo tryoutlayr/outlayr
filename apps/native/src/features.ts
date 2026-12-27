@@ -228,6 +228,19 @@ export const features = {
             { see: "Groceries" },
         ],
     },
+    "find-category": {
+        link: "/transactions/create?amount=12&note=Farmatodo",
+        proves: "All opens every category over the form with search on top, and a pick lands in the sentence.",
+        says: ["search categories when adding an expense", "see all categories", "find a category faster"],
+        steps: [
+            { press: 'label="Category" role="button" || label="Category, a category" role="button"' },
+            { press: 'label="All" role="button"' },
+            { fill: ['id="category-search" editable="true"', "groc"] },
+            { press: 'label="Groceries" role="button"' },
+            { press: 'label="Add Transaction"' },
+            { see: "Add another" },
+        ],
+    },
     "duplicate-entry-hint": {
         link: "/transactions/create?amount=12&note=Farmatodo",
         proves: "Typing an entry that matches one already logged that day names it under the sentence, and Save stays open.",

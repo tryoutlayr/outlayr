@@ -1,13 +1,7 @@
 import { BottomSheetModal, BottomSheetScrollView } from "@expo/ui/community/bottom-sheet";
-import Cancel01Icon from "@hugeicons-pro/core-stroke-rounded/Cancel01Icon";
-import PlusSignIcon from "@hugeicons-pro/core-stroke-rounded/PlusSignIcon";
-import Search01Icon from "@hugeicons-pro/core-stroke-rounded/Search01Icon";
-import { HugeiconsIcon } from "@hugeicons/react-native";
-import { InputGroup } from "panelui-native/components/input-group";
 import { useRef, useState } from "react";
-import type { ReactNode, Ref } from "react";
-import { Platform, Pressable, View } from "react-native";
-import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import type { Ref } from "react";
+import { Platform, View } from "react-native";
 
 import { SheetGestureRoot } from "@/components/sheet-gesture-root";
 import { useSheetBottomPadding } from "@/components/use-sheet-insets";
@@ -15,28 +9,16 @@ import { useCategoriesByNamespace } from "@/data/categories";
 import type { Category } from "@/data/categories-core";
 import { useRecentCategoryIds } from "@/data/category-recents";
 import type { Database } from "@/db/client";
-import { expandedForSelectedCategory, searchCategoryTree } from "@/domain/category-search";
 import { useSheetSurface } from "@/hooks/use-sheet-surface";
 import { useTranslation } from "@/i18n/context";
 import { mergeRefs } from "@/lib/merge-refs";
-import { DISSOLVE_MS, EASE_DISSOLVE, EASE_OUT } from "@/theme/motion";
-import { useColors } from "@/theme/use-colors";
 
-import {
-    CATEGORY_PICKER_HANDLE,
-    CategoryPickerGroup,
-    CategoryPickerHeader,
-    CategoryRow,
-    RecentChip,
-} from "./category-picker-chrome";
+import { CATEGORY_PICKER_HANDLE, CategoryPickerHeader, RecentChip } from "./category-picker-chrome";
+import { CategorySearchField, CategoryTree } from "./category-tree";
 import { Text } from "./text";
 
 // Android lays the list out at the tallest detent, so a lower one leaves its last rows off screen.
 const SNAP_POINTS = Platform.OS === "android" ? ["92%"] : ["65%", "92%"];
-
-const CARD_LAYOUT = LinearTransition.duration(300).easing(EASE_OUT.factory());
-const CHILD_IN = FadeIn.duration(DISSOLVE_MS).easing(EASE_DISSOLVE.factory());
-const CHILD_OUT = FadeOut.duration(DISSOLVE_MS).easing(EASE_DISSOLVE.factory());
 
 interface CategoryPickerSheetProps {
     db: Database;
@@ -65,18 +47,15 @@ export function CategoryPickerSheet({
     ref,
 }: CategoryPickerSheetProps) {
     const t = useTranslation();
-    const colors = useColors();
     const sheetSurface = useSheetSurface();
     const offered = useCategoriesByNamespace(db, income);
     const recentIds = useRecentCategoryIds(db, income);
     const sheetRef = useRef<BottomSheetModal>(null);
     const [query, setQuery] = useState("");
-    const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+    const [turn, setTurn] = useState(0);
     const sheetBottom = useSheetBottomPadding(0);
 
     const setRefs = mergeRefs(sheetRef, ref);
-
-    const [seededFor, setSeededFor] = useState<string | null | undefined>(undefined);
 
     const blocked = new Set(excludeIds);
     // A blocked parent stays as a container while it holds pickable children: budgets are unique per exact id.
@@ -90,31 +69,8 @@ export function CategoryPickerSheet({
                           : parent
                   )
                   .filter((parent) => !blocked.has(parent.id) || parent.children.length > 0);
-    if (categories.length > 0 && seededFor !== selectedId) {
-        setSeededFor(selectedId);
-        const holder = expandedForSelectedCategory(categories, selectedId);
-        if (holder.size > 0) {
-            setExpanded((prev) => new Set([...prev, ...holder]));
-        }
-    }
-
-    const toggle = (id: string) => {
-        setExpanded((prev) => {
-            const next = new Set(prev);
-            if (next.has(id)) {
-                next.delete(id);
-            } else {
-                next.add(id);
-            }
-            return next;
-        });
-    };
 
     const dismiss = () => sheetRef.current?.dismiss();
-
-    const trimmed = query.trim();
-    const searching = trimmed.length > 0;
-    const matches = searchCategoryTree(categories, query).filter((match) => !blocked.has(match.category.id));
 
     const byId = new Map<string, Category>();
     for (const parent of categories) {
@@ -127,55 +83,12 @@ export function CategoryPickerSheet({
         .map((id) => byId.get(id))
         .filter((category): category is Category => category != null && !blocked.has(category.id));
 
-    const create = () => onCreate?.(trimmed);
-    const clearQuery = () => setQuery("");
-    // The sheet outlives a dismiss, so a hand-collapsed parent would hide the selected child's checkmark on later
-    // presents. Reset here, since presenting changes neither of the effect's deps.
+    // The sheet outlives a dismiss, so a fresh tree is what shows the selected child again on the next present.
     const handleDismiss = () => {
-        clearQuery();
-        setExpanded(expandedForSelectedCategory(categories, selectedId));
+        setQuery("");
+        setTurn((current) => current + 1);
         onDismiss?.();
     };
-
-    let searchPanel: ReactNode = null;
-    if (searching && matches.length === 0) {
-        searchPanel = (
-            <View className="items-center px-2 pt-8">
-                <Text className="text-muted text-subtitle text-center">
-                    {t("transaction.category.noMatches", { query: trimmed })}
-                </Text>
-                {onCreate ? (
-                    <Pressable
-                        accessibilityRole="button"
-                        className="bg-surface mt-3.5 flex-row items-center gap-2 rounded-full px-4 py-2 active:opacity-60"
-                        onPress={create}
-                        testID="category-create"
-                    >
-                        <HugeiconsIcon color={colors.tint} icon={PlusSignIcon} size={15} strokeWidth={2} />
-                        <Text className="font-sans-medium text-callout text-foreground">
-                            {t("transaction.category.createNamed", { query: trimmed })}
-                        </Text>
-                    </Pressable>
-                ) : null}
-            </View>
-        );
-    } else if (searching) {
-        searchPanel = (
-            <CategoryPickerGroup>
-                {matches.map((match, index) => (
-                    <CategoryRow
-                        category={match.category}
-                        crumb={match.parent?.name ?? null}
-                        divided={index > 0}
-                        highlight={match}
-                        key={match.category.id}
-                        onSelect={onSelect}
-                        selected={match.category.id === selectedId}
-                    />
-                ))}
-            </CategoryPickerGroup>
-        );
-    }
 
     return (
         <BottomSheetModal
@@ -191,35 +104,7 @@ export function CategoryPickerSheet({
                 <CategoryPickerHeader onClose={dismiss} title={t("categories.kind.category")} />
 
                 <View className="px-5 pt-3 pb-3">
-                    <InputGroup>
-                        <InputGroup.Prefix className="px-2.5" isDecorative>
-                            <HugeiconsIcon color={colors.muted} icon={Search01Icon} size={16} strokeWidth={2} />
-                        </InputGroup.Prefix>
-                        <InputGroup.Input
-                            autoCapitalize="none"
-                            autoCorrect={false}
-                            clearButtonMode="never"
-                            onChangeText={setQuery}
-                            placeholder={t("transaction.category.search")}
-                            returnKeyType="search"
-                            size="sm"
-                            testID="category-search"
-                            value={query}
-                        />
-                        {searching ? (
-                            <InputGroup.Suffix className="px-2.5">
-                                <Pressable
-                                    accessibilityLabel={t("common.clearSearch")}
-                                    accessibilityRole="button"
-                                    hitSlop={{ bottom: 15, left: 10, right: 12, top: 15 }}
-                                    onPress={clearQuery}
-                                    testID="category-search-clear"
-                                >
-                                    <HugeiconsIcon color={colors.muted} icon={Cancel01Icon} size={15} strokeWidth={2} />
-                                </Pressable>
-                            </InputGroup.Suffix>
-                        ) : null}
-                    </InputGroup>
+                    <CategorySearchField onChange={setQuery} query={query} />
                 </View>
 
                 <BottomSheetScrollView
@@ -230,9 +115,7 @@ export function CategoryPickerSheet({
                     showsVerticalScrollIndicator={false}
                     style={{ flex: 1 }}
                 >
-                    {searching ? (
-                        searchPanel
-                    ) : (
+                    {query.trim().length === 0 ? (
                         <>
                             {recents.length > 0 ? (
                                 <>
@@ -244,46 +127,18 @@ export function CategoryPickerSheet({
                                     </View>
                                 </>
                             ) : null}
-
                             <GroupCaption text={t("transaction.category.all")} />
-                            <CategoryPickerGroup>
-                                {categories.map((parent, index) => {
-                                    const isExpanded = expanded.has(parent.id);
-                                    return (
-                                        <Animated.View key={parent.id} layout={CARD_LAYOUT}>
-                                            <CategoryRow
-                                                category={parent}
-                                                childCount={parent.children.length}
-                                                divided={index > 0}
-                                                excluded={blocked.has(parent.id)}
-                                                expanded={isExpanded}
-                                                onSelect={onSelect}
-                                                onToggle={toggle}
-                                                selected={parent.id === selectedId}
-                                            />
-                                            {isExpanded
-                                                ? parent.children.map((child) => (
-                                                      <Animated.View
-                                                          entering={CHILD_IN}
-                                                          exiting={CHILD_OUT}
-                                                          key={child.id}
-                                                      >
-                                                          <CategoryRow
-                                                              category={child}
-                                                              divided
-                                                              indented
-                                                              onSelect={onSelect}
-                                                              selected={child.id === selectedId}
-                                                          />
-                                                      </Animated.View>
-                                                  ))
-                                                : null}
-                                        </Animated.View>
-                                    );
-                                })}
-                            </CategoryPickerGroup>
                         </>
-                    )}
+                    ) : null}
+                    <CategoryTree
+                        blocked={blocked}
+                        categories={categories}
+                        key={turn}
+                        onCreate={onCreate}
+                        onSelect={onSelect}
+                        query={query}
+                        selectedId={selectedId}
+                    />
                 </BottomSheetScrollView>
             </SheetGestureRoot>
         </BottomSheetModal>

@@ -62,6 +62,8 @@ interface CardFeeOptions {
     fee: FeeDraft | null;
     feeCategoryId: string | null;
     form: FeeForm;
+    /** Omitted on the wide form, which lists every category at once. */
+    frequentCategoryIds: readonly string[] | undefined;
     income: boolean;
     initial: Transaction | undefined;
     mode: "create" | "edit";
@@ -81,6 +83,7 @@ export function useCardFee({
     fee,
     feeCategoryId,
     form,
+    frequentCategoryIds,
     income,
     initial,
     mode,
@@ -286,7 +289,9 @@ export function useCardFee({
         feeCategory: (): StageStepContent => ({
             body: (
                 <StepCategory
+                    browsing={stage.browsing}
                     categories={categories}
+                    frequentIds={frequentCategoryIds}
                     onCreate={() => router.push("/settings/categories/create")}
                     onSelect={(picked) => {
                         form.setFieldValue("feeCategoryId", picked.id);

@@ -264,6 +264,20 @@ const transaction = {
             fr: "Choisissez d'abord une catégorie",
             pt: "Primeiro escolha uma categoria",
         }),
+        "transaction.category.showAll": t({
+            en: "All",
+            de: "Alle",
+            es: "Todas",
+            fr: "Toutes",
+            pt: "Todas",
+        }),
+        "transaction.category.showLess": t({
+            en: "Less",
+            de: "Weniger",
+            es: "Menos",
+            fr: "Moins",
+            pt: "Menos",
+        }),
         "transaction.category.search": t({
             en: "Search categories",
             de: "Kategorien suchen",

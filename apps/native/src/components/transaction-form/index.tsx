@@ -14,12 +14,14 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, View, useWindowDim
 import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { HEADER_HEIGHT } from "@/components/editor-style";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { shallowEqual } from "@/components/form/shallow-equal";
 import { holdSubmitting, pressSubmit } from "@/components/form/submit-guard";
 import { SubscribeFields } from "@/components/form/subscribe-fields";
 import type { IdentitySelection } from "@/components/identity-picker-shared";
 import { ReceiptLines } from "@/components/receipt/receipt-lines";
+import { cn } from "@/components/tw";
 import { useAppSettings, useSetting } from "@/contexts/display-settings-context";
 import { useIdentityReads } from "@/contexts/identity-draft-context";
 import { useBankAccounts, usePeople } from "@/data/accounts";
@@ -29,6 +31,7 @@ import type { AttachmentDraft } from "@/data/attachments-core";
 import { useCategoriesByNamespace } from "@/data/categories";
 import { presetLabel } from "@/data/categories-core";
 import type { Category } from "@/data/categories-core";
+import { useFrequentCategoryIds } from "@/data/category-recents";
 import { useFavouriteCurrencies } from "@/data/favourite-currencies";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useRecentMerchants } from "@/data/merchant-history";
@@ -37,6 +40,7 @@ import type { Transaction } from "@/data/transactions-core";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
 import { rowAmountLabel } from "@/domain/amount-label";
+import { pendingCategoryFor } from "@/domain/category-presets";
 import type { PendingCategory } from "@/domain/category-presets";
 import { computeCurtainHues } from "@/domain/curtain-hues";
 import { suggestMerchants } from "@/domain/merchant-suggest";
@@ -93,6 +97,7 @@ import { StagePartContext, TransactionStage } from "./stage/stage";
 import type { StageFooter } from "./stage/stage";
 import { advanceFrom, backStepOf, entryWhole, footerPlan, offersSaveDays, STEP_SLOTS } from "./stage/stage-steps";
 import type { GuidedAnswers, StageNavigation, StagePosition, StageStep, StageStepContent } from "./stage/stage-steps";
+import { StageRiseContext, useStageRise } from "./stage/stage-surface";
 import { StageTabs } from "./stage/stage-tabs";
 import { StepAccount } from "./stage/step-account";
 import type { OtherProfileAccounts } from "./stage/step-account";
@@ -237,6 +242,13 @@ export function TransactionForm(props: TransactionFormProps) {
     const [notesSeed] = useState(() => restore?.notes ?? initial?.details ?? copyOf?.details ?? seed?.details ?? "");
     const storedReceipt = parseReceipt(initial?.receipt);
     const [saveFailure, setSaveFailure] = useState<string | null>(null);
+    const [browse, setBrowse] = useState(false);
+    const failSave = (message: string) => {
+        haptics("error");
+        // The open category list covers the message.
+        setBrowse(false);
+        setSaveFailure(message);
+    };
 
     // Frozen at mount: `useForm` re-applies changed `defaultValues` while untouched, and `date`/`endDate` are
     // `new Date()` here, so an inline object would re-seed both to now every render.
@@ -277,8 +289,7 @@ export function TransactionForm(props: TransactionFormProps) {
         const refusal =
             peopleSplit.refusal(amount) ?? split.refusal(myShare, entry.currency) ?? installmentOrder.problem(amount);
         if (refusal !== null) {
-            haptics("error");
-            setSaveFailure(refusal);
+            failSave(refusal);
             return null;
         }
 
@@ -311,8 +322,7 @@ export function TransactionForm(props: TransactionFormProps) {
                     Effect.logError("Entry move failed", cause).pipe(
                         Effect.andThen(
                             Effect.sync(() => {
-                                haptics("error");
-                                setSaveFailure(t("transaction.move.failed"));
+                                failSave(t("transaction.move.failed"));
                                 return false;
                             })
                         )
@@ -340,15 +350,11 @@ export function TransactionForm(props: TransactionFormProps) {
                 tags: tags.commitOf(value),
             },
             onMissingCategory: () => flags.flag("category"),
-            onMissingRate: () => {
-                haptics("error");
-                setSaveFailure(t("transaction.people.missingRate"));
-            },
+            onMissingRate: () => failSave(t("transaction.people.missingRate")),
             onSaveFailed: () => {
                 // Say so: un-dimming the CTA in silence reads as a missed tap. Pinned under the header, since a toast
                 // would sit under this sheet and the footer must stay pressable.
-                haptics("error");
-                setSaveFailure(t("transaction.save.failedBody"));
+                failSave(t("transaction.save.failedBody"));
             },
             onSaved: () => {
                 haptics("success");
@@ -493,22 +499,33 @@ export function TransactionForm(props: TransactionFormProps) {
     const stageFills =
         !stageInline && (stageStep === "date" || stageStep === "endDate") && dateOutgrowsStage(windowHeight, insets);
     const stagePart = stageFills ? "fill" : null;
+    // The wide form's stage already lists every category.
+    const browsing = browse && isCategoryStep(stageStep) && !(wide && !compact);
+    const browseFills = browsing && !stageInline;
     const stageRoom = stageFills ? "flex-1" : undefined;
+    const rise = useStageRise(browseFills, BROWSE_TOP);
     const [stageTurn, setStageTurn] = useState(0);
     const stageTarget = `stage-${stageTurn}`;
     // Bumped by every tap and step change: a pending pick presses only while it is the latest thing the user did.
     const namePickRef = useRef(0);
+    const setBrowsing = (next: boolean) => {
+        if (next !== browse) {
+            Keyboard.dismiss();
+            setBrowse(next);
+        }
+    };
     const goStage = (step: StageStep, forward: boolean) => {
         namePickRef.current += 1;
         // Unconditional: no step arrives focused, so a standing keyboard would cover the arriving one.
         Keyboard.dismiss();
         rest?.onWake();
+        setBrowsing(false);
         setStage({ forward, step });
         setStageTurn((turn) => turn + 1);
     };
     const enterStep = (step: StageStep) => goStage(step, true);
     const leaveTo = (step: StageStep) => goStage(step, false);
-    const navigation: StageNavigation = { enter: enterStep, leave: leaveTo, step: stageStep };
+    const navigation: StageNavigation = { browsing, enter: enterStep, leave: leaveTo, step: stageStep };
 
     const flags = useMissingFlags();
     const rate = useEntryRate({
@@ -527,6 +544,7 @@ export function TransactionForm(props: TransactionFormProps) {
     });
 
     const categoriesForNamespace = useCategoriesByNamespace(db, income);
+    const frequentCategoryIds = useFrequentCategoryIds(db, income);
     const allAccounts = useBankAccounts(db);
     const canExchange = useCanExchange();
     const people = usePeople(db);
@@ -584,6 +602,7 @@ export function TransactionForm(props: TransactionFormProps) {
         fee,
         feeCategoryId,
         form,
+        frequentCategoryIds: wide && !compact ? undefined : frequentCategoryIds,
         income,
         initial,
         mode,
@@ -610,6 +629,12 @@ export function TransactionForm(props: TransactionFormProps) {
     const selectCategory = (picked: Category) => {
         form.setFieldValue("category", picked);
         form.setFieldValue("pendingCategory", null);
+        lookup.claim("category");
+        flags.clear("category");
+    };
+    const createCategoryNamed = (name: string) => {
+        form.setFieldValue("category", null);
+        form.setFieldValue("pendingCategory", pendingCategoryFor(name, null));
         lookup.claim("category");
         flags.clear("category");
     };
@@ -657,7 +682,8 @@ export function TransactionForm(props: TransactionFormProps) {
     const createAccount = useCreateAccount();
     const containerHeight = useSharedValue(0);
     const [layoutHeight, setLayoutHeight] = useState(0);
-    const keyboardOffset = layoutHeight === 0 ? 0 : Math.max(windowHeight - layoutHeight, 0);
+    const [formTop, setFormTop] = useState(0);
+    const keyboardOffset = layoutHeight === 0 ? 0 : Math.max(windowHeight - layoutHeight, 0) + formTop;
     const heroRestTop = useDerivedValue(() => HERO_REST_TOP);
     const announceSaved = (value: TransactionFormValues, amount: number) => {
         const chosen = value.category ?? value.pendingCategory;
@@ -729,10 +755,7 @@ export function TransactionForm(props: TransactionFormProps) {
         isSubscription,
         moveSelected: move.selection !== null,
         onEdit: () => setEdited(true),
-        reportSaveFailure: (message) => {
-            haptics("error");
-            setSaveFailure(message);
-        },
+        reportSaveFailure: failSave,
         restored: restore?.people ?? copyOf?.people,
         stage: navigation,
     });
@@ -758,10 +781,7 @@ export function TransactionForm(props: TransactionFormProps) {
         initial,
         mode,
         onEdit: () => setEdited(true),
-        onFailure: (message) => {
-            haptics("error");
-            setSaveFailure(message);
-        },
+        onFailure: failSave,
         restored: restore?.attachments,
         seeded: seed?.attachment,
     });
@@ -1043,8 +1063,19 @@ export function TransactionForm(props: TransactionFormProps) {
                 return {
                     body: (
                         <StepCategory
+                            browsing={browsing}
                             categories={categoriesForNamespace}
-                            onCreate={() => router.push("/settings/categories/create")}
+                            frequentIds={frequentCategoryIds}
+                            onCreateNamed={(name) => {
+                                createCategoryNamed(name);
+                                advance("category", amountNumber, merchant);
+                            }}
+                            onCreate={() =>
+                                router.push({
+                                    params: { income: income ? "1" : "0" },
+                                    pathname: "/settings/categories/create",
+                                })
+                            }
                             onExchange={exchangeOffered ? () => handOffExchange(amountNumber, merchant) : undefined}
                             onSelect={(picked) => {
                                 selectCategory(picked);
@@ -1155,19 +1186,28 @@ export function TransactionForm(props: TransactionFormProps) {
             );
         }
         const { bare, body, footer, rightAction, title } = stageStepContent(stageStep, amountNumber, merchant);
+        const dayFooter = stageFooter(amountNumber, merchant);
+        // The full list takes the day chips' row too.
+        const saveFooter = browsing ? { ...dayFooter, lead: undefined } : dayFooter;
         return (
             <TransactionStage
                 bare={bare}
                 backLabel={t("common.back")}
                 footer={
                     footer ??
-                    (stageStep === "account" && createAccountFooter !== undefined
-                        ? createAccountFooter
-                        : stageFooter(amountNumber, merchant))
+                    (stageStep === "account" && createAccountFooter !== undefined ? createAccountFooter : saveFooter)
                 }
+                fills={browseFills}
                 forward={stage.forward}
-                onBack={() => leaveTo(backStepOf(stageStep))}
-                rightAction={rightAction}
+                onBack={browsing ? () => setBrowsing(false) : () => leaveTo(backStepOf(stageStep))}
+                rightAction={
+                    isCategoryStep(stageStep)
+                        ? {
+                              label: t(browsing ? "transaction.category.showLess" : "transaction.category.showAll"),
+                              onPress: () => setBrowsing(!browsing),
+                          }
+                        : rightAction
+                }
                 stepKey={stageStep}
                 title={title}
             >
@@ -1211,6 +1251,10 @@ export function TransactionForm(props: TransactionFormProps) {
                         income={income}
                         minorUnits={minorUnits}
                         onAmountChange={handleAmountChange}
+                        onBrowse={() => {
+                            setBrowse(true);
+                            keypad.expand();
+                        }}
                         onExpand={() => {
                             leaveTo("amount");
                             keypad.expand();
@@ -1541,10 +1585,16 @@ export function TransactionForm(props: TransactionFormProps) {
                         }}
                     </SubscribeFields>
                 ) : (
-                    <>
+                    <View
+                        className="flex-1"
+                        // Android would flatten it, and the stage's rise would count from the header above.
+                        collapsable={false}
+                        onLayout={(event) => setFormTop(event.nativeEvent.layout.y)}
+                    >
                         <FormScroll
                             blurred={pickerOpen}
                             bottomInset={resting ? 0 : 40}
+                            behind={browseFills}
                             covered={stageFills && !resting}
                             curtainHues={curtainHues}
                             failure={saveFailure}
@@ -1612,17 +1662,26 @@ export function TransactionForm(props: TransactionFormProps) {
                         {resting ? null : (
                             <KeyboardAvoidingView
                                 behavior="padding"
-                                className={note.focused ? "hidden" : stageRoom}
+                                accessibilityViewIsModal={browseFills}
+                                className={
+                                    note.focused
+                                        ? "hidden"
+                                        : cn(stageRoom, browseFills && "absolute right-0 bottom-0 left-0")
+                                }
+                                onLayout={rise.onLayout}
+                                style={browseFills ? { top: BROWSE_TOP } : undefined}
                                 keyboardVerticalOffset={keyboardOffset}
-                                enabled={stageTakesTyping(stageStep, installmentsNarrowed) && !stageInline}
+                                enabled={
+                                    (browsing || stageTakesTyping(stageStep, installmentsNarrowed)) && !stageInline
+                                }
                             >
                                 {/* With no inline part to hold the body, the pinned one draws the whole step. */}
                                 <StagePartContext value={stageInline ? "pinned" : stagePart}>
-                                    {stageFields}
+                                    <StageRiseContext value={rise.entering}>{stageFields}</StageRiseContext>
                                 </StagePartContext>
                             </KeyboardAvoidingView>
                         )}
-                    </>
+                    </View>
                 )}
 
                 <SubscribeFields selector={(s) => ({ amount: s.values.amount })} store={form.store}>
@@ -1663,6 +1722,13 @@ function merchantNames(query: string, recent: readonly string[]) {
     const needle = query.trim().toLocaleLowerCase();
     const own = needle === "" ? recent : recent.filter((name) => name.toLocaleLowerCase().includes(needle));
     return [...new Set([...own, ...suggestMerchants(query, MERCHANT_SUGGESTION_LIMIT, recent)])];
+}
+
+// iOS floats its header over the form; Android's sits above it.
+const BROWSE_TOP = Platform.OS === "ios" ? HEADER_HEIGHT : 0;
+
+function isCategoryStep(step: StageStep) {
+    return step === "category" || step === "feeCategory";
 }
 
 function stageTakesTyping(step: StageStep, installmentsNarrowed: boolean) {

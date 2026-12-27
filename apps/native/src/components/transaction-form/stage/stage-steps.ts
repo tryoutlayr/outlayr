@@ -38,6 +38,8 @@ export interface StageStepContent {
 }
 
 export interface StageNavigation {
+    /** The category step shows its full list instead of the few most used. */
+    browsing: boolean;
     enter: (step: StageStep) => void;
     leave: (step: StageStep) => void;
     step: StageStep;

@@ -13,6 +13,7 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { EASE_OUT } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
+import { StageSurface } from "./stage-surface";
 import { useKeyboardShown } from "./use-keyboard-shown";
 
 const SWAP_MS = 240;
@@ -77,6 +78,8 @@ interface StageContentProps {
     /** No surface and no header: the step floats over the form, its field living in the sentence. */
     bare?: boolean;
     children: ReactNode;
+    /** Over the whole form: the body takes the room and scrolls itself, between a pinned header and button. */
+    fills?: boolean;
     footer?: StageFooter;
     forward?: boolean;
     /** Android only, the card fills its parent's height. iOS ignores it. */
@@ -117,6 +120,7 @@ export function TransactionStage({
     backLabel,
     bare = false,
     children,
+    fills = false,
     footer,
     forward = true,
     onBack,
@@ -170,58 +174,67 @@ export function TransactionStage({
         );
     }
 
+    const content = (
+        <>
+            {/* Absolute, so the title holds the centre line whatever controls the step has on either side. */}
+            <View className={cn(largeText ? "min-h-[38px]" : "h-[38px]", "flex-row items-center", bare && "hidden")}>
+                {onBack ? (
+                    <GlassButton
+                        accessibilityLabel={backLabel}
+                        className="h-[38px] w-[38px] rounded-full"
+                        onPress={onBack}
+                    >
+                        <HugeiconsIcon color={colors.foreground} icon={ArrowLeft01Icon} size={BACK_GLYPH} />
+                    </GlassButton>
+                ) : null}
+                {title == null ? null : (
+                    <View
+                        className={cn("items-center", largeText ? "flex-1 px-2" : "absolute right-0 left-0")}
+                        pointerEvents="none"
+                    >
+                        <Text
+                            className={cn(
+                                "font-sans-semibold text-foreground text-callout",
+                                largeText && "text-center"
+                            )}
+                        >
+                            {title}
+                        </Text>
+                    </View>
+                )}
+                <StageRightMeta action={rightAction} node={right} />
+            </View>
+
+            {/* pt-3 keeps a keypad from reading as one block with the header above it. */}
+            <Animated.View
+                className={cn(bare ? undefined : "pt-3", fills && !inline && "flex-1")}
+                entering={fills ? undefined : stageBodyEntering(forward)}
+                key={stepKey}
+                testID="stage-body"
+            >
+                {children}
+            </Animated.View>
+        </>
+    );
+
+    const edge = bare ? "pt-2" : "border-separator border-t pt-[15px]";
+
     return (
         <FontScaleCapContext value={fontScaleCap}>
-            <View
-                className={cn(
-                    bare ? "pt-2" : "border-separator border-t pt-[15px]",
-                    inline ? null : cn("px-5", bare ? null : "bg-background")
-                )}
-                style={inline ? undefined : bottomPad}
-            >
-                {/* Absolute, so the title holds the centre line whatever controls the step has on either side. */}
-                <View
-                    className={cn(largeText ? "min-h-[38px]" : "h-[38px]", "flex-row items-center", bare && "hidden")}
+            {inline ? (
+                <View className={edge}>{content}</View>
+            ) : (
+                <StageSurface
+                    className={edge}
+                    fill={bare ? null : "bg-background"}
+                    fills={fills}
+                    footer={button}
+                    footerStyle={bottomPad}
+                    gutter="px-5"
                 >
-                    {onBack ? (
-                        <GlassButton
-                            accessibilityLabel={backLabel}
-                            className="h-[38px] w-[38px] rounded-full"
-                            onPress={onBack}
-                        >
-                            <HugeiconsIcon color={colors.foreground} icon={ArrowLeft01Icon} size={BACK_GLYPH} />
-                        </GlassButton>
-                    ) : null}
-                    {title == null ? null : (
-                        <View
-                            className={cn("items-center", largeText ? "flex-1 px-2" : "absolute right-0 left-0")}
-                            pointerEvents="none"
-                        >
-                            <Text
-                                className={cn(
-                                    "font-sans-semibold text-foreground text-callout",
-                                    largeText && "text-center"
-                                )}
-                            >
-                                {title}
-                            </Text>
-                        </View>
-                    )}
-                    <StageRightMeta action={rightAction} node={right} />
-                </View>
-
-                {/* pt-3 keeps a keypad from reading as one block with the header above it. */}
-                <Animated.View
-                    className={bare ? undefined : "pt-3"}
-                    entering={stageBodyEntering(forward)}
-                    key={stepKey}
-                    testID="stage-body"
-                >
-                    {children}
-                </Animated.View>
-
-                {inline ? null : button}
-            </View>
+                    {content}
+                </StageSurface>
+            )}
         </FontScaleCapContext>
     );
 }
