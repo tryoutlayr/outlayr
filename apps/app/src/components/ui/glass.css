@@ -67,6 +67,16 @@
     opacity: 1;
 }
 
+/* A resting selection is the CSS pill alone, so no glass frame can outlive the trip that drew it. */
+[data-glass="selection"]::before {
+    content: none;
+}
+
+[data-glass="selection"]:not([data-glass-lifted]) > canvas {
+    opacity: 0;
+    transition: none;
+}
+
 /* The moving canvas replaces only the ink it covers. At rest, the original labels sit above it. */
 [data-glass="selection"][data-glass-ready][data-glass-lifted] {
     z-index: 2;

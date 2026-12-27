@@ -60,7 +60,15 @@ function Lens({
     const spring = useRef<ReturnType<typeof travel> | null>(null);
     function move(next: Box, animate: boolean) {
         const node = element.current;
-        if (!node || !next.width || !next.height) {
+        if (!node) {
+            return;
+        }
+        if (!next.width || !next.height) {
+            // An unmeasured lens keeps its CSS box. One that collapses goes at once and reappears in place.
+            if (spring.current) {
+                spring.current.jump(next);
+                spring.current = null;
+            }
             return;
         }
         if (!spring.current) {

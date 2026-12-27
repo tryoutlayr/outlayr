@@ -18,7 +18,6 @@ function skipped(node: Element) {
     return node.matches("[data-glass-skip]");
 }
 
-/** Outsets a screen box, as far as every side of the track has room for it. */
 function outset(box: DOMRect, track: DOMRect, by: number) {
     const room = Math.max(
         0,
@@ -136,6 +135,11 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
     };
 }
 
+// The snapshot draws glyphs at their CSS size, so labels in a popup that is still zooming in would not match.
+function scaled(element: HTMLElement) {
+    return Math.abs(element.getBoundingClientRect().width - element.offsetWidth) > 1;
+}
+
 export function startGlass(compiled: () => void) {
     const engine = getGlassEngine();
     if (!engine) {
@@ -185,8 +189,7 @@ export function startGlass(compiled: () => void) {
             lost() {
                 lost = true;
                 finishCompile();
-                delete element.dataset.glassReady;
-                delete element.dataset.glassLifted;
+                rest();
             },
         };
         const resize = new ResizeObserver(repaint);
@@ -198,26 +201,33 @@ export function startGlass(compiled: () => void) {
         if (element.dataset.glass === "surface") {
             window.addEventListener("scroll", repaint, { capture: true, passive: true });
         }
+        function rest() {
+            raise.stop();
+            resize.disconnect();
+            changes.disconnect();
+            host?.removeEventListener("transitionend", repaint);
+            window.removeEventListener("scroll", repaint, true);
+            // The engine's last box would outlive a resize of the CSS surface.
+            canvas?.removeAttribute("style");
+            delete element.dataset.glassReady;
+            delete element.dataset.glassLifted;
+        }
         engine.add(view);
         return {
             move(speed: number) {
-                if (element.dataset.glass === "selection" && raised !== speed > LANDED) {
-                    raised = !raised;
+                if (lost) {
+                    return;
+                }
+                const travelling = speed > LANDED && (raised || !scaled(element));
+                if (element.dataset.glass === "selection" && raised !== travelling) {
+                    raised = travelling;
                     raise.to({ lift: raised ? 1 : 0 });
                 }
                 repaint();
             },
             remove() {
-                resize.disconnect();
-                changes.disconnect();
-                host.removeEventListener("transitionend", repaint);
-                window.removeEventListener("scroll", repaint, true);
-                raise.stop();
                 engine.remove(view);
-                // The engine's last box would outlive a resize while this view waits for a slot.
-                canvas.removeAttribute("style");
-                delete element.dataset.glassReady;
-                delete element.dataset.glassLifted;
+                rest();
             },
         };
     }

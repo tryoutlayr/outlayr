@@ -25,6 +25,10 @@ let clock: Clock = frames;
 // The renderer steps motion before measuring the glass. A separate RAF would sample the preceding frame.
 export function setSpringClock(driver: Clock) {
     clock = driver;
+    if (cancel) {
+        cancel();
+        cancel = clock(advance);
+    }
 }
 
 function advance(seconds: number) {
