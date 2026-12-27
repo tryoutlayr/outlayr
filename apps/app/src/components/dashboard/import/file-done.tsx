@@ -321,7 +321,7 @@ export function ImportingStep({
             steps={stepsRail}
             summary={{ meta: fileMeta.summaryMeta, name: draftName(draft) }}
         >
-            <section className="min-w-0 flex-1">
+            <section className="min-w-0 flex-1" data-flow-group>
                 <div className="border-app-rule hidden min-h-[52px] items-center justify-between gap-4 border-b pb-3 @min-[56rem]:flex">
                     <h2 data-step-title tabIndex={-1} className="text-[17px] leading-6 font-semibold outline-none">
                         {copy.steps.review}
@@ -1014,7 +1014,7 @@ function DoneLoaded({
             steps={stepsRail}
             summary={{ meta: fileMeta.summaryMeta, name: draftName(draft) }}
         >
-            <section className="min-w-0 flex-1">
+            <section className="min-w-0 flex-1" data-flow-group>
                 <div className={undone ? "app-rise-in" : undefined} key={undone ? "undone" : "done"}>
                     <h2
                         data-step-title

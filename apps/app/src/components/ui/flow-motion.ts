@@ -279,7 +279,8 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
             const { height: tall, width } = sizeOf(node);
             // What grew around an item towards the start carried it along, and it glides for that as well.
             const across = at.x - item.at.x + ((around && carried.get(around)) ?? 0);
-            const shift = shiftOf(across, width - item.width);
+            const ends = across !== 0 && getComputedStyle(node).textAlign === "end";
+            const shift = ends ? across + width - item.width : shiftOf(across, width - item.width);
             carried.set(node, across - shift);
             const down = at.y - item.at.y;
             const centered = Math.abs(down + (tall - item.height) / 2) <= 1;

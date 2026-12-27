@@ -17,6 +17,7 @@ import { useDateFormat } from "@/components/dashboard/home/format";
 import { ROW_HEAD, ROW_WRAP } from "@/components/dashboard/recurring/row-style";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { Button } from "@/components/ui/button";
+import { flowMotionFrom } from "@/components/ui/flow-motion";
 import { Radio, RadioGroup } from "@/components/ui/radio";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,8 @@ const SOURCE_LOGO: Record<WebImportApp, [string, string]> = {
     moneyPro: [moneyProLogo, moneyProLogoLarge],
     tuCaja: [tuCajaLogo, tuCajaLogoLarge],
 };
+
+const stepMotion = flowMotionFrom("app-import-step");
 
 export function AppSourceMark({ app, size = 26 }: { app: WebImportApp; size?: number }) {
     const [small, large] = SOURCE_LOGO[app];
@@ -103,7 +106,7 @@ export function AppScreen({ bar, children, rail }: { bar: AppBarProps; children:
             <AppBar {...bar} />
             <div className="flex flex-1 flex-col gap-4 pt-4 @min-[56rem]:flex-row @min-[56rem]:items-stretch @min-[56rem]:gap-6 @min-[56rem]:pt-6">
                 {rail}
-                <div className="app-step-in flex min-w-0 flex-1 flex-col" data-step="next">
+                <div className="flex min-w-0 flex-1 flex-col" ref={stepMotion}>
                     {children}
                 </div>
             </div>

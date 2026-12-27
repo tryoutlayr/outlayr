@@ -140,7 +140,7 @@ export function ReviewTable({
                             </TableHead>
                         </TableRow>
                     </TableHeader>
-                    <TableBody>
+                    <TableBody data-flow-group>
                         {rows.map((row, index) => {
                             const duplicate = row.duplicate !== null;
                             const allowReason = duplicate && !bulk;
@@ -175,7 +175,11 @@ export function ReviewTable({
                     </TableBody>
                 </Table>
             </div>
-            <ul className={cn("group/rows flex flex-col @min-[56rem]:hidden", bulk && "select-none")} {...rowsEnter}>
+            <ul
+                className={cn("group/rows flex flex-col @min-[56rem]:hidden", bulk && "select-none")}
+                data-flow-group
+                {...rowsEnter}
+            >
                 {rows.map((row, index) => {
                     const duplicate = row.duplicate !== null;
                     const allowReason = duplicate && !bulk;

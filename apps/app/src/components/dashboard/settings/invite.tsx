@@ -228,13 +228,15 @@ function EnterCode() {
             <form id={formId} onSubmit={submit}>
                 <SettingRow
                     hint={
-                        problem ? (
-                            <span className="text-destructive" role="alert">
-                                {problem}
-                            </span>
-                        ) : (
-                            copy.codePlaceholder
-                        )
+                        <SwapText swapKey={problem ?? ""}>
+                            {problem ? (
+                                <span className="text-destructive" role="alert">
+                                    {problem}
+                                </span>
+                            ) : (
+                                copy.codePlaceholder
+                            )}
+                        </SwapText>
                     }
                     label={copy.codeLabel}
                     labelFor={inputId}
