@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { Button } from "@/components/ui/button";
+import { ChartSpan } from "@/components/ui/chart-motion";
 import { useLedgerBooks } from "@/lib/ledger-db";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
@@ -45,10 +46,7 @@ function Bar({ done, total }: { done: number; total: number }) {
             className="bg-app-fill mt-1.5 block h-1.5 overflow-hidden rounded-full"
             data-setting-field="sync.replication-bar"
         >
-            <span
-                className="bg-app-ink app-segment-in block h-full rounded-full transition-[width] duration-(--duration-app-dissolve) ease-(--ease-app-dissolve)"
-                style={{ width: `${percent}%` }}
-            />
+            <ChartSpan className="bg-app-ink block h-full rounded-full" value={percent} />
         </span>
     );
 }

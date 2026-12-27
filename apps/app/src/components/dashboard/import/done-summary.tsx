@@ -1,5 +1,4 @@
 import { useOnChange } from "@outlayr/shared/lifecycle";
-import { RollingNumber } from "panelui-web/rolling-number";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -133,12 +132,7 @@ export function DoneFigures({
                 <div className="min-w-0 px-5 py-4">
                     <span className="text-app-label text-app-ink block">{reviewCopy.done.entriesImported}</span>
                     <span className="dash-figure text-app-figure mt-2 block leading-7 font-semibold">
-                        <RollingNumber
-                            duration={360}
-                            format={{ maximumFractionDigits: 0 }}
-                            locales={numberLocale}
-                            value={written}
-                        />
+                        {new Intl.NumberFormat(numberLocale, { maximumFractionDigits: 0 }).format(written)}
                     </span>
                     <span className="text-muted-foreground text-app-caption dash-figure mt-1 block">
                         {duplicateNote}

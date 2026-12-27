@@ -2,6 +2,7 @@ import CreditCardIcon from "@hugeicons/core-free-icons/CreditCardIcon";
 import Notification03Icon from "@hugeicons/core-free-icons/Notification03Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
+import { useContext, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -9,6 +10,8 @@ import { useCategoryName, useDateFormat, usePeriodTitle } from "@/components/das
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { LogoMark } from "@/components/logo-mark";
+import { ChartSpan } from "@/components/ui/chart-motion";
+import { flowMotionFrom } from "@/components/ui/flow-motion";
 import { categoryBudgets, kpis, periodInstant, standingAt } from "@/lib/dashboard-series";
 import type { CategoryBudget } from "@/lib/dashboard-series";
 import { round } from "@/lib/dashboard-series-ledger";
@@ -18,6 +21,9 @@ import type { Period } from "@/lib/dashboard-series-period";
 import { clockOf } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import type { OnboardingScreen } from "@/lib/onboarding";
+import { cn } from "@/lib/utils";
+
+import { StepMotionContext } from "./chrome";
 
 export type ReminderAnswer = "unset" | number | null;
 
@@ -175,7 +181,7 @@ function SpendBar({ meter }: { meter: CategoryBudget }) {
     const percent = Math.min(PERCENT, Math.round((meter.spent / Math.max(meter.effectiveLimit, 1)) * PERCENT));
     return (
         <div className="bg-app-fill mt-4 h-1.5 overflow-hidden rounded-full">
-            <span className="app-segment-in bg-app-tint block h-full rounded-full" style={{ width: `${percent}%` }} />
+            <ChartSpan className="bg-app-tint block h-full rounded-full" value={percent} />
         </div>
     );
 }
@@ -197,12 +203,15 @@ function ReminderCard({ time }: { time: string }) {
 }
 
 function Flash({ children, text }: { children: ReactNode; text: string }) {
+    const [first] = useState(text);
     return (
-        <span className="app-tint-flash rounded-app-sm -mx-1 inline-block px-1" key={text}>
+        <span className={cn("rounded-app-sm -mx-1 inline-block px-1", text !== first && "app-tint-flash")} key={text}>
             {children}
         </span>
     );
 }
+
+const panelMotion = flowMotionFrom("onboarding-panel");
 
 export function LedgerPanel({
     currency,
@@ -234,6 +243,9 @@ export function LedgerPanel({
     }
     const figures = money(spent, shownCurrency);
     const count = draft === null ? rows.length : rows.length + 1;
+    // Every step mounts this panel again, so only the first one enters and only rows that differ dissolve.
+    const motion = useContext(StepMotionContext);
+    const newRows = motion !== null && step !== "currency" && !(step === "rhythm" && motion === "next");
 
     let body: ReactNode;
     if (step === "auto-log") {
@@ -273,21 +285,33 @@ export function LedgerPanel({
     }
 
     return (
-        <div className="border-app-rule bg-background rounded-app-2xl w-full border p-6">
-            <div className="app-row-in mb-6 flex items-baseline justify-between gap-4" style={styleOf(0)}>
+        <div
+            className="border-app-rule bg-background rounded-app-2xl w-full border p-6"
+            data-entered={motion === null ? undefined : ""}
+            ref={panelMotion}
+        >
+            <div
+                className="app-row-in mb-6 flex items-baseline justify-between gap-4"
+                data-flow-key="month"
+                style={styleOf(0)}
+            >
                 <span className="text-app-title font-semibold">{month}</span>
                 <span className="text-app-label text-muted-foreground">
                     {currencyCopy.inCode({ code: shownCurrency })}
                 </span>
             </div>
-            <div className="app-row-in" style={styleOf(1)}>
+            <div className="app-row-in" data-flow-key="total" style={styleOf(1)}>
                 <p className="dash-figure text-app-figure leading-tight font-semibold tracking-tight wrap-anywhere tabular-nums">
                     <Flash text={figures}>{figures}</Flash>
                 </p>
                 <p className="text-app-body text-muted-foreground">{panel.spentThisMonth}</p>
             </div>
             {meter === null ? null : <SpendBar meter={meter} />}
-            <dl className="app-row-in border-app-rule mt-6 grid grid-cols-2 border-y" style={styleOf(2)}>
+            <dl
+                className="app-row-in border-app-rule mt-6 grid grid-cols-2 border-y"
+                data-flow-key="facts"
+                style={styleOf(2)}
+            >
                 <div className="py-3 pr-4">
                     <dt className="text-app-caption text-muted-foreground">{panel.entries}</dt>
                     <dd className="dash-figure text-app-label mt-0.5 font-medium">
@@ -304,7 +328,11 @@ export function LedgerPanel({
             {step === "rhythm" && reminder !== "unset" && reminder !== null ? (
                 <ReminderCard time={clockTime(clockOf(reminder))} />
             ) : null}
-            <div className="app-row-in mt-6 flex items-baseline justify-between gap-3" style={styleOf(3)}>
+            <div
+                className="app-row-in mt-6 flex items-baseline justify-between gap-3"
+                data-flow-key="heading"
+                style={styleOf(3)}
+            >
                 <h2 className="text-app-title font-semibold">{firstEntry.transactions}</h2>
                 {step === "done" ? (
                     <span className="dash-figure text-app-label text-muted-foreground">
@@ -314,7 +342,9 @@ export function LedgerPanel({
                     </span>
                 ) : null}
             </div>
-            <div className="mt-1">{body}</div>
+            <div className="mt-1" data-flow-group data-flow-key={newRows ? undefined : "rows"}>
+                {body}
+            </div>
             {step === "done" && reminder !== "unset" && reminder !== null ? (
                 <div className={`${ROW} text-app-label text-muted-foreground`}>
                     <LogoMark className="size-4 shrink-0" />
@@ -324,6 +354,8 @@ export function LedgerPanel({
         </div>
     );
 }
+
+const bandMotion = flowMotionFrom("onboarding-band");
 
 /** The panel's phone shape: the month, the figure and the one row a draft or a saved entry lands. */
 export function LedgerBand({
@@ -350,7 +382,7 @@ export function LedgerBand({
     const showDraft = step === "first-entry" && drafting && draft !== null;
     const shownCurrency = rows.length === 0 ? currency : ledger.currency;
     return (
-        <div className="border-app-rule bg-app-group rounded-app-xl border px-4 py-3">
+        <div className="border-app-rule bg-app-group rounded-app-xl border px-4 py-3" ref={bandMotion}>
             <div className="flex items-baseline justify-between gap-3">
                 <span className="text-app-title font-semibold">{month}</span>
                 <span className="text-app-label text-muted-foreground">

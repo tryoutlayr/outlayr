@@ -5,6 +5,7 @@ import * as React from "react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { flowInside } from "@/components/ui/flow-motion";
 import { GlassBackdrop } from "@/components/ui/glass";
 import { OverlayHotkeys } from "@/components/ui/overlay-hotkeys";
 import { popupMotion } from "@/components/ui/popup-motion";
@@ -202,6 +203,7 @@ function DialogFrame({
                                     "flex min-h-0 flex-1 [scrollbar-width:thin] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5",
                                     bodyClassName
                                 )}
+                                ref={flowInside}
                             >
                                 {children}
                             </div>

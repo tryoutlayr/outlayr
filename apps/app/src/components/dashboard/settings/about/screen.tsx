@@ -9,6 +9,7 @@ import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
 import { useInstantSetting } from "@/components/dashboard/settings/instant-save";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { metaFlag, useMeta } from "@/lib/ledger-settings";
@@ -150,7 +151,7 @@ function LabFlag({
     const full = useIntlayer("dashboard-settings");
     const meta = useMeta();
     const instant = useInstantSetting(metaKey, String(metaFlag(meta, metaKey, fallback)));
-    let status: ReactNode;
+    let status: string | undefined;
     if (instant.status === "saving") {
         status = full.frame.saving.value;
     } else if (instant.status === "saved") {
@@ -238,7 +239,7 @@ export function AboutSettings() {
     const open = (next: AboutTab) =>
         navigate({ replace: true, resetScroll: false, search: { tab: next }, to: "/settings/about" });
     return (
-        <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5">
+        <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
             <SectionHead action={tab === "about" ? <SuggestButton /> : undefined} title={copy.about} />
             <Tabs onValueChange={(next) => open(next)} value={tab}>
                 <TabsList

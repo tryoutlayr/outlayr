@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { BuyPanel } from "@/components/dashboard/paywall/buy-panel";
 import { Button } from "@/components/ui/button";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { StaleLine } from "@/components/ui/load-error";
 import { RecoveryMessage, RecoveryStatus, useQueryRecovery, useRecovery } from "@/components/ui/recovery";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -462,7 +463,7 @@ function PlanLoading({ reason }: { reason?: PaywallTrigger }) {
     const settings = useIntlayer("dashboard-settings");
     const copy = useIntlayer("plan");
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead title={settings.sections.plan} />
             {reason === undefined ? (
                 <SettingsSection title={copy.pro}>
@@ -489,7 +490,7 @@ function PlanFailure({ error, onRetry, retrying }: { error: Error | null; onRetr
     const settings = useIntlayer("dashboard-settings");
     const recovery = useQueryRecovery(error);
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead title={settings.sections.plan} />
             <SettingsSection title={paywall.yourPlan}>
                 <SettingRow
@@ -611,7 +612,7 @@ function HeldPlan({
         cancelExpires = held.expiresAtMs;
     }
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead action={headerAction} title={settings.sections.plan} />
             {stale ? (
                 <StaleLine
@@ -926,7 +927,7 @@ function FreePlan({
     const leftOrder = reason === undefined ? "order-2 @3xl:order-1" : "";
     const offerOrder = reason === undefined ? "order-1 @3xl:order-2" : "";
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead
                 action={<span className="text-app-muted font-normal">{settings.usage.free}</span>}
                 title={settings.sections.plan}

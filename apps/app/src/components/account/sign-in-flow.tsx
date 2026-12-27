@@ -330,24 +330,28 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
             >
                 <AuthHead title={copy.createTitle} />
                 <form className="flex flex-col gap-4" onSubmit={create}>
-                    <TextField
-                        autoComplete="email"
-                        error={fieldFailure("email")}
-                        inputMode="email"
-                        label={copy.email}
-                        onChange={(event) => setEmail(event.target.value.trim())}
-                        readOnly={busy}
-                        ref={emailInput}
-                        size="lg"
-                        value={email}
-                    />
-                    <PasswordField
-                        autoComplete="new-password"
-                        label={copy.password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder={copy.passwordHint.value}
-                        value={password}
-                    />
+                    <div data-flow-key="email">
+                        <TextField
+                            autoComplete="email"
+                            error={fieldFailure("email")}
+                            inputMode="email"
+                            label={copy.email}
+                            onChange={(event) => setEmail(event.target.value.trim())}
+                            readOnly={busy}
+                            ref={emailInput}
+                            size="lg"
+                            value={email}
+                        />
+                    </div>
+                    <div data-flow-key="password">
+                        <PasswordField
+                            autoComplete="new-password"
+                            label={copy.password}
+                            onChange={(event) => setPassword(event.target.value)}
+                            placeholder={copy.passwordHint.value}
+                            value={password}
+                        />
+                    </div>
                     {band}
                     <Button {...sendable("create", Boolean(email) && newPasswordReady)} size="lg" type="submit">
                         {label("create", copy.createAccount, copy.creating)}
@@ -418,13 +422,15 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
                         }}
                         value={code}
                     />
-                    <PasswordField
-                        autoComplete="new-password"
-                        label={copy.newPassword}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder={copy.passwordHint.value}
-                        value={password}
-                    />
+                    <div data-flow-key="password">
+                        <PasswordField
+                            autoComplete="new-password"
+                            label={copy.newPassword}
+                            onChange={(event) => setPassword(event.target.value)}
+                            placeholder={copy.passwordHint.value}
+                            value={password}
+                        />
+                    </div>
                     {band}
                     <Button
                         {...sendable("reset", code.length === CODE_LENGTH && newPasswordReady)}
@@ -445,25 +451,29 @@ export function SignInFlow({ onDone, target }: { onDone: (method: SignInMethod) 
             <SocialRow disabled={busy} onApple={() => social("apple")} onGoogle={() => social("google")} />
             <Divider>{copy.or}</Divider>
             <form className="flex flex-col gap-4" onSubmit={signIn}>
-                <TextField
-                    autoComplete="email"
-                    error={fieldFailure("email")}
-                    inputMode="email"
-                    label={copy.email}
-                    onChange={(event) => setEmail(event.target.value.trim())}
-                    readOnly={busy}
-                    ref={emailInput}
-                    size="lg"
-                    value={email}
-                />
-                <PasswordField
-                    autoComplete="current-password"
-                    error={fieldFailure("credentials")}
-                    label={copy.password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    ref={passwordInput}
-                    value={password}
-                />
+                <div data-flow-key="email">
+                    <TextField
+                        autoComplete="email"
+                        error={fieldFailure("email")}
+                        inputMode="email"
+                        label={copy.email}
+                        onChange={(event) => setEmail(event.target.value.trim())}
+                        readOnly={busy}
+                        ref={emailInput}
+                        size="lg"
+                        value={email}
+                    />
+                </div>
+                <div data-flow-key="password">
+                    <PasswordField
+                        autoComplete="current-password"
+                        error={fieldFailure("credentials")}
+                        label={copy.password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        ref={passwordInput}
+                        value={password}
+                    />
+                </div>
                 {forgotRow}
                 {band}
                 <Button {...sendable("sign-in", Boolean(email && password))} size="lg" type="submit">

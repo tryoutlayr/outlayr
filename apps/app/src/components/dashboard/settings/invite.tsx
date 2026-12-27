@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import { Empty } from "@/components/dashboard/home/empty";
 import { Button } from "@/components/ui/button";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { Input } from "@/components/ui/input";
 import { LoadError, StaleLine, useKeptFailure } from "@/components/ui/load-error";
 import { RecoveryStatus, useRecovery } from "@/components/ui/recovery";
@@ -475,7 +476,7 @@ export function Invite() {
 
     if (query.data === undefined && firstLoad.error) {
         return (
-            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5">
+            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
                 <SectionHead title={sections.invite} />
                 <SettingsSection title={copy.friends}>
                     <LoadError
@@ -497,7 +498,7 @@ export function Invite() {
     const shownLink = `https://${referralLink(shownCode, locale)}`;
     return (
         <>
-            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5">
+            <div className="flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5" ref={flowMotion}>
                 <SectionHead
                     action={
                         <Button data-setting-control="" disabled={code === null} onClick={share} variant="default">

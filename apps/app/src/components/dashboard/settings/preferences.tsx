@@ -7,6 +7,7 @@ import { useId, useState, useSyncExternalStore } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { SiteLink } from "@/components/site-link";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { chooseAiConsent, useAnyAiConsent } from "@/lib/ai-consent";
@@ -27,15 +28,15 @@ const LINK_ROW =
 export function Preferences() {
     const copy = useIntlayer("dashboard-settings");
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead title={copy.sections.preferences} />
             <div className="grid min-w-0 gap-6 @3xl:grid-cols-2 @3xl:gap-8">
-                <div className={STACK}>
+                <div className={STACK} ref={flowMotion}>
                     <MoneySection />
                     <AppearanceSection />
                     <UpcomingSection />
                 </div>
-                <div className={STACK}>
+                <div className={STACK} ref={flowMotion}>
                     <PrivacySection />
                     <HelpSection />
                 </div>

@@ -12,11 +12,14 @@ import type { CSSProperties, ReactNode, Ref } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Brand } from "@/components/logo-mark";
+import { flowMotion, flowMotionFrom } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
 import { CODE_LENGTH, normalizeCode } from "./code";
 import { LedgerPreview } from "./ledger-preview";
+
+const stepMotion = flowMotionFrom("auth");
 
 export function AuthSplit({
     actions,
@@ -48,7 +51,10 @@ export function AuthSplit({
             )}
         >
             <div className="flex min-h-dvh min-w-0 flex-col px-4 sm:px-5 lg:min-h-0 lg:px-11">
-                <header className="flex shrink-0 flex-wrap items-center gap-3 pt-6 pb-2 lg:pt-9">
+                <header
+                    className="flex min-h-16 shrink-0 flex-wrap items-center gap-3 pt-6 pb-2 lg:min-h-19 lg:pt-9"
+                    ref={flowMotion}
+                >
                     <Brand className="mr-auto" />
                     {actions}
                 </header>
@@ -60,13 +66,15 @@ export function AuthSplit({
                             anchored ? "mx-auto mt-[max(0px,calc(50dvh-20rem))]" : "m-auto"
                         )}
                     >
-                        <div data-motion="dissolve" key={step}>
+                        <div key={step} ref={stepMotion}>
                             {children}
                         </div>
                     </div>
                 </main>
                 <div className="flex min-h-18 shrink-0 items-center py-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:pb-6">
-                    <div className="mx-auto w-full max-w-100">{footer}</div>
+                    <div className="mx-auto w-full max-w-100" ref={flowMotion}>
+                        {footer}
+                    </div>
                 </div>
             </div>
             {rail ? (

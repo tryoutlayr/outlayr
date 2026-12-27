@@ -26,7 +26,6 @@ import { draftName } from "./file-parts";
 import { ResolveStep } from "./file-resolve";
 import type { AiStatus } from "./file-resolve";
 import { importable, ReviewStep, useAccountCurrency, useReviewProjection } from "./file-review";
-import { FileStepDirectionContext } from "./file-shell";
 import { UploadStep } from "./file-upload";
 import { peekHandOff, takeHandOff } from "./hand-off";
 import type { HandOff } from "./hand-off";
@@ -351,13 +350,11 @@ export function FileImport({ fromData = false, kind }: { fromData?: boolean; kin
     const focusStep = run.kind === "importing" ? "importing" : step;
     const wrap = (view: ReactNode) => (
         <ImportOriginContext value={fromData}>
-            <FileStepDirectionContext value={direction}>
-                <WizardFocus back={direction === "prev"} step={failed ? "failed" : focusStep}>
-                    <div className="flex min-h-full min-w-0 flex-1 flex-col" key={step}>
-                        {view}
-                    </div>
-                </WizardFocus>
-            </FileStepDirectionContext>
+            <WizardFocus back={direction === "prev"} step={failed ? "failed" : focusStep}>
+                <div className="flex min-h-full min-w-0 flex-1 flex-col" key={step}>
+                    {view}
+                </div>
+            </WizardFocus>
         </ImportOriginContext>
     );
 

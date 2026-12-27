@@ -72,7 +72,7 @@ export function Onboarding({ step }: { step: string | undefined }) {
     const [begunAt] = useState(() => Date.now());
     const [picked, setPicked] = useState<string | null>(null);
     const [currencyFailed, setCurrencyFailed] = useState(false);
-    const [direction, setDirection] = useState<StepMotion>("next");
+    const [direction, setDirection] = useState<StepMotion | null>(null);
     const lastStep = useRef<OnboardingScreen | null>(null);
     const backStep = useRef<OnboardingScreen | null>(null);
     const savingCurrency = useRef(false);

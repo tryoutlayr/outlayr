@@ -107,7 +107,7 @@ export function OfferCard({
     title: ReactNode;
 }) {
     return (
-        <section className={cn("app-rise-in w-full", className)}>
+        <section className={cn("app-rise-in w-full", className)} data-flow-group>
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">
                 <div className="min-w-0 flex-1">
                     <h1 className="text-app-figure font-semibold tracking-tight">{title}</h1>

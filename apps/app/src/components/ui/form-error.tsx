@@ -15,7 +15,7 @@ export function FormError({
     detail?: ReactNode;
 }) {
     return (
-        <p className={cn("text-app-label flex items-center gap-2", className)} role="alert">
+        <p className={cn("text-app-label flex items-center gap-2", className)} data-motion="dissolve" role="alert">
             <HugeiconsIcon className="text-app-warn shrink-0" icon={AlertCircleIcon} size={16} />
             <span className="min-w-0">
                 {children}

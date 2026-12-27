@@ -104,7 +104,6 @@ export interface EntryPaneProps {
     queue?: QueuePaneProps;
     revision?: number;
     row: FoldedRow;
-    step?: "next" | "prev";
 }
 
 export function EntryPane(props: EntryPaneProps) {
@@ -126,7 +125,6 @@ export function EntryPane(props: EntryPaneProps) {
                         onDelete={props.onDelete}
                         onDone={props.onEditAllDone}
                         onStep={props.onStep}
-                        step={props.step}
                     />
                 </Suspense>
             );
@@ -141,7 +139,6 @@ export function EntryPane(props: EntryPaneProps) {
                 onEdit={props.onEditAllFields}
                 onStep={props.onStep}
                 row={row}
-                step={props.step}
             />
         );
     }
@@ -596,7 +593,6 @@ function EntryReadPane({
     onStep,
     queue,
     row,
-    step,
 }: Omit<EntryPaneProps, "row"> & { doc: Doc; row: EntryRow }) {
     const { ledger } = useDashboard();
     const db = useLedgerDb();
@@ -719,7 +715,6 @@ function EntryReadPane({
                         stagedCategory={stagedCategory}
                     />
                 }
-                step={step}
                 tabIndex={-1}
             >
                 <EntryHeader
@@ -1011,7 +1006,6 @@ function TransferPane({
     onEdit,
     onStep,
     row,
-    step,
 }: {
     active: boolean;
     author?: string | null;
@@ -1021,7 +1015,6 @@ function TransferPane({
     onEdit: () => void;
     onStep: (by: 1 | -1) => void;
     row: Extract<FoldedRow, { fromId: string }>;
-    step?: "next" | "prev";
 }) {
     usePaneKeys({ active, mode: keys, onCategory: undefined, onClose, onDelete, onStep });
     const { ledger } = useDashboard();
@@ -1051,7 +1044,6 @@ function TransferPane({
                     </Button>
                 </span>
             }
-            step={step}
             tabIndex={-1}
         >
             <div className="flex items-start gap-3">

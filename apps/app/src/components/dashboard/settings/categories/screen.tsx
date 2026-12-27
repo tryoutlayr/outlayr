@@ -374,7 +374,7 @@ export function Categories() {
     return (
         <Tray>
             {header}
-            <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-4" data-flow-group>
                 <div className="flex min-w-0 flex-col gap-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                         {typeSwitch}
@@ -390,7 +390,9 @@ export function Categories() {
                             >
                                 <HugeiconsIcon icon={ArrowLeft01Icon} size={18} />
                             </Button>
-                            <span className="text-app-label font-medium whitespace-nowrap">{periodTitle(period)}</span>
+                            <span className="text-app-label min-w-28 text-center font-medium whitespace-nowrap">
+                                {periodTitle(period)}
+                            </span>
                             <Button
                                 aria-label={copy.nextMonth.value}
                                 className="max-sm:size-10"
@@ -461,7 +463,7 @@ export function Categories() {
                                 <TableHead className="w-10 pe-0" />
                             </TableRow>
                         </TableHeader>
-                        <TableBody>
+                        <TableBody data-flow-group>
                             {tree.flatMap((node) => [
                                 <TableRow className="h-11 max-sm:h-auto" key={node.localId}>
                                     <TableCell className="ps-0 align-middle">

@@ -4,29 +4,22 @@ import { Button } from "panelui-web/button";
 import { useRef } from "react";
 import type { ReactNode } from "react";
 
+import { flowMotionFrom } from "@/components/ui/flow-motion";
+
 import { useHandler } from "./use-handler";
 
 export const INTERACTIVE =
     "button, a, input, textarea, select, [contenteditable='true'], [role='button'], [role='combobox'], [role='menuitem'], [role='option']";
 
 let paneFocusUntil = 0;
+const paneMotion = flowMotionFrom("entry-pane");
 
 /** Asks the next pane to take focus when it mounts: after a step the pane can remount more than once. */
 export function handPaneFocus() {
     paneFocusUntil = performance.now() + 1000;
 }
 
-export function PaneShell({
-    children,
-    foot,
-    step,
-    tabIndex,
-}: {
-    children: ReactNode;
-    foot?: ReactNode;
-    step?: "next" | "prev";
-    tabIndex?: number;
-}) {
+export function PaneShell({ children, foot, tabIndex }: { children: ReactNode; foot?: ReactNode; tabIndex?: number }) {
     const pane = useRef<HTMLDivElement>(null);
     useOnMount(() => {
         const active = document.activeElement;
@@ -53,11 +46,8 @@ export function PaneShell({
     );
     return (
         <div className="app-tx-pane flex min-h-0 flex-1 flex-col" data-entry-pane ref={pane} tabIndex={tabIndex}>
-            <div
-                className={`min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto px-5 py-4 [&::-webkit-scrollbar]:hidden ${step ? "app-step-in" : ""}`}
-                data-step={step}
-            >
-                {children}
+            <div className="relative min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto px-5 py-4 [&::-webkit-scrollbar]:hidden">
+                <div ref={paneMotion}>{children}</div>
             </div>
             {foot ? (
                 <div className="border-border flex shrink-0 items-center gap-3 border-t px-5 py-3 pointer-coarse:pb-[max(1rem,env(safe-area-inset-bottom))] pointer-fine:pb-3">

@@ -15,6 +15,7 @@ import { useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { restingUnder } from "@/components/ui/flow-motion";
 import { IconButton } from "@/components/ui/icon-button";
 import { MenuContent } from "@/components/ui/menu-content";
 import { Switch } from "@/components/ui/switch";
@@ -40,8 +41,6 @@ export interface Moving {
     position: number;
 }
 
-const ABOVE = "[&>td]:shadow-[inset_0_2px_0_var(--color-app-tint)]";
-const BELOW = "[&>td]:shadow-[inset_0_-2px_0_var(--color-app-tint)]";
 const OVER = "relative z-1";
 const DIMMED = "opacity-45";
 
@@ -138,13 +137,14 @@ export function RuleList({
         setDrag({ gap, id: rule.id });
         onMoving({ name: rule.name, position: from + 1 });
         const onMove = (move: globalThis.PointerEvent) => {
-            const row = document.elementFromPoint(move.clientX, move.clientY)?.closest<HTMLElement>("[data-rule-id]");
-            const over = rules.findIndex((each) => each.id === row?.dataset.ruleId);
-            if (!row || over === -1) {
+            const rows = handle.closest("tbody")?.querySelectorAll<HTMLElement>("[data-rule-id]") ?? [];
+            const under = restingUnder(rows, move.clientY);
+            const over = rules.findIndex((each) => each.id === under?.row.dataset.ruleId);
+            // Over the held rule itself, which already sits in its new slot.
+            if (!under || over === -1 || over === from) {
                 return;
             }
-            const box = row.getBoundingClientRect();
-            const next = move.clientY < box.top + box.height / 2 ? over : over + 1;
+            const next = under.half === "top" ? over : over + 1;
             if (next !== gap) {
                 gap = next;
                 setDrag({ gap, id: rule.id });
@@ -191,17 +191,9 @@ export function RuleList({
     };
 
     const from = drag ? rules.findIndex((rule) => rule.id === drag.id) : -1;
-    const moves = drag !== null && slotOf(from, drag.gap) !== from;
-    const lineOf = (index: number) => {
-        if (!drag || !moves) {
-            return "";
-        }
-        if (drag.gap === index) {
-            return ABOVE;
-        }
-        return drag.gap === rules.length && index === rules.length - 1 ? BELOW : "";
-    };
-
+    const [held] = rules.slice(from, from + 1);
+    // The rows make room while the rule is held, and dropping it only saves what is already on screen.
+    const order = drag && held ? rules.toSpliced(from, 1).toSpliced(slotOf(from, drag.gap), 0, held) : rules;
     return (
         <Table className="w-full table-fixed" containerClassName="overflow-hidden">
             <Table.Header className="max-sm:hidden">
@@ -217,8 +209,8 @@ export function RuleList({
                     <Table.Head className={`${HEAD} w-9 pe-2!`} />
                 </Table.Row>
             </Table.Header>
-            <Table.Body>
-                {rules.map((rule, index) => {
+            <Table.Body data-flow-group>
+                {order.map((rule, index) => {
                     const stat = data.stats.byRule.get(rule.id);
                     const categoryId = categoryOf(rule);
                     const lifted = drag?.id === rule.id;
@@ -226,7 +218,7 @@ export function RuleList({
                     const dim = rule.on ? "" : DIMMED;
                     return (
                         <Table.Row
-                            className={`relative ${lit ? LIT : "hover:bg-app-hover"} ${lifted ? "bg-app-fill hover:bg-app-fill" : ""} ${lineOf(index)}`}
+                            className={`relative ${lit ? LIT : "hover:bg-app-hover"} ${lifted ? "bg-app-fill hover:bg-app-fill z-1" : ""}`}
                             data-rule-id={rule.id}
                             key={rule.id}
                         >
@@ -247,7 +239,7 @@ export function RuleList({
                                     <span
                                         className={`${FIGURE} text-muted-foreground text-app-label max-sm:hidden ${dim}`}
                                     >
-                                        {positions.get(rule.id) ?? index + 1}
+                                        {drag ? index + 1 : (positions.get(rule.id) ?? index + 1)}
                                     </span>
                                 </div>
                             </Table.Cell>

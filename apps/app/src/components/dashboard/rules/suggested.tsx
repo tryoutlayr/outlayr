@@ -20,7 +20,7 @@ export function SuggestedTable({
         return <Empty body={suggested.emptyLine} kind="list" title={suggested.emptyTitle} />;
     }
     return (
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-col" data-flow-group>
             {suggestions.map((suggestion) => (
                 <div
                     className="border-border flex min-w-0 flex-col gap-2 border-t px-4 py-3 first:border-t-0 sm:flex-row sm:items-center sm:gap-4"

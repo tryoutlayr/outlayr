@@ -10,6 +10,8 @@ import type { EmptyContent } from "@/components/dashboard/home/empty";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { CategoryGlyph } from "@/components/ledger/category-glyph";
 import { FeeTile, MerchantTile, TransferTile } from "@/components/ledger/tiles";
+import { flowMotion } from "@/components/ui/flow-motion";
+import { SwapText } from "@/components/ui/swap-text";
 import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { liftAndClose } from "@/lib/flip";
@@ -364,6 +366,8 @@ export function LedgerList({
         const leaving = id === null ? null : host?.querySelector<HTMLElement>("[data-leaving]");
         return host && leaving ? liftAndClose(host, leaving) : undefined;
     });
+    // The queue closes its own gap above, because the next entry waits for the row to be gone.
+    useLayoutMirror([queue], ([queued]) => (queued ? undefined : flowMotion(root.current)));
     const rowNode = (row: FoldedRow, planned: boolean) => {
         const content = (
             <LedgerRow
@@ -451,7 +455,9 @@ export function LedgerList({
                 </button>
             )}
             {transfers || !upcomingExpanded ? null : (
-                <div className="flex min-w-0 flex-col">{upcoming.map((row) => rowNode(row, true))}</div>
+                <div className="flex min-w-0 flex-col" data-flow-group>
+                    {upcoming.map((row) => rowNode(row, true))}
+                </div>
             )}
             {runs === null
                 ? rows.map((row) => rowNode(row, false))
@@ -459,7 +465,7 @@ export function LedgerList({
                       <section
                           className={cn("min-w-0", index > 0 && "border-border mt-1.5 border-t pt-1.5 @4xl:border-0")}
                           data-flip=""
-                          key={`${run.day}-${index}`}
+                          key={`${run.day}-${runs.slice(0, index).filter(({ day }) => day === run.day).length}`}
                       >
                           <div className="app-tx-day text-app-label flex h-10 items-center justify-between gap-3 tabular-nums">
                               <span className="text-app-ink @4xl:text-app-body font-semibold">
@@ -468,10 +474,14 @@ export function LedgerList({
                               <span
                                   className={cn("font-mono", run.net > 0 ? "text-app-income" : "text-muted-foreground")}
                               >
-                                  {hidden ? "•••" : money(run.net, ledger.currency, "always")}
+                                  <SwapText swapKey={hidden ? "hidden" : run.net}>
+                                      {hidden ? "•••" : money(run.net, ledger.currency, "always")}
+                                  </SwapText>
                               </span>
                           </div>
-                          <div className="flex min-w-0 flex-col">{run.rows.map((row) => rowNode(row, false))}</div>
+                          <div className="flex min-w-0 flex-col" data-flow-group>
+                              {run.rows.map((row) => rowNode(row, false))}
+                          </div>
                       </section>
                   ))}
         </div>

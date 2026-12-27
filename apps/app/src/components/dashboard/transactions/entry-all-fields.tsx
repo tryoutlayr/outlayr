@@ -30,7 +30,6 @@ export function TransferAllFields({
     onDelete,
     onDone,
     onStep,
-    step,
 }: {
     active: boolean;
     doc: Ledger["books"]["transfers"][number];
@@ -39,7 +38,6 @@ export function TransferAllFields({
     onDelete: () => void;
     onDone: () => void;
     onStep: (by: 1 | -1) => void;
-    step?: "next" | "prev";
 }) {
     const { detail } = useIntlayer("dashboard-transactions");
     usePaneKeys({ active, mode: keys, onCategory: undefined, onClose, onDelete, onStep });
@@ -50,7 +48,6 @@ export function TransferAllFields({
                     <PaneDone onClick={onDone}>{detail.done}</PaneDone>
                 </span>
             }
-            step={step}
         >
             <TransferEditor doc={doc} onDelete={onDelete}>
                 {null}
@@ -70,7 +67,6 @@ export function EntryAllFields({
     onStep,
     revision = 0,
     row,
-    step,
 }: Omit<EntryPaneProps, "row"> & { doc: Doc; row: EntryRow }) {
     const { ledger } = useDashboard();
     const { open } = useAccountFlows();
@@ -103,7 +99,6 @@ export function EntryAllFields({
                     <PaneDone onClick={onEditAllDone}>{detail.done}</PaneDone>
                 </span>
             }
-            step={step}
         >
             <EntryEditor
                 autoAmountFocus={false}

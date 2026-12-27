@@ -9,6 +9,7 @@ import { Skeleton } from "skullet/react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { LoadError, useKeptFailure } from "@/components/ui/load-error";
 import { Switch } from "@/components/ui/switch";
 import { profileQuery } from "@/lib/account-state";
@@ -43,7 +44,7 @@ export function Email() {
     };
     return (
         <>
-            <div className={PAGE}>
+            <div className={PAGE} ref={flowMotion}>
                 <SectionHead title={sections.email} />
                 <SettingsSection title={copy.address}>
                     {firstLoad.error !== null && user === undefined ? (

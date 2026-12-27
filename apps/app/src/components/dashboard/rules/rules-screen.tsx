@@ -16,6 +16,7 @@ import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -439,7 +440,7 @@ export function RulesScreen({ data, search, setSearch, writes }: ScreenProps) {
                             ) : null}
                         </div>
                     )}
-                    <div className="flex min-w-0 flex-col" data-motion="dissolve" key={tab}>
+                    <div className="flex min-w-0 flex-col" data-motion="dissolve" key={tab} ref={flowMotion}>
                         {fresh ? (
                             <RuleEmpty
                                 action={

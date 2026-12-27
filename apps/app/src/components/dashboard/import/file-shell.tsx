@@ -1,21 +1,18 @@
 import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 import type { ReactNode } from "react";
-import { createContext, useContext } from "react";
+import { useContext } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { StatusBars } from "@/components/dashboard/shell/status-bars";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { flowMotionFrom } from "@/components/ui/flow-motion";
 
 import { BackToData, ImportOriginContext } from "./parts";
 import { Rail } from "./rail";
 import type { RailProps, RailStep, RailStepState } from "./rail";
 
 type FileStep = "done" | "match" | "resolve" | "review" | "undone" | "upload";
-type FileStepDirection = "next" | "prev";
-
-export const FileStepDirectionContext = createContext<FileStepDirection | undefined>(undefined);
 
 export function fileSteps(kind: "csv" | "pdf", source?: string): readonly FileStep[] {
     const pdf = kind === "pdf" || source === "pdf";
@@ -56,6 +53,9 @@ export function stepPosition(order: readonly FileStep[], current: FileStep) {
     return { n: Math.max(1, activeIndex(order, current) + 1), total: order.length };
 }
 
+const barMotion = flowMotionFrom("import-bar");
+const stepMotion = flowMotionFrom("import-step");
+
 export function FileShell({
     actions,
     backDisabled,
@@ -93,7 +93,6 @@ export function FileShell({
 }) {
     const copy = useIntlayer("dashboard-import");
     const fromData = useContext(ImportOriginContext);
-    const direction = useContext(FileStepDirectionContext);
     let trailing: ReactNode = null;
     if (actions) {
         trailing = (
@@ -105,6 +104,7 @@ export function FileShell({
         trailing = (
             <Button
                 className="text-app-label ms-auto max-sm:min-h-11"
+                data-flow-key="cancel"
                 disabled={cancelDisabled}
                 onClick={onCancel}
                 type="button"
@@ -118,11 +118,12 @@ export function FileShell({
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
             <div>
                 {fromData && !busy ? <BackToData /> : null}
-                <div className="border-app-rule flex min-h-16 items-center gap-2 border-b py-2">
+                <div className="border-app-rule flex min-h-16 items-center gap-2 border-b py-2" ref={barMotion}>
                     {onBack ? (
                         <Button
                             aria-label={copy.back.value}
                             className="-ms-2 max-sm:size-11"
+                            data-flow-key="back"
                             disabled={backDisabled}
                             onClick={onBack}
                             size="icon"
@@ -156,7 +157,7 @@ export function FileShell({
                     steps={steps}
                     summary={summary}
                 />
-                <div className={cn("flex min-w-0 flex-1 flex-col", direction && "app-step-in")} data-step={direction}>
+                <div className="flex min-w-0 flex-1 flex-col" ref={stepMotion}>
                     {children}
                 </div>
             </div>

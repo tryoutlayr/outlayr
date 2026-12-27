@@ -10,6 +10,7 @@ import ori from "@/assets/ori.png?no-inline";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { flowMotion } from "@/components/ui/flow-motion";
 import { StaleLine } from "@/components/ui/load-error";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,7 +34,7 @@ function CountValue({ children }: { children: ReactNode }) {
 function UsageLoading() {
     const copy = useIntlayer("dashboard-settings");
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead title={copy.sections.usage} />
             <div className="border-app-rule flex flex-col gap-3 border-b pb-5">
                 <div className="flex items-start justify-between gap-4">
@@ -100,7 +101,7 @@ export function Usage() {
     const loading = limitsData === undefined || referrals === undefined;
     if (firstError !== null) {
         return (
-            <div className={PAGE}>
+            <div className={PAGE} ref={flowMotion}>
                 <SectionHead title={copy.sections.usage} />
                 <SettingsSection title={text.yourLimits}>
                     <SettingRow label={text.loadFailed}>
@@ -128,7 +129,7 @@ export function Usage() {
     }
     if (limitsData === null) {
         return (
-            <div className={PAGE}>
+            <div className={PAGE} ref={flowMotion}>
                 <SectionHead title={copy.sections.usage} />
                 <SettingsSection title={text.yourLimits}>
                     <SettingRow label={text.loadFailed}>
@@ -177,7 +178,7 @@ export function Usage() {
         staleError = referralsResult.error;
     }
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead
                 action={<span className="text-app-muted font-normal">{limits.pro ? planCopy.pro : text.planFree}</span>}
                 title={copy.sections.usage}

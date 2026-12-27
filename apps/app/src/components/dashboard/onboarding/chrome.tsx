@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Brand } from "@/components/logo-mark";
+import { flowMotionFrom } from "@/components/ui/flow-motion";
 import { ONBOARDING_STEPS } from "@/lib/onboarding";
 import type { OnboardingScreen } from "@/lib/onboarding";
 
@@ -11,8 +12,11 @@ export const QUIET = "text-muted-foreground text-app-label";
 
 export type StepMotion = "next" | "prev";
 
-/** The direction the last step change took, read by the body wrapper so it can animate on every remount. */
-export const StepMotionContext = createContext<StepMotion>("next");
+/** The direction the last step change took, or null on the first screen. Every step mounts its own frame. */
+export const StepMotionContext = createContext<StepMotion | null>(null);
+
+const questionMotion = flowMotionFrom("onboarding-question");
+const footerMotion = flowMotionFrom("onboarding-footer");
 
 const STEPS: readonly OnboardingScreen[] = ["welcome", ...ONBOARDING_STEPS, "done"];
 
@@ -30,14 +34,18 @@ function TopBar({ step }: { step: number }) {
     );
 }
 
-function Progress({ step }: { step: number }) {
+function Progress({ motion, step }: { motion: StepMotion | null; step: number }) {
+    const changed = motion === "prev" ? step : step - 1;
     return (
-        <div aria-hidden className="mb-6 flex gap-1.5">
+        <div aria-hidden className="mb-6 flex gap-1.5" data-flow-key="progress">
             {STEPS.map((screen, index) => (
-                <span
-                    className={`h-0.5 flex-1 rounded-full ${index < step ? "bg-app-tint" : "bg-app-rule"}`}
-                    key={screen}
-                />
+                <span className="bg-app-rule h-0.5 flex-1 overflow-hidden rounded-full" key={screen}>
+                    <span
+                        className="bg-app-tint block h-full"
+                        data-fill={motion !== null && index === changed ? motion : undefined}
+                        style={{ scale: index < step ? undefined : "0 1" }}
+                    />
+                </span>
             ))}
         </div>
     );
@@ -67,9 +75,13 @@ export function Frame({
             <div className="flex min-h-dvh min-w-0 flex-col px-4 sm:px-5 lg:min-h-0 lg:px-11">
                 <TopBar step={step} />
                 <main className="flex flex-1 items-center">
-                    <div className="m-auto w-full max-w-100 min-w-0 py-8 wrap-anywhere" key={current}>
-                        <div className="app-step-in" data-step={motion}>
-                            {step > 0 ? <Progress step={step} /> : null}
+                    <div
+                        className="m-auto w-full max-w-100 min-w-0 py-8 wrap-anywhere"
+                        key={current}
+                        ref={questionMotion}
+                    >
+                        {step > 0 ? <Progress motion={motion} step={step} /> : null}
+                        <div className="app-step-in" data-flow-group data-step={motion ?? "next"}>
                             {children}
                         </div>
                     </div>
@@ -80,7 +92,9 @@ export function Frame({
                     </div>
                 ) : null}
                 <div className="shrink-0 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:min-h-18 lg:pb-6">
-                    <div className="mx-auto w-full max-w-100">{footer}</div>
+                    <div className="mx-auto w-full max-w-100" ref={footerMotion}>
+                        {footer}
+                    </div>
                 </div>
             </div>
             {panel ? (

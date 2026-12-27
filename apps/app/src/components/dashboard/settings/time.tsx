@@ -19,6 +19,7 @@ import { Skeleton } from "skullet/react";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { flowMotion, flowMotionFrom } from "@/components/ui/flow-motion";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { LoadError, useKeptFailure } from "@/components/ui/load-error";
 import { Select, SelectContent, SelectIcon, SelectItem, SelectTrigger } from "@/components/ui/select";
@@ -85,7 +86,7 @@ export function Time() {
     const monthInstant = useInstantSetting("firstDayOfMonth", String(firstDayOfMonth));
     const day = Number(monthInstant.value) > 0 ? Number(monthInstant.value) : firstDayOfMonth;
     return (
-        <div className={PAGE}>
+        <div className={PAGE} ref={flowMotion}>
             <SectionHead title={copy.sections.time} />
             <SettingsSection title={time.starts}>
                 <SettingRow
@@ -395,6 +396,8 @@ function zoneLabel(timeZone: string) {
     }
 }
 
+const gridMotion = flowMotionFrom("week-grid");
+
 function Calendar({ firstWeekday, today }: { firstWeekday: number; today: string }) {
     const { time } = useIntlayer("dashboard-settings");
     const { locale } = useLocale();
@@ -413,7 +416,7 @@ function Calendar({ firstWeekday, today }: { firstWeekday: number; today: string
             }
             title={<span className="capitalize">{title}</span>}
         >
-            <div className="text-app-label grid grid-cols-7 pt-2 text-center">
+            <div className="text-app-label grid grid-cols-7 pt-2 text-center" key={firstWeekday} ref={gridMotion}>
                 {weekdayOrder(firstWeekday).map((day) => (
                     <span className="text-app-muted text-app-caption flex h-8 items-center justify-center" key={day}>
                         {weekday.format(new Date(`${day}T12:00:00Z`))}

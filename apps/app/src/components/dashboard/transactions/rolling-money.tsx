@@ -1,8 +1,5 @@
-import { RollingNumber } from "panelui-web/rolling-number";
-
-import { useNumberLocale } from "@/lib/exchange-locale";
+import { SwapText } from "@/components/ui/swap-text";
 import { useDisplayFormat } from "@/lib/ledger-settings";
-import { moneyFormatter } from "@/lib/money-format";
 
 interface RollingMoneyProps {
     currency: string;
@@ -10,18 +7,9 @@ interface RollingMoneyProps {
     value: number;
 }
 
-/** A money figure that rolls its digits when it changes, staying plain where Intl spells it differently. */
+/** A money figure that dissolves into its next value. Rolling digits would pass through amounts that are not true. */
 export function RollingMoney({ currency, sign = "auto", value }: RollingMoneyProps) {
-    const { money, moneyFormat } = useDisplayFormat();
-    const numberLocale = useNumberLocale();
-    const format = moneyFormat(value, currency, sign);
+    const { money } = useDisplayFormat();
     const text = money(value, currency, sign);
-    // The app rewrites some Intl output (VES as Bs), so a roll only matches when the two agree.
-    const written = moneyFormatter(numberLocale, format);
-    const same = written.native && written.format(value) === text;
-    if (!same) {
-        return text;
-    }
-    // Its sr-only text is absolute, and without a positioned box it escapes the shell's scroller and grows the page.
-    return <RollingNumber className="relative" format={format} locales={numberLocale} value={value} />;
+    return <SwapText swapKey={text}>{text}</SwapText>;
 }

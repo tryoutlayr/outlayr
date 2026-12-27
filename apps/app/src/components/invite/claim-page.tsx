@@ -229,7 +229,7 @@ function ClaimAction({
         );
     }
     return (
-        <div className="mt-7">
+        <div className="mt-7" data-flow-group>
             {action}
             {refusal === null ? null : <FormError className="mt-3">{invite.refusal[refusal]}</FormError>}
             <RecoveryStatus className="mt-3" failure={recovery.failure} onRetry={claim} provider="billing" />
@@ -247,9 +247,8 @@ function ValidInvite({ code, name, signedIn }: { code: string; name: string | nu
             actions={<HeaderAction code={code} signedIn={signedIn} />}
             footer={<StoreLinks />}
             panel={<ReferralPanel code={code} name={name} />}
-            step={claimed ? "claimed" : "claim"}
         >
-            <div className="ph-no-capture">
+            <div className="ph-no-capture" data-flow-group>
                 <div className="flex items-center gap-3">
                     {name === null ? (
                         <span className="bg-app-tint/12 text-app-tint flex size-8 shrink-0 items-center justify-center rounded-full">
