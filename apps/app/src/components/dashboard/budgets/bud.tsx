@@ -73,6 +73,10 @@ export function useBudgetMonth() {
     };
 }
 
+// An arrow that runs out of months keeps the keyboard's place.
+const ARROW =
+    "text-muted-foreground hover:text-app-ink size-app-control data-disabled:pointer-events-none data-disabled:opacity-50";
+
 const pad = (value: number) => String(value).padStart(2, "0");
 
 export function MonthStepper() {
@@ -92,8 +96,9 @@ export function MonthStepper() {
         <div className="h-app-control inline-flex items-center gap-0.5 whitespace-nowrap">
             <Button
                 aria-label={copy.previous.value}
-                className="text-muted-foreground hover:text-app-ink size-app-control"
+                className={ARROW}
                 disabled={!month.canPrev}
+                focusableWhenDisabled
                 onClick={() => month.step(-1)}
                 size="icon-sm"
                 variant="ghost"
@@ -173,8 +178,9 @@ export function MonthStepper() {
             </Popover>
             <Button
                 aria-label={copy.next.value}
-                className="text-muted-foreground hover:text-app-ink size-app-control"
+                className={ARROW}
                 disabled={!month.canNext}
+                focusableWhenDisabled
                 onClick={() => month.step(1)}
                 size="icon-sm"
                 variant="ghost"

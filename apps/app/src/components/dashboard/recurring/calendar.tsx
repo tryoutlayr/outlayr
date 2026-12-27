@@ -161,8 +161,8 @@ function MonthRow({
         : repeat.short(chain.type, chain.every);
     const dayText = days.day(event.day, ledger.today);
     const grid = phone
-        ? "grid-cols-[4rem_minmax(0,1fr)_auto] gap-3 px-2.5 py-2"
-        : "grid-cols-[4.5rem_minmax(0,1fr)_5.5rem_7rem_5rem_2rem] gap-2 px-2";
+        ? "grid-cols-[minmax(4rem,auto)_minmax(0,1fr)_auto] gap-3 px-2.5 py-2"
+        : "grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_7rem_5rem_2rem] gap-2 px-2";
     return (
         <div className={ROW_WRAP} data-flow={rowKey} data-lit={lit || undefined} data-month-row={rowKey}>
             <Collapsible open={expanded}>

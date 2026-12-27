@@ -1306,15 +1306,21 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     background-color: transparent;
 }
 
-[data-marked] [data-row-head][data-carried]:not(:has([data-row-main]:focus-visible))::after,
+[data-marked]
+    [data-row-head][data-carried]:not(:has([data-row-main]:focus-visible), [data-flow-over], [data-flow-over] *)::after,
 [data-marked] [data-day][data-carried]:not(:focus-visible)::after {
     box-shadow: none;
 }
 
-/* A row crossing others is solid, except over the mark of a chosen row, which is drawn behind it. */
-[data-flow-over]:not(:has([data-carried])) {
+/* A row crossing others is solid. The mark of a chosen row is drawn behind all of them, so that row wears its own. */
+[data-flow-over] {
     z-index: 1;
     background-color: var(--color-app-page);
+}
+
+[data-flow-over][data-carried],
+[data-flow-over] [data-carried] {
+    background-color: var(--color-app-fill);
 }
 
 /* The fading copy of a removed row (lib/reflow.ts) must not play its entrance again. */
