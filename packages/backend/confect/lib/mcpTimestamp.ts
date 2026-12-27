@@ -1,5 +1,5 @@
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
-import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
+import { isoDay, utcOffsetOf, wallNoon } from "@outlayr/money/ledger-zone";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -23,8 +23,25 @@ export function parseTimestamp(timestamp: string) {
     return Number.isFinite(instant) && isoDay(wallNoon(day), 0) === day ? instant : null;
 }
 
+interface EntryTime {
+    date?: string | undefined;
+    timestamp?: string | undefined;
+}
+
+// Search and recent transactions retain the original filing day even if the ledger changes zones.
+export const filedDay = (row: { day: number }, offsetAt: OffsetAt) =>
+    isoDay(row.day, utcOffsetOf(row.day, offsetAt(row.day)));
+
+export const matchesFiledTime = (
+    row: { date: number; day: number },
+    { date, timestamp }: EntryTime,
+    offsetAt: OffsetAt
+) =>
+    (date === undefined || date.trim() === filedDay(row, offsetAt)) &&
+    (timestamp === undefined || parseTimestamp(timestamp) === row.date);
+
 export const resolveEntryInstant = Effect.fn("McpTimestamp.resolveEntryInstant")(function* resolveEntryInstant(
-    { date, timestamp }: { date?: string | undefined; timestamp?: string | undefined },
+    { date, timestamp }: EntryTime,
     now: number,
     offsetAt: OffsetAt,
     current?: number
