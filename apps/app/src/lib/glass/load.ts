@@ -16,13 +16,13 @@ const mounted = new Map<HTMLElement, NonNullable<ReturnType<Mount>>>();
 let loading: Promise<void> | undefined;
 let mount: Mount | undefined;
 
-export function repaintGlass(element: HTMLElement) {
-    mounted.get(element)?.repaint();
+export function repaintGlass(element: HTMLElement, speed = 0) {
+    mounted.get(element)?.move(speed);
 }
 
 function clearMarker() {
     try {
-        localStorage.removeItem(MARKER);
+        sessionStorage.removeItem(MARKER);
     } catch {
         // Storage can be revoked between starting the program and drawing its first frame.
     }
@@ -44,8 +44,17 @@ function afterPaint() {
 }
 
 function fill() {
+    const order: HTMLElement[] = [];
+    for (const element of visible) {
+        if (element.closest("[data-open], [data-ending-style]")) {
+            order.unshift(element);
+        } else {
+            order.push(element);
+        }
+    }
+    const slots = reduce?.matches ? [] : order.slice(0, MAX_VIEWS);
     for (const [element, view] of mounted) {
-        if (!visible.has(element) || reduce?.matches) {
+        if (!slots.includes(element)) {
             view.remove();
             mounted.delete(element);
         }
@@ -57,10 +66,7 @@ function fill() {
         loading ??= load();
         return;
     }
-    for (const element of visible) {
-        if (mounted.size >= MAX_VIEWS) {
-            break;
-        }
+    for (const element of slots) {
         if (!mounted.has(element)) {
             const view = mount(element);
             if (view) {
@@ -72,7 +78,7 @@ function fill() {
 
 async function load() {
     try {
-        if (localStorage.getItem(MARKER)) {
+        if (sessionStorage.getItem(MARKER)) {
             clearMarker();
             return;
         }
@@ -93,7 +99,7 @@ async function load() {
             loading = undefined;
             return;
         }
-        localStorage.setItem(MARKER, "1");
+        sessionStorage.setItem(MARKER, "1");
         window.addEventListener("pagehide", clearMarker);
         const renderer = startGlass(clearMarker);
         if (!renderer) {
@@ -129,9 +135,15 @@ export function observeGlass(element: HTMLElement) {
         reduce = window.matchMedia(REDUCE);
         reduce.addEventListener("change", fill);
     }
+    const popup = element.parentElement;
+    const state = new MutationObserver(fill);
+    if (popup && element.dataset.glass === "surface") {
+        state.observe(popup, { attributeFilter: ["data-open", "data-ending-style"] });
+    }
     watched.add(element);
     observer.observe(element);
     return () => {
+        state.disconnect();
         observer?.unobserve(element);
         watched.delete(element);
         visible.delete(element);

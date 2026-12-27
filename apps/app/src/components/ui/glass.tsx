@@ -1,7 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
 import { useRef, useState } from "react";
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, RefObject } from "react";
 
 import { observeGlass, repaintGlass } from "@/lib/glass/load";
 import { createSpring } from "@/lib/spring";
@@ -16,20 +16,28 @@ interface Box {
     height: number;
 }
 
-function position(element: HTMLElement, box: Box) {
+function position(element: HTMLElement, box: Box, speed = 0) {
     element.style.translate = `${box.x}px ${box.y}px`;
     element.style.width = `${box.width}px`;
     element.style.height = `${box.height}px`;
-    repaintGlass(element);
+    repaintGlass(element, speed);
 }
 
 function travel(element: HTMLElement, box: Box, zoom: boolean) {
     position(element, box);
-    return createSpring(box, zoom ? "track" : "settle", (frame) => position(element, frame));
+    return createSpring(box, zoom ? "track" : "settle", (frame, speed) => position(element, frame, speed));
+}
+
+export interface GlassMotion {
+    to: (box: Box) => void;
+    jump: (box: Box) => void;
 }
 
 interface LensProps extends Box {
+    motionRef?: RefObject<GlassMotion | null>;
     animated?: boolean;
+    ref?: RefObject<HTMLSpanElement | null>;
+    revision?: string | number;
     className?: string;
     kind?: "selection" | "zoom";
 }
@@ -43,8 +51,12 @@ function Lens({
     kind = "zoom",
     className,
     style,
+    ref,
+    revision,
+    motionRef,
 }: LensProps & { style?: CSSProperties }) {
-    const element = useRef<HTMLSpanElement>(null);
+    const own = useRef<HTMLSpanElement>(null);
+    const element = ref ?? own;
     const spring = useRef<ReturnType<typeof travel> | null>(null);
     useLayoutMirror([x, y, width, height, animated, kind], () => {
         const node = element.current;
@@ -60,7 +72,24 @@ function Lens({
             spring.current.jump(next);
         }
     });
+    useLayoutMirror([motionRef, animated], () => {
+        if (!motionRef) {
+            return;
+        }
+        motionRef.current = {
+            to: (next) => (animated ? spring.current?.to(next) : spring.current?.jump(next)),
+            jump: (next) => spring.current?.jump(next),
+        };
+        return () => {
+            motionRef.current = null;
+        };
+    });
     useOnUnmount(() => spring.current?.stop());
+    useLayoutMirror([revision], () => {
+        if (element.current) {
+            repaintGlass(element.current);
+        }
+    });
     useLayoutMirror([animated], () => {
         if (animated && element.current) {
             return observeGlass(element.current);
@@ -71,6 +100,7 @@ function Lens({
             aria-hidden="true"
             className={cn(kind === "zoom" ? "rounded-full" : "rounded-app-sm", className)}
             data-glass={kind}
+            data-glass-revision={revision}
             data-glass-skip=""
             ref={element}
             style={style}
@@ -90,7 +120,7 @@ export function GlassTabLens({ className }: { className?: string }) {
     return (
         <Tabs.Indicator
             data-slot="tabs-indicator"
-            className="pointer-events-none absolute inset-0 -z-1"
+            className="pointer-events-none absolute inset-0"
             renderBeforeHydration
             render={(props, { activeTabPosition, activeTabSize }) => (
                 <span {...props} data-glass-skip="">

@@ -7,21 +7,27 @@ function rgb(engine: GlassEngine, css: string): Rgb {
     return [red, green, blue];
 }
 
-function lensFor(element: HTMLElement, engine: GlassEngine, repaint: () => void): GlassLens | null {
+function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repaint: () => void): GlassLens | null {
     const host = element.parentElement;
     const box = element.getBoundingClientRect();
-    const { width, height } = box;
-    if (!host || !width || !height) {
+    // The screen box includes popup scale. The engine writes layout pixels back to the canvas.
+    const style = getComputedStyle(element);
+    const width = Number.parseFloat(style.width);
+    const height = Number.parseFloat(style.height);
+    if (!host || !width || !height || !box.width || !box.height) {
         return null;
     }
     const zoom = element.dataset.glass === "zoom";
     const floating = element.dataset.glass === "surface";
     const dark = document.documentElement.dataset.theme === "dark";
-    const style = getComputedStyle(element);
+    const selection = element.dataset.glass === "selection";
+    const track = host.dataset.slot === "tabs-indicator" ? host.parentElement : host;
+    const root = floating ? document.body : (track ?? host);
     const color = rgb(engine, style.color);
     const surface = rgb(engine, style.getPropertyValue("--color-app-bg"));
-    const blur = floating ? 8 : 3;
+    const blur = floating ? 8 : 0;
     const frost = floating ? 0.9 : 0.82;
+    const zoomRatio = zoom ? 1.65 : 1 + 0.13 * lift;
     const half = Math.min(width, height) / 2;
     const radius = Math.min(half, Number.parseFloat(style.borderTopLeftRadius));
     const depth = Math.min(32, half * (zoom ? 0.34 : 0.32));
@@ -32,6 +38,7 @@ function lensFor(element: HTMLElement, engine: GlassEngine, repaint: () => void)
         width,
         height,
         unit,
+        scale: box.width / width,
         radius,
         cx: width / 2,
         cy: height / 2,
@@ -39,8 +46,8 @@ function lensFor(element: HTMLElement, engine: GlassEngine, repaint: () => void)
         hy: height / 2,
         bodyX: 0,
         bevel: Math.min(52, (radius / unit) * 1.2),
-        screenX: box.left + width / 2,
-        screenY: box.top + height / 2,
+        screenX: box.left + box.width / 2,
+        screenY: box.top + box.height / 2,
         shadow: 0,
         shadowOffset: 0,
         shadowSoftness: 1,
@@ -58,22 +65,29 @@ function lensFor(element: HTMLElement, engine: GlassEngine, repaint: () => void)
             dispersion: zoom ? 0.35 : 0.2,
             blurCenter: zoom ? 0 : 0.35,
             blurEdge: 2.2,
-            frost: zoom ? 0.05 : frost,
-            blur: zoom ? 0 : blur,
-            bezel: { depth, bend: depth * 0.73, zoom: zoom ? 1.65 : 1, split: 0.06, shine: dark ? 0.42 : 0.68 },
+            frost: zoom || lift ? 0.05 : frost,
+            blur,
+            bezel: {
+                depth,
+                bend: depth * (selection ? 0.75 * lift : 0.73),
+                zoom: zoomRatio,
+                split: 0.06 + 0.08 * lift,
+                shine: dark ? 0.42 : 0.68,
+            },
             paint(back) {
                 back.fillStyle = rgbCss(surface);
                 back.fillRect(0, 0, width, height);
-                drawDom(back, floating ? document.body : host, {
+                back.scale(width / box.width, height / box.height);
+                drawDom(back, root, {
                     origin: box,
                     region: box,
-                    cacheKey: document.documentElement.dataset.theme,
+                    cacheKey: `${document.documentElement.dataset.theme}:${element.dataset.glassRevision ?? ""}`,
                     onStale: repaint,
-                    // Never refract our own foreground text, or another glass canvas back into itself.
+                    // A landed selection leaves the ink to the original DOM.
                     skip: (node) =>
                         (floating && node === host) ||
                         node.matches("[data-glass-skip]") ||
-                        (!zoom && !floating && node !== host),
+                        (selection && !lift && node !== root),
                 });
             },
         },
@@ -100,6 +114,7 @@ export function startGlass(compiled: () => void) {
         if (lost || !engine || !canvas || !ctx || !host) {
             return;
         }
+        let lift = 0;
         function repaint() {
             view.dirty = true;
             engine?.wake();
@@ -111,9 +126,10 @@ export function startGlass(compiled: () => void) {
             dirty: true,
             parts: ["bend", "lit"],
             step: () => false,
-            lens: () => lensFor(element, engine, repaint),
+            lens: () => lensFor(element, engine, lift, repaint),
             drawn() {
                 finishCompile();
+                element.toggleAttribute("data-glass-lifted", lift > 0);
                 if (element.dataset.glassReady === undefined) {
                     element.dataset.glassReady = "";
                 }
@@ -122,6 +138,7 @@ export function startGlass(compiled: () => void) {
                 lost = true;
                 finishCompile();
                 delete element.dataset.glassReady;
+                delete element.dataset.glassLifted;
             },
         };
         const resize = new ResizeObserver(repaint);
@@ -135,7 +152,12 @@ export function startGlass(compiled: () => void) {
         }
         engine.add(view);
         return {
-            repaint,
+            move(speed: number) {
+                if (element.dataset.glass === "selection") {
+                    lift = speed > 45 ? Math.min(1, speed / 550) : 0;
+                }
+                repaint();
+            },
             remove() {
                 resize.disconnect();
                 changes.disconnect();
@@ -143,6 +165,7 @@ export function startGlass(compiled: () => void) {
                 window.removeEventListener("scroll", repaint, true);
                 engine.remove(view);
                 delete element.dataset.glassReady;
+                delete element.dataset.glassLifted;
             },
         };
     }

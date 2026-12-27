@@ -12,6 +12,7 @@ export { default as InstallmentsActiveIcon } from "@hugeicons-pro/core-solid-rou
 export { default as ImportActiveIcon } from "@hugeicons-pro/core-solid-rounded/Upload04Icon";
 export { default as RulesActiveIcon } from "@hugeicons-pro/core-solid-rounded/MagicWand01Icon";
 export { default as MoreActiveIcon } from "@hugeicons-pro/core-solid-rounded/MoreHorizontalIcon";
+export { default as SettingsActiveIcon } from "@hugeicons-pro/core-solid-rounded/Settings02Icon";
 
 // Solid glyphs are fill-only, and HugeiconsIcon strokes every path once strokeWidth is set.
 export const ACTIVE_ICON_STROKE: number | undefined = undefined;

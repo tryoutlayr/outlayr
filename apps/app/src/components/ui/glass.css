@@ -8,6 +8,12 @@
     color: color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-group));
 }
 
+/* Keep the backing opaque as an overlay borrows this view's slot. */
+[data-glass="surface"],
+[data-glass="selection"] {
+    background-color: currentColor;
+}
+
 [data-glass="surface"] {
     inset: 0;
     z-index: -1;
@@ -17,6 +23,7 @@
 }
 
 [data-glass="selection"] {
+    z-index: -1;
     width: var(--active-tab-width);
     height: var(--active-tab-height);
     translate: var(--active-tab-left) var(--active-tab-top);
@@ -37,12 +44,10 @@
 
 [data-glass]::before {
     content: "";
-    background: currentColor;
     box-shadow: inset 0 0 0 1px var(--color-app-edge);
 }
 
 [data-glass="zoom"]::before {
-    background: transparent;
     box-shadow: inset 0 0 0 2px var(--color-app-tint);
 }
 
@@ -53,4 +58,13 @@
 
 [data-glass][data-glass-ready] > canvas {
     opacity: 1;
+}
+
+/* The moving canvas replaces only the ink it covers. At rest, the original labels sit above it. */
+[data-glass="selection"][data-glass-ready][data-glass-lifted] {
+    z-index: 2;
+}
+
+[data-glass-lifted] > canvas {
+    transition: none;
 }
