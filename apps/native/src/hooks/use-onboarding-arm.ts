@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useDatabase } from "@/contexts/local-data-context";
 import { useMeta } from "@/data/app-meta";
 import { OnboardingArm } from "@/domain/onboarding-arm";
-import { useWhen } from "@/lib/lifecycle";
+import { useMirror, useWhen } from "@/lib/lifecycle";
 import { chooseOnboardingArm } from "@/lib/onboarding-arm";
 import { researchClient } from "@/lib/posthog";
 import { SILENT } from "@/state/atom-command";
@@ -27,7 +27,8 @@ export function useChosenOnboardingArm(forced?: string): OnboardingArm | null {
     const save = useAtomAction(setOnboardingArmCommand, { onFailure: () => setUnsaved(true) }, SILENT);
     // Dev and preview builds take `?arm=` so a device replay can reach any arm without the live flags.
     const override = TESTING_BUILD && isArm(forced) ? forced : null;
-    useWhen(override !== null && override !== stored, () => {
+    // Once per link: an earlier entry still on the stack holds its own `?arm=`, and two that both insist never settle.
+    useMirror([override], () => {
         if (override !== null) {
             // Preview builds report to PostHog, so a forced run must not keep the label of the arm it was dealt.
             researchClient()?.register({ onboarding_flow: "forced" });
