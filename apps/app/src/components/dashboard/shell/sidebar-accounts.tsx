@@ -64,11 +64,11 @@ export function SidebarAccounts() {
     const openFlow = useOpenFlow();
     const { money } = useDisplayFormat();
     const numberLocale = useNumberLocale();
-    const { isMobile, setOpenMobile, state } = useSidebar();
+    const { setOpenMobile } = useSidebar();
     const close = () => setOpenMobile(false);
     // Balances recount on every write; the rail can show them a frame after the click.
     const ledger = useDeferredValue(dashboard?.ledger);
-    if (!ledger || (state === "collapsed" && !isMobile)) {
+    if (!ledger) {
         return null;
     }
     const { hidden, shown } = sidebarRows(ledger);

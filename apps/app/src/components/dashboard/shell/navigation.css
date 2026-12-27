@@ -1,0 +1,163 @@
+/* --phone-tabs is the bar with its margins and safe area, measured, because its labels grow with the text size.
+   The page keeps that room while the keyboard hides the bar, so the field being typed in stays put. */
+:root {
+    --app-bottom-bar: var(--phone-tabs, 0px);
+}
+
+/* Overlays cover the bar, so what they pin to the bottom sits on the edge. */
+:root[data-keyboard],
+[data-slot="dialog-content"],
+[data-slot="drawer-popup"],
+[data-slot="sheet-content"],
+[data-mobile],
+.app-sheet {
+    --app-bottom-bar: 0px;
+}
+
+#main {
+    padding-bottom: var(--phone-tabs, 0px);
+    scroll-padding-bottom: var(--phone-tabs, 0px);
+}
+
+/* Sonner writes both offsets inline, and picks one by its own 600px breakpoint. */
+[data-sonner-toaster] {
+    --offset-bottom: calc(1.5rem + var(--app-bottom-bar)) !important;
+    --mobile-offset-bottom: calc(1rem + var(--app-bottom-bar)) !important;
+}
+
+[data-phone-tabs] {
+    pointer-events: none;
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+}
+
+:root[data-keyboard] [data-phone-tabs] {
+    visibility: hidden;
+}
+
+[data-phone-tabs] > div {
+    max-width: 22.5rem;
+    margin-inline: auto;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+[data-destination] {
+    flex: 1 1 auto;
+    min-width: 44px;
+    min-height: 54px;
+    /* The five longest labels, in Dutch, share one line at 320px. Larger text grows until that line is full. */
+    font-size: min(var(--text-app-micro), 3.45vw);
+}
+
+/* The glass has no size until the bar is measured, so the server's page fills the tab itself. */
+:root:not([style*="--phone-tabs"]) [data-destination][data-current] {
+    background: color-mix(in srgb, var(--color-app-tint) 14%, var(--color-app-group));
+}
+
+[data-fold="collapsed"] {
+    --sidebar-open: 0;
+    --sidebar-accounts: 0fr;
+}
+
+[data-fold="expanded"] {
+    --sidebar-open: 1;
+    --sidebar-accounts: 1fr;
+}
+
+[data-slot="sidebar-wrapper"] > [data-slot="sidebar"] {
+    --rail-narrow: calc(var(--sidebar-width-icon) + 1.5rem);
+    width: calc(var(--rail-narrow) + (var(--sidebar-width) - var(--rail-narrow)) * var(--sidebar-open));
+}
+
+[data-expand-sidebar] {
+    width: calc(1.5rem * (1 - var(--sidebar-open)));
+    margin-inline-end: calc(-0.625rem * var(--sidebar-open));
+    opacity: calc(1 - var(--sidebar-open));
+}
+
+/* The server's page marks the row itself. The travelling marker takes over once it has a place. */
+[data-sidebar="menu-button"][data-active] {
+    background: var(--color-sidebar-accent);
+}
+
+[data-sidebar-highlight]:not([hidden]) ~ * [data-active] {
+    background: transparent;
+}
+
+[data-desktop-sidebar] {
+    --rail-gutter: calc(0.5rem + 0.5rem * var(--sidebar-open));
+
+    [data-sidebar="header"] {
+        padding-inline: var(--rail-gutter);
+    }
+
+    [data-sidebar="header"] a {
+        min-width: 2.25rem;
+        overflow: hidden;
+    }
+
+    [data-sidebar="trigger"],
+    [data-sidebar="menu-button"] > span:last-child,
+    [data-sidebar="footer"] [data-sidebar="menu-button"] > :not(:first-child) {
+        opacity: var(--sidebar-open);
+    }
+
+    /* Unfolding brings a badge back before its label has room. The review count is a link and stays in the narrow rail. */
+    [data-sidebar="menu-badge"]:not(:has(> a)) {
+        opacity: calc(2 * var(--sidebar-open) - 1);
+    }
+
+    /* A label that shrinks as it fades would grow an ellipsis on the way. */
+    [data-sidebar="header"] a > span,
+    [data-sidebar="menu-button"] > span:last-child {
+        text-overflow: clip;
+    }
+
+    [data-sidebar="footer"] {
+        border-color: color-mix(in srgb, var(--color-sidebar-border) calc(var(--sidebar-open) * 100%), transparent);
+    }
+
+    [data-rail-accounts] {
+        display: grid;
+        grid-template-rows: var(--sidebar-accounts);
+        opacity: var(--sidebar-open);
+    }
+
+    [data-rail-accounts] > div {
+        width: calc(var(--sidebar-width) - 1.5rem);
+    }
+
+    [data-sidebar="content"] {
+        overflow-x: clip;
+        overflow-anchor: none;
+    }
+
+    [data-sidebar-highlight] {
+        inset-inline: var(--rail-gutter);
+    }
+
+    [data-slot="collapsible"] [data-sidebar="group"] {
+        padding-inline: var(--rail-gutter);
+    }
+
+    [data-slot="collapsible"] [data-sidebar="group-label"] {
+        height: calc(2rem * var(--sidebar-open));
+        overflow: hidden;
+        white-space: nowrap;
+        opacity: var(--sidebar-open);
+    }
+
+    [data-slot="collapsible"] [data-sidebar="menu-button"] {
+        padding-inline: calc(0.5rem + 0.25rem * var(--sidebar-open));
+    }
+
+    [data-sidebar="footer"] [data-sidebar="menu-button"] {
+        padding-inline: calc(0.125rem + 0.25rem * var(--sidebar-open));
+    }
+
+    [data-fold-rule] {
+        display: block;
+        height: calc(1rem * (1 - var(--sidebar-open)));
+        overflow: hidden;
+        opacity: calc(1 - var(--sidebar-open));
+    }
+}
