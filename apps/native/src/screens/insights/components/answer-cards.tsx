@@ -68,10 +68,8 @@ function OverLimitCard({
         windowEndMs(context.window, context.nowMs)
     );
     const valued = valueDatedRowsIn(rows, displayCurrency, rates);
-    const biggest = valued.reduce<number>(
-        (best, amount, index) => ((amount ?? -Infinity) > (valued[best] ?? -Infinity) ? index : best),
-        0
-    );
+    const sizes = valued.map((value) => value ?? -Infinity);
+    const biggest = sizes.indexOf(Math.max(...sizes));
     const row = rows[biggest];
     const biggestValue = valued[biggest] ?? null;
     const budgetId = context.budgetIds.get(card.categoryId);

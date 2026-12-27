@@ -176,7 +176,9 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
     // From tomorrow: whatever lands today has been logged already, or will be by the sweep.
     const upcoming = occurrencesBetween(schedules, now, addDays(startOfDay(now), 1), yearEnd, zone);
     const expandedUpcoming = valuedByPart(upcoming, parts, displayCurrency, rates);
-    exact &&= !expandedUpcoming.some((row) => row.unvalued);
+    if (expandedUpcoming.some((row) => row.unvalued)) {
+        exact = false;
+    }
     const scheduled: PlanFlow[] = expandedUpcoming.map((row) => ({
         amount: row.amount,
         categoryId: topLevel(row.categoryId, row.income),
