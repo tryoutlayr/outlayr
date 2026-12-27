@@ -34,6 +34,9 @@ export function usePresence<Item extends { id: string }>(items: readonly Item[],
     return { drop, shown };
 }
 
+/** What leaves is gone before what replaces it shows, or two amounts would both be readable in one place. */
+const drawnAt = (presence: number) => Math.max(0, 2 * presence - 1);
+
 /** Fades on the line's own spring, so what comes back halfway turns around from where it is. */
 export function Fade({
     animated,
@@ -52,15 +55,17 @@ export function Fade({
 }) {
     const node = useRef<SVGGElement>(null);
     const [from] = useState(enters && animated ? 0 : 1);
-    const draw = useLatest((opacity: number) => {
-        node.current?.style.setProperty("opacity", String(opacity));
-        if (leaving && opacity === 0) {
+    const draw = useLatest((presence: number) => {
+        node.current?.style.setProperty("opacity", String(drawnAt(presence)));
+        if (leaving && presence === 0) {
             onGone();
         }
     });
-    const [spring] = useState(() => createSpring({ opacity: from }, "glide", ({ opacity }) => draw.current(opacity)));
+    const [spring] = useState(() =>
+        createSpring({ presence: from }, "glide", ({ presence }) => draw.current(presence))
+    );
     useLayoutMirror([animated, leaving], () => {
-        const next = { opacity: leaving ? 0 : 1 };
+        const next = { presence: leaving ? 0 : 1 };
         if (animated) {
             spring.to(next);
         } else {

@@ -6,6 +6,7 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { ChartGroup, ChartPath, placeDots, useChartAnimated } from "@/components/ui/chart-motion";
 import { outlineOf } from "@/components/ui/chart-outline";
 import { ChartProbe, lensReach } from "@/components/ui/chart-probe";
+import { NEARLY_GONE } from "@/lib/dissolve";
 import { useViewport } from "@/lib/viewport";
 
 import { niceScale } from "../parts";
@@ -274,6 +275,9 @@ export function RunningNetChart({
     const depositDays = incomeTracking ? depositDaysOf(flow) : [];
 
     const dissolve = useChartAnimated() ? "opacity var(--duration-app-dissolve) var(--ease-app-dissolve)" : undefined;
+    // Beside the right edge two deposits can write their amounts in the same place.
+    const amountIn = dissolve && `${dissolve} ${NEARLY_GONE}ms`;
+    const amountOut = dissolve && "opacity var(--duration-app-press) var(--ease-app-dissolve)";
     const markers = depositMarkers(flow, depositDays, geometry, formatSigned);
 
     const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -545,7 +549,7 @@ export function RunningNetChart({
                                         fontSize: LABEL_FONT,
                                         opacity: amount.on ? 1 : 0,
                                         top: plotTop - LABEL_LIFT - 11,
-                                        transition: dissolve,
+                                        transition: amount.on ? amountIn : amountOut,
                                         translate: amount.x,
                                     }}
                                 >

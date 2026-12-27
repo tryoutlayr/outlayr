@@ -1070,12 +1070,14 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         if (focusRequest.still) {
             // The last checked row can be scrolled away, on another page, deleted, or replaced by the finished queue.
             const headerEnd = document.querySelector(".dash-mobile-bar")?.getBoundingClientRect().bottom ?? 0;
+            const tabs = document.querySelector("[data-phone-tabs]")?.getBoundingClientRect();
+            const pageEnd = tabs?.height ? tabs.top : window.innerHeight;
             const inView = openers.filter((each) => {
                 const { bottom, top } = each.getBoundingClientRect();
                 const rowsBox = each.closest("[data-ledger-rows]")?.getBoundingClientRect();
                 return (
                     top >= Math.max(headerEnd, rowsBox?.top ?? 0) &&
-                    bottom <= Math.min(window.innerHeight, rowsBox?.bottom ?? window.innerHeight)
+                    bottom <= Math.min(pageEnd, rowsBox?.bottom ?? pageEnd)
                 );
             });
             const shown = inView.find((each) => each === target) ?? inView[0];

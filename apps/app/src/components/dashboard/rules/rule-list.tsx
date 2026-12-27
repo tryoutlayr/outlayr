@@ -8,7 +8,7 @@ import PauseIcon from "@hugeicons/core-free-icons/PauseIcon";
 import PencilEdit01Icon from "@hugeicons/core-free-icons/PencilEdit01Icon";
 import PlayIcon from "@hugeicons/core-free-icons/PlayIcon";
 import TestTubeIcon from "@hugeicons/core-free-icons/TestTubeIcon";
-import { useWhen } from "@outlayr/shared/lifecycle";
+import { useOnUnmount, useWhen } from "@outlayr/shared/lifecycle";
 import { Button } from "panelui-web/button";
 import { Menu } from "panelui-web/menu";
 import { Table } from "panelui-web/table";
@@ -167,6 +167,7 @@ export function RuleList({
             globalThis.removeEventListener("pointercancel", onCancel);
             globalThis.removeEventListener("blur", stop);
             globalThis.removeEventListener("keydown", onKey, true);
+            stopDrag.current = null;
             setDrag(null);
             onMoving(null);
         };
@@ -222,6 +223,8 @@ export function RuleList({
         stopDrag.current?.();
         return undefined;
     });
+    // Deleting the last rule takes this list with it.
+    useOnUnmount(() => stopDrag.current?.());
     // The rows make room while the rule is held, and dropping it only saves what is already on screen.
     const order = drag && held ? rules.toSpliced(from, 1).toSpliced(slotOf(from, drag.gap), 0, held) : rules;
     return (
