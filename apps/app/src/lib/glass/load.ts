@@ -12,6 +12,7 @@ const watched = new WeakSet<HTMLElement>();
 let observer: IntersectionObserver | undefined;
 let reduce: MediaQueryList | undefined;
 const visible = new Set<HTMLElement>();
+const resting = new WeakSet<HTMLElement>();
 const mounted = new Map<HTMLElement, NonNullable<ReturnType<Mount>>>();
 let loading: Promise<void> | undefined;
 let mount: Mount | undefined;
@@ -45,15 +46,18 @@ function afterPaint() {
 
 function fill() {
     const order: HTMLElement[] = [];
+    const spare: HTMLElement[] = [];
     for (const element of visible) {
-        // Every Base UI overlay is portaled. `data-open` would also match an open accordion.
-        if (element.closest("[data-base-ui-portal]")) {
+        if (resting.has(element)) {
+            spare.push(element);
+        } else if (element.closest("[data-base-ui-portal]")) {
+            // Every Base UI overlay is portaled. `data-open` would also match an open accordion.
             order.unshift(element);
         } else {
             order.push(element);
         }
     }
-    const slots = reduce?.matches ? [] : order.slice(0, MAX_VIEWS);
+    const slots = reduce?.matches ? [] : [...order, ...spare].slice(0, MAX_VIEWS);
     for (const [element, view] of mounted) {
         if (!slots.includes(element)) {
             view.remove();
@@ -75,6 +79,19 @@ function fill() {
             }
         }
     }
+}
+
+/** A lens kept ready while it is hidden gives its slot up to any view on screen. */
+export function restGlass(element: HTMLElement, rests: boolean) {
+    if (rests === resting.has(element)) {
+        return;
+    }
+    if (rests) {
+        resting.add(element);
+    } else {
+        resting.delete(element);
+    }
+    fill();
 }
 
 async function load() {
