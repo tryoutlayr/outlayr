@@ -1065,7 +1065,6 @@ function ModesTabs({ onChange, value }: { onChange: (next: string) => void; valu
             <TabsList
                 className="border-app-rule w-full gap-0 rounded-none border-b bg-transparent p-0 group-data-horizontal/tabs:h-[42px]"
                 indicatorClassName="bg-app-tint"
-                underline="flush"
                 variant="line"
             >
                 <TabsTrigger

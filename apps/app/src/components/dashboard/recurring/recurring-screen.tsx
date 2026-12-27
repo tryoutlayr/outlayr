@@ -354,7 +354,6 @@ function ScreenTabs({
                         aria-label={copy.title.value}
                         className="gap-4 bg-transparent p-0 group-data-horizontal/tabs:h-11 @min-[48rem]:gap-6 @min-[48rem]:group-data-horizontal/tabs:h-[61px]"
                         indicatorClassName="bg-app-ink"
-                        underline="flush"
                         variant="line"
                     >
                         {visibleTabs.map((each) => (

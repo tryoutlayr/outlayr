@@ -5,7 +5,7 @@ import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
 
-import { observeSelection } from "@/lib/selection";
+import { selectionRef } from "@/lib/selection";
 import { createSpring } from "@/lib/spring";
 import { cn } from "@/lib/utils";
 
@@ -42,14 +42,10 @@ const tabsListVariants = cva(
     }
 );
 
-// Base UI types its refs as nullable, though React 19 calls a ref with a cleanup only on mount.
-const watchList = (list: HTMLElement | null) => (list ? observeSelection(list) : undefined);
-
 function TabsList({
     children,
     className,
     indicatorClassName,
-    underline = "below",
     variant = "default",
     size = "default",
     ...props
@@ -58,12 +54,10 @@ function TabsList({
         /** Styles the travelling active background (or underline, for `line`), not the tab itself. */
         indicatorClassName?: string;
         size?: "default" | "input";
-        /** Where a `line` underline sits: just below the tab, or on its bottom edge. */
-        underline?: "below" | "flush";
     }) {
     return (
         <TabsPrimitive.List
-            ref={watchList}
+            ref={selectionRef}
             data-slot="tabs-list"
             data-variant={variant}
             data-size={size}
@@ -74,12 +68,9 @@ function TabsList({
             {variant === "line" ? (
                 <TabsPrimitive.Indicator
                     data-slot="tabs-indicator"
-                    data-underline={underline}
+                    data-underline=""
                     className={cn(
-                        "bg-app-ink pointer-events-none absolute top-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left)",
-                        underline === "below"
-                            ? "translate-y-[calc(var(--active-tab-top)+var(--active-tab-height)+3px)]"
-                            : "translate-y-[calc(var(--active-tab-top)+var(--active-tab-height)-2px)]",
+                        "bg-app-ink pointer-events-none absolute top-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-[calc(var(--active-tab-top)+var(--active-tab-height)-2px)]",
                         indicatorClassName
                     )}
                     renderBeforeHydration
@@ -127,6 +118,8 @@ function followPanelHeight(content: HTMLDivElement) {
     return () => {
         resize.disconnect();
         spring.stop();
+        viewport.style.height = "";
+        viewport.style.overflowY = "";
     };
 }
 

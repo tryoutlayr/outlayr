@@ -245,7 +245,6 @@ export function AboutSettings() {
                     aria-label={copy.about.value}
                     className="border-app-rule w-full justify-start border-b p-0 group-data-horizontal/tabs:h-10"
                     variant="line"
-                    underline="flush"
                 >
                     <TabsTrigger className="h-10 flex-none px-3" value="about">
                         {copy.about}

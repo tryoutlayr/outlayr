@@ -10,16 +10,20 @@ export interface Selection {
 // Base UI owns selection. Observing its committed state also covers uncontrolled groups and URL changes.
 export function observeSelection(list: HTMLElement, select?: (box: Selection | null) => void) {
     const selector =
-        ':scope > [role="tab"][data-active], :scope > a[aria-current="page"], :scope > [data-slot="toggle-group-item"][data-pressed]';
+        ':scope > [role="tab"][aria-selected="true"], :scope > a[aria-current="page"], :scope > [data-slot="toggle-group-item"][data-pressed]';
     let written = list.scrollLeft;
     const scroll = createSpring({ left: written }, "settle", ({ left }) => {
+        // Someone else scrolled: a finger, a wheel, or Base UI revealing the focused tab. That wins.
+        if (Math.abs(list.scrollLeft - written) > 1) {
+            scroll.stop();
+            return;
+        }
         list.scrollLeft = left;
         written = list.scrollLeft;
     });
-    // A person's own scroll wins over the glide.
-    list.addEventListener("wheel", scroll.stop, { passive: true });
-    list.addEventListener("touchmove", scroll.stop, { passive: true });
-    let first = true;
+    let shown: HTMLElement | undefined;
+    let room = 0;
+    let underline: HTMLElement | null = null;
     let line: ReturnType<typeof createSpring<"x" | "y" | "width">> | undefined;
     function update() {
         const item = list.querySelector<HTMLElement>(selector);
@@ -29,38 +33,35 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
         }
         const { offsetLeft: x, offsetTop: y, offsetWidth: width, offsetHeight: height } = item;
         select?.({ x, y, width, height });
-        const underline = list.querySelector<HTMLElement>(":scope > [data-underline]");
-        if (underline) {
-            const next = { x, y: y + height + (underline.dataset.underline === "below" ? 3 : -2), width };
-            if (line) {
+        const mark = list.querySelector<HTMLElement>(":scope > [data-underline]");
+        if (mark) {
+            const next = { x, y: y + height - 2, width };
+            // Base UI mounts a new indicator after a list had no selection.
+            if (line && mark === underline) {
                 line.to(next);
             } else {
+                line?.stop();
+                underline = mark;
                 line = createSpring(next, "settle", (frame) => {
-                    underline.style.translate = `${frame.x}px ${frame.y}px`;
-                    underline.style.width = `${frame.width}px`;
+                    mark.style.translate = `${frame.x}px ${frame.y}px`;
+                    mark.style.width = `${frame.width}px`;
                 });
                 line.jump(next);
                 list.dataset.measured = "";
             }
         }
-        if (list.scrollWidth > list.clientWidth) {
-            const left = Math.max(
-                0,
-                Math.min(
-                    list.scrollWidth - list.clientWidth,
-                    Math.min(x - 4, Math.max(list.scrollLeft, x + width + 4 - list.clientWidth))
-                )
-            );
-            if (first) {
-                scroll.jump({ left });
-            } else {
-                if (written !== list.scrollLeft) {
-                    scroll.jump({ left: list.scrollLeft });
-                }
-                scroll.to({ left });
+        // A label that resizes must not undo a person's scroll, so only a new choice or a new width glides.
+        if (list.scrollWidth > list.clientWidth && (item !== shown || list.clientWidth !== room)) {
+            const end = Math.max(list.scrollLeft, x + width + 4 - list.clientWidth);
+            const left = Math.max(0, Math.min(list.scrollWidth - list.clientWidth, x - 4, end));
+            if (!shown || written !== list.scrollLeft) {
+                written = list.scrollLeft;
+                scroll.jump({ left: shown ? written : left });
             }
+            scroll.to({ left });
         }
-        first = false;
+        shown = item;
+        room = list.clientWidth;
     }
     const resize = new ResizeObserver(update);
     function watchItems() {
@@ -79,18 +80,19 @@ export function observeSelection(list: HTMLElement, select?: (box: Selection | n
         update();
     });
     changes.observe(list, {
-        attributeFilter: ["data-active", "aria-current", "data-pressed"],
+        attributeFilter: ["aria-selected", "aria-current", "data-pressed"],
         childList: true,
         subtree: true,
     });
     watchItems();
     update();
     return () => {
-        list.removeEventListener("wheel", scroll.stop);
-        list.removeEventListener("touchmove", scroll.stop);
         changes.disconnect();
         resize.disconnect();
         scroll.stop();
         line?.stop();
     };
 }
+
+// Refs are typed as nullable, though React 19 calls one with a cleanup only on mount.
+export const selectionRef = (list: HTMLElement | null) => (list ? observeSelection(list) : undefined);

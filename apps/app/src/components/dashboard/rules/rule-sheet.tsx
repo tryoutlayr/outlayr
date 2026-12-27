@@ -127,7 +127,6 @@ function Body({
                     <TabsList
                         className="border-app-rule w-full justify-start border-b p-0 px-3 group-data-horizontal/tabs:h-10"
                         variant="line"
-                        underline="flush"
                         indicatorClassName="bg-app-tint"
                     >
                         <TabsTrigger className="data-active:text-app-tint h-10 flex-none px-3" value="rule">

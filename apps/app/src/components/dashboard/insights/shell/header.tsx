@@ -21,7 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
-import { observeSelection } from "@/lib/selection";
+import { selectionRef } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 
 import { useInsightsLayout } from "../use-wide";
@@ -155,7 +155,7 @@ function SectionTabs({ active }: { active: SectionId }) {
         <nav
             aria-label={sections.value}
             className="group/sections border-app-rule relative flex min-w-0 [scrollbar-width:none] items-center gap-6 overflow-x-auto border-b"
-            ref={observeSelection}
+            ref={selectionRef}
         >
             {SECTIONS.map((section) => {
                 const on = section.id === active;
@@ -182,7 +182,7 @@ function SectionTabs({ active }: { active: SectionId }) {
             <span
                 aria-hidden="true"
                 className="bg-app-ink pointer-events-none absolute top-0 left-0 h-0.5"
-                data-underline="flush"
+                data-underline=""
             />
         </nav>
     );

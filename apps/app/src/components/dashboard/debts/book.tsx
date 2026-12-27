@@ -239,7 +239,6 @@ export function BookControls({
                     aria-label={ariaLabels[tab]}
                     className="w-full gap-0 bg-transparent p-0 group-data-horizontal/tabs:h-full"
                     indicatorClassName="bg-app-ink"
-                    underline="flush"
                     variant="line"
                 >
                     {TABS.map((each) => (

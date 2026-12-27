@@ -18,6 +18,7 @@ const ToggleGroupContext = createContext<
     ToggleGroupVariants & {
         spacing?: number;
         orientation?: "horizontal" | "vertical";
+        multiple?: boolean;
     }
 >({
     size: "default",
@@ -71,7 +72,7 @@ function ToggleGroup<Value extends string>({
                 <GlassLens {...box} animated kind="selection" className="peer/selection rounded-app-xs" />
             )}
             {/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches this value, and useMemo is banned here. */}
-            <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation }}>
+            <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation, multiple }}>
                 {children}
             </ToggleGroupContext.Provider>
         </ToggleGroupPrimitive>
@@ -102,6 +103,9 @@ function ToggleGroupItem({
                               size: context.size || size,
                           })
                       ),
+                // The server cannot measure, so until the pill mounts the pressed option wears its exact resting look.
+                !context.multiple &&
+                    "data-pressed:border-transparent data-pressed:bg-[color-mix(in_srgb,var(--color-app-tint)_14%,var(--color-app-group))] data-pressed:shadow-[inset_0_0_0_1px_var(--color-app-edge),var(--shadow-app-segment)] peer-data-[glass]/selection:data-pressed:shadow-none",
                 "peer-data-[glass]/selection:bg-transparent peer-data-[glass]/selection:hover:bg-transparent focus-visible:ring-inset peer-data-[glass]/selection:data-pressed:border-transparent peer-data-[glass]/selection:data-pressed:bg-transparent",
                 className
             )}
