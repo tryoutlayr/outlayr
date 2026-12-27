@@ -7,6 +7,7 @@ import { useMeta } from "@/data/app-meta";
 import { OnboardingArm } from "@/domain/onboarding-arm";
 import { useWhen } from "@/lib/lifecycle";
 import { chooseOnboardingArm } from "@/lib/onboarding-arm";
+import { researchClient } from "@/lib/posthog";
 import { SILENT } from "@/state/atom-command";
 import { setOnboardingArmCommand } from "@/state/onboarding-commands";
 import { useAtomAction } from "@/state/use-atom-action";
@@ -28,6 +29,8 @@ export function useChosenOnboardingArm(forced?: string): OnboardingArm | null {
     const override = TESTING_BUILD && isArm(forced) ? forced : null;
     useWhen(override !== null && override !== stored, () => {
         if (override !== null) {
+            // Preview builds report to PostHog, so a forced run must not keep the label of the arm it was dealt.
+            researchClient()?.register({ onboarding_flow: "forced" });
             save({ arm: override, db });
         }
         return undefined;

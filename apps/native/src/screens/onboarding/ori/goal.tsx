@@ -17,6 +17,7 @@ import { useMeta } from "@/data/app-meta";
 import type { MoneyGoal } from "@/domain/money-goal";
 import { oriProgress } from "@/domain/onboarding-steps";
 import { useTranslation } from "@/i18n/context";
+import { useOnChange } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { EASE_OUT } from "@/theme/motion";
 
@@ -30,7 +31,12 @@ export function OriGoal() {
     const haptics = useHaptics();
     const reduced = useReducedMotion();
     const { edit } = useLocalSearchParams<{ edit?: string }>();
-    const [picked, setPicked] = useState<MoneyGoal | null>(useMeta(db, "moneyGoal"));
+    const stored = useMeta(db, "moneyGoal");
+    const [picked, setPicked] = useState<MoneyGoal | null>(stored);
+    // The plan edits this on its own screen, and coming back here must not bring the old answer with it.
+    useOnChange([stored], () => {
+        setPicked(stored);
+    });
     const choose = useChooseGoal(edit === "1", "ori");
     // SAFETY: both are declared in global.css for both schemes, so they always resolve.
     const [ink, markerInk] = useCSSVariable(["--color-fr-ink", "--color-fr-brand-ink"]) as [string, string];

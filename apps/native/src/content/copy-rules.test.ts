@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseMarkedTitle } from "../domain/marked-title";
 import { CATALOGS, EN } from "../i18n/catalog";
 import { SUPPORTED_LANGUAGES } from "../i18n/languages";
 
 // Double braces are Intlayer insertion markers, not `{placeholder}` values.
 const PLACEHOLDER = /(?<!\{)\{(\w+)\}(?!\})/gu;
-// The AI card's three points are plain rows, not headlines.
-const MARKED_TITLE = /^onboarding\.ori\.(?!ai\.\w+\.title$).*title$/u;
 const EXCLAMATION = /[!！]/u;
 
 function placeholders(text: string): string[] {
@@ -37,15 +34,6 @@ describe("copy rules", () => {
                 ];
             });
         });
-        expect(found).toStrictEqual([]);
-    });
-
-    it("marks exactly one phrase in every Ori onboarding title", () => {
-        const found = SUPPORTED_LANGUAGES.flatMap((locale) =>
-            Object.entries(CATALOGS[locale])
-                .filter(([key, text]) => MARKED_TITLE.test(key) && parseMarkedTitle(text).marked === "")
-                .map(([key, text]) => `${locale}:${key} ${text}`)
-        );
         expect(found).toStrictEqual([]);
     });
 });

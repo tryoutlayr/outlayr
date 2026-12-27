@@ -18,6 +18,7 @@ import { monthIn } from "@/domain/onboarding-picks";
 import { oriProgress } from "@/domain/onboarding-steps";
 import { useDailySpend } from "@/hooks/use-daily-spend";
 import { useTranslation } from "@/i18n/context";
+import { useOnChange } from "@/lib/lifecycle";
 import { trackOnboarding } from "@/lib/onboarding-events";
 
 import { useSavePicks } from "./use-save-picks";
@@ -38,6 +39,10 @@ export function OriSpend() {
     const currency = useGlobalCurrency(db);
     const stored = monthIn(useMeta(db, "onboardingPicks"), currency);
     const [value, setValue] = useState(() => numberToNumpad(stored, minorUnitsFor(currency)));
+    // The plan edits this on its own screen, and coming back here must not bring the old answer with it.
+    useOnChange([stored], () => {
+        setValue(numberToNumpad(stored, minorUnitsFor(currency)));
+    });
     const amount = numpadToNumber(value);
     const daily = useDailySpend(db, amount);
     const { busy, error, save } = useSavePicks("/onboarding/reminder");

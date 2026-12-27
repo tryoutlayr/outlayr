@@ -16,6 +16,7 @@ import { togglePriority } from "@/domain/onboarding-picks";
 import { oriProgress } from "@/domain/onboarding-steps";
 import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
+import { useOnChange } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { useColors } from "@/theme/use-colors";
 
@@ -30,7 +31,12 @@ export function OriPriorities() {
     const reduced = useReducedMotion();
     const largeText = useAccessibilityTextSize();
     const colors = useColors();
-    const [picked, setPicked] = useState(useMeta(db, "onboardingPicks").priorities);
+    const stored = useMeta(db, "onboardingPicks").priorities;
+    const [picked, setPicked] = useState(stored);
+    // The plan edits this on its own screen, and coming back here must not bring the old answer with it.
+    useOnChange([stored.join("|")], () => {
+        setPicked(stored);
+    });
     const categories = useCategoriesByNamespace(db, false).slice(0, SHOWN);
     // SAFETY: declared in global.css for both schemes, so it always resolves.
     const [markerInk] = useCSSVariable(["--color-fr-brand-ink"]) as [string];
