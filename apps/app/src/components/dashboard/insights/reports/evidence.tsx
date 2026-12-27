@@ -1,8 +1,10 @@
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { NO_TAG } from "@/components/dashboard/transactions/options";
 import { Button } from "@/components/ui/button";
 import { ChartSpan } from "@/components/ui/chart-motion";
@@ -104,7 +106,8 @@ function scopeSearchOf({
     });
 }
 
-const entryMeta = (date: string, account: string) => [date, account].filter((part) => part !== "").join(" · ");
+const entryMeta = (date: string, account: string, installment: string) =>
+    [date, account, installment].filter((part) => part !== "").join(" · ");
 
 interface EvidenceBodyProps {
     definition: Definition;
@@ -119,6 +122,7 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
     const copy = useIntlayer("dashboard-insights-reports");
     const fmt = useInsightsFormat(ledger);
     const categoryLabel = useCategoryLabel();
+    const installmentLabel = useInstallmentLabel();
     const selectedColumn =
         selection.columnKey === null ? undefined : report.columns.find((column) => column.key === selection.columnKey);
     const row = selectedRow(report, selection);
@@ -245,6 +249,7 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
                             {entries.map((entry, entryIndex) => {
                                 const account =
                                     entry.accountId === null ? "" : (ledger.accounts.get(entry.accountId)?.name ?? "");
+                                const { installment } = entry;
                                 const details = (
                                     <>
                                         <span
@@ -255,7 +260,11 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate font-medium">{nameOf(entry)}</span>
                                             <span className="text-muted-foreground text-app-caption block truncate">
-                                                {entryMeta(fmt.date(entry.day), account)}
+                                                {entryMeta(
+                                                    fmt.date(entry.day),
+                                                    account,
+                                                    installment ? installmentLabel(installment) : ""
+                                                )}
                                             </span>
                                         </span>
                                         <span className="dash-figure text-app-label shrink-0 font-medium whitespace-nowrap">
@@ -264,28 +273,49 @@ function EvidenceBody({ definition, entries, ledger, report, selection, words }:
                                     </>
                                 );
                                 const className = "flex min-h-12 items-center gap-2.5 py-2";
+                                const linkClass = `${className} focus-visible:outline-app-tint outline-none focus-visible:outline-2 focus-visible:outline-offset-2`;
+                                let rowContent: ReactNode;
+                                if (installment) {
+                                    rowContent = (
+                                        <Link
+                                            className={linkClass}
+                                            params={{ planId: installment.planId }}
+                                            to="/installments/$planId"
+                                            viewTransition={viewTransition("push-left")}
+                                        >
+                                            {details}
+                                            <Glyph
+                                                className="text-muted-foreground shrink-0"
+                                                icon={ArrowRight01Icon}
+                                                size={14}
+                                            />
+                                        </Link>
+                                    );
+                                } else if (transactions === null) {
+                                    rowContent = <div className={className}>{details}</div>;
+                                } else {
+                                    rowContent = (
+                                        <Link
+                                            className={linkClass}
+                                            search={{ ...transactions, entry: entry.id }}
+                                            to="/transactions"
+                                            viewTransition={viewTransition("push-left")}
+                                        >
+                                            {details}
+                                            <Glyph
+                                                className="text-muted-foreground shrink-0"
+                                                icon={ArrowRight01Icon}
+                                                size={14}
+                                            />
+                                        </Link>
+                                    );
+                                }
                                 return (
                                     <li
                                         className="border-app-rule border-b last:border-b-0"
                                         key={`${entry.id}:${entryIndex}`}
                                     >
-                                        {transactions === null ? (
-                                            <div className={className}>{details}</div>
-                                        ) : (
-                                            <Link
-                                                className={`${className} focus-visible:outline-app-tint outline-none focus-visible:outline-2 focus-visible:outline-offset-2`}
-                                                search={{ ...transactions, entry: entry.id }}
-                                                to="/transactions"
-                                                viewTransition={viewTransition("push-left")}
-                                            >
-                                                {details}
-                                                <Glyph
-                                                    className="text-muted-foreground shrink-0"
-                                                    icon={ArrowRight01Icon}
-                                                    size={14}
-                                                />
-                                            </Link>
-                                        )}
+                                        {rowContent}
                                     </li>
                                 );
                             })}

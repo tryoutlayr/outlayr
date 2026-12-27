@@ -3,6 +3,7 @@ import { useContext } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { titled } from "@/components/dashboard/home/format";
+import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
@@ -47,6 +48,7 @@ export function YearEvidence({
     const fmt = useInsightsFormat(ledger);
     const categoryName = useCategoryLabel();
     const categoryColor = useCategoryColors();
+    const installmentLabel = useInstallmentLabel();
 
     const evidence =
         selected === null ? null : monthEvidenceOf(ledger, { accounts: filters.accounts }, selected, measure);
@@ -139,39 +141,62 @@ export function YearEvidence({
                                         entry.accountId === null
                                             ? ""
                                             : (ledger.accounts.get(entry.accountId)?.name ?? "");
-                                    const meta = [fmt.date(entry.day), account]
+                                    const { installment } = entry;
+                                    const meta = [
+                                        fmt.date(entry.day),
+                                        account,
+                                        installment ? installmentLabel(installment) : "",
+                                    ]
                                         .filter((part) => part !== "")
                                         .join(" · ");
+                                    const content = (
+                                        <>
+                                            <span
+                                                aria-hidden
+                                                className="shrink-0 rounded-full"
+                                                style={{
+                                                    background: categoryColor(entry.topId),
+                                                    height: ENTRY_DOT,
+                                                    width: ENTRY_DOT,
+                                                }}
+                                            />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate font-medium">{merchant}</span>
+                                                <span className="text-muted-foreground text-app-caption block truncate">
+                                                    {meta}
+                                                </span>
+                                            </span>
+                                            <span className={`${FIGURE} shrink-0 whitespace-nowrap`}>
+                                                {fmt.entry(entry)}
+                                            </span>
+                                            <span aria-hidden className="text-muted-foreground shrink-0">
+                                                ›
+                                            </span>
+                                        </>
+                                    );
+                                    const linkClass =
+                                        "focus-visible:outline-app-tint flex min-h-12 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
                                     return (
                                         <li className="border-app-rule border-b last:border-b-0" key={entry.key}>
-                                            <Link
-                                                className="focus-visible:outline-app-tint flex min-h-12 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
-                                                search={{ ...transactions, entry: entry.id }}
-                                                to="/transactions"
-                                                viewTransition={viewTransition("push-left")}
-                                            >
-                                                <span
-                                                    aria-hidden
-                                                    className="shrink-0 rounded-full"
-                                                    style={{
-                                                        background: categoryColor(entry.topId),
-                                                        height: ENTRY_DOT,
-                                                        width: ENTRY_DOT,
-                                                    }}
-                                                />
-                                                <span className="min-w-0 flex-1">
-                                                    <span className="block truncate font-medium">{merchant}</span>
-                                                    <span className="text-muted-foreground text-app-caption block truncate">
-                                                        {meta}
-                                                    </span>
-                                                </span>
-                                                <span className={`${FIGURE} shrink-0 whitespace-nowrap`}>
-                                                    {fmt.entry(entry)}
-                                                </span>
-                                                <span aria-hidden className="text-muted-foreground shrink-0">
-                                                    ›
-                                                </span>
-                                            </Link>
+                                            {installment ? (
+                                                <Link
+                                                    className={linkClass}
+                                                    params={{ planId: installment.planId }}
+                                                    to="/installments/$planId"
+                                                    viewTransition={viewTransition("push-left")}
+                                                >
+                                                    {content}
+                                                </Link>
+                                            ) : (
+                                                <Link
+                                                    className={linkClass}
+                                                    search={{ ...transactions, entry: entry.id }}
+                                                    to="/transactions"
+                                                    viewTransition={viewTransition("push-left")}
+                                                >
+                                                    {content}
+                                                </Link>
+                                            )}
                                         </li>
                                     );
                                 })}

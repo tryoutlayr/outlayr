@@ -84,6 +84,7 @@ export const SETTING_FIELD_IDS = {
     planUsage: "plan.usage",
     preferencesAnalytics: "preferences.analytics",
     preferencesHelp: "preferences.help",
+    preferencesInstallmentsByMonth: "preferences.installmentsByMonth",
     preferencesLanguage: "preferences.language",
     preferencesSendToAi: "preferences.sendToAi",
     preferencesSmartFill: "preferences.smartFill",
@@ -302,6 +303,12 @@ export function useSettingsRegistry() {
         field("preferences.incomeTracking", "preferences", settingsCopy.money.incomeTracking.value, [
             "income tracking",
             "track income",
+        ]),
+        field("preferences.installmentsByMonth", "preferences", settingsCopy.money.installmentsByMonth.value, [
+            "installments",
+            "months",
+            "due date",
+            "budgets",
         ]),
         field(
             "preferences.theme",

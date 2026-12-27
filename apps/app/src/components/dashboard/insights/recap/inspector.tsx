@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useIntlayer } from "react-intlayer";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
+import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { foldParts, partsBetween, total } from "@/lib/dashboard-series-ledger";
@@ -42,44 +43,66 @@ function EntriesList({
 }) {
     const { ledger } = useDashboard();
     const fmt = useInsightsFormat(ledger);
+    const installmentLabel = useInstallmentLabel();
     if (entries.length === 0) {
         return null;
     }
+    const linkClass =
+        "focus-visible:outline-app-tint flex min-h-11 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
     return (
         <ul className="m-0 list-none p-0">
             {entries.map((entry) => {
                 const category = categoryLabel(entry.topId) || categoryLabel(entry.categoryId);
                 const title = entry.note.trim() || category;
                 const account = entry.accountId === null ? "" : (ledger.accounts.get(entry.accountId)?.name ?? "");
-                const meta = [fmt.date(entry.day), account, category].filter((part) => part !== "").join(" · ");
+                const { installment } = entry;
+                const meta = [fmt.date(entry.day), account, category, installment ? installmentLabel(installment) : ""]
+                    .filter((part) => part !== "")
+                    .join(" · ");
+                const content = (
+                    <>
+                        <span
+                            aria-hidden
+                            className="inline-block shrink-0 rounded-full"
+                            style={{
+                                background: categoryColor(entry.topId),
+                                height: ENTRY_DOT,
+                                width: ENTRY_DOT,
+                            }}
+                        />
+                        <span className="min-w-0 flex-1">
+                            <span className="text-app-label block truncate font-medium">{title}</span>
+                            <span className="text-muted-foreground text-app-caption block truncate">{meta}</span>
+                        </span>
+                        <span className={`${FIGURE} text-app-label shrink-0 font-medium whitespace-nowrap`}>
+                            {fmt.entry(entry)}
+                        </span>
+                        <span aria-hidden className="text-muted-foreground shrink-0">
+                            ›
+                        </span>
+                    </>
+                );
                 return (
                     <li className="border-app-rule border-t" key={entry.key}>
-                        <Link
-                            className="focus-visible:outline-app-tint flex min-h-11 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
-                            search={searchOf(entry)}
-                            to="/transactions"
-                            viewTransition={viewTransition("push-left")}
-                        >
-                            <span
-                                aria-hidden
-                                className="inline-block shrink-0 rounded-full"
-                                style={{
-                                    background: categoryColor(entry.topId),
-                                    height: ENTRY_DOT,
-                                    width: ENTRY_DOT,
-                                }}
-                            />
-                            <span className="min-w-0 flex-1">
-                                <span className="text-app-label block truncate font-medium">{title}</span>
-                                <span className="text-muted-foreground text-app-caption block truncate">{meta}</span>
-                            </span>
-                            <span className={`${FIGURE} text-app-label shrink-0 font-medium whitespace-nowrap`}>
-                                {fmt.entry(entry)}
-                            </span>
-                            <span aria-hidden className="text-muted-foreground shrink-0">
-                                ›
-                            </span>
-                        </Link>
+                        {installment ? (
+                            <Link
+                                className={linkClass}
+                                params={{ planId: installment.planId }}
+                                to="/installments/$planId"
+                                viewTransition={viewTransition("push-left")}
+                            >
+                                {content}
+                            </Link>
+                        ) : (
+                            <Link
+                                className={linkClass}
+                                search={searchOf(entry)}
+                                to="/transactions"
+                                viewTransition={viewTransition("push-left")}
+                            >
+                                {content}
+                            </Link>
+                        )}
                     </li>
                 );
             })}

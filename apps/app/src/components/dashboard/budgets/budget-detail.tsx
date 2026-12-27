@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useCategoryName, useDateFormat } from "@/components/dashboard/home/format";
+import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { LeftOutNote } from "@/components/dashboard/left-out-note";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
@@ -762,6 +763,7 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
     const { money } = useDisplayFormat();
     const date = useDateFormat();
     const categoryName = useCategoryName();
+    const installmentLabel = useInstallmentLabel();
     const rows = detail.rows.slice(0, RECENT_ROWS);
     const fallback = detail.categoryId === OVERALL ? null : categoryName({ id: detail.categoryId, name: detail.name });
     const search = useTransactionSearch(detail);
@@ -800,26 +802,54 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
                 </p>
             ) : (
                 <ul data-flow="list">
-                    {rows.map((row) => (
-                        <li
-                            className="border-app-rule relative flex min-h-9.5 items-center justify-between gap-3 border-b last:border-b-0"
-                            data-flow={row.id}
-                            key={row.key}
-                        >
-                            <Link
-                                className="text-app-body focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-sm outline-none after:absolute after:inset-0 focus-visible:ring-2"
-                                search={{ entry: row.id }}
-                                to="/transactions"
-                                viewTransition={viewTransition("push-left")}
-                            >
+                    {rows.map((row) => {
+                        const { installment } = row;
+                        const content = (
+                            <>
                                 <span className="shrink-0 whitespace-nowrap">{date.day(row.day)}</span>
-                                <span className="min-w-0 truncate">{merchantOf(row)}</span>
-                            </Link>
-                            <span className="dash-figure text-app-body shrink-0 whitespace-nowrap">
-                                {amountOf(row)}
-                            </span>
-                        </li>
-                    ))}
+                                <span className="flex min-w-0 flex-col">
+                                    <span className="min-w-0 truncate">{merchantOf(row)}</span>
+                                    {installment ? (
+                                        <span className="text-muted-foreground text-app-caption block truncate">
+                                            {installmentLabel(installment)}
+                                        </span>
+                                    ) : null}
+                                </span>
+                            </>
+                        );
+                        const linkClass =
+                            "text-app-body focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 rounded-sm outline-none after:absolute after:inset-0 focus-visible:ring-2";
+                        return (
+                            <li
+                                className="border-app-rule relative flex min-h-9.5 items-center justify-between gap-3 border-b last:border-b-0"
+                                data-flow={row.id}
+                                key={row.key}
+                            >
+                                {installment ? (
+                                    <Link
+                                        className={linkClass}
+                                        params={{ planId: installment.planId }}
+                                        to="/installments/$planId"
+                                        viewTransition={viewTransition("push-left")}
+                                    >
+                                        {content}
+                                    </Link>
+                                ) : (
+                                    <Link
+                                        className={linkClass}
+                                        search={{ entry: row.id }}
+                                        to="/transactions"
+                                        viewTransition={viewTransition("push-left")}
+                                    >
+                                        {content}
+                                    </Link>
+                                )}
+                                <span className="dash-figure text-app-body shrink-0 whitespace-nowrap">
+                                    {amountOf(row)}
+                                </span>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </Group>

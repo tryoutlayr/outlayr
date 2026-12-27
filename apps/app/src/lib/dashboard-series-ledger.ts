@@ -519,6 +519,12 @@ export const total = (ledger: Pick<Ledger, "currency">, rows: readonly Pick<Ledg
         rows.reduce((sum, row) => sum + row.amount, 0)
     );
 
+/** The same ledger with spending on each entry's own day, for screens that list and total purchases whole. */
+export const entriesOnly = (ledger: Ledger): Ledger => ({
+    ...ledger,
+    spending: { parts: ledger.parts, rows: ledger.rows },
+});
+
 export function periodTotal(ledger: Ledger, scope: Scope, period: Period, income: boolean) {
     const history = ledger.opening?.history;
     const accounts = new Set(scope.accounts);

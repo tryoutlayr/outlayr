@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useIntlayer } from "react-intlayer";
 
 import { useDateFormat } from "@/components/dashboard/home/format";
+import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { viewTransition } from "@/lib/motion";
@@ -29,6 +30,7 @@ export function EvidenceInspector({
     const dateFmt = useDateFormat();
     const categoryName = useCategoryLabel();
     const categoryColor = useCategoryColors();
+    const installmentLabel = useInstallmentLabel();
 
     const day = book.kind === "year" ? null : (book.days.find((cell) => cell.day === selected) ?? null);
     const month = book.kind === "year" ? (book.months.find((cell) => cell.key === selected) ?? null) : null;
@@ -93,7 +95,13 @@ export function EvidenceInspector({
                                 const merchant = entry.note.trim() || category || categoryName(entry.topId);
                                 const account =
                                     entry.accountId === null ? "" : (ledger.accounts.get(entry.accountId)?.name ?? "");
-                                const meta = [fmt.date(entry.day), account, category]
+                                const { installment } = entry;
+                                const meta = [
+                                    fmt.date(entry.day),
+                                    account,
+                                    category,
+                                    installment ? installmentLabel(installment) : "",
+                                ]
                                     .filter((part) => part !== "")
                                     .join(" · ");
                                 const rowLink = {
@@ -107,32 +115,50 @@ export function EvidenceInspector({
                                     }),
                                     entry: entry.id,
                                 };
+                                const content = (
+                                    <>
+                                        <span
+                                            aria-hidden
+                                            className="inline-block size-[9px] shrink-0 rounded-full"
+                                            style={{ background: categoryColor(entry.topId) }}
+                                        />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate font-medium">{merchant}</span>
+                                            <span className="text-muted-foreground text-app-caption block truncate">
+                                                {meta}
+                                            </span>
+                                        </span>
+                                        <span className="font-mono font-medium whitespace-nowrap tabular-nums">
+                                            {fmt.entry(entry)}
+                                        </span>
+                                        <span aria-hidden className="text-muted-foreground shrink-0">
+                                            ›
+                                        </span>
+                                    </>
+                                );
+                                const linkClass =
+                                    "text-app-label focus-visible:outline-app-tint flex min-h-11 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2";
                                 return (
                                     <li className="border-app-rule border-t" key={entry.key}>
-                                        <Link
-                                            className="text-app-label focus-visible:outline-app-tint flex min-h-11 items-center gap-2.5 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
-                                            search={rowLink}
-                                            to="/transactions"
-                                            viewTransition={viewTransition("push-left")}
-                                        >
-                                            <span
-                                                aria-hidden
-                                                className="inline-block size-[9px] shrink-0 rounded-full"
-                                                style={{ background: categoryColor(entry.topId) }}
-                                            />
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate font-medium">{merchant}</span>
-                                                <span className="text-muted-foreground text-app-caption block truncate">
-                                                    {meta}
-                                                </span>
-                                            </span>
-                                            <span className="font-mono font-medium whitespace-nowrap tabular-nums">
-                                                {fmt.entry(entry)}
-                                            </span>
-                                            <span aria-hidden className="text-muted-foreground shrink-0">
-                                                ›
-                                            </span>
-                                        </Link>
+                                        {installment ? (
+                                            <Link
+                                                className={linkClass}
+                                                params={{ planId: installment.planId }}
+                                                to="/installments/$planId"
+                                                viewTransition={viewTransition("push-left")}
+                                            >
+                                                {content}
+                                            </Link>
+                                        ) : (
+                                            <Link
+                                                className={linkClass}
+                                                search={rowLink}
+                                                to="/transactions"
+                                                viewTransition={viewTransition("push-left")}
+                                            >
+                                                {content}
+                                            </Link>
+                                        )}
                                     </li>
                                 );
                             })}

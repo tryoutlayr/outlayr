@@ -11,6 +11,7 @@ import { Fragment, useState } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
+import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { searchPatch } from "@/components/dashboard/shell/filters";
 import type { DashboardSearch } from "@/components/dashboard/shell/filters";
@@ -305,6 +306,7 @@ function TransactionPage({
     const categoryName = useCategoryName();
     const date = useDateFormat();
     const { money } = useDisplayFormat();
+    const installmentLabel = useInstallmentLabel();
     const [page, setPage] = useState(0);
     const catalog = catalogOf(ledger);
     const total = every.length;
@@ -406,6 +408,7 @@ function TransactionPage({
         const category = standsAlone ? feeKind : name;
         const amount = row.income ? figure.shown.amount : -figure.shown.amount;
         const amountTone = row.income ? "text-app-income" : "text-app-spend";
+        const { installment } = row;
         return (
             <div
                 className={cn(ROW, showAccount ? ROW_GRID_WITH_ACCOUNT : ROW_GRID_NO_ACCOUNT)}
@@ -423,14 +426,25 @@ function TransactionPage({
                     <div className="flex min-w-0 flex-1 flex-col">
                         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                             <span className="text-app-label text-app-ink w-auto min-w-0 font-medium wrap-anywhere">
-                                <Link
-                                    className={NAME_LINK}
-                                    search={{ ...search, entry: row.id }}
-                                    to="/transactions"
-                                    viewTransition={viewTransition("push-left")}
-                                >
-                                    {merchant}
-                                </Link>
+                                {installment ? (
+                                    <Link
+                                        className={NAME_LINK}
+                                        params={{ planId: installment.planId }}
+                                        to="/installments/$planId"
+                                        viewTransition={viewTransition("push-left")}
+                                    >
+                                        {merchant}
+                                    </Link>
+                                ) : (
+                                    <Link
+                                        className={NAME_LINK}
+                                        search={{ ...search, entry: row.id }}
+                                        to="/transactions"
+                                        viewTransition={viewTransition("push-left")}
+                                    >
+                                        {merchant}
+                                    </Link>
+                                )}
                             </span>
                             {note ? (
                                 <span className="text-app-muted text-app-caption min-w-0 wrap-anywhere @4xl:hidden">
@@ -441,6 +455,11 @@ function TransactionPage({
                         {note ? (
                             <span className="text-app-muted text-app-caption hidden min-w-0 wrap-anywhere @4xl:block">
                                 {note}
+                            </span>
+                        ) : null}
+                        {installment ? (
+                            <span className="text-app-muted text-app-caption hidden min-w-0 wrap-anywhere @4xl:block">
+                                {installmentLabel(installment)}
                             </span>
                         ) : null}
                         <span className="text-app-muted text-app-caption flex min-w-0 flex-wrap items-center gap-x-1.5 @4xl:hidden">
@@ -456,6 +475,12 @@ function TransactionPage({
                                 <>
                                     <span aria-hidden>·</span>
                                     <span>{accountName(row.accountId)}</span>
+                                </>
+                            ) : null}
+                            {installment ? (
+                                <>
+                                    <span aria-hidden>·</span>
+                                    <span>{installmentLabel(installment)}</span>
                                 </>
                             ) : null}
                         </span>

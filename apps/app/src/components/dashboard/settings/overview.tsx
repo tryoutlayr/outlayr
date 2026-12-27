@@ -23,7 +23,15 @@ import { useBankFiling, useBankLink, BankLinkDialogs } from "./banks";
 import { useNeedsSignIn, useSettingsLive } from "./directory";
 import { FindSettingButton, SettingsHubList } from "./nav";
 import { PageHeader, SettingRow, SettingsSection, StatStrip } from "./parts";
-import { AccentRow, AnimatedChartsRow, ClockRow, IncomeTrackingRow, ShowCentsRow, ThemeRow } from "./quick-controls";
+import {
+    AccentRow,
+    AnimatedChartsRow,
+    ClockRow,
+    IncomeTrackingRow,
+    InstallmentsByMonthRow,
+    ShowCentsRow,
+    ThemeRow,
+} from "./quick-controls";
 
 function usePlanStat() {
     const copy = useIntlayer("dashboard-settings");
@@ -175,6 +183,7 @@ function OverviewDesktop() {
             <SettingsSection title={copy.money.title}>
                 <ShowCentsRow />
                 <IncomeTrackingRow />
+                <InstallmentsByMonthRow />
             </SettingsSection>
             <SettingsSection title={copy.sections.time}>
                 <ClockRow />

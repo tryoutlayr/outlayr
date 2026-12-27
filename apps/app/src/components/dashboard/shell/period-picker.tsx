@@ -6,6 +6,7 @@ import ChevronRightIcon from "@hugeicons/core-free-icons/ChevronRightIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useLayoutMirror, useOnUnmount } from "@outlayr/shared/lifecycle";
+import { useLocation } from "@tanstack/react-router";
 import { useState, useRef } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -21,7 +22,7 @@ import { Item, ItemGroup } from "@/components/ui/item";
 import { highlightList } from "@/components/ui/popup-motion";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { periodTotal, startOfDay } from "@/lib/dashboard-series-ledger";
+import { entriesOnly, periodTotal, startOfDay } from "@/lib/dashboard-series-ledger";
 import {
     customKeyOf,
     isCustomKey,
@@ -413,6 +414,8 @@ export function PeriodPicker({
     ranges?: boolean;
 }) {
     const { filters, ledger, setFilters } = useDashboard();
+    const pathname = useLocation({ select: (location) => location.pathname });
+    const totals = pathname === "/transactions" ? entriesOnly(ledger) : ledger;
     const copy = useIntlayer("dashboard").filters;
     const { spent: spentLabel } = useIntlayer("dashboard-home").kpi;
     const { next, previous } = useIntlayer("dashboard-insights-bar");
@@ -495,9 +498,9 @@ export function PeriodPicker({
         if (filters.categories.length === 0) {
             return opening && from < (opening.history?.since ?? opening.cutoff)
                 ? null
-                : periodTotal(ledger, scope, period, false);
+                : periodTotal(totals, scope, period, false);
         }
-        return opening && from < opening.cutoff ? null : categorySpend(ledger, period, scope, filters.categories).value;
+        return opening && from < opening.cutoff ? null : categorySpend(totals, period, scope, filters.categories).value;
     };
     const keys = periodKeysOf(ledger, filters.currentKey);
     const more = keys.length > shown;

@@ -25,7 +25,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseAmount } from "@/lib/account-writes";
-import { openAccounts } from "@/lib/dashboard-series-ledger";
+import { entriesOnly, openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { cn } from "@/lib/utils";
 
@@ -233,7 +233,7 @@ function CategoryRow() {
     const { filters: copy } = useIntlayer("dashboard");
     const labels = useAllLabels();
     // The page lists entries on their own day, so it offers the categories those have.
-    const entries = { ...ledger, spending: { parts: ledger.parts, rows: ledger.rows } };
+    const entries = entriesOnly(ledger);
     const choices = categoryChoices(entries, filters.range, { accounts: filters.accounts }, filters.categories);
     const options = [...choices.recent, ...choices.all];
     const picked = filters.categories;

@@ -17,7 +17,7 @@ import { selectionFlows } from "../components/dashboard/insights/breakdown/model
 import { accountFigures, advanceAccounts } from "./account-view";
 import { categoryBudget, categoryBudgets, kpis, priorNetWorth, spendSeries } from "./dashboard-series";
 import { cashFlow, categorySpend, monthlyTotals, netWorthHistory } from "./dashboard-series-insights";
-import { endOfDay, prepareLedger } from "./dashboard-series-ledger";
+import { endOfDay, entriesOnly, periodTotal, prepareLedger } from "./dashboard-series-ledger";
 import type { Ledger } from "./dashboard-series-ledger";
 import { netWorthPoints } from "./dashboard-series-net-worth";
 import { periodOf } from "./dashboard-series-period";
@@ -849,6 +849,14 @@ describe("purchases counted by installment", () => {
         );
         expect(kpis(counted, oct, ALL).netWorth).toStrictEqual(kpis(whole, oct, ALL).netWorth);
         expect(counted.nextInstallmentAt).toBe(at("2026-10-26T16:00:00Z"));
+    });
+
+    it("totals the whole purchase for the entries-only picker and installments for the spending ledger", () => {
+        const counted = prepareLedger(financed(true), NOW);
+        const whole = prepareLedger(financed(false), NOW);
+
+        expect(periodTotal(entriesOnly(counted), ALL, oct, false)).toBe(periodTotal(whole, ALL, oct, false));
+        expect(periodTotal(counted, ALL, oct, false)).not.toBe(periodTotal(whole, ALL, oct, false));
     });
 });
 

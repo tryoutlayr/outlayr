@@ -1,3 +1,5 @@
+import type { InstallmentPosition } from "@outlayr/money/installments-by-month";
+
 import { categorySpend } from "../../../../lib/dashboard-series-insights";
 import { inScope, round, rowsBetween, total } from "../../../../lib/dashboard-series-ledger";
 import type { Ledger, PrintedRow, Scope } from "../../../../lib/dashboard-series-ledger";
@@ -73,6 +75,7 @@ export interface MonthEntry extends PrintedRow {
     categoryId: string | null;
     day: string;
     id: string;
+    installment: InstallmentPosition | null;
     key: string;
     note: string;
     topId: string;
@@ -414,6 +417,7 @@ export function monthEvidenceOf(ledger: Ledger, scope: Scope, key: string, measu
             currency: row.currency,
             day: row.day,
             id: row.id,
+            installment: row.installment,
             key: row.key,
             note: row.note,
             original: row.original,

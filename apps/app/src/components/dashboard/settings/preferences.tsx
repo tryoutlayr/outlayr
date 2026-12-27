@@ -17,7 +17,14 @@ import { metaFlag, useMeta } from "@/lib/ledger-settings";
 import { SuggestDialog } from "./about/suggest";
 import { instantStatusText, useInstantSetting } from "./instant-save";
 import { SectionHead, SettingRow, SettingsSection } from "./parts";
-import { AccentRow, AnimatedChartsRow, IncomeTrackingRow, ShowCentsRow, ThemeRow } from "./quick-controls";
+import {
+    AccentRow,
+    AnimatedChartsRow,
+    IncomeTrackingRow,
+    InstallmentsByMonthRow,
+    ShowCentsRow,
+    ThemeRow,
+} from "./quick-controls";
 import { SETTING_FIELD_IDS } from "./registry";
 
 const PAGE = "flex min-w-0 flex-col gap-6 pb-8 max-sm:gap-5";
@@ -51,6 +58,7 @@ function MoneySection() {
         <SettingsSection title={copy.title}>
             <ShowCentsRow />
             <IncomeTrackingRow />
+            <InstallmentsByMonthRow />
         </SettingsSection>
     );
 }

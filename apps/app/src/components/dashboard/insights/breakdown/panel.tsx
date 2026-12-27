@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useIntlayer } from "react-intlayer";
 
 import { useCategoryName } from "@/components/dashboard/home/format";
+import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { NO_TAG } from "@/components/dashboard/transactions/options";
 import { Button } from "@/components/ui/button";
@@ -92,6 +93,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
     const { filters, ledger } = useDashboard();
     const tags = useTagBooks();
     const categoryName = useCategoryName();
+    const installmentLabel = useInstallmentLabel();
     const copy = useIntlayer("dashboard-insights-breakdown");
     const fmt = useInsightsFormat(ledger);
     const { accounts, category } = filters;
@@ -147,6 +149,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                 account,
                 amount: metric === "net" ? fmt.entrySigned(entry, entry.income ? 1 : -1) : fmt.entry(entry),
                 day: entry.day,
+                installment: entry.installment,
                 key: entry.key,
                 name: entryNameOf(entry),
             };
@@ -237,6 +240,7 @@ function BreakdownEvidence({ color, dimension, metric, row, span }: BreakdownEvi
                                     <span className="text-muted-foreground text-app-caption block truncate">
                                         {fmt.date(entry.day)}
                                         {entry.account === "" ? "" : ` · ${entry.account}`}
+                                        {entry.installment ? ` · ${installmentLabel(entry.installment)}` : ""}
                                     </span>
                                 </span>
                                 <span className={`${FIGURE} shrink-0 whitespace-nowrap`}>{entry.amount}</span>

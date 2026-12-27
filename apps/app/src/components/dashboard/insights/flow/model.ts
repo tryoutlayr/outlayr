@@ -1,3 +1,4 @@
+import type { InstallmentPosition } from "@outlayr/money/installments-by-month";
 import { merchantKey } from "@outlayr/money/merchant-key";
 
 import { categoryBudget, change } from "@/lib/dashboard-series";
@@ -16,6 +17,7 @@ export interface FlowEntry extends PrintedRow {
     categoryId: string | null;
     day: string;
     id: string;
+    installment: InstallmentPosition | null;
     key: string;
     merchant: string;
     topId: string;
@@ -42,6 +44,7 @@ const entryOf = (row: LedgerRow, fallback: string): FlowEntry => ({
     currency: row.currency,
     day: row.day,
     id: row.id,
+    installment: row.installment,
     key: row.key,
     merchant: row.note.trim() || fallback,
     original: row.original,

@@ -47,8 +47,8 @@ export function viewCovered(ledger: Ledger, period: Period, pathname: string, se
     if (ledger.opening.history && pathname !== "/transactions" && (pathname !== "/" || Object.keys(search).length)) {
         return false;
     }
-    // Transactions lists real entries, but its period picker totals the spending of each month. Accounts has neither.
-    if (pathname !== "/accounts" && !installmentsCovered(ledger)) {
+    // Home and Budgets total spending by installment. Accounts and Transactions show entries whole.
+    if ((pathname === "/" || pathname === "/budgets") && !installmentsCovered(ledger)) {
         return false;
     }
     switch (pathname) {

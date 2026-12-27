@@ -376,16 +376,17 @@ describe("Home on the rows since thirteen months back", () => {
             return viewCovered(prepareLedger(recent, NOW, opening), october, path, {});
         };
 
-        it("waits for the whole ledger while a purchase before the cutoff has installments after it", () => {
+        it("waits for the whole ledger on Home and Budgets while a purchase before the cutoff has installments after it", () => {
             const old = financed(Date.UTC(2025, 6, 10));
             const off = { ...old, appMeta: old.appMeta.filter((row) => row !== byMonth) };
             const paidOff = financed(Date.UTC(2025, 4, 10), 3);
 
-            for (const path of ["/", "/budgets", "/transactions"] as const) {
+            for (const path of ["/", "/budgets"] as const) {
                 expect(covered(old, path)).toBe(false);
                 expect(covered(off, path)).toBe(true);
                 expect(covered(paidOff, path)).toBe(true);
             }
+            expect(covered(old, "/transactions")).toBe(true);
         });
 
         it("shows the whole ledger's figures when the purchase is in the rows", () => {

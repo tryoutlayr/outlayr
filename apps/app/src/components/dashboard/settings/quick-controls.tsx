@@ -126,6 +126,28 @@ export function IncomeTrackingRow() {
     );
 }
 
+export function InstallmentsByMonthRow() {
+    const full = useIntlayer("dashboard-settings");
+    const { installmentsByMonth } = useContext(LedgerSettingsContext);
+    const instant = useInstantSetting("installmentsByMonth", String(installmentsByMonth));
+    return (
+        <SettingRow
+            field="preferences.installmentsByMonth"
+            hint={full.money.installmentsByMonthHint}
+            label={full.money.installmentsByMonth}
+            restoring={instant.restoring}
+            status={instantStatusText(instant.status, full.frame.saving.value, full.frame.saved.value)}
+        >
+            <Switch
+                aria-label={full.money.installmentsByMonth.value}
+                checked={instant.value === "true"}
+                data-setting-control=""
+                onCheckedChange={(next) => instant.set(String(next))}
+            />
+        </SettingRow>
+    );
+}
+
 export function AnimatedChartsRow() {
     const full = useIntlayer("dashboard-settings");
     const { animatedCharts } = useContext(LedgerSettingsContext);

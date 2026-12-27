@@ -176,6 +176,16 @@ export const features = {
             { see: "Starts on" },
         ],
     },
+    installmentsByMonth: {
+        link: "/settings/preferences",
+        proves: "Preferences shows Count installments by month with its description and switches it on.",
+        says: ["count installments by month", "installments by month", "use due dates"],
+        steps: [
+            { see: "Count installments by month" },
+            { see: "Use due dates in budgets and insights." },
+            { press: 'label="Count installments by month"' },
+        ],
+    },
     emailSettings: {
         link: "/settings/email",
         proves: "Email settings opens on the address and the messages always sent, with product news hidden when the server has no messaging keys.",

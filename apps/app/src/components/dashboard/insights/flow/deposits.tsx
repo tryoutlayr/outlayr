@@ -5,6 +5,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { useAccountFlows } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { useInstallmentLabel } from "@/components/dashboard/installments/row-label";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
 import { LedgerSettingsContext } from "@/lib/ledger-settings";
@@ -105,6 +106,7 @@ export function ExpenseList({
     const { open } = useAccountFlows();
     const copy = useIntlayer("dashboard-insights-flow");
     const fmt = useFlowFormat(ledger);
+    const installmentLabel = useInstallmentLabel();
     const [expanded, setExpanded] = useState(false);
     const dates = useFlowDates(fmt.date);
     const day = summary?.day ?? entries[0]?.day;
@@ -150,7 +152,14 @@ export function ExpenseList({
                                             {fmt.date(entry.day)}
                                         </time>
                                     ) : null}
-                                    <span className="min-w-0 flex-1 truncate">{entry.merchant}</span>
+                                    <span className="flex min-w-0 flex-1 flex-col">
+                                        <span className="min-w-0 truncate">{entry.merchant}</span>
+                                        {entry.installment ? (
+                                            <span className="text-muted-foreground text-app-caption min-w-0 truncate">
+                                                {installmentLabel(entry.installment)}
+                                            </span>
+                                        ) : null}
+                                    </span>
                                     <span className={AMOUNT}>{fmt.entrySigned(entry, -1)}</span>
                                     <Glyph className="text-app-muted" icon={ArrowRight01Icon} size={14} />
                                 </Button>
