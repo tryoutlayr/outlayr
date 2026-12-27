@@ -1,5 +1,8 @@
 export const MARGIN = { bottom: 28, left: 2, right: 104, top: 30 };
 export const X_AXIS_HEIGHT = 30;
+export const END_LABEL_ASCENT = 12;
+export const END_LABEL_LINE = 14;
+export const END_LABEL_HEIGHT = END_LABEL_ASCENT + END_LABEL_LINE + 3;
 
 export interface CurvePoint {
     x: number;
@@ -14,6 +17,10 @@ export interface PaceGeometry {
     xAt: (index: number) => number | undefined;
     xOf: (day: string) => number | undefined;
     yOf: (value: number) => number | undefined;
+}
+
+export function clamp(value: number, low: number, high: number) {
+    return Math.max(low, Math.min(value, high));
 }
 
 const signOf = (value: number) => (value < 0 ? -1 : 1);
@@ -42,10 +49,8 @@ function slope2(x0: number, y0: number, x1: number, y1: number, tangent: number)
     return ((3 * (y1 - y0)) / h - tangent) / 2;
 }
 
-export function monotonePath(points: readonly CurvePoint[]): string {
-    if (points.length === 0) {
-        return "";
-    }
+export function monotoneCurve(points: readonly CurvePoint[]) {
+    const segments: { x: number; end: number; a: number; b: number; c: number; d: number }[] = [];
     let path = "";
     let count = 0;
     let x0 = Number.NaN;
@@ -55,7 +60,10 @@ export function monotonePath(points: readonly CurvePoint[]): string {
     let t0 = Number.NaN;
     const bezier = (start: number, end: number) => {
         const dx = (x1 - x0) / 3;
-        path += `C${x0 + dx},${y0 + dx * start},${x1 - dx},${y1 - dx * end},${x1},${y1}`;
+        const b = y0 + dx * start;
+        const c = y1 - dx * end;
+        segments.push({ x: x0, end: x1, a: y0, b, c, d: y1 });
+        path += `C${x0 + dx},${b},${x1 - dx},${c},${x1},${y1}`;
     };
     for (const { x, y } of points) {
         if (x === x1 && y === y1) {
@@ -88,7 +96,30 @@ export function monotonePath(points: readonly CurvePoint[]): string {
     } else if (count === 1) {
         path += "Z";
     }
-    return path;
+    function yAt(x: number) {
+        const [first] = points;
+        if (!first || x <= first.x) {
+            return first?.y;
+        }
+        if (count === 2 && x < x1) {
+            return y0 + ((x - x0) * (y1 - y0)) / (x1 - x0);
+        }
+        const segment = segments.find((part) => x < part.end);
+        if (!segment) {
+            return y1;
+        }
+        // The two controls trisect the horizontal span, so Bézier time is linear in x.
+        const t = (x - segment.x) / (segment.end - segment.x);
+        const u = 1 - t;
+        return u ** 3 * segment.a + 3 * u ** 2 * t * segment.b + 3 * u * t ** 2 * segment.c + t ** 3 * segment.d;
+    }
+    return { path, yAt };
+}
+
+export type PaceCurve = ReturnType<typeof monotoneCurve>;
+
+export function areaPath(path: string, plot: PaceGeometry["plot"]) {
+    return `${path}V${plot.y + plot.height}H${plot.x}Z`;
 }
 
 export function nearestDayIndex(positions: readonly number[], x: number): number {

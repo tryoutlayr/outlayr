@@ -1,9 +1,9 @@
 import { expect, it } from "vite-plus/test";
 
-import { monotonePath, paceGeometry } from "./pace-geometry";
+import { monotoneCurve, paceGeometry } from "./pace-geometry";
 
 it("draws the same monotone curve as d3-shape for an uneven series", () => {
-    const path = monotonePath([
+    const { path } = monotoneCurve([
         { x: 0, y: 10 },
         { x: 12, y: 10 },
         { x: 30, y: 40 },
@@ -17,7 +17,7 @@ it("draws the same monotone curve as d3-shape for an uneven series", () => {
 });
 
 it("matches d3-shape on the slopes of a steadily rising total", () => {
-    const path = monotonePath([
+    const { path } = monotoneCurve([
         { x: 0, y: 100 },
         { x: 10, y: 90 },
         { x: 30, y: 60 },
@@ -30,7 +30,7 @@ it("matches d3-shape on the slopes of a steadily rising total", () => {
 });
 
 it("keeps flat and short series finite", () => {
-    const flat = monotonePath([
+    const { path: flat } = monotoneCurve([
         { x: 0, y: 5 },
         { x: 10, y: 5 },
         { x: 20, y: 5 },
@@ -38,13 +38,13 @@ it("keeps flat and short series finite", () => {
     expect(flat).toBe(
         "M0,5C3.3333333333333335,5,6.666666666666666,5,10,5C13.333333333333334,5,16.666666666666668,5,20,5"
     );
-    expect(monotonePath([])).toBe("");
-    expect(monotonePath([{ x: 0, y: 0 }])).toBe("M0,0Z");
+    expect(monotoneCurve([]).path).toBe("");
+    expect(monotoneCurve([{ x: 0, y: 0 }]).path).toBe("M0,0Z");
     expect(
-        monotonePath([
+        monotoneCurve([
             { x: 0, y: 0 },
             { x: 10, y: 5 },
-        ])
+        ]).path
     ).toBe("M0,0L10,5");
 });
 
@@ -52,4 +52,27 @@ it("finds the nearest day at both plot edges", () => {
     const geometry = paceGeometry(["a", "b", "c", "d"], 400, 230, 100);
     expect(geometry.nearestIndex(geometry.plot.x)).toBe(0);
     expect(geometry.nearestIndex(geometry.plot.x + geometry.plot.width)).toBe(3);
+});
+
+it("keeps the lens on a steep rise between two flat stretches", () => {
+    const { yAt } = monotoneCurve([
+        { x: 0, y: 100 },
+        { x: 12, y: 100 },
+        { x: 32, y: 20 },
+        { x: 40, y: 20 },
+    ]);
+    expect(yAt(17)).toBeCloseTo(87.5);
+    expect(yAt(27)).toBeCloseTo(32.5);
+    expect(yAt(32)).toBe(20);
+    expect(yAt(37)).toBe(20);
+});
+
+it("holds the endpoints when a scrub goes past a short series", () => {
+    const start = { x: 10, y: 80 };
+    const { yAt } = monotoneCurve([start, { x: 30, y: 20 }]);
+    expect(yAt(0)).toBe(80);
+    expect(yAt(20)).toBe(50);
+    expect(yAt(40)).toBe(20);
+    expect(monotoneCurve([start]).yAt(0)).toBe(80);
+    expect(monotoneCurve([]).yAt(0)).toBeUndefined();
 });
