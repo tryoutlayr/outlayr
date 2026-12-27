@@ -535,13 +535,11 @@ export function RunningNetChart({
                     const named = fits && activeDay === null;
                     const active = activeDay === day.day;
                     // The same words in the same place stay as they are.
-                    const amounts =
-                        fits && label === read.text && labelX === read.x
-                            ? [{ key: "idle", on: named || active, text: label, x: labelX }]
-                            : [
-                                  { key: "idle", on: named, text: fits ? label : "", x: labelX },
-                                  { key: "read", on: active, text: read.text, x: read.x },
-                              ];
+                    const same = fits && label === read.text && labelX === read.x;
+                    const amounts = [
+                        { key: "idle", on: named || (same && active), text: fits ? label : "", x: labelX },
+                        { key: "read", on: active && !same, text: read.text, x: read.x },
+                    ];
                     return (
                         <Fragment key={day.day}>
                             {amounts.map((amount) => (
