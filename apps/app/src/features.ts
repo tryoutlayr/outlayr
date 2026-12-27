@@ -178,12 +178,16 @@ export const features = {
     },
     installmentsByMonth: {
         link: "/settings/preferences",
-        proves: "Preferences shows Count installments by month with its description and switches it on.",
+        proves: "Switched on in Preferences, a purchase from an older month counts its installment in this one.",
         says: ["count installments by month", "installments by month", "use due dates"],
         steps: [
             { see: "Count installments by month" },
             { see: "Use due dates in budgets and insights." },
             { press: 'label="Count installments by month"' },
+            { press: 'label="Insights"' },
+            { press: 'text="Breakdown"' },
+            { press: 'text="Electronics"' },
+            { see: "Installment 4 of 6" },
         ],
     },
     emailSettings: {
