@@ -1,11 +1,20 @@
+import { BUDGET_TYPE } from "@outlayr/money/budget-window";
 import { RECURRING_TYPE } from "@outlayr/money/recurrence";
-import { projectYear } from "@outlayr/money/year-plan";
+import { monthKey, projectYear } from "@outlayr/money/year-plan";
 import type { YearPlanInput } from "@outlayr/money/year-plan";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { Schedule, Seed } from "@/lib/recurring";
-import { categoryRow, envelope, ledgerBooks, transactionRow, transactionSplitRow } from "@/lib/test-ledger";
+import {
+    budgetRow,
+    categoryRow,
+    docOf,
+    envelope,
+    ledgerBooks,
+    transactionRow,
+    transactionSplitRow,
+} from "@/lib/test-ledger";
 
 import { monthOverPlan, trimPlan, yearGroupCell, yearPlanOf, yearSpendingCell } from "./plan-model";
 
@@ -232,5 +241,48 @@ describe("annual plan footing", () => {
         }
         expect(ahead.status).toBe("ahead");
         expect(monthOverPlan(ahead)).toBe(0);
+    });
+});
+
+describe("what a plan leaves out", () => {
+    const NOVEMBER = monthKey(2026, 10);
+    const november = { from: "2026-11-01", to: "2026-11-30" };
+    const unpricedRow = (localId: string, iso: string) => ({
+        ...entry(localId, iso, 5000, "food"),
+        amountUsd: null,
+        currency: "VES",
+    });
+    const unpricedCharge = { ...schedule, unvalued: true, worth: 0 };
+    const unpricedLimit = budgetRow({
+        amount: 900,
+        amountUsd: null,
+        categoryId: "home",
+        currency: "VES",
+        localId: "home-limit",
+        type: BUDGET_TYPE.month,
+    });
+    const planned = (categoryId: string) =>
+        docOf<"budgetPlans">({
+            ...envelope(`plan-${categoryId}`, 1),
+            amount: 200,
+            categoryId,
+            currency: "USD",
+            month: NOVEMBER,
+        });
+    const leftOut = (budgetPlans: ReturnType<typeof planned>[], rows = books.transactions) =>
+        yearPlanOf(
+            prepareLedger({ ...books, budgetPlans, budgets: [unpricedLimit], transactions: rows }, NOW),
+            [unpricedCharge],
+            [],
+            2026
+        ).leftOutIn(november, NOVEMBER);
+
+    it("counts the charge, the past spending and the limit an estimate had to skip", () => {
+        expect(leftOut([], [...books.transactions, unpricedRow("old", "2026-09-04T12:00:00Z")])).toBe(3);
+    });
+
+    it("counts none of them once a plan stands in for the estimate", () => {
+        const rows = [...books.transactions, unpricedRow("old", "2026-09-04T12:00:00Z")];
+        expect(leftOut([planned("food"), planned("home")], rows)).toBe(0);
     });
 });

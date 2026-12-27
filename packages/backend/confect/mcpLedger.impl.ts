@@ -26,7 +26,7 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { partsByEntry, rowsWithin } from "@outlayr/money/split";
 import { transactionsToCsv } from "@outlayr/money/transaction-csv";
 import type { ExportableTransaction } from "@outlayr/money/transaction-csv";
-import { buildRateTable, limitQuotes } from "@outlayr/money/valuation";
+import { borrowRates, buildRateTable, limitQuotes } from "@outlayr/money/valuation";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -738,9 +738,10 @@ export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budg
     const mainBudget = budgetId === undefined ? allMain : allMain.filter((row) => row.localId === budgetId);
     const main = mainBudget.find((row) => row.deletedAt === null) ?? null;
     const from = budgetReadFrom(budgets, main, clock.offsetAt, clock.now);
+    const borrowed = limitQuotes([...mainBudget, ...budgets].filter((row) => row.deletedAt === null));
     const [rates, transactions, transactionSplits] = yield* Effect.all(
         [
-            ratesIn(currency, ...limitQuotes([...mainBudget, ...budgets].filter((row) => row.deletedAt === null))),
+            ratesIn(currency, ...borrowed),
             from === null
                 ? Effect.succeed([])
                 : reader
@@ -764,7 +765,7 @@ export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budg
     return budgetStatusFrom(
         { budgets, categories, mainBudget, transactionSplits, transactions },
         currency,
-        rates,
+        borrowRates(rates, borrowed),
         clock
     );
 }, Effect.orDie);

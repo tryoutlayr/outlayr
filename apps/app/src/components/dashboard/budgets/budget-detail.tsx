@@ -41,6 +41,7 @@ import {
     allBudgetsDetail,
     budgetDetail,
     budgetsOverview,
+    headline,
     leftOutOf,
     linePace,
     overallDetail,
@@ -444,7 +445,7 @@ function AggregateKpis({ detail, overview }: { detail: BudgetDetail; overview: B
     const money = useMoney();
     const limit = overview.totals.limits;
     const { spent } = detail;
-    const left = round(ledger, limit - spent);
+    const { left, over } = headline(overview);
     const { pace } = overview;
     return (
         <Kpis
@@ -454,8 +455,8 @@ function AggregateKpis({ detail, overview }: { detail: BudgetDetail; overview: B
                 {
                     id: "left",
                     label: copy.kpi.left,
-                    tone: left < 0 ? "text-app-danger-text" : undefined,
-                    value: money(left),
+                    tone: over ? "text-app-danger-text" : undefined,
+                    value: money(round(ledger, left)),
                 },
                 {
                     id: "forecast",
@@ -673,6 +674,7 @@ function SpendingSection({ detail, periodKey, plan }: { detail: BudgetDetail; pe
 function CategoryTotalsSection({ overview }: { overview: BudgetsOverview }) {
     const copy = useIntlayer("dashboard-budget-detail");
     const money = useMoney();
+    const own = useOwnMoney();
     const categoryName = useCategoryName();
     const nameOf = (line: BudgetLine) =>
         line.customName ??
@@ -694,7 +696,9 @@ function CategoryTotalsSection({ overview }: { overview: BudgetsOverview }) {
                             <Dot color={line.color} />
                             <span className="text-app-body min-w-0 [overflow-wrap:anywhere]">{nameOf(line)}</span>
                         </span>
-                        <span className="dash-figure text-app-body shrink-0 text-end">{money(line.effective)}</span>
+                        <span className="dash-figure text-app-body shrink-0 text-end">
+                            {line.standing.ownLimit ? own(line.standing.ownLimit) : money(line.effective)}
+                        </span>
                     </li>
                 ))}
             </ul>
@@ -908,6 +912,8 @@ function openForecast(ledger: Pick<Ledger, "currency" | "today">, detail: Budget
     return pace.projected === null ? null : round(ledger, pace.projected);
 }
 
+const leftOutBack = (detail: BudgetDetail) => detail.history.flatMap((window) => window.leftOut);
+
 function CategoryPage({
     detail,
     nav,
@@ -947,7 +953,7 @@ function CategoryPage({
                     <OpenKpis detail={detail} />
                 )
             }
-            leftOut={line ? leftOutOf([line.standing]) : 0}
+            leftOut={leftOutOf(line ? [line.standing] : [], leftOutBack(detail))}
             limit={line ? <LimitSection line={line} /> : null}
             pace={pace}
             plan={
@@ -993,7 +999,7 @@ function OverallLinePage({
             }
             history={<HistorySection cadence={cadence} detail={detail} showLeft />}
             kpis={<LineKpis detail={detail} isOverall line={line} periodKey={periodKey} />}
-            leftOut={leftOutOf([line.standing])}
+            leftOut={leftOutOf([line.standing], leftOutBack(detail))}
             limit={<LimitSection line={line} />}
             pace={pace}
             plan={null}
@@ -1030,7 +1036,10 @@ function AllBudgetsPage({
             }
             history={<HistorySection cadence="month" detail={detail} showLeft />}
             kpis={<AggregateKpis detail={detail} overview={overview} />}
-            leftOut={leftOutOf(overview.lines.map((line) => line.standing))}
+            leftOut={leftOutOf(
+                overview.lines.map((line) => line.standing),
+                leftOutBack(detail)
+            )}
             limit={<CategoryTotalsSection overview={overview} />}
             pace={pace}
             plan={null}

@@ -1,6 +1,6 @@
 import { isUsdValued } from "@outlayr/money/currency";
 import { P2P_QUOTE, P2P_RATE_TYPES } from "@outlayr/money/rates";
-import { buildRateTable } from "@outlayr/money/valuation";
+import { borrowRates, buildRateTable } from "@outlayr/money/valuation";
 import type { RateTable } from "@outlayr/money/valuation";
 import { and, eq, inArray } from "drizzle-orm";
 import * as Effect from "effect/Effect";
@@ -92,7 +92,7 @@ export const loadValuationIn = Effect.fn("ValuationSource.loadValuationIn")(func
           })
         : [];
 
-    return { displayCurrency: code, rates: buildRateTable(rows, p2pRows) } satisfies Valuation;
+    return { displayCurrency: code, rates: borrowRates(buildRateTable(rows, p2pRows), also) } satisfies Valuation;
 });
 
 export const loadValuation = Effect.fn("ValuationSource.loadValuation")(function* loadValuation(db: SpendDb) {

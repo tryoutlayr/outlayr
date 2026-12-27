@@ -1050,7 +1050,9 @@ export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setS
     const budgeted = model.overall ? [model.overall, ...model.lines] : model.lines;
     const leftOut = leftOutOf(
         budgeted.map((line) => line.standing),
-        ledger.rows.filter((row) => row.unvalued && row.day >= period.from && row.day <= period.to).map((row) => row.id)
+        ledger.rows
+            .filter((row) => !row.income && row.unvalued && row.day >= period.from && row.day <= period.to)
+            .map((row) => row.id)
     );
     const tab = tabOf(search);
     const overLines = model.lines.filter((line) => line.status === "over");

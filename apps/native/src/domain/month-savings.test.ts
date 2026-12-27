@@ -241,3 +241,33 @@ describe("proRowCost", () => {
         expect(proRowCost(100, null, "USD")).toBeNull();
     });
 });
+
+describe("savings with an amount no rate converts", () => {
+    const unpriced = { ...inOctober(0), unvalued: true };
+
+    it("never counts a budget as kept when its spending leaves money out", () => {
+        const result = savings([budget({})], [inOctober(70), unpriced]);
+        expect(result).toMatchObject({ budgetsKept: 0, budgetsTotal: 1, overNames: [], underBudgets: 0 });
+        const year = yearSavings({
+            budgets: [budget({})],
+            categoryNames: NAMES,
+            contributions: [inOctober(70), unpriced],
+            now: NOW,
+            valuation: { displayCurrency: "USD", rates: buildRateTable([]) },
+        });
+        const whole = yearSavings({
+            budgets: [budget({})],
+            categoryNames: NAMES,
+            contributions: [inOctober(70)],
+            now: NOW,
+            valuation: { displayCurrency: "USD", rates: buildRateTable([]) },
+        });
+        expect(whole.monthsUnder - year.monthsUnder).toBe(1);
+    });
+
+    it("claims no drop for a category whose month leaves money out", () => {
+        const before = [spend(300, new Date(2026, 8, 12)), spend(300, new Date(2026, 7, 12))];
+        expect(savings([], [...before, inOctober(20)]).drop).not.toBeNull();
+        expect(savings([], [...before, inOctober(20), unpriced]).drop).toBeNull();
+    });
+});

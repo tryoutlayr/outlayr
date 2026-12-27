@@ -299,6 +299,19 @@ describe("exportLines", () => {
         ]);
     });
 
+    it("leaves the ledger amount blank when no rate converts it, so a spreadsheet can't add it as zero", () => {
+        const names = {
+            account: () => "",
+            category: () => "",
+            currency: (row: LedgerRow) => ({ amount: row.original, currency: row.currency }),
+            kind: { expense: "Expense", fee: "Fee", income: "Income", transfer: "Transfer" },
+            merchant: () => "",
+        };
+        const [row] = queryRows(ledger, query({ max: 100, min: 100 }), textOf);
+        const unpriced = { ...row, amount: 0, currency: "VES", fees: [], original: 5000, unvalued: true };
+        expect(exportLines(ledger, [unpriced as never], names)[0]?.slice(5)).toStrictEqual([-5000, "VES", ""]);
+    });
+
     it("quotes cells that hold commas, quotes or line breaks", () => {
         expect(csvOf([["Date", 'Joe\'s "diner", NYC', "a\nb", -3.5]])).toBe(
             'Date,"Joe\'s ""diner"", NYC","a\nb",-3.5\r\n'

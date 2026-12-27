@@ -282,7 +282,7 @@ export function standingAt(
         currency: ledger.currency,
         now: wall(asOf, ledger.offsetAt(asOf)),
         offsetAt: ledger.offsetAt,
-        rates: ledger.rates,
+        rates: ledger.limitRates,
     };
     const filed = expensesOf(ledger, categoryId);
     let leftOut: readonly string[] = [];

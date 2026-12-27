@@ -69,7 +69,9 @@ function BudgetRow({ category, index, standing }: { category: BudgetTarget; inde
                     </span>
                 </span>
             </span>
-            <Meter className="mt-2" color={color} index={index} label={`${name} ${percent}%`} value={percent} />
+            {ownLimit ? null : (
+                <Meter className="mt-2" color={color} index={index} label={`${name} ${percent}%`} value={percent} />
+            )}
         </button>
     );
 }
@@ -112,7 +114,7 @@ export function Budgets({ setup }: { setup: SetupState | null }) {
     const { filters, ledger } = useDashboard();
     const { panel: copy } = useIntlayer("dashboard-home");
     const { whole } = useWholeMoney(ledger.currency);
-    const { left, limit, over, rows } = budgetRows(ledger, rangeBudgets(ledger, filters.range));
+    const { left, limit, over, priced, rows } = budgetRows(ledger, rangeBudgets(ledger, filters.range));
     if (rows.length === 0) {
         return <NoBudgets setup={setup} />;
     }
@@ -131,11 +133,13 @@ export function Budgets({ setup }: { setup: SetupState | null }) {
                 ))}
             </div>
             <div className="border-app-rule mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3">
-                <span className="dash-figure text-app-muted text-app-caption">
-                    <span>{left < 0 ? copy.budgetOverTotal : copy.budgetLeft}</span>{" "}
-                    <span className={left < 0 ? "text-app-spend" : "text-app-ink"}>{whole(Math.abs(left))}</span>{" "}
-                    <span>{copy.of}</span> <span>{whole(limit)}</span>
-                </span>
+                {priced ? (
+                    <span className="dash-figure text-app-muted text-app-caption">
+                        <span>{left < 0 ? copy.budgetOverTotal : copy.budgetLeft}</span>{" "}
+                        <span className={left < 0 ? "text-app-spend" : "text-app-ink"}>{whole(Math.abs(left))}</span>{" "}
+                        <span>{copy.of}</span> <span>{whole(limit)}</span>
+                    </span>
+                ) : null}
                 <Link className={cn(LINK, "ms-auto")} to="/budgets" viewTransition={viewTransition("push-left")}>
                     {copy.details}
                 </Link>

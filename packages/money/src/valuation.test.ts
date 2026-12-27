@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildRateTable, valueExactIn } from "./valuation";
+import { borrowRates, buildRateTable, limitIn, valueExactIn } from "./valuation";
 
 const rates = buildRateTable(
     [{ date: "2026-06-01", quote: "VES", rate: 40 }],
@@ -50,5 +50,17 @@ describe(valueExactIn, () => {
         const gbp = buildRateTable([{ date: "2026-07-05", quote: "GBP", rate: 1 }]);
         const row = { amount: 1, amountUsd: 4.0349995, currency: "EUR", dateKey: "2026-07-05" };
         expect(valueExactIn(row, "GBP", gbp)).toBe(4.03);
+    });
+});
+
+describe(limitIn, () => {
+    const opens = new Date("2026-06-15T00:00:00Z");
+    const euros = buildRateTable([{ date: "2026-06-01", quote: "EUR", rate: 0.5 }]);
+
+    it("keeps a frozen limit where it was when a rate arrives for another budget saved without one", () => {
+        const borrowed = borrowRates(euros, ["EUR"]);
+        expect(limitIn({ amount: 100, amountUsd: 110, currency: "EUR" }, opens, "USD", borrowed)).toBe(110);
+        expect(limitIn({ amount: 100, amountUsd: null, currency: "EUR" }, opens, "USD", borrowed)).toBe(200);
+        expect(limitIn({ amount: 100, amountUsd: 110, currency: "EUR" }, opens, "USD", euros)).toBe(200);
     });
 });

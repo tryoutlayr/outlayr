@@ -1,6 +1,6 @@
 import type { ExpenseContribution } from "@outlayr/money/budget-spent";
 import { decimalsFor } from "@outlayr/money/currency";
-import { rateTableOf, settingsOf, zoneOf, byAccountOrder, bySeq } from "@outlayr/money/ledger-view";
+import { limitRatesOf, rateTableOf, settingsOf, zoneOf, byAccountOrder, bySeq } from "@outlayr/money/ledger-view";
 import type { LedgerOpening } from "@outlayr/money/ledger-view";
 import { DAY_MS, dayStart, isoDay, wall, wallMidnight } from "@outlayr/money/ledger-zone";
 import type { OffsetAt } from "@outlayr/money/ledger-zone";
@@ -76,6 +76,8 @@ export interface Ledger {
     expensesByCategory: ReadonlyMap<string, readonly Expense[]>;
     firstDayOfMonth: number;
     firstWeekday: number;
+    /** Prices budget limits only; entries read `rates`. */
+    limitRates: RateTable;
     now: number;
     offsetAt: (instant: number) => number;
     opening: LedgerOpening | null;
@@ -322,6 +324,7 @@ export function prepareLedger(books: LedgerBooks, now: number, opening: LedgerOp
         expensesByCategory: entries.expensesByCategory,
         firstDayOfMonth: settings.firstDayOfMonth,
         firstWeekday: settings.firstWeekday,
+        limitRates: limitRatesOf(books),
         now,
         offsetAt,
         opening,
@@ -344,16 +347,18 @@ export const inScope = (scope: Scope) => {
     return (row: LedgerRow) => chosen.size === 0 || (row.accountId !== null && chosen.has(row.accountId));
 };
 
-/** How many entries the totals of these days leave out, for want of an exchange rate. */
+/** The entries the totals of these days leave out, for want of an exchange rate. */
 export const leftOutBetween = (
     ledger: Pick<Ledger, "rows">,
     scope: Scope,
     ...periods: readonly { from: string; to: string }[]
 ) => {
     const wanted = inScope(scope);
-    return ledger.rows.filter(
-        (row) => row.unvalued && periods.some(({ from, to }) => row.day >= from && row.day <= to) && wanted(row)
-    ).length;
+    return ledger.rows
+        .filter(
+            (row) => row.unvalued && periods.some(({ from, to }) => row.day >= from && row.day <= to) && wanted(row)
+        )
+        .map((row) => row.id);
 };
 
 const scopedMemo = new WeakMap<readonly LedgerRow[], Map<string, readonly LedgerRow[]>>();

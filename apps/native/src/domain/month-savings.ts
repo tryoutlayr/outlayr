@@ -124,11 +124,15 @@ function biggestDrop(
     };
     const monthIndex = indexOf(monthStart);
     const byCategory = new Map<string, number[]>();
+    const partial = new Set<string>();
     for (const row of input.contributions) {
         const topId = row.parentId ?? row.categoryId;
         const ago = monthIndex - indexOf(row.date);
         if (topId === null || ago < 0 || ago > PRIOR_MONTHS) {
             continue;
+        }
+        if (ago === 0 && row.unvalued) {
+            partial.add(topId);
         }
         const months = byCategory.get(topId) ?? Array.from({ length: PRIOR_MONTHS + 1 }, () => 0);
         months[ago] = (months[ago] ?? 0) + row.amount;
@@ -139,7 +143,14 @@ function biggestDrop(
     for (const [id, [spent = 0, ...before]] of byCategory) {
         const name = input.categoryNames.get(id);
         const monthsWithSpend = before.filter((amount) => amount > 0).length;
-        if (name === undefined || skipped.has(id) || spent <= 0 || monthsWithSpend < MIN_PRIOR_MONTHS_WITH_SPEND) {
+        // Spending the month leaves out would read as money not spent.
+        if (
+            name === undefined ||
+            skipped.has(id) ||
+            partial.has(id) ||
+            spent <= 0 ||
+            monthsWithSpend < MIN_PRIOR_MONTHS_WITH_SPEND
+        ) {
             continue;
         }
         const average = roundMoney(before.reduce((sum, amount) => sum + amount, 0) / PRIOR_MONTHS, decimals);
@@ -163,7 +174,8 @@ export function monthSavings(input: MonthSavingsInput): MonthSavings {
         const figures = monthFigures(budget, input, monthStart);
         return figures === null ? [] : [{ budget, figures }];
     });
-    const kept = counted.filter(({ figures }) => !figures.overBudget);
+    // A budget that leaves money out may have gone over, so it is neither kept nor over.
+    const kept = counted.filter(({ figures }) => figures.exact && !figures.overBudget);
     const standing = kept.filter(({ budget }) => !kept.some((other) => covers(other.budget, budget)));
     const underBudgets = roundMoney(
         standing.reduce((sum, { figures }) => sum + Math.max(0, figures.limit - figures.spent), 0),
@@ -217,7 +229,7 @@ export function yearSavings(input: Omit<MonthSavingsInput, "month">): YearSaving
     for (let ago = 0; ago < YEAR_MONTHS; ago += 1) {
         const month = monthSavings({ ...input, month: shiftMonthStart(to, -ago) });
         kept += month.underBudgets;
-        if (month.budgetsTotal > 0 && month.overNames.length === 0) {
+        if (month.budgetsTotal > 0 && month.budgetsKept === month.budgetsTotal) {
             monthsUnder += 1;
         }
         if (month.drop !== null) {

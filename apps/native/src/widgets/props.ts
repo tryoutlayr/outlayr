@@ -309,6 +309,8 @@ const loadCategories = (db: SpendDb) =>
     );
 
 /** Formatted here: the widget's `JSContext` cannot call `formatAmount`. */
+const justAfter = (at: Date) => new Date(at.getTime() + 1);
+
 export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildWidgetProps(
     db: SpendDb,
     now: Date = new Date(),
@@ -323,7 +325,7 @@ export const buildWidgetProps = Effect.fn("Widgets.buildProps")(function* buildW
     const { budgets, categoriesById, categoryRows, contributions, entries, wholeContributions } =
         yield* loadWidgetLedger(db, now, calendar);
     const watchEntries = yield* buildWatchEntries(db, now, entries, entryMoney, zone);
-    const until = new Date(now.getTime() + 1);
+    const until = justAfter(now);
 
     return {
         Budget: buildBudget(budgets, now, categoriesById, money, whole, zone, currency),

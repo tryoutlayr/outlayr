@@ -12,6 +12,7 @@ import {
     shiftMonthKey,
     UNCATEGORIZED_IN,
     UNCATEGORIZED_OUT,
+    yearMonthKeys,
 } from "@outlayr/money/year-plan";
 import type {
     CategoryMonth,
@@ -100,14 +101,11 @@ export function yearPlanOf(
     const { firstDayOfMonth } = ledger;
     const now = new Date(`${ledger.today}T23:59:59.999Z`);
     const currentKey = monthKeyAt(now, firstDayOfMonth, PLAN_ZONE);
-    const lookback = isoDay(
-        new Date(
-            Math.min(
-                monthKeyWindow(shiftMonthKey(currentKey, -LOOKBACK_MONTHS), firstDayOfMonth, PLAN_ZONE).start.getTime(),
-                monthKeyWindow(monthKey(year, 0), firstDayOfMonth, PLAN_ZONE).start.getTime()
-            )
-        )
-    );
+    const opensDay = (key: MonthKey) => isoDay(monthKeyWindow(key, firstDayOfMonth, PLAN_ZONE).start);
+    const habitFrom = opensDay(shiftMonthKey(currentKey, -LOOKBACK_MONTHS));
+    const habitTo = opensDay(currentKey);
+    const yearFrom = opensDay(monthKey(year, 0));
+    const lookback = habitFrom < yearFrom ? habitFrom : yearFrom;
     const yearEnd = addDays(isoDay(monthKeyWindow(monthKey(year, 11), firstDayOfMonth, PLAN_ZONE).end), -1);
 
     // Server seeds and live collections can enumerate the same categories in different orders.
@@ -155,12 +153,11 @@ export function yearPlanOf(
 
     // From tomorrow: whatever lands today has been logged already, or will be by the sweep.
     const splitParts = partsByEntry(ledger.books.transactionSplits);
+    const partsOfSchedule = ({ seed, worth }: Schedule) =>
+        allocationsFor({ amount: worth, categoryId: seed.categoryId }, splitParts.get(seed.localId) ?? []);
     const scheduled: PlanFlow[] = schedules.flatMap((schedule) =>
         upcomingCharges(schedule, ledger, yearEnd).flatMap((charge) =>
-            allocationsFor(
-                { amount: schedule.worth, categoryId: schedule.seed.categoryId },
-                splitParts.get(schedule.seed.localId) ?? []
-            ).map((part) => ({
+            partsOfSchedule(schedule).map((part) => ({
                 amount: part.amount,
                 categoryId: topLevel(part.categoryId, schedule.seed.income),
                 date: new Date(wallNoon(charge.day)),
@@ -170,8 +167,7 @@ export function yearPlanOf(
     );
 
     // Rates are keyed by the UTC day of the instant, so the month opens in the ledger's zone, not the browser's.
-    const opensOn = (key: MonthKey) =>
-        new Date(startOfDay(ledger, isoDay(monthKeyWindow(key, firstDayOfMonth, PLAN_ZONE).start)));
+    const opensOn = (key: MonthKey) => new Date(startOfDay(ledger, opensDay(key)));
     const plans = new Map<string, Map<MonthKey, number | null>>();
     const unpriced: MonthKey[] = [];
     for (const row of ledger.books.budgetPlans) {
@@ -195,13 +191,13 @@ export function yearPlanOf(
     }
 
     const budgets = new Map<string, number>();
-    let unpricedLimits = 0;
+    const unpricedLimits: string[] = [];
     const opens = opensOn(currentKey);
     for (const row of ledger.books.budgets) {
         if (row.deletedAt === null && row.categoryId !== null && meta.has(row.categoryId)) {
-            const limit = limitIn(row, opens, ledger.currency, ledger.rates);
+            const limit = limitIn(row, opens, ledger.currency, ledger.limitRates);
             if (limit === null) {
-                unpricedLimits += 1;
+                unpricedLimits.push(row.categoryId);
             } else {
                 budgets.set(row.categoryId, monthlyLimit(limit, row.type));
             }
@@ -232,10 +228,30 @@ export function yearPlanOf(
         zone: PLAN_ZONE,
     };
     /** How many amounts the plan of these days leaves out; `key` narrows it to one month's plans. */
-    const leftOutIn = (period: { from: string; to: string }, key?: MonthKey) =>
-        leftOutBetween(ledger, { accounts: [] }, period) +
-        unpriced.filter((month) => key === undefined || month === key).length +
-        unpricedLimits;
+    const leftOutIn = (period: { from: string; to: string }, key?: MonthKey) => {
+        const shown = key === undefined ? yearMonthKeys(year) : [key];
+        const unplanned = (categoryId: string) => shown.some((month) => !plans.get(categoryId)?.has(month));
+        // Only a month with neither a plan nor a limit is estimated from past spending and coming charges.
+        const estimated = (row: { categoryId: string | null }, income: boolean) => {
+            const categoryId = topLevel(row.categoryId, income);
+            return unplanned(categoryId) && (income || !budgets.has(categoryId));
+        };
+        const past = ledger.parts.filter(
+            (row) => row.unvalued && row.day >= habitFrom && row.day < habitTo && estimated(row, row.income)
+        );
+        const coming = schedules.filter(
+            (schedule) =>
+                schedule.unvalued &&
+                partsOfSchedule(schedule).some((part) => estimated(part, schedule.seed.income)) &&
+                upcomingCharges(schedule, ledger, period.to).some((charge) => charge.day >= period.from)
+        );
+        return (
+            new Set([...leftOutBetween(ledger, { accounts: [] }, period), ...past.map((row) => row.id)]).size +
+            coming.length +
+            unpriced.filter((month) => shown.includes(month)).length +
+            unpricedLimits.filter((id) => !meta.get(id)?.income && unplanned(id)).length
+        );
+    };
     return { categories: meta, currentKey, goals, input, leftOutIn, projection: projectYear(input) };
 }
 

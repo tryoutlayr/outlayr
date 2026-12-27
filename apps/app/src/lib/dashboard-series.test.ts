@@ -901,7 +901,8 @@ describe("a ledger rebuilt after one table changes", () => {
         transactions: [...shelf.transactions],
         transfers: [...shelf.transfers],
     });
-    const figures = ({ books: _books, offsetAt: _offsetAt, rates: _rates, ...rest }: Ledger) => rest;
+    const figures = ({ books: _books, limitRates: _limitRates, offsetAt: _offsetAt, rates: _rates, ...rest }: Ledger) =>
+        rest;
 
     it.each([
         [

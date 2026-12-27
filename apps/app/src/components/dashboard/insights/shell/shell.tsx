@@ -23,7 +23,7 @@ export function InsightsShell({ children }: { children: ReactNode }) {
         <div className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6">
             <InsightsHeader />
             {/* A report has its own range, so it says it itself. */}
-            {section === "reports" ? null : <LeftOutNote count={leftOutBetween(ledger, filters, ...periods)} />}
+            {section === "reports" ? null : <LeftOutNote count={leftOutBetween(ledger, filters, ...periods).length} />}
             <main className="@container min-w-0 flex-1">{children}</main>
         </div>
     );

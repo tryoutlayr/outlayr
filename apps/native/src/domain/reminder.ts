@@ -286,7 +286,7 @@ function weeklyRecapTitle({ amount, hideAmounts, recap, say }: WeeklyRecapCopyIn
     if (recap.entries === 0) {
         return say("reminder.weekly.quietTitle");
     }
-    if (hideAmounts) {
+    if (hideAmounts || !recap.exact) {
         return say("reminder.weekly.ready");
     }
     return say("reminder.weekly.title", { amount: amount(recap.spent) });
@@ -299,7 +299,8 @@ function weeklyRecapBody({ amount, change, hideAmounts, recap, say }: WeeklyReca
             : say("reminder.weekly.quietBody", { amount: amount(recap.priorSpent) });
     }
     const { topCategory } = recap;
-    if (topCategory === null) {
+    // The largest category and the change against last week are only known when every amount is.
+    if (topCategory === null || !recap.exact) {
         return say("reminder.recap.body");
     }
     const named = hideAmounts

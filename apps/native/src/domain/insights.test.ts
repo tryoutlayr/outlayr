@@ -333,6 +333,40 @@ describe("window totals", () => {
     });
 });
 
+describe("a prior window with an amount no rate converts", () => {
+    const row = (day: Date, amount: number, income: boolean, unvalued = false): InsightsContribution => ({
+        amount,
+        categoryId: income ? "sal" : "food",
+        date: day,
+        income,
+        parentId: null,
+        unvalued,
+    });
+    const compare = (unvaluedIncome: boolean) =>
+        aggregateInsightsWindows(
+            [
+                row(at(2025, 6, 3), 80, false),
+                row(at(2025, 6, 4), 0, unvaluedIncome, true),
+                row(at(2025, 6, 5), 900, true),
+                row(at(2025, 7, 2), 50, false),
+            ],
+            categoriesById,
+            "month",
+            "spent",
+            NOW
+        );
+
+    it("still compares spending when only a deposit is missing", () => {
+        const { priorCategories, priorIncome, priorSpent } = compare(true);
+        expect([priorCategories.length, priorIncome, priorSpent]).toStrictEqual([1, 0, 80]);
+    });
+
+    it("compares no spending when a purchase is missing, which would read as a rise", () => {
+        const { priorCategories, priorIncome, priorSpent } = compare(false);
+        expect([priorCategories.length, priorIncome, priorSpent]).toStrictEqual([0, 900, 0]);
+    });
+});
+
 describe("offsetForDate", () => {
     it("maps a date to the offset window containing it", () => {
         expect(offsetForDate("month", at(2025, 7, 15), NOW)).toBe(0);

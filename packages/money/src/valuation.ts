@@ -50,6 +50,8 @@ export interface Valuable {
 
 /** USD→currency rates; `get` answers with the newest rate on or before `dateKey`. */
 export interface RateTable {
+    /** See {@link borrowRates}. */
+    borrowed?: ReadonlySet<string>;
     /**
      * Every pull wipe-replaces the table with a bounded window, so a day before this floor will never be valued.
      * A code with no floor at all is merely not valued yet.
@@ -126,6 +128,12 @@ export function buildRateTable(
         },
     };
 }
+
+/** Marks rates loaded only for limits saved without a USD value: they must not reprice a limit that has one. */
+export const borrowRates = (rates: RateTable, quotes: Iterable<string>): RateTable => ({
+    ...rates,
+    borrowed: new Set(quotes),
+});
 
 // The display currency returns untouched, never through USD, or a one-currency ledger drifts by a cent. Anything
 // else converts its USD value at its own day's rate, P2P when a pegged row is quoted in the display currency. A null
@@ -295,6 +303,9 @@ export function limitQuotes(budgets: readonly Pick<BudgetLimit, "amountUsd" | "c
 /** The stored freeze is the fallback: a stale date still beats no value. */
 function limitUsdOn(row: BudgetLimit, dateKey: string, rates: RateTable): number | null {
     if (row.currency === null || isUsdValued(row.currency)) {
+        return row.amountUsd;
+    }
+    if (row.amountUsd !== null && rates.borrowed?.has(row.currency)) {
         return row.amountUsd;
     }
     const rate = rates.get(row.currency, dateKey);

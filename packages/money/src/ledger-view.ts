@@ -13,6 +13,7 @@ import { decimalsFor } from "./currency";
 import { toCells } from "./currency-totals";
 import type { CurrencyCell, CurrencyEntry } from "./currency-totals";
 import { utcDateString } from "./dates";
+import { parseFavourites } from "./favourite-currencies";
 import { planStandings } from "./installment-books";
 import type { PlanBooks } from "./installment-books";
 import { homeBalances } from "./ledger-cells";
@@ -40,7 +41,7 @@ import { roundMoney } from "./round";
 import { allocationsFor, partsByEntry } from "./split";
 import type { StoredPart } from "./split";
 import { monthlySubscriptionCost } from "./subscription-cost";
-import { buildRateTable, valueDatedRowsIn } from "./valuation";
+import { borrowRates, buildRateTable, valueDatedRowsIn } from "./valuation";
 import type { RateTable } from "./valuation";
 
 interface Transaction extends EntrySource {
@@ -236,6 +237,33 @@ export const rateTableOf = lastBy((rows: Rates): RateTable => {
     }
     return buildRateTable(official, p2p);
 });
+
+/** The currencies whose rates a ledger loads whatever its budgets and plans are written in. */
+export function heldCurrencies(books: {
+    accounts: readonly Pick<Account, "currency" | "deletedAt">[];
+    appMeta: readonly Setting[];
+}): readonly string[] {
+    const favourites = books.appMeta.find((row) => row.key === "favouriteCurrencies")?.value ?? null;
+    return [
+        ...new Set([
+            settingsOf(books.appMeta).currency,
+            ...parseFavourites(favourites),
+            ...live(books.accounts).map((row) => row.currency),
+        ]),
+    ];
+}
+
+/** The table to price budget limits with. */
+export function limitRatesOf(
+    books: Pick<LedgerRows, "accounts" | "appMeta" | "budgets" | "exchangeRates" | "mainBudget">
+): RateTable {
+    const held = new Set(heldCurrencies(books));
+    const written = [...books.budgets, ...books.mainBudget].flatMap((row) => row.currency ?? []);
+    return borrowRates(
+        rateTableOf(books.exchangeRates),
+        written.filter((code) => !held.has(code))
+    );
+}
 
 export function recentTransactions(
     {
@@ -998,7 +1026,7 @@ export function ledgerOverview(books: LedgerRows, now: number) {
     const { offsetAt } = clock;
     return {
         ...glanceOf(books, view),
-        budgets: budgetStatus(books, currency, rates, clock),
+        budgets: budgetStatus(books, currency, limitRatesOf(books), clock),
         log: buildLog({
             accounts: new Map(books.accounts.map((row) => [row.localId, row])),
             categories: new Map(live(books.categories).map((row) => [row.localId, row])),

@@ -287,7 +287,8 @@ export interface CsvNames {
 
 /**
  * One line per entry, fee and transfer, oldest first like a bank statement. Amounts carry their sign: money out is
- * negative in both the entry's own currency and the ledger currency; a transfer shows what left the first account.
+ * negative in both the entry's own currency and the ledger currency, which stays blank when no rate converts it; a
+ * transfer shows what left the first account.
  */
 export function exportLines(ledger: Pick<Ledger, "currency">, rows: readonly FoldedRow[], names: CsvNames) {
     const entry = (row: LedgerRow, kind: string) => {
@@ -301,7 +302,7 @@ export function exportLines(ledger: Pick<Ledger, "currency">, rows: readonly Fol
             kind,
             sign * own.amount,
             own.currency,
-            round(ledger, sign * row.amount),
+            row.unvalued ? "" : round(ledger, sign * row.amount),
             ...(names.extra?.(row) ?? []),
         ];
     };
@@ -318,7 +319,7 @@ export function exportLines(ledger: Pick<Ledger, "currency">, rows: readonly Fol
                         names.kind.transfer,
                         -row.sent,
                         row.sentCurrency,
-                        -row.amount,
+                        row.unvalued ? "" : -row.amount,
                         ...(names.extra?.(row) ?? []),
                     ],
                     ...row.fees.map((fee) => entry(fee, names.kind.fee)),

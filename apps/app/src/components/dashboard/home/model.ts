@@ -68,6 +68,7 @@ export function rangeBudgets(ledger: Ledger, range: Period): ReadonlyMap<string,
             const limit = round(ledger, (sum?.effectiveLimit ?? 0) + standing.effectiveLimit);
             const spent = round(ledger, (sum?.spent ?? 0) + standing.spent);
             const exact = standing.exact && (sum?.exact ?? true);
+            const ownLimit = standing.ownLimit ?? sum?.ownLimit ?? null;
             sums.set(id, {
                 ...standing,
                 effectiveLimit: limit,
@@ -75,7 +76,8 @@ export function rangeBudgets(ledger: Ledger, range: Period): ReadonlyMap<string,
                 from: sum?.from ?? standing.from,
                 leftOut: [...(sum?.leftOut ?? []), ...standing.leftOut],
                 limit,
-                overBudget: spent > limit && (exact || limit > 0),
+                overBudget: ownLimit === null && spent > limit && (exact || limit > 0),
+                ownLimit,
                 remaining: round(ledger, limit - spent),
                 runOut: null,
                 spent,
@@ -288,13 +290,17 @@ export function budgetRows(
         const category = ledger.budgetTargets.get(id);
         return category ? [{ category, standing }] : [];
     });
-    const counted = rows.filter(({ category }) => category.id === category.topId || !standings.has(category.topId));
+    // A limit no rate converts has nothing to set its spending against, so the totals skip both.
+    const priced = rows.filter(({ standing }) => standing.ownLimit === null);
+    const pricedIds = new Set(priced.map(({ category }) => category.id));
+    const counted = priced.filter(({ category }) => category.id === category.topId || !pricedIds.has(category.topId));
     const limit = counted.reduce((sum, { standing }) => sum + standing.effectiveLimit, 0);
     const spent = counted.reduce((sum, { standing }) => sum + standing.spent, 0);
     return {
         left: round(ledger, limit - spent),
         limit: round(ledger, limit),
         over: rows.filter((row) => row.standing.overBudget).length,
+        priced: priced.length > 0,
         rows: rows.toSorted(
             (a, b) => b.standing.spent - a.standing.spent || b.standing.effectiveLimit - a.standing.effectiveLimit
         ),

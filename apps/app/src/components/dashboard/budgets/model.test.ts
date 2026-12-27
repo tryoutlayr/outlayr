@@ -8,6 +8,7 @@ import { budgetRow, categoryRow, docOf, ledgerBooks, transactionRow, transaction
 
 import {
     allBudgetsDetail,
+    allBudgetsHistory,
     budgetDetail,
     budgetsOverview,
     limitPreview,
@@ -177,6 +178,31 @@ describe("budgetsOverview", () => {
             ["fun", 50, 50 / 400],
         ]);
         expect(overview.totals.total).toBe(400);
+    });
+});
+
+describe("budgets in a currency no rate converts", () => {
+    const unpriced = budgetRow({ ...foodLimit, amount: 900, amountUsd: null, currency: "VES" });
+
+    it("shows past windows without a deficit and names what each of them leaves out", () => {
+        const { books } = ledgerWith([unpriced]);
+        const detail = budgetDetail(
+            prepareLedger(
+                {
+                    ...books,
+                    transactions: [
+                        ...books.transactions,
+                        { ...entry("ves", "food", "2026-10-09", 5000), amountUsd: null, currency: "VES" },
+                    ],
+                },
+                NOW
+            ),
+            "food",
+            periodOf("2026-11", 1)
+        );
+        expect(detail?.history.map((window) => window.limit)).toStrictEqual([null, null, null, null, null, null]);
+        expect(detail?.history.flatMap((window) => window.leftOut)).toStrictEqual(["ves"]);
+        expect(allBudgetsHistory(ledgerWith([unpriced]), periodOf("2026-11", 1)).at(-1)?.limit).toBeNull();
     });
 });
 

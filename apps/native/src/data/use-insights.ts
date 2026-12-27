@@ -176,7 +176,7 @@ export function useInsights(
     const windowsOf = (from: readonly InsightsContribution[]) =>
         aggregateInsightsWindows(from, categoriesById, period, measure, now, offset, calendar, language);
     // Summing parts drifts by a float: 2.51 + 7.55 is over 10.06, enough to tip an even month into overspent.
-    const { buckets, income, priorIncome, priorSpent, spent } = windowsOf(entries);
+    const { buckets, income, priorExact, priorIncome, priorSpent, spent } = windowsOf(entries);
     const { categories: composition, priorCategories: priorComposition } = windowsOf(rows);
     const total = periodTotal(buckets);
     const net = income - spent;
@@ -213,7 +213,7 @@ export function useInsights(
         prevLabel: windowShortLabel(period, offset - 1, now, calendar, language),
         priorLabel: windowLabel(period, offset - 1, now, calendar, language),
         priorMeasure: measure === "income" ? priorIncome : priorSpent,
-        priorNet: priorIncome - priorSpent,
+        priorNet: priorExact.income && priorExact.spent ? priorIncome - priorSpent : 0,
         rows,
         spent,
         start,

@@ -61,12 +61,14 @@ export function budgetStanding(
               }).credit
             : 0;
     const amount = effectiveLimit(limit, carry);
+    // Asked even when the limit has no rate: `leavesOut` is also how a caller learns which entries are missing.
+    const partial = leavesOut(carries && valued !== null ? carriedSince(walk) : window.start, last);
     const decimals = decimalsFor(clock.currency);
     return {
         carryOver: roundMoney(carry, decimals),
         effectiveLimit: roundMoney(amount, decimals),
         /** False when a rate is missing: spending is left out, or `limit` can't convert, reads 0 and is never over. */
-        exact: valued !== null && !leavesOut(carries ? carriedSince(walk) : window.start, last),
+        exact: valued !== null && !partial,
         from: wallDay(window.start),
         limit: roundMoney(limit, decimals),
         overBudget: valued !== null && spent > amount,

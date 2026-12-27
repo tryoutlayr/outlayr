@@ -1,6 +1,6 @@
 import { budgetStandings } from "@outlayr/money/ledger-view";
 import { isoDay } from "@outlayr/money/ledger-zone";
-import { limitQuotes } from "@outlayr/money/valuation";
+import { borrowRates, limitQuotes } from "@outlayr/money/valuation";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -232,9 +232,10 @@ const check = FunctionImpl.make(
         );
         const main = mainBudget.find((row) => row.deletedAt === null) ?? null;
         const from = budgetReadFrom(budgets, main, offsetAt, now);
+        const borrowed = limitQuotes([...mainBudget, ...budgets].filter((row) => row.deletedAt === null));
         const [rates, transactions, transactionSplits] = yield* Effect.all(
             [
-                ratesIn(currency, ...limitQuotes([...mainBudget, ...budgets].filter((row) => row.deletedAt === null))),
+                ratesIn(currency, ...borrowed),
                 from === null
                     ? Effect.succeed([])
                     : reader
@@ -255,7 +256,7 @@ const check = FunctionImpl.make(
         const standings = budgetStandings(
             { budgets, categories, mainBudget, transactionSplits, transactions },
             currency,
-            rates,
+            borrowRates(rates, borrowed),
             { now, offsetAt }
         );
         // A budget has one mark; a duplicate can only come from two checks racing, so the spare goes.

@@ -1,6 +1,6 @@
 import { isUsdValued } from "@outlayr/money/currency";
 import { P2P_QUOTE } from "@outlayr/money/rates";
-import { buildRateTable } from "@outlayr/money/valuation";
+import { borrowRates, buildRateTable } from "@outlayr/money/valuation";
 
 import type { Database } from "@/db/client";
 
@@ -19,7 +19,7 @@ export function useValuationIn(db: Database, code: string, also: readonly string
     const rows = useRatesRead(() => (quotes.length === 0 ? [] : valuationRatesQuery(db, quotes).all()), [db, quoteKey]);
     const p2pRows = useRatesRead(() => (wantsP2p ? p2pRatesQuery(db).all() : []), [db, wantsP2p]);
 
-    return { displayCurrency: code, rates: buildRateTable(rows, p2pRows) };
+    return { displayCurrency: code, rates: borrowRates(buildRateTable(rows, p2pRows), also) };
 }
 
 export function useValuation(db: Database): Valuation {

@@ -1,4 +1,5 @@
 import { BudgetFlowsProvider } from "@/components/dashboard/budgets/budget-flows";
+import { leftOutOf } from "@/components/dashboard/budgets/model";
 import { LeftOutNote } from "@/components/dashboard/left-out-note";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { leftOutBetween, partsBetween } from "@/lib/dashboard-series-ledger";
@@ -8,7 +9,7 @@ import { Budgets } from "./budgets";
 import { CategoriesPanel } from "./categories";
 import { HomeHeader } from "./header";
 import { HomeHero, VersusStrip } from "./hero";
-import { setupState } from "./model";
+import { rangeBudgets, setupState } from "./model";
 import { PaceChart } from "./pace-chart";
 import { RecapOfferRow } from "./recap-offer";
 import { viewRows } from "./rows";
@@ -37,11 +38,14 @@ export function DashboardHome() {
             <main className="@container flex min-w-0 flex-col gap-5 px-4 pt-4 pb-8 lg:px-6 lg:pt-[22px]">
                 <HomeHeader quiet={quiet} setup={setup} />
                 <LeftOutNote
-                    count={leftOutBetween(
-                        ledger,
-                        filters,
-                        filters.range,
-                        priorSlice(filters.range, ledger.today, ledger.firstDayOfMonth)
+                    count={leftOutOf(
+                        [...rangeBudgets(ledger, filters.range).values()],
+                        leftOutBetween(
+                            ledger,
+                            filters,
+                            filters.range,
+                            priorSlice(filters.range, ledger.today, ledger.firstDayOfMonth)
+                        )
                     )}
                 />
                 <RecapOfferRow />

@@ -163,6 +163,18 @@ describe("weekly recap", () => {
         });
     });
 
+    it("names no total, leader or change when the week leaves an unconverted amount out", () => {
+        const notice = weekly({
+            entries: 3,
+            exact: false,
+            priorEntries: 2,
+            priorSpent: 120,
+            spent: 100,
+            topCategory: { amount: 80, name: "Groceries" },
+        });
+        expect([notice?.title, notice?.body]).toStrictEqual(["Your week is ready", "See how it went and what moved."]);
+    });
+
     it("skips the comparison on a first week or an unchanged total", () => {
         const leader = { amount: 80, name: "Groceries" };
 
