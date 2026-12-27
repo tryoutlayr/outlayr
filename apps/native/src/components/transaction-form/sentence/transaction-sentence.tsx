@@ -27,7 +27,7 @@ export interface TransactionSentenceLabels {
     currency: { code: string | null; field: string };
     fee: { field: string };
     kind: { switchLabel: string; verb: string };
-    merchant: { field: string; placeholder: string };
+    merchant: { clear: string; field: string; placeholder: string };
     optional: string;
     rate: { blank: string; converted: string; field: string; source: string };
     template: string;
@@ -144,6 +144,7 @@ export function TransactionSentence({
         merchantSlot = (
             <SentenceInput
                 accessibilityLabel={labels.merchant.field}
+                clearLabel={labels.merchant.clear}
                 maxLength={merchantField.maxLength}
                 onChange={merchantField.onChange}
                 placeholder={labels.merchant.placeholder}

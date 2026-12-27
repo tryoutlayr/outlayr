@@ -34,6 +34,7 @@ export function sentenceLabelsOf(
             verb: t(income ? "transaction.sentence.kind.income" : "transaction.sentence.kind.expense"),
         },
         merchant: {
+            clear: t("transaction.sentence.clearName"),
             field: t("transaction.field.name"),
             placeholder: t(income ? "transaction.sentence.blank.payer" : "transaction.sentence.blank.merchant"),
         },

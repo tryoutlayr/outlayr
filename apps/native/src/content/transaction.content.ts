@@ -1552,6 +1552,13 @@ const transaction = {
             fr: "un taux",
             pt: "uma cotação",
         }),
+        "transaction.sentence.clearName": t({
+            en: "Clear name",
+            de: "Namen löschen",
+            es: "Borrar nombre",
+            fr: "Effacer le nom",
+            pt: "Limpar nome",
+        }),
         "transaction.duplicate.onDay": t({
             en: "You already logged {amount} for {merchant} on {day}.",
             de: "Am {day} schon {amount} für {merchant} erfasst.",

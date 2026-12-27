@@ -1,6 +1,8 @@
-import { useState } from "react";
-import type { ReactNode } from "react";
-import { Platform, View } from "react-native";
+import CancelCircleIcon from "@hugeicons-pro/core-solid-rounded/CancelCircleIcon";
+import { HugeiconsIcon } from "@hugeicons/react-native";
+import { useRef, useState } from "react";
+import type { ComponentRef, ReactNode } from "react";
+import { Platform, Pressable, View } from "react-native";
 
 import { useColors } from "@/theme/use-colors";
 
@@ -20,9 +22,13 @@ const FIELD_OVERHANG = 32;
 // Not "transparent": Fabric on Android reads a zero color as unset and draws the field's text in its default ink.
 const INVISIBLE_INK = "rgba(0,0,0,0.01)";
 
+// None on the left: a tap just past the last letter places the caret, and must not clear the name.
+const CLEAR_SLOP = { bottom: 12, right: 12, top: 12 };
+
 interface SentenceInputProps {
     accessibilityLabel: string;
     children?: ReactNode;
+    clearLabel: string;
     maxLength: number;
     onChange: (next: string) => void;
     placeholder: string;
@@ -34,6 +40,7 @@ interface SentenceInputProps {
 export function SentenceInput({
     accessibilityLabel,
     children,
+    clearLabel,
     maxLength,
     onChange,
     placeholder,
@@ -43,6 +50,12 @@ export function SentenceInput({
     const colors = useColors();
     // Past a line the slot stops growing, so the field can draw and scroll its own text without outrunning it.
     const [overflowing, setOverflowing] = useState(false);
+    const fieldRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+    const clear = () => {
+        onChange("");
+        fieldRef.current?.focus();
+    };
 
     return (
         <View className="shrink flex-row items-baseline gap-1.5">
@@ -77,6 +90,7 @@ export function SentenceInput({
                     )}
                     maxLength={maxLength}
                     onChangeText={onChange}
+                    ref={fieldRef}
                     returnKeyType="done"
                     selectionColor={colors.tint}
                     style={
@@ -88,6 +102,18 @@ export function SentenceInput({
                     value={value}
                 />
             </View>
+            {/* After the field, whose overhang reaches under it and would take the tap. */}
+            {value === "" ? null : (
+                <Pressable
+                    accessibilityLabel={clearLabel}
+                    accessibilityRole="button"
+                    className="self-center"
+                    hitSlop={CLEAR_SLOP}
+                    onPress={clear}
+                >
+                    <HugeiconsIcon color={colors.muted} icon={CancelCircleIcon} size={20} />
+                </Pressable>
+            )}
             <View
                 className="absolute right-0 left-0 h-[2px] rounded-full"
                 pointerEvents="none"
