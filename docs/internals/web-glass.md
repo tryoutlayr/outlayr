@@ -1,0 +1,21 @@
+# Glass and motion on the web
+
+Import from `@/components/ui/glass`. Base UI owns focus, keyboard, selection and open state. Keep the glass mounted across target changes.
+
+- `GlassSurface` is a positioned, isolated div for a floating bar. For an existing popup, make the popup positioned, isolated and transparent, and put `<GlassBackdrop />` first inside it. Keep the popup's radius. Its portal, scroll area, `data-open` and `data-ending-style` stay on the original elements. The backdrop follows the popup through exit.
+- `<TabsList glass>` uses `GlassTabLens` in place of the default indicator. In a raw Base UI list, put one `<GlassTabLens />` inside a positioned, isolated list. The indicator uses Base UI's prehydration measurements. Keep labels above the lens.
+- `GlassLens` takes `x`, `y`, `width`, `height` in CSS pixels from the positioned parent's top left, `animated`, optional `className` and `kind` (`zoom` by default, `selection` for a moving highlight). On charts pass `animated={useChartMotion().animationDuration !== 0}`. False keeps CSS and jumps to the target. Keep the plot and lens under the same parent. Mark foreground readouts `data-glass-skip` to exclude them from the snapshot.
+
+## Two clocks cost a frame
+
+`createSpring(initial, preset, write)` from `@/lib/spring` takes a flat record of numbers. Call `.to(next)` with the same keys, `.jump(next)` for an instant change and `.stop()` on cleanup. Write transforms, CSS variables or SVG attributes directly from the callback. The frame object is reused. Use `track` under a pointer, `settle` for a selection and `glide` for a larger move. Share the spring between related marks. A second animation loop or a CSS transition on those properties trails the pointer. React supplies the initial geometry only. Writing the destination as an inline style on every render makes it flash for a frame before the spring catches up.
+
+## What the lens sees
+
+The snapshot serialises an inline SVG as a separate image. It inlines computed fill and stroke, but a gradient stop loses inherited CSS variables. Set `style={{ color: "var(--color-app-trace)" }}` on the root SVG and `stopColor="currentColor"` on each stop. Keep the gradient definition in that SVG. The snapshot caches by SVG element, colour, theme and size. Key the **plot SVG** by series revision if the path changes at the same size. Keep the lens outside that key. Use a canvas for continuously changing pixels. Shadows, pseudo-elements and filters are unreliable snapshot inputs.
+
+## Budget and fallback
+
+The [pinned renderer](../../apps/app/vendor/liquid-glass/README.md) loads once after paint during idle time. A single WebGL2 context serves four visible views. Others keep their CSS geometry until a slot opens. In a synthetic inner scroll on Chromium SwiftShader at 4× CPU slowdown, four floating surfaces took 10 ms median in frame callbacks and eight took 18.4 ms, before browser paint. Scroll capture matters because the shell scrolls inside `#main`.
+
+Missing WebGL2, context loss, blocked storage, reduced motion or reduced transparency leave the CSS surface in place. A surviving `outlayr:glass-compiling` marker skips one load after a crash. Keep Windows disabled until [upstream #182](https://github.com/bilalgursen/liquid-glass/issues/182) is verified on hardware. For a local Windows test, set `localStorage["outlayr:glass-force"] = "1"` and reload. Remove that key afterwards. Never import the engine statically from a route.

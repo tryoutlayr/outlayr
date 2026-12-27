@@ -16,6 +16,8 @@ Rules are numbered so a review can cite one. A review comment that applies to mo
 8. No light-grey subtitle line above a section, and no uppercase labels.
 9. Icons are Hugeicons stroke-rounded. Logos come from the [merchant logo pipeline](../operations/merchant-logos.md), never a grey tile or an invented mark.
 
+Glass belongs on what floats over content or travels over it, such as a floating bar, a popup surface, a selection or a chart lens. Keep text on nearly solid backing, especially in light mode. Figures, rows, tables and panels stay flat and sharp. Use the [shared surfaces and motion](web-glass.md).
+
 ## Copy
 
 10. Minimal and in sentence case. No filler, no em dashes.
@@ -24,8 +26,8 @@ Rules are numbered so a review can cite one. A review comment that applies to mo
 ## Motion
 
 12. Every redesign ships its motion in the same PR: one-shot reveals, enter transitions for panels, rows and numbers, a reduced-motion fallback. CSS first, with the tokens and keyframes at the end of `apps/app/src/index.css`.
-13. Nothing repaints forever: no spinner, pulse or shimmer. Loading is the real layout in static skeleton blocks; progress is a static bar with a figure. Button's `loading` prop draws a spinner, so it stays off.
-14. Dropdown menus and popovers take shadcn's 100 ms fade and zoom (`popup-motion.ts`); dialogs fade and scale on the 200 ms dissolve token. Selects, pickers and date fields open instantly. A segment swap dissolves.
+13. Motion stops at rest. No spinner, pulse or shimmer. Loading uses the real layout in static skeleton blocks. Progress is a static bar with a figure. Button's `loading` prop draws a spinner, so it stays off.
+14. A thing that changes place travels there on the shared spring. Never teleport it. A new target can interrupt the trip at any point. Reduced motion and disabled chart animation land immediately. A segment's content dissolves while its indicator travels. For entry and exit, menus and popovers use `popup-motion.ts`, dialogs fade and scale on the dissolve token, and selects, pickers and date fields open instantly.
 
 ## States
 
