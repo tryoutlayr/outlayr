@@ -3,8 +3,11 @@ import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useIntlayer } from "react-intlayer";
 
+import { ChangingAmount } from "@/components/dashboard/changing-money";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { Button } from "@/components/ui/button";
+import { flowMotion } from "@/components/ui/flow-motion";
+import { SwapText } from "@/components/ui/swap-text";
 import { weekKeyOf } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat, useMetaValue } from "@/lib/ledger-settings";
@@ -47,14 +50,14 @@ export function ExpenseWeek({ fresh, onAdd, onWeek, range, weekRows }: ExpenseWe
             return date.dayNumber(day);
         }
         const full = value === 0 && !hidden ? "-" : amount(value);
-        if (hidden || full.length < 7) {
-            return full;
-        }
+        const short = hidden || full.length < 7 ? full : compact(value);
         return (
             <>
-                <span className="max-sm:sr-only">{full}</span>
+                <span className="max-sm:sr-only">
+                    <SwapText swapKey={full}>{full}</SwapText>
+                </span>
                 <span className="sm:hidden" aria-hidden>
-                    {compact(value)}
+                    <SwapText swapKey={short}>{short}</SwapText>
                 </span>
             </>
         );
@@ -65,6 +68,7 @@ export function ExpenseWeek({ fresh, onAdd, onWeek, range, weekRows }: ExpenseWe
                 "flex min-w-0 shrink-0 flex-col gap-4 pb-2",
                 fresh ? "mx-auto w-full max-w-3xl pt-[clamp(2rem,12vh,7rem)]" : "pt-4"
             )}
+            ref={flowMotion}
         >
             {fresh ? (
                 <div className="flex items-center justify-between">
@@ -72,14 +76,17 @@ export function ExpenseWeek({ fresh, onAdd, onWeek, range, weekRows }: ExpenseWe
                     <span className="text-app-label text-app-muted font-mono">{date.weekday(today)}</span>
                 </div>
             ) : (
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    <div className="text-app-body flex flex-wrap items-baseline gap-x-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" data-flow-group>
+                    <div className="text-app-body flex flex-wrap items-baseline gap-x-1.5" data-flow-group>
                         <span className="font-figures text-app-tint text-app-figure wrap-anywhere tabular-nums sm:text-4xl">
-                            {amount(spent)}
+                            <ChangingAmount>{amount(spent)}</ChangingAmount>
                         </span>
-                        {current ? quick.spent : quick.weekSpent}
+                        <SwapText swapKey={current}>{current ? quick.spent : quick.weekSpent}</SwapText>
                     </div>
-                    <div className="text-app-label ms-auto flex items-center gap-1 font-mono tabular-nums">
+                    <div
+                        className="text-app-label ms-auto flex items-center gap-1 font-mono tabular-nums"
+                        data-flow-group
+                    >
                         <Button
                             type="button"
                             size="icon-sm"
@@ -89,7 +96,7 @@ export function ExpenseWeek({ fresh, onAdd, onWeek, range, weekRows }: ExpenseWe
                         >
                             <HugeiconsIcon icon={ArrowLeft01Icon} size={14} />
                         </Button>
-                        {rangeTitle({ from, to })}
+                        <SwapText swapKey={from}>{rangeTitle({ from, to })}</SwapText>
                         <Button
                             type="button"
                             size="icon-sm"
@@ -105,10 +112,10 @@ export function ExpenseWeek({ fresh, onAdd, onWeek, range, weekRows }: ExpenseWe
             <div className="grid grid-cols-7 gap-1 sm:gap-3">
                 {days.map(({ day, spent: value }) => (
                     <div
-                        key={day}
+                        key={date.weekdayShort(day)}
                         aria-current={day === today ? "date" : undefined}
                         className={cn(
-                            "text-app-caption sm:text-app-label flex min-w-0 flex-col justify-between gap-2 border border-transparent px-0.5 py-2 sm:px-2 sm:py-2.5",
+                            "text-app-caption sm:text-app-label flex min-w-0 flex-col justify-between gap-2 border border-transparent px-0.5 py-2 transition-colors sm:px-2 sm:py-2.5",
                             day === today ? "bg-card border-app-tint rounded-app-sm" : "border-t-app-rule",
                             fresh && "gap-5"
                         )}

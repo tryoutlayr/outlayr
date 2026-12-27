@@ -83,7 +83,7 @@ function keepWidth(copy: HTMLElement) {
     const { height, left, top, width } = copy.style;
     Object.assign(holder.style, { containerType: "inline-size", height, left, position: "absolute", top, width });
     Object.assign(copy.style, { left: "0", top: "0" });
-    holder.addEventListener("animationend", () => holder.remove(), { once: true });
+    holder.dataset.flowHold = "";
     copy.replaceWith(holder);
     holder.append(copy);
 }

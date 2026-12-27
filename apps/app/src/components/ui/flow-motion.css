@@ -7,10 +7,10 @@
     position: absolute;
     margin: 0;
     pointer-events: none;
-    animation: app-dissolve-out var(--duration-app-press) var(--ease-app-dissolve) both;
 }
 
 /* A copy would play the entrances of what it copied once more. */
+[data-still],
 [data-still] * {
     animation: none !important;
 }

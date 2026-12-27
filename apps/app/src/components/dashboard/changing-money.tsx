@@ -47,7 +47,7 @@ export function ChangingAmount({ align = "start", children: text }: Look & { chi
                 return (
                     <span
                         aria-hidden={current ? undefined : true}
-                        className={cn("inline-block", !current && "absolute top-0", !current && EDGE[align])}
+                        className={cn("inline-block", !current && "absolute top-0 w-max", !current && EDGE[align])}
                         key={each}
                         ref={changed ? fade : undefined}
                     >
