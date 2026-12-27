@@ -139,7 +139,12 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
         change(patch);
         setProblem(null);
     };
+    // On its way out it can still be clicked, and a second save would add a second entry.
+    const sliding = shown === false;
     const requestCancel = useHandler(() => {
+        if (sliding) {
+            return;
+        }
         if (dirty) {
             setConfirming(true);
             return;
@@ -216,6 +221,9 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated, onExited,
         });
     };
     const submit = () => {
+        if (sliding) {
+            return;
+        }
         if (dateInvalid) {
             setProblem("date");
             return;

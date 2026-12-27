@@ -136,7 +136,11 @@ export function RuleList({
         handle.setPointerCapture(event.pointerId);
         setDrag({ gap, id: rule.id });
         onMoving({ name: rule.name, position: from + 1 });
+        const { pointerId } = event;
         const onMove = (move: globalThis.PointerEvent) => {
+            if (move.pointerId !== pointerId) {
+                return;
+            }
             const rows = handle.closest("tbody")?.querySelectorAll<HTMLElement>("[data-rule-id]") ?? [];
             const under = restingUnder(rows, move.clientY);
             const over = rules.findIndex((each) => each.id === under?.row.dataset.ruleId);
@@ -152,17 +156,25 @@ export function RuleList({
             }
         };
         const stop = () => {
-            handle.removeEventListener("pointermove", onMove);
-            handle.removeEventListener("pointerup", onUp);
-            handle.removeEventListener("pointercancel", stop);
+            globalThis.removeEventListener("pointermove", onMove);
+            globalThis.removeEventListener("pointerup", onUp);
+            globalThis.removeEventListener("pointercancel", onCancel);
             globalThis.removeEventListener("keydown", onKey, true);
             setDrag(null);
             onMoving(null);
         };
-        function onUp() {
+        function onCancel(cancel: globalThis.PointerEvent) {
+            if (cancel.pointerId === pointerId) {
+                stop();
+            }
+        }
+        function onUp(up: globalThis.PointerEvent) {
+            if (up.pointerId !== pointerId) {
+                return;
+            }
             stop();
             const to = slotOf(from, gap);
-            if (to !== from) {
+            if (to !== from && handle.isConnected) {
                 actions.onMove(rule, to);
             }
         }
@@ -173,9 +185,10 @@ export function RuleList({
                 stop();
             }
         }
-        handle.addEventListener("pointermove", onMove);
-        handle.addEventListener("pointerup", onUp);
-        handle.addEventListener("pointercancel", stop);
+        // On the window: the row moves in the page while it is held, and the browser drops the capture then.
+        globalThis.addEventListener("pointermove", onMove);
+        globalThis.addEventListener("pointerup", onUp);
+        globalThis.addEventListener("pointercancel", onCancel);
         globalThis.addEventListener("keydown", onKey, true);
     };
 

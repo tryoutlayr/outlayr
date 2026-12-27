@@ -32,6 +32,10 @@ export interface LedgerDraft {
     categoryId: string | null;
 }
 
+export interface SavedDraft extends LedgerDraft {
+    id: string;
+}
+
 const ROWS_SHOWN = 4;
 const PERCENT = 100;
 const TILE = "rounded-app-sm flex size-7 shrink-0 items-center justify-center";

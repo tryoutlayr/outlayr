@@ -654,11 +654,9 @@ function BuyOffer({
                             <PeriodTiles onPeriod={onPeriod} period={period} prices={prices} tier={tier} />
                             <TypingLine />
                             <p className="text-app-muted text-app-caption">
-                                <SwapText className="w-full" swapKey={`${tier}-${period}`}>
-                                    {period === "monthly"
-                                        ? copy.renewsMonthly({ price: pickedPrice.monthly })
-                                        : copy.renewsYearly({ price: pickedPrice.annual })}
-                                </SwapText>
+                                {period === "monthly"
+                                    ? copy.renewsMonthly({ price: pickedPrice.monthly })
+                                    : copy.renewsYearly({ price: pickedPrice.annual })}
                             </p>
                         </div>
                         <KeepLine />

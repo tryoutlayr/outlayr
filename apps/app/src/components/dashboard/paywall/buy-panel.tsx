@@ -229,11 +229,9 @@ export function BuyPanel({
                 <PeriodTiles onPeriod={setPeriod} period={period} prices={prices} tier={tier} />
                 <TypingLine />
                 <p className="text-app-muted text-app-caption">
-                    <SwapText className="w-full" swapKey={`${tier}-${period}`}>
-                        {period === "monthly"
-                            ? copy.renewsMonthly({ price: pickedPrice.monthly })
-                            : copy.renewsYearly({ price: pickedPrice.annual })}
-                    </SwapText>
+                    {period === "monthly"
+                        ? copy.renewsMonthly({ price: pickedPrice.monthly })
+                        : copy.renewsYearly({ price: pickedPrice.annual })}
                 </p>
                 <div className="flex min-w-0 flex-col gap-2.5" data-flow-group>
                     <Button

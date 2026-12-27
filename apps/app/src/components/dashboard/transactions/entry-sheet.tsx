@@ -562,7 +562,7 @@ export function EntrySheet({
     }
     // J and K can step past the row that opened the sheet, so closing focuses the row of the entry last shown.
     const openerFocus = () =>
-        [...document.querySelectorAll<HTMLElement>("[data-entry-opener]")].find(
+        [...document.querySelectorAll<HTMLElement>("[data-entry-opener]:not([data-still] *)")].find(
             (each) => each.dataset.entryOpener === shown?.id
         ) ?? null;
     const open = openProp ?? row !== null;

@@ -54,10 +54,20 @@ export function depart(copy: HTMLElement, inside: readonly Element[] = []) {
     });
 }
 
-/** Fades in what has just come on screen, once what leaves is nearly gone and what stays has mostly moved. */
+/** How long, in ms, until what leaves is nearly gone and what stays has mostly moved. */
+const clearsIn = () =>
+    NEARLY_GONE * (leaving.size > 0 ? Math.max(...[...leaving].map(([copy, shown]) => shown * opacityOf(copy))) : 1);
+
+/** Fades in what has just come on screen, once there is room for it. */
 export function arrive(node: HTMLElement, blocked = false) {
-    const strongest = leaving.size > 0 ? Math.max(...[...leaving].map(([copy, shown]) => shown * opacityOf(copy))) : 1;
-    dissolve(node, { delay: blocked ? GAP_OPENS : NEARLY_GONE * strongest, from: 0, to: 1 });
+    dissolve(node, { delay: blocked ? GAP_OPENS : clearsIn(), from: 0, to: 1 });
+}
+
+/** The same wait for something with an entrance of its own. */
+function holdEntrance(node: HTMLElement) {
+    for (const { effect } of node.getAnimations({ subtree: true })) {
+        effect?.updateTiming({ delay: Number(effect.getTiming().delay) + clearsIn() });
+    }
 }
 
 /** A copy that shows as much of everything as the original does right now. */
@@ -92,14 +102,14 @@ const SETTLED_MS = 100;
 /** What a step left on screen: a copy of itself, its height, and where its `[data-flow-key]` items were. */
 interface Left {
     box: Box;
-    copy: Node;
+    copy: Node | undefined;
     height: number;
     inside: readonly Element[];
     places: ReadonlyMap<string, Point>;
 }
 interface Step extends Left {
     before: Left | undefined;
-    region: HTMLElement;
+    region: HTMLElement | undefined;
 }
 /**
  * For a change of layout something else animates. Call `settle` in the old layout, so that what arrived or left in
@@ -240,10 +250,15 @@ export function flowMotionFrom(name: string) {
         const { left, stop } = flow(region, before);
         steps.delete(name);
         return () => {
-            const last = { ...left(), before, region };
+            const last: Step = { ...left(), before, region };
             steps.set(name, last);
-            // The next step mounts in the same commit. After it, a copy of a form must not stay in memory.
-            setTimeout(() => (steps.get(name) === last ? steps.delete(name) : undefined), 0);
+            // The next step mounts in the same commit. After it, what was typed into this one must not stay in memory.
+            setTimeout(() => {
+                if (steps.get(name) === last) {
+                    steps.delete(name);
+                }
+                Object.assign(last, { before: undefined, copy: undefined, inside: [], region: undefined });
+            }, 0);
             stop();
         };
     };
@@ -442,8 +457,12 @@ function flow(region: HTMLElement, before?: Left, sized = true) {
             const inside = [...items.keys()].some(
                 (other) => other !== node && other.contains(node) && ![...kept].some((it) => other.contains(it))
             );
-            if (whole && !inside && getComputedStyle(node).animationName === "none") {
-                arrive(node);
+            if (whole && !inside) {
+                if (getComputedStyle(node).animationName === "none") {
+                    arrive(node);
+                } else {
+                    holdEntrance(node);
+                }
             }
         }
         if (before.height !== natural) {

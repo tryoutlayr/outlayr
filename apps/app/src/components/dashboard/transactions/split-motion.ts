@@ -107,7 +107,10 @@ export function createSplitMotion() {
     let scrolled: { closed: number; open: number } | undefined;
 
     const clear = () => {
-        for (const { node } of pieces) {
+        for (const { fade, node } of pieces) {
+            if (fade) {
+                node.inert = false;
+            }
             for (const name of [
                 "clip-path",
                 "display",
@@ -247,6 +250,7 @@ export function createSplitMotion() {
         for (const { fade, node } of pieces) {
             if (fade) {
                 node.style.transition = "none";
+                node.inert = fade === "out";
             }
             if (node.dataset.state !== undefined && node.dataset.state !== "rest") {
                 // The hover fill only covers the row itself, and the ring still reaches past it.
