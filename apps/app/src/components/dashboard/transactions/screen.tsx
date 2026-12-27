@@ -1364,7 +1364,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const moves = rows.flatMap((row) => ("fromId" in row ? [row] : []));
     const moved = moves.reduce((sum, move) => sum + move.amount, 0);
     const fees = moves.reduce((sum, move) => sum + move.fees.reduce((each, fee) => each + fee.amount, 0), 0);
-    // Always a list, so that a figure two tabs share keeps its element and only what differs comes and goes.
+    // Always a list, so that a figure keeps its element when the rows run out or come back.
     const footerZeroes = () => {
         if (transfers) {
             return [];
@@ -1740,7 +1740,8 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                         </span>
                     </>
                 ) : null}
-                <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1" data-flow-group>
+                {/* Another tab's figures replace these as a set, or one would glide over another that fades. */}
+                <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-1" data-flow-group key={query.tab}>
                     {!amountsHidden && (rows.length === 0 ? footerZeroes() : footerFigures())}
                     {perPerson && !amountsHidden
                         ? splits.map((split) => (
