@@ -21,7 +21,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { periodOf } from "@/lib/dashboard-series-period";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -188,16 +188,15 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                     >
                         <h2>{copy.title}</h2>
                     </Link>
-                    <div className="flex w-full items-center justify-between gap-4 @4xl:w-auto @4xl:justify-end">
+                    <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 @4xl:w-auto @4xl:justify-end">
                         <TabsList
                             aria-label={copy.title.value}
-                            className="h-auto gap-4 rounded-none bg-transparent p-0"
-                            indicatorClassName="bg-app-ink"
-                            variant="line"
+                            className="ring-app-edge shrink-0 rounded-full p-1 ring-1 ring-inset group-data-horizontal/tabs:h-9"
+                            indicatorClassName="rounded-full"
                         >
                             {TABS.map((each) => (
                                 <TabsTrigger
-                                    className="text-app-label text-app-muted data-active:text-app-ink h-auto rounded-none border-0 bg-transparent px-0 py-1 font-medium shadow-none"
+                                    className="text-app-label h-7 flex-none rounded-full px-2 sm:px-3"
                                     key={each}
                                     value={each}
                                 >
@@ -238,50 +237,52 @@ export function Transactions({ quiet, setup }: { quiet: boolean; setup: SetupSta
                         </DropdownMenu>
                     </div>
                 </div>
-                {TABS.map((each) => (
-                    <TabsContent key={each} value={each}>
-                        {tab === each &&
-                            (every.length === 0 ? (
-                                <Empty className="py-8">
-                                    <EmptyHeader>
-                                        <EmptyTitle className="text-app-body text-app-ink font-medium">
-                                            {copy.empty}
-                                        </EmptyTitle>
-                                    </EmptyHeader>
-                                    {filtered || tab !== "all" ? (
-                                        <EmptyContent className="mt-0">
-                                            <Button
-                                                onClick={() => {
-                                                    setTab("all");
-                                                    if (filtered) {
-                                                        setFilters({ accounts: [], categories: [] });
-                                                    }
-                                                }}
-                                                type="button"
-                                                variant="outline"
-                                            >
-                                                {filtered ? empty.clearAll : copy.all}
-                                            </Button>
-                                        </EmptyContent>
-                                    ) : null}
-                                </Empty>
-                            ) : (
-                                <TransactionPage
-                                    every={every}
-                                    grouped={sort !== "largest"}
-                                    key={JSON.stringify([
-                                        filters.range.key,
-                                        filters.accounts,
-                                        filters.categories,
-                                        tab,
-                                        sort,
-                                    ])}
-                                    search={search}
-                                    showAccount={openAccounts(ledger.books).length > 1 || Boolean(setup)}
-                                />
-                            ))}
-                    </TabsContent>
-                ))}
+                <TabsPanels>
+                    {TABS.map((each) => (
+                        <TabsContent key={each} value={each}>
+                            {tab === each &&
+                                (every.length === 0 ? (
+                                    <Empty className="py-8">
+                                        <EmptyHeader>
+                                            <EmptyTitle className="text-app-body text-app-ink font-medium">
+                                                {copy.empty}
+                                            </EmptyTitle>
+                                        </EmptyHeader>
+                                        {filtered || tab !== "all" ? (
+                                            <EmptyContent className="mt-0">
+                                                <Button
+                                                    onClick={() => {
+                                                        setTab("all");
+                                                        if (filtered) {
+                                                            setFilters({ accounts: [], categories: [] });
+                                                        }
+                                                    }}
+                                                    type="button"
+                                                    variant="outline"
+                                                >
+                                                    {filtered ? empty.clearAll : copy.all}
+                                                </Button>
+                                            </EmptyContent>
+                                        ) : null}
+                                    </Empty>
+                                ) : (
+                                    <TransactionPage
+                                        every={every}
+                                        grouped={sort !== "largest"}
+                                        key={JSON.stringify([
+                                            filters.range.key,
+                                            filters.accounts,
+                                            filters.categories,
+                                            tab,
+                                            sort,
+                                        ])}
+                                        search={search}
+                                        showAccount={openAccounts(ledger.books).length > 1 || Boolean(setup)}
+                                    />
+                                ))}
+                        </TabsContent>
+                    ))}
+                </TabsPanels>
             </Tabs>
         </section>
     );

@@ -140,13 +140,11 @@ export function KindTabs({
     onPick,
     transfer,
     value,
-    wide,
 }: {
     disabled?: boolean;
     onPick: (kind: EntryKind) => void;
     transfer: boolean;
     value: EntryKind;
-    wide: boolean;
 }) {
     const { kind } = useIntlayer("dashboard-transactions");
     return (
@@ -160,30 +158,15 @@ export function KindTabs({
             }}
             value={value}
         >
-            <TabsList
-                className={`bg-app-fill p-1 ${wide ? "w-full" : ""}`}
-                indicatorClassName="bg-app-hover"
-                size="input"
-            >
-                <TabsTrigger
-                    className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-2"
-                    disabled={disabled}
-                    value="expense"
-                >
+            <TabsList className="bg-app-fill w-full p-1" size="input">
+                <TabsTrigger className="flex-1 px-2" disabled={disabled} value="expense">
                     {kind.expense}
                 </TabsTrigger>
-                <TabsTrigger
-                    className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-2"
-                    disabled={disabled}
-                    value="income"
-                >
+                <TabsTrigger className="flex-1 px-2" disabled={disabled} value="income">
                     {kind.income}
                 </TabsTrigger>
                 {transfer ? (
-                    <TabsTrigger
-                        className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-2"
-                        value="transfer"
-                    >
+                    <TabsTrigger className="flex-1 px-2" value="transfer">
                         {kind.transfer}
                     </TabsTrigger>
                 ) : null}

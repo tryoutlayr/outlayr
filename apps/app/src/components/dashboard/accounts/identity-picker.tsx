@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsPanels, TabsTrigger } from "@/components/ui/tabs";
 import { checkIdentityLinkLogo } from "@/lib/logo-link";
 import { logoUrl } from "@/lib/photo-src";
 import { UnreadablePhotoError, useUploadPhoto } from "@/lib/photo-upload";
@@ -489,83 +489,108 @@ function PickerPanel({ identity, initialTab, photoError, showHints, onChoose, on
             }}
             value={tab}
         >
-            <TabsList className="bg-app-fill w-full p-1" indicatorClassName="bg-app-hover" size="input">
+            <TabsList className="bg-app-fill w-full p-1" size="input">
                 {TABS.map((each) => (
-                    <TabsTrigger
-                        className="text-app-muted hover:text-app-ink data-active:text-app-ink flex-1 px-1"
-                        key={each}
-                        value={each}
-                    >
+                    <TabsTrigger className="flex-1 px-1" key={each} value={each}>
                         {titles[each]}
                     </TabsTrigger>
                 ))}
             </TabsList>
-            <TabsContent value="logo">
-                {linkStatus() ?? (
-                    <div className="grid grid-cols-2 gap-1">
-                        {items.map((item, index) => {
-                            const chosen = isChosen(item);
-                            return (
+            <TabsPanels>
+                <TabsContent value="logo">
+                    {linkStatus() ?? (
+                        <div className="grid grid-cols-2 gap-1">
+                            {items.map((item, index) => {
+                                const chosen = isChosen(item);
+                                return (
+                                    <Button
+                                        aria-pressed={chosen}
+                                        className={cn(
+                                            "text-app-ink hover:bg-app-hover rounded-app-sm h-8 min-w-0 justify-start gap-2 px-2 font-normal",
+                                            chosen ? "bg-app-hover" : index === current && "bg-app-highlight"
+                                        )}
+                                        key={"kind" in item ? "none" : item.domain}
+                                        onClick={() => pickItem(item)}
+                                        onFocus={() => setActive(index)}
+                                        onKeyDown={(event) => onItemKeyDown(event, index)}
+                                        ref={(node) => {
+                                            itemRefs.current[index] = node;
+                                        }}
+                                        size="sm"
+                                        type="button"
+                                        variant="ghost"
+                                    >
+                                        {"kind" in item ? (
+                                            <Glyph
+                                                className="text-app-muted size-5 flex-none"
+                                                icon={CircleXIcon}
+                                                size={20}
+                                            />
+                                        ) : (
+                                            <img
+                                                alt=""
+                                                className="rounded-app-xs size-5 flex-none bg-white object-cover"
+                                                loading="lazy"
+                                                src={logoUrl(item.domain)}
+                                            />
+                                        )}
+                                        <span className="truncate">{item.label}</span>
+                                        {chosen ? (
+                                            <Glyph
+                                                className="text-app-tint ml-auto flex-none"
+                                                icon={Tick02Icon}
+                                                size={16}
+                                            />
+                                        ) : null}
+                                    </Button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </TabsContent>
+                <TabsContent value="icon">
+                    <div className="grid grid-cols-5 gap-1">
+                        {ICONS.map((key) => {
+                            const glyph = CATEGORY_ICONS.get(key);
+                            return glyph ? (
                                 <Button
-                                    aria-pressed={chosen}
-                                    className={cn(
-                                        "text-app-ink hover:bg-app-hover rounded-app-sm h-8 min-w-0 justify-start gap-2 px-2 font-normal",
-                                        chosen ? "bg-app-hover" : index === current && "bg-app-highlight"
-                                    )}
-                                    key={"kind" in item ? "none" : item.domain}
-                                    onClick={() => pickItem(item)}
-                                    onFocus={() => setActive(index)}
-                                    onKeyDown={(event) => onItemKeyDown(event, index)}
-                                    ref={(node) => {
-                                        itemRefs.current[index] = node;
-                                    }}
-                                    size="sm"
+                                    aria-label={key}
+                                    aria-pressed={identity.icon === key}
+                                    className={PICK}
+                                    key={key}
+                                    onClick={() =>
+                                        choose({
+                                            ...identity,
+                                            emoji: null,
+                                            icon: key,
+                                            imageKey: null,
+                                            preview: null,
+                                        })
+                                    }
+                                    size="icon"
                                     type="button"
                                     variant="ghost"
                                 >
-                                    {"kind" in item ? (
-                                        <Glyph
-                                            className="text-app-muted size-5 flex-none"
-                                            icon={CircleXIcon}
-                                            size={20}
-                                        />
-                                    ) : (
-                                        <img
-                                            alt=""
-                                            className="rounded-app-xs size-5 flex-none bg-white object-cover"
-                                            loading="lazy"
-                                            src={logoUrl(item.domain)}
-                                        />
-                                    )}
-                                    <span className="truncate">{item.label}</span>
-                                    {chosen ? (
-                                        <Glyph
-                                            className="text-app-tint ml-auto flex-none"
-                                            icon={Tick02Icon}
-                                            size={16}
-                                        />
-                                    ) : null}
+                                    <Glyph icon={glyph} size={16} />
                                 </Button>
-                            );
+                            ) : null;
                         })}
                     </div>
-                )}
-            </TabsContent>
-            <TabsContent value="icon">
-                <div className="grid grid-cols-5 gap-1">
-                    {ICONS.map((key) => {
-                        const glyph = CATEGORY_ICONS.get(key);
-                        return glyph ? (
+                    <Swatches identity={identity} onChange={choose} />
+                </TabsContent>
+                <TabsContent value="emoji">
+                    <div className="grid grid-cols-7 gap-1">
+                        {EMOJI.map((emoji) => (
                             <Button
-                                aria-label={key}
-                                aria-pressed={identity.icon === key}
+                                aria-label={emoji}
+                                aria-pressed={identity.emoji === emoji}
                                 className={PICK}
-                                key={key}
+                                key={emoji}
                                 onClick={() =>
                                     choose({
                                         ...identity,
-                                        emoji: null,
-                                        icon: key,
+                                        emoji,
+                                        icon: null,
                                         imageKey: null,
                                         preview: null,
                                     })
@@ -574,51 +599,29 @@ function PickerPanel({ identity, initialTab, photoError, showHints, onChoose, on
                                 type="button"
                                 variant="ghost"
                             >
-                                <Glyph icon={glyph} size={16} />
+                                {emoji}
                             </Button>
-                        ) : null;
-                    })}
-                </div>
-                <Swatches identity={identity} onChange={choose} />
-            </TabsContent>
-            <TabsContent value="emoji">
-                <div className="grid grid-cols-7 gap-1">
-                    {EMOJI.map((emoji) => (
-                        <Button
-                            aria-label={emoji}
-                            aria-pressed={identity.emoji === emoji}
-                            className={PICK}
-                            key={emoji}
-                            onClick={() =>
-                                choose({
-                                    ...identity,
-                                    emoji,
-                                    icon: null,
-                                    imageKey: null,
-                                    preview: null,
-                                })
-                            }
-                            size="icon"
-                            type="button"
-                            variant="ghost"
-                        >
-                            {emoji}
-                        </Button>
-                    ))}
-                </div>
-                <Swatches identity={identity} onChange={choose} />
-            </TabsContent>
-            <TabsContent className="mt-0" value="photo">
-                <Button className="w-full" onClick={() => fileInput.current?.click()} type="button" variant="outline">
-                    {flows.choosePhoto}
-                </Button>
-                <Input accept="image/*" className="hidden" onChange={onFile} ref={fileInput} type="file" />
-                {failed ? (
-                    <p className="text-destructive text-app-label mt-1.5" role="alert">
-                        {photoError}
-                    </p>
-                ) : null}
-            </TabsContent>
+                        ))}
+                    </div>
+                    <Swatches identity={identity} onChange={choose} />
+                </TabsContent>
+                <TabsContent className="mt-0" value="photo">
+                    <Button
+                        className="w-full"
+                        onClick={() => fileInput.current?.click()}
+                        type="button"
+                        variant="outline"
+                    >
+                        {flows.choosePhoto}
+                    </Button>
+                    <Input accept="image/*" className="hidden" onChange={onFile} ref={fileInput} type="file" />
+                    {failed ? (
+                        <p className="text-destructive text-app-label mt-1.5" role="alert">
+                            {photoError}
+                        </p>
+                    ) : null}
+                </TabsContent>
+            </TabsPanels>
         </Tabs>
     );
 

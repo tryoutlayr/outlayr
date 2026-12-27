@@ -329,7 +329,6 @@ function EntryDraft({ initialIncome = false, mode, onClose, onCreated }: EntryDr
                 }}
                 transfer
                 value={values.income ? "income" : "expense"}
-                wide={false}
             />
             <div ref={amountBox}>
                 <MoneyField

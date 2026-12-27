@@ -2,7 +2,6 @@ import Delete02Icon from "@hugeicons/core-free-icons/Delete02Icon";
 import { wallNoon } from "@outlayr/money/ledger-zone";
 import { Button } from "panelui-web/button";
 import { Sheet } from "panelui-web/sheet";
-import { Tabs } from "panelui-web/tabs";
 import { useState } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
@@ -10,6 +9,7 @@ import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { SheetContent } from "@/components/ui/sheet-content";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { ruleProblems, runOf, saved } from "@/lib/rules";
 import type { Change, Rule, Run, Suggestion } from "@/lib/rules";
@@ -123,18 +123,20 @@ function Body({
                 title={existing ? existing.name : create}
             />
             {tabbed ? (
-                <Tabs
-                    onValueChange={(next) => view(next === "test")}
-                    value={testing ? "test" : "rule"}
-                    variant="underline"
-                >
-                    <Tabs.List className="px-3">
-                        <Tabs.Trigger value="rule">{sheet.ruleTab}</Tabs.Trigger>
-                        <Tabs.Trigger value="test">
+                <Tabs onValueChange={(next) => view(next === "test")} value={testing ? "test" : "rule"}>
+                    <TabsList
+                        className="border-app-rule w-full justify-start border-b p-0 px-3 group-data-horizontal/tabs:h-10"
+                        variant="line"
+                        indicatorClassName="bg-app-tint"
+                    >
+                        <TabsTrigger className="h-10 flex-none px-3" value="rule">
+                            {sheet.ruleTab}
+                        </TabsTrigger>
+                        <TabsTrigger className="h-10 flex-none px-3" value="test">
                             {test.tab}
-                            <Tabs.Badge className="dash-figure">{count}</Tabs.Badge>
-                        </Tabs.Trigger>
-                    </Tabs.List>
+                            <span className="dash-figure text-app-caption text-app-muted">{count}</span>
+                        </TabsTrigger>
+                    </TabsList>
                 </Tabs>
             ) : null}
             {testing ? (

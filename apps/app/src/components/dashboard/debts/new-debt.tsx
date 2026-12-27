@@ -84,7 +84,7 @@ const ENDPOINT_FONT =
     "inline-flex min-h-[34px] items-center gap-1 text-start text-app-title font-[550] tracking-[-0.03em] text-app-ink @min-[32rem]:text-[18px]";
 const SMALL = "text-app-muted block min-h-4 text-app-caption @min-[32rem]:text-app-label";
 const QUICK_BUTTON =
-    "border-app-rule text-app-label text-app-ink data-pressed:border-app-ink data-pressed:bg-app-fill data-pressed:text-app-ink hover:bg-app-fill h-[34px] min-w-0 rounded-[7px] border bg-transparent px-2.5 font-medium whitespace-nowrap @max-[32rem]:h-10 @max-[32rem]:px-1 @max-[32rem]:text-app-caption";
+    "border-app-rule text-app-label text-app-ink h-[34px] border min-w-0 rounded-[7px] bg-transparent px-2.5 font-medium whitespace-nowrap @max-[32rem]:h-10 @max-[32rem]:px-1 @max-[32rem]:text-app-caption";
 
 function payDays(today: string) {
     const tomorrow = addDays(today, 1);
@@ -1065,7 +1065,6 @@ function ModesTabs({ onChange, value }: { onChange: (next: string) => void; valu
             <TabsList
                 className="border-app-rule w-full gap-0 rounded-none border-b bg-transparent p-0 group-data-horizontal/tabs:h-[42px]"
                 indicatorClassName="bg-app-tint"
-                underline="flush"
                 variant="line"
             >
                 <TabsTrigger
@@ -1097,29 +1096,29 @@ function VerbControl({
     const { title, verbs } = useIntlayer("dashboard-debts-new");
     const choices: readonly NewVerb[] = onCredit ? ["bought", "sold"] : ["lent", "borrowed"];
     return (
-        <div className="border-app-rule bg-app-bg mt-[18px] grid grid-cols-2 rounded-[10px] border p-[3px] @max-[32rem]:mt-3.5">
-            <ToggleGroup
-                aria-label={title.value}
-                className="contents"
-                onValueChange={(next) => {
-                    const [picked] = next;
-                    if (picked === "lent" || picked === "borrowed" || picked === "bought" || picked === "sold") {
-                        onChange(picked);
-                    }
-                }}
-                value={[verb]}
-            >
-                {choices.map((each) => (
-                    <ToggleGroupItem
-                        className="text-app-muted hover:text-app-ink data-pressed:bg-app-fill data-pressed:text-app-ink @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] font-[550] tracking-[-0.03em] whitespace-nowrap hover:bg-transparent data-pressed:shadow-[inset_0_0_0_1px_var(--color-app-rule)]"
-                        key={each}
-                        value={each}
-                    >
-                        {verbs[each]}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
-        </div>
+        <ToggleGroup
+            aria-label={title.value}
+            className="border-app-rule bg-app-bg mt-[18px] grid w-full grid-cols-2 rounded-[10px] border p-[3px] @max-[32rem]:mt-3.5"
+            onValueChange={(next) => {
+                const [picked] = next;
+                if (picked === "lent" || picked === "borrowed" || picked === "bought" || picked === "sold") {
+                    onChange(picked);
+                }
+            }}
+            spacing={0}
+            value={[verb]}
+            variant="segmented"
+        >
+            {choices.map((each) => (
+                <ToggleGroupItem
+                    className="text-app-muted @min-[32rem]:text-app-compact h-[42px] w-full min-w-0 rounded-[7px] px-1 text-[17px] leading-[1.1] font-[550] tracking-[-0.03em] hover:bg-transparent data-pressed:bg-transparent data-pressed:shadow-none"
+                    key={each}
+                    value={each}
+                >
+                    {verbs[each]}
+                </ToggleGroupItem>
+            ))}
+        </ToggleGroup>
     );
 }
 
@@ -1244,10 +1243,10 @@ function DueRow({
         <>
             <div className={cn(PAIR, "@max-[32rem]:block @max-[32rem]:py-[13px]")}>
                 <span className="text-app-body text-app-ink block">{label}</span>
-                <div className="flex items-center gap-1.5 @max-[32rem]:mt-[9px] @max-[32rem]:grid @max-[32rem]:grid-cols-[1fr_.75fr_1.24fr_1fr] @max-[32rem]:gap-1">
+                <div className="flex items-center gap-1.5 @max-[32rem]:mt-[9px] @max-[32rem]:flex-wrap">
                     <ToggleGroup
                         aria-label={label.value}
-                        className="flex items-center gap-1.5 @max-[32rem]:contents"
+                        className="flex items-center @max-[32rem]:flex-auto"
                         onValueChange={(next) => {
                             if (next.length === 0) {
                                 onDay(null);
@@ -1259,11 +1258,12 @@ function DueRow({
                                 onDay(found.day);
                             }
                         }}
+                        spacing={1.5}
                         value={selectedQuick}
                     >
                         {quickEntries.map((entry) => (
                             <ToggleGroupItem
-                                className={cn(QUICK_BUTTON, "@max-[32rem]:w-full")}
+                                className={cn(QUICK_BUTTON, "@max-[32rem]:flex-auto")}
                                 key={entry.key}
                                 value={entry.key}
                             >
@@ -1281,7 +1281,7 @@ function DueRow({
                         onPick={onDay}
                         selected={planDay !== null && quickSelected === null}
                         triggerClassName={cn(
-                            "text-app-label text-app-ink @max-[32rem]:text-app-caption h-[34px] px-2.5 font-medium @max-[32rem]:h-10 @max-[32rem]:w-full @max-[32rem]:px-1"
+                            "text-app-label text-app-ink @max-[32rem]:text-app-caption h-[34px] px-2.5 font-medium @max-[32rem]:h-10 @max-[32rem]:w-auto @max-[32rem]:flex-auto @max-[32rem]:px-1"
                         )}
                     >
                         <HugeiconsIcon aria-hidden icon={Calendar03Icon} size={16} strokeWidth={1.65} />

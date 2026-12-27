@@ -26,8 +26,7 @@ type Filter = "ai" | "all" | "matched" | "pick";
 const PAGE = 15;
 const TH = "text-app-muted text-app-label h-10 px-3 font-medium";
 const TD = "h-[46px] px-3 py-1 align-middle";
-const SEGMENT_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink h-full flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
+const SEGMENT_TRIGGER = "text-app-label h-full flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
 
 const filterOf = (group: GroupView): Exclude<Filter, "all"> => {
     if (group.choice.kind === "none") {

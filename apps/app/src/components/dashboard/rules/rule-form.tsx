@@ -2,13 +2,13 @@ import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import { Button } from "panelui-web/button";
 import { Input } from "panelui-web/input";
-import { Tabs } from "panelui-web/tabs";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { IconButton } from "@/components/ui/icon-button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TAG_NAME_LIMIT } from "@/lib/rule-writes";
 import type { Rule, ruleProblems } from "@/lib/rules";
 
@@ -254,16 +254,15 @@ export function RuleForm({
                     className="ml-auto"
                     onValueChange={(value) => onChange({ ...draft, match: value === "any" ? "any" : "all" })}
                     value={draft.match}
-                    variant="segmented"
                 >
-                    <Tabs.List className="h-7 p-0.5">
-                        <Tabs.Trigger className="text-app-caption! h-6 px-2.5" value="all">
+                    <TabsList className="bg-app-rail gap-0.5 group-data-horizontal/tabs:h-7">
+                        <TabsTrigger className="text-app-caption h-full flex-none px-2.5" value="all">
                             {sheet.all}
-                        </Tabs.Trigger>
-                        <Tabs.Trigger className="text-app-caption! h-6 px-2.5" value="any">
+                        </TabsTrigger>
+                        <TabsTrigger className="text-app-caption h-full flex-none px-2.5" value="any">
                             {sheet.any}
-                        </Tabs.Trigger>
-                    </Tabs.List>
+                        </TabsTrigger>
+                    </TabsList>
                 </Tabs>
             </div>
             {draft.conditions.map((row, index) => (

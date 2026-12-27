@@ -28,7 +28,6 @@
 @source "../node_modules/panelui-web/dist/components/select/index.js";
 @source "../node_modules/panelui-web/dist/components/sheet/index.js";
 @source "../node_modules/panelui-web/dist/components/table/index.js";
-@source "../node_modules/panelui-web/dist/components/tabs/index.js";
 /* A group-has rule makes Chrome restyle the whole page on any DOM change, 20ms a frame while a toast types its
    title. The app renders none of these parts, and TextField drops its help line itself when an error shows. */
 @source not inline("group-data-[variant=banner]/alert:group-has-[[data-slot=alert-description]]/alert:flex-none");
@@ -142,6 +141,7 @@
     --color-warning: var(--color-app-warning-fill);
     --color-app-count: color-mix(in oklab, var(--color-app-tint) 18%, var(--color-app-bg));
     --color-app-on-count: color-mix(in oklab, var(--color-app-tint), var(--color-app-ink) 35%);
+    --color-app-on-selected: color-mix(in oklab, var(--color-app-tint), var(--color-app-ink) 20%);
     --color-app-highlight: color-mix(in oklab, var(--color-app-ink) 6%, transparent);
     --color-app-highlight-spend: color-mix(in oklab, var(--color-app-spend) 9%, transparent);
     --color-app-danger: oklch(0.56 0.218 21);
@@ -346,37 +346,6 @@ html:has(.app-sheet-phone[data-swipe-direction="down"]) body::after {
     background-color: var(--color-app-selected);
     color: var(--color-app-tint);
     border-color: color-mix(in srgb, var(--color-app-tint) 35%, var(--color-app-bg));
-}
-
-.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] {
-    background-color: var(--color-app-rail);
-    padding: 3px;
-    border-radius: var(--radius-app-sm);
-}
-
-.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] > [data-slot="tabs-trigger"] {
-    height: 28px;
-    padding-inline: 11px;
-    font-size: var(--text-app-label);
-}
-
-.app-shell [data-slot="tabs"][data-variant="segmented"] > [data-slot="tabs-list"] > [data-slot="tabs-indicator"] {
-    border-radius: var(--radius-app-xs);
-    background-color: var(--color-app-group);
-    box-shadow: var(--shadow-app-segment);
-    transition-duration: var(--duration-app-dissolve);
-    transition-timing-function: var(--ease-app-dissolve);
-}
-
-.app-shell [data-slot="tabs"][data-variant="underline"] > [data-slot="tabs-list"] > [data-slot="tabs-indicator"] {
-    background-color: var(--color-app-tint);
-}
-
-.app-shell
-    [data-slot="tabs"][data-variant="underline"]
-    > [data-slot="tabs-list"]
-    > [data-slot="tabs-trigger"][data-active] {
-    color: var(--color-app-tint);
 }
 
 .app-shell :is([data-slot="input-group"], [data-slot="input"]:not([data-slot="input-group"] *)) {
@@ -1374,21 +1343,6 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
 
 .app-settings-status {
     animation: app-settings-status-in var(--duration-app-press) var(--ease-app-dissolve) both;
-}
-
-/* Settings tabs are neutral: the accent is kept for primary actions. */
-.app-settings-pane
-    [data-slot="tabs"][data-variant="underline"]
-    > [data-slot="tabs-list"]
-    > [data-slot="tabs-indicator"] {
-    background-color: var(--color-app-ink);
-}
-
-.app-settings-pane
-    [data-slot="tabs"][data-variant="underline"]
-    > [data-slot="tabs-list"]
-    > [data-slot="tabs-trigger"][data-active] {
-    color: var(--color-app-ink);
 }
 
 .app-settings-pane [data-setting-marked] {

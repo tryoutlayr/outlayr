@@ -997,7 +997,6 @@ function BudgetsTabs({
                 aria-label={copy.title.value}
                 className="gap-5 bg-transparent p-0 group-data-horizontal/tabs:h-11"
                 indicatorClassName="bg-app-tint"
-                underline="flush"
                 variant="line"
             >
                 {BUDGET_TABS.map((each) => (

@@ -10,7 +10,6 @@ import { currencyDisplayFor, decimalsFor } from "@outlayr/money/currency";
 import { Avatar } from "panelui-web/avatar";
 import { Button } from "panelui-web/button";
 import { Input } from "panelui-web/input";
-import { Tabs } from "panelui-web/tabs";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
@@ -24,6 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { highlightList } from "@/components/ui/popup-motion";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseAmount } from "@/lib/account-writes";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
@@ -364,22 +364,18 @@ function AmountRow({ query, setSearch }: { query: PageQuery; setSearch: (patch: 
                             }
                         }}
                     >
-                        <Tabs
-                            onValueChange={(value: string) => setMode(modeOf(value))}
-                            value={mode}
-                            variant="segmented"
-                        >
-                            <Tabs.List className="w-full">
-                                <Tabs.Trigger className="flex-1" value="under">
+                        <Tabs onValueChange={(value: string) => setMode(modeOf(value))} value={mode}>
+                            <TabsList className="bg-app-rail w-full gap-0.5 group-data-horizontal/tabs:h-auto">
+                                <TabsTrigger className="text-app-label h-7 flex-1 px-2.5" value="under">
                                     {words.under}
-                                </Tabs.Trigger>
-                                <Tabs.Trigger className="flex-1" value="over">
+                                </TabsTrigger>
+                                <TabsTrigger className="text-app-label h-7 flex-1 px-2.5" value="over">
                                     {words.over}
-                                </Tabs.Trigger>
-                                <Tabs.Trigger className="flex-1" value="between">
+                                </TabsTrigger>
+                                <TabsTrigger className="text-app-label h-7 flex-1 px-2.5" value="between">
                                     {words.between}
-                                </Tabs.Trigger>
-                            </Tabs.List>
+                                </TabsTrigger>
+                            </TabsList>
                         </Tabs>
                         {mode === "between" ? (
                             <div className="grid grid-cols-2 gap-2">

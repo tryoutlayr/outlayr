@@ -265,7 +265,6 @@ function Toolbar({
                     aria-label={title.value}
                     className="gap-5 bg-transparent p-0 group-data-horizontal/tabs:h-12 @min-[40rem]:gap-6"
                     indicatorClassName="bg-app-ink"
-                    underline="flush"
                     variant="line"
                 >
                     <TabsTrigger className={TAB_TRIGGER} value="plans">

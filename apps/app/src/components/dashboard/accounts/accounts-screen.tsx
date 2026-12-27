@@ -37,6 +37,7 @@ import { currencyOptionsFor } from "@/lib/currency-pick";
 import { useNumberLocale } from "@/lib/exchange-locale";
 import { addDays } from "@/lib/ledger";
 import { viewTransition } from "@/lib/motion";
+import { selectionRef } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 
@@ -910,7 +911,7 @@ function PhoneBooks({
         return (
             <button
                 aria-selected={book.code === selected.code}
-                className="text-muted-foreground text-app-label aria-selected:text-app-ink rounded-app-xs aria-selected:after:bg-app-tint relative inline-flex h-11 min-w-0 flex-1 basis-0 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-1 font-mono whitespace-nowrap focus-visible:outline-offset-2 aria-selected:after:absolute aria-selected:after:inset-x-1 aria-selected:after:bottom-0 aria-selected:after:h-0.5 aria-selected:after:content-['']"
+                className="text-muted-foreground text-app-label aria-selected:text-app-ink rounded-app-xs aria-selected:after:bg-app-tint relative inline-flex h-11 min-w-0 flex-1 basis-0 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-1 font-mono whitespace-nowrap group-data-measured/books:after:hidden focus-visible:outline-offset-2 aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-0.5 aria-selected:after:content-['']"
                 key={book.code}
                 onClick={() => setPicked(book.code)}
                 onKeyDown={(event) => {
@@ -942,10 +943,16 @@ function PhoneBooks({
         <>
             <div
                 aria-label={list.byCurrency.value}
-                className="-mt-3 mb-4.5 flex min-h-11 items-center gap-2 border-b"
+                className="group/books relative -mt-3 mb-4.5 flex min-h-11 items-center gap-2 border-b"
+                ref={selectionRef}
                 role="tablist"
             >
                 {visible.map(tab)}
+                <span
+                    aria-hidden="true"
+                    className="bg-app-tint pointer-events-none absolute top-0 left-0 h-0.5"
+                    data-underline=""
+                />
                 {rest.length > 0 ? (
                     <DropdownMenu>
                         <DropdownMenuTrigger
@@ -1081,7 +1088,6 @@ function TabsRow({
                     aria-label={list.title.value}
                     className="gap-5 bg-transparent p-0 group-data-horizontal/tabs:h-11"
                     indicatorClassName="bg-app-tint"
-                    underline="flush"
                     variant="line"
                 >
                     <TabsTrigger className={TAB_TRIGGER} value="open">

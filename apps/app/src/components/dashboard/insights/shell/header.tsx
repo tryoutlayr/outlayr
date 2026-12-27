@@ -22,6 +22,7 @@ import { Separator } from "@/components/ui/separator";
 import { openAccounts } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { selectionRef } from "@/lib/selection";
 import { cn } from "@/lib/utils";
 
 import { useInsightsLayout } from "../use-wide";
@@ -158,17 +159,20 @@ function SectionTabs({ active }: { active: SectionId }) {
     return (
         <nav
             aria-label={sections.value}
-            className="border-app-rule flex min-w-0 [scrollbar-width:none] items-center gap-6 overflow-x-auto border-b"
+            className="group/sections border-app-rule relative flex min-w-0 [scrollbar-width:none] items-center gap-6 overflow-x-auto border-b"
+            ref={selectionRef}
         >
             {SECTIONS.map((section) => {
                 const on = section.id === active;
                 return (
                     <Link
+                        // Otherwise the router also marks Overview as current on every section under it.
+                        activeOptions={{ exact: true }}
                         aria-current={on ? "page" : undefined}
                         className={cn(
                             "text-app-body relative inline-flex h-10 shrink-0 items-center font-medium whitespace-nowrap transition-colors outline-none",
                             on
-                                ? "text-app-ink after:bg-app-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5"
+                                ? "text-app-ink after:bg-app-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 group-data-measured/sections:after:hidden"
                                 : "text-muted-foreground hover:text-app-ink"
                         )}
                         key={section.id}
@@ -180,6 +184,11 @@ function SectionTabs({ active }: { active: SectionId }) {
                     </Link>
                 );
             })}
+            <span
+                aria-hidden="true"
+                className="bg-app-ink pointer-events-none absolute top-0 left-0 h-0.5"
+                data-underline=""
+            />
         </nav>
     );
 }

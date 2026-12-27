@@ -2,7 +2,6 @@ import ChevronDownIcon from "@hugeicons/core-free-icons/ChevronDownIcon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { useNavigate } from "@tanstack/react-router";
 import { Kpi } from "panelui-web/kpi";
-import { Tabs } from "panelui-web/tabs";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -14,6 +13,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
@@ -118,13 +118,17 @@ export function Segments<Value extends string>({
             }}
             value={value}
         >
-            <Tabs.List>
+            <TabsList className="bg-app-rail gap-0.5 group-data-horizontal/tabs:h-auto">
                 {options.map((option) => (
-                    <Tabs.Trigger key={option.value} value={option.value}>
+                    <TabsTrigger
+                        className="text-app-label h-7 flex-none px-2.5"
+                        key={option.value}
+                        value={option.value}
+                    >
                         {option.label}
-                    </Tabs.Trigger>
+                    </TabsTrigger>
                 ))}
-            </Tabs.List>
+            </TabsList>
         </Tabs>
     );
 }

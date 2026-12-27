@@ -71,7 +71,7 @@ The canvas names five transitions. The code spells them the same way.
 | Popover      | `@/components/ui/popover`                              | The menu surface with an optional title row and footer.                                                 |
 | Tooltip      | `@/components/ui/tooltip` inside `Tooltip`             | Ink label, no arrow, with panelui's 500ms provider timing.                                              |
 | Confirm      | `@/components/ui/confirm-dialog`                       | PanelUI AlertDialog with the shell's tokens. Deleting an entry and the session expiry use it.           |
-| Tabs         | `panelui-web/tabs`                                     | A segment swap is `dissolve`.                                                                           |
+| Tabs         | `@/components/ui/tabs`                                 | One glass selection that slides, or a travelling underline with `variant="line"`. A segment swap is `dissolve`. |
 | Toast        | `panelui-web/toast`                                    | The viewport sits outside the shell and gets the same token scope.                                      |
 | Table        | `panelui-web/table`                                    |                                                                                                         |
 

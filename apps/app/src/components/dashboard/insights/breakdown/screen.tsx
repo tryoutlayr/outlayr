@@ -92,13 +92,13 @@ function Segmented<Value extends string>({
         >
             <TabsList
                 aria-label={ariaLabel}
-                className="bg-app-rail rounded-app-sm inline-flex h-auto w-fit max-w-full [scrollbar-width:none] gap-0.5 overflow-x-auto p-[3px] group-data-horizontal/tabs:h-auto"
-                indicatorClassName="bg-app-group rounded-app-xs shadow-(--shadow-app-segment)"
+                className="bg-app-rail rounded-app-sm inline-flex h-auto w-fit max-w-full [scrollbar-width:none] items-stretch gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden"
+                indicatorClassName="rounded-app-xs"
                 variant="default"
             >
                 {options.map((option) => (
                     <TabsTrigger
-                        className="text-muted-foreground hover:text-app-ink data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium wrap-anywhere whitespace-normal"
+                        className="rounded-app-xs text-app-label h-auto min-h-7 min-w-0 flex-none px-2.5 py-1 font-medium wrap-anywhere whitespace-normal"
                         key={option.value}
                         value={option.value}
                     >

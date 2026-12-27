@@ -45,16 +45,16 @@ export function SegmentedTabs<Value extends string>({
             <TabsList
                 aria-label={ariaLabel}
                 className={cn(
-                    "bg-app-rail rounded-app-sm h-auto gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto",
+                    "bg-app-rail rounded-app-sm h-auto max-w-full [scrollbar-width:none] items-stretch gap-0.5 p-[3px] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden",
                     full ? "grid w-full auto-cols-fr grid-flow-col" : "inline-flex w-fit"
                 )}
-                indicatorClassName="bg-app-group rounded-app-xs shadow-(--shadow-app-segment)"
+                indicatorClassName="rounded-app-xs"
                 variant="default"
             >
                 {options.map((option) => (
                     <TabsTrigger
                         className={cn(
-                            "text-muted-foreground hover:text-app-ink data-active:text-app-ink rounded-app-xs text-app-label h-7 min-w-0 flex-none px-2.5 font-medium",
+                            "rounded-app-xs text-app-label h-auto min-h-7 min-w-0 flex-none px-2.5 py-1 font-medium",
                             nowrap ? "whitespace-nowrap" : "wrap-anywhere whitespace-normal"
                         )}
                         disabled={option.disabled}

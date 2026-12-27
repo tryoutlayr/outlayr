@@ -697,7 +697,6 @@ function EntryFields({
             onPick={(next) => (next === "transfer" ? onTransfer?.() : flip(next === "income"))}
             transfer={onTransfer !== undefined}
             value={values.income ? "income" : "expense"}
-            wide={!quiet}
         />
     );
     const pickCurrency = (currency: string) => {

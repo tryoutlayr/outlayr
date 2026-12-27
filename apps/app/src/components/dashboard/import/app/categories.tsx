@@ -37,8 +37,7 @@ const valueOf = (target: CategoryTarget | undefined) => {
     }
 };
 
-const SEGMENT_TRIGGER =
-    "text-app-label text-muted-foreground data-active:text-app-ink h-8 flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
+const SEGMENT_TRIGGER = "text-app-label h-8 flex-1 rounded-app-sm px-2 font-medium max-sm:min-h-11";
 
 function rowView(view: CategoryView): ReactNode {
     return <span className="min-w-0 wrap-anywhere whitespace-normal">{view.title}</span>;
@@ -136,7 +135,6 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                 <TabsList
                     aria-label={copy.use.value}
                     className="bg-app-segment rounded-app-lg h-10 w-full p-1 max-sm:h-auto! max-sm:min-h-11"
-                    indicatorClassName="bg-app-float border-transparent shadow-(--shadow-app-segment)"
                 >
                     <TabsTrigger className={SEGMENT_TRIGGER} value="match">
                         {copy.outlayrs}
@@ -155,7 +153,6 @@ export function Categories({ draft, onBack, onChoices }: Props) {
                     <TabsList
                         aria-label={copy.title.value}
                         className="bg-app-segment rounded-app-lg h-10 w-full p-1 max-sm:h-auto! max-sm:min-h-11"
-                        indicatorClassName="bg-app-float border-transparent shadow-(--shadow-app-segment)"
                     >
                         <TabsTrigger className={SEGMENT_TRIGGER} value="expenses">
                             {copy.expenses}
