@@ -1119,6 +1119,51 @@ describe("spending_summary", () => {
 
         expect(result).toMatchObject({ exact: false, spent: 20 });
     });
+
+    it("counts an installment due this month from a purchase older than the read, once the person asks for it", async () => {
+        const t = await seeded({
+            accounts: [accountRow("card", { kind: "liability" })],
+            currency: "USD",
+            timeZone: "UTC",
+            transactions: [
+                entry("laptop", { amount: 300, date: at("2026-08-10T12:00:00Z") }),
+                entry("lunch", { amount: 20, date: at("2026-10-03T12:00:00Z") }),
+            ],
+        });
+        await t.run(async (ctx) => {
+            await ctx.db.insert("installmentPlans", {
+                ...envelope("plan"),
+                accountId: "card",
+                dateCreated: 0,
+                transactionId: "laptop",
+            });
+            for (const [index, dueDate] of ["2026-09-02", "2026-10-02", "2026-11-02"].entries()) {
+                await ctx.db.insert("installments", {
+                    ...envelope(`installment-${index}`),
+                    amount: 100,
+                    dueDate: at(`${dueDate}T00:00:00Z`),
+                    planId: "plan",
+                    sequence: index + 1,
+                });
+            }
+        });
+        const spentByMonth = async () =>
+            (await t.query(internal.mcpLedger.spendingTrend, { months: 3, user })).months.map(({ spent }) => spent);
+
+        await expect(spentByMonth()).resolves.toStrictEqual([300, 0, 20]);
+        await t.run(async (ctx) => {
+            await ctx.db.insert("appMeta", {
+                deviceId: "device",
+                key: "installmentsByMonth",
+                seq: 0,
+                updatedAt: 0,
+                userId: USER,
+                value: "true",
+            });
+        });
+        await expect(spentByMonth()).resolves.toStrictEqual([0, 100, 120]);
+        await expect(t.query(internal.mcpLedger.spendingSummary, { user })).resolves.toMatchObject({ spent: 120 });
+    });
 });
 
 describe("spending_trend", () => {

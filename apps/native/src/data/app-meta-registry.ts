@@ -84,6 +84,7 @@ const SETTINGS = defineMeta({
     haptics: { default: 1, schema: NumberText, scope: "synced" },
     hideAmounts: { default: false, schema: BoolText, scope: "device" },
     incomeTracking: { default: true, schema: BoolText, scope: "synced" },
+    installmentsByMonth: { default: false, schema: BoolText, scope: "synced" },
     installmentReminders: { default: INSTALLMENT_REMINDERS_DEFAULT, schema: BoolText, scope: "device" },
     insightsMeasure: { default: 1, schema: NumberText, scope: "synced" },
     insightsTimeFrame: { default: 1, schema: NumberText, scope: "synced" },

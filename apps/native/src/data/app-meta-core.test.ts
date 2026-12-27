@@ -104,6 +104,7 @@ const STORED_TODAY = {
     homeTimeZone: ["America/Caracas"],
     hideAmounts: BOOL,
     incomeTracking: BOOL,
+    installmentsByMonth: BOOL,
     insightsMeasure: ["0"],
     insightsTimeFrame: ["3"],
     installmentReminders: BOOL,
