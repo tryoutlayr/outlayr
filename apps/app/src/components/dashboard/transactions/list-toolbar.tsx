@@ -17,7 +17,6 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useUrlText } from "@/lib/url-text";
 import { cn } from "@/lib/utils";
@@ -41,13 +40,9 @@ const FILTER_BUTTON =
     "text-app-label text-app-ink hover:bg-app-hover data-popup-open:bg-app-hover rounded-app-sm inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2 font-normal whitespace-nowrap";
 
 interface ListToolbarProps {
-    actionsAnchor: RefObject<HTMLButtonElement | null>;
     activeFilters: number;
     byMerchant: MerchantView | null;
     matches: number;
-    onActionsOpenChange: (open: boolean) => void;
-    onClearPicked: () => void;
-    pickedCount: number;
     query: PageQuery;
     renderFilters: (close: () => void) => ReactNode;
     searchField: RefObject<HTMLInputElement | null>;
@@ -116,55 +111,10 @@ function SortMenu({ byMerchant, query, setSearch }: Pick<ListToolbarProps, "byMe
     );
 }
 
-function SelectionBar({
-    actionsAnchor,
-    count,
-    onActionsOpenChange,
-    onClearPicked,
-}: {
-    actionsAnchor: RefObject<HTMLButtonElement | null>;
-    count: number;
-    onActionsOpenChange: (open: boolean) => void;
-    onClearPicked: () => void;
-}) {
-    const { bulk } = useIntlayer("dashboard-transactions");
-    const words = useIntlayer("dashboard-ledger");
-    return (
-        <div className="flex min-h-10 flex-wrap items-center gap-2">
-            <output className="text-app-label text-app-ink font-medium">
-                {bulk.selected({ count: String(count) })}
-            </output>
-            <span aria-hidden className="bg-border mx-1 h-4 w-px shrink-0" />
-            <Button
-                className="text-app-label text-muted-foreground hover:text-app-ink h-9 px-2 font-normal"
-                onClick={onClearPicked}
-                type="button"
-                variant="ghost"
-            >
-                {bulk.clear}
-            </Button>
-            <Button
-                className="text-app-label ms-auto h-9 gap-1.5 px-2 font-normal"
-                onClick={() => onActionsOpenChange(true)}
-                ref={actionsAnchor}
-                type="button"
-                variant="ghost"
-            >
-                {words.selection.actions}
-                <Kbd>⌘K</Kbd>
-            </Button>
-        </div>
-    );
-}
-
 export function ListToolbar({
-    actionsAnchor,
     activeFilters,
     byMerchant,
     matches,
-    onActionsOpenChange,
-    onClearPicked,
-    pickedCount,
     query,
     renderFilters,
     searchField,
@@ -181,16 +131,6 @@ export function ListToolbar({
         }
         return undefined;
     });
-    if (pickedCount > 0) {
-        return (
-            <SelectionBar
-                actionsAnchor={actionsAnchor}
-                count={pickedCount}
-                onActionsOpenChange={onActionsOpenChange}
-                onClearPicked={onClearPicked}
-            />
-        );
-    }
     const searching = query.q.trim() !== "";
     return (
         <div className="flex min-h-10 w-full min-w-0 items-center justify-end gap-1 @5xl:w-auto @5xl:shrink-0">
