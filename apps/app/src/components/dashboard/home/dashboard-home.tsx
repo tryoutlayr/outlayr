@@ -2,6 +2,7 @@ import { BudgetFlowsProvider } from "@/components/dashboard/budgets/budget-flows
 import { LeftOutNote } from "@/components/dashboard/left-out-note";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { leftOutBetween, partsBetween } from "@/lib/dashboard-series-ledger";
+import { priorSlice } from "@/lib/dashboard-series-period";
 
 import { Budgets } from "./budgets";
 import { CategoriesPanel } from "./categories";
@@ -35,7 +36,14 @@ export function DashboardHome() {
         <BudgetFlowsProvider>
             <main className="@container flex min-w-0 flex-col gap-5 px-4 pt-4 pb-8 lg:px-6 lg:pt-[22px]">
                 <HomeHeader quiet={quiet} setup={setup} />
-                <LeftOutNote count={leftOutBetween(ledger, filters, filters.range)} />
+                <LeftOutNote
+                    count={leftOutBetween(
+                        ledger,
+                        filters,
+                        filters.range,
+                        priorSlice(filters.range, ledger.today, ledger.firstDayOfMonth)
+                    )}
+                />
                 <RecapOfferRow />
                 {setup ? <SetupHero setup={setup} /> : <HomeHero quiet={quiet} />}
                 {showPace ? <PaceChart quiet={quiet} /> : null}

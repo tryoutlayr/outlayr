@@ -1,5 +1,6 @@
 import { budgetStandings } from "@outlayr/money/ledger-view";
 import { isoDay } from "@outlayr/money/ledger-zone";
+import { limitQuotes } from "@outlayr/money/valuation";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -233,7 +234,7 @@ const check = FunctionImpl.make(
         const from = budgetReadFrom(budgets, main, offsetAt, now);
         const [rates, transactions, transactionSplits] = yield* Effect.all(
             [
-                ratesIn(currency),
+                ratesIn(currency, ...limitQuotes([...mainBudget, ...budgets].filter((row) => row.deletedAt === null))),
                 from === null
                     ? Effect.succeed([])
                     : reader
@@ -291,6 +292,7 @@ const check = FunctionImpl.make(
                     budgetId: standing.id,
                     currency,
                     effectiveLimit: standing.effectiveLimit,
+                    exact: standing.exact,
                     kind: standing.kind,
                     level: alert,
                     name: standing.name,

@@ -1,3 +1,4 @@
+import { limitQuotes } from "@outlayr/money/valuation";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import { and, count, getTableColumns, gte, isNull, lt } from "drizzle-orm";
@@ -9,10 +10,11 @@ import { monthSavings, savingsReadStart, YEAR_MONTHS, yearSavings } from "@/doma
 import type { MonthSavings, MonthSavingsInput, SavingsBudget, YearSavings } from "@/domain/month-savings";
 import { translateNow } from "@/i18n/runtime";
 
+import { useGlobalCurrency } from "./app-meta";
 import { useExpenseContributions } from "./budgets";
 import { useCategoryMeta } from "./categories";
 import { useLiveQuery, useLiveValue } from "./live-query";
-import { useValuation } from "./use-valuation";
+import { useValuationIn } from "./use-valuation";
 
 function useSavingsInput(
     db: Database,
@@ -22,7 +24,6 @@ function useSavingsInput(
 ): Omit<MonthSavingsInput, "month"> {
     const contributions = useExpenseContributions(db, nowMs, savingsReadStart(firstMonth, zone).getTime());
     const categoryMeta = useCategoryMeta(db);
-    const valuation = useValuation(db);
     const categoryRows = useLiveQuery(budgets, () =>
         db.select(getTableColumns(budgets)).from(budgets).where(isNull(budgets.deletedAt))
     );
@@ -55,6 +56,7 @@ function useSavingsInput(
         });
     }
 
+    const valuation = useValuationIn(db, useGlobalCurrency(db), limitQuotes(budgetList));
     return { budgets: budgetList, categoryNames, contributions, now: new Date(nowMs), valuation, zone };
 }
 

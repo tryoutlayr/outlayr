@@ -130,6 +130,7 @@ describe("budgetRows", () => {
         effectiveLimit,
         exact: true,
         from: "2026-10-01",
+        leftOut: [],
         limit: effectiveLimit,
         overBudget: spent > effectiveLimit,
         ownLimit: null,

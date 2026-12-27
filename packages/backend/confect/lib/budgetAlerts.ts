@@ -41,6 +41,7 @@ export interface BudgetAlertPush {
     readonly budgetId: string;
     readonly currency: string;
     readonly effectiveLimit: number;
+    readonly exact?: boolean | undefined;
     readonly kind: "category" | "overall";
     readonly level: 80 | 100;
     readonly name: string | null;
@@ -62,6 +63,7 @@ interface Copy {
     readonly over: (amounts: Amounts) => string;
     readonly overHidden: string;
     readonly overall: string;
+    readonly partial: string;
     readonly spent: (amounts: Amounts, pct: number) => string;
     readonly spentHidden: (pct: number) => string;
 }
@@ -73,6 +75,7 @@ const COPY_EN: Copy = {
     over: ({ limit, spent }) => `Over budget: ${spent} of ${limit}.`,
     overHidden: "Over budget.",
     overall: "Overall budget",
+    partial: "Amounts with no exchange rate aren't counted.",
     spent: ({ limit, spent }, pct) => `${pct}% spent: ${spent} of ${limit}.`,
     spentHidden: (pct) => `${pct}% spent.`,
 };
@@ -84,6 +87,7 @@ const COPY_PT: Copy = {
     over: ({ limit, spent }) => `Orçamento estourado: ${spent} de ${limit}.`,
     overHidden: "Orçamento estourado.",
     overall: "Orçamento geral",
+    partial: "Valores sem taxa de câmbio não entram na conta.",
     spent: ({ limit, spent }, pct) => `${pct}% gasto: ${spent} de ${limit}.`,
     spentHidden: (pct) => `${pct}% gasto.`,
 };
@@ -95,6 +99,7 @@ const COPY_ES: Copy = {
     over: ({ limit, spent }) => `Presupuesto superado: ${spent} de ${limit}.`,
     overHidden: "Presupuesto superado.",
     overall: "Presupuesto general",
+    partial: "Los montos sin tasa de cambio no se cuentan.",
     spent: ({ limit, spent }, pct) => `${pct}% gastado: ${spent} de ${limit}.`,
     spentHidden: (pct) => `${pct}% gastado.`,
 };
@@ -109,6 +114,7 @@ const COPY = new Map<string, Copy>([
             over: ({ limit, spent }) => `Budget überschritten: ${spent} von ${limit}.`,
             overHidden: "Budget überschritten.",
             overall: "Gesamtbudget",
+            partial: "Beträge ohne Wechselkurs sind nicht mitgezählt.",
             spent: ({ limit, spent }, pct) => `${pct} % ausgegeben: ${spent} von ${limit}.`,
             spentHidden: (pct) => `${pct} % ausgegeben.`,
         },
@@ -124,6 +130,7 @@ const COPY = new Map<string, Copy>([
             over: ({ limit, spent }) => `Budget dépassé : ${spent} sur ${limit}.`,
             overHidden: "Budget dépassé.",
             overall: "Budget global",
+            partial: "Les montants sans taux de change ne sont pas comptés.",
             spent: ({ limit, spent }, pct) => `${pct} % dépensé : ${spent} sur ${limit}.`,
             spentHidden: (pct) => `${pct} % dépensé.`,
         },
@@ -175,8 +182,9 @@ export function budgetAlertText(alert: BudgetAlertPush, language: string, hideAm
         level = hideAmounts ? copy.spentHidden(pct) : copy.spent(amounts, pct);
     }
     const days = daysLeft(alert.to, alert.today);
+    const body = [level, alert.exact === false ? copy.partial : null, days === 1 ? copy.lastDay : copy.days(days)];
     return {
-        body: `${level} ${days === 1 ? copy.lastDay : copy.days(days)}`,
+        body: body.filter((part) => part !== null).join(" "),
         title: alert.name?.trim() || (alert.kind === "overall" ? copy.overall : copy.category),
     };
 }

@@ -26,7 +26,7 @@ import { RECURRING_TYPE } from "@outlayr/money/recurrence";
 import { partsByEntry, rowsWithin } from "@outlayr/money/split";
 import { transactionsToCsv } from "@outlayr/money/transaction-csv";
 import type { ExportableTransaction } from "@outlayr/money/transaction-csv";
-import { buildRateTable } from "@outlayr/money/valuation";
+import { buildRateTable, limitQuotes } from "@outlayr/money/valuation";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -717,7 +717,7 @@ export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budg
     const reader = yield* DatabaseReader;
     const currency = (yield* setting(userId, "currency")) ?? "USD";
     const clock = yield* ledgerClock(userId);
-    const [allMain, allBudgets, categories, rates] = yield* Effect.all(
+    const [allMain, allBudgets, categories] = yield* Effect.all(
         [
             reader
                 .table(mainBudgetTable)
@@ -731,7 +731,6 @@ export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budg
                 .table(categoriesTable)
                 .index("by_user_and_seq", (q) => q.eq("userId", userId))
                 .collect(),
-            ratesIn(currency),
         ],
         { concurrency: "unbounded" }
     );
@@ -739,8 +738,9 @@ export const budgetStatusOf = Effect.fn("McpLedger.budgetStatus")(function* budg
     const mainBudget = budgetId === undefined ? allMain : allMain.filter((row) => row.localId === budgetId);
     const main = mainBudget.find((row) => row.deletedAt === null) ?? null;
     const from = budgetReadFrom(budgets, main, clock.offsetAt, clock.now);
-    const [transactions, transactionSplits] = yield* Effect.all(
+    const [rates, transactions, transactionSplits] = yield* Effect.all(
         [
+            ratesIn(currency, ...limitQuotes([...mainBudget, ...budgets].filter((row) => row.deletedAt === null))),
             from === null
                 ? Effect.succeed([])
                 : reader

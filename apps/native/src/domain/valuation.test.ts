@@ -139,6 +139,17 @@ describe("limitIn", () => {
         ).toBe(1080);
     });
 
+    it("keeps the frozen dollars when both currencies' rates start after the window", () => {
+        const late = buildRateTable([
+            { date: "2026-07-01", quote: "EUR", rate: 0.5 },
+            { date: "2026-07-01", quote: "GBP", rate: 0.8 },
+        ]);
+        // €100 saved as $125 is £100; repricing the euros at July's rate would call it $200, so £160.
+        expect(
+            limitIn({ amount: 100, amountUsd: 125, currency: "EUR" }, new Date(Date.UTC(2026, 0, 1)), "GBP", late)
+        ).toBe(100);
+    });
+
     it("has no value for a limit no rate reaches", () => {
         expect(
             limitIn({ amount: 1000, amountUsd: null, currency: "COP" }, new Date(Date.UTC(2026, 6, 15)), "USD", rates)

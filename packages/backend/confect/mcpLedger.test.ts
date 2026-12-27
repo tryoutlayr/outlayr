@@ -633,6 +633,21 @@ describe("budget_status", () => {
         expect(result.overall).toMatchObject({ from: "2026-11-01", spent: 35, to: "2026-11-30" });
     });
 
+    it("prices a limit saved without dollars at its own currency's rate, as the apps do", async () => {
+        const groceries = budget("groceries", {
+            amount: 92,
+            amountUsd: null,
+            currency: "EUR",
+            startDate: at("2026-10-01T00:00:00Z"),
+            type: BUDGET_TYPE.month,
+        });
+        const t = await seeded({ budgets: [groceries] });
+
+        const result = await t.query(internal.mcpLedger.budgetStatus, { user });
+
+        expect(result.categories).toMatchObject([{ exact: true, limit: 100 }]);
+    });
+
     it("cuts windows at the user's midnight, not UTC's", async () => {
         const madrid = 2 * HOUR;
         const madridEntry = (iso: string, fields: Partial<Row<"transactions">> & { amount: number; date: number }) =>

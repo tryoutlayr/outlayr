@@ -13,6 +13,8 @@ const Figures = {
 export const SharedReport = Schema.Struct({
     columns: Schema.Array(Schema.Struct({ from: Schema.String, key: Schema.String, to: Schema.String })),
     currency: Schema.String,
+    /** How many amounts the figures leave out, for want of an exchange rate. */
+    leftOut: Schema.optional(Schema.Number),
     grouping: Schema.Literals(["week", "month", "quarter", "year", "none"]),
     measure: Schema.Literals(["spending", "income", "net", "count", "average"]),
     name: Schema.String,

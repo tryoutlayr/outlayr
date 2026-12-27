@@ -56,6 +56,7 @@ export function snapshotOf({
         columns: report.columns.map(({ from, key, to }) => ({ from, key, to })),
         currency,
         grouping: definition.columns,
+        leftOut: report.leftOut > 0 ? report.leftOut : undefined,
         measure: definition.measure,
         name,
         rise: report.rise
@@ -98,6 +99,7 @@ export function reportOf(shared: SharedReport) {
     const report: Report = {
         columns: shared.columns.map((column) => ({ ...column })),
         entries: shared.rows.length,
+        leftOut: shared.leftOut ?? 0,
         measure: shared.measure,
         rise: shared.rise
             ? { delta: shared.rise.delta, label: labelOf("rise", shared.rise.name, shared.rise.color) }

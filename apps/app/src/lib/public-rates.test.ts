@@ -6,7 +6,7 @@ import type { LedgerBooks } from "./ledger-books";
 import { keepRateRow, quotedCurrencies, rateCursors } from "./public-rates";
 import { accountRow, docOf } from "./test-ledger";
 
-type RateBooks = Pick<LedgerBooks, "accounts" | "appMeta" | "budgetPlans">;
+type RateBooks = Pick<LedgerBooks, "accounts" | "appMeta" | "budgetPlans" | "budgets" | "mainBudget">;
 
 const booksWith = (
     currency: string,
@@ -29,6 +29,8 @@ const booksWith = (
         ...(favourites === undefined ? [] : [{ key: "favouriteCurrencies", value: favourites }]),
     ],
     budgetPlans,
+    budgets: [],
+    mainBudget: [],
 });
 
 describe("quoted currencies", () => {

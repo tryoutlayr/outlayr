@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Glyph } from "@/components/dashboard/accounts/glyph";
 import { useCategoryName, useDateFormat } from "@/components/dashboard/home/format";
+import { LeftOutNote } from "@/components/dashboard/left-out-note";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
@@ -36,7 +37,15 @@ import { BudgetFlowsProvider } from "./budget-flows";
 import { cadenceOf, useWindowNames } from "./cadence";
 import type { Cadence } from "./cadence";
 import { useBudgetFlows } from "./flow-context";
-import { allBudgetsDetail, budgetDetail, budgetsOverview, linePace, overallDetail, planLeftOf } from "./model";
+import {
+    allBudgetsDetail,
+    budgetDetail,
+    budgetsOverview,
+    leftOutOf,
+    linePace,
+    overallDetail,
+    planLeftOf,
+} from "./model";
 import type { BudgetDetail, BudgetLine, BudgetsOverview } from "./model";
 import { monthKeyOf, useYearPlan } from "./plan-model";
 import { OVERALL } from "./search";
@@ -65,6 +74,12 @@ function useMoney() {
     const { ledger } = useDashboard();
     const { money } = useDisplayFormat();
     return (amount: number, sign?: "always" | "auto") => money(amount, ledger.currency, sign);
+}
+
+/** A limit no rate converts, in the currency it was set in. */
+function useOwnMoney() {
+    const { money } = useDisplayFormat();
+    return ({ amount, currency }: { amount: number; currency: string }) => money(amount, currency);
 }
 
 function useRangeLabel() {
@@ -377,7 +392,8 @@ function LineKpis({
     const { ledger } = useDashboard();
     const money = useMoney();
     const names = useMonthNames();
-    const limit = line.standing.effectiveLimit;
+    const own = useOwnMoney();
+    const { effectiveLimit: limit, ownLimit } = line.standing;
     const { spent } = detail;
     const left = round(ledger, limit - spent);
     const closedPlan = detail.phase === "closed" && !isOverall && plan;
@@ -389,12 +405,12 @@ function LineKpis({
         <Kpis
             items={[
                 { id: "spent", label: copy.kpi.spent, value: money(spent) },
-                { id: "limit", label: copy.kpi.limit, value: money(limit) },
+                { id: "limit", label: copy.kpi.limit, value: ownLimit ? own(ownLimit) : money(limit) },
                 {
                     id: "left",
                     label: copy.kpi.left,
-                    tone: left < 0 ? "text-app-danger-text" : undefined,
-                    value: money(left),
+                    tone: left < 0 && !ownLimit ? "text-app-danger-text" : undefined,
+                    value: ownLimit ? copy.none : money(left),
                 },
                 { id: "fourth", label: fourthLabel, value: fourthValue },
             ]}
@@ -578,6 +594,7 @@ function CarrySwitch({ line }: { line: BudgetLine }) {
 function LimitSection({ line }: { line: BudgetLine }) {
     const copy = useIntlayer("dashboard-budget-detail");
     const { ledger } = useDashboard();
+    const own = useOwnMoney();
     const money = useMoney();
     const date = useDateFormat();
     const cadence = cadenceOf(line.budget.type);
@@ -588,13 +605,15 @@ function LimitSection({ line }: { line: BudgetLine }) {
     const sinceLabel = copy.from({
         date: cadence === "day" || cadence === "week" ? date.day(since) : date.full(since),
     });
-    const chain = line.budget.rollover
-        ? copy.chain.carried({
-              base: money(line.base),
-              carry: money(line.carry),
-              limit: money(line.effective),
-          })
-        : copy.chain.plain({ amount: money(line.base), cadence: copy.unit[cadence] });
+    const base = line.standing.ownLimit ? own(line.standing.ownLimit) : money(line.base);
+    const chain =
+        line.budget.rollover && !line.standing.ownLimit
+            ? copy.chain.carried({
+                  base: money(line.base),
+                  carry: money(line.carry),
+                  limit: money(line.effective),
+              })
+            : copy.chain.plain({ amount: base, cadence: copy.unit[cadence] });
     return (
         <Group aside={sinceLabel} title={copy.kpi.limit}>
             <dl>
@@ -817,6 +836,7 @@ function DetailLayout({
     header,
     history,
     kpis,
+    leftOut,
     limit,
     pace,
     plan,
@@ -826,6 +846,7 @@ function DetailLayout({
     header: ReactNode;
     history: ReactNode;
     kpis: ReactNode;
+    leftOut: number;
     limit: ReactNode | null;
     pace: ReactNode | null;
     plan: ReactNode | null;
@@ -836,6 +857,7 @@ function DetailLayout({
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-6 sm:px-6" ref={reflow}>
             <div className="border-app-rule border-b">{header}</div>
+            <LeftOutNote count={leftOut} />
             <div className="mt-5 flex min-w-0 flex-1 flex-col gap-5" data-motion={motion} key={viewKey}>
                 {kpis}
                 <div className="flex min-w-0 flex-col gap-5 @[54rem]:grid @[54rem]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @[54rem]:gap-x-8 @[54rem]:gap-y-0">
@@ -925,6 +947,7 @@ function CategoryPage({
                     <OpenKpis detail={detail} />
                 )
             }
+            leftOut={line ? leftOutOf([line.standing]) : 0}
             limit={line ? <LimitSection line={line} /> : null}
             pace={pace}
             plan={
@@ -970,6 +993,7 @@ function OverallLinePage({
             }
             history={<HistorySection cadence={cadence} detail={detail} showLeft />}
             kpis={<LineKpis detail={detail} isOverall line={line} periodKey={periodKey} />}
+            leftOut={leftOutOf([line.standing])}
             limit={<LimitSection line={line} />}
             pace={pace}
             plan={null}
@@ -1006,6 +1030,7 @@ function AllBudgetsPage({
             }
             history={<HistorySection cadence="month" detail={detail} showLeft />}
             kpis={<AggregateKpis detail={detail} overview={overview} />}
+            leftOut={leftOutOf(overview.lines.map((line) => line.standing))}
             limit={<CategoryTotalsSection overview={overview} />}
             pace={pace}
             plan={null}

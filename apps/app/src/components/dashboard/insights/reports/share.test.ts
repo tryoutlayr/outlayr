@@ -16,6 +16,7 @@ const report = (measure: Report["measure"]): Report => ({
         { from: "2026-10-01", key: "2026-10", to: "2026-10-31" },
     ],
     entries: 4,
+    leftOut: 0,
     measure,
     rise: { delta: 250, label: label("Rent") },
     rows: [row("Rent", [1750, 2000], 0.07), row("Dining", [150, 100], -0.2)],

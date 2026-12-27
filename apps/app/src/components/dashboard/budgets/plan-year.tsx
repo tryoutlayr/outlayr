@@ -13,12 +13,13 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Glyph } from "@/components/dashboard/accounts/glyph";
+import { LeftOutNote } from "@/components/dashboard/left-out-note";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { PageBar } from "@/components/dashboard/shell/page-bar";
 import { Button } from "@/components/ui/button";
 import { ChartHighlight, ChartSpan } from "@/components/ui/chart-motion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { periodKindOf } from "@/lib/dashboard-series-period";
+import { periodKindOf, periodOf } from "@/lib/dashboard-series-period";
 import { viewTransition } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -790,6 +791,7 @@ function PlanYearTable({ plan }: { plan: YearPlan }) {
 }
 
 function PlanYearBody() {
+    const { ledger } = useDashboard();
     const year = usePlanYear();
     const plan = useYearPlan(year.year);
     const empty = plan.projection.months.every((month) => month.categories.length === 0 && month.goals.length === 0);
@@ -798,6 +800,7 @@ function PlanYearBody() {
     return (
         <main className="@container flex min-h-full min-w-0 flex-col px-4 pb-5 sm:px-6">
             <YearBar empty={empty} primaryMonth={primaryMonth} year={year} />
+            <LeftOutNote count={plan.leftOutIn(periodOf(String(year.year), ledger.firstDayOfMonth))} />
             <div className="flex min-w-0 flex-1 flex-col" data-motion="dissolve">
                 {empty ? (
                     <EmptyYear plan={plan} primaryMonth={primaryMonth} />

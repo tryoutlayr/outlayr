@@ -28,7 +28,7 @@ import { goalViews } from "@/components/dashboard/goals/model";
 import type { GoalView } from "@/components/dashboard/goals/model";
 import { useRecurringData } from "@/components/dashboard/recurring/data";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { NEUTRAL_COLOR, startOfDay } from "@/lib/dashboard-series-ledger";
+import { leftOutBetween, NEUTRAL_COLOR, startOfDay } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { addDays } from "@/lib/ledger";
 import { chargesIn, isActive } from "@/lib/recurring";
@@ -56,6 +56,7 @@ export interface YearPlan {
     currentKey: MonthKey;
     goals: ReadonlyMap<string, PlanGoalMeta>;
     input: YearPlanInput;
+    leftOutIn: (period: { from: string; to: string }, key?: MonthKey) => number;
     projection: YearProjection;
 }
 
@@ -171,7 +172,8 @@ export function yearPlanOf(
     // Rates are keyed by the UTC day of the instant, so the month opens in the ledger's zone, not the browser's.
     const opensOn = (key: MonthKey) =>
         new Date(startOfDay(ledger, isoDay(monthKeyWindow(key, firstDayOfMonth, PLAN_ZONE).start)));
-    const plans = new Map<string, Map<MonthKey, number>>();
+    const plans = new Map<string, Map<MonthKey, number | null>>();
+    const unpriced: MonthKey[] = [];
     for (const row of ledger.books.budgetPlans) {
         const inYear = row.month >= monthKey(year, 0) && row.month <= monthKey(year, 11);
         if (row.deletedAt !== null || row.amount === null || !inYear || !meta.has(row.categoryId)) {
@@ -185,19 +187,22 @@ export function yearPlanOf(
             ledger.rates
         );
         if (amount === null) {
-            continue;
+            unpriced.push(row.month);
         }
-        const months = plans.get(row.categoryId) ?? new Map<MonthKey, number>();
+        const months = plans.get(row.categoryId) ?? new Map<MonthKey, number | null>();
         months.set(row.month, amount);
         plans.set(row.categoryId, months);
     }
 
     const budgets = new Map<string, number>();
+    let unpricedLimits = 0;
     const opens = opensOn(currentKey);
     for (const row of ledger.books.budgets) {
         if (row.deletedAt === null && row.categoryId !== null && meta.has(row.categoryId)) {
             const limit = limitIn(row, opens, ledger.currency, ledger.rates);
-            if (limit !== null) {
+            if (limit === null) {
+                unpricedLimits += 1;
+            } else {
                 budgets.set(row.categoryId, monthlyLimit(limit, row.type));
             }
         }
@@ -226,7 +231,12 @@ export function yearPlanOf(
         year,
         zone: PLAN_ZONE,
     };
-    return { categories: meta, currentKey, goals, input, projection: projectYear(input) };
+    /** How many amounts the plan of these days leaves out; `key` narrows it to one month's plans. */
+    const leftOutIn = (period: { from: string; to: string }, key?: MonthKey) =>
+        leftOutBetween(ledger, { accounts: [] }, period) +
+        unpriced.filter((month) => key === undefined || month === key).length +
+        unpricedLimits;
+    return { categories: meta, currentKey, goals, input, leftOutIn, projection: projectYear(input) };
 }
 
 export function useYearPlan(year: number): YearPlan {

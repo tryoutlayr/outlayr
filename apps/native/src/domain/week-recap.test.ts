@@ -79,6 +79,17 @@ describe("weekRecap bounds", () => {
         expect(recap([row()]).spentChange).toBeNull();
     });
 
+    it("compares nothing with a week that leaves an amount out, or the missing Bs 100 would read as a rise", () => {
+        const prior = at(2026, 10, 28);
+        const result = recap([
+            row({ amount: 40, amountUsd: 40 }),
+            row({ amount: 20, amountUsd: 20, date: prior, id: "prior" }),
+            row({ amount: 100, amountUsd: null, currency: "VES", date: prior, id: "unpriced" }),
+        ]);
+
+        expect(result).toMatchObject({ exact: true, priorEntries: 0, priorSpent: 0, spent: 40, spentChange: null });
+    });
+
     it("drops rows dated after now from the week", () => {
         const result = recap([row(), row({ date: at(2026, 11, 5), amount: 100 })]);
 

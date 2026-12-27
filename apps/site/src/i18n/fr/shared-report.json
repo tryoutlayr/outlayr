@@ -1,6 +1,7 @@
 {
   "footer": "Shared from Outlayr. The numbers are a copy made on {{date}}.",
   "home": "Outlayr home",
+  "leftOut": "Les montants sans taux sont exclus.",
   "largest": "Largest {{dimension}}",
   "meta": {
     "description": "A report shared from Outlayr, the expense tracker.",

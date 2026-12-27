@@ -61,6 +61,11 @@ export function linePace(
     return { even: (limit * elapsed) / days, projected, runOut };
 }
 
+/** How many amounts these budgets leave out: entries once each, and limits no rate converts. */
+export const leftOutOf = (standings: readonly CategoryBudget[], entries: readonly string[] = []) =>
+    new Set([...entries, ...standings.flatMap((standing) => standing.leftOut)]).size +
+    standings.filter((standing) => standing.ownLimit !== null).length;
+
 export interface BudgetLine {
     budget: Budget | MainBudget;
     /** The stored limit before carry-over. */

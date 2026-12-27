@@ -2,7 +2,7 @@ import { categoryBudgetFigures, overallBudgetFigures } from "@outlayr/money/budg
 import type { BudgetFigures } from "@outlayr/money/budget-figures";
 import { advanceBudgetWindow } from "@outlayr/money/budget-window";
 import { utcDateString } from "@outlayr/money/dates";
-import { isExact } from "@outlayr/money/valuation";
+import { isExact, limitQuotes } from "@outlayr/money/valuation";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, isNull, lte } from "drizzle-orm";
@@ -14,7 +14,7 @@ import type { SpendDb } from "@/data/budget-spent";
 import { OVERALL_BUDGET_ID, trimmedBudgetName } from "@/data/budgets-core";
 import { loadContributionLedger } from "@/data/insights-contributions";
 import { writeIdsByTransaction } from "@/data/pending-writes-core";
-import { loadValuation } from "@/data/valuation-source";
+import { loadValuation, loadValuationIn } from "@/data/valuation-source";
 import type { Valuation } from "@/data/valuation-source";
 import {
     budgets as budgetsTable,
@@ -429,7 +429,13 @@ const loadWidgetLedger = Effect.fn("Widgets.loadLedger")(function* loadWidgetLed
     const categoryRows = yield* loadCategories(db);
     const categoriesById = new Map(categoryRows.map((row) => [row.id, row]));
     const entries = ledgerEntries(recent, categoriesById, wholeById, valuation);
-    const at = { displayCurrency: valuation.displayCurrency, now, rates: valuation.rates, zone };
+    const { displayCurrency } = valuation;
+    const { rates } = yield* loadValuationIn(
+        db,
+        displayCurrency,
+        limitQuotes(main ? [main, ...categoryBudgets] : categoryBudgets)
+    );
+    const at = { displayCurrency, now, rates, zone };
     const expenses = categoryBudgets.length ? contributions.filter((row) => !row.income) : [];
     const wholeExpenses = main ? wholeContributions.filter((row) => !row.income) : [];
     const budgets = {

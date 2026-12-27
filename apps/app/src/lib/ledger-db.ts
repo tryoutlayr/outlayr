@@ -1,7 +1,7 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import type { Doc } from "@outlayr/backend/convex/_generated/dataModel";
 import { settingsOf } from "@outlayr/money/ledger-view";
-import { useMirror } from "@outlayr/shared/lifecycle";
+import { useMirror, useTimers } from "@outlayr/shared/lifecycle";
 import { convexCollectionOptions } from "@tanstack/convex-db-collection";
 import { collectionOptions, useDbClient } from "@tanstack/react-db";
 import type {
@@ -341,6 +341,9 @@ const inCurrency = (books: LedgerBooks, currency: string): LedgerBooks => ({
     appMeta: [...books.appMeta.filter((row) => row.key !== "currency"), { key: "currency", value: currency }],
 });
 
+/** Past this the switch goes ahead: offline or without rates, the totals say what they leave out. */
+const RATES_WAIT_MS = 5000;
+
 /** Fetches the rates the books need. After a main currency change, the books keep the previous currency until the new
  * one's rates answer, or every total would leave its money out for a moment and then jump. */
 export function useRatedBooks(books: LedgerBooks): LedgerBooks {
@@ -397,6 +400,13 @@ export function useRatedBooks(books: LedgerBooks): LedgerBooks {
     });
     const { currency } = settingsOf(books.appMeta);
     const [shown, setShown] = useState(currency);
+    const timers = useTimers();
+    useMirror([currency, shown], () => {
+        if (shown === currency) {
+            return;
+        }
+        return timers.after(RATES_WAIT_MS, () => setShown(currency));
+    });
     if (shown === currency) {
         return books;
     }

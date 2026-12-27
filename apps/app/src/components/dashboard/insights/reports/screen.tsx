@@ -7,6 +7,7 @@ import { Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import { useIntlayer, useLocale } from "react-intlayer";
 
+import { useLeftOutText } from "@/components/dashboard/left-out-note";
 import { download } from "@/components/dashboard/settings/data/write";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { useLedgerCommitter } from "@/components/dashboard/shell/ledger-committer";
@@ -22,7 +23,7 @@ import type { ReportView } from "./card";
 import { DeleteDialog, ExportDialog, RenameDialog, SaveDialog, slug } from "./dialogs";
 import type { ExportJob } from "./dialogs";
 import { EmptyState, NoData } from "./empty";
-import { csvOf, entryRows, tableRows } from "./export";
+import { csvOf, entryRows, tableRows, text } from "./export";
 import { Library } from "./library";
 import { publishLink, removeLink, useSharedLinks } from "./links";
 import { buildReport } from "./model";
@@ -153,12 +154,13 @@ interface Printing {
 interface CsvInput {
     definition: Definition;
     job: ExportJob;
+    leftOutText: (count: number) => string;
     ledger: Ledger;
     report: Report;
     words: ReportWords;
 }
 
-function csvOfReport({ definition: target, job, ledger, report: exportReport, words }: CsvInput) {
+function csvOfReport({ definition: target, job, leftOutText, ledger, report: exportReport, words }: CsvInput) {
     const { copy } = words;
     const lastColumn = exportReport.columns.at(-1);
     const names = {
@@ -195,11 +197,13 @@ function csvOfReport({ definition: target, job, ledger, report: exportReport, wo
               }),
           ]
         : [];
-    return csvOf([...table, ...entries]);
+    const note = exportReport.leftOut > 0 ? [[text(leftOutText(exportReport.leftOut))]] : [];
+    return csvOf([...table, ...note, ...entries]);
 }
 
 function PrintedReport({ onDone, printing, words }: { onDone: () => void; printing: Printing; words: ReportWords }) {
     const { copy } = words;
+    const leftOutText = useLeftOutText();
     const { definition, report } = printing;
     const grouped = definition.columns !== "none";
     const averageLabel = copy.groupings[definition.columns].average.value;
@@ -221,6 +225,11 @@ function PrintedReport({ onDone, printing, words }: { onDone: () => void; printi
                         {words.measureValue(definition.measure, report.totals.total)}
                     </span>
                 </div>
+                {report.leftOut > 0 ? (
+                    <p className="text-app-danger-text text-app-label pb-2 wrap-anywhere">
+                        {leftOutText(report.leftOut)}
+                    </p>
+                ) : null}
                 {Array.from({ length: Math.ceil(report.columns.length / PRINT_COLUMNS) }, (_, index) => {
                     const offset = index * PRINT_COLUMNS;
                     const end = offset + PRINT_COLUMNS;
@@ -564,6 +573,7 @@ export function ReportsScreen() {
     const [selected, setSelected] = useState<ReportSelection | null>(null);
     const [draft, setDraft] = useState<{ id: string; name: string } | null>(null);
     const stopPrinting = () => setPrinting(null);
+    const leftOutText = useLeftOutText();
 
     const currentKey = periodKeyOf(ledger.today, ledger.firstDayOfMonth);
     const earliestKey = periodKeyOf(
@@ -721,7 +731,7 @@ export function ReportsScreen() {
         }
         download(
             job.fileName,
-            csvOfReport({ definition: target, job, ledger, report: exportReport, words }),
+            csvOfReport({ definition: target, job, leftOutText, ledger, report: exportReport, words }),
             "text/csv;charset=utf-8"
         );
     };

@@ -1,5 +1,5 @@
 import { advanceBudgetWindow } from "@outlayr/money/budget-window";
-import { limitIn } from "@outlayr/money/valuation";
+import { limitIn, limitQuotes } from "@outlayr/money/valuation";
 import { and, asc, desc, isNull, lte } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -9,7 +9,7 @@ import { Platform } from "react-native";
 
 import { Meta } from "@/data/app-meta-core";
 import type { SpendDb } from "@/data/budget-spent";
-import { loadValuation } from "@/data/valuation-source";
+import { loadValuation, loadValuationIn } from "@/data/valuation-source";
 import type { Valuation } from "@/data/valuation-source";
 import { budgets as budgetsTable, categories as categoriesTable, transactions as transactionsTable } from "@/db/schema";
 import { formatDayHeader } from "@/domain/dates";
@@ -178,6 +178,7 @@ const indexBudgets = Effect.fn("Spotlight.indexBudgets")(function* indexBudgets(
         return;
     }
 
+    const { rates } = yield* loadValuationIn(db, valuation.displayCurrency, limitQuotes(rows));
     const unnamed = translateNow("spotlight.budget.fallback");
     const budgetKeyword = translateNow("spotlight.budget.keyword");
 
@@ -189,7 +190,7 @@ const indexBudgets = Effect.fn("Spotlight.indexBudgets")(function* indexBudgets(
                     (row.categoryId ? categoryName.get(row.categoryId) : null) ??
                     null;
                 const window = advanceBudgetWindow(row.startDate ?? now, row.type, now);
-                const limit = limitIn(row, window.start, valuation.displayCurrency, valuation.rates);
+                const limit = limitIn(row, window.start, valuation.displayCurrency, rates);
                 return {
                     // The limit, not what is left: results are not re-indexed as you spend, so "left" would go stale.
                     contentDescription: translateNow("spotlight.budget.limit", {

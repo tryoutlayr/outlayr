@@ -116,7 +116,7 @@ export function weekRecap({
         entries,
         exact,
         movers: categoryMovers(aggregate.categories, aggregate.priorCategories, categoriesTotal),
-        priorEntries,
+        priorEntries: aggregate.priorExact ? priorEntries : 0,
         priorSpent: aggregate.priorSpent,
         spent: aggregate.spent,
         spentChange: aggregate.priorSpent > 0 ? (aggregate.spent - aggregate.priorSpent) / aggregate.priorSpent : null,

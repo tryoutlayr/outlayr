@@ -1,4 +1,4 @@
-import { effectiveLimit, rolloverCarryFrom } from "./budget-rollover";
+import { carriedSince, effectiveLimit, rolloverCarryFrom } from "./budget-rollover";
 import { leavesMoneyOut, spentForCategory, spentForMain } from "./budget-spent";
 import type { ExpenseContribution } from "./budget-spent";
 import { advanceBudgetWindow, shiftWindow, windowEndMs } from "./budget-window";
@@ -72,23 +72,16 @@ function figuresOf(
             scope === null ? spentForMain(rows, window.start, last) : spentForCategory(rows, scope, window.start, last);
     }
     // Anchored on the viewed window, so stepping back to March shows what March inherited.
+    const walk = { anchor: budget.dateCreated ?? window.start, current: window, type: budget.type };
     const carry =
-        budget.rollover && counted && valued !== null
-            ? rolloverCarryFrom(rows, scope, {
-                  anchor: budget.dateCreated ?? window.start,
-                  current: window,
-                  limit,
-                  type: budget.type,
-              }).credit
-            : 0;
+        budget.rollover && counted && valued !== null ? rolloverCarryFrom(rows, scope, { ...walk, limit }).credit : 0;
     const amount = effectiveLimit(limit, carry);
-    const since = budget.rollover && budget.dateCreated ? budget.dateCreated : window.start;
     return {
         amount,
         carry,
         exact:
             valued !== null &&
-            !(counted && leavesMoneyOut(rows, scope, since < window.start ? since : window.start, last)),
+            !(counted && leavesMoneyOut(rows, scope, budget.rollover ? carriedSince(walk) : window.start, last)),
         leftover: valued === null ? 0 : amount - spent,
         limit,
         overBudget: valued !== null && spent > amount,

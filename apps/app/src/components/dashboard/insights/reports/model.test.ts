@@ -123,6 +123,22 @@ describe("buildReport", () => {
         expect(totals.values).toEqual([975, 200, 340]);
     });
 
+    it("leaves an entry no rate converts out of the average, instead of counting it as zero", () => {
+        const { entries, leftOut, totals } = buildReport({
+            books: NO_TAGS,
+            definition: { ...base, measure: "average" },
+            ledger: prepareLedger(
+                books([
+                    entry("priced", "2026-10-02T12:00:00Z", 100, "food"),
+                    entry("unpriced", "2026-10-03T12:00:00Z", 100, "food", { amountUsd: null, currency: "VES" }),
+                ]),
+                NOW
+            ),
+        });
+
+        expect({ entries, leftOut, total: totals.total }).toStrictEqual({ entries: 2, leftOut: 1, total: 100 });
+    });
+
     it("keeps merchants named Total and Other separate from summaries", () => {
         const built = report(
             { rows: "merchant" },

@@ -363,6 +363,8 @@ export interface InsightsWindowsAggregate {
     categories: CategoryBreakdownEntry[];
     income: number;
     priorCategories: CategoryBreakdownEntry[];
+    /** False when a rate is missing in the prior window, whose figures then read 0. */
+    priorExact: boolean;
     priorIncome: number;
     priorSpent: number;
     spent: number;
@@ -394,6 +396,7 @@ export function aggregateInsightsWindows(
     let spent = 0;
     let priorIncome = 0;
     let priorSpent = 0;
+    let priorExact = true;
     const currentSums = new Map<string, number>();
     const priorSums = new Map<string, number>();
 
@@ -420,6 +423,7 @@ export function aggregateInsightsWindows(
             }
         }
         if (t >= priorStart && t < priorEnd) {
+            priorExact &&= !row.unvalued;
             if (row.income) {
                 priorIncome += row.amount;
             } else {
@@ -438,11 +442,19 @@ export function aggregateInsightsWindows(
         }
     }
 
+    // A comparison against a window that leaves money out would read as a rise, so there is nothing to compare with.
+    if (!priorExact) {
+        priorIncome = 0;
+        priorSpent = 0;
+        priorSums.clear();
+    }
+
     return {
         buckets,
         categories: breakdownEntries(currentSums, categoriesById),
         income,
         priorCategories: breakdownEntries(priorSums, categoriesById),
+        priorExact,
         priorIncome,
         priorSpent,
         spent,

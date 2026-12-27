@@ -39,6 +39,11 @@ export function carryWindows({ anchor, current, type, wall = false }: Omit<Carry
     return { clamped: true, windows };
 }
 
+/** Where the oldest window a carry reads opens, which can be before the budget was created. */
+export function carriedSince(walk: Omit<CarryInput, "limit" | "spentIn">): Date {
+    return carryWindows(walk).windows.at(-1)?.start ?? walk.current.start;
+}
+
 // Only closed windows count: crediting the current window against itself would count its allowance twice.
 export function rolloverCarry({ limit, spentIn, ...walk }: CarryInput): RolloverCarry {
     const { clamped, windows } = carryWindows(walk);

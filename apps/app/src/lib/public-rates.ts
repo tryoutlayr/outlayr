@@ -4,6 +4,7 @@ import { utcDateString } from "@outlayr/money/dates";
 import { parseFavourites } from "@outlayr/money/favourite-currencies";
 import { settingsOf } from "@outlayr/money/ledger-view";
 import { P2P_QUOTE, P2P_RATE_TYPES } from "@outlayr/money/rates";
+import { limitQuotes } from "@outlayr/money/valuation";
 
 import type { LedgerBooks, RateRow } from "./ledger-books";
 
@@ -17,7 +18,9 @@ export const publicRateRow = (
     _id: `${row.quote}:${row.rateType}:${row.date}`,
 });
 
-export function quotedCurrencies(books: Pick<LedgerBooks, "accounts" | "appMeta" | "budgetPlans">): readonly string[] {
+export function quotedCurrencies(
+    books: Pick<LedgerBooks, "accounts" | "appMeta" | "budgetPlans" | "budgets" | "mainBudget">
+): readonly string[] {
     const favourites = books.appMeta.find((row) => row.key === "favouriteCurrencies")?.value ?? null;
     return [
         ...new Set(
@@ -29,6 +32,7 @@ export function quotedCurrencies(books: Pick<LedgerBooks, "accounts" | "appMeta"
                 ...books.budgetPlans.flatMap((row) =>
                     row.deletedAt === null && row.currency !== null ? [row.currency] : []
                 ),
+                ...limitQuotes([...books.budgets, ...books.mainBudget].filter((row) => row.deletedAt === null)),
             ].filter((code) => !isUsdValued(code))
         ),
     ];

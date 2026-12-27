@@ -63,6 +63,8 @@ export interface BudgetTarget extends LedgerCategory {
 
 export interface Expense extends ExpenseContribution {
     day: string;
+    /** The entry's; a split's parts share it. */
+    id: string;
 }
 
 export interface Ledger {
@@ -215,6 +217,7 @@ const filedEntries = lastBy(
                 categoryId: row.categoryId,
                 date: wall(row.at, offsetAt(row.at)),
                 day: row.day,
+                id: row.id,
                 parentId: row.parentId,
                 unvalued: row.unvalued,
             };
@@ -345,10 +348,12 @@ export const inScope = (scope: Scope) => {
 export const leftOutBetween = (
     ledger: Pick<Ledger, "rows">,
     scope: Scope,
-    { from, to }: { from: string; to: string }
+    ...periods: readonly { from: string; to: string }[]
 ) => {
     const wanted = inScope(scope);
-    return ledger.rows.filter((row) => row.unvalued && row.day >= from && row.day <= to && wanted(row)).length;
+    return ledger.rows.filter(
+        (row) => row.unvalued && periods.some(({ from, to }) => row.day >= from && row.day <= to) && wanted(row)
+    ).length;
 };
 
 const scopedMemo = new WeakMap<readonly LedgerRow[], Map<string, readonly LedgerRow[]>>();

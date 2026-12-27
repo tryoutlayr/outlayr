@@ -1,4 +1,4 @@
-import { effectiveLimit, rolloverCarry } from "./budget-rollover";
+import { carriedSince, effectiveLimit, rolloverCarry } from "./budget-rollover";
 import { lastMsBefore } from "./budget-spent";
 import { advanceBudgetWindow, BUDGET_TYPE, windowEndMs } from "./budget-window";
 import { decimalsFor } from "./currency";
@@ -51,15 +51,13 @@ export function budgetStanding(
     const limit = valued ?? 0;
     const anchor =
         budget.dateCreated === null ? window.start : wall(budget.dateCreated, clock.offsetAt(budget.dateCreated));
+    const walk = { anchor, current: window, type: budget.type, wall: true };
     const carry =
         carries && valued !== null
             ? rolloverCarry({
-                  anchor,
-                  current: window,
+                  ...walk,
                   limit,
                   spentIn: (start, end) => spentThrough(start, lastMsBefore(end)),
-                  type: budget.type,
-                  wall: true,
               }).credit
             : 0;
     const amount = effectiveLimit(limit, carry);
@@ -68,7 +66,7 @@ export function budgetStanding(
         carryOver: roundMoney(carry, decimals),
         effectiveLimit: roundMoney(amount, decimals),
         /** False when a rate is missing: spending is left out, or `limit` can't convert, reads 0 and is never over. */
-        exact: valued !== null && !leavesOut(carries && anchor < window.start ? anchor : window.start, last),
+        exact: valued !== null && !leavesOut(carries ? carriedSince(walk) : window.start, last),
         from: wallDay(window.start),
         limit: roundMoney(limit, decimals),
         overBudget: valued !== null && spent > amount,

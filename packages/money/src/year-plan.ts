@@ -106,7 +106,8 @@ export interface YearPlanInput {
     flows: readonly PlanFlow[];
     goals: readonly PlanGoal[];
     now: Date;
-    plans: ReadonlyMap<string, ReadonlyMap<MonthKey, number>>;
+    /** A null plan is one no rate converts: it counts nothing, and no budget or habit stands in for it. */
+    plans: ReadonlyMap<string, ReadonlyMap<MonthKey, number | null>>;
     /** Occurrences still to come, dated after `now`. */
     scheduled: readonly PlanFlow[];
     year: number;
@@ -203,7 +204,7 @@ function resolvePlan(
 ): Resolved {
     const explicit = input.plans.get(category.id)?.get(key);
     if (explicit !== undefined) {
-        return { planned: explicit, source: "plan" };
+        return { planned: explicit ?? 0, source: "plan" };
     }
     const budget = category.income ? undefined : input.budgets.get(category.id);
     if (budget !== undefined) {

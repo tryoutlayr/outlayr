@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { LeftOutNote } from "@/components/dashboard/left-out-note";
+
 import { Chart, ChartTotals } from "./chart";
 import type { Definition, Report } from "./model";
 import { Pivot } from "./pivot";
@@ -45,9 +47,11 @@ export function ReportResults({
     if (empty) {
         return <section className="flex min-w-0 flex-1 flex-col">{noData}</section>;
     }
+    const note = compact ? null : <LeftOutNote count={report.leftOut} />;
     if (view === "chart") {
         return (
             <section className="flex min-w-0 flex-col gap-2">
+                {note}
                 {compact ? null : (
                     <div className="flex min-h-10 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                         <h3 className="text-app-title min-w-0 font-semibold">{words.title(arrangement)}</h3>
@@ -74,6 +78,7 @@ export function ReportResults({
     }
     return (
         <section className="flex min-w-0 flex-col">
+            {note}
             <Pivot
                 averages={false}
                 grouping={arrangement.columns}

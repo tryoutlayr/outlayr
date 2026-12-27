@@ -1,6 +1,7 @@
 {
   "footer": "Compartido desde Outlayr. Los números son una copia hecha el {{date}}.",
   "home": "Inicio de Outlayr",
+  "leftOut": "Se excluyen los montos sin tasa.",
   "largest": "Mayor {{dimension}}",
   "meta": {
     "description": "Un reporte compartido desde Outlayr, la app para registrar gastos.",

@@ -1,6 +1,6 @@
 import { isPayoffPlan } from "@outlayr/money/savings-goal";
 import { valuedByPart } from "@outlayr/money/split";
-import { limitIn } from "@outlayr/money/valuation";
+import { limitIn, limitQuotes } from "@outlayr/money/valuation";
 import {
     LOOKBACK_MONTHS,
     monthKey,
@@ -111,10 +111,6 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
     const planRows = useLiveQuery(budgetPlans, () => budgetPlansQuery(db, monthKey(year, 0), monthKey(year, 11)), [
         year,
     ]);
-    // A plan stores no USD value, so one set before the main currency changed needs its own rate.
-    const { rates: planRates } = useValuationIn(db, displayCurrency, [
-        ...new Set(planRows.flatMap(({ currency }) => (currency === null ? [] : [currency]))),
-    ]);
     const budgetRows = useLiveQuery(budgets, () =>
         db
             .select({
@@ -127,6 +123,13 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
             .from(budgets)
             .where(and(isNull(budgets.deletedAt), isNotNull(budgets.categoryId)))
     );
+    // A plan stores no USD value, so one set before the main currency changed needs its own rate.
+    const { rates: planRates } = useValuationIn(
+        db,
+        displayCurrency,
+        limitQuotes(planRows.map(({ currency }) => ({ amountUsd: null, currency })))
+    );
+    const { rates: limitRates } = useValuationIn(db, displayCurrency, limitQuotes(budgetRows));
     const { schedules } = useUpcomingTransactions(db, nowMs, false);
     const savings = useSavingsGoals(db, nowMs);
 
@@ -181,7 +184,7 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
         income: row.income,
     }));
 
-    const plans = new Map<string, Map<MonthKey, number>>();
+    const plans = new Map<string, Map<MonthKey, number | null>>();
     for (const row of planRows) {
         if (row.amount === null || !meta.has(row.categoryId)) {
             continue;
@@ -195,7 +198,6 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
         );
         if (amount === null) {
             exact = false;
-            continue;
         }
         let months = plans.get(row.categoryId);
         if (!months) {
@@ -209,7 +211,7 @@ export function useYearPlan(db: Database, nowMs: number, year: number): YearPlan
     const opens = monthKeyWindow(currentKey, firstDayOfMonth, zone).start;
     for (const row of budgetRows) {
         if (row.categoryId !== null && meta.has(row.categoryId)) {
-            const limit = limitIn(row, opens, displayCurrency, rates);
+            const limit = limitIn(row, opens, displayCurrency, limitRates);
             if (limit === null) {
                 exact = false;
             } else {

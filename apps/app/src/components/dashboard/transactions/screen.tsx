@@ -1639,7 +1639,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     );
     const notices = () => (
         <>
-            <LeftOutNote count={rows.filter((row) => row.unvalued).length} />
+            <LeftOutNote count={rows.flatMap((row) => [row, ...row.fees]).filter((row) => row.unvalued).length} />
             {reviewing && ledger.opening === null && rows.length > 0 && list.review.size > rows.length ? (
                 <div className="px-0.5">
                     <Button onClick={allReview} size="sm" variant="link">

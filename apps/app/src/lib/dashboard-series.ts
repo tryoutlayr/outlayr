@@ -200,6 +200,8 @@ export interface CategoryBudget {
     /** False when a rate is missing: `spent` leaves money out, or `limit` can't convert and reads 0. */
     exact: boolean;
     from: string;
+    /** The entries `spent` or the carried amount leave out. A carry reads windows before `from`. */
+    leftOut: readonly string[];
     limit: number;
     overBudget: boolean;
     /** The limit as it was set, when no rate converts it. */
@@ -236,6 +238,7 @@ function expensesOf(ledger: Ledger, categoryId: string | null): readonly Expense
             categoryId: row.categoryId,
             date: wall(row.at, ledger.offsetAt(row.at)),
             day: row.day,
+            id: row.id,
             parentId: row.parentId,
             unvalued: row.unvalued,
         }));
@@ -282,12 +285,16 @@ export function standingAt(
         rates: ledger.rates,
     };
     const filed = expensesOf(ledger, categoryId);
+    let leftOut: readonly string[] = [];
     const standing = budgetStanding(
         anchoredBy(ledger, budget, asOf),
         budget.rollover,
         (start, last) =>
             categoryId === null ? spentForMain(filed, start, last) : spentForCategory(filed, categoryId, start, last),
-        (start, last) => leavesMoneyOut(filed, categoryId, start, last),
+        (start, last) => {
+            leftOut = filed.filter((row) => leavesMoneyOut([row], categoryId, start, last)).map((row) => row.id);
+            return leftOut.length > 0;
+        },
         clock
     );
     const byDay = new Map<string, number>();
@@ -309,6 +316,7 @@ export function standingAt(
         effectiveLimit: standing.effectiveLimit,
         exact: standing.exact,
         from: standing.from,
+        leftOut,
         limit: standing.limit,
         overBudget: standing.overBudget,
         ownLimit:

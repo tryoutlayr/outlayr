@@ -128,7 +128,10 @@ export function SharedReportPage({ children, definition, report, shared, updated
                 </div>
                 <ReportCard chart={children} definition={definition} figures={figures} report={report} words={words} />
                 <footer className="text-muted-foreground flex flex-col gap-1.5 pt-4 pb-8 text-[13px] sm:flex-row sm:items-center sm:justify-between sm:pt-5">
-                    <span>{page.footer({ date })}</span>
+                    <span>
+                        {page.footer({ date })}
+                        {shared.leftOut ? ` ${page.leftOut}` : null}
+                    </span>
                     <LocalizedLink className="text-app-tint font-medium" to="/">
                         tryoutlayr.com
                     </LocalizedLink>

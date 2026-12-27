@@ -43,4 +43,13 @@ describe("a rollover budget's figures", () => {
             spent: march,
         });
     });
+
+    // Created on the 15th, it still carries all of January, so a purchase from the 5th is missing from the carry.
+    it("says a carry is incomplete when it leaves out spending from before the budget was created", () => {
+        const unpriced = { ...spend(0, new Date(2026, 0, 5)), unvalued: true };
+        const budget = { ...BUDGET, categoryId: "food", dateCreated: new Date(2026, 0, 15) };
+
+        expect(categoryBudgetFigures(budget, [unpriced], AT).exact).toBeFalsy();
+        expect(categoryBudgetFigures({ ...budget, rollover: false }, [unpriced], AT).exact).toBeTruthy();
+    });
 });

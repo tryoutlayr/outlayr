@@ -90,6 +90,8 @@ export interface Rise {
 export interface Report {
     columns: Column[];
     entries: number;
+    /** How many of `entries` the money leaves out, for want of an exchange rate. */
+    leftOut: number;
     measure: Measure;
     /** The row with the biggest climb from the first column to the last. */
     rise: Rise | null;
@@ -113,9 +115,16 @@ interface Sums {
     earned: number;
     ids: Set<string>;
     spent: number;
+    /** The entries with a value; an average over the others would count them as zero. */
+    valued: Set<string>;
 }
 
-const emptySums = (): Sums => ({ earned: 0, ids: new Set<string>(), spent: 0 });
+const emptySums = (): Sums => ({
+    earned: 0,
+    ids: new Set<string>(),
+    spent: 0,
+    valued: new Set<string>(),
+});
 
 function valueOf(ledger: Pick<Ledger, "currency">, sums: Sums, measure: Measure) {
     switch (measure) {
@@ -132,7 +141,7 @@ function valueOf(ledger: Pick<Ledger, "currency">, sums: Sums, measure: Measure)
             return sums.ids.size;
         }
         default: {
-            return sums.ids.size === 0 ? 0 : round(ledger, sums.spent / sums.ids.size);
+            return sums.valued.size === 0 ? 0 : round(ledger, sums.spent / sums.valued.size);
         }
     }
 }
@@ -304,6 +313,9 @@ interface Placed extends Source {
 
 const add = (sums: Sums, row: LedgerRow) => {
     sums.ids.add(row.id);
+    if (!row.unvalued) {
+        sums.valued.add(row.id);
+    }
     if (row.income) {
         sums.earned += row.amount;
     } else {
@@ -449,6 +461,7 @@ function assembleReport({ books, definition, ledger }: ReportInput): Report {
     return {
         columns,
         entries: sources.length,
+        leftOut: measure === "count" ? 0 : sources.filter(({ row }) => row.unvalued).length,
         measure,
         rise: riseOf(ledger, rows),
         rows,

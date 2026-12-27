@@ -8,7 +8,7 @@ import type { BudgetWindow } from "@outlayr/money/budget-window";
 import { utcDateString } from "@outlayr/money/dates";
 import { allocationsFor } from "@outlayr/money/split";
 import type { PartsByEntry } from "@outlayr/money/split";
-import { sumValuedIn, valueDatedRowsIn } from "@outlayr/money/valuation";
+import { limitQuotes, sumValuedIn, valueDatedRowsIn } from "@outlayr/money/valuation";
 import type { DatedValuable, RateTable } from "@outlayr/money/valuation";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { DEVICE_ZONE } from "@outlayr/money/zoned-calendar";
@@ -27,7 +27,7 @@ import { translateNow } from "@/i18n/runtime";
 import { overBudgetMomentKey, useSeenOverBudgetMoments } from "@/lib/over-budget-moment";
 import { appRuntime } from "@/lib/runtime";
 
-import { useMeta } from "./app-meta";
+import { useGlobalCurrency, useMeta } from "./app-meta";
 import { expenseContributionQuery } from "./budget-spent";
 import { budgetsRepo, nextBudgetStart, trimmedBudgetName } from "./budgets-core";
 import { useCategoryMeta } from "./categories";
@@ -39,7 +39,7 @@ import { useDecoratedRows } from "./transactions";
 import type { TransactionWithCategory } from "./transactions";
 import { lentInTransfers, unsentInOutbox } from "./transactions-core";
 import { usePendingDeletes } from "./use-deferred-delete";
-import { useValuation } from "./use-valuation";
+import { useValuation, useValuationIn } from "./use-valuation";
 
 export { type BudgetSeverity, compareBudgetSeverity } from "@/domain/budget-severity";
 
@@ -231,7 +231,7 @@ export function useMainBudget(
         db.select().from(mainBudget).where(isNull(mainBudget.deletedAt)).limit(1)
     );
     const row = data[0] ?? null;
-    const { displayCurrency, rates } = useValuation(db);
+    const { displayCurrency, rates } = useValuationIn(db, useGlobalCurrency(db), limitQuotes(data));
 
     const zone = useLedgerZone(db);
     const healsDrift = useHealsDrift(db, zone);
@@ -314,7 +314,7 @@ export function usePerCategoryBudgets(
             .orderBy(asc(budgets.dateCreated))
     );
     const categoryMeta = useCategoryMeta(db);
-    const { displayCurrency, rates } = useValuation(db);
+    const { displayCurrency, rates } = useValuationIn(db, useGlobalCurrency(db), limitQuotes(rows));
 
     const zone = useLedgerZone(db);
     const healsDrift = useHealsDrift(db, zone);
@@ -404,7 +404,7 @@ export function useCategoryBudget(db: Database, id: string, nowMs: number, perio
     );
     const row = data[0] ?? null;
     const categoryMeta = useCategoryMeta(db);
-    const { displayCurrency, rates } = useValuation(db);
+    const { displayCurrency, rates } = useValuationIn(db, useGlobalCurrency(db), limitQuotes(data));
 
     const zone = useLedgerZone(db);
     const healsDrift = useHealsDrift(db, zone);

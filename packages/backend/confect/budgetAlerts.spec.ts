@@ -8,6 +8,8 @@ export const BudgetAlert = Schema.Struct({
     budgetId: Schema.String,
     currency: Schema.String,
     effectiveLimit: Schema.Number,
+    /** False when spending with no exchange rate is left out. Unset on a push queued before this field. */
+    exact: Schema.optional(Schema.Boolean),
     kind: Schema.Literals(["category", "overall"]),
     level: Schema.Literals([80, 100]),
     name: Schema.NullOr(Schema.String),

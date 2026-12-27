@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { leftOutBetween } from "@/lib/dashboard-series-ledger";
 import { daysBetween } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
@@ -43,7 +42,7 @@ import { DetailPage, useChanged } from "./budget-detail";
 import { BudgetFlowsProvider } from "./budget-flows";
 import { cadenceOf } from "./cadence";
 import { useBudgetFlows } from "./flow-context";
-import { budgetsOverview, headline, liveMainBudget, statusFor } from "./model";
+import { budgetsOverview, headline, leftOutOf, liveMainBudget, statusFor } from "./model";
 import type { BudgetLine, BudgetsOverview, OpenLine } from "./model";
 import { BUDGET_TABS, OPEN_PREFIX, OVERALL, tabOf } from "./search";
 import type { BudgetTab, BudgetsSearch, SetBudgetsSearch } from "./search";
@@ -1049,9 +1048,10 @@ export function BudgetsBody({ search, setSearch }: { search: BudgetsSearch; setS
     const model = budgetsOverview(ledger, period);
     const hasBudgets = model.lines.length > 0 || model.overall !== null;
     const budgeted = model.overall ? [model.overall, ...model.lines] : model.lines;
-    const leftOut =
-        leftOutBetween(ledger, { accounts: [] }, period) +
-        budgeted.filter((line) => line.standing.ownLimit !== null).length;
+    const leftOut = leftOutOf(
+        budgeted.map((line) => line.standing),
+        ledger.rows.filter((row) => row.unvalued && row.day >= period.from && row.day <= period.to).map((row) => row.id)
+    );
     const tab = tabOf(search);
     const overLines = model.lines.filter((line) => line.status === "over");
     if (model.overall?.status === "over") {

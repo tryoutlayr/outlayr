@@ -273,26 +273,23 @@ interface BudgetLimit {
 }
 
 // Both legs at the window's opening day: the target holds still while the window is spent, and years-old money would
-// make it meaningless beside spending valued at recent days. A window older than the rate history reads at its first
+// make it meaningless beside spending valued at recent days. A leg older than its rate history reads at its first
 // rate, as `restate` does. Null when no rate reaches the limit at all.
 export function limitIn(row: BudgetLimit, windowStart: Date, displayCurrency: string, rates: RateTable): number | null {
     const dateKey = utcDateString(windowStart.getTime());
-    const onDay = valueExactIn(
-        { amount: row.amount, amountUsd: limitUsdOn(row, dateKey, rates), currency: row.currency, dateKey },
-        displayCurrency,
-        rates
-    );
-    if (onDay !== null) {
-        return onDay;
-    }
-    const firstKey = [row.currency, displayCurrency]
-        .flatMap((code) => (code === null ? [] : (rates.earliest(code) ?? [])))
-        .reduce((latest, date) => (date > latest ? date : latest), dateKey);
-    return valueExactIn(
-        { amount: row.amount, amountUsd: limitUsdOn(row, firstKey, rates), currency: row.currency, dateKey: firstKey },
-        displayCurrency,
-        rates
-    );
+    const firstKeyOf = (code: string | null) => {
+        const first = code === null ? null : rates.earliest(code);
+        return first === null || first < dateKey ? dateKey : first;
+    };
+    const amountUsd = limitUsdOn(row, dateKey, rates) ?? limitUsdOn(row, firstKeyOf(row.currency), rates);
+    const valueOn = (key: string) =>
+        valueExactIn({ amount: row.amount, amountUsd, currency: row.currency, dateKey: key }, displayCurrency, rates);
+    return valueOn(dateKey) ?? valueOn(firstKeyOf(displayCurrency));
+}
+
+/** The currencies only a rate can price: those of budgets saved without a USD value. */
+export function limitQuotes(budgets: readonly Pick<BudgetLimit, "amountUsd" | "currency">[]): string[] {
+    return [...new Set(budgets.flatMap((row) => (row.amountUsd === null && row.currency ? [row.currency] : [])))];
 }
 
 /** The stored freeze is the fallback: a stale date still beats no value. */

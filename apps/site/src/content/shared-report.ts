@@ -1,6 +1,7 @@
 export default {
     footer: "Shared from Outlayr. The numbers are a copy made on {{date}}.",
     home: "Outlayr home",
+    leftOut: "Amounts with no exchange rate are left out.",
     largest: "Largest {{dimension}}",
     meta: {
         description: "A report shared from Outlayr, the expense tracker.",
