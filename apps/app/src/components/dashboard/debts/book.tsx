@@ -709,6 +709,7 @@ function ListBlock({
     return (
         <div
             className={cn("relative isolate", phone ? "@min-[40rem]:hidden" : "hidden @min-[40rem]:block")}
+            data-flow={phone ? "phone" : "wide"}
             data-recurring-list
             ref={rowMark}
             tabIndex={-1}

@@ -1045,7 +1045,7 @@ html:active-view-transition-type(dissolve)::view-transition-new(app-content) {
 }
 
 .app-home-meter [data-slot="progress-indicator"] {
-    animation: app-progress-in var(--duration-app-dissolve) var(--ease-app-dissolve) calc(var(--i, 0) * 40ms) both;
+    animation: app-progress-in var(--duration-app-dissolve) var(--ease-app-dissolve) calc(var(--i, 0) * 40ms) backwards;
 }
 
 .app-home-meter [data-slot="progress-indicator"]:dir(rtl) {
@@ -1302,12 +1302,12 @@ div:has(> .app-sheet-phone[data-swipe-direction="down"]) {
     opacity: 1;
 }
 
-[data-marked] :is([data-row-head][data-lit="true"], [data-day][aria-pressed="true"]) {
+[data-marked] [data-carried] {
     background-color: transparent;
 }
 
-[data-marked] [data-row-head][data-lit="true"]:not(:has([data-row-main]:focus-visible))::after,
-[data-marked] [data-day][aria-pressed="true"]:not(:focus-visible)::after {
+[data-marked] [data-row-head][data-carried]:not(:has([data-row-main]:focus-visible))::after,
+[data-marked] [data-day][data-carried]:not(:focus-visible)::after {
     box-shadow: none;
 }
 

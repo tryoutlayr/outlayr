@@ -256,7 +256,7 @@ export function PlanRows({
     const finished = views.length > 0 && views.every((view) => view.finished);
     return (
         <>
-            <div className="relative isolate @max-[39.99rem]:hidden" ref={rowMark}>
+            <div className="relative isolate @max-[39.99rem]:hidden" data-flow="wide" ref={rowMark}>
                 <RowMark />
                 <div
                     className={cn(
@@ -275,7 +275,7 @@ export function PlanRows({
                     <DesktopPlanRow key={view.id} onOpen={onOpen} selected={selected === view.id} view={view} />
                 ))}
             </div>
-            <div className="relative isolate @min-[40rem]:hidden" ref={rowMark}>
+            <div className="relative isolate @min-[40rem]:hidden" data-flow="phone" ref={rowMark}>
                 <RowMark />
                 <div
                     className={cn(

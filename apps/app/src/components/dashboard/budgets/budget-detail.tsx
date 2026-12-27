@@ -772,7 +772,7 @@ function TransactionsSection({ detail }: { detail: BudgetDetail }) {
                     {copy.noSpending}
                 </p>
             ) : (
-                <ul>
+                <ul data-flow="list">
                     {rows.map((row) => (
                         <li
                             className="border-app-rule relative flex min-h-9.5 items-center justify-between gap-3 border-b last:border-b-0"

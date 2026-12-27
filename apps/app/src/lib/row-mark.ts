@@ -27,6 +27,13 @@ function followChoice(list: HTMLElement, { item: chosen, mark: drawn }: MarkOpti
             (each) => each.offsetWidth > 0 && !each.closest("[data-flow-leaving]")
         );
         list.toggleAttribute("data-marked", Boolean(item));
+        if (item !== current) {
+            // Several rows can be lit, and only the one the mark is behind gives up its own fill and ring.
+            delete current?.dataset.carried;
+            if (item) {
+                item.dataset.carried = "";
+            }
+        }
         if (!item) {
             current = undefined;
             return;

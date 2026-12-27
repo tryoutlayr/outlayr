@@ -119,12 +119,18 @@ export function reflow(root: HTMLElement | null) {
         return place;
     };
 
+    /** Where the scroller's window is, from the root's corner, so that nothing out of sight is animated. */
+    const sight = () => {
+        const top = scroller.getBoundingClientRect().top - root.getBoundingClientRect().top;
+        const start = scroller === document.documentElement ? top + scroller.scrollTop : top;
+        return (y: number, height: number) => y < start + scroller.clientHeight && y + height > start;
+    };
+
     /** Reads every place. `arrived` is null when nothing changed but the room around the elements. */
     const settle = (arrived: ReadonlySet<Node> | null) => {
         const before = places;
         const seen = new Map([...before.values()].map((place) => [place.node, { at: drawnAt(place), place }] as const));
-        const top = scroller.getBoundingClientRect().top - root.getBoundingClientRect().top;
-        const bottom = top + scroller.clientHeight;
+        const seenAt = sight();
         const marked = [...root.querySelectorAll<HTMLElement>(MARK)].filter(
             (node) => !node.closest("[data-flow-leaving]")
         );
@@ -157,8 +163,7 @@ export function reflow(root: HTMLElement | null) {
                 place.spring.jump(next);
                 continue;
             }
-            const seenAt = (y: number) => y < bottom && y + height > top;
-            if (!seenAt(from.y) && !seenAt(offset.y)) {
+            if (!seenAt(from.y, height) && !seenAt(offset.y, height)) {
                 place.spring.jump(next);
                 continue;
             }
@@ -188,17 +193,22 @@ export function reflow(root: HTMLElement | null) {
             fill: "both",
         });
 
-    const leave = (place: Place, at: Point, parent: HTMLElement) => {
+    /** Puts a copy of a removed element back where the element was. */
+    const stay = (place: Place, parent: HTMLElement) => {
         const table = parent.closest("table");
         const copy = standIn(place.node, place.node instanceof HTMLTableRowElement ? table : null);
         if (!copy) {
-            return;
+            return null;
         }
         copy.inert = true;
         copy.ariaHidden = "true";
         copy.dataset.flowLeaving = "";
         for (const each of [copy, ...copy.querySelectorAll("[id]")]) {
             each.removeAttribute("id");
+        }
+        // A copy plays no animation, so an amount already on its way out would stand on top of the new one.
+        for (const each of copy.querySelectorAll(".app-money-out")) {
+            each.remove();
         }
         for (const each of copy.querySelectorAll<HTMLElement>(MARK)) {
             // A row that moved on to another group is already travelling there.
@@ -214,15 +224,8 @@ export function reflow(root: HTMLElement | null) {
             translate: "",
             width: `${place.width}px`,
         });
-        (copy instanceof HTMLTableElement ? (table?.parentElement ?? root) : parent).append(copy);
-        const origin = offsetIn(root, copy);
-        copy.style.left = `${at.x - origin.x}px`;
-        copy.style.top = `${at.y - origin.y}px`;
-        leaving.add(copy);
-        fade(copy, [{ opacity: 1 }, { opacity: 0 }], "--duration-app-press").addEventListener("finish", () => {
-            leaving.delete(copy);
-            copy.remove();
-        });
+        (copy instanceof HTMLTableElement ? (table?.parentElement ?? parent) : parent).append(copy);
+        return copy;
     };
 
     let held = 0;
@@ -256,12 +259,33 @@ export function reflow(root: HTMLElement | null) {
             scroller.scrollTop = wanted;
             hold.to({ room: 0 });
         }
-        if (!still) {
-            for (const { node, parent } of gone) {
-                const place = left.get(node);
-                if (place?.node === node && !node.isConnected && !places.has(node.dataset.flow ?? "")) {
-                    leave(place, stood.get(node) ?? { x: 0, y: 0 }, parent);
+        // The browser replays the entrance of everything inside a node that React moves.
+        for (const node of arrived) {
+            const same = node instanceof HTMLElement && before.get(node.dataset.flow ?? "")?.node === node;
+            for (const entrance of same && node.isConnected ? node.getAnimations({ subtree: true }) : []) {
+                if (entrance instanceof CSSAnimation && Number.isFinite(entrance.effect?.getComputedTiming().endTime)) {
+                    entrance.finish();
                 }
+            }
+        }
+        if (!still) {
+            const seenAt = sight();
+            // All copies go in first and are measured after, so that a filtered list lays out once.
+            const copies = gone.flatMap(({ node, parent }) => {
+                const place = left.get(node);
+                const at = stood.get(node) ?? { x: 0, y: 0 };
+                const over = place?.node === node && !node.isConnected && !places.has(node.dataset.flow ?? "");
+                const copy = over && seenAt(at.y, place.height) ? stay(place, parent) : null;
+                return copy ? [{ at, copy }] : [];
+            });
+            for (const { at, copy, origin } of copies.map((each) => ({ ...each, origin: offsetIn(root, each.copy) }))) {
+                copy.style.left = `${at.x - origin.x}px`;
+                copy.style.top = `${at.y - origin.y}px`;
+                leaving.add(copy);
+                fade(copy, [{ opacity: 1 }, { opacity: 0 }], "--duration-app-press").addEventListener("finish", () => {
+                    leaving.delete(copy);
+                    copy.remove();
+                });
             }
             for (const node of arrived) {
                 if (node instanceof HTMLElement && node.isConnected && !before.has(node.dataset.flow ?? "")) {

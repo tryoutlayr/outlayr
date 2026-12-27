@@ -9,25 +9,23 @@ interface Look {
 
 /** An amount fades out before its next value fades in. Rolling or overlapping digits would read as a third amount. */
 export function ChangingAmount({ align = "start", children: text }: Look & { children: string }) {
-    const [shown, setShown] = useState(text);
-    const [leaving, setLeaving] = useState<string | null>(null);
+    const [{ changed, leaving, shown }, setState] = useState({ changed: false, leaving: "", shown: text });
     if (shown !== text) {
-        setLeaving(shown);
-        setShown(text);
+        // While the first amount is still leaving, the one in between has not been seen, and never needs to be.
+        setState({ changed: true, leaving: leaving || shown, shown: text });
     }
     return (
         <span className="relative inline-block">
-            {leaving === null ? null : (
+            {leaving ? (
                 <span
                     aria-hidden
                     className={cn("app-money-out absolute top-0", align === "end" ? "end-0" : "start-0")}
-                    key={`out-${leaving}`}
-                    onAnimationEnd={() => setLeaving(null)}
+                    onAnimationEnd={() => setState((state) => ({ ...state, leaving: "" }))}
                 >
                     {leaving}
                 </span>
-            )}
-            <span className={cn("inline-block", leaving !== null && "app-money-in")} key={text}>
+            ) : null}
+            <span className={cn("inline-block", changed && "app-money-in")} key={text}>
                 {text}
             </span>
         </span>

@@ -300,7 +300,7 @@ export function AllTable({
                 </FilterField>
             </div>
             {groups.length === 0 ? (
-                <Empty className="gap-3 border-0 p-0 py-24">
+                <Empty className="gap-3 border-0 p-0 py-24" data-flow="none">
                     <EmptyHeader className="gap-2">
                         <EmptyTitle className="text-app-heading font-semibold tracking-tight">
                             {copy.all.noMatch}
@@ -321,7 +321,7 @@ export function AllTable({
                     </EmptyContent>
                 </Empty>
             ) : (
-                <div className="@container w-full min-w-0">
+                <div className="@container w-full min-w-0" data-flow="table">
                     <Table className="block w-full">
                         <TableHeader className="block">
                             <TableRow

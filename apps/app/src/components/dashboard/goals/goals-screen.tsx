@@ -440,7 +440,7 @@ function GoalLedger({
                     {phone ? (
                         active.map(row)
                     ) : (
-                        <table className="block w-full" aria-label={copy.sections.active.value}>
+                        <table className="block w-full" aria-label={copy.sections.active.value} data-flow="active">
                             <LedgerHeader />
                             {active.map(row)}
                         </table>
@@ -454,7 +454,11 @@ function GoalLedger({
                         (phone ? (
                             reached.map(row)
                         ) : (
-                            <table className="block w-full" aria-label={copy.sections.reached.value}>
+                            <table
+                                className="block w-full"
+                                aria-label={copy.sections.reached.value}
+                                data-flow="reached-list"
+                            >
                                 <LedgerHeader hidden={active.length > 0} />
                                 {reached.map(row)}
                             </table>
@@ -632,6 +636,19 @@ function GoalsBody({ search, setSearch }: { search: GoalsSearch; setSearch: SetG
             setStep(undefined);
             setSearch({ goal: null }, { replace: true });
         }
+    });
+
+    // A goal deleted on another device takes the keyboard's place with it, so the next one gets it.
+    const order = all.map((view) => view.id).join(" ");
+    useOnChange([order], (_, [before]) => {
+        const gone = before.split(" ").findIndex((id) => !order.split(" ").includes(id));
+        if (gone === -1 || document.activeElement !== document.body) {
+            return undefined;
+        }
+        const openers = document.querySelectorAll<HTMLElement>("[data-goals-list] [data-recurring-opener]");
+        const next = openers[gone] ?? openers[gone - 1] ?? document.querySelector<HTMLElement>("[data-goal-new]");
+        next?.focus({ preventScroll: true });
+        return undefined;
     });
 
     const openRow = (view: GoalView) => {
