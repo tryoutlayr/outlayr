@@ -64,7 +64,8 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
     const width = box.width / scale;
     const height = box.height / scale;
     const color = rgb(engine, style.color);
-    const under = floating ? host.parentElement : track;
+    // A zoom lens lies on its plot. The others start from behind the track, which a swollen pill reaches past.
+    const under = zoom ? track : track.parentElement;
     const surface = backing(engine, under, style.getPropertyValue("--color-app-page"));
     const half = Math.min(width, height) / 2;
     const radius = Math.min(half, Number.parseFloat(style.borderTopLeftRadius) + swell);
@@ -138,7 +139,8 @@ function lensFor(element: HTMLElement, engine: GlassEngine, lift: number, repain
                     back.restore();
                     return;
                 }
-                drawDom(back, track, { ...options, skip: (node) => node !== track });
+                const bar = track.querySelector(":scope > [data-glass=surface]");
+                drawDom(back, track, { ...options, skip: (node) => node !== track && node !== bar });
                 // The tint goes under the labels, so they stay crisp while it clears and comes back.
                 back.globalAlpha = 1 - lift;
                 back.fillStyle = rgbCss(color);
