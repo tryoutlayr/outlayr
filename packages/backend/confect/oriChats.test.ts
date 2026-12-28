@@ -411,6 +411,37 @@ describe("Ori's saved chats", () => {
         await expect(seen()).resolves.toStrictEqual(before);
     });
 
+    it("a refusal that comes late takes nothing from the message sent again since", async () => {
+        const t = convexTest(schema, modules);
+        const { accept, app, ask, open, request } = await person(t);
+        const { run: late } = await open("run-1", "u1", THREAD, ASKED);
+        await vi.advanceTimersByTimeAsync(31_000);
+        await t.finishInProgressScheduledFunctions();
+        await expect(accept("run-2", "u1", THREAD, { question: ASKED })).resolves.toMatchObject({ status: "accepted" });
+        await t.mutation(internal.oriChats.withdraw, { run: late });
+        await expect(request().messages.loadThread(THREAD)).resolves.toMatchObject([ASKED]);
+        await expect(app.query(api.oriChats.get, { threadId: THREAD })).resolves.toMatchObject({ asked: "u1" });
+        await expect(request().runs.get("run-2")).resolves.toMatchObject({ status: "running" });
+        await vi.advanceTimersByTimeAsync(31_000);
+        await t.finishInProgressScheduledFunctions();
+        await ask("run-3", ASKED, PROPOSED);
+        await expect(request().messages.loadThread(THREAD)).resolves.toStrictEqual([ASKED, PROPOSED]);
+    });
+
+    it("a message refused late and sent again after another is not put in the chat twice", async () => {
+        const t = convexTest(schema, modules);
+        const { accept, ask, open, request } = await person(t);
+        const { run: late } = await open("run-1", "u1", THREAD, ASKED);
+        await vi.advanceTimersByTimeAsync(31_000);
+        await t.finishInProgressScheduledFunctions();
+        const thread = [ASKED, said("u2", "Taxi 5"), answered("a2", "change-3")];
+        await ask("run-2", ...thread);
+        await t.mutation(internal.oriChats.withdraw, { run: late });
+        await expect(request().runs.get("run-1")).resolves.toMatchObject({ status: "failed" });
+        await expect(accept("run-3", "u1", THREAD, { question: ASKED })).resolves.toStrictEqual({ status: "settled" });
+        await expect(request().messages.loadThread(THREAD)).resolves.toStrictEqual(thread);
+    });
+
     it("a message is in the chat once it is accepted, also when its reply dies before a word", async () => {
         const t = convexTest(schema, modules);
         const { accept, app, ask, request } = await person(t);

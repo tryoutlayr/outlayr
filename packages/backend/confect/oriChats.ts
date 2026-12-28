@@ -372,17 +372,21 @@ export const updateRun = Effect.fn("OriChats.updateRun")(function* updateRun(
     }
 });
 
-/** Takes back a message that was accepted and then refused, with the chat that began for it. */
+/**
+ * Takes back a message that was accepted and then refused, with the chat that began for it. A refusal can come late:
+ * once the message was sent again, or anything was written after it, it stays, as one that got no answer.
+ */
 export const withdrawRun = Effect.fn("OriChats.withdrawRun")(function* withdrawRun(ctx: MutationCtx, run: Run) {
     const { db } = ctx;
-    const { chatId, prior } = run;
-    yield* settleCapture(ctx, run, false);
-    yield* Effect.promise(() => db.delete(run._id));
+    const { chatId, messageId, prior } = run;
     const chat = yield* Effect.promise(() => db.get(chatId));
-    // Once anything else was written after it, the message stays, as one that got no answer.
-    if (chat === null || prior === undefined || chat.message.revision !== prior.message.revision + 1) {
+    const isLast = chat !== null && prior !== undefined && chat.message.revision === prior.message.revision + 1;
+    if (run.status !== "running" || !isLast || (yield* runsFor(db, chatId, messageId)).length > 1) {
+        yield* endRun(ctx, run, "failed");
         return;
     }
+    yield* settleCapture(ctx, run, false);
+    yield* Effect.promise(() => db.delete(run._id));
     const row = yield* Effect.promise(() => rowsFrom(db, chatId, "message", prior.message.length).first());
     if (row !== null) {
         yield* Effect.promise(() => db.delete(row._id));
