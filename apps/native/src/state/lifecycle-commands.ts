@@ -9,9 +9,9 @@ import { Meta } from "@/data/app-meta-core";
 import { buildArchive, restoreArchive } from "@/data/archive-core";
 import { eraseData } from "@/data/erase";
 import {
+    awaitedMaker,
     belongsToAnotherAccount,
     completeAdoption,
-    isMadeFor,
     localLedgerState,
     prepareAccountAdoption,
     runAdoption,
@@ -31,7 +31,7 @@ import type { AdoptionActions } from "@/domain/ledger-adoption";
 import { activeProfileId } from "@/lib/active-profile";
 import { adoptionEngine } from "@/lib/adoption-engine";
 import { photoTransport } from "@/lib/cloud-photos";
-import { cloudQuery } from "@/lib/convex";
+import { awaitCloudAccount, callsRunAs, cloudQuery } from "@/lib/convex";
 import { isSharedLedger } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
@@ -140,19 +140,33 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
 }) {
     const { accountId, db } = input;
     const profileId = activeProfileId();
+    const maker = yield* awaitedMaker(db);
+    if (maker !== null && maker !== accountId) {
+        // Never confirmed, so what it holds exists only here. It waits for its maker, as a joined ledger does.
+        yield* leaveForPersonal(db);
+        return "defer";
+    }
+    if (maker !== null) {
+        yield* awaitCloudAccount(accountId);
+    }
     const joined = profileId === undefined ? null : yield* reconcileJoinedLedger(profileId, db, accountId);
     if (joined !== null) {
         return joined;
     }
-    const madeForAccount = profileId !== undefined && (yield* isMadeFor(db, accountId));
-    yield* prepareAccountAdoption(db, accountId);
     const engine = adoptionEngine(db);
     // It opened before this check, so a replace could wipe an entry being written, and both sides are one profile's.
-    if (madeForAccount) {
+    // Ahead of the reset below, which would take the maker's name off one whose first adoption was cut short.
+    if (maker !== null) {
+        if (!callsRunAs(accountId)) {
+            return "defer";
+        }
         yield* yieldUnedited(db);
-        yield* completeAdoption(db, engine, RESUME_ADOPTION, accountId);
+        yield* completeAdoption(db, engine, RESUME_ADOPTION, accountId).pipe(
+            Effect.tapError(() => Meta.set(db, "syncAccountSubject", maker))
+        );
         return "settled";
     }
+    yield* prepareAccountAdoption(db, accountId);
     const remote = engine ? yield* engine.accountLedger() : "unknown";
     const plan = adoptionPlan(yield* localLedgerState(db), remote);
     if (plan === "ask") {

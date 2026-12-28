@@ -93,9 +93,12 @@ export const belongsToAnotherAccount = Effect.fn("LedgerAdoption.belongsToAnothe
     }
 );
 
-/** A profile this phone made while signed in as this account. Nobody else's entries can be in it. */
-export const isMadeFor = Effect.fn("LedgerAdoption.isMadeFor")(function* isMadeFor(db: Database, accountId: string) {
-    return (yield* Meta.get(db, "profileMadeHere")) && (yield* getSyncAccountSubject(db)) === accountId;
+/** Whom this phone made the open profile for, until that account is confirmed. Null for any other ledger. */
+export const awaitedMaker = Effect.fn("LedgerAdoption.awaitedMaker")(function* awaitedMaker(db: Database) {
+    if (!(yield* Meta.get(db, "profileMadeHere")) || (yield* adoptedAccount(db)) !== null) {
+        return null;
+    }
+    return yield* getSyncAccountSubject(db);
 });
 
 export const markAdopted = Effect.fn("LedgerAdoption.markAdopted")(function* markAdopted(

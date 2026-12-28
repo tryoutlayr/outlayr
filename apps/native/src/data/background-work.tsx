@@ -76,6 +76,8 @@ export function BackgroundWork() {
     const proEntitled = useProEntitled();
     const cloudAuthenticated = useCloudAuthenticated();
     const { accountId } = useAuthSession();
+    // A ledger can open before its account is confirmed, and the photos it holds go up once that turns sync on.
+    const syncEnabled = useMeta(db, "syncEnabled");
     const syncSubject = useMeta(db, "syncAccountSubject");
 
     if (!started) {
@@ -95,7 +97,7 @@ export function BackgroundWork() {
             {enrichmentOn ? <EnrichmentSyncMount db={db} /> : null}
             {cloudAuthenticated && accountId !== null ? <JoinedProfilesMount /> : null}
             {cloudAuthenticated && accountId !== null ? <BankBalanceRefreshMount /> : null}
-            {cloudPaused ? null : <PhotoSyncMount db={db} />}
+            {cloudPaused || !syncEnabled ? null : <PhotoSyncMount db={db} />}
             {cloudPaused ? null : <SyncEngineMount db={db} />}
             {cloudPaused ? null : <SyncLimitReleaseMount db={db} />}
         </>

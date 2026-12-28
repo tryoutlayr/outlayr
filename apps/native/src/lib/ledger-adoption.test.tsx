@@ -89,8 +89,11 @@ describe("ledgerAdoptionProvider", () => {
         expect(getByText("settled")).toBeTruthy();
     });
 
-    it("keeps holding a profile this phone made for someone else", async () => {
+    it("keeps a profile made for someone else covered, whatever its check reports", async () => {
         mockMeta = { profileMadeHere: true, syncAccountSubject: "acct-2" };
+        mockPro = { locked: true, pending: false };
+        mockRegion = "DE";
+        mockReconcile.mockResolvedValueOnce("defer");
         const { getByText } = await render(adoption());
         await act(async () => undefined);
 
@@ -108,6 +111,21 @@ describe("ledgerAdoptionProvider", () => {
         }
 
         expect(mockReconcile).toHaveBeenCalledTimes(3);
+    });
+
+    it("checks again when the account connects just before a running check gives up", async () => {
+        let giveUp: (outcome: string) => void = () => undefined;
+        mockReconcile.mockReturnValueOnce(
+            new Promise((resolve) => {
+                giveUp = resolve;
+            })
+        );
+        await render(adoption());
+        await act(async () => setCloudSession("account", "acct-1"));
+        await act(async () => giveUp("defer"));
+        await act(async () => setCloudSession(null));
+
+        expect(mockReconcile).toHaveBeenCalledTimes(2);
     });
 
     it("runs one adoption per account and keeps it resolving until reconciliation reports", async () => {

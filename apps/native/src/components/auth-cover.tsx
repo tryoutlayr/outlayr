@@ -57,7 +57,11 @@ function RestoringScreen() {
         Meta.getSync(profileRegistry(), "ledgerAdoption") === accountId;
 
     return (
-        <View className="bg-background absolute inset-0 items-center justify-center gap-6 px-8">
+        <View
+            accessibilityLiveRegion="polite"
+            accessibilityViewIsModal
+            className="bg-background absolute inset-0 items-center justify-center gap-6 px-8"
+        >
             {slow && offline ? (
                 <Text className="text-muted text-subtitle text-center">{t("recovery.offline")}</Text>
             ) : null}

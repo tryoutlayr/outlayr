@@ -237,8 +237,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                     >
                         <UpdateRequiredGate>
                             <BackgroundWork />
-                            <AuthCover>
-                                <AppLockGate>
+                            <AppLockGate>
+                                <AuthCover>
                                     <RootStack />
                                     <Analytics />
                                     <UpdateSheet />
@@ -247,8 +247,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                                     <ProductNewsSheet />
                                     <PaymentAlertsSheet />
                                     <CelebrationConfetti />
-                                </AppLockGate>
-                            </AuthCover>
+                                </AuthCover>
+                            </AppLockGate>
                         </UpdateRequiredGate>
                     </ThemeProvider>
                 </RouteGate>

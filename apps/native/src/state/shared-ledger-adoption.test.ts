@@ -126,6 +126,7 @@ import type { Database } from "@/db/client";
 import { accounts, categories, mainBudget, outbox, profiles, transactions } from "@/db/schema";
 import { databaseNameFor } from "@/domain/profiles";
 import { syncTransport } from "@/lib/cloud-sync";
+import { setCloudSession } from "@/lib/convex";
 import { resetJoinedProfiles } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
@@ -207,6 +208,7 @@ async function dispatch<Input>(
 
 const signIn = async (account: SeededIdentity) => {
     mockAccount = account;
+    setCloudSession("account", account.subject);
     const outcome = await run(reconcileAdoption({ accountId: account.subject, db: openLedger() }));
     reopenDrains();
     return outcome;
@@ -486,6 +488,21 @@ describe("a profile made without a connection", () => {
             (await openLedger().select().from(categories)).length
         );
         expect(Meta.getSync(elsewhere, "currency")).toBe("EUR");
+    });
+
+    it("waits for the account it was made for when someone else signs in", async () => {
+        const other = await seedProUser(mockServer);
+        await openLedger().insert(transactions).values(entry("Offline"));
+
+        await signIn(other);
+        expect(mockOpenProfile).toBeUndefined();
+        await expect(serverNotes(other)).resolves.toStrictEqual([]);
+
+        mockAccount = maker;
+        await expect(openHome(maker)).resolves.toBe(true);
+        await expect(signIn(maker)).resolves.toBe("settled");
+        await sync();
+        await expect(serverNotes(maker)).resolves.toStrictEqual(["Offline"]);
     });
 
     it("lets an erase made elsewhere win over what this phone had before it", async () => {

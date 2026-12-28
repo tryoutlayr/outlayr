@@ -47,12 +47,18 @@ export function useLedgerAdoption(): LedgerAdoption {
     return useContext(LedgerAdoptionContext);
 }
 
-function shownStatus(
-    holding: boolean,
-    skipping: boolean,
-    reconciled: AdoptionStatus,
-    opensNow: boolean
-): AdoptionStatus {
+interface StatusProbe {
+    anothers: boolean;
+    holding: boolean;
+    opensNow: boolean;
+    reconciled: AdoptionStatus;
+    skipping: boolean;
+}
+
+function shownStatus({ anothers, holding, opensNow, reconciled, skipping }: StatusProbe): AdoptionStatus {
+    if (anothers) {
+        return "resolving";
+    }
     if (skipping) {
         return "settled";
     }
@@ -72,11 +78,13 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     const adoptedAccount = useMeta(db, "ledgerAdoption");
     const settled = accountId != null && adoptedAccount === accountId;
 
-    // A profile this phone made for the signed-in account opens without a connection, and its check runs behind it.
-    // Kept from the first render, since the check can clear the account's name for a moment.
     const madeHere = useMeta(db, "profileMadeHere");
-    const [madeFor] = useState(useMeta(db, "syncAccountSubject"));
-    const opensNow = madeHere && accountId != null && madeFor === accountId;
+    const madeFor = useMeta(db, "syncAccountSubject");
+    const waitsForMaker = madeHere && accountId != null && adoptedAccount === null && madeFor !== null;
+    // A profile this phone made for the signed-in account opens without a connection, and its check runs behind it.
+    const opensNow = waitsForMaker && madeFor === accountId;
+    // Made for someone else: it stays covered while the check leaves it, whatever the check reports.
+    const anothers = waitsForMaker && madeFor !== accountId;
 
     const [reconciled, setReconciled] = useState<AdoptionStatus>("resolving");
     const [failed, setFailed] = useState(false);
@@ -87,7 +95,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     // A free account reconciles like a Pro one, except on an EEA/UK device until the person opts in with the sheet
     // or the Settings switch.
     // A joined profile syncs from the moment it is joined, so it never waits for that yes.
-    const optInGate = inOptInRegion(regionCode) && freeSyncOptIn !== accountId && !activeLedgerIsJoined();
+    const optInGate = inOptInRegion(regionCode) && freeSyncOptIn !== accountId && !anothers && !activeLedgerIsJoined();
     // Held while the entitlement resolves on a device that asks first: settling hands the local ledger to
     // `RootStack`, and a Pro customer editing it before reconciliation would turn an automatic adoption into a merge.
     const holding = accountId != null && !settled && optInGate && entitlementPending;
@@ -95,7 +103,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     // reconciles, because settling would claim a check that never ran.
     const skipping = !holding && (accountId == null || settled || (optInGate && confirmedFree));
     const reconcilingFor = holding || skipping ? null : accountId;
-    const status = shownStatus(holding, skipping, reconciled, opensNow);
+    const status = shownStatus({ anothers, holding, opensNow, reconciled, skipping });
 
     const [startedFor, setStartedFor] = useState<string | null>(null);
     if (reconcilingFor !== startedFor) {
@@ -167,7 +175,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
         );
     };
 
-    const value = { choose, failed, status, unconfirmed: opensNow && !skipping };
+    const value = { choose, failed, status, unconfirmed: accountId != null && !settled && !skipping };
 
     // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches the object for this provider.
     return <LedgerAdoptionContext.Provider value={value}>{children}</LedgerAdoptionContext.Provider>;

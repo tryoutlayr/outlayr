@@ -40,6 +40,17 @@ export const createAdoptionSlot = (accountId: string): AdoptionSlot => ({
     retry: createAdoptionRetry(),
 });
 
+/** Waits out a check already running, or one that fails right after the account connected would miss its retry. */
+export const retryReconcile = Effect.fn("AdoptionRetry.retryReconcile")(function* retryReconcile<E, R>(
+    slot: AdoptionSlot,
+    reconcile: Effect.Effect<void, E, R>
+) {
+    if (slot.inFlight !== null) {
+        yield* Deferred.await(slot.inFlight);
+    }
+    return yield* slot.retry.run(reconcile);
+});
+
 export const reconcileOnce = Effect.fn("AdoptionRetry.reconcileOnce")(function* reconcileOnce<E, R>(
     slot: AdoptionSlot,
     reconcile: Effect.Effect<AdoptionOutcome, E, R>

@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 
-import { reconcileOnce } from "@/data/adoption-retry";
+import { reconcileOnce, retryReconcile } from "@/data/adoption-retry";
 import type { AdoptionSlot, ReconciledStatus } from "@/data/adoption-retry";
 import type { Database } from "@/db/client";
 import { appRuntime } from "@/lib/runtime";
@@ -25,6 +25,6 @@ export const reconcileLedgerCommand = createRuntimeCommand(appRuntime, {
 });
 
 export const retryLedgerReconcileCommand = createRuntimeCommand(appRuntime, {
-    execute: (input: ReconcileInput) => input.slot.retry.run(reconcileAndReport(input)),
+    execute: (input: ReconcileInput) => retryReconcile(input.slot, reconcileAndReport(input)),
     label: "adoption:retry-reconcile-ledger",
 });
