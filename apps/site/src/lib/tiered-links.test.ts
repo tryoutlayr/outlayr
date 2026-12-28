@@ -2,7 +2,6 @@ import { isPublished, pathWithoutLocale } from "@outlayr/shared/i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import { isCmsPath } from "./cms-paths";
-import type { PageRef } from "./site";
 import {
     CARDS,
     LINKS,
@@ -69,17 +68,16 @@ it("spots links from a page that sells to one that informs, however they are wri
     expect(leadsDown("/privacy", "/support")).toBe(false);
 });
 
-it("drops links the page already has and pages its language lacks", () => {
+it("drops links the page already has in its text", () => {
     const linked = pagesLinkedIn(
         JSON.stringify([
             { markDefs: [{ _type: "link", href: "/es/compare/spendee" }] },
             "Compare [plans](/pricing#pro) first",
         ])
     );
-    const show = (published: (path: PageRef) => boolean) =>
-        tieredLinks("/compare/wallet", "en", { linked, published }).map(([to]) => to);
-    expect(show(() => true)).toEqual(["/guides/multi-currency-expense-tracker"]);
-    expect(show((path) => !path.startsWith("/guides"))).toEqual([]);
+    expect(tieredLinks("/compare/wallet", "en", linked).map(([to]) => to)).toEqual([
+        "/guides/multi-currency-expense-tracker",
+    ]);
 });
 
 it("trades a Tier 2 page's informational cards and leaves a Tier 3 page's alone", () => {

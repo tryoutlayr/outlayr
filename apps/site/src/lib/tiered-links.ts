@@ -352,7 +352,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/pricing", "cuánto cuesta Outlayr"],
         ],
         "/compare/fintonic": [
-            ["/pricing", "plan gratis y plan Pro de Outlayr"],
+            ["/pricing", "planes gratis y Pro de Outlayr"],
             ["/", "app para controlar gastos"],
         ],
         "/compare/goodbudget": [
@@ -363,7 +363,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         "/compare/monarch": [["/pricing", "cuánto cuesta Outlayr"]],
         "/compare/monefy": [
             ["/guides/best-expense-tracker-apps", "la mejor app para controlar gastos"],
-            ["/pricing", "plan gratis y plan Pro de Outlayr"],
+            ["/pricing", "planes gratis y Pro de Outlayr"],
             ["/", "app para controlar gastos"],
         ],
         "/compare/money-lover": [
@@ -375,7 +375,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/pricing", "cuánto cuesta Outlayr"],
         ],
         "/compare/rocket-money": [
-            ["/pricing", "plan gratis y plan Pro de Outlayr"],
+            ["/pricing", "planes gratis y Pro de Outlayr"],
             ["/", "app para controlar suscripciones"],
         ],
         "/compare/spendee": [
@@ -387,11 +387,11 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/spendee", "Outlayr vs Spendee"],
             ["/pricing", "cuánto cuesta Outlayr"],
         ],
-        "/compare/ynab": [["/pricing", "plan gratis y plan Pro de Outlayr"]],
+        "/compare/ynab": [["/pricing", "planes gratis y Pro de Outlayr"]],
         "/countries/argentina": [["/", "app de control de gastos Outlayr"]],
         "/countries/colombia": [
             ["/countries/mexico", "controlar gastos en México"],
-            ["/", "app para registrar gastos Outlayr"],
+            ["/", "app de Outlayr para registrar gastos"],
         ],
         "/countries/mexico": [["/countries/colombia", "controlar gastos en Colombia, de Nequi a Addi"]],
         "/countries/venezuela": [["/", "control de gastos de código abierto"]],
@@ -407,7 +407,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         ],
         "/guides/apple-pay-expense-tracker": [
             ["/guides/ai-expense-tracker", "registrar un gasto en una frase"],
-            ["/", "app para registrar gastos Outlayr"],
+            ["/", "app de Outlayr para registrar gastos"],
         ],
         "/guides/best-budget-apps": [["/", "app de presupuesto personal"]],
         "/guides/best-budget-apps-canada": [["/", "control de gastos de código abierto"]],
@@ -422,7 +422,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         ],
         "/guides/best-expense-tracker-apps-brazil": [
             ["/guides/best-expense-tracker-apps-latin-america", "apps para controlar gastos en Latinoamérica"],
-            ["/", "app para registrar gastos Outlayr"],
+            ["/", "app de Outlayr para registrar gastos"],
         ],
         "/guides/best-expense-tracker-apps-latin-america": [
             ["/countries/mexico", "control de tarjetas y mensualidades en México"],
@@ -431,7 +431,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         "/guides/best-multi-currency-budget-apps": [["/", "app de control de gastos Outlayr"]],
         "/guides/best-open-source-expense-tracker-apps": [
             ["/compare/monefy", "Outlayr como alternativa a Monefy"],
-            ["/", "app para registrar gastos Outlayr"],
+            ["/", "app de Outlayr para registrar gastos"],
         ],
         "/guides/best-subscription-tracker-apps": [
             ["/guides/best-expense-tracker-apps", "comparativa de apps de gastos"],
@@ -500,7 +500,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         ],
         "/guides/mint-alternative": [
             ["/guides/best-budget-apps-canada", "las mejores apps de presupuesto en Canadá"],
-            ["/", "app para registrar gastos Outlayr"],
+            ["/", "app de Outlayr para registrar gastos"],
         ],
         "/guides/multi-currency-expense-tracker": [
             ["/guides/best-multi-currency-budget-apps", "apps de presupuesto en varias monedas"],
@@ -514,11 +514,11 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         ],
         "/guides/receipt-scanner": [
             ["/guides/apple-pay-expense-tracker", "control de gastos con Apple Pay"],
-            ["/", "app para registrar gastos Outlayr"],
+            ["/", "app de Outlayr para registrar gastos"],
         ],
         "/guides/subscription-tracker": [
             ["/", "control de gastos de código abierto"],
-            ["/pricing", "plan gratis y plan Pro de Outlayr"],
+            ["/pricing", "planes gratis y Pro de Outlayr"],
         ],
         "/guides/track-money-sent-home": [
             ["/blog/paid-in-one-currency-spending-in-another", "cobrar en una moneda y gastar en otra"],
@@ -529,7 +529,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/blog/free-rocket-money-alternative", "alternativas gratis a Rocket Money"],
             ["/blog/what-happened-to-truebill", "qué pasó con Truebill"],
         ],
-        "/guides/ynab-alternatives": [["/", "app para registrar gastos Outlayr"]],
+        "/guides/ynab-alternatives": [["/", "app de Outlayr para registrar gastos"]],
         "/help/can-i-track-expenses-in-several-currencies": [
             ["/blog/spending-abroad-without-losing-the-thread", "gastar en el exterior sin perder la cuenta"],
         ],
@@ -598,7 +598,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/goodbudget", "o Outlayr como alternativa ao Goodbudget"],
             ["/pricing", "quanto custa o Outlayr"],
         ],
-        "/compare/fintonic": [["/pricing", "plano grátis e Pro do Outlayr"]],
+        "/compare/fintonic": [["/pricing", "planos grátis e Pro do Outlayr"]],
         "/compare/goodbudget": [
             ["/compare/ynab", "alternativa ao YNAB"],
             ["/compare/everydollar", "o Outlayr como alternativa ao EveryDollar"],
@@ -610,7 +610,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         ],
         "/compare/monefy": [
             ["/compare/wallet", "o Outlayr como alternativa ao Wallet by BudgetBakers"],
-            ["/pricing", "plano grátis e Pro do Outlayr"],
+            ["/pricing", "planos grátis e Pro do Outlayr"],
         ],
         "/compare/money-lover": [
             ["/compare/spendee", "o Outlayr como alternativa ao Spendee"],
@@ -620,7 +620,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/money-lover", "o Outlayr como alternativa ao Money Lover"],
             ["/pricing", "quanto custa o Outlayr"],
         ],
-        "/compare/rocket-money": [["/pricing", "plano grátis e Pro do Outlayr"]],
+        "/compare/rocket-money": [["/pricing", "planos grátis e Pro do Outlayr"]],
         "/compare/spendee": [
             ["/compare/wallet", "Outlayr vs Wallet by BudgetBakers"],
             ["/pricing", "planos e preços do Outlayr"],
@@ -630,7 +630,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/monarch", "o Outlayr como alternativa ao Monarch"],
             ["/pricing", "quanto custa o Outlayr"],
         ],
-        "/compare/ynab": [["/pricing", "plano grátis e Pro do Outlayr"]],
+        "/compare/ynab": [["/pricing", "planos grátis e Pro do Outlayr"]],
         "/guides/50-30-20-rule": [["/compare/goodbudget", "Outlayr vs Goodbudget"]],
         "/guides/best-expense-tracker-apps-brazil": [
             ["/guides/split-expenses", "como dividir a conta com Pix"],
@@ -690,7 +690,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/pricing", "combien coûte Outlayr"],
             ["/", "application de budget open source"],
         ],
-        "/compare/fintonic": [["/pricing", "formule gratuite et Pro d’Outlayr"]],
+        "/compare/fintonic": [["/pricing", "formules gratuite et Pro d’Outlayr"]],
         "/compare/goodbudget": [
             ["/compare/ynab", "alternative à YNAB"],
             ["/compare/everydollar", "Outlayr comme alternative à EveryDollar"],
@@ -702,7 +702,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         ],
         "/compare/monefy": [
             ["/compare/wallet", "Outlayr comme alternative à Wallet by BudgetBakers"],
-            ["/pricing", "formule gratuite et Pro d’Outlayr"],
+            ["/pricing", "formules gratuite et Pro d’Outlayr"],
         ],
         "/compare/money-lover": [
             ["/compare/spendee", "Outlayr comme alternative à Spendee"],
@@ -712,7 +712,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/money-lover", "Outlayr comme alternative à Money Lover"],
             ["/pricing", "combien coûte Outlayr"],
         ],
-        "/compare/rocket-money": [["/pricing", "formule gratuite et Pro d’Outlayr"]],
+        "/compare/rocket-money": [["/pricing", "formules gratuite et Pro d’Outlayr"]],
         "/compare/spendee": [
             ["/compare/wallet", "Outlayr vs Wallet by BudgetBakers"],
             ["/pricing", "offres et tarifs d’Outlayr"],
@@ -722,7 +722,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/monarch", "Outlayr comme alternative à Monarch"],
             ["/pricing", "combien coûte Outlayr"],
         ],
-        "/compare/ynab": [["/pricing", "formule gratuite et Pro d’Outlayr"]],
+        "/compare/ynab": [["/pricing", "formules gratuite et Pro d’Outlayr"]],
         "/guides/best-budget-apps-canada": [["/", "application de suivi des dépenses Outlayr"]],
         "/guides/best-budget-apps-france": [
             ["/compare/fintonic", "Outlayr comme alternative à Fintonic"],
@@ -769,7 +769,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/goodbudget", "Outlayr als Alternative zu Goodbudget"],
             ["/pricing", "was Outlayr kostet"],
         ],
-        "/compare/fintonic": [["/pricing", "Outlayr kostenlos oder Pro"]],
+        "/compare/fintonic": [["/pricing", "Gratis- und Pro-Tarife von Outlayr"]],
         "/compare/goodbudget": [
             ["/compare/ynab", "Alternative zu YNAB"],
             ["/compare/everydollar", "Outlayr als Alternative zu EveryDollar"],
@@ -781,7 +781,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
         ],
         "/compare/monefy": [
             ["/compare/wallet", "Outlayr als Alternative zu Wallet by BudgetBakers"],
-            ["/pricing", "Outlayr kostenlos oder Pro"],
+            ["/pricing", "Gratis- und Pro-Tarife von Outlayr"],
         ],
         "/compare/money-lover": [
             ["/compare/spendee", "Outlayr als Alternative zu Spendee"],
@@ -791,7 +791,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/money-lover", "Outlayr als Alternative zu Money Lover"],
             ["/pricing", "was Outlayr kostet"],
         ],
-        "/compare/rocket-money": [["/pricing", "Outlayr kostenlos oder Pro"]],
+        "/compare/rocket-money": [["/pricing", "Gratis- und Pro-Tarife von Outlayr"]],
         "/compare/spendee": [
             ["/compare/wallet", "Outlayr vs. Wallet by BudgetBakers"],
             ["/pricing", "Tarife und Preise von Outlayr"],
@@ -801,7 +801,7 @@ export const LINKS: ByLocale<Readonly<Record<string, readonly TieredLink[]>>> = 
             ["/compare/monarch", "Outlayr als Alternative zu Monarch"],
             ["/pricing", "was Outlayr kostet"],
         ],
-        "/compare/ynab": [["/pricing", "Outlayr kostenlos oder Pro"]],
+        "/compare/ynab": [["/pricing", "Gratis- und Pro-Tarife von Outlayr"]],
         "/guides/expense-tracker-template": [["/compare/wallet", "Alternative zu Wallet by BudgetBakers"]],
         "/help/can-i-track-expenses-in-several-currencies": [
             ["/compare/wallet", "Outlayr als Alternative zu Wallet by BudgetBakers"],
@@ -1196,37 +1196,35 @@ export const TOPICS: ByLocale<readonly Topic[]> = {
     ],
 };
 
-type Place = "body" | "card";
-type OwnWords = Readonly<Record<string, Readonly<Record<string, Partial<Record<Place, string>>>>>>;
+type Renames = ByLocale<Readonly<Record<string, Readonly<Record<string, string>>>>>;
 
-/** Links the CMS already has, whose words change on one page and only in one place. */
-const OWN_WORDS: ByLocale<OwnWords> = {
-    en: {
-        "/guides/free-open-source-ynab-alternatives": { "/compare/ynab": { body: "Outlayr as a YNAB alternative" } },
-    },
+/** Words for a card in place of its target's title, by page and target. */
+const CARD_NAMES: Renames = {
     es: {
-        "/guides/what-is-rocket-money": { "/compare/rocket-money": { card: "Alternativa a Rocket Money" } },
+        "/guides/what-is-rocket-money": { "/compare/rocket-money": "Alternativa a Rocket Money" },
         "/tools/subscription-cost-calculator": {
-            "/guides/best-subscription-tracker-apps": { card: "Gestor de suscripciones con recordatorios" },
+            "/guides/best-subscription-tracker-apps": "Gestor de suscripciones con recordatorios",
         },
     },
 };
 
-export const ownWords = (page: string, target: string, locale: SiteLocale, place: Place) =>
-    OWN_WORDS[locale]?.[page]?.[target]?.[place];
+export const cardName = (page: string, target: string, locale: SiteLocale) => CARD_NAMES[locale]?.[page]?.[target];
+
+/** Words for a link in CMS text in place of its own, by page and the words it has. */
+const ANCHORS: Renames = {
+    en: { "/guides/free-open-source-ynab-alternatives": { details: "Outlayr as a YNAB alternative" } },
+};
+
+export const anchorFor = (page: string, words: string, locale: SiteLocale) => ANCHORS[locale]?.[page]?.[words];
 
 const topicOf = (path: string, locale: SiteLocale) =>
     TOPICS[locale]?.find(({ posts }) => posts.some((slug) => path === `/blog/${slug}`));
 
-/** The links a page adds, minus those it already carries and those with no page in its language. */
-export function tieredLinks(
-    page: string,
-    locale: SiteLocale,
-    { linked, published }: { linked: ReadonlySet<string>; published: (path: PageRef) => boolean }
-): TieredLink[] {
+/** The links a page adds, minus those it already carries. Their targets may not be published in its language. */
+export function tieredLinks(page: string, locale: SiteLocale, linked: ReadonlySet<string>): TieredLink[] {
     const pillar = topicOf(page, locale)?.pillar;
     const links = LINKS[locale]?.[page] ?? (pillar ? [pillar] : []);
-    return links.filter(([to]) => !linked.has(to) && published(to));
+    return links.filter(([to]) => !linked.has(to));
 }
 
 /** The related pages to show as cards: a Tier 2 page trades the ones that inform for its own replacements. */

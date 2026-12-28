@@ -30,10 +30,12 @@ const index = posts.findIndex((post) => post.slug === slug);
 const found = postData(data);
 const { body, ...fields } = found;
 const { linked, links } = await internalLinks(`/blog/${slug}`, locale, { json: JSON.stringify(body), related: [] });
-const related = topicPosts(slug, locale).find(
-    (other) => !linked.has(`/blog/${other}`) && posts.some((post) => post.slug === other)
-);
-const next = posts.find((post) => post.slug === related) ?? posts[index + 1] ?? posts[index - 1] ?? null;
+const readNext = [
+    ...topicPosts(slug, locale).flatMap((other) => posts.find((candidate) => candidate.slug === other) ?? []),
+    ...posts.slice(index + 1),
+    ...posts.slice(0, Math.max(index, 0)).toReversed(),
+];
+const next = readNext.find((other) => !linked.has(`/blog/${other.slug}`)) ?? null;
 const post = {
     ...fields,
     next: next ? { slug: next.slug, title: next.title } : null,

@@ -73,15 +73,6 @@ export function cmsLinks(rows: readonly PublishedRow[]) {
     }
 
     return {
-        /** Whether a page is published in this very language, with no fallback to another. */
-        has(path: string, locale: SiteLocale): boolean {
-            const target = cmsTarget(path);
-            return (
-                (target && entries.get(target.kind))?.some(
-                    (entry) => entry.locale === locale && (target.slug === undefined || entry.slug === target.slug)
-                ) ?? false
-            );
-        },
         /** The href to write for an internal link, or undefined to leave it as is. */
         href(href: string): string | undefined {
             if (!href.startsWith("/") || href.startsWith("//")) {
