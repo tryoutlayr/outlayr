@@ -44,8 +44,9 @@ async function reply(durable: StreamDurability) {
 }
 
 test("a reply to a deleted chat gives its capture back and says the chat is gone", async () => {
-    const refused = new StreamUnavailable({ reason: "refused" });
-    await expect(reply(log(() => Promise.reject(refused)))).resolves.toStrictEqual({ back: 1, gone: true, landed: 0 });
+    // Each write is refused on its own, and the library sends no code for two different errors.
+    const refusing = log(() => Promise.reject(new StreamUnavailable({ reason: "refused" })));
+    await expect(reply(refusing)).resolves.toStrictEqual({ back: 1, gone: true, landed: 0 });
 });
 
 test("a reply that was answered keeps its capture", async () => {
