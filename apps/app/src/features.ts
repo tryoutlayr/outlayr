@@ -188,6 +188,8 @@ export const features = {
             { press: 'text="Breakdown"' },
             { press: 'text="Electronics"' },
             { see: "Installment 4 of 6" },
+            { press: 'label="iPhone 16"' },
+            { see: "Installments paid" },
         ],
     },
     emailSettings: {
