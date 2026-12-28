@@ -8,6 +8,7 @@ import { InstrumentSerif_400Regular } from "@expo-google-fonts/instrument-serif/
 import { useConvexAuth } from "convex/react";
 import { DrizzleQueryError } from "drizzle-orm";
 import { useFonts } from "expo-font";
+import { NavigationBar } from "expo-navigation-bar";
 import { setNotificationHandler } from "expo-notifications";
 import type { ErrorBoundaryProps, NativeStackNavigationOptions } from "expo-router";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from "expo-router";
@@ -227,6 +228,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
             <LedgerAdoptionProvider>
                 <RouteGate hideSplash={hideSplash} splashHidden={splashHidden}>
                     <StatusBar style={isDark ? "light" : "dark"} />
+                    {/* React Native picks Android's bar once, at launch, from the phone's theme. */}
+                    <NavigationBar style={isDark ? "light" : "dark"} />
 
                     <ThemeProvider
                         value={{

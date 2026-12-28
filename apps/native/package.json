@@ -70,6 +70,7 @@
         "expo-local-authentication": "~58.0.3",
         "expo-localization": "~58.0.5",
         "expo-mesh-gradient": "~58.0.4",
+        "expo-navigation-bar": "~58.0.4",
         "expo-network": "~58.0.6",
         "expo-notifications": "~58.1.12",
         "expo-quick-actions": "^6.0.2",
