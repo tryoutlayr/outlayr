@@ -17,5 +17,6 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
 export default {
 ["fileEmailRead"]: RegisteredConvexFunction.register({ ...definitions["fileEmailRead"], handler: forward(definitions["fileEmailRead"].handler) }),
 ["moveQuestions"]: RegisteredConvexFunction.register({ ...definitions["moveQuestions"], handler: forward(definitions["moveQuestions"].handler) }),
+["sources"]: RegisteredConvexFunction.register({ ...definitions["sources"], handler: forward(definitions["sources"].handler) }),
 ["answerMove"]: RegisteredConvexFunction.register({ ...definitions["answerMove"], handler: forward(definitions["answerMove"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../emailFiling.spec")["default"]>;

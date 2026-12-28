@@ -72,6 +72,7 @@ const TYPED_LATE_MS = 3 * HOUR_MS;
 const REVERSAL_SPAN_MS = 3 * DAY_MS;
 const REFERENCED_REVERSAL_MS = 30 * DAY_MS;
 const QUESTIONS = 50;
+const SOURCES = 200;
 
 const FEE_WORD = new Map([
     ["de", "Gebühr"],
@@ -1385,6 +1386,32 @@ const moveQuestions = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const sources = FunctionImpl.make(
+    spec,
+    "sources",
+    Effect.fn("EmailFiling.sources")(function* sources() {
+        const userId = yield* optionalUserId(yield* QueryCtx);
+        if (userId === null) {
+            return [];
+        }
+        const recent = yield* (yield* DatabaseReader)
+            .table(emailEntriesTable)
+            .index("by_userId_and_date", (q) => q.eq("userId", userId), "desc")
+            .take(SOURCES);
+        return recent.map((record) => ({
+            bank: record.bank,
+            card: !record.person,
+            date: record.date,
+            entryId: record.localId,
+            fee: record.fee,
+            id: record._id,
+            reference: record.reference,
+            transferId: record.transferId ?? null,
+            trust: record.trust,
+        }));
+    }, Effect.orDie)
+);
+
 const typedMoney = (amount: number | undefined, currency: string): Money | null => {
     const rounded = amount === undefined || !Number.isFinite(amount) ? 0 : roundMoney(amount, decimalsFor(currency));
     return rounded > 0 && rounded <= MAX_AMOUNT ? { amount: rounded, currency } : null;
@@ -1555,6 +1582,7 @@ const answerMove = FunctionImpl.make(
 export default GroupImpl.make(spec).pipe(
     Layer.provide(fileEmailRead),
     Layer.provide(moveQuestions),
+    Layer.provide(sources),
     Layer.provide(answerMove),
     GroupImpl.finalize
 );

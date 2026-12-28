@@ -721,6 +721,18 @@ describe("answering a question", () => {
         });
     });
 
+    it("shows what the email said to its owner only", async () => {
+        const w = await world();
+        await send(w, "m1", card({ reference: "778812" }));
+        const stranger = authenticatedAs(w.t, await seedAuthUser(w.t));
+
+        await expect(w.asUser.query(api.emailFiling.sources, {})).resolves.toMatchObject([
+            { bank: "Chase", card: true, reference: "778812", trust: "verified" },
+        ]);
+        await expect(stranger.query(api.emailFiling.sources, {})).resolves.toStrictEqual([]);
+        await expect(w.t.query(api.emailFiling.sources, {})).resolves.toStrictEqual([]);
+    });
+
     it("refuses another person's question", async () => {
         const w = await world();
         await send(w, "m1", { ...outgoing, toSelf: true });

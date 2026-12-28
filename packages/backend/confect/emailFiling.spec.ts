@@ -54,6 +54,20 @@ export const MoveQuestion = Schema.Struct({
     to: QuestionSide,
 });
 
+export const EmailSource = Schema.Struct({
+    bank: Schema.String,
+    // An entry filed without a shop looks the same whether it was a card purchase or a transfer.
+    card: Schema.Boolean,
+    date: Schema.Number,
+    entryId: Schema.NullOr(Schema.String),
+    fee: Schema.Number,
+    id: Id("emailEntries"),
+    reference: Schema.NullOr(Schema.String),
+    // Shared by the two emails of one move.
+    transferId: Schema.NullOr(Schema.String),
+    trust: Trust,
+});
+
 export const MoveAnswer = Schema.Union([
     // `amount` is the side the email did not say, in that account's currency.
     Schema.Struct({
@@ -95,6 +109,13 @@ export default GroupSpec.make()
             args: () => ({}),
             name: "moveQuestions",
             returns: () => Schema.Array(MoveQuestion),
+        })
+    )
+    .addFunction(
+        FunctionSpec.publicQuery({
+            args: () => ({}),
+            name: "sources",
+            returns: () => Schema.Array(EmailSource),
         })
     )
     .addFunction(
