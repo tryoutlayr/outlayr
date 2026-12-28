@@ -194,9 +194,8 @@ function OriSession({
     const entitled = useProEntitled();
     const waitsForRequest = oriWaits(origin);
     const [about, setAbout] = useState(() => noticeAbout(origin));
-    const { accounts, context, currency, live, locked, proposal, reading, readPlan, recording } = useVoiceRecorder(db, {
-        waits: waitsForRequest,
-    });
+    const { accounts, categories, context, currency, live, locked, proposal, reading, readPlan, recording } =
+        useVoiceRecorder(db, { waits: waitsForRequest });
     const {
         attach,
         cancel,
@@ -825,7 +824,10 @@ function OriSession({
     // Leaving this screen discards a card that is not saved yet, so it stays underneath.
     const leaveFor = (href: Href) => (waits ? router.push(href) : router.dismissTo(href));
 
-    const askedFor = phase.kind === "missed" && phase.open !== null ? openHref(phase.open, accounts) : null;
+    const askedFor =
+        phase.kind === "missed" && phase.open !== null
+            ? openHref(phase.open, { accounts, categories, now: new Date(nowMs), zone })
+            : null;
     useOnChange([phase], () => {
         const request = phase.kind === "missed" ? `${threadId}:${phase.order}` : null;
         // Coming back to it, or tapping the mic and thinking better of it, shows the same request again.

@@ -8,7 +8,7 @@ export type InstallmentTerms = Pick<InstallmentDraft, "count" | "every" | "upfro
 const PERCENT = 100;
 // Cents rounding moves a saved ratio off its share ($33.33 of $100), so a near match takes the share itself.
 const KNOWN_SHARES = [...UPFRONT_SHARES, 0.25, 1 / 3];
-const SHARE_TOLERANCE = 0.005;
+export const SHARE_TOLERANCE = 0.005;
 
 function shareOf(ratio: number): number {
     return (

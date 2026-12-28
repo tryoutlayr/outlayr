@@ -346,7 +346,7 @@ export function readGuide({ screen, topic }: Guide, context: GuideContext): Guid
     if (topic !== null && topic in GUIDES) {
         return { guide: { ...GUIDES[topic](context), title: `guide.title.${topic}` }, kind: "steps" };
     }
-    const href = screen === null ? null : openHref({ accountName: null, screen }, context.accounts);
+    const href = screen === null ? null : openHref({ accountName: null, screen }, context);
     return href === null ? null : { href, kind: "closest" };
 }
 

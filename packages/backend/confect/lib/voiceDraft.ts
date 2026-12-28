@@ -1,3 +1,4 @@
+import { EVERY_ORDER } from "@outlayr/money/installment-draft";
 import * as Schema from "effect/Schema";
 
 import { ReceiptDraft } from "../receiptScan.spec";
@@ -277,11 +278,33 @@ export const ORI_SCREENS = [
     "upcoming",
 ] as const;
 
+/** A purchase in installments, only as far as it was said. Null leaves what the app starts with. */
+export const SaidPurchase = Schema.Struct({
+    /** The whole price, never what one installment is. */
+    amount: Schema.NullOr(Schema.Finite),
+    categoryName: NullableText,
+    count: Schema.NullOr(Schema.Int),
+    /** What every amount here is in. Null when none was said: it is then the account's own. */
+    currency: NullableText,
+    date: NullableText,
+    /** What one installment is. */
+    each: Schema.NullOr(Schema.Finite),
+    every: Schema.NullOr(Schema.Literals(EVERY_ORDER)),
+    name: NullableText,
+    upfront: Schema.NullOr(
+        Schema.Union([Schema.Struct({ amount: Schema.Finite }), Schema.Struct({ share: Schema.Finite })])
+    ),
+});
+
+export type SaidPurchase = typeof SaidPurchase.Type;
+
 /** A part of the app to show. Older apps say what the `unsupported` miss that comes along says. */
 export const OpenScreen = Schema.Struct({
     accountName: NullableText,
     /** What they gave in an exchange, when said. */
     given: Schema.optional(Schema.Struct({ amount: Schema.Finite, currency: Schema.String })),
+    /** Comes with `newInstallments`. An app that does not know it opens the sheet empty. */
+    purchase: Schema.optional(SaidPurchase),
     screen: Schema.Literals(ORI_SCREENS),
 });
 

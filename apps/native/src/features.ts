@@ -344,6 +344,28 @@ export const features = {
             { see: "Left to pay" },
         ],
     },
+    "installment-purchase-said": {
+        link: "/installments/new?name=TV&amount=300&currency=USD&count=6&every=days14&upfrontShare=0.4",
+        proves: "What Ori heard of a purchase is still filled in after picking where it was bought.",
+        says: [
+            "tell Ori I bought something in installments",
+            "Ori fills in the installments",
+            "dictate a Cashea purchase",
+        ],
+        steps: [
+            { see: "Where?" },
+            { press: 'label="Affirm, 25% today, 3 payments"' },
+            { see: "Total price" },
+            { press: 'label="Next"' },
+            { see: "$120.00 today, then 6 × $30.00" },
+            { scroll: "down" },
+            { press: 'label="Category"' },
+            { press: 'label="Groceries"' },
+            { scroll: "down" },
+            { press: 'label="Save" role="button"' },
+            { see: "TV" },
+        ],
+    },
     "installment-purchase-scan": {
         link: "/installments/new",
         proves: "The installments sheet opens the screenshot import in its place (signed out, it asks to sign in).",

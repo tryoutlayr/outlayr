@@ -214,6 +214,67 @@ describe("plan steps", () => {
         expect(given("zorkmids")).toBeUndefined();
     });
 
+    describe("a purchase in installments", () => {
+        const purchaseOf = (set: Partial<Record<SetField, string>>) =>
+            proposalOf([money("screen", { ...set, screen: "newInstallments" })]).open?.purchase;
+
+        it("carries over all that was said", () => {
+            expect(
+                purchaseOf({
+                    accountName: "Cashea",
+                    amount: "300",
+                    categoryName: "comida",
+                    count: "6",
+                    currency: "USD",
+                    date: "2026-08-30",
+                    merchant: "TV",
+                    recurrence: "2 weeks",
+                    upfront: "40%",
+                })
+            ).toStrictEqual({
+                amount: 300,
+                categoryName: "Comida",
+                count: 6,
+                currency: "USD",
+                date: "2026-08-30",
+                each: null,
+                every: "days14",
+                name: "TV",
+                upfront: { share: 0.4 },
+            });
+        });
+
+        it("opens the sheet when the model calls the purchase an expense, instead of filing one", () => {
+            const step = money("expense", { amount: "300", count: "6", screen: "newInstallments" });
+            expect(proposalOf([step])).toMatchObject({ open: { purchase: { amount: 300, count: 6 } } });
+        });
+
+        it("never takes what one installment is for the price", () => {
+            expect(purchaseOf({ amount: "50", count: "6", each: "50" })).toMatchObject({ amount: null, each: 50 });
+            expect(purchaseOf({ amount: "300", count: "6", each: "55" })).toMatchObject({ amount: 300, each: 55 });
+        });
+
+        it("drops the money of a currency it cannot tell, and says when none was named", () => {
+            const said = { amount: "300", count: "6", each: "50", upfront: "100" };
+            const none = { amount: null, currency: null, each: null, upfront: null };
+            expect(purchaseOf({ ...said, currency: "zorkmids" })).toMatchObject({ ...none, count: 6 });
+            expect(purchaseOf(said)).toMatchObject({ amount: 300, currency: null });
+        });
+
+        it("leaves out terms the app has no plan for instead of the nearest one", () => {
+            const unknown = { count: "60", date: "2026-02-31", days: "5 20", recurrence: "1 month", upfront: "150%" };
+            expect(purchaseOf({ ...unknown, merchant: "TV" })).toMatchObject({
+                count: null,
+                date: null,
+                every: null,
+                upfront: null,
+            });
+            expect(purchaseOf({ days: "31, 15" })).toMatchObject({ every: "fifteenthAndLast" });
+            // Said, unlike an upfront nobody mentioned.
+            expect(purchaseOf({ upfront: "0" })).toMatchObject({ upfront: { amount: 0 } });
+        });
+    });
+
     it("hands a plan back to the model in the shape it reads, losing nothing", () => {
         const plan = planOf([
             { ...TAXI, set: [...TAXI.set, { field: "recurrence", value: "2 weeks" }] },

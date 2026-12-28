@@ -5,6 +5,8 @@ import type { OpenScreen } from "@/lib/cloud-ai";
 
 import { BALANCES_ACCOUNTS, BALANCES_CATEGORIES } from "./balances";
 import { newId } from "./ids";
+import { saidPurchaseHref } from "./installment-link";
+import type { SpokenLedger } from "./installment-link";
 import { paywallHref } from "./paywall-trigger";
 import { uniqueMatch } from "./voice-entry";
 
@@ -98,9 +100,10 @@ export function oriWaits(params?: OriParams) {
 
 /** Null for a screen a newer server knows and this build does not. */
 export function openHref(
-    { accountName, given, screen }: OpenScreen,
-    accounts: readonly { currency: string; id: string; name: string }[]
+    { accountName, given, purchase, screen }: OpenScreen,
+    ledger: Pick<SpokenLedger, "accounts"> | SpokenLedger
 ): Href | null {
+    const { accounts } = ledger;
     const account = uniqueMatch(accounts, accountName, ({ name }) => name, { loose: true });
     if (screen === "account" && account !== null) {
         return { params: { accountId: account.id }, pathname: "/accounts/[accountId]" };
@@ -119,6 +122,9 @@ export function openHref(
             },
             pathname,
         };
+    }
+    if (screen === "newInstallments" && purchase !== undefined && "zone" in ledger) {
+        return saidPurchaseHref(accountName, purchase, ledger);
     }
     return screen in HREF ? HREF[screen] : null;
 }

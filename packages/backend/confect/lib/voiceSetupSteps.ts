@@ -1,19 +1,32 @@
+import { MAX_INSTALLMENT_COUNT } from "@outlayr/money/installment-draft";
+import type { EveryOption } from "@outlayr/money/installment-draft";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { draftCurrency, normalizeDomain } from "./ledgerPrompt";
+import { clampDate, draftCurrency, normalizeDomain } from "./ledgerPrompt";
 import type { LedgerContext } from "./ledgerPrompt";
 import { GUIDE_TOPICS, OpenScreen, ORI_SCREENS, SettingStep } from "./voiceDraft";
-import type { Guide, SetupStep } from "./voiceDraft";
-import { amountOf, everyCategory, isReadable, isSetupStep, known, name, pairs, saidIn } from "./voiceStep";
-import type { SetupStepOutput, StepOutput } from "./voiceStep";
+import type { Guide, SaidPurchase, SetupStep } from "./voiceDraft";
+import {
+    amountOf,
+    everyCategory,
+    isReadable,
+    isSetupStep,
+    known,
+    name,
+    pairs,
+    recurrenceOf,
+    saidIn,
+} from "./voiceStep";
+import type { SetField, SetupStepOutput, StepOutput } from "./voiceStep";
 
 export const SETUP_RULES = [
     'These change the app itself, and are always a plan too, with pick "one":',
     'kind "account" is one of their own accounts, or "creditAccount" for a credit card or anything they owe on. do is "add" for a new one: merchant is its name, amount what it holds or owes now and currency, both only when said. When a new one is with a bank, card or app you know, set also has brand, its name as the company writes it, and domain, its own website: give them too when the name sounds like one you know but was heard wrong ("Revoluto" is brand Revolut), and keep merchant as they said it. Leave both out for a plain name like savings or cash, or when you are not sure of the website. do is "edit" to rename one, with matching in find its name now and merchant the new name; "archive" to put one away; "delete" to delete one. To only move or spend money is never this.',
     'kind "category" is for spending and "incomeCategory" for income: do is "add" for a new one, with merchant its name and categoryName the one it goes inside, when said; "edit" to rename one, with matching in find its name now and merchant the new name; "delete" to delete one.',
     'kind "setting" has do "edit" and in set the setting and its value: "reminders" (the daily one to log), "budgetAlerts" and "hideAmounts" (amounts hidden from view) take "on" or "off", "currency" a code, and "theme" is "light", "dark" or "system". Any other setting, like the app icon, the language or the clock, is kind "screen" with screen "settings".',
-    `kind "screen" has do "add" and is for when they ask to open or go to a part of the app, or to do something only its own screen does. It is the only step of its plan. screen is one of ${ORI_SCREENS.join(", ")}. "account" is one of theirs, with accountName; "banks" links a bank; "plan" is Pro: buying, changing or cancelling it; "profile" is their Outlayr account: signing in or out, email, password, deleting it; "erase" deletes all their data; "exchange" records money they changed from one currency to another, with amount and currency what they gave, when said; "newInstallments" records a new purchase they are paying in installments, even with no amount said; "deleted" has what was deleted; "restore" brings back a backup; "sync" is for several devices. Asking how much there is of something is a question, not a screen.`,
+    `kind "screen" has do "add" and is for when they ask to open or go to a part of the app, or to do something only its own screen does. It is the only step of its plan. screen is one of ${ORI_SCREENS.join(", ")}. "account" is one of theirs, with accountName; "banks" links a bank; "plan" is Pro: buying, changing or cancelling it; "profile" is their Outlayr account: signing in or out, email, password, deleting it; "erase" deletes all their data; "exchange" records money they changed from one currency to another, with amount and currency what they gave, when said; "newInstallments" records a new purchase they are paying in installments, even with no amount said, and has its own fields, below; "deleted" has what was deleted; "restore" brings back a backup; "sync" is for several devices. Asking how much there is of something is a question, not a screen.`,
+    'With screen "newInstallments", kind is still "screen", never "expense", and set also has each of these that was said, and nothing that was not: merchant is what they bought, with the shop when they name one ("TV at Best Buy"); accountName the installment app or card it is paid with, like Cashea, Klarna or their Visa, even one missing from accounts, and never as the merchant; amount the whole price; count how many installments; each what one installment is ("6 payments of 50" is count 6 and each 50, with no amount: never multiply them, and never give each as the amount); currency the one those are in; upfront what they pay first, as an amount, or a percentage like "40%" ("half" is "50%"), and "0" when they say there is none; recurrence how often they pay ("14 day", "2 week", "1 month"; "quincenal" is "15 day"), or days for two days of the month ("1 16", with 31 for the last day); date the day they bought it; categoryName only when they name a category themselves.',
     `kind "guide" has do "add" and is for when they ask how or where something is done in this app, or whether it can be done ("how do I set a budget?", "where do I change my currency?", "can I import from Excel?"): they want it explained, not done, so it is never the change itself or a screen. It is the only step of its plan, and set has topic, one of ${GUIDE_TOPICS.join(", ")}. "account" is one that holds money, "creditCard" a card and "loan" a loan with payments; "autolog" is purchases recorded by themselves from the bank's or Apple Pay's notifications; "debt" is money someone owes them and "owe" money they owe someone; "expense" is writing in an expense and "income" an income; "receipt" is reading one from a photo; "recurring" is one that repeats, like a subscription; "undelete" is getting back what was deleted; "plan" is Pro. When none of them is what they ask about, leave topic out and give the closest screen.`,
 ];
 
@@ -22,39 +35,108 @@ const isScreen = Schema.is(Schema.Literals(ORI_SCREENS));
 const isTopic = Schema.is(Schema.Literals(GUIDE_TOPICS));
 const openScreen = Schema.decodeUnknownOption(OpenScreen);
 
+type Said = ReturnType<typeof saidIn<SetupStepOutput["find"][number]["field"] | SetField>>;
+
 const SWITCHES: ReadonlySet<string> = new Set(["on", "off"]);
 const THEMES: ReadonlySet<string> = new Set(["dark", "light", "system"]);
 
 /** What was exchanged. In a currency that cannot be told, the amount says nothing. */
-function givenIn({ amount, currency: spoken, screen }: ReturnType<typeof saidIn>, context: LedgerContext) {
+function givenIn({ amount, currency: spoken, screen }: Said, context: LedgerContext) {
     const { currency, unresolved } = draftCurrency(spoken ?? null, context.currency);
     const read = screen === "exchange" && !unresolved ? amountOf(amount) : null;
     return read === null ? undefined : { amount: read, currency: currency ?? context.currency };
 }
 
+const EVERY: ReadonlyMap<string, EveryOption> = new Map([
+    ["1 month", "monthly"],
+    ["1 week", "weekly"],
+    ["14 day", "days14"],
+    ["15 day", "days15"],
+    ["2 week", "days14"],
+    ["7 day", "weekly"],
+]);
+
+// "The 15th and the 30th" is how the last day of the month is usually said.
+const TWICE_A_MONTH: ReadonlyMap<string, EveryOption> = new Map([
+    ["1 16", "firstAndSixteenth"],
+    ["15 30", "fifteenthAndLast"],
+    ["15 31", "fifteenthAndLast"],
+]);
+
+function everyIn({ days, recurrence }: Said): EveryOption | null {
+    const [first, second] = (days?.match(/\d+/gu) ?? []).map(Number).toSorted((a, b) => a - b);
+    if (first !== undefined && second !== undefined) {
+        return TWICE_A_MONTH.get(`${first} ${second}`) ?? null;
+    }
+    const spoken = recurrenceOf(recurrence);
+    return spoken === null ? null : (EVERY.get(`${spoken.every} ${spoken.unit}`) ?? null);
+}
+
+const SHARE = /^(\d{1,2}(?:\.\d+)?) ?%$/u;
+
+function upfrontIn(value: string | undefined): SaidPurchase["upfront"] {
+    const [, percent] = SHARE.exec(value?.trim() ?? "") ?? [];
+    if (Number(percent ?? value) === 0) {
+        return { amount: 0 };
+    }
+    if (percent !== undefined) {
+        return { share: Number(percent) / 100 };
+    }
+    const amount = amountOf(value);
+    return amount === null ? null : { amount };
+}
+
+// The longest plan the app takes, paid monthly, may have been bought that long ago.
+const MAX_DAYS_SINCE_PURCHASE = (MAX_INSTALLMENT_COUNT / 12) * 366;
+
+/** What cannot be told is left out: the person reviews the sheet before anything is saved. */
+function purchaseIn(said: Said, context: LedgerContext): SaidPurchase | undefined {
+    if (said.screen !== "newInstallments") {
+        return undefined;
+    }
+    const { currency, unresolved } = draftCurrency(said.currency ?? null, context.currency);
+    const count = Number(said.count);
+    const each = unresolved ? null : amountOf(said.each);
+    const price = unresolved ? null : amountOf(said.amount);
+    const upfront = upfrontIn(said.upfront);
+    return {
+        // No price is as low as one of its installments, so that one was read twice.
+        amount: price !== null && each !== null && price <= each && count !== 1 ? null : price,
+        categoryName: known(said.categoryName, everyCategory(context)),
+        count: Number.isInteger(count) && count >= 1 && count <= MAX_INSTALLMENT_COUNT ? count : null,
+        currency: unresolved || said.currency === undefined ? null : (currency ?? context.currency),
+        date:
+            said.date !== undefined && clampDate(said.date, context.today, MAX_DAYS_SINCE_PURCHASE, 1) === said.date
+                ? said.date
+                : null,
+        each,
+        every: everyIn(said),
+        name: name(said.merchant),
+        upfront: unresolved && upfront !== null && "amount" in upfront && upfront.amount > 0 ? null : upfront,
+    };
+}
+
 /** The part of the app a request is for. Deleting an account or a category asks there what to do with its entries. */
 export function normalizeOpen(steps: readonly StepOutput[], context: LedgerContext): OpenScreen | null {
     const [step] = steps;
-    if (
-        step === undefined ||
-        steps.length > 1 ||
-        !isSetupStep(step) ||
-        !(isReadable(step.find) && isReadable(step.set))
-    ) {
+    if (step === undefined || steps.length > 1 || !(isReadable(step.find) && isReadable(step.set))) {
         return null;
     }
     const said = { ...saidIn(step.find), ...saidIn(step.set) };
     const accountName = (value: string | undefined) => known(value, context.accounts, true);
-    if (step.kind === "screen") {
+    // The model can call the purchase an expense too. Filed as one, it would lose its installments.
+    const buys = step.do === "add" && said.screen === "newInstallments";
+    if (step.kind === "screen" || buys) {
         return Option.getOrNull(
             openScreen({
                 accountName: accountName(said.accountName),
                 given: givenIn(said, context),
+                purchase: purchaseIn(said, context),
                 screen: said.screen,
             })
         );
     }
-    if (step.do !== "delete" || step.kind === "setting") {
+    if (!isSetupStep(step) || step.do !== "delete" || step.kind === "setting") {
         return null;
     }
     return step.kind === "category" || step.kind === "incomeCategory"

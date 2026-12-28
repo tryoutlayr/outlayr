@@ -1,7 +1,8 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { draftSchedule, upfrontOf } from "@outlayr/money/installment-draft";
 import type { InstallmentDraft } from "@outlayr/money/installment-draft";
-import { startingDraft } from "@outlayr/money/installment-start";
+import { startingDraft, withoutSaidAmounts, withSaidTerms } from "@outlayr/money/installment-start";
+import type { SaidTerms } from "@outlayr/money/installment-start";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { Href } from "expo-router";
@@ -16,7 +17,7 @@ import { lastPlanRows, paymentRate } from "@/data/installment-reads";
 import type { PaymentSource } from "@/data/installments-core";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { paymentSource, paymentSources } from "@/domain/installment-payment";
-import { DEFAULT_CURRENCY, minorUnitsFor } from "@/domain/money";
+import { minorUnitsFor } from "@/domain/money";
 import { numberToNumpad, numpadToNumber } from "@/domain/numpad";
 import { useTranslation } from "@/i18n/context";
 import { useMirror } from "@/lib/lifecycle";
@@ -47,6 +48,7 @@ interface NewInstallmentPurchaseProps {
     onDone: () => void;
     onHandOff: (href: Href) => void;
     tags?: TagPicks;
+    terms: SaidTerms;
 }
 
 const NO_TAGS: TagPicks = { pendingNames: [], tagIds: [] };
@@ -62,6 +64,7 @@ export function NewInstallmentPurchase({
     onDone,
     onHandOff,
     tags: initialTags = NO_TAGS,
+    terms,
 }: NewInstallmentPurchaseProps) {
     const db = useDatabase();
     const zone = useLedgerZone(db);
@@ -73,21 +76,27 @@ export function NewInstallmentPurchase({
         () => bankAccounts.find((row) => row.id === accountId && toAccountKind(row.kind) === "liability") ?? null
     );
     const prefill = amount !== undefined && Number.isFinite(amount) && amount > 0 ? amount : undefined;
-    const [amountText, setAmountText] = useState(() => {
-        // A link states its amount in its own currency; reinterpreting it in the account's would change the price.
-        if (prefill === undefined || (account !== null && currency !== undefined && currency !== account.currency)) {
-            return "";
-        }
-        return numberToNumpad(prefill, minorUnitsFor(currency ?? account?.currency ?? DEFAULT_CURRENCY));
-    });
-    const [draft, setDraft] = useState<InstallmentDraft | null>(() => {
-        if (account === null) {
-            return null;
-        }
-        const fundingId =
-            paymentSources(bankAccounts, account.id).find((row) => toAccountKind(row.kind) !== "liability")?.id ?? null;
-        return startingDraft(account, lastPlanRows(db, account.id), fundingId);
-    });
+    // With no currency of its own, a link that names the account is in the account's.
+    const [statedIn] = useState(() => currency ?? account?.currency);
+    const fits = (planCurrency: string) => statedIn === undefined || statedIn === planCurrency;
+    // Null until a price is typed.
+    const [typed, setTyped] = useState<string | null>(null);
+    // A link states its amounts in its own currency; reinterpreting them in the account's would change the price.
+    const stated =
+        prefill === undefined || account === null || !fits(account.currency)
+            ? ""
+            : numberToNumpad(prefill, minorUnitsFor(account.currency));
+    const amountText = typed ?? stated;
+
+    const fundingFor = (picked: Account) =>
+        paymentSources(bankAccounts, picked.id).find((row) => toAccountKind(row.kind) !== "liability")?.id ?? null;
+
+    const termsFor = (picked: Account) => startingDraft(picked, lastPlanRows(db, picked.id), fundingFor(picked));
+
+    const [starting, setStarting] = useState(() => (account === null ? null : termsFor(account)));
+    const [said, setSaid] = useState(terms);
+    // Null until its amounts are changed by hand: until then they follow the price, which can still change.
+    const [edited, setEdited] = useState<InstallmentDraft | null>(null);
     const [step, setStep] = useState<Step>(() => {
         if (account === null) {
             return "where";
@@ -116,25 +125,44 @@ export function NewInstallmentPurchase({
         onDirtyChange(touched);
     });
 
-    const fundingFor = (picked: Account) =>
-        paymentSources(bankAccounts, picked.id).find((row) => toAccountKind(row.kind) !== "liability")?.id ?? null;
-
-    const termsFor = (picked: Account) => startingDraft(picked, lastPlanRows(db, picked.id), fundingFor(picked));
-
     const total = numpadToNumber(amountText);
+    const draft =
+        edited ??
+        (account === null || starting === null
+            ? null
+            : withSaidTerms(
+                  starting,
+                  fits(account.currency) ? said : withoutSaidAmounts(said),
+                  total,
+                  account.currency
+              ));
     const funding = account === null ? [] : paymentSources(bankAccounts, account.id);
 
     const pick = (picked: Account) => {
         setTouched(true);
         setProblem(null);
         setForward(true);
-        const typedIn = account?.currency ?? currency;
-        if (typedIn !== undefined && typedIn !== picked.currency) {
-            setAmountText("");
+        if (account !== null && account.currency !== picked.currency) {
+            setTyped(null);
         }
         setAccount(picked);
-        setDraft(termsFor(picked));
+        setStarting(termsFor(picked));
+        setSaid(terms);
+        setEdited(null);
         setStep("total");
+    };
+
+    const change = (next: InstallmentDraft) => {
+        setTouched(true);
+        setProblem(null);
+        const { count, each, every, upfront, ...rest } = next;
+        const sameAmounts = count === draft?.count && each === draft.each && upfront === draft.upfront;
+        if (edited === null && starting !== null && sameAmounts) {
+            setStarting({ ...starting, ...rest });
+            setSaid({ ...said, every });
+            return;
+        }
+        setEdited(next);
     };
 
     const back = () => {
@@ -249,7 +277,7 @@ export function NewInstallmentPurchase({
                     onChange={(nextText) => {
                         setTouched(true);
                         setProblem(null);
-                        setAmountText(nextText);
+                        setTyped(nextText);
                     }}
                     onContentHeight={setContentHeight}
                     onNext={next}
@@ -276,11 +304,7 @@ export function NewInstallmentPurchase({
                     setTouched(true);
                     setCategory(picked);
                 }}
-                onDraft={(nextDraft) => {
-                    setTouched(true);
-                    setProblem(null);
-                    setDraft(nextDraft);
-                }}
+                onDraft={change}
                 onName={(nextName) => {
                     setTouched(true);
                     setName(nextName);

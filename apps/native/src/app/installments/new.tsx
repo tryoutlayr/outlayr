@@ -2,27 +2,16 @@ import { isPickableCurrency } from "@outlayr/money/currency";
 import { useLocalSearchParams } from "expo-router";
 
 import { MAX_NAME_LENGTH } from "@/components/transaction-form/stage/step-merchant";
+import { amountParam, readTermParams, singleParam } from "@/domain/installment-link";
+import type { TermParams } from "@/domain/installment-link";
 import { useDiscardGuard } from "@/hooks/use-discard-guard";
 import { EditInstallmentPurchase } from "@/screens/installments/edit-purchase";
 import { NewInstallmentPurchase } from "@/screens/installments/new-purchase";
 
-const PLAIN_DECIMAL = /^\d+(?:\.\d+)?$/;
 const EPOCH_MS = /^-?\d+$/;
 const DAY_MS = 86_400_000;
 // A link can carry any day; one far from today leaves no room to schedule every payment.
 const PURCHASE_SPAN_MS = 50 * 366 * DAY_MS;
-
-function single(value: string | string[] | undefined) {
-    return Array.isArray(value) ? undefined : value;
-}
-
-function amountParam(value: string | undefined) {
-    if (value === undefined || !PLAIN_DECIMAL.test(value)) {
-        return undefined;
-    }
-    const amount = Number(value);
-    return Number.isFinite(amount) && amount > 0 ? amount : undefined;
-}
 
 function currencyParam(value: string | undefined) {
     return value !== undefined && isPickableCurrency(value) ? value : undefined;
@@ -48,18 +37,20 @@ function listParam(value: string | undefined) {
 
 export default function NewInstallmentPurchaseRoute() {
     const { handOff, leave, setDirty } = useDiscardGuard();
-    const params = useLocalSearchParams<{
-        accountId?: string | string[];
-        amount?: string | string[];
-        categoryId?: string | string[];
-        currency?: string | string[];
-        day?: string | string[];
-        name?: string | string[];
-        planId?: string | string[];
-        tagIds?: string | string[];
-        tagNames?: string | string[];
-    }>();
-    const planId = single(params.planId);
+    const params = useLocalSearchParams<
+        TermParams & {
+            accountId?: string | string[];
+            amount?: string | string[];
+            categoryId?: string | string[];
+            currency?: string | string[];
+            day?: string | string[];
+            name?: string | string[];
+            planId?: string | string[];
+            tagIds?: string | string[];
+            tagNames?: string | string[];
+        }
+    >();
+    const planId = singleParam(params.planId);
 
     if (planId !== undefined) {
         return <EditInstallmentPurchase onDirtyChange={setDirty} onDone={leave} planId={planId} />;
@@ -67,16 +58,20 @@ export default function NewInstallmentPurchaseRoute() {
 
     return (
         <NewInstallmentPurchase
-            accountId={single(params.accountId)}
-            amount={amountParam(single(params.amount))}
-            categoryId={single(params.categoryId)}
-            currency={currencyParam(single(params.currency))}
-            day={dayParam(single(params.day))}
-            name={nameParam(single(params.name))}
+            accountId={singleParam(params.accountId)}
+            amount={amountParam(params.amount)}
+            categoryId={singleParam(params.categoryId)}
+            currency={currencyParam(singleParam(params.currency))}
+            day={dayParam(singleParam(params.day))}
+            name={nameParam(singleParam(params.name))}
             onDirtyChange={setDirty}
             onDone={leave}
             onHandOff={handOff}
-            tags={{ pendingNames: listParam(single(params.tagNames)), tagIds: listParam(single(params.tagIds)) }}
+            tags={{
+                pendingNames: listParam(singleParam(params.tagNames)),
+                tagIds: listParam(singleParam(params.tagIds)),
+            }}
+            terms={readTermParams(params)}
         />
     );
 }

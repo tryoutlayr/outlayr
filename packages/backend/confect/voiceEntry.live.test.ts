@@ -452,6 +452,61 @@ describe.skipIf(model === undefined)("voice thread, live", () => {
         ]);
     }, 60_000);
 
+    it("fills in a purchase in installments with what was said, and only that", async () => {
+        const converse = await conversations();
+        const nothing = {
+            amount: null,
+            categoryName: null,
+            count: null,
+            currency: null,
+            date: null,
+            each: null,
+            every: null,
+            name: null,
+            upfront: null,
+        };
+        const tv = { ...nothing, name: expect.stringMatching(/tv|tele|fernseher|テレビ/iu) };
+        const usd = { ...tv, amount: 300, currency: "USD" };
+        const expected = {
+            "I bought a TV for $300 in 6 installments at Cashea": ["Cashea", { ...usd, count: 6 }],
+            "compré un televisor de 300 dólares en Cashea en 6 cuotas, di 40% de inicial": [
+                "Cashea",
+                { ...usd, count: 6, upfront: { share: 0.4 } },
+            ],
+            "ayer compré un televisor en Cashea, 6 cuotas de 50 dólares cada 14 días": [
+                "Cashea",
+                { ...tv, count: 6, currency: "USD", date: "2026-09-02", each: 50, every: "days14" },
+            ],
+            "I got a TV with Klarna, 6 payments of $50, nothing upfront": [
+                "Klarna",
+                { ...tv, count: 6, currency: "USD", each: 50, upfront: { amount: 0 } },
+            ],
+            "comprei uma TV de 300 dólares no cartão Visa em 12 vezes, todo mês": [
+                expect.stringMatching(/visa/iu),
+                { ...usd, count: 12, every: "monthly" },
+            ],
+            "Ich habe einen Fernseher für 300 Euro mit Klarna in 3 Raten gekauft, 100 Euro angezahlt": [
+                "Klarna",
+                { ...tv, amount: 300, count: 3, currency: "EUR", upfront: { amount: 100 } },
+            ],
+            "テレビを300ドルで買って、Klarnaで6回払いにした": ["Klarna", { ...usd, count: 6 }],
+            "compré una nevera en cuotas con Cashea": [
+                "Cashea",
+                { ...nothing, name: expect.stringMatching(/nevera/iu) },
+            ],
+        };
+        const read = await Promise.all(
+            Object.keys(expected).map(async (sentence) => {
+                const open = (await converse(sentence))?.open;
+                return [sentence, [open?.accountName, open?.purchase]];
+            })
+        );
+        expect(Object.fromEntries(read)).toStrictEqual(expected);
+        await expect(converse("pagué la próxima cuota de Cashea")).resolves.toMatchObject({
+            plan: [{ do: "payment", matching: "Cashea" }],
+        });
+    }, 60_000);
+
     it("explains how something is done only when asked how", async () => {
         const converse = await conversations();
         const guides = {
