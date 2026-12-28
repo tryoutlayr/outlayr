@@ -10,6 +10,8 @@ import type { LineFacts } from "@/state/ori-line";
 import { useOriOutcomes } from "@/state/ori-outcomes";
 import type { OriChat, ReadOutcomes } from "@/state/ori-outcomes";
 
+import { useResolvedPhase } from "./use-resolved-phase";
+
 /** A whole reply with its changes as rows. The screen words the ones that are not changes. */
 type Shown<Reply> = Reply extends { changes: readonly TurnChange[] }
     ? Omit<Reply, "changes"> & { changes: readonly OriPastChange[] }
@@ -18,8 +20,7 @@ type Shown<Reply> = Reply extends { changes: readonly TurnChange[] }
 export type OriChatReply = Shown<WholeReply> | Exclude<ChatReply, WholeReply>;
 
 export interface OriChatTurn {
-    /** Null when neither the phone nor the server says. */
-    at: Date | null;
+    at: Date;
     id: string;
     photo: { height: number; uri: string; width: number } | null;
     /** It was a photo, and this phone no longer has the picture. */
@@ -37,6 +38,7 @@ export function useOriTurns(
         facts,
         messages,
         mine,
+        openedAt,
         server,
         working,
     }: {
@@ -46,6 +48,8 @@ export function useOriTurns(
         messages: readonly UIMessage[];
         /** Made here and not read back yet, so nobody else can have settled a change of it. */
         mine: boolean;
+        /** For a message neither the phone nor the server knows the time of. */
+        openedAt: Date;
         server: ReadOutcomes | null | undefined;
         working: boolean;
     }
@@ -121,7 +125,7 @@ export function useOriTurns(
     const turnOf = ({ at, id, photo, reply, text }: ChatTurn): OriChatTurn => {
         const shown = saidIn(facts, id)?.photo?.shown ?? null;
         return {
-            at,
+            at: at ?? openedAt,
             id,
             photo: shown,
             photoGone: photo && shown === null,
@@ -130,5 +134,9 @@ export function useOriTurns(
         };
     };
 
-    return { known, turns: turns.map(turnOf), waiting: known ? waiting : [] };
+    const read = turns.map(turnOf);
+    // The last turn changes with every piece of its reply. The ones before it stay the same objects, and so their rows.
+    const past = read.slice(0, -1);
+    const settled = useResolvedPhase(JSON.stringify(past), () => past);
+    return { known, turns: [...settled, ...read.slice(-1)], waiting: known ? waiting : [] };
 }

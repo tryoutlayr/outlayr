@@ -288,6 +288,7 @@ export function useOriChat(
         facts,
         messages,
         mine: thread.mine,
+        openedAt,
         server,
         working,
     });
@@ -375,7 +376,7 @@ export function useOriChat(
                 draft: draft.draft,
                 id: threadId,
                 queue: shownQueue.map(({ id, photo, text }) => ({ id, photo: photo?.shown ?? null, text })),
-                turns: [...turns, ...local].map((turn) => ({ ...turn, at: turn.at ?? openedAt })),
+                turns: [...turns, ...local],
             },
             kind: "open",
         } as const;

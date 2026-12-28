@@ -129,9 +129,18 @@ type AnswerPart = Extract<UIMessage["parts"][number], { type: "structured-output
 const answerPart = (replies: readonly UIMessage[]) =>
     replies.flatMap(({ parts }) => parts).findLast((part): part is AnswerPart => part.type === "structured-output");
 
+/** Read once: a long chat goes through all of its answers again for every piece of the next one. */
+const answers = new WeakMap<AnswerPart, OriAnswer | null>();
+
 function wholeAnswer(replies: readonly UIMessage[]): OriAnswer | null {
     const part = answerPart(replies);
-    return part?.status === "complete" ? Option.getOrNull(decodeAnswer(part.data)) : null;
+    if (part?.status !== "complete") {
+        return null;
+    }
+    const known = answers.get(part);
+    const answer = known === undefined ? Option.getOrNull(decodeAnswer(part.data)) : known;
+    answers.set(part, answer);
+    return answer;
 }
 
 function arrivingAnswer(replies: readonly UIMessage[]): AnswerSoFar {

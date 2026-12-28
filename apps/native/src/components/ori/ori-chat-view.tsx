@@ -59,6 +59,8 @@ const DOCK_GAP = 8;
 /** Ori and the greeting of a new chat, over the examples. */
 const GREETING_HEIGHT = 190;
 
+const noop = () => undefined;
+
 type Item = { id: string } & (
     | { day: Date; kind: "day" }
     | { kind: "news" }
@@ -309,13 +311,15 @@ function Conversation({
                 return <DayRow day={item.day} zone={zone} />;
             }
             case "turn": {
+                // In a chat of another profile nothing can be answered, so its last message is a past one too.
+                const isLatest = item.latest && elsewhere === null;
                 return (
-                    // Nothing in it can be answered from here, so its last message is a past one too.
                     <OriTurnRow
-                        latest={item.latest && elsewhere === null}
-                        onStop={on.stop}
+                        latest={isLatest}
+                        // Only the latest one uses these, and they change with every piece of its reply.
+                        onStop={isLatest ? on.stop : noop}
                         turn={item.turn}
-                        writes={writes}
+                        writes={isLatest && writes}
                         zone={zone}
                     />
                 );

@@ -1,4 +1,6 @@
 import type { Href } from "expo-router";
+import { useState } from "react";
+import type { RefObject } from "react";
 import { View } from "react-native";
 
 import { OriAnswer } from "@/components/ori/ori-answer";
@@ -9,9 +11,10 @@ import { OriNotice } from "@/components/ori/ori-notice";
 import { useNow } from "@/data/use-now";
 import type { GuideAnswer, GuideContext } from "@/domain/ori-guide";
 import type { PhotoSource } from "@/hooks/use-voice-entry";
-import { useTranslation } from "@/i18n/context";
+import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import type { Guide, OpenScreen } from "@/lib/cloud-ai";
+import { useLatest } from "@/lib/lifecycle";
 
 import { useOriGuide } from "./use-ori-guide";
 import type { OriChatReply, OriChatTurn } from "./use-ori-turns";
@@ -156,18 +159,46 @@ function replyOf(turn: OriChatTurn, tools: ReplyTools): OriReply {
     }
 }
 
+type Actions = Pick<ReplyTools, "attach" | "fixText" | "manual" | "open" | "plan" | "speak" | "tryExample">;
+
+/** What a past turn can still do, always as the screen is now. */
+const actionsOf = (latest: RefObject<Actions>): Actions => ({
+    attach: (source) => latest.current.attach(source),
+    fixText: (text) => latest.current.fixText(text),
+    manual: () => latest.current.manual(),
+    open: (href) => latest.current.open(href),
+    plan: (turn) => latest.current.plan(turn),
+    speak: () => latest.current.speak(),
+    tryExample: (text) => latest.current.tryExample(text),
+});
+
+/** A past turn as it was last said, so its row is not drawn again for every piece of a newer reply. */
+const past = new WeakMap<OriChatTurn, { key: string; said: OriTurn }>();
+
+function saidOnce(turn: OriChatTurn, key: string, make: () => OriTurn) {
+    const known = past.get(turn);
+    if (known?.key === key) {
+        return known.said;
+    }
+    const said = make();
+    past.set(turn, { key, said });
+    return said;
+}
+
 /** The turns as the screen says them. `question` is what the change on screen lacks, asked instead of its line. */
 export function useOriReplies(
-    turns: readonly (OriChatTurn & { at: Date })[],
+    turns: readonly OriChatTurn[],
     question: Extract<OriWholeReply, { kind: "asked" }> | null,
     { accounts, ...rest }: Omit<ReplyTools, "nowMs" | "readGuide" | "t"> & { accounts: GuideContext["accounts"] }
 ): OriTurn[] {
     const t = useTranslation();
     const nowMs = useNow();
     const readGuide = useOriGuide(accounts);
-    const tools = { ...rest, nowMs, readGuide, t };
+    const { language } = useLanguage();
+    const latest = useLatest<Actions>(rest);
+    const [actions] = useState(() => actionsOf(latest));
     const last = turns.at(-1);
-    return turns.map((turn) => {
+    const sayWith = (turn: OriChatTurn, tools: ReplyTools): OriTurn => {
         const { at, id, photo, photoGone, text } = turn;
         const asks = question !== null && turn === last && turn.reply.kind === "changed";
         return {
@@ -177,5 +208,10 @@ export function useOriReplies(
             reply: asks ? question : replyOf(turn, tools),
             text: text === "" && photoGone ? t("voice.photo.request") : text,
         };
-    });
+    };
+    return turns.map((turn) =>
+        turn === last
+            ? sayWith(turn, { ...rest, nowMs, readGuide, t })
+            : saidOnce(turn, `${language} ${nowMs}`, () => sayWith(turn, { ...rest, ...actions, nowMs, readGuide, t }))
+    );
 }
