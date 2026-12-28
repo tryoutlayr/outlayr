@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 
 import { internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
+import { isNameOfSite } from "./accountBrand";
 import {
     EMOJI_AND_TAGS_LINE,
     GROUNDED_REQUEST_TIMEOUT_MS,
@@ -392,12 +393,13 @@ export const groundedAnswer: (
         return null;
     }
     const outcome = called.value;
-    const published = shouldPublish(outcome.candidate, outcome.sources);
-
     const { candidate } = outcome;
     const { categoryName, domain } = candidate;
     const { accountScope } = args;
-    // What someone called their account is private. Only the name the company goes by is shared.
+    // What someone called their account is private, also when the answer repeats it.
+    const isPublic =
+        accountScope === undefined || (domain !== null && isNameOfSite(candidate.merchantName ?? "", domain));
+    const published = isPublic && shouldPublish(candidate, outcome.sources);
     const keys =
         accountScope === undefined
             ? [candidate.key, ...knowledgeKeys(args.name, args.currency, candidate.merchantName)]
@@ -415,7 +417,7 @@ export const groundedAnswer: (
                 parentCategoryName: null,
                 resolvedAt,
                 source: "web",
-                tags: [...candidate.tags],
+                tags: accountScope === undefined ? [...candidate.tags] : [],
                 tagLanguage: tagLanguage(args.locale),
             })
         );
