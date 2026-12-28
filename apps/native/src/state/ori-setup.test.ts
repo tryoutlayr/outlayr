@@ -215,6 +215,8 @@ describe("accounts, categories and settings Ori changes", () => {
             account({ company: "Zorro Bank", name: "Travel" }),
             account({ company: "Soro Bank", name: "Trips" }),
             account({ brand: zorro, name: "Journeys" }),
+            // Close enough to pass for the company heard wrong, but the company was said apart.
+            account({ company: "Zoro Bank", name: "Zorro" }),
         ];
         const found = read(
             withCompanyBrands(
@@ -222,6 +224,7 @@ describe("accounts, categories and settings Ori changes", () => {
                 new Map([
                     ["Zorro Bank", zorro],
                     ["Soro Bank", zorro],
+                    ["Zoro Bank", zorro],
                 ])
             )
         );
@@ -229,11 +232,13 @@ describe("accounts, categories and settings Ori changes", () => {
             { name: "Travel", write: { brand: zorro, maybe: null } },
             { name: "Trips", write: { brand: null, maybe: zorro } },
             { name: "Journeys", write: { brand: null, maybe: zorro } },
+            { name: "Zorro", write: { brand: null, maybe: zorro } },
         ]);
         expect(accepted(found)).toMatchObject([
             { name: "Travel" },
             { name: "Trips", write: { brand: zorro } },
             { name: "Journeys", write: { brand: zorro } },
+            { name: "Zorro", write: { brand: zorro } },
         ]);
 
         // Saved before the answer came, so its logo comes late.
@@ -254,14 +259,22 @@ describe("accounts, categories and settings Ori changes", () => {
     it("does not hold a save for the picture of a brand that was only just found", async () => {
         const { read } = await setUp();
         const zorro = { domain: "zorro.example", name: "Zorro Bank" };
-        const logosFor = (step: PlanStep) => {
+        const logosFor = (rows: readonly PlanRow[]) => {
             download.outcomes = [{ bytes: new Uint8Array(1), kind: "logo" }];
-            const writes = chosenWrites({ choices: NONE, rows: read([step]).rows });
+            const writes = chosenWrites({ choices: NONE, rows });
             return run(fetchPlanLogos(writes).pipe(Effect.provide(FetchHttpClient.layer)));
         };
         const step = { brand: zorro, name: "Zorro Bank" };
-        await expect(logosFor(account(step))).resolves.toHaveProperty("size", 1);
-        await expect(logosFor(account({ ...step, company: "Zorro Bank" }))).resolves.toHaveProperty("size", 0);
+        await expect(logosFor(read([account(step)]).rows)).resolves.toHaveProperty("size", 1);
+        await expect(logosFor(read([account({ ...step, company: "Zorro Bank" })]).rows)).resolves.toHaveProperty(
+            "size",
+            0
+        );
+        // Asked, and answered with a yes.
+        await expect(logosFor(accepted(read([account({ ...step, company: "Soro Bank" })])))).resolves.toHaveProperty(
+            "size",
+            0
+        );
     });
 
     it("looks up only what the server called a company, never the name of an account", async () => {

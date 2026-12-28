@@ -586,7 +586,9 @@ export function brandedRows(reading: PlanReading, brands: PlanBrands): readonly 
         const { key, write } = row;
         const takesName = corrects && brand !== null && canBeCalled(brand.name, row, { ...reading, rows });
         const name = takesName ? brand.name : row.name;
-        const picked = { ...row, name, write: { ...write, brand, company: null, maybe: null, misheard: false, name } };
+        // A yes to the brand that was looked up is still that one. Any other pick has nothing to do with the company.
+        const company = brand !== null && brand.domain === (write.brand ?? write.maybe)?.domain ? write.company : null;
+        const picked = { ...row, name, write: { ...write, brand, company, maybe: null, misheard: false, name } };
         rows = rows.map((other) => (other.key === key ? picked : other));
     }
     return rows;

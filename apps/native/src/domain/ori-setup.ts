@@ -74,6 +74,10 @@ const categoriesCalled = (name: string, income: boolean, { categoriesById }: Ori
         [...categoriesById.values()].filter((category) => category.income === income)
     );
 
+/** A name that is not the company's was given on purpose, however close it is. The letters tell only without one. */
+const isMisheard = (said: string, company: string | undefined, maybe: Brand) =>
+    company === undefined ? isHeardWrong(said, maybe) : foldName(said) === foldName(company);
+
 function accountChange(step: AccountStep, ledger: OriSetupLedger): MoneyProblem | SetupWrite {
     if (step.how === "add") {
         const said = step.name ?? "";
@@ -92,7 +96,7 @@ function accountChange(step: AccountStep, ledger: OriSetupLedger): MoneyProblem 
             do: "addAccount",
             kind: step.isCredit ? "liability" : "asset",
             maybe,
-            misheard: maybe !== null && (said === step.company || isHeardWrong(said, maybe)),
+            misheard: maybe !== null && isMisheard(said, step.company, maybe),
             name,
         };
     }
