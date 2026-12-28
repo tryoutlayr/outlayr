@@ -1647,6 +1647,12 @@ export const features = {
             { see: "Send a new code" },
         ],
     },
+    "ori-chats": {
+        link: "/transactions/ori-chats?fixture=many",
+        proves: "The chat history names what each chat left behind, marks the open one, and warns about unsaved changes before a delete.",
+        says: ["my earlier chats with Ori", "the chat history", "delete a chat with Ori"],
+        steps: [{ see: "2 changes not saved" }, { see: "1 change saved" }],
+    },
 } as const satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof features;
