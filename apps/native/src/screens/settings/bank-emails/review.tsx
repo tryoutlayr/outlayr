@@ -372,15 +372,19 @@ function AccountPicks({
     onPick: (account: Account) => void;
     selected: string | null;
 }) {
-    return accounts.map((account) => (
-        <Pick
-            key={account.id}
-            leading={<AccountTile account={account} radius={5} size={20} />}
-            onPress={() => onPick(account)}
-            selected={account.id === selected}
-            title={account.name}
-        />
-    ));
+    return (
+        <>
+            {accounts.map((account) => (
+                <Pick
+                    key={account.id}
+                    leading={<AccountTile account={account} radius={5} size={20} />}
+                    onPress={() => onPick(account)}
+                    selected={account.id === selected}
+                    title={account.name}
+                />
+            ))}
+        </>
+    );
 }
 
 /** Never says what the missing amount might be: only the user's own bank knows it. */

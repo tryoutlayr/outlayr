@@ -279,5 +279,11 @@ export function MailItemRow({
 }
 
 export function MailList({ db, items }: { db: Database; items: readonly MailItem[] }) {
-    return items.slice(0, SHOWN).map((item) => <MailItemRow db={db} item={item} key={item.key} />);
+    return (
+        <>
+            {items.slice(0, SHOWN).map((item) => (
+                <MailItemRow db={db} item={item} key={item.key} />
+            ))}
+        </>
+    );
 }
