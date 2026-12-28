@@ -3,7 +3,7 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { MerchantTile } from "@/components/ledger/tiles";
-import { bankDomain } from "@/lib/bank-emails";
+import { bankDomain } from "@/lib/bank-domain";
 import type { EmailSource } from "@/lib/email-questions";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { logoUrl } from "@/lib/photo-src";

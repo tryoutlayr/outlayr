@@ -69,9 +69,6 @@ export function bankSenders(accountNames: readonly string[]): BankSender[] {
         .toSorted((one, other) => Number(other.held) - Number(one.held));
 }
 
-export const bankDomain = (bank: string) =>
-    Object.entries(KNOWN_DOMAINS).find(([, name]) => name === bank)?.[0] ?? null;
-
 export const senderNames = (domains: readonly string[]) => [
     ...new Set(domains.map((domain) => bankOfDomain(domain) ?? domain)),
 ];

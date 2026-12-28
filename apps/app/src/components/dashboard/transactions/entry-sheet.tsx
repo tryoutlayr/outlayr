@@ -49,7 +49,7 @@ import { EntryPane } from "./entry-pane";
 import { usePaneKeys } from "./entry-pane-shell";
 import { EntryRecord } from "./entry-record";
 import { installmentTags, tally, transferMoves } from "./model";
-import { QuestionPane } from "./question-pane";
+import { QuestionPane } from "./question-pane-lazy";
 import { QueueBarTitle, QueueDone } from "./review-queue";
 import type { QueueChromeProps } from "./review-queue";
 import { useRowWrites } from "./row-actions";

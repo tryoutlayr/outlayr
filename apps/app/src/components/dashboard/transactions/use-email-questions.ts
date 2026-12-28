@@ -1,3 +1,4 @@
+import { useWhen } from "@outlayr/shared/lifecycle";
 import { useQuery } from "@tanstack/react-query";
 import { useMatch } from "@tanstack/react-router";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import { heldQuestions, heldRow } from "@/lib/email-questions";
 import type { EmailSource, MoveQuestion } from "@/lib/email-questions";
 
 import type { FoldedRow } from "../home/rows";
+import { preloadQuestionPane } from "./question-pane-lazy";
 import type { QueueQuestion } from "./review-queue";
 
 const NO_QUESTIONS: readonly MoveQuestion[] = [];
@@ -54,6 +56,9 @@ export function useEmailQuestions(ledger: Ledger) {
     const [moved, setMoved] = useState<ReadonlySet<string>>(new Set());
 
     const live = personal ? (data ?? NO_QUESTIONS) : NO_QUESTIONS;
+    useWhen(live.length > 0, () => {
+        void preloadQuestionPane().catch(() => undefined);
+    });
     const open = live.filter(({ id }) => !answered.has(id));
     if (answering !== null && !open.some(({ id }) => id === answering.id)) {
         open.push(answering);

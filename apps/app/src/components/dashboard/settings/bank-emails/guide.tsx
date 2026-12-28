@@ -210,10 +210,13 @@ function ChooseSenders({ guide }: { guide: Guide }) {
 }
 
 /** Gmail takes every sender in one text. Outlook takes them one by one. */
-const SenderBoxes = ({ guide, label }: { guide: Guide; label: string }) =>
-    (guide.service === "gmail" ? [gmailFilter(guide.senders)] : guide.senders).map((value) => (
-        <CopyBox key={guide.service === "gmail" ? "filter" : value} label={label} value={value} />
-    ));
+const SenderBoxes = ({ guide, label }: { guide: Guide; label: string }) => (
+    <>
+        {(guide.service === "gmail" ? [gmailFilter(guide.senders)] : guide.senders).map((value) => (
+            <CopyBox key={guide.service === "gmail" ? "filter" : value} label={label} value={value} />
+        ))}
+    </>
+);
 
 function useStepNames(service: MailService) {
     const { gmail, outlook } = useIntlayer("dashboard-bank-email-guide");
