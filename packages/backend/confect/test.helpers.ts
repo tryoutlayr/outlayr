@@ -1,8 +1,13 @@
 /// <reference types="vite/client" />
 import betterAuthTest from "@convex-dev/better-auth/test";
+import mcpTest from "@convex-dev/mcp/test";
+import rateLimiterTest from "@convex-dev/rate-limiter/test";
 import { PRO_ENTITLEMENT_ID } from "@outlayr/money/contract";
+import { storageComponent } from "@outlayr/storage/test";
 import { symmetricEncrypt } from "better-auth/crypto";
 import { RevenueCat } from "convex-revenuecat";
+import revenuecatTest from "convex-revenuecat/test";
+import { convexTest } from "convex-test";
 import type { TestConvex } from "convex-test";
 import type { GenericSchema, SchemaDefinition } from "convex/server";
 import * as Effect from "effect/Effect";
@@ -13,9 +18,19 @@ import * as Layer from "effect/Layer";
 
 import { components } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
+import schema from "../convex/schema";
 import { createAuth } from "./lib/betterAuth";
 
 export const modules = import.meta.glob("../convex/**/*.ts");
+
+export function syncHarness() {
+    const t = convexTest(schema, modules);
+    mcpTest.register(t);
+    revenuecatTest.register(t);
+    rateLimiterTest.register(t);
+    t.registerComponent("storage", storageComponent.schema, storageComponent.modules);
+    return t;
+}
 
 // `safeGetAuthUser` needs both an unexpired `session` row (`identity.sessionId`) and a `user` row (`identity.subject`).
 

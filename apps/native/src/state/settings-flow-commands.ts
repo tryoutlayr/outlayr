@@ -31,7 +31,7 @@ import { appRuntime } from "@/lib/runtime";
 import { openWalletShortcut } from "@/lib/wallet-shortcut";
 
 import { createCommand, createRuntimeCommand } from "./atom-command";
-import { exportArchive, restoreArchiveWithPhotos } from "./lifecycle-commands";
+import { exportArchive, requireOwnLedger, restoreArchiveWithPhotos } from "./lifecycle-commands";
 
 export class AppUpdateError extends Schema.TaggedError<AppUpdateError>()("AppUpdateError", {
     cause: Schema.Defect(),
@@ -301,6 +301,7 @@ const restoreSteps = Effect.fn("Restore.fromArchive")(function* restoreSteps(inp
     files: PhotoFiles;
     writePhotos: () => void;
 }) {
+    yield* requireOwnLedger();
     yield* cancelLogoBackfill();
     yield* Effect.sync(input.writePhotos);
     yield* restoreArchiveWithPhotos({ db: input.db, document: input.document, files: input.files });

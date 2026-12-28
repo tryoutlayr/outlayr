@@ -72,6 +72,14 @@ const settingsData = {
             pt: "Lançamentos apagados",
             "pt-PT": "Registos apagados",
         }),
+        "settings.data.ownerOnly": t({
+            en: "Only the profile owner can erase or restore its data.",
+            de: "Nur der Profilinhaber kann die Daten löschen oder wiederherstellen.",
+            es: "Solo quien creó el perfil puede borrar o restaurar los datos.",
+            fr: "Seul le propriétaire du profil peut effacer ou restaurer les données.",
+            pt: "Só o dono do perfil pode apagar ou restaurar os dados.",
+            "pt-PT": "Só o proprietário do perfil pode apagar ou restaurar os dados.",
+        }),
         "settings.erase.action": t({
             en: "Erase",
             de: "Löschen",

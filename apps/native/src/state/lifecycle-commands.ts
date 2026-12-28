@@ -2,6 +2,7 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import { Meta } from "@/data/app-meta-core";
 import { buildArchive, restoreArchive } from "@/data/archive-core";
@@ -11,7 +12,7 @@ import { deferAccount, finishFirstRun } from "@/data/onboarding-core";
 import { reconcilePhotos } from "@/data/photo-store-core";
 import type { PhotoFiles } from "@/data/photo-store-core";
 import { downloadEveryPhoto } from "@/data/photo-sync-core";
-import { deviceHasProfiles } from "@/data/profile-registry";
+import { deviceHasProfiles, ownsActiveLedger } from "@/data/profile-registry";
 import { isSyncEnabled } from "@/data/sync-outbox-core";
 import { pickCardAccount } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
@@ -41,29 +42,39 @@ export const deferAccountCommand = createRuntimeCommand(appRuntime, {
     label: "onboarding:defer-account",
 });
 
+export class LedgerNotOwnedError extends Schema.TaggedError<LedgerNotOwnedError>()("LedgerNotOwnedError", {}) {
+    override get message(): string {
+        return "Only the owner of this profile can erase or replace its ledger";
+    }
+}
+
+// Checked in the command, not only on the screen: Ori, search and a detail pane all lead here.
+export const requireOwnLedger = Effect.fn("Lifecycle.requireOwnLedger")(function* requireOwnLedger() {
+    if (!ownsActiveLedger()) {
+        return yield* new LedgerNotOwnedError();
+    }
+});
+
 export const eraseDataCommand = createRuntimeCommand(appRuntime, {
-    execute: ({
-        billingId,
-        db,
-        residue,
-        scope,
-    }: {
+    execute: Effect.fn("Lifecycle.eraseData")(function* erase(input: {
         billingId: string | null;
         db: Database;
         residue: Parameters<typeof eraseData>[2];
         scope: Parameters<typeof eraseData>[1];
-    }) => {
-        const erase = eraseData(db, scope, residue, deviceHasProfiles());
+    }) {
+        const { billingId, db, residue, scope } = input;
+        yield* requireOwnLedger();
+        const erased = eraseData(db, scope, residue, deviceHasProfiles());
         if (scope !== "everything") {
-            return erase;
+            return yield* erased;
         }
         // Asked for first: an app closed in between would leave the chats, and nobody would know.
-        return whoErases(db, billingId).pipe(
-            Effect.flatMap((userId) => (userId === null ? Effect.void : askErasure(userId))),
-            Effect.andThen(erase),
-            Effect.ensuring(settleOutcomesSoon(db))
-        );
-    },
+        const userId = yield* whoErases(db, billingId);
+        if (userId !== null) {
+            yield* askErasure(userId);
+        }
+        yield* erased.pipe(Effect.ensuring(settleOutcomesSoon(db)));
+    }),
     label: "lifecycle:erase-data",
 });
 

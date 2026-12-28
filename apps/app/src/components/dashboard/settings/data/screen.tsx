@@ -36,6 +36,7 @@ import { shiftPeriodKey } from "@/lib/dashboard-series-period";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { pushRows } from "@/lib/ledger-write";
+import { useOwnsLedger } from "@/lib/profile-registry";
 import { settleJob } from "@/lib/settle";
 
 import { settingsNotices } from "../categories/write";
@@ -505,8 +506,8 @@ function ExportTab() {
 }
 
 function RestoreTab({ onExport }: { onExport: () => void }) {
-    const copy = useIntlayer("dashboard-data").restore;
-    const { export: exportLabel } = useIntlayer("dashboard-data").tabs;
+    const { ownerOnly, restore: copy, tabs } = useIntlayer("dashboard-data");
+    const owned = useOwnsLedger();
     const { dbClient } = useRouteContext({ from: "__root__" });
     const queryClient = useQueryClient();
     const { ledger } = useDashboard();
@@ -540,7 +541,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
         void read(event.dataTransfer.files[0]);
     };
     const replace = () => {
-        if (!picked || restoring) {
+        if (owned !== true || !picked || restoring) {
             return;
         }
         setConfirming(false);
@@ -606,7 +607,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
     } else if (completed) {
         ledgerStatus = copy.replaced;
     }
-    const showDrop = problem === null && picked === null && !restoring;
+    const showDrop = owned === true && problem === null && picked === null && !restoring;
     return (
         <>
             <Tray>
@@ -683,6 +684,9 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                             ) : null}
                         </>
                     ) : null}
+                    {owned === false ? (
+                        <p className="text-app-muted text-app-label py-3 leading-[1.45]">{ownerOnly}</p>
+                    ) : null}
                     {showDrop ? (
                         <div
                             className={`rounded-app-md mt-1 flex flex-col items-center gap-1 border border-dashed px-4 py-8 text-center transition-colors duration-(--duration-app-press) ${
@@ -722,7 +726,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                         <span className="text-app-muted text-app-label min-w-0">{copy.exportFirst}</span>
                         <Button className="max-sm:h-11" onClick={onExport} size="sm" variant="outline">
                             <HugeiconsIcon icon={Download04Icon} size={16} />
-                            {exportLabel}
+                            {tabs.export}
                         </Button>
                     </div>
                 </SettingsSection>
@@ -949,13 +953,14 @@ function EraseBody({
     const committer = useLedgerCommitter(settingsNotices);
     const queryClient = useQueryClient();
     const count = useLiveEntries().length;
+    const owned = useOwnsLedger();
     const [typed, setTyped] = useState("");
     const [failed, setFailed] = useState(false);
     const formId = useId();
     const cancel = useRef<HTMLButtonElement>(null);
     const word = copy.word.value;
     const erase = async () => {
-        if (busy) {
+        if (owned !== true || busy) {
             return;
         }
         onBusy(true);
@@ -1054,8 +1059,9 @@ function EraseDialog({
 }
 
 function EraseTab({ onExport }: { onExport: () => void }) {
-    const { erase: copy } = useIntlayer("dashboard-data");
+    const { erase: copy, ownerOnly } = useIntlayer("dashboard-data");
     const count = useLiveEntries().length;
+    const owned = useOwnsLedger();
     const [scope, setScope] = useState<EraseScope>("transactions");
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -1086,7 +1092,7 @@ function EraseTab({ onExport }: { onExport: () => void }) {
                         <RadioRow hint={copy.everythingHint} label={copy.everything} value="everything" />
                     </RadioGroup>
                     <p className="border-app-rule text-app-muted text-app-label border-t py-3 leading-[1.45]">
-                        {copy.footer}
+                        {owned === false ? ownerOnly : copy.footer}
                     </p>
                 </SettingsSection>
                 <SettingsSection title={copy.before}>
@@ -1102,7 +1108,7 @@ function EraseTab({ onExport }: { onExport: () => void }) {
                         </span>
                         <Button
                             className="max-sm:h-11"
-                            disabled={scope === "transactions" && count === 0}
+                            disabled={owned !== true || (scope === "transactions" && count === 0)}
                             onClick={() => {
                                 setBusy(false);
                                 setOpen(true);
