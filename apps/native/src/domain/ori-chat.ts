@@ -309,6 +309,11 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
     const exchanges = exchangesOf(messages, hidden);
     let waiting: readonly WaitingChange[] = [];
     const replaced = new Set<string>();
+    const noteReplaced = (read: { replaced: readonly string[] }) => {
+        for (const id of read.replaced) {
+            replaced.add(id);
+        }
+    };
     const turns = exchanges.map(({ asked, replies }, index): ChatTurn => {
         const { createdAt, id } = asked;
         const at = createdAt ?? replies.find((reply) => reply.createdAt !== undefined)?.createdAt ?? null;
@@ -317,6 +322,7 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
             const answer = wholeAnswer(replies);
             const read = answered(waiting, answer ?? arrivingAnswer(replies), id, { outcomes, whole: answer !== null });
             waiting = read.next;
+            noteReplaced(read);
             return { ...turn, reply: { kind: "working", stage: stageIn(replies) } };
         }
         if (stopped.has(id)) {
@@ -333,9 +339,7 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
         }
         const read = answered(waiting, answer, id, { outcomes, whole: true });
         waiting = read.next;
-        for (const replacedId of read.replaced) {
-            replaced.add(replacedId);
-        }
+        noteReplaced(read);
         const reply = replyTo(answer, read);
         return { ...turn, reply: reply ?? { kind: "failed", reason: "unclear" } };
     });

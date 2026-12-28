@@ -116,6 +116,22 @@ describe("reading a chat", () => {
         expect(waitingIn(broken, { stopped: new Set(["two"]) })).toStrictEqual(before);
     });
 
+    it("never says a change was dropped while its correction arrives, and gives it back when that one ends early", () => {
+        const change = { id: "coffee2", replaces: "coffee", step: spend("Coffee", 5) };
+        const arriving = [...FIRST, said("two"), writing("b", { changes: [change] })];
+        const fates = (facts: Partial<ChatFacts>) => {
+            const first = readChat(arriving, { ...FACTS, ...facts }).turns[0]?.reply;
+            return first?.kind === "changed" ? first.changes.map(({ fate, id }) => [id, fate]) : first;
+        };
+        const back = [
+            ["coffee", "waiting"],
+            ["taxi", "waiting"],
+        ];
+        expect(fates({ working: true })).toStrictEqual([["taxi", "waiting"]]);
+        expect(fates({ failures: new Map([["two", "offline"]]) })).toStrictEqual(back);
+        expect(fates({ stopped: new Set(["two"]) })).toStrictEqual(back);
+    });
+
     it("reads a reply stopped before this launch, or on another phone, as stopped", () => {
         const asked = { ...said("two"), metadata: { ori: { stopped: true } } };
         const { turns } = readChat([...FIRST, asked, said("three")], FACTS);
