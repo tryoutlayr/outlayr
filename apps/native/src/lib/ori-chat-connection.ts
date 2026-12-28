@@ -42,7 +42,11 @@ export interface OriChatPorts {
 /** The saved chat could not be read. Expo's fetch gives a lost connection a plain error, with nothing to know it by. */
 export class ChatUnreachable extends Schema.TaggedError<ChatUnreachable>()("ChatUnreachable", {
     cause: Schema.Defect(),
-}) {}
+}) {
+    override get message(): string {
+        return "The chat could not be reached";
+    }
+}
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown, and this tells what it was.
 const statusOf = (error: unknown) => (error instanceof StreamHttpError ? error.status : null);
