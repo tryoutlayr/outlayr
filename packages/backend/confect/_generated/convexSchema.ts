@@ -39,6 +39,7 @@ import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
 import oriChatChangesTable from "./tables/oriChatChanges";
+import oriChatDrainsTable from "./tables/oriChatDrains";
 import oriChatRowsTable from "./tables/oriChatRows";
 import oriChatRunsTable from "./tables/oriChatRuns";
 import oriChatsTable from "./tables/oriChats";
@@ -127,6 +128,7 @@ export default defineSchema_({
   merchantRules: Table_.tableDefinition(merchantRulesTable),
   openStats: Table_.tableDefinition(openStatsTable),
   oriChatChanges: Table_.tableDefinition(oriChatChangesTable),
+  oriChatDrains: Table_.tableDefinition(oriChatDrainsTable),
   oriChatRows: Table_.tableDefinition(oriChatRowsTable),
   oriChatRuns: Table_.tableDefinition(oriChatRunsTable),
   oriChats: Table_.tableDefinition(oriChatsTable),

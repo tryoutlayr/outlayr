@@ -13,5 +13,7 @@ export const outcomes = registeredFunctions.outcomes;
 export const recordOutcomes = registeredFunctions.recordOutcomes;
 export const remove = registeredFunctions.remove;
 export const reportOutcomes = registeredFunctions.reportOutcomes;
+export const resumeDrains = registeredFunctions.resumeDrains;
 export const saveRows = registeredFunctions.saveRows;
+export const trimChat = registeredFunctions.trimChat;
 export const updateRun = registeredFunctions.updateRun;

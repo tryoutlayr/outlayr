@@ -38,6 +38,7 @@ import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
 import oriChatChangesTable from "./tables/oriChatChanges";
+import oriChatDrainsTable from "./tables/oriChatDrains";
 import oriChatRowsTable from "./tables/oriChatRows";
 import oriChatRunsTable from "./tables/oriChatRuns";
 import oriChatsTable from "./tables/oriChats";
@@ -126,6 +127,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly merchantRules: typeof merchantRulesTable;
   readonly openStats: typeof openStatsTable;
   readonly oriChatChanges: typeof oriChatChangesTable;
+  readonly oriChatDrains: typeof oriChatDrainsTable;
   readonly oriChatRows: typeof oriChatRowsTable;
   readonly oriChatRuns: typeof oriChatRunsTable;
   readonly oriChats: typeof oriChatsTable;
@@ -202,6 +204,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   merchantRules: merchantRulesTable,
   openStats: openStatsTable,
   oriChatChanges: oriChatChangesTable,
+  oriChatDrains: oriChatDrainsTable,
   oriChatRows: oriChatRowsTable,
   oriChatRuns: oriChatRunsTable,
   oriChats: oriChatsTable,

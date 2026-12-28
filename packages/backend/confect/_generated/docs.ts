@@ -268,6 +268,13 @@ export type OpenStatsDoc = Document.Document<typeof schemaDefinition, "openStats
  */
 export type OriChatChangesDoc = Document.Document<typeof schemaDefinition, "oriChatChanges">;
 /**
+ * Decoded document from `oriChatDrains`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatDrainsDoc = Document.Document<typeof schemaDefinition, "oriChatDrains">;
+/**
  * Decoded document from `oriChatRows`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -572,6 +579,7 @@ export interface Docs {
   merchantRules: MerchantRulesDoc;
   openStats: OpenStatsDoc;
   oriChatChanges: OriChatChangesDoc;
+  oriChatDrains: OriChatDrainsDoc;
   oriChatRows: OriChatRowsDoc;
   oriChatRuns: OriChatRunsDoc;
   oriChats: OriChatsDoc;

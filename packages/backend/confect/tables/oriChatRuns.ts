@@ -1,18 +1,23 @@
 import { Table } from "@confect/core";
 import * as Schema from "effect/Schema";
 
+import { Id } from "../_generated/id";
+
 export const RunStatus = Schema.Literals(["aborted", "completed", "failed", "interrupted", "running"]);
 
-// Keyed by thread, not chat: the library opens a run before it saves the chat's first message.
+// Tied to the chat's row, not its thread id, so deleting that row leaves every run of it with nothing to write into.
 export default Table.make(() =>
     Schema.Struct({
-        /** The library's whole RunRecord as JSON text. */
+        chatId: Id("oriChats"),
+        /** The library's RunRecord as JSON text. */
         record: Schema.String,
         runId: Schema.String,
+        /** When it last began, so a run picked up again is not taken for one that died long ago. */
+        runningSince: Schema.Number,
+        startedAt: Schema.Number,
         status: RunStatus,
-        threadId: Schema.String,
         userId: Schema.String,
     })
 )
-    .index("by_userId_and_runId", ["userId", "runId"])
-    .index("by_userId_and_threadId_and_status", ["userId", "threadId", "status"]);
+    .index("by_chatId_and_status_and_runningSince", ["chatId", "status", "runningSince"])
+    .index("by_userId_and_runId", ["userId", "runId"]);
