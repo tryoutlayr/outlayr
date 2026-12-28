@@ -181,8 +181,9 @@ function answered(
     const named = changesIn(answer);
     const next = waiting.map((change) => ({ ...change, before: null, changed: null, touched: false }));
     if (named.length === 0) {
-        return { next, touched: [] };
+        return { next, replaced: [], touched: [] };
     }
+    const replaced: string[] = [];
     const touched: OriTouch[] = [];
     const kept = new Set(named.flatMap(({ id, replaces }) => [id, replaces]));
     const shown = next.findLast(({ id }) => !outcomes.has(id))?.turn;
@@ -215,12 +216,15 @@ function answered(
             result.push(change);
         } else {
             result[at] = same ? { ...before, turn } : change;
+            if (!same) {
+                replaced.push(before.id);
+            }
         }
         if (!same) {
             touched.push({ how: before === undefined ? "added" : "changed", what: touchedKind(change) });
         }
     }
-    return { next: result, touched };
+    return { next: result, replaced, touched };
 }
 
 interface Exchange {
@@ -282,6 +286,7 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
     const { failures, hidden, outcomes, stopped, working } = facts;
     const exchanges = exchangesOf(messages, hidden);
     let waiting: readonly WaitingChange[] = [];
+    const replaced = new Set<string>();
     const turns = exchanges.map(({ asked, replies }, index): ChatTurn => {
         const { createdAt, id } = asked;
         const at = createdAt ?? replies.find((reply) => reply.createdAt !== undefined)?.createdAt ?? null;
@@ -302,6 +307,9 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
         }
         const read = answered(waiting, answer, id, { outcomes, whole: true });
         waiting = read.next;
+        for (const replacedId of read.replaced) {
+            replaced.add(replacedId);
+        }
         const reply = replyTo(answer, read.touched);
         if (reply === null) {
             return { ...turn, reply: { kind: "failed", reason: failure ?? "unclear" } };
@@ -309,8 +317,9 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
         return { ...turn, reply: failure === undefined ? reply : { kind: "unkept", reply } };
     });
     const open = new Set(waiting.map(({ id }) => id));
+    // A corrected change lives on under a new id. To call it discarded would say the person lost it.
     const settled = ({ id, step }: TurnChange): TurnChange => ({
-        fate: outcomes.get(id) ?? (open.has(id) ? "waiting" : "dropped"),
+        fate: outcomes.get(id) ?? (open.has(id) || replaced.has(id) ? "waiting" : "dropped"),
         id,
         step,
     });

@@ -146,19 +146,20 @@ function Photo({ photo }: { photo: OriPhoto }) {
     );
 }
 
-/** The half of the day goes under the hour: beside it, neither fits the column. */
+/** One line, and the words beside it never move: a longer time first takes some of the gap, then shrinks. */
 function Clock({ at, zone }: { at: Date; zone: LedgerZone }) {
     const { language } = useLanguage();
     const { use24Hour } = useDisplaySettings().state;
     const time = formatTime(at, use24Hour, language, zone);
-    const [clock, ...half] = time.split(" ");
     return (
         <Text
             accessibilityLabel={time}
-            className="text-muted text-footnote pt-0.5 tabular-nums"
+            adjustsFontSizeToFit
+            className={cn("text-muted -mr-2 tabular-nums", use24Hour ? "text-footnote pt-0.5" : "text-eyebrow pt-1")}
             maxFontSizeMultiplier={LARGEST_STANDARD_FONT_SCALE}
+            numberOfLines={1}
         >
-            {half.length === 0 ? clock : `${clock}\n${half.join("\u00A0")}`}
+            {time.replaceAll(" ", "\u202F")}
         </Text>
     );
 }

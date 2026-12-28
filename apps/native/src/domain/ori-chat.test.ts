@@ -71,7 +71,7 @@ describe("reading a chat", () => {
             { before: TAXI.step, id: "taxi2", key: "taxi" },
         ]);
         expect(turns.map((turn) => turn.reply)).toMatchObject([
-            { changes: [{ fate: "dropped" }, { fate: "dropped" }] },
+            { changes: [{ fate: "dropped" }, { fate: "waiting" }] },
             { changes: [{ fate: "waiting" }], touched: [{ how: "removed" }, { how: "changed" }] },
         ]);
     });
