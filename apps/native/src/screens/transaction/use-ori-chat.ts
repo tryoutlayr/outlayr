@@ -2,7 +2,7 @@ import { useChat } from "@tanstack/ai-react";
 import type { UIMessage } from "@tanstack/ai-react";
 import * as Base64 from "effect/encoding/Base64";
 import * as Predicate from "effect/Predicate";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useOriSavedChat } from "@/data/ori-saved-chat";
 import type { Database } from "@/db/client";
@@ -14,7 +14,7 @@ import { trackCapturesWall } from "@/hooks/use-usage-limits";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { CONVEX_SITE_URL } from "@/lib/cloud-configuration";
 import { aiConsentArgs, useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
-import { useLatest, useMirror, useOnChange } from "@/lib/lifecycle";
+import { useLatest, useLayoutMirror, useMirror, useOnChange } from "@/lib/lifecycle";
 import { oriChatToken } from "@/lib/ori-chat-token";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 import { voidFlowCommand } from "@/state/entry-commands";
@@ -122,9 +122,10 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const regionCode = useRegionCode();
     const [openedAt] = useState(() => new Date());
 
-    const deliverRef = useLatest((said: OriSaid) => deliver(said));
+    // Filled below: delivering needs the chat, and the chat needs what the recorder reads.
+    const deliverRef = useRef<((said: OriSaid) => void) | null>(null);
     const recorder = useVoiceRecorder(db, {
-        chat: { deliver: (said) => deliverRef.current(said), id: threadId },
+        chat: { deliver: (said) => deliverRef.current?.(said), id: threadId },
         waits,
     });
     const { context, currency, recording, request } = recorder;
@@ -288,7 +289,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
         return undefined;
     });
 
-    function deliver(said: OriSaid) {
+    const deliver = (said: OriSaid) => {
         line.say(said, idle);
         if (gone) {
             // The words go with the person to a chat that exists.
@@ -298,7 +299,11 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
         }
         thread.named();
         pump(idle);
-    }
+    };
+    useLayoutMirror([deliver], () => {
+        deliverRef.current = deliver;
+        return undefined;
+    });
 
     const full = queue.length >= QUEUE_LIMIT;
 

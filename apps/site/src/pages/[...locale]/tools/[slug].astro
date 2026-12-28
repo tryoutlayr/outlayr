@@ -11,7 +11,6 @@ import { SplitTool } from "@/components/tools/split-tool";
 import { SubscriptionTool } from "@/components/tools/subscription-tool";
 import { ToolView } from "@/components/tools/tool-view";
 import Base from "@/layouts/base.astro";
-import { pageLinks } from "@/lib/answers";
 import { neverStale, skipCache } from "@/lib/cms-request";
 import { useCopy, useLocale } from "@/lib/copy";
 import type { Copy } from "@/lib/copy";
@@ -22,6 +21,7 @@ import { RATE_MARKETS, headlineValues } from "@/lib/rates";
 import type { Rate } from "@/lib/rates";
 import { ORGANIZATION_ID, TITLE_LIMIT, answerTrail, faqPage, ldJson, pageMeta } from "@/lib/seo";
 import type { PageRef } from "@/lib/site";
+import { internalLinks } from "@/server/tiered-links";
 
 export const prerender = false;
 
@@ -36,11 +36,11 @@ if (!hasKey(dictionary.pages, slug) || !isPublished(`/tools/${slug}`, locale)) {
 }
 const page = dictionary.pages[slug];
 const rateSlug = hasKey(RATE_MARKETS, slug) ? slug : null;
-const [cards, loaded] = await Promise.all([
-    pageLinks(
-        page.related.filter((href): href is PageRef => href.startsWith("/")),
-        locale
-    ),
+const [{ cards, links }, loaded] = await Promise.all([
+    internalLinks(`/tools/${slug}`, locale, {
+        json: JSON.stringify(page),
+        related: page.related.filter((href): href is PageRef => href.startsWith("/")),
+    }),
     rateSlug ? loadRates(rateSlug) : null,
 ]);
 if (loaded) {
@@ -107,7 +107,7 @@ const islandCopy = { tools: { labels: dictionary.labels, pages } };
     ]}
 >
     <IslandCopy copy={islandCopy} />
-    <ToolView cards={cards} live={live} page={page}>
+    <ToolView cards={cards} links={links} live={live} page={page}>
         {rateSlug === null ? (
             slug === "50-30-20-budget-calculator" ? (
                 <BudgetTool client:load />

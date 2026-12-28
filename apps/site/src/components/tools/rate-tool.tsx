@@ -83,7 +83,7 @@ export function RateTool({ rates, slug }: { rates: readonly Rate[] | null; slug:
                     </Field>
                 </Fields>
             </ToolPanel>
-            <FactList facts={facts} />
+            <FactList facts={facts} page={`/tools/${slug}`} />
             <p className="text-muted mt-6 font-mono text-xs">
                 {labels.rates.source({
                     service: (
