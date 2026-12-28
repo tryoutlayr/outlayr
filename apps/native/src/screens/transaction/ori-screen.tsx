@@ -74,7 +74,7 @@ import { fromCommand, openAppSettings, voidAppFlowCommand, voidFlowCommand } fro
 import { entryHref } from "@/state/entry-params";
 import { logged } from "@/state/entry-save";
 import { OriGoalUnvalued } from "@/state/ori-money";
-import { fetchPlanLogos, saveOriPlan, undoOriPlan } from "@/state/ori-plan";
+import { dressNewAccounts, fetchPlanLogos, saveOriPlan, undoOriPlan } from "@/state/ori-plan";
 import { saveToday, dismissToday, undoToday, TodayStale } from "@/state/ori-today";
 import { undoSavedEntry } from "@/state/saved-entry-undo";
 import { allowNotificationsCommand } from "@/state/settings-flow-commands";
@@ -83,6 +83,7 @@ import { useAtomCommand } from "@/state/use-atom-command";
 import { keptScan } from "./kept-scan";
 import { saveVoiceEntry, saveVoiceTransfer } from "./ori-save";
 import type { SavedVoice, SavedVoiceKind } from "./ori-save";
+import { useAccountBrands } from "./use-account-brands";
 import { useHandoffHaptics } from "./use-handoff-haptics";
 import { useOriExamples } from "./use-ori-examples";
 import { useOriGuide } from "./use-ori-guide";
@@ -309,6 +310,8 @@ function OriSession({
         unsaved,
         waiting,
     } = useVoiceCorrections({ phase, proposal, reading, reopen, reviewed, sight, threadId });
+    // How each new account stands with its logo is what this returns. The screen does not show it yet.
+    useAccountBrands(db, { readPlan, replacePlan, reviewed, saving, work: shown ?? waiting });
     const resolved = shown?.kind === "card" ? shown.draft : null;
     const entry = resolved?.kind === "entry" ? resolved : null;
     const transfer = resolved?.kind === "transfer" ? resolved : null;
@@ -461,7 +464,11 @@ function OriSession({
             ? fromCommand(allowNotificationsCommand, { onDenied: showDeniedAlert })
             : Effect.succeed(true);
         const saved = fetchPlanLogos(writes).pipe(
-            Effect.flatMap((logos) => saveOriPlan(db, writes, locked, logos)),
+            Effect.flatMap((logos) =>
+                Effect.tap(saveOriPlan(db, writes, locked, logos), (done) =>
+                    dressNewAccounts(db, writes, { logos, saved: done })
+                )
+            ),
             Effect.map((done) => {
                 finishSaving({
                     asksRating: writes.some(addsEntry),
@@ -480,7 +487,7 @@ function OriSession({
                         Effect.map(() => {
                             releaseSave();
                             if (phase.kind === "planned") {
-                                replacePlan(readPlan(phase));
+                                replacePlan(readPlan(phase), phase);
                             }
                             const error = Cause.squash(cause);
                             Alert.alert(

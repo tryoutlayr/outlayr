@@ -4,6 +4,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { getAccountById } from "@/data/accounts-core";
 import { cardFeeFor } from "@/data/card-fees-core";
 import { NO_PENDING_DELETES } from "@/data/deletion-plan";
 import { captureEntrySaved, captureInstallmentPlanSaved } from "@/data/entry-filed-core";
@@ -15,16 +16,18 @@ import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import { savedTransfer, transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
+import { brandOf } from "@/domain/ori-brand";
 import { isEntryWrite, isSettingWrite, isSetupWrite, stillReads } from "@/domain/ori-plan";
 import type { EntryWrite, OriPatch, PlanWrite } from "@/domain/ori-plan";
 import type { SettingWrite } from "@/domain/ori-setup";
 import { savableEntry, savableTransfer } from "@/domain/voice-entry";
+import { findCompanyBrand } from "@/lib/company-brand";
 import { freshEntries } from "@/lib/fresh-entries";
 import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 import { trackUsage } from "@/lib/usage-events";
 import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
 
-import { pickLogoInTime } from "./brand-logo";
+import { dressAccount, pickKeptLogo, pickLogoInTime } from "./brand-logo";
 import type { BrandLogo } from "./brand-logo";
 import { discardStoredPhoto } from "./entry-commands";
 import { noteSavedEntry, writeEntry } from "./entry-commit";
@@ -199,12 +202,17 @@ type PlanLogos = ReadonlyMap<PlanWrite, NonNullable<BrandLogo>>;
 
 const NO_LOGOS: PlanLogos = new Map();
 
-/** The logos the new accounts take. Fetched ahead of the write, which nothing may hold up. */
+/**
+ * The logos the new accounts take. Fetched ahead of the write, which nothing may hold up. A brand that was looked up
+ * came late, so its picture is not waited for: `dressNewAccounts` brings it.
+ */
 export const fetchPlanLogos = Effect.fn("OriPlan.fetchLogos")(function* fetchPlanLogos(writes: readonly PlanWrite[]) {
     const found = yield* Effect.all(
         writes.map((write) =>
             write.do === "addAccount" && write.brand !== null
-                ? pickLogoInTime(write.brand.domain).pipe(Effect.map((logo) => [write, logo] as const))
+                ? (write.company === null ? pickLogoInTime : pickKeptLogo)(write.brand.domain).pipe(
+                      Effect.map((logo) => [write, logo] as const)
+                  )
                 : Effect.succeed([write, null] as const)
         ),
         { concurrency: "unbounded" }
@@ -255,6 +263,41 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
     }
     return { changes, settings } satisfies SavedPlan;
 });
+
+/** The logos that were not here when the plan was saved. Only for a brand they saw, or one that is named exactly. */
+export const dressNewAccounts = (
+    db: Database,
+    writes: readonly PlanWrite[],
+    { logos, saved }: { logos: PlanLogos; saved: SavedPlan }
+) => {
+    const added = saved.changes.filter(({ before, table }) => table === "accounts" && before === null);
+    const missing = writes.flatMap((write) => {
+        const row =
+            write.do === "addAccount"
+                ? added.map(({ id }) => getAccountById(db, id)).find((account) => account?.name === write.name)
+                : null;
+        if (write.do !== "addAccount" || !row || logos.has(write)) {
+            return [];
+        }
+        const { brand, company, maybe } = write;
+        if (brand !== null) {
+            return [dressAccount(db, row, Effect.succeed(brand))];
+        }
+        // A question nobody answered is not a yes.
+        if (company === null || maybe !== null) {
+            return [];
+        }
+        const sure = findCompanyBrand(db, company).pipe(
+            Effect.map((guess) => brandOf(company, guess ?? undefined).sure)
+        );
+        return [dressAccount(db, row, sure)];
+    });
+    return Effect.forkDetach(
+        logged("Failed to put a late logo on an account")(
+            Effect.all(missing, { concurrency: "unbounded", discard: true })
+        )
+    );
+};
 
 export const undoOriPlan = Effect.fn("OriPlan.undo")(function* undoOriPlan(
     db: Database,

@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accountBrand from "../accountBrand.js";
 import type * as accountDeletion from "../accountDeletion.js";
 import type * as accountStatus from "../accountStatus.js";
 import type * as analyticsChoices from "../analyticsChoices.js";
@@ -69,6 +70,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accountBrand: typeof accountBrand;
   accountDeletion: typeof accountDeletion;
   accountStatus: typeof accountStatus;
   analyticsChoices: typeof analyticsChoices;

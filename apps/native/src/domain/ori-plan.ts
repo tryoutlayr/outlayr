@@ -534,10 +534,12 @@ export function resolveOriPlan(input: OriPlanInput): PlanReading {
         ...reading,
         // Asking about a brand is asking for its name too, so one it cannot take is not asked about.
         rows: checked.map((row): PlanRow => {
-            if (!addsAccount(row) || row.write.maybe === null || canBeCalled(row.write.maybe.name, row, reading)) {
+            if (!addsAccount(row) || row.write.maybe === null || !row.write.misheard) {
                 return row;
             }
-            return { ...row, write: { ...row.write, maybe: null } };
+            return canBeCalled(row.write.maybe.name, row, reading)
+                ? row
+                : { ...row, write: { ...row.write, maybe: null, misheard: false } };
         }),
     };
 }
@@ -567,13 +569,26 @@ export interface BrandPick {
     corrects: boolean;
 }
 
+/** What a look on the web said about a company. Null when it has no website anyone could confirm. */
+export type CompanyBrands = ReadonlyMap<string, Brand | null>;
+
+/** The plan with what is known by now of the companies in it, read like a brand the model gave itself. */
+export const withCompanyBrands = (plan: readonly PlanStep[], brands: CompanyBrands): PlanStep[] =>
+    plan.map((step) => {
+        if (step.do !== "account" || step.company === undefined) {
+            return step;
+        }
+        const brand = brands.get(step.company) ?? null;
+        return brand === null ? step : { ...step, brand };
+    });
+
 /** The brands picked by hand, by row: the next sentence reads the plan again and must not lose them. */
 export type PlanBrands = ReadonlyMap<string, BrandPick>;
 
 /** What was asked the first time stands: read again, the plan may come without the guess that asked it. */
 export function withBrand({ rows }: PlanReading, brands: PlanBrands, key: string, brand: Brand | null): PlanBrands {
     const row = rows.filter(addsAccount).find((candidate) => candidate.key === key);
-    const corrects = brands.get(key)?.corrects ?? (row !== undefined && row.write.maybe !== null);
+    const corrects = brands.get(key)?.corrects ?? row?.write.misheard ?? false;
     return new Map(brands).set(key, { brand, corrects });
 }
 
@@ -588,10 +603,46 @@ export function brandedRows(reading: PlanReading, brands: PlanBrands): readonly 
         const { key, write } = row;
         const takesName = corrects && brand !== null && canBeCalled(brand.name, row, { ...reading, rows });
         const name = takesName ? brand.name : row.name;
-        const picked = { ...row, name, write: { ...write, brand, maybe: null, name } };
+        // A yes to the brand that was looked up is still that one. Any other pick has nothing to do with the company.
+        const company = brand !== null && brand.domain === (write.brand ?? write.maybe)?.domain ? write.company : null;
+        const picked = { ...row, name, write: { ...write, brand, company, maybe: null, misheard: false, name } };
         rows = rows.map((other) => (other.key === key ? picked : other));
     }
     return rows;
+}
+
+/** What there is to show for the company of a new account. */
+export type AccountBrandState =
+    /** A plain name, or a company no website was found for. */
+    | { kind: "none" }
+    /** Its website is being looked up on the web. */
+    | { company: string; kind: "lookingUp" }
+    /** The website is known and its picture is not here. `trying` until the last attempt to get it is over. */
+    | { brand: Brand; kind: "noPicture"; trying: boolean }
+    | { brand: Brand; kind: "found"; uri: string };
+
+/** Null once every attempt failed, undefined while there are more to come. */
+export type BrandPictures = ReadonlyMap<string, string | null | undefined>;
+
+/** By row key, only for new accounts. One that is still a question (`maybe`) says how that brand stands. */
+export function accountBrandStates(
+    rows: readonly PlanRow[],
+    { answers, pictures }: { answers: CompanyBrands; pictures: BrandPictures }
+): ReadonlyMap<string, AccountBrandState> {
+    return new Map(
+        rows.filter(addsAccount).map(({ key, write }): [string, AccountBrandState] => {
+            const brand = write.brand ?? write.maybe;
+            if (brand !== null) {
+                const uri = pictures.get(brand.domain);
+                return [
+                    key,
+                    uri ? { brand, kind: "found", uri } : { brand, kind: "noPicture", trying: uri === undefined },
+                ];
+            }
+            const { company } = write;
+            return [key, company === null || answers.has(company) ? { kind: "none" } : { company, kind: "lookingUp" }];
+        })
+    );
 }
 
 /** The website of the logo a new account wears, null for none. Undefined while its brand is still a question. */

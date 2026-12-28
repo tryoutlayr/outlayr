@@ -104,8 +104,10 @@ describe("plan steps", () => {
         expect(planned).toMatchObject([{ brand: { domain: "zinli.com", name: "Zinli" }, name: "Zinli" }]);
         const plan = [zinli({}), money("account", { merchant: "Belo" })];
         expect(proposeDraft({ ...NOTHING, plan }, CONTEXT, "", undefined, planned).changed).toStrictEqual([]);
-        // A website that cannot be one costs the logo, never the account.
-        expect(planOf([zinli({ brand: "Zinli", domain: "not a website" })])).toStrictEqual(planOf([zinli({})]));
+        // A website that cannot be one costs the logo, never the account. The company can still be looked up.
+        const unsure = planOf([zinli({ brand: "Zinli", domain: "not a website" })]);
+        expect(unsure).toStrictEqual(planOf([zinli({})])?.map((step) => ({ ...step, company: "Zinli" })));
+        expect(proposeDraft({ ...NOTHING, plan }, CONTEXT, "", undefined, unsure).changed).toStrictEqual([]);
         // Said again it comes without the website, and must still read as the same transaction.
         expect(planOf([{ ...TAXI, set: [...TAXI.set, { field: "domain", value: "uber.com" }] }])).toStrictEqual(
             planOf([TAXI])

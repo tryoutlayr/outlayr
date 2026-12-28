@@ -292,12 +292,12 @@ export function stepDraft(step: EntryStepOutput, context: LedgerContext): VoiceD
           );
 }
 
-/** Without the brand, which the model may leave out or word another way when it repeats a step. */
+/** Without the brand or company, which the model may leave out or word another way when it repeats a step. */
 function asSaid(step: PlanStep): PlanStep {
     if (step.do !== "account") {
         return step;
     }
-    const { brand: _, ...said } = step;
+    const { brand: _brand, company: _company, ...said } = step;
     return said;
 }
 

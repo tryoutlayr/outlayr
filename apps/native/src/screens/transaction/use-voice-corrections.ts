@@ -273,8 +273,11 @@ export function useVoiceCorrections<Context>({
             changePlan(({ filings }) => ({ filings: new Map(filings).set(filingKey(draft), filing) })),
         openUnsaved,
         proof: card?.proof ?? null,
-        replacePlan: (next: PlanReading) =>
-            changePlan(({ choices }) => ({ choices: standingChoices(next.rows, choices), reading: next })),
+        /** Another plan may be up by the time this one is read again, and must keep its own rows. */
+        replacePlan: (next: PlanReading, planned: VoicePhase<Context>) =>
+            changePlan(({ choices, reviewed: { phase: read } }) =>
+                read === planned ? { choices: standingChoices(next.rows, choices), reading: next } : {}
+            ),
         shown: shownOf(shown),
         suggestions: suggestionsIn(card),
         toggleRow: (key: string) => changePlan((plan) => ({ choices: toggled(pickedRows(plan), plan.choices, key) })),
