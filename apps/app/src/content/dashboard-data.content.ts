@@ -16,6 +16,19 @@ const dashboardData = {
             ja: "インポート",
             ko: "가져오기",
         }),
+        ownerOnly: t({
+            en: "Only the owner can erase or restore this shared profile.",
+            de: "Nur der Besitzer kann dieses geteilte Profil löschen oder wiederherstellen.",
+            es: "Solo el propietario puede borrar o restaurar este perfil compartido.",
+            "es-ES": "Solo el propietario puede borrar o restaurar este perfil compartido.",
+            fr: "Seul le propriétaire peut effacer ou restaurer ce profil partagé.",
+            pt: "Só o proprietário pode apagar ou restaurar este perfil compartilhado.",
+            "pt-PT": "Só o proprietário pode apagar ou restaurar este perfil partilhado.",
+            it: "Solo il proprietario può cancellare o ripristinare questo profilo condiviso.",
+            nl: "Alleen de eigenaar kan dit gedeelde profiel wissen of herstellen.",
+            ja: "この共有プロフィールの消去と復元はオーナーのみ行えます。",
+            ko: "이 공유 프로필은 소유자만 지우거나 복원할 수 있어요.",
+        }),
         tabs: {
             export: t({
                 en: "Export",
