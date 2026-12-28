@@ -225,6 +225,11 @@ interface CategoryKey {
     readonly preset?: string | null;
 }
 
+interface HeldCategory extends CategoryKey {
+    readonly customName?: boolean | null;
+    readonly live: boolean;
+}
+
 const sameName = (a: string | null, b: string | null | undefined) =>
     a != null && b != null && capitalizeCategoryName(a) === capitalizeCategoryName(b);
 
@@ -234,7 +239,7 @@ const sameName = (a: string | null, b: string | null | undefined) =>
  */
 export function seedsToRestore<Seed extends CategoryKey>(
     seeds: readonly Seed[],
-    held: readonly (CategoryKey & { readonly live: boolean })[],
+    held: readonly HeldCategory[],
     inUse: (id: string) => boolean,
     onThisDevice: (id: string) => boolean = () => false
 ): Seed[] {
@@ -250,7 +255,9 @@ export function seedsToRestore<Seed extends CategoryKey>(
             (row) =>
                 row.live &&
                 row.income === seed.income &&
-                (row.preset === seed.preset || sameName(row.name, seed.name) || sameName(row.name, seed.preset))
+                ((row.preset === seed.preset && row.customName !== true) ||
+                    sameName(row.name, seed.name) ||
+                    sameName(row.name, seed.preset))
         );
     return missing.filter((seed) => inUse(seed.id) || (neverSent && !hasTwin(seed)));
 }

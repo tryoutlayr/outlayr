@@ -36,7 +36,7 @@ import { bootstrapLocalData } from "@/data/bootstrap";
 import { seededCategoryId } from "@/data/categories-core";
 import { eraseLedger } from "@/data/erase-core";
 import { completeAdoption } from "@/data/ledger-adoption";
-import { setCurrency } from "@/data/settings-core";
+import { acceptCurrency, setCurrency } from "@/data/settings-core";
 import { settleStartingCategories } from "@/data/starting-categories";
 import { outboxPendingCount, resetSyncForAccountSwitch } from "@/data/sync-outbox-core";
 import * as SyncStore from "@/data/sync-store";
@@ -234,10 +234,9 @@ describe("signing in on a phone nobody has used", () => {
         await pushAs([setting("currency", "EUR")]);
 
         const next = await newPhone();
-        await run(Meta.set(next, "currency", "USD"));
         await signIn(next);
-        // "I already have an account" saves the phone's currency again once sign-in ends, before the first sync.
-        await run(setCurrency(next, Meta.getSync(next, "currency")));
+        // "I already have an account" settles the currency as sign-in ends, before the first sync.
+        await run(acceptCurrency(next));
         await sync(next);
         await settle(older, next);
 
@@ -245,6 +244,23 @@ describe("signing in on a phone nobody has used", () => {
             await expect(categoryOn(phone, GROCERIES)).resolves.toMatchObject({ name: "Market" });
             expect(Meta.getSync(phone, "currency")).toBe("EUR");
         }
+    });
+
+    it("keeps a chosen currency over another phone's default when both start the account", async () => {
+        const [chose, guessed] = [await newPhone(), await newPhone()];
+        await run(setCurrency(chose, "EUR"));
+        // The higher device id wins a tie.
+        await run(Meta.set(chose, "syncDeviceId", "a"));
+        await run(Meta.set(guessed, "syncDeviceId", "z"));
+        await signIn(chose);
+        await signIn(guessed);
+        await run(acceptCurrency(guessed));
+
+        await settle(guessed, chose);
+        await settle(guessed);
+
+        expect(Meta.getSync(chose, "currency")).toBe("EUR");
+        expect(Meta.getSync(guessed, "currency")).toBe("EUR");
     });
 });
 
@@ -343,6 +359,8 @@ describe("an account that never got its starting categories", () => {
             { ...made, id: "my-groceries", name: "groceries" },
             { ...made, id: "my-fuel", name: "Fuel" },
             { ...made, id: "my-rent", name: "Rent" },
+            // Added from the Transport suggestion, then renamed: it no longer stands in for it.
+            { ...made, customName: true, id: "my-trips", name: "Road Trips", preset: "Transport" },
         ]);
         const rent = seededCategoryId("Rent", false);
         await pushAs([setting("rules", JSON.stringify([{ categoryId: rent, type: "category" }]))]);
@@ -353,7 +371,36 @@ describe("an account that never got its starting categories", () => {
         await expect(entryNames(second)).resolves.toStrictEqual(["Groceries"]);
         await expect(categoryOn(second, rent)).resolves.toBeDefined();
         await expect(categoryOn(second, FUEL)).resolves.toBeUndefined();
-        await expect(liveCategories(second)).resolves.toHaveLength(STARTING - 1 + 3);
+        await expect(liveCategories(second)).resolves.toHaveLength(STARTING - 1 + 4);
+    });
+
+    it("sends one it left out when the person picks it later", async () => {
+        const second = await emptySecondPhone();
+        await pushAs([
+            {
+                deletedAt: null,
+                fields: {
+                    color: null,
+                    dateCreated: 1,
+                    emoji: null,
+                    icon: null,
+                    income: false,
+                    name: "Fuel",
+                    parentId: null,
+                    sortOrder: 20,
+                },
+                localId: "their-fuel",
+                table: "categories",
+                updatedAt: AT.getTime(),
+            },
+        ]);
+        await settle(first, second);
+        await expect(categoryOn(second, FUEL)).resolves.toBeUndefined();
+
+        await log(first, FUEL);
+        await settle(first, second);
+
+        await expect(entryNames(second)).resolves.toStrictEqual(["Groceries", "Fuel"]);
     });
 
     it("waits when an entry reaches the account while it is deciding", async () => {

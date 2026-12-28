@@ -5,7 +5,7 @@ import { isBoolean, isString } from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@/db/client";
-import { appMeta, budgetPlans, budgets, categories, transactions, transactionSplits } from "@/db/schema";
+import { budgetPlans, budgets, categories, transactions, transactionSplits } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import type { Language } from "@/i18n/languages";
 
@@ -14,7 +14,6 @@ import { Meta } from "./app-meta-core";
 import { seededRows } from "./categories-core";
 import type { PullFn } from "./sync-engine-core";
 import { getSyncAccountSubject, getSyncCursor, outboxPendingCount } from "./sync-outbox-core";
-import { SYNCED_SPECS } from "./sync-tables";
 
 export class StartingCategoriesError extends Schema.TaggedError<StartingCategoriesError>()("StartingCategoriesError", {
     cause: Schema.Defect(),
@@ -35,10 +34,7 @@ const OLDEST = new Date(0);
  * Called before a ledger is queued for an account it joins. What nobody chose must not beat an edit another device
  * made earlier and has not sent, so it goes up as the oldest version.
  */
-export const yieldUnedited = Effect.fn("StartingCategories.yieldUnedited")(function* yieldUnedited(
-    db: Database,
-    withSettings: boolean
-) {
+export const yieldUnedited = Effect.fn("StartingCategories.yieldUnedited")(function* yieldUnedited(db: Database) {
     const ids = seededRows("en", OLDEST).map((seed) => seed.id);
     yield* query(() =>
         db
@@ -52,9 +48,6 @@ export const yieldUnedited = Effect.fn("StartingCategories.yieldUnedited")(funct
                 )
             )
     );
-    if (withSettings) {
-        yield* query(() => db.update(appMeta).set({ updatedAt: OLDEST }).where(SYNCED_SPECS.appMeta.scope));
-    }
 });
 
 const liveReferences = Effect.fn("StartingCategories.liveReferences")(function* liveReferences(
@@ -99,6 +92,7 @@ export const settleStartingCategories = Effect.fn("StartingCategories.settle")(f
         table === "categories"
             ? [
                   {
+                      customName: fields.customName === true,
                       id: localId,
                       income: isBoolean(fields.income) && fields.income,
                       live: deletedAt === null,
@@ -149,7 +143,11 @@ export const settleStartingCategories = Effect.fn("StartingCategories.settle")(f
                         })
                 );
             }
-            yield* Meta.set(db, "startingCategoriesSettled", true);
+            // One left out while this phone still offers it is sent once the person uses it.
+            const known = new Set([...held, ...owed].map((row) => row.id));
+            if (mine.every((row) => known.has(row.id))) {
+                yield* Meta.set(db, "startingCategoriesSettled", true);
+            }
         }),
         failed
     );

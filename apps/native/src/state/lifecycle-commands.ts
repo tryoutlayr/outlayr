@@ -160,10 +160,7 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
     const actions = adoptionActions(startsAccount ? "adopt" : plan);
     if (actions) {
         if (actions.pushLocal) {
-            yield* yieldUnedited(db, startsAccount);
-            if (startsAccount && engine) {
-                yield* engine.takeSettings();
-            }
+            yield* yieldUnedited(db);
         }
         yield* completeAdoption(db, engine, actions, accountId);
     }

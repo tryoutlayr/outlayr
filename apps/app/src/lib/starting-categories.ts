@@ -7,9 +7,6 @@ import type { LedgerBooks } from "./ledger-books";
 import { ledgerBooks } from "./ledger-db";
 import { pushRows } from "./ledger-write";
 
-// Older than any edit, so a rename, an order or a delete still waiting on a phone wins over a row put back here.
-const OLDEST = 0;
-
 function namesCategory(books: LedgerBooks, id: string) {
     return (
         [books.transactions, books.transactionSplits, books.budgets, books.budgetPlans].some((rows) =>
@@ -25,7 +22,7 @@ function namesCategory(books: LedgerBooks, id: string) {
 export async function restoreStartingCategories(db: DbClient, labelOf: (preset: string) => string) {
     const books = ledgerBooks(db);
     const owed = seedsToRestore(
-        withId(seededCategories(labelOf, OLDEST)),
+        withId(seededCategories(labelOf)),
         withId(books.categories).map((row) => ({ ...row, live: row.deletedAt === null })),
         (id) => namesCategory(books, id)
     );

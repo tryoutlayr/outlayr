@@ -180,6 +180,7 @@ export const localizePresetCategories = Effect.fn("Categories.localizePresetCate
                 .from(categories)
                 .where(isNull(categories.deletedAt))
         );
+        const versions = new Map(rows.map((row) => [row.id, row.updatedAt]));
         const updates = presetLabelUpdates(rows, language, languageFromTag(stored));
         if (updates.length === 0 && stored === language) {
             return;
@@ -188,8 +189,16 @@ export const localizePresetCategories = Effect.fn("Categories.localizePresetCate
             db,
             Effect.gen(function* write() {
                 for (const update of updates) {
+                    const version = versions.get(update.id);
+                    if (version === undefined) {
+                        continue;
+                    }
                     yield* query("localize", () =>
-                        db.update(categories).set(update.set).where(eq(categories.id, update.id))
+                        db
+                            .update(categories)
+                            .set(update.set)
+                            // A rename made since the read above stays.
+                            .where(and(eq(categories.id, update.id), eq(categories.updatedAt, version)))
                     );
                 }
                 yield* Meta.set(db, "categoryLanguage", language);
