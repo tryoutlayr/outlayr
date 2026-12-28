@@ -746,7 +746,11 @@ describe("a guest signing in to an account", () => {
         const { guestId, signIn, t, userIs } = await guestAndAccount();
         // Two links of one guest make every lookup of it fail.
         const twins = await t.run(({ db }) =>
-            Promise.all(["a", "b"].map((accountId) => db.insert("guestLinks", { accountId, guestId, unwanted: false })))
+            Promise.all(
+                ["a", "b"].map((accountId) =>
+                    db.insert("guestLinks", { accountId, guestId, retirement: null, unwanted: false })
+                )
+            )
         );
 
         const status = await signIn()

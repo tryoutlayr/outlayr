@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import type { Doc } from "../convex/_generated/dataModel";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationCtx, MutationRunner, Scheduler } from "./_generated/services";
 import { forgetUsage } from "./accountDeletion";
@@ -36,6 +37,14 @@ const settled = (label: string) => (error: { readonly reason: string }) =>
         ? Effect.succeed(true)
         : Console.warn(`[guests] ${label} not erased`, error).pipe(Effect.as(false));
 
+const retireIn = Effect.fn("Guests.retireIn")(function* retireIn(
+    delay: Duration.Duration,
+    { attempt, guestId }: { readonly attempt: number; readonly guestId: string }
+) {
+    const jobId = yield* (yield* Scheduler).runAfter(delay, refs.internal.guests.retire, { attempt, guestId });
+    return { attempt, jobId };
+});
+
 // The only way a guest's data reaches an account. Better Auth calls it with both sessions in hand and then deletes the
 // guest, so the sign-in waits for this one transaction: past it, everything is recorded and queued.
 const link = FunctionImpl.make(
@@ -47,10 +56,10 @@ const link = FunctionImpl.make(
         if ((yield* findLink(db, guestId)) !== null) {
             return null;
         }
-        yield* Effect.promise(() => db.insert("guestLinks", { accountId, guestId, unwanted: false }));
         const scheduler = yield* Scheduler;
         yield* scheduler.runAfter(Duration.zero, refs.internal.guests.forget, { guestId });
-        yield* scheduler.runAfter(Duration.zero, refs.internal.guests.retire, { guestId });
+        const retirement = yield* retireIn(Duration.zero, { attempt: 0, guestId });
+        yield* Effect.promise(() => db.insert("guestLinks", { accountId, guestId, retirement, unwanted: false }));
         return null;
     }, Effect.orDie)
 );
@@ -79,28 +88,44 @@ const retire = FunctionImpl.make(
                 Console.warn("[guests] data not handed over or erased", cause).pipe(Effect.as(false))
             )
         );
-        const scheduler = yield* Scheduler;
-        if (customer && analytics && data) {
+        const confirmed = customer && analytics && data;
+        yield* runMutation(refs.internal.guests.settleRetirement, { attempt, confirmed, guestId });
+        if (!confirmed && attempt + 1 === BACKOFF_ATTEMPTS) {
+            yield* Console.error("[guests] retirement still failing, retrying daily", {
+                analytics,
+                customer,
+                data,
+                guestId,
+            });
+            yield* captureBackendAlert("guest_retirement_stuck", { analytics, customer, data });
+        }
+        return null;
+    }, Effect.orDie)
+);
+
+// One transaction queues what follows a pass and notes it on the link, so a noted job that has ended is one that died.
+// A guest retired before links existed has none, and goes on by these jobs alone.
+const settleRetirement = FunctionImpl.make(
+    spec,
+    "settleRetirement",
+    Effect.fn("Guests.settleRetirement")(function* settleRetirement({ attempt, confirmed, guestId }) {
+        const { db } = yield* MutationCtx;
+        let retirement: Doc<"guestLinks">["retirement"] = null;
+        if (confirmed) {
             // A TRANSFER webhook sent just before the delete landed can arrive later, through RevenueCat's retries too.
+            const scheduler = yield* Scheduler;
             yield* scheduler.runAfter(FINAL_SWEEP_DELAY, refs.internal.guests.forget, { guestId });
         } else {
             const next = attempt + 1;
-            yield* scheduler.runAfter(
+            const delay =
                 next < BACKOFF_ATTEMPTS
                     ? Duration.minutes(Math.min(2 ** attempt, RETIRE_MAX_DELAY_MINUTES))
-                    : STUCK_RETRY_DELAY,
-                refs.internal.guests.retire,
-                { attempt: next, guestId }
-            );
-            if (next === BACKOFF_ATTEMPTS) {
-                yield* Console.error("[guests] retirement still failing, retrying daily", {
-                    analytics,
-                    customer,
-                    data,
-                    guestId,
-                });
-                yield* captureBackendAlert("guest_retirement_stuck", { analytics, customer, data });
-            }
+                    : STUCK_RETRY_DELAY;
+            retirement = yield* retireIn(delay, { attempt: next, guestId });
+        }
+        const found = yield* findLink(db, guestId);
+        if (found !== null) {
+            yield* Effect.promise(() => db.patch(found._id, { retirement }));
         }
         return null;
     }, Effect.orDie)
@@ -131,14 +156,14 @@ const forget = FunctionImpl.make(
         // Convex keys a caller as `${issuer}|${subject}`, and Better Auth's Convex token uses the site URL and user id.
         const issuer = Option.getOrUndefined(yield* convexSiteUrl);
         yield* forgetUsage(guestId, issuer === undefined ? undefined : `${issuer}|${guestId}`);
-        if (found !== null && (yield* Clock.currentTimeMillis) - found._creationTime > LINK_LIFETIME_MS) {
+        if (found?.retirement === null && (yield* Clock.currentTimeMillis) - found._creationTime > LINK_LIFETIME_MS) {
             yield* Effect.promise(() => ctx.db.delete(found._id));
         }
         return null;
     }, Effect.orDie)
 );
 
-/** A link outlives its guest's data by hours, so one still here a day later may have a pass that failed. */
+// Convex never runs an action again, so a retirement whose job died waits here for someone to start it.
 const resumeLinks = FunctionImpl.make(
     spec,
     "resumeLinks",
@@ -146,8 +171,17 @@ const resumeLinks = FunctionImpl.make(
         const { db } = yield* MutationCtx;
         const links = yield* Effect.promise(() => db.query("guestLinks").take(RESUME_BATCH));
         const scheduler = yield* Scheduler;
-        for (const { guestId } of links) {
+        for (const { _id, guestId, retirement } of links) {
             yield* scheduler.runAfter(Duration.zero, refs.internal.guests.forget, { guestId });
+            if (retirement === null) {
+                continue;
+            }
+            const { attempt, jobId } = retirement;
+            const job = yield* Effect.promise(() => db.system.get("_scheduled_functions", jobId));
+            if (job?.state.kind !== "pending" && job?.state.kind !== "inProgress") {
+                const resumed = yield* retireIn(Duration.zero, { attempt, guestId });
+                yield* Effect.promise(() => db.patch(_id, { retirement: resumed }));
+            }
         }
         return null;
     }, Effect.orDie)
@@ -208,6 +242,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(link),
     Layer.provide(resumeLinks),
     Layer.provide(retire),
+    Layer.provide(settleRetirement),
     Layer.provide(forget),
     Layer.provide(forgetCaller),
     Layer.provide(spendEmailCaller),

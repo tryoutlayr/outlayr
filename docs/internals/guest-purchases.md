@@ -17,12 +17,12 @@ On mobile, Pro can be bought or restored signed out. The paywall creates a Bette
 
 ## Chats with Ori
 
-- Every pass of `forget` moves what the guest still has before it erases anything, so a move that fails or is cut short loses nothing. A daily job starts it again for each link left.
+- Every pass of `forget` moves what the guest still has before it erases anything, so a move that fails or is cut short loses nothing. A daily job starts it again for each link left. Convex doesn't rerun an action that dies, so the same job also restarts `retire` when the run noted on the link (`retirement`) is no longer queued or running.
 - The log of a reply being written moves last and in its own transaction. The writer changes it every few milliseconds and wins every conflict, so Convex may retry the move until the reply ends. The reply itself is never cut: a request that began as the guest writes to the account's chat through the link.
-- A link goes in the first pass over an hour after sign-in, usually the one 3 hours after the 404. By then no request of the guest can still be running.
+- A link goes only once RevenueCat and PostHog have both confirmed, in the first pass over an hour after sign-in, usually the one 3 hours after the 404. By then no request of the guest can still be running. A guest who was already being retired when links arrived has none and relies on `retire`'s own daily retry.
 - The phone settles what happens to its ledger after sign-in and tells the server nothing. Only "keep only the account's" throws the phone's entries away, and then it calls `oriChats.removeGuestChats`. A moved chat keeps the guest's id in `fromGuest` for that, until the person writes in it from the account.
 - A chat whose id the account already uses gets a new one. The two are never joined.
-- A guest's chat is erased 90 days after its last message. The job runs daily and takes chats idle for 89 days, so one goes during its 90th day. `guestActiveAt` marks them; an account's chat has none.
+- A guest's chat is erased 90 days after its last message. The job runs hourly, so one goes within about an hour of that and never before. `guestActiveAt` marks them; an account's chat has none.
 
 ## Analytics
 

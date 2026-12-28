@@ -21,6 +21,13 @@ export default GroupSpec.make()
     )
     .addFunction(
         FunctionSpec.internalMutation({
+            name: "settleRetirement",
+            args: () => ({ attempt: Schema.Number, confirmed: Schema.Boolean, guestId: Schema.String }),
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
             name: "forget",
             args: () => ({ guestId: Schema.String }),
             returns: () => Schema.Null,

@@ -38,11 +38,8 @@ const FORGET_BATCH = 10;
 
 const RESUME_BATCH = 100;
 
-/**
- * The privacy policy says a guest's chat is erased 90 days after its last message. The job runs once a day, so it takes
- * those that would pass that day before it runs again.
- */
-const GUEST_CHAT_IDLE_MS = Duration.toMillis(Duration.days(89));
+/** The privacy policy promises a guest's chat is kept this long after its last message, and then goes. */
+const GUEST_CHAT_IDLE_MS = Duration.toMillis(Duration.days(90));
 
 const latest = FunctionImpl.make(
     spec,
@@ -330,11 +327,12 @@ const forgetIdleGuests = FunctionImpl.make(
                 .withIndex("by_guestActiveAt", (q) => q.gt("guestActiveAt", 0).lte("guestActiveAt", idleSince))
                 .paginate({ cursor, numItems: FORGET_BATCH })
         );
-        for (const { _id, threadId, userId } of page) {
+        for (const { _id, lastActiveAt, threadId, userId } of page) {
             // One whose guest just signed in is about to move, and a link says so before the chat does.
             const linked = (yield* findLink(ctx.db, userId)) !== null;
             const owner = yield* Effect.promise(() => authUserById(ctx, userId));
-            if (!linked && (owner === null || owner.isAnonymous === true)) {
+            // Ori's answer is stored minutes after the message that marked the chat, and counts as its last one.
+            if (lastActiveAt <= idleSince && !linked && (owner === null || owner.isAnonymous === true)) {
                 yield* forgetThread(ctx, userId, threadId, _id);
             }
         }

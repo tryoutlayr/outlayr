@@ -413,7 +413,6 @@ describe("deleting a guest by ID", () => {
             chunks: ["{}"],
             finished: false,
             runId: "run",
-            startedAt: now,
             threadId: "chat",
             userId,
             writer: "writer",

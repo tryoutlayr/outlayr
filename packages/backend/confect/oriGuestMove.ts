@@ -50,11 +50,13 @@ export const moveChats = Effect.fn("OriGuestMove.moveChats")(function* moveChats
     const erasures = yield* Effect.promise(() =>
         db
             .query("oriStreamErasures")
-            .withIndex("by_user_and_erasedAt", (q) => q.eq("userId", guestId))
+            .withIndex("by_user_and_thread", (q) => q.eq("userId", guestId))
             .take(MOVE_BATCH)
     );
-    for (const { _id } of erasures) {
-        yield* Effect.promise(() => db.patch(_id, { userId: accountId }));
+    for (const { _id, threadId } of erasures) {
+        // It would close a chat the account has by that id.
+        const open = (yield* findChat(db, accountId, threadId)) !== null;
+        yield* Effect.promise(() => (open ? db.delete(_id) : db.patch(_id, { userId: accountId })));
     }
     return chats.length + runs.length + erasures.length === 0;
 });

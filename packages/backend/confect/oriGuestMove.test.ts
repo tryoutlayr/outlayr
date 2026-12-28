@@ -16,7 +16,8 @@ import { liveRun } from "./oriStores";
 import { oriStreamLog } from "./oriStreamLog.adapter";
 import { asIdentity, modules, seedAuthUser } from "./test.helpers";
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const changeIdsIn = ({ content }: ModelMessage) =>
@@ -186,6 +187,27 @@ describe("a guest's chats when the guest signs in", () => {
         await expect(account.read(moved?.threadId ?? "")).resolves.toStrictEqual(["from the guest"]);
     });
 
+    it("a chat the guest deleted does not close the account's own chat by the same id", async () => {
+        const { ctx, link, move, person, settle } = setup();
+        const guest = await person(true);
+        const account = await person(false);
+        await guest.ask("chat", "hola");
+        await guest.app.mutation(api.oriChats.remove, { threadId: "chat" });
+        const { runId } = await account.ask("chat", "mine");
+        await link(guest.userId, account.userId);
+        await move();
+
+        const log = oriStreamLog(ctx, {
+            request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
+            userId: account.userId,
+            writer: { abortController: new AbortController(), threadId: "chat" },
+        });
+        const chunk: StreamChunk = { delta: "one", messageId: "m", type: EventType.TEXT_MESSAGE_CONTENT };
+        await expect(log.append([chunk])).resolves.toHaveLength(1);
+        await log.close();
+        await settle();
+    });
+
     it("nobody but the account the guest signed in to gets or erases the guest's chats", async () => {
         const { link, links, owned, person, settle } = setup();
         const guest = await person(true);
@@ -327,17 +349,23 @@ describe("a guest's chats when the guest signs in", () => {
 describe("a chat nobody wrote in for 90 days", () => {
     const sweep = { cursor: null };
 
-    it("is erased for a guest within the 90 days, and never for an account", async () => {
+    it("is erased for a guest on day 90 and not before, and never for an account", async () => {
         const { owned, person, settle, t } = setup();
         const guest = await person(true);
         const account = await person(false);
         await account.ask("chat", "hola");
-        await guest.ask("old", "hola");
         await guest.ask("used", "hola");
+        const { stores, thread } = await guest.ask("old", "hola");
+        vi.advanceTimersByTime(8 * MINUTE);
+        await stores.messages.saveThread("old", [...thread, { content: "answer", id: "a", role: "assistant" }]);
         vi.advanceTimersByTime(60 * DAY);
         await guest.ask("used", "again");
-        vi.advanceTimersByTime(30 * DAY - 1);
+        // 90 days since the question, not yet since its answer.
+        vi.advanceTimersByTime(30 * DAY - 2 * MINUTE);
+        await t.mutation(internal.oriChats.forgetIdleGuests, sweep);
+        await expect(guest.read("old")).resolves.toStrictEqual(["hola", "answer"]);
 
+        vi.advanceTimersByTime(3 * MINUTE);
         await t.mutation(internal.oriChats.forgetIdleGuests, sweep);
         await settle();
 
