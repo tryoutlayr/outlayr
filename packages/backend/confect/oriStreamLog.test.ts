@@ -52,12 +52,12 @@ async function setup() {
             request: new Request(`https://x.test/ori?runId=${runId}`, { headers: { "Last-Event-ID": offset } }),
             userId,
         });
-    const produce = (userId = daniel, { on = ctx, runId = "r", threadId = "chat" } = {}) => {
+    const produce = (userId = daniel, { on = ctx, runId = "r", startedAt = Date.now(), threadId = "chat" } = {}) => {
         const abortController = new AbortController();
         const log = oriStreamLog(on, {
             request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
             userId,
-            writer: { abortController, threadId },
+            writer: { abortController, startedAt, threadId },
         });
         return { abortController, log };
     };
@@ -226,6 +226,28 @@ test("one write slower than the lease does not end a reply that is alive", async
     expect(abortController.signal.aborted).toBeFalsy();
 });
 
+test("the heartbeat ends once it learns the reply was erased or stopped, whatever is written after", async () => {
+    const { ctx, daniel, eraseThread, faulty, produce } = await setup();
+    let beats = 0;
+    const on = faulty(async (name, run) => {
+        beats += name === "oriStreamLog:renew" ? 1 : 0;
+        return await run();
+    });
+    const erased = produce(daniel, { on, runId: "erased", threadId: "gone" });
+    await erased.log.append([text("a")]);
+    await eraseThread("gone");
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(beats).toBe(1);
+
+    const stopped = produce(daniel, { on, runId: "stopped" });
+    await stopped.log.append([text("a")]);
+    await cancelOriStream(ctx, { runId: "stopped", userId: daniel });
+    await vi.advanceTimersByTimeAsync(2500);
+    await stopped.log.append([text("b")]);
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(beats).toBe(2);
+});
+
 test("large chunks are read and erased within what one transaction may touch", async () => {
     const { attach, daniel, eraseThread, produce, readAll, rows, t } = await setup();
     const { log } = produce();
@@ -363,13 +385,18 @@ test("erasing a chat closes its logs at once and leaves every other one", async 
 });
 
 test("a request still being prepared when its chat was erased cannot open a log", async () => {
-    const { eraseThread, produce, rows } = await setup();
+    const { daniel, eraseThread, produce, rows } = await setup();
     const late = produce();
     await vi.advanceTimersByTimeAsync(1000);
     await eraseThread("chat");
     await expect(late.log.append([text("a")])).rejects.toThrow("cannot be stored");
     expect(late.abortController.signal.aborted).toBeTruthy();
     await expect(rows()).resolves.toStrictEqual({ chunks: 0, runs: 0 });
+
+    // Its photo took so long that the log itself was only created after the erase.
+    await vi.advanceTimersByTimeAsync(500);
+    const later = produce(daniel, { startedAt: Date.now() - 1000 });
+    await expect(later.log.append([text("a")])).rejects.toThrow("cannot be stored");
 
     // The same chat begun again afterwards is a new one.
     await vi.advanceTimersByTimeAsync(1000);

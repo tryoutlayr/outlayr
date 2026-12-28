@@ -112,6 +112,11 @@ interface OriStreamOptions {
     writer?: {
         /** The one `chat()` and the response helper get too, so a stop reaches the model. */
         abortController: AbortController;
+        /**
+         * `Date.now()` on the route's first line: a chat deleted since then refuses this reply. Without it, a deletion
+         * while the route still reads a photo from the body goes unnoticed.
+         */
+        startedAt?: number;
         threadId: string;
     };
 }
@@ -131,17 +136,23 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
         startOf(resume, runId);
     }
 
-    const startedAt = Date.now();
+    const startedAt = writer?.startedAt ?? Date.now();
     const writerId = crypto.randomUUID();
     let run: Id<"oriStreamRuns"> | null = null;
     let batches = 0;
     let heartbeat: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
+    let stopped = false;
 
     /** Every write says whether the reply should go on: null when its run is gone. */
     const heed = (answer: { readonly cancelled: boolean } | null) => {
+        if (answer !== null && !answer.cancelled) {
+            return;
+        }
+        stopped = true;
+        clearTimeout(heartbeat);
         // A heartbeat still in flight at the end finds the run ended, which is no reason to stop anything.
-        if (!closed && (answer === null || answer.cancelled)) {
+        if (!closed) {
             writer?.abortController.abort(RUN_CANCEL_REASON);
         }
     };
@@ -149,7 +160,7 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
     // Beats on its own clock, never waiting for a write in progress: a slow one must not look like a dead writer.
     function keepAlive() {
         clearTimeout(heartbeat);
-        if (run !== null && !closed) {
+        if (run !== null && !closed && !stopped) {
             heartbeat = setTimeout(beat, HEARTBEAT_MS, run);
         }
     }
@@ -197,6 +208,18 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
 
     const page = (after: number) => retried(() => ctx.runQuery(internal.oriStreamLog.read, { after, runId, userId }));
 
+    /** Until the deadline, a read that failed counts as a reply that has not opened yet. */
+    const pageBy = async (deadline: number, after: number) => {
+        try {
+            return await page(after);
+        } catch (error) {
+            if (Date.now() >= deadline) {
+                throw error;
+            }
+            return null;
+        }
+    };
+
     return {
         append: async (chunks) => {
             const batch = batches;
@@ -226,7 +249,7 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
                     return;
                 }
                 // oxlint-disable-next-line no-await-in-loop -- each page starts where the previous one ended.
-                const next = await page(after);
+                const next = await pageBy(giveUpAt, after);
                 if (next === null) {
                     if (Date.now() >= giveUpAt) {
                         throw new StreamUnavailable({ reason: "expired" });
@@ -245,8 +268,8 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
                     if (next.ended) {
                         return;
                     }
-                    wait = next.chunks.length > 0 ? POLL_MS : Math.min(wait * 1.5, IDLE_POLL_MS);
                 }
+                wait = next !== null && next.chunks.length > 0 ? POLL_MS : Math.min(wait * 1.5, IDLE_POLL_MS);
                 // oxlint-disable-next-line no-await-in-loop -- the wait is what paces the polling.
                 await (next !== null && next.leaseUntil < Date.now()
                     ? retried(() => ctx.runMutation(internal.oriStreamLog.endAbandoned, { run: next.run }))
