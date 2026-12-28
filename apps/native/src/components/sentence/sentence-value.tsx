@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import Animated, {
     useAnimatedReaction,
     useAnimatedStyle,
@@ -100,40 +100,53 @@ export function SentenceValue({
         return pending ? "text-muted" : "text-foreground";
     };
 
+    const fact = (
+        <Animated.View className="flex-row items-baseline gap-1.5" entering={valueEntering()} key={identity}>
+            {children}
+            {figure ? (
+                <FlowAmount
+                    amount={figure.amount}
+                    className={cn(textClassName, tone())}
+                    code={figure.code}
+                    prefix={symbolPrefix(currencySymbol(figure.code))}
+                    showCents
+                    still
+                />
+            ) : (
+                <Text className={cn(textClassName, tone())}>{value}</Text>
+            )}
+        </Animated.View>
+    );
+
+    if (!onPress) {
+        return (
+            <View
+                accessibilityLabel={accessibilityLabel}
+                accessibilityValue={{ text: value }}
+                accessible
+                testID={testID}
+            >
+                {fact}
+            </View>
+        );
+    }
     return (
         <Animated.View style={shakeStyle}>
             <Pressable
                 accessibilityLabel={accessibilityLabel}
-                accessibilityRole={onPress ? "button" : "text"}
+                accessibilityRole="button"
                 accessibilityState={{ busy: pending }}
                 accessibilityValue={{ text: value }}
-                disabled={!onPress}
                 onPress={onPress}
                 testID={testID}
             >
                 <SentenceWash active={active} />
-                <Animated.View className="flex-row items-baseline gap-1.5" entering={valueEntering()} key={identity}>
-                    {children}
-                    {figure ? (
-                        <FlowAmount
-                            amount={figure.amount}
-                            className={cn(textClassName, tone())}
-                            code={figure.code}
-                            prefix={symbolPrefix(currencySymbol(figure.code))}
-                            showCents
-                            still
-                        />
-                    ) : (
-                        <Text className={cn(textClassName, tone())}>{value}</Text>
-                    )}
-                </Animated.View>
-                {onPress ? (
-                    <SentenceRule
-                        bottom={ruleBottom}
-                        color={flagged ? colors.danger : colors.tint}
-                        key={`rule:${identity}`}
-                    />
-                ) : null}
+                {fact}
+                <SentenceRule
+                    bottom={ruleBottom}
+                    color={flagged ? colors.danger : colors.tint}
+                    key={`rule:${identity}`}
+                />
             </Pressable>
         </Animated.View>
     );

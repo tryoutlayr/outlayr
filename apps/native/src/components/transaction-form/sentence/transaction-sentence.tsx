@@ -212,7 +212,7 @@ export function TransactionSentence({
             slots={{
                 ...people?.slots,
                 account:
-                    account === null ? (
+                    account === null && !accountFixed ? (
                         <SentenceBlank
                             accessibilityLabel={labels.account.field}
                             active={activeSlot === "account"}
@@ -226,7 +226,7 @@ export function TransactionSentence({
                             accessibilityLabel={labels.account.field}
                             active={activeSlot === "account"}
                             onPress={accountFixed ? undefined : onAccountPress}
-                            value={account}
+                            value={account ?? labels.account.blank}
                         >
                             {accountTile}
                         </SentenceValue>

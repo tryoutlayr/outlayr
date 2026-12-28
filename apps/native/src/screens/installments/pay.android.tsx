@@ -1,5 +1,6 @@
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import { Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { HeroNumber } from "@/components/amount-text";
@@ -35,6 +36,7 @@ function PayForm(props: PayFormProps) {
     const { accounts, account, alreadyPaid, sources } = props;
     const t = useTranslation();
     const m3 = useMaterialColors();
+    const insets = useSafeAreaInsets();
     const {
         accountName,
         amount,
@@ -81,7 +83,10 @@ function PayForm(props: PayFormProps) {
                     />
                 )}
             </SheetHeader>
-            <ScrollView className="flex-1" contentContainerClassName="px-4 pb-4">
+            <ScrollView
+                className="flex-1"
+                contentContainerStyle={{ paddingBottom: pickingFrom ? insets.bottom + 16 : 16, paddingHorizontal: 16 }}
+            >
                 {pickingFrom ? (
                     <View>
                         <SourceChooser
