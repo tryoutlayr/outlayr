@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@/db/client";
+import { oriOutcomes } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 
 import { Meta } from "./app-meta-core";
@@ -111,6 +112,8 @@ export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFro
                         const spec = SYNCED_SPECS[table];
                         yield* attempt("replace", () => db.delete(spec.table).where(spec.scope));
                     }
+                    // What was saved from Ori went with the rows it made.
+                    yield* attempt("replace", () => db.delete(oriOutcomes));
                     yield* setSyncCursor(db, 0);
                     // The write below covers the whole log under the merge that knows `restoredAt`.
                     yield* Meta.remove(db, ["syncRestoresReread", "autologWaiting", "notificationDebts"]);

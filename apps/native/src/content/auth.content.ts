@@ -20,15 +20,15 @@ const auth = {
             pt: "Melhor manter os dois",
         }),
         "auth.adopt.confirm.keepAccount": t({
-            en: "This phone's entries will be deleted and cannot be recovered. Your account's ledger is what remains.",
-            de: "Die Einträge dieses Handys werden gelöscht und lassen sich nicht wiederherstellen. Übrig bleibt das Haushaltsbuch deines Kontos.",
-            es: "Las entradas de este celular se borrarán y no se podrán recuperar. Solo queda el registro de tu cuenta.",
+            en: "This phone's entries and chats with Ori will be deleted and cannot be recovered. Your account's ledger is what remains.",
+            de: "Die Einträge und Chats mit Ori auf diesem Handy werden gelöscht und lassen sich nicht wiederherstellen. Übrig bleibt das Haushaltsbuch deines Kontos.",
+            es: "Las entradas y los chats con Ori de este celular se borrarán y no se podrán recuperar. Solo queda el registro de tu cuenta.",
             "es-ES":
-                "Las entradas de este móvil se borrarán y no se podrán recuperar. Solo queda el registro de tu cuenta.",
-            fr: "Les opérations de ce téléphone seront supprimées sans retour possible. Seul le journal de votre compte restera.",
-            pt: "Os lançamentos deste celular serão apagados e não poderão ser recuperados. Só ficam os lançamentos da sua conta.",
+                "Las entradas y los chats con Ori de este móvil se borrarán y no se podrán recuperar. Solo queda el registro de tu cuenta.",
+            fr: "Les opérations et les discussions avec Ori de ce téléphone seront supprimées sans retour possible. Seul le journal de votre compte restera.",
+            pt: "Os lançamentos e as conversas com a Ori deste celular serão apagados e não poderão ser recuperados. Só ficam os lançamentos da sua conta.",
             "pt-PT":
-                "Os registos deste telemóvel serão apagados e não poderão ser recuperados. Só ficam os registos da sua conta.",
+                "Os registos e as conversas com a Ori deste telemóvel serão apagados e não poderão ser recuperados. Só ficam os registos da sua conta.",
         }),
         "auth.adopt.confirm.keepLocal": t({
             en: "Your account's entries will be deleted and cannot be recovered. This phone's ledger is what remains.",
@@ -64,13 +64,15 @@ const auth = {
             pt: "Não foi possível aplicar. Nada mudou em nenhum dos lados. Tente de novo.",
         }),
         "auth.adopt.keepAccount.body": t({
-            en: "Deletes every entry on this phone and replaces it with your account's ledger.",
-            de: "Löscht jeden Eintrag auf diesem Handy und ersetzt ihn durch das Haushaltsbuch deines Kontos.",
-            es: "Borra cada entrada de este celular y la reemplaza con el registro de tu cuenta.",
-            "es-ES": "Borra cada entrada de este móvil y la reemplaza con el registro de tu cuenta.",
-            fr: "Supprime toutes les opérations de ce téléphone et les remplace par le journal de votre compte.",
-            pt: "Apaga todos os lançamentos deste celular e os substitui pelos da sua conta.",
-            "pt-PT": "Apaga todos os registos deste telemóvel e substitui-os pelos da sua conta.",
+            en: "Deletes every entry and Ori chat on this phone and replaces them with your account's ledger.",
+            de: "Löscht alle Einträge und Chats mit Ori auf diesem Handy und ersetzt sie durch das Haushaltsbuch deines Kontos.",
+            es: "Borra todas las entradas y los chats con Ori de este celular y los reemplaza con el registro de tu cuenta.",
+            "es-ES":
+                "Borra todas las entradas y los chats con Ori de este móvil y los reemplaza con el registro de tu cuenta.",
+            fr: "Supprime toutes les opérations et les discussions avec Ori de ce téléphone et les remplace par le journal de votre compte.",
+            pt: "Apaga todos os lançamentos e as conversas com a Ori deste celular e os substitui pelos lançamentos da sua conta.",
+            "pt-PT":
+                "Apaga todos os registos e as conversas com a Ori deste telemóvel e substitui-os pelos registos da sua conta.",
         }),
         "auth.adopt.keepAccount.title": t({
             en: "Keep only the account's",

@@ -4,7 +4,7 @@ import type { TransactionSeed } from "@/components/transaction-form/form-values"
 import { scannedOrder } from "@/domain/installment-scan";
 import { applyNumpadKey, numpadToNumber } from "@/domain/numpad";
 
-import { entryHref, entrySeed } from "./entry-params";
+import { entryHref, entrySeed, exchangeHref, oriSeed } from "./entry-params";
 
 describe("entrySeed", () => {
     it("keeps what a sound link states", () => {
@@ -112,5 +112,21 @@ describe("entrySeed", () => {
 
         expect(seed.installmentDraft).toBeDefined();
         expect(entrySeed(entryHref(seed).params)).toStrictEqual(seed);
+    });
+});
+
+describe("exchangeHref", () => {
+    it("keeps the change of the expense it takes over, or Ori would offer it again", () => {
+        const ori = { changeId: "change-1", threadId: "thread-1" };
+        const { params } = exchangeHref({
+            account: null,
+            amount: 20,
+            currency: "USD",
+            date: new Date(1_790_000_000_000),
+            merchant: "",
+            ori,
+        });
+
+        expect(oriSeed(params)).toStrictEqual(ori);
     });
 });

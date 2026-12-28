@@ -335,7 +335,8 @@ function OriSession({
         open: leaveFor,
         plan: ({ id, photo }) =>
             leaveFor({
-                params: photo === null ? {} : { photo: handOff([photo], id) },
+                // The server names no change for it, and the message has the same id on every device.
+                params: { photo: photo ? handOff([photo], id) : undefined, ...oriParams({ changeId: id, threadId }) },
                 pathname: "/installments/scan",
             }),
         speak,

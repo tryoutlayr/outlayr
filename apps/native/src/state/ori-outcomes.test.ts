@@ -5,7 +5,8 @@ import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { accountsRepo } from "@/data/accounts-core";
+import { accountsRepo, getAccountById } from "@/data/accounts-core";
+import { replaceLocalFromAccount } from "@/data/adoption-engine-core";
 import { categoriesRepo } from "@/data/categories-core";
 import { NO_PENDING_DELETES } from "@/data/deletion-plan";
 import { completeAdoption, markAdopted } from "@/data/ledger-adoption";
@@ -19,6 +20,7 @@ import { SYNCED_TABLES } from "@/data/sync-tables";
 import type { Database } from "@/db/client";
 import { oriOutcomes } from "@/db/schema";
 import { transactionalDatabase } from "@/db/test-database";
+import { transaction } from "@/db/transaction";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
 import { resolveOriPlan } from "@/domain/ori-plan";
@@ -26,8 +28,8 @@ import type { PlanStep } from "@/lib/cloud-ai";
 
 import { commitEntry } from "./entry-commit";
 import type { EntryDraft } from "./entry-commit";
-import { placeOrder } from "./installment-orders";
-import { leaveGuest, replyEnded, replyStarted, sendOutcomes, settleOutcomes } from "./ori-outcomes";
+import { importScannedOrders, placeOrder } from "./installment-orders";
+import { leavingGuest, replyEnded, replyStarted, sendOutcomes, settleOutcomes } from "./ori-outcomes";
 import { saveOriPlan, undoOriPlan } from "./ori-plan";
 import type { OriPlanSource } from "./ori-plan-source";
 import { undoSavedChange } from "./saved-entry-undo";
@@ -398,6 +400,122 @@ describe("a change saved on two phones that had not synced", () => {
         expect(liveRows(two)).toStrictEqual(once);
     });
 
+    it("adds what was paid upfront once, and an undo takes it back on both", async () => {
+        const { bank, card, one, sync, two } = await twoPhones();
+        const before = liveRows(one);
+        const save = (db: Database) =>
+            run(
+                commitEntry({
+                    change: CHANGE,
+                    db,
+                    draft: { ...DRAFT, accountId: card },
+                    installments: (purchase) =>
+                        placeOrder(
+                            db,
+                            {
+                                purchase: { ...purchase, accountId: card },
+                                schedule: generateSchedule({
+                                    amount: { total: 80 },
+                                    count: 4,
+                                    currency: "USD",
+                                    interval: { every: 14, kind: "days" },
+                                    purchaseDay: NOW,
+                                    upfront: 10,
+                                }),
+                                upfront: {
+                                    exchangeRate: null,
+                                    exchangeRateType: null,
+                                    fromAccountId: bank,
+                                    fromAmount: 10,
+                                    fromCurrency: "USD",
+                                },
+                            },
+                            [],
+                            { onFeesFailed: () => undefined, onOrdered: () => undefined },
+                            "entry"
+                        ),
+                    source: "form",
+                })
+            );
+        const first = await save(one);
+        const once = liveRows(one);
+        expect(once.transfers).toHaveLength(1);
+        await save(two);
+        await sync();
+        expect(liveRows(one)).toStrictEqual(once);
+        expect(liveRows(two)).toStrictEqual(once);
+
+        if (first.kind === "failed") {
+            throw new Error("Expected it saved");
+        }
+        await run(undoSavedChange(two, first.id, CHANGE));
+        await sync();
+        expect(liveRows(one).transfers).toStrictEqual(before.transfers);
+        expect(liveRows(two).transfers).toStrictEqual(before.transfers);
+    });
+
+    describe("from a photo of several installment plans", () => {
+        const plan = (name: string, amount: number) => ({
+            accountName: "Cashea",
+            currency: "USD",
+            name,
+            provider: "Cashea",
+            rows: [
+                { amount, dueDate: "2026-12-10", fee: 1, paid: true, sequence: 1 },
+                { amount, dueDate: "2027-01-10", fee: 0, paid: false, sequence: 2 },
+            ],
+        });
+        const PLANS = [plan("Shoes", 20), plan("Phone", 45), plan("Lamp", 10)];
+        const importing = (db: Database, accountId: string, indexes: readonly number[]) => {
+            const account = getAccountById(db, accountId);
+            if (account === null) {
+                throw new Error("Expected the account");
+            }
+            return importScannedOrders({
+                db,
+                imports: PLANS.flatMap((item, index) =>
+                    indexes.includes(index)
+                        ? [{ account, fees: [{ amount: 1, sequence: 1 }], index, name: item.name, plan: item }]
+                        : []
+                ),
+                onFeesFailed: () => undefined,
+                onSaved: () => undefined,
+                ori: { change: CHANGE, plans: PLANS.length },
+            });
+        };
+
+        it("adds each order once, with its late fee", async () => {
+            const { card, one, sync, two } = await twoPhones();
+            await run(importing(one, card, [0, 1]));
+            const once = liveRows(one);
+            expect(once.installmentPlans).toHaveLength(2);
+            expect(once.transactions).toHaveLength(4);
+            expect(saved(one)).toStrictEqual([["change-1", "saved"]]);
+
+            await run(importing(two, card, [0, 1]));
+            await sync();
+            expect(liveRows(one)).toStrictEqual(once);
+            expect(liveRows(two)).toStrictEqual(once);
+
+            // Whichever of them is picked the next time.
+            await run(importing(two, card, [2]));
+            expect(liveRows(two)).toStrictEqual(once);
+        });
+
+        it("adds none and reports nothing when one of them fails", async () => {
+            const { card, one } = await twoPhones();
+            const before = liveRows(one);
+            one.run(
+                sql`CREATE TRIGGER refuse BEFORE INSERT ON transactions WHEN new.note = 'Phone' BEGIN SELECT RAISE(ABORT, 'full'); END`
+            );
+            const result = await Effect.runPromiseExit(importing(one, card, [0, 1]));
+
+            expect(result._tag).toBe("Failure");
+            expect(liveRows(one)).toStrictEqual(before);
+            expect(saved(one)).toStrictEqual([]);
+        });
+    });
+
     it("stays undone when the other phone saves it later without having heard", async () => {
         const { one, sync, two } = await twoPhones();
         const before = liveRows(one);
@@ -426,6 +544,19 @@ describe("a change saved on two phones that had not synced", () => {
 });
 
 describe("a change saved again on the same phone", () => {
+    it("is not carried out once the server took its undo", async () => {
+        const { one } = await twoPhones();
+        await savePlan(one, [LUNCH]);
+        const edit = () => savePlan(one, [setLunch({ amount: 9 })], [[{ changeId: "edit", position: 0 }]]);
+        await run(undoOriPlan(one, await edit()));
+        mockSession.online = true;
+        await run(sendOutcomes(one));
+        expect(saved(one)).toStrictEqual([]);
+
+        expect((await edit()).already).toStrictEqual(["edit"]);
+        expect(one.all(sql`SELECT amount FROM transactions WHERE deletedAt IS NULL`)).toStrictEqual([{ amount: 7 }]);
+    });
+
     it("is written once when its first report never arrived, and still reports its rows", async () => {
         const { bank, one } = await twoPhones();
         const save = () =>
@@ -491,31 +622,68 @@ describe("a write that joins several changes", () => {
         ]);
     });
 
-    it("is carried out while one of them is not entered, and an undo leaves the one that was", async () => {
+    it("is refused once one of them was undone, and is built again from the rest", async () => {
         const { one } = await twoPhones();
         await savePlan(one, [LUNCH]);
+        await run(undoOriPlan(one, await savePlan(one, [setLunch({ amount: 9 })], [[step("amount")]])));
+
+        await expect(savePlan(one, steps, BOTH)).rejects.toMatchObject({ _tag: "OriPlanStale" });
+        expect(lunches(one)).toStrictEqual([{ amount: 7, details: null }]);
+
         await savePlan(one, [setLunch({ details: "With Ana" })], [[step("note")]]);
-
-        const done = await savePlan(one, steps, BOTH);
-
-        expect(done.already).toStrictEqual(["note"]);
-        expect(lunches(one)).toStrictEqual([{ amount: 9, details: "With Ana" }]);
-        await run(undoOriPlan(one, done));
         expect(lunches(one)).toStrictEqual([{ amount: 7, details: "With Ana" }]);
-        expect(saved(one)).toStrictEqual([
-            ["0", "saved"],
-            ["amount", "undone"],
-            ["note", "saved"],
-        ]);
     });
 
-    it("adds its row though the change that gives the ids was undone before", async () => {
-        const { one } = await twoPhones();
-        await run(undoOriPlan(one, await savePlan(one, [LIMIT], [[step("last")]])));
+    it("tells the screen what another phone saved when it is refused, or it would be refused for good", async () => {
+        const { one, sync, two } = await twoPhones();
+        await savePlan(one, [LIMIT], [[step("first")]]);
+        await sync();
 
-        await savePlan(one, [{ ...LIMIT, amount: 200 }, LIMIT], [[step("first"), step("last")]]);
+        await expect(
+            savePlan(two, [{ ...LIMIT, amount: 200 }, LIMIT], [[step("first"), step("last")]])
+        ).rejects.toMatchObject({ _tag: "OriPlanStale" });
 
-        expect(liveRows(one).budgets).toHaveLength(1);
+        expect(saved(two)).toStrictEqual([["first", "saved"]]);
+    });
+
+    describe("two limits for one category", () => {
+        const FIRST = { ...LIMIT, amount: 200 };
+        const limits = (db: Database) => db.all(sql`SELECT amount FROM budgets WHERE deletedAt IS NULL`);
+        const saveFirst = (db: Database) => savePlan(db, [FIRST], [[step("first")]]);
+        const saveBoth = (db: Database) => savePlan(db, [FIRST, LIMIT], [[step("first"), step("last")]]);
+
+        it.each(["before", "after"] as const)(
+            "leave none once undone, when the other phone saved only the first one %s",
+            async (when) => {
+                const { one, sync, two } = await twoPhones();
+                if (when === "before") {
+                    await saveFirst(two);
+                }
+                vi.setSystemTime(NOW.getTime() + MINUTE);
+                const both = await saveBoth(one);
+                vi.setSystemTime(NOW.getTime() + 2 * MINUTE);
+                await run(undoOriPlan(one, both));
+                if (when === "after") {
+                    vi.setSystemTime(NOW.getTime() + 3 * MINUTE);
+                    await saveFirst(two);
+                }
+                await sync();
+
+                expect(limits(one)).toStrictEqual([]);
+                expect(limits(two)).toStrictEqual([]);
+            }
+        );
+
+        it("leave none once undone, when the other phone saved them one after the other", async () => {
+            const { one, sync, two } = await twoPhones();
+            await saveFirst(two);
+            await savePlan(two, [LIMIT], [[step("last")]]);
+            await run(undoOriPlan(one, await saveBoth(one)));
+            await sync();
+
+            expect(limits(one)).toStrictEqual([]);
+            expect(limits(two)).toStrictEqual([]);
+        });
     });
 });
 
@@ -546,6 +714,47 @@ describe("sending what became of the changes", () => {
         expect(saved(db)).toStrictEqual([]);
     });
 
+    it("never sends a save that is still being written, as it can fail", async () => {
+        const db = transactionalDatabase();
+        mockSession.online = true;
+        const written = Promise.withResolvers<null>();
+        const failing = Promise.withResolvers<null>();
+        const save = Effect.runPromiseExit(
+            transaction(
+                db,
+                Effect.gen(function* write() {
+                    yield* recordOutcomes(db, CHAT, [{ changeId: "change-1", outcome: "saved", rowIds: ["row-1"] }]);
+                    written.resolve(null);
+                    yield* Effect.promise(() => failing.promise);
+                    return yield* Effect.fail("full");
+                }),
+                String
+            )
+        );
+        await written.promise;
+        const sending = run(sendOutcomes(db));
+        failing.resolve(null);
+        await Promise.all([save, sending]);
+
+        expect(mockServer).not.toHaveBeenCalled();
+    });
+
+    it("goes on past the ones the server never knew", async () => {
+        const db = transactionalDatabase();
+        const many = Array.from({ length: 200 }, (_, index) => ({
+            changeId: `old-${index}`,
+            outcome: "saved" as const,
+        }));
+        await run(recordOutcomes(db, CHAT, many));
+        vi.setSystemTime(NOW.getTime() + 20 * MINUTE);
+        await report(db, "saved");
+        mockSession.online = true;
+        mockServer.mockReturnValueOnce("unknown");
+        await run(sendOutcomes(db));
+
+        expect(mockServer.mock.lastCall?.[0].outcomes.map(({ changeId }) => changeId)).toStrictEqual(["change-1"]);
+    });
+
     it("never sends or keeps the reports of another person who used this phone", async () => {
         const db = transactionalDatabase();
         await report(db, "saved");
@@ -555,7 +764,7 @@ describe("sending what became of the changes", () => {
         await run(settleOutcomes(db));
 
         expect(mockServer.mock.calls.map(([{ threadId }]) => threadId)).toStrictEqual(["thread-2"]);
-        expect(db.select().from(oriOutcomes).all()).toStrictEqual([]);
+        expect(db.select().from(oriOutcomes).all()).toMatchObject([{ userId: "luis" }]);
     });
 
     it("keeps the reports of who is signed in while their session is still being read", async () => {
@@ -587,40 +796,34 @@ describe("sending what became of the changes", () => {
                 .all()
                 .map(({ userId }) => userId);
 
-        it("go out as the account they sign in to, once the ledger is that account's", async () => {
+        const noLedger = () => Effect.succeed({ cursor: 0, hasMore: false, rows: [] });
+        const replaced = (db: Database) =>
+            replaceLocalFromAccount(db, noLedger).pipe(Effect.andThen(markAdopted(db, "ana")));
+
+        it("go out as the account they sign in to, though its ledger is never chosen", async () => {
             const db = await asGuest();
             signIn();
-            await run(settleOutcomes(db));
-            expect(mockServer).not.toHaveBeenCalled();
-            expect(owners(db)).toStrictEqual(["guest-1"]);
-
-            await run(completeAdoption(db, null, RESUME_ADOPTION, "ana"));
             // The server may still be moving the chat.
             mockServer.mockReturnValueOnce("gone");
             vi.setSystemTime(NOW.getTime() + 20 * MINUTE);
             await run(settleOutcomes(db));
             expect(owners(db)).toStrictEqual(["ana"]);
-            expect(mockRemoveGuest).not.toHaveBeenCalled();
+            expect(saved(db)).toStrictEqual([["change-1", "saved"]]);
 
             await run(settleOutcomes(db));
             expect(mockServer).toHaveBeenLastCalledWith({
                 outcomes: [{ changeId: "change-1", outcome: "saved", rowIds: ["row-1"] }],
                 threadId: CHAT.threadId,
             });
-            expect(owners(db)).toStrictEqual([]);
+            expect(saved(db)).toStrictEqual([]);
         });
 
-        it("stay behind when the person keeps only the account's ledger, and only that account erases the chats", async () => {
+        it("are dropped with the ledger the account's replaces, and only that account erases the chats", async () => {
             const db = await asGuest();
             signIn();
-            await run(leaveGuest(db, true));
-            await run(settleOutcomes(db));
-            expect(owners(db)).toStrictEqual(["guest-1"]);
-            expect(mockRemoveGuest).not.toHaveBeenCalled();
-
             mockSession.online = false;
-            await run(markAdopted(db, "ana"));
             await run(settleOutcomes(db));
+            await run(leavingGuest(db, "ana", replaced(db)));
             expect(owners(db)).toStrictEqual([]);
 
             Object.assign(mockSession, { cookie: "", userId: null });
@@ -630,14 +833,37 @@ describe("sending what became of the changes", () => {
             expect(mockRemoveGuest).not.toHaveBeenCalled();
 
             signIn();
+            await run(settleOutcomes(db));
+            await run(settleOutcomes(db));
+            expect(mockRemoveGuest.mock.calls).toStrictEqual([["guest-1"]]);
+        });
+
+        it("keep their chats when the replacement failed and the ledger stayed", async () => {
+            const db = await asGuest();
+            signIn();
+            await run(settleOutcomes(db));
+            await Effect.runPromiseExit(leavingGuest(db, "ana", Effect.fail("offline")));
+            await run(completeAdoption(db, null, RESUME_ADOPTION, "ana"));
+            await run(settleOutcomes(db));
+
+            expect(owners(db)).toStrictEqual(["ana"]);
+            expect(mockRemoveGuest).not.toHaveBeenCalled();
+        });
+
+        it("are erased for each guest, though the server refuses one", async () => {
+            const db = await asGuest();
+            await run(leavingGuest(db, "ana", Effect.void));
+            Object.assign(mockSession, { guest: true, userId: "guest-2" });
+            await run(settleOutcomes(db));
+            await run(leavingGuest(db, "ana", Effect.void));
+            signIn();
             mockRemoveGuest.mockImplementationOnce(() => {
                 throw new Error("Unauthenticated");
             });
             await run(settleOutcomes(db));
             await run(settleOutcomes(db));
-            await run(settleOutcomes(db));
-            expect(mockRemoveGuest.mock.calls).toStrictEqual([["guest-1"], ["guest-1"]]);
-            expect(mockServer).not.toHaveBeenCalled();
+
+            expect(mockRemoveGuest.mock.calls).toStrictEqual([["guest-1"], ["guest-2"], ["guest-1"]]);
         });
 
         it("are not given to whoever signs in after the guest signed out", async () => {
@@ -662,7 +888,7 @@ describe("sending what became of the changes", () => {
         expect(mockServer).not.toHaveBeenCalled();
 
         await run(replyEnded(db, CHAT.threadId));
-        expect(saved(db)).toStrictEqual([]);
+        expect(mockServer).toHaveBeenCalledOnce();
     });
 
     it.each(["gone", "unknown"] as const)(

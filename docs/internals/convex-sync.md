@@ -424,4 +424,6 @@ A change Ori proposed can be saved on two phones before they sync, so its rows d
 - **Never change the namespace, a slot name or the order of the parts.** Another version of the app would give the same change other ids and enter it twice. A new table a change can write needs a slot in its `newId(slot)` call, or its rows double.
 - **The user id is not a part**, so the rows stay the same when a guest's chats move to an account.
 - **New categories and tags keep random ids.** Two phones can each add "Pets"; no money doubles, and the person merges them.
+- **A write that joins several changes takes the ids of the first one.** Another phone may have saved that one alone, before the rest was proposed, and an undo has to reach the same row. If any of them was saved or undone already, the whole write is refused and the plan is read again, because its fields come from all of them.
+- **An outcome the server took stays on the phone**, marked as sent. An edit leaves no row of its own to find, so this is what stops it from being carried out again.
 - **Accepted gap.** An entry saved on phone A and corrected there by hand is replaced by the same change saved later on phone B, if B had not synced. R2 has no way to tell the correction from the first save.
