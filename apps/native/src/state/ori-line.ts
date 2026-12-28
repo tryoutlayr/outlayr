@@ -2,7 +2,7 @@ import { StreamHttpError } from "@tanstack/ai-react";
 import type { UIMessage } from "@tanstack/ai-react";
 
 import type { VoiceFailure } from "@/domain/voice-entry";
-import { isSettled, oriChatConnection } from "@/lib/ori-chat-connection";
+import { ChatUnreachable, isSettled, oriChatConnection } from "@/lib/ori-chat-connection";
 import type { OriChatPorts } from "@/lib/ori-chat-connection";
 
 import { leaveUnsent, NO_CHAT, takeUnsent, unsentEra } from "./ori-unsent";
@@ -58,7 +58,7 @@ export function failureOf(error: Error): VoiceFailure {
     if (error instanceof StreamHttpError) {
         return STATUS_FAILURE.get(error.status) ?? "provider";
     }
-    return LOST.has(error.name) ? "offline" : "provider";
+    return error instanceof ChatUnreachable || LOST.has(error.name) ? "offline" : "provider";
 }
 
 const without = <Key, Value>(map: ReadonlyMap<Key, Value>, key: Key) =>

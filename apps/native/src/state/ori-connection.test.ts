@@ -19,13 +19,14 @@ const mockServer = {
 };
 
 vi.mock("@tanstack/ai-react", async (importOriginal) => {
-    const lost = () => new TypeError("Network request failed");
+    // As Expo's fetch reports it: a plain error, unlike the browser's TypeError.
+    const lost = () => new Error("fetch failed: Failed to connect to /127.0.0.1:3231");
     return {
         ...(await importOriginal<typeof import("@tanstack/ai-react")>()),
         xhrServerSentEvents: () => ({
             async *connect([message]: UIMessage[], _: unknown, signal: AbortSignal, run: { runId: string }) {
                 if (!mockServer.online) {
-                    throw lost();
+                    throw Object.assign(new Error("XHR request failed"), { name: "StreamReadError" });
                 }
                 mockServer.posts.push(message?.id ?? "");
                 await mockServer.post(message?.id ?? "", run.runId, signal);

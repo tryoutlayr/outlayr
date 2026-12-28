@@ -1,6 +1,7 @@
 import { CHAT_GONE } from "@outlayr/backend/confect/lib/oriMessage";
 import { StreamHttpError, xhrServerSentEvents } from "@tanstack/ai-react";
 import type { UIMessage } from "@tanstack/ai-react";
+import * as Schema from "effect/Schema";
 
 import type { OriOutcome } from "@/data/ori-outcomes-core";
 import { wasStopped } from "@/domain/ori-chat";
@@ -37,6 +38,11 @@ export interface OriChatPorts {
     token: (fresh: boolean) => Promise<string | null>;
     url: string;
 }
+
+/** The saved chat could not be read. Expo's fetch gives a lost connection a plain error, with nothing to know it by. */
+export class ChatUnreachable extends Schema.TaggedError<ChatUnreachable>()("ChatUnreachable", {
+    cause: Schema.Defect(),
+}) {}
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown, and this tells what it was.
 const statusOf = (error: unknown) => (error instanceof StreamHttpError ? error.status : null);
@@ -121,11 +127,15 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
     };
     const load = (options?: Parameters<NonNullable<typeof sse.hydrate>>[1]) =>
         signedIn(async () => {
-            const saved = await sse.hydrate?.(threadId, options);
-            if (saved === undefined) {
-                throw new Error("The chat cannot be loaded over this connection");
+            try {
+                const saved = await sse.hydrate?.(threadId, options);
+                if (saved !== undefined) {
+                    return saved;
+                }
+            } catch (error) {
+                throw statusOf(error) === null ? new ChatUnreachable({ cause: error }) : error;
             }
-            return saved;
+            throw new Error("The chat cannot be loaded over this connection");
         });
 
     /** Messages that left before, and when. Any of them may have arrived without this phone hearing back. */

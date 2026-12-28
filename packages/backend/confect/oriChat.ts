@@ -369,10 +369,16 @@ export const postOriChat = Effect.fn("OriChat.post")(
                 yield event;
             }
         };
+        // The library reports a reply the person stopped as a failed one.
+        const failed: typeof quietErrors.logger.error = (what, meta) => {
+            if (!abortController.signal.aborted) {
+                quietErrors.logger.error(what, meta);
+            }
+        };
         const stream = chat({
             abortController,
             adapter: new AnswerAdapter(watched),
-            debug: quietErrors,
+            debug: { logger: { ...quietErrors.logger, error: failed } },
             messages: [
                 {
                     createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(startedAt)),
