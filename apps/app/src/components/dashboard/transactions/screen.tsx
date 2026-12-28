@@ -1557,7 +1557,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
         words,
     });
 
-    const picked = rows.filter((row) => pickedIds.has(row.id));
+    const picked = filed.filter((row) => pickedIds.has(row.id));
     const selectionTotals = tally(ledger, picked);
     const selectionNet = amountsHidden ? "•••" : cash(selectionTotals.in - selectionTotals.out, "always");
     const exportRows = exporting === "selected" ? picked : filed;
@@ -2028,10 +2028,10 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
                     scope={
                         <SelectionScope
                             count={picked.length}
-                            matchCount={rows.length}
+                            matchCount={filed.length}
                             net={selectionNet}
                             onSelectAll={() => {
-                                setPickedIds(new Set(rows.map((row) => row.id)));
+                                setPickedIds(new Set(filed.map((row) => row.id)));
                                 setAction(null);
                             }}
                             onSelectPage={() => {

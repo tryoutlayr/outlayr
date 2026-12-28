@@ -38,7 +38,7 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { photoSrc } from "@/lib/photo-src";
 
 import { catalogOf } from "../home/catalog";
-import { timeOfDay, useCategoryName } from "../home/format";
+import { timeOfDay, unbroken, useCategoryName } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { useWide } from "../insights/use-wide";
@@ -1027,7 +1027,7 @@ function EntryBody({
     const catalog = catalogOf(ledger);
     const raw = "fromId" in row ? undefined : catalog.transaction(row.id);
     const figure = figureOf(ledger, row);
-    const time = clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)));
+    const time = unbroken(clockTime(timeOfDay(row.at, ledger.offsetAt(row.at))));
     const when = `${weekday(row.day)}, ${time}`;
     if ("fromId" in row) {
         const stored = ledger.books.transfers.some((each) => each.localId === row.id);
