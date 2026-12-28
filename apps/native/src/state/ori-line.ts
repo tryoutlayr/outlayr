@@ -5,7 +5,7 @@ import type { VoiceFailure } from "@/domain/voice-entry";
 import { ChatUnreachable, isSettled, oriChatConnection } from "@/lib/ori-chat-connection";
 import type { OriChatPorts } from "@/lib/ori-chat-connection";
 
-import { leaveUnsent, NO_CHAT, takeUnsent, unsentEra } from "./ori-unsent";
+import { leaveUnsent, takeUnsent, unsentEra } from "./ori-unsent";
 import type { OriSaid } from "./ori-unsent";
 
 /** What this phone knows of an open chat that its messages do not say. */
@@ -75,7 +75,7 @@ export function queueIn(facts: LineFacts, messages: readonly UIMessage[]): OriSa
 }
 
 /** Words the server never took, failed ones included. */
-export const untakenIn = ({ hidden, said, stopped, taken }: LineFacts) =>
+const untakenIn = ({ hidden, said, stopped, taken }: LineFacts) =>
     said.filter(({ id }) => !(taken.has(id) || hidden.has(id) || stopped.has(id)));
 
 export const saidIn = ({ said }: LineFacts, messageId: string) => said.find(({ id }) => id === messageId);
@@ -121,9 +121,12 @@ export function createOriLine(threadId: string, ports: LinePorts) {
         }
     };
 
+    /** The chat was deleted, and what waited to be said in it goes with it. */
     const vanish = () => {
         if (!facts.gone) {
-            write({ gone: true });
+            settle(null);
+            const said = facts.said.filter(({ id }) => facts.taken.has(id));
+            write({ failures: new Map(), gone: true, on: "chat", said, waiting: null });
         }
     };
 
@@ -200,12 +203,11 @@ export function createOriLine(threadId: string, ports: LinePorts) {
         },
         /** Takes back what was left here the last time. */
         open: (userId: string, now: number) => {
-            const { goes, said } = takeUnsent({ threadId: ports.isNew() ? NO_CHAT : threadId, userId }, now);
+            const { goes, said } = takeUnsent({ threadId, userId }, now);
             const known = new Set(facts.said.map(({ id }) => id));
             const back = said.filter(({ id }) => !known.has(id));
             if (back.length > 0) {
-                const straight = goes && ports.isNew() ? (back[0]?.id ?? null) : facts.straight;
-                write({ on: goes ? facts.on : "person", said: [...facts.said, ...back], straight });
+                write({ on: goes ? facts.on : "person", said: [...facts.said, ...back] });
             }
         },
         refresh,
@@ -229,11 +231,6 @@ export function createOriLine(threadId: string, ports: LinePorts) {
             given = new Set();
             ending = true;
             write({ on: "chat", stopped: new Set(facts.stopped).add(messageId) });
-        },
-        /** Everything that failed goes out once more, as when the person writes to a chat that was deleted. */
-        startOver: () => {
-            settle(null);
-            write({ failures: new Map(), on: "chat" });
         },
         subscribe: (listener: () => void) => {
             listeners.add(listener);
@@ -260,17 +257,19 @@ export function createOriLine(threadId: string, ports: LinePorts) {
             });
             return true;
         },
-        /** The chat was deleted. */
         vanish,
-        /** Keeps what the server never took for when this chat opens again, or a new one if it was deleted. */
+        /** Keeps what the server never took for when this chat opens again. */
         leave: (userId: string, at: number) => {
             settle(null);
             const { failures, gone, hidden, kept, on, said, stopped } = facts;
+            if (gone) {
+                return;
+            }
             const waits = on === "person" || failures.size > 0;
             // Until the server lists the chat, what it took is kept too: it is the only way back to it.
-            const unlisted = kept === null && !gone;
+            const unlisted = kept === null;
             const rest = unlisted ? said.filter(({ id }) => !(hidden.has(id) || stopped.has(id))) : untakenIn(facts);
-            leaveUnsent({ threadId, userId }, rest, { at: waits ? null : at, gone, since });
+            leaveUnsent({ threadId, userId }, rest, { at: waits ? null : at, since });
         },
     };
 }

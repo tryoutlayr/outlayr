@@ -128,10 +128,10 @@ describe("erasing the chats with Ori", () => {
 
     it("leaves no unsent words to open an erased chat again, not even from the chat on screen", async () => {
         const words = [{ id: "u1", photo: null, take: null, text: "twenty at Netflix" }];
-        leaveUnsent({ threadId: "left", userId: "ana" }, words, { at: null, gone: false, since: unsentEra() });
+        leaveUnsent({ threadId: "left", userId: "ana" }, words, { at: null, since: unsentEra() });
         openOriChat.show("open");
         await run(askErasure("ana"));
-        leaveUnsent({ threadId: "open", userId: "ana" }, words, { at: null, gone: false, since: unsentEra() });
+        leaveUnsent({ threadId: "open", userId: "ana" }, words, { at: null, since: unsentEra() });
 
         expect(openOriChat.get()).toStrictEqual({ kind: "new" });
         expect(leftChat("ana")).toBeUndefined();

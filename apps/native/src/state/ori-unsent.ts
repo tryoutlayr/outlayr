@@ -19,9 +19,6 @@ interface Left {
     readonly said: readonly OriSaid[];
 }
 
-/** Where the words of a deleted chat wait for the next new one. */
-export const NO_CHAT = "";
-
 /** Later than this, words about money would go out as a surprise. */
 export const GOES_BY_ITSELF_MS = 2 * 60_000;
 
@@ -38,16 +35,17 @@ export const unsentEra = () => era;
 
 const keyOf = ({ threadId, userId }: OriChat) => `${userId}:${threadId}`;
 
-export function leaveUnsent(
-    chat: OriChat,
-    said: readonly OriSaid[],
-    { at, gone, since }: { at: Left["at"]; gone: boolean; since: number }
-) {
+export function leaveUnsent(chat: OriChat, said: readonly OriSaid[], { at, since }: { at: Left["at"]; since: number }) {
     if (said.length > 0 && since === era && !erased.has(keyOf(chat))) {
-        const next = gone ? { ...chat, threadId: NO_CHAT } : chat;
-        left.delete(keyOf(next));
-        left.set(keyOf(next), { at, chat: next, said });
+        left.delete(keyOf(chat));
+        left.set(keyOf(chat), { at, chat, said });
     }
+}
+
+/** For a recording or a photo that got ready after its chat was left. */
+export function addUnsent(chat: OriChat, said: OriSaid, at: number) {
+    const before = left.get(keyOf(chat));
+    leaveUnsent(chat, [...(before?.said ?? []), said], { at: before === undefined ? at : before.at, since: era });
 }
 
 /** The chat they left last with words in it. The server may not know it yet, so it is not in any list. */

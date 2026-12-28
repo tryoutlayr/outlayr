@@ -20,9 +20,10 @@ import { oriChatToken } from "@/lib/ori-chat-token";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 import { voidFlowCommand } from "@/state/entry-commands";
 import { logged } from "@/state/entry-save";
-import { createOriLine, failureOf, isGoing, queueIn, saidIn, untakenIn } from "@/state/ori-line";
+import { createOriLine, failureOf, isGoing, queueIn, saidIn } from "@/state/ori-line";
 import type { LineFacts, OriLine } from "@/state/ori-line";
 import { outcomesArrived, replyEnded, replyStarted, unsentOutcomes } from "@/state/ori-outcomes";
+import { addUnsent } from "@/state/ori-unsent";
 import type { OriSaid } from "@/state/ori-unsent";
 import { useAtomCommand } from "@/state/use-atom-command";
 
@@ -96,8 +97,8 @@ function useSavedChat(
     const { asked, chat: server, failed, profileId } = useOriSavedChat(asks ? threadId : null);
     const never = empty && !mine && facts.said.length === 0;
     const gone = facts.gone || (asks && server === null && (facts.kept === userId || never));
-    /** The next chat opens by itself, unless this one still holds words nobody took. */
-    const passing = gone && automatic && untakenIn(facts).length === 0;
+    /** The next chat opens by itself. */
+    const passing = gone && automatic;
     useMirror([line, server, userId], () => {
         if (server !== undefined && server !== null && userId !== null) {
             line.keep(userId);
@@ -144,9 +145,9 @@ export function useOriChat(
     const [openedAt] = useState(() => new Date());
 
     // Filled below: delivering needs the chat, and the chat needs what the recorder reads.
-    const deliverRef = useRef<((said: OriSaid) => void) | null>(null);
+    const deliverRef = useRef<((said: OriSaid, writtenIn: string) => void) | null>(null);
     const recorder = useVoiceRecorder(db, {
-        chat: { deliver: (said) => deliverRef.current?.(said), id: threadId },
+        chat: { deliver: (said) => deliverRef.current?.(said, threadId), id: threadId },
         waits: waits || !allowed,
     });
     const { context, currency, recording, request } = recorder;
@@ -328,14 +329,15 @@ export function useOriChat(
         return undefined;
     });
 
-    const deliver = (said: OriSaid) => {
-        line.say(said, idle);
-        if (gone) {
-            // The words go with the person to a chat that exists.
-            line.startOver();
-            openOriChat.startNew();
+    const deliver = (said: OriSaid, writtenIn = threadId) => {
+        if (writtenIn !== threadId) {
+            addUnsent({ threadId: writtenIn, userId }, said, Date.now());
             return;
         }
+        if (gone) {
+            return;
+        }
+        line.say(said, idle);
         thread.named();
         pump(idle);
     };
@@ -349,7 +351,7 @@ export function useOriChat(
     /** False when there is no room, and the text stays where it was typed. */
     const send = (text: string) => {
         const words = text.trim();
-        if (words === "" || full || looking) {
+        if (words === "" || full || looking || gone) {
             return false;
         }
         if (recording.phase.kind === "sending") {

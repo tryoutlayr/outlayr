@@ -10,7 +10,7 @@ import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useMirror, useOnUnmount, useTimers, useWhen } from "@/lib/lifecycle";
 import { openOriChat, useOpenOriChat } from "@/screens/ori-chats/open-chat";
 import { useErasedChats } from "@/state/ori-erasures";
-import { leftChat, NO_CHAT } from "@/state/ori-unsent";
+import { leftChat } from "@/state/ori-unsent";
 
 type Latest = FunctionReturnType<typeof api.oriChats.latest>;
 
@@ -57,10 +57,10 @@ export function useOriThread() {
             return undefined;
         }
         const left = billingId === null ? undefined : leftChat(billingId);
-        if (left !== undefined && left.threadId !== NO_CHAT) {
+        if (left !== undefined) {
             setAutomatic(left.threadId);
             openOriChat.show(left.threadId);
-        } else if (billingId === null || left !== undefined || latest === null) {
+        } else if (billingId === null || latest === null) {
             openOriChat.startNew();
         } else if (latest !== undefined && !(latest instanceof Error)) {
             setAutomatic(latest.threadId);

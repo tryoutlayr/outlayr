@@ -613,9 +613,10 @@ const handOver = Effect.fn("VoiceEntry.handOver")(function* handOver<Context>(
     attempt: Attempt
 ) {
     const { activeRef, captureRef, latest, retryRef, takeRef, threadRef } = ports;
+    // Read before the wait: the words belong to the chat they were said in, even if another one opens meanwhile.
+    const { chat } = latest.current;
     retryRef.current = { ...attempt, takeId: null };
     const text = yield* wordsOf(ports, take, attempt);
-    const { chat } = latest.current;
     if (text === null || chat === undefined || take !== takeRef.current) {
         return;
     }

@@ -154,6 +154,35 @@ describe("what is on its way to a chat", () => {
         });
         expect(deliver).not.toHaveBeenCalled();
     });
+
+    it("reaches the chat it was said in, though another one opened before it was ready", async () => {
+        const hearing = deferred<{ ok: true; transcript: string }>();
+        const [first, second] = [vi.fn(), vi.fn()];
+        const transport = makeTransport({ hear: vi.fn(() => Effect.promise(() => hearing.promise)) });
+        transcript.finish.mockResolvedValue({ audio: new ArrayBuffer(8), kind: "clip" });
+        const { result, rerender } = renderHook(
+            ({ deliver, id }) =>
+                useVoiceEntry({
+                    chat: { deliver, id },
+                    context: { currency: "USD" },
+                    language: "en",
+                    request: REQUEST,
+                    transport,
+                }),
+            { initialProps: { deliver: first, id: "first" } }
+        );
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.finish();
+        });
+        await waitFor(() => expect(transport.hear).toHaveBeenCalledOnce());
+        rerender({ deliver: second, id: "second" });
+        await act(async () => {
+            hearing.resolve({ ok: true, transcript: "coffee" });
+        });
+        await waitFor(() => expect(first).toHaveBeenCalledOnce());
+        expect(second).not.toHaveBeenCalled();
+    });
 });
 
 describe("useVoiceEntry", () => {
