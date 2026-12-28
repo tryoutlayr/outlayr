@@ -1,4 +1,5 @@
 import { createAnthropicChat } from "@tanstack/ai-anthropic";
+import { createOpenaiChat } from "@tanstack/ai-openai";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { expect, test, vi } from "vite-plus/test";
@@ -52,4 +53,20 @@ test("a failed call logs its status but never the answer it could not use", asyn
 
     const refused = await failWith(Response.json({ error: { message: "slow down" }, type: "error" }, { status: 429 }));
     expect(refused).toContain("429");
+});
+
+test("a failed OpenAI call logs its code, the only trace its adapter leaves", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue();
+    const adapter = createOpenaiChat("gpt-5-mini", "key", {
+        fetch: () => Promise.resolve(Response.json({ error: { code: "rate_limit_exceeded" } }, { status: 429 })),
+        maxRetries: 0,
+    });
+    const prompt = { messages: [{ content: "Hi", role: "user" as const }], system: "", timeout: "5 seconds" as const };
+    await Effect.runPromise(
+        Effect.flip(generateObject({ ...fakeModel([]).model, adapter }, Schema.Struct({ shop: Schema.String }), prompt))
+    );
+    const lines = JSON.stringify(log.mock.calls);
+    vi.restoreAllMocks();
+
+    expect(lines).toContain("rate_limit_exceeded");
 });

@@ -13,6 +13,8 @@ export const quietErrors: DebugConfig = {
         error: (message, meta) => {
             const error = meta?.error;
             console.error(message, {
+                // All that OpenAI's adapter passes besides the message.
+                code: Predicate.hasProperty(error, "code") ? error.code : undefined,
                 name: Predicate.hasProperty(error, "name") ? error.name : undefined,
                 status: Predicate.hasProperty(error, "status") ? error.status : undefined,
             });
