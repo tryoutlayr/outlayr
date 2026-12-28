@@ -3,7 +3,7 @@ import Animated, { useReducedMotion, withSpring, withTiming } from "react-native
 
 import { Text } from "@/components/text";
 import { liveWords } from "@/domain/ori-words";
-import { LARGEST_TITLE_FONT_SCALE, useCappedLineHeight } from "@/hooks/use-accessibility-text-size";
+import { LARGEST_TITLE_FONT_SCALE, useTitleLineHeight } from "@/hooks/use-accessibility-text-size";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import type { TranslatableKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
@@ -33,7 +33,7 @@ function riseIn() {
 /** Each new word rises into place; words already heard stay still. */
 export function OriLiveWords({ partial }: { partial: string }) {
     const reducedMotion = useReducedMotion();
-    const lineHeight = useCappedLineHeight(34, LARGEST_TITLE_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(34);
     return (
         // Not items-baseline: iOS can crash measuring it while words change, and one text size lines up anyway.
         <View accessibilityLabel={partial} accessible className="flex-row flex-wrap items-start gap-x-1.5">
@@ -55,7 +55,7 @@ export function OriLiveWords({ partial }: { partial: string }) {
 export function OriListening({ partial, phase }: { partial: string; phase: VoicePhase["kind"] }) {
     const t = useTranslation();
     const measure = useOriMeasure();
-    const lineHeight = useCappedLineHeight(42, LARGEST_TITLE_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(42);
     const title = t(TITLE_KEY[phase] ?? "voice.listening.title");
     return (
         <View className="flex-1 items-center justify-center gap-3 px-6 py-6" onLayout={measure}>

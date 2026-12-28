@@ -22,6 +22,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SHORT_SCREEN_HEIGHT } from "@/components/first-run-parts";
 import { Text } from "@/components/text";
 import { useKeyboardShown } from "@/components/transaction-form/stage/use-keyboard-shown";
 import { cn } from "@/components/tw";
@@ -231,12 +232,12 @@ function Foot({
         <Arriving value={buttons ? (way?.label ?? "save") : "held"}>
             {held ? <Unsaved draft={draft} /> : null}
             {buttons ? (
-                <View className={cn("min-h-16 gap-3 px-6 py-2", !stacked && "flex-row")}>
+                <View className={cn("min-h-16 gap-3 px-6 py-2", !stacked && "flex-row flex-wrap")}>
                     {way === null ? null : (
-                        <View className={cn(!stacked && draft === null && "flex-1")}>
+                        <View className={cn(!stacked && "grow")}>
                             <Button
                                 className="rounded-full"
-                                fullWidth={stacked || draft === null}
+                                fullWidth={stacked}
                                 onPress={way.onPress}
                                 size="lg"
                                 variant={draft === null ? "primary" : "secondary"}
@@ -246,11 +247,12 @@ function Foot({
                         </View>
                     )}
                     {draft === null ? null : (
-                        <View className={cn(!stacked && "flex-1")}>
+                        // Beside the other button it takes the room; on a line of its own, each fills it.
+                        <View className={cn(!stacked && "grow-[100]")}>
                             <Button
                                 className="rounded-full"
                                 disabled={draft.saving || draftCount(draft) === 0}
-                                fullWidth
+                                fullWidth={stacked}
                                 onPress={on.save}
                                 size="lg"
                                 variant="primary"
@@ -409,15 +411,17 @@ function Opening({
     zone,
 }: Pick<OriChatViewProps, "examples" | "input" | "on" | "today" | "unsaved" | "zone"> & { headerHeight: number }) {
     const t = useTranslation();
-    const { fontScale } = useWindowDimensions();
+    const { fontScale, height: screen } = useWindowDimensions();
     const typing = useKeyboardShown();
+    const largeText = useAccessibilityTextSize();
     const [height, setHeight] = useState(0);
     const phases = { listening: "listening", off: "idle", starting: "starting" } as const;
     const phase = phases[voice];
     const result = today?.result ?? null;
     const news = voice === "off" && text === "" && result?.kind !== "nothing" ? result : null;
-    // With large text it would leave the news a single line.
-    const footScrolls = useAccessibilityTextSize() && news !== null;
+    // Held in place, it would cover the news' own buttons.
+    const crowded = news?.kind === "matters" && screen < SHORT_SCREEN_HEIGHT;
+    const footScrolls = crowded || (news !== null && largeText);
     const foot =
         voice === "off" && !typing ? (
             <>

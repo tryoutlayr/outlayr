@@ -19,7 +19,7 @@ import { formatSentenceDate, monthAbbrevTitle, paymentDay } from "@/domain/dates
 import type { Dismissal, OriToday, TodayChange, TodayMatter } from "@/domain/ori-today";
 import {
     LARGEST_TITLE_FONT_SCALE,
-    useCappedLineHeight,
+    useTitleLineHeight,
     useAccessibilityTextSize,
 } from "@/hooks/use-accessibility-text-size";
 import { useKeyboardHeight, useArrivingKeyboardHeight } from "@/hooks/use-keyboard-height";
@@ -370,7 +370,7 @@ function Breakdown({ matter, words }: { matter: Short; words: Wording }) {
 }
 
 function Headline({ title, highlight }: Words) {
-    const lineHeight = useCappedLineHeight(34, LARGEST_TITLE_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(34);
     useMirror([title], ([sentence]) => {
         AccessibilityInfo.announceForAccessibility(sentence);
         return undefined;
@@ -593,7 +593,7 @@ export function OriTodayView({
     const arriving = useArrivingKeyboardHeight();
     const settled = useKeyboardHeight();
     const keyboard = arriving > 0 || settled > 0;
-    const roomy = height >= ROOMY_HEIGHT && !large && !keyboard;
+    const roomy = height >= ROOMY_HEIGHT && !large && !keyboard && content.foot === undefined;
     const tight = underBar ? 0 : BESIDE_CLOSE;
     const top = roomy ? Math.round(height * 0.13) : tight;
     return (

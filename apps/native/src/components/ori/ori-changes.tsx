@@ -15,7 +15,7 @@ import { cn } from "@/components/tw";
 import {
     LARGEST_TITLE_FONT_SCALE,
     useAccessibilityTextSize,
-    useCappedLineHeight,
+    useTitleLineHeight,
 } from "@/hooks/use-accessibility-text-size";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
@@ -52,7 +52,7 @@ export function draftTitle(draft: OriDraft, t: TranslateFn): string {
 
 export function OriDraftTitle({ draft }: { draft: OriDraft }) {
     const t = useTranslation();
-    const lineHeight = useCappedLineHeight(27, LARGEST_TITLE_FONT_SCALE);
+    const lineHeight = useTitleLineHeight(27);
     return (
         <View className="border-border mx-6 border-t pt-4 pb-1">
             <Text
