@@ -22,9 +22,9 @@ export interface QuestionDraft {
 const fits = (account: AnswerAccount, currency: string | null) =>
     currency === null || account.currency === currency || (isUsdValued(account.currency) && isUsdValued(currency));
 
-/** Only an entry filed as income arrived at the bank that wrote. Every other question is about money leaving. */
-export const sidesOf = (question: BankEmailQuestion, incoming: boolean) =>
-    incoming ? { other: question.from, own: question.to } : { other: question.to, own: question.from };
+/** `own` is the side of the bank that wrote. */
+export const sidesOf = (question: BankEmailQuestion) =>
+    question.incoming ? { other: question.from, own: question.to } : { other: question.to, own: question.from };
 
 export const accountsFor = <A extends AnswerAccount>(
     accounts: readonly A[],
@@ -33,8 +33,8 @@ export const accountsFor = <A extends AnswerAccount>(
 ) => accounts.filter((account) => account.id !== except && fits(account, currency));
 
 /** The currency of the one amount the email left out, or null when nothing has to be typed. */
-export function askedCurrency(question: BankEmailQuestion, incoming: boolean, { own, pick }: QuestionDraft) {
-    const sides = sidesOf(question, incoming);
+export function askedCurrency(question: BankEmailQuestion, { own, pick }: Omit<QuestionDraft, "amount">) {
+    const sides = sidesOf(question);
     if (pick === null) {
         return null;
     }
@@ -49,9 +49,9 @@ export function askedCurrency(question: BankEmailQuestion, incoming: boolean, { 
 }
 
 /** Null while an account or an amount only the user knows is still missing. */
-export function answerOf(question: BankEmailQuestion, incoming: boolean, draft: QuestionDraft): BankEmailAnswer | null {
+export function answerOf(question: BankEmailQuestion, draft: QuestionDraft): BankEmailAnswer | null {
     const { amount, own, pick } = draft;
-    const typed = askedCurrency(question, incoming, draft) === null ? {} : { amount };
+    const typed = askedCurrency(question, draft) === null ? {} : { amount };
     if (pick === null || ("amount" in typed && !(amount > 0))) {
         return null;
     }
@@ -64,6 +64,6 @@ export function answerOf(question: BankEmailQuestion, incoming: boolean, draft: 
     if (own === null) {
         return null;
     }
-    const [from, to] = incoming ? [pick.other, own] : [own, pick.other];
+    const [from, to] = question.incoming ? [pick.other, own] : [own, pick.other];
     return { fromAccountId: from.id, kind: "move", toAccountId: to.id, ...typed };
 }

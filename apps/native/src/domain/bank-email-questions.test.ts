@@ -17,6 +17,7 @@ const question = (overrides: Partial<BankEmailQuestion>): BankEmailQuestion => (
     entryId: "entry",
     from: { accountId: null, amount: 100, currency: "USD" },
     id,
+    incoming: false,
     to: { accountId: null, amount: null, currency: null },
     ...overrides,
 });
@@ -31,32 +32,33 @@ const exchange = question({
 describe("answering a transfer question", () => {
     it("holds an exchange until the user types what left, for a move and for a payment", () => {
         for (const pick of [{ kind: "move", other: ves } as const, { kind: "notMove" } as const]) {
-            expect(askedCurrency(exchange, false, { amount: 0, own: usdc, pick })).toBe("USDC");
-            expect(answerOf(exchange, false, { amount: 0, own: usdc, pick })).toBeNull();
+            expect(askedCurrency(exchange, { own: usdc, pick })).toBe("USDC");
+            expect(answerOf(exchange, { amount: 0, own: usdc, pick })).toBeNull();
         }
 
-        const move = answerOf(exchange, false, { amount: 12.5, own: usdc, pick: { kind: "move", other: ves } });
+        const move = answerOf(exchange, { amount: 12.5, own: usdc, pick: { kind: "move", other: ves } });
         expect(move).toStrictEqual({ amount: 12.5, fromAccountId: "acc-belo", kind: "move", toAccountId: "acc-ves" });
 
-        const payment = answerOf(exchange, false, { amount: 12.5, own: usdc, pick: { kind: "notMove" } });
+        const payment = answerOf(exchange, { amount: 12.5, own: usdc, pick: { kind: "notMove" } });
         expect(payment).toStrictEqual({ accountId: "acc-belo", amount: 12.5, kind: "notMove" });
     });
 
     it("sends the accounts the other way round for money that came in", () => {
         const incoming = question({
             from: { accountId: null, amount: null, currency: null },
+            incoming: true,
             to: { accountId: "acc-usd", amount: 100, currency: "USD" },
         });
         const savings = { currency: "USD", id: "acc-savings" };
 
-        const answer = answerOf(incoming, true, { amount: 0, own: usd, pick: { kind: "move", other: savings } });
+        const answer = answerOf(incoming, { amount: 0, own: usd, pick: { kind: "move", other: savings } });
         expect(answer).toStrictEqual({ fromAccountId: "acc-savings", kind: "move", toAccountId: "acc-usd" });
     });
 
     it("asks what arrived when the other account holds another currency, even a dollar stablecoin", () => {
-        const draft = { amount: 0, own: usd, pick: { kind: "move", other: usdc } } as const;
+        const draft = { own: usd, pick: { kind: "move", other: usdc } } as const;
 
-        expect(askedCurrency(question({}), false, draft)).toBe("USDC");
-        expect(answerOf(question({}), false, draft)).toBeNull();
+        expect(askedCurrency(question({}), draft)).toBe("USDC");
+        expect(answerOf(question({}), { amount: 0, ...draft })).toBeNull();
     });
 });

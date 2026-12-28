@@ -4,6 +4,7 @@ import { useQueries } from "convex/react";
 import type { BankEmailMessage, BankEmailSender, BankEmailState } from "@/domain/bank-email";
 import type { BankEmailQuestion } from "@/domain/bank-email-questions";
 import type { BankEmailSource } from "@/domain/bank-email-review";
+import { activeProfileId } from "@/lib/active-profile";
 import { useAuthSession } from "@/lib/auth-session";
 import { cloudRuntime } from "@/lib/cloud-runtime";
 import { useCloudAccount } from "@/lib/convex";
@@ -16,6 +17,10 @@ const MAIL_REQUEST = {
 const QUESTIONS_REQUEST = { questions: { args: {}, query: api.emailFiling.moveQuestions } };
 const SOURCES_REQUEST = { sources: { args: {}, query: api.emailFiling.sources } };
 const NO_REQUEST = {};
+
+// Emails file into Personal, so another profile has neither their entries nor their accounts, and its members no
+// business seeing them.
+const inPersonal = () => activeProfileId() === undefined;
 
 const SIGNED_OUT: BankEmailState = { kind: "signedOut" };
 const NO_MAIL: BankMail = { loaded: false, recent: [], senders: [] };
@@ -56,7 +61,7 @@ function useConvexMail(): BankMail {
 function useConvexQuestions(): readonly BankEmailQuestion[] {
     const signedIn = useCloudAccount();
     const result: readonly BankEmailQuestion[] | Error | undefined = useQueries(
-        signedIn ? QUESTIONS_REQUEST : NO_REQUEST
+        signedIn && inPersonal() ? QUESTIONS_REQUEST : NO_REQUEST
     ).questions;
     return result === undefined || result instanceof Error ? NO_QUESTIONS : result;
 }
@@ -65,7 +70,7 @@ function useConvexQuestions(): readonly BankEmailQuestion[] {
 function useConvexSources(): readonly BankEmailSource[] {
     const signedIn = useCloudAccount();
     const result: readonly BankEmailSource[] | Error | undefined = useQueries(
-        signedIn ? SOURCES_REQUEST : NO_REQUEST
+        signedIn && inPersonal() ? SOURCES_REQUEST : NO_REQUEST
     ).sources;
     return result === undefined || result instanceof Error ? NO_SOURCES : result;
 }

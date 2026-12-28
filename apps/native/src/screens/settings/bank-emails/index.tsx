@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
+import type { AlertButton } from "react-native";
 
 import { AmountsHiddenContext, RowAmount } from "@/components/amount-text";
 import { InlineFailure } from "@/components/form/inline-failure";
@@ -19,7 +20,9 @@ import type { BankEmailGuide } from "@/domain/bank-email-guide";
 import { useBankEmailSetup, useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useProEntitled } from "@/hooks/use-pro-locked";
-import { useTranslation } from "@/i18n/context";
+import { useLanguage, useTranslation } from "@/i18n/context";
+import { openInAppBrowser } from "@/lib/app-handoff";
+import { legalUrl } from "@/lib/legal-url";
 import { useHaptics } from "@/lib/use-haptics";
 import { SILENT } from "@/state/atom-command";
 import {
@@ -177,11 +180,12 @@ function ProIntro() {
 }
 
 /** Asks for an address, or for reading again under the current consent, and says why the server refused. */
-function useTurnOn() {
+function useTurnOn({ consented }: { consented: boolean }) {
     const t = useTranslation();
     const haptics = useHaptics();
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
+    const [withdrawn, setWithdrawn] = useState(false);
     const fail = (message: string) => {
         haptics("error");
         setFailure(message);
@@ -192,6 +196,10 @@ function useTurnOn() {
             onFailure: () => fail(t("settings.bankEmails.failed")),
             onSettled: () => setBusy(false),
             onSuccess: ({ kind }) => {
+                if (kind === "needsConsent" && !consented) {
+                    setWithdrawn(true);
+                    return;
+                }
                 if (kind === "tooMany" || kind === "needsConsent" || kind === "unavailable" || kind === "notPro") {
                     fail(t(`settings.bankEmails.refused.${kind}`));
                     return;
@@ -207,15 +215,18 @@ function useTurnOn() {
         turnOn: () => {
             setBusy(true);
             setFailure(null);
-            run(undefined);
+            run({ consented });
         },
+        /** The permission was taken back on another device, so it has to be asked for again. */
+        withdrawn,
     };
 }
 
 function TurnOn({ resuming = false }: { resuming?: boolean }) {
     const t = useTranslation();
     const [allowed, setAllowed] = useState(false);
-    const { busy, failure, turnOn } = useTurnOn();
+    const { busy, failure, turnOn } = useTurnOn({ consented: true });
+    const { language } = useLanguage();
     const help = useGetHelp();
     return (
         <StepScreen
@@ -249,8 +260,18 @@ function TurnOn({ resuming = false }: { resuming?: boolean }) {
                 />
                 <SyncRow />
             </SettingsSection>
-            <Note className="pt-4 pb-3">{t("settings.bankEmails.keepYours")}</Note>
+            <Text className="text-muted text-subtitle pt-4 pb-3 leading-[21px]">
+                {t("settings.bankEmails.off.whoReads")}{" "}
+                <Text
+                    accessibilityRole="link"
+                    className="text-tint"
+                    onPress={() => openInAppBrowser(legalUrl("privacy", language, "ai"))}
+                >
+                    {t("aiConsent.privacy")}
+                </Text>
+            </Text>
             <InlineFailure message={failure} />
+            {resuming ? <TurnOffFooter /> : null}
         </StepScreen>
     );
 }
@@ -276,9 +297,13 @@ function SyncRow() {
 
 function NoAddress({ reason }: { reason: "full" | "late" }) {
     const t = useTranslation();
-    const { busy, failure, turnOn } = useTurnOn();
+    const { busy, failure, turnOn, withdrawn } = useTurnOn({ consented: false });
+    const help = useGetHelp();
+    if (withdrawn) {
+        return <TurnOn resuming />;
+    }
     return (
-        <StepScreen action={{ busy, label: t("common.retry"), onPress: turnOn }} link={useGetHelp()}>
+        <StepScreen action={{ busy, label: t("common.retry"), onPress: turnOn }} link={help}>
             <StepHeading
                 body={t(`settings.bankEmails.${reason}.body`)}
                 title={t(`settings.bankEmails.${reason}.title`)}
@@ -294,7 +319,7 @@ function TurnedOn({ setup }: { setup: BankEmailOn }) {
     const db = useDatabase();
     const now = useNow();
     const { loaded, recent, senders } = useBankMail();
-    const { guide } = useGuide(db);
+    const { guide } = useGuide();
     const byHand = useMeta(db, "bankEmailByHand");
 
     if (setup.paused === "proEnded") {
@@ -395,9 +420,7 @@ function Waiting({ guide, setup }: { guide: BankEmailGuide | null; setup: BankEm
                 />
                 <SyncRow />
             </SettingsSection>
-            <View className="items-start pt-4">
-                <TurnOffLink />
-            </View>
+            <TurnOffFooter />
         </StepScreen>
     );
 }
@@ -502,12 +525,18 @@ function Working({ guide, setup }: { guide: BankEmailGuide | null; setup: BankEm
     );
 }
 
+function TurnOffFooter() {
+    return (
+        <View className="items-start pt-4">
+            <TurnOffLink />
+        </View>
+    );
+}
+
 function TurnOffLink() {
     const t = useTranslation();
     const haptics = useHaptics();
     const [failure, setFailure] = useState<string | null>(null);
-    const db = useDatabase();
-    const { finish } = useGuide(db);
     const turnOff = useAtomAction(
         turnOffBankEmailCommand,
         {
@@ -515,13 +544,18 @@ function TurnOffLink() {
                 haptics("error");
                 setFailure(t("settings.bankEmails.failed"));
             },
-            onSuccess: () => {
-                haptics("success");
-                finish();
-            },
+            onSuccess: () => haptics("success"),
         },
         SILENT
     );
+    const choice = (forget: boolean): AlertButton => ({
+        onPress: () => {
+            setFailure(null);
+            turnOff({ forget });
+        },
+        style: "destructive",
+        text: t(forget ? "settings.bankEmails.turnOff.forget" : "settings.bankEmails.turnOff.confirm"),
+    });
     return (
         <View className="shrink items-end">
             <TextLink
@@ -530,14 +564,8 @@ function TurnOffLink() {
                 onPress={() =>
                     Alert.alert(t("settings.bankEmails.turnOff.title"), t("settings.bankEmails.turnOff.body"), [
                         { style: "cancel", text: t("common.cancel") },
-                        {
-                            onPress: () => {
-                                setFailure(null);
-                                turnOff(undefined);
-                            },
-                            style: "destructive",
-                            text: t("settings.bankEmails.turnOff.confirm"),
-                        },
+                        choice(false),
+                        choice(true),
                     ])
                 }
             />
@@ -570,6 +598,7 @@ function ProEnded() {
                     <MailList db={db} items={items} />
                 </SettingsSection>
             ) : null}
+            <TurnOffFooter />
         </StepScreen>
     );
 }
@@ -608,6 +637,7 @@ function PausedByUser() {
             <View className="pt-4">
                 <InlineFailure message={failure} />
             </View>
+            <TurnOffFooter />
         </StepScreen>
     );
 }

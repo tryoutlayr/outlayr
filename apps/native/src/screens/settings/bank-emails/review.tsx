@@ -26,7 +26,7 @@ import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import { accountsFor, answerOf, askedCurrency, sidesOf } from "@/domain/bank-email-questions";
 import type { BankEmailQuestion, QuestionPick } from "@/domain/bank-email-questions";
-import { isIncoming, isUnnamed } from "@/domain/bank-email-review";
+import { isUnnamed } from "@/domain/bank-email-review";
 import type { BankEmailReviewItem, BankEmailSource } from "@/domain/bank-email-review";
 import { parseAmountText } from "@/domain/calculator";
 import { formatAmount, maskedAmount, minorUnitsFor } from "@/domain/money";
@@ -348,8 +348,6 @@ function EntryStep({ row, source, stepper }: { row: ReviewRow; source: BankEmail
     );
 }
 
-const currencyOf = (pick: QuestionPick | null) => (pick?.kind === "move" ? pick.other.currency : null);
-
 function paidTitle(incoming: boolean, bolivares: boolean) {
     if (incoming) {
         return "settings.bankEmails.review.someonePaidMe";
@@ -444,13 +442,15 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
     const money = useMoney();
     const whenText = useWhenText();
     const accounts = useBankAccounts(db);
-    const incoming = isIncoming(question, row);
-    const sides = sidesOf(question, incoming);
+    const { incoming } = question;
+    const sides = sidesOf(question);
     const accountOf = (id: string | null) => accounts.find((account) => account.id === id) ?? null;
 
     const [ownId, setOwnId] = useState(sides.own.accountId);
     const [picked, setPicked] = useState<QuestionPick | null>(null);
-    const [amountText, setAmountText] = useState("");
+    const [typing, setTyping] = useState("");
+    // Kept with its currency, so an amount never counts for an account in another one.
+    const [confirmed, setConfirmed] = useState({ code: "", text: "" });
     const [failure, setFailure] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const amountSheet = useRef<BottomSheetModal>(null);
@@ -459,10 +459,11 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
     const landed = question.arrived ? accountOf(sides.other.accountId) : null;
     const pick = picked ?? (landed === null ? null : ({ kind: "move", other: landed } satisfies QuestionPick));
     const own = accountOf(ownId);
-    const draft = { amount: parseAmountText(amountText), own, pick };
     const ownMissing = sides.own.amount === null;
-    const asked = askedCurrency(question, incoming, draft) ?? (ownMissing ? (own?.currency ?? null) : null);
-    const answer = answerOf(question, incoming, draft);
+    const asked = askedCurrency(question, { own, pick }) ?? (ownMissing ? (own?.currency ?? null) : null);
+    const amountText = confirmed.code === asked ? confirmed.text : "";
+    const draft = { amount: parseAmountText(amountText), own, pick };
+    const answer = answerOf(question, draft);
     const otherId = pick?.kind === "move" ? pick.other.id : null;
     const known = ownMissing ? sides.other : sides.own;
     const bolivares = ownMissing && !incoming && sides.other.currency === "VES";
@@ -499,16 +500,10 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
         }
     };
     const choose = (next: QuestionPick) => {
-        if (!ownMissing && currencyOf(next) !== currencyOf(pick)) {
-            setAmountText("");
-        }
         setFailure(null);
         setPicked(next);
     };
     const chooseOwn = (account: Account) => {
-        if (ownMissing && account.currency !== own?.currency) {
-            setAmountText("");
-        }
         setFailure(null);
         setOwnId(account.id);
     };
@@ -589,7 +584,10 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
                         // What the bank sent out left it, and so did what another account sent to the bank.
                         left={ownMissing !== incoming}
                         of={ownMissing ? question.bank : (accountOf(otherId)?.name ?? "")}
-                        onPress={() => amountSheet.current?.present()}
+                        onPress={() => {
+                            setTyping(amountText);
+                            amountSheet.current?.present();
+                        }}
                     />
                 )}
                 <Animated.View layout={LinearTransition.duration(160)}>
@@ -601,10 +599,14 @@ function QuestionStep({ question, row, source, stepper }: QuestionStepProps) {
                 <AmountEntrySheet
                     code={asked}
                     minorUnits={minorUnitsFor(asked)}
-                    onChange={setAmountText}
-                    onDone={() => amountSheet.current?.dismiss()}
+                    onChange={setTyping}
+                    onClose={() => amountSheet.current?.dismiss()}
+                    onDone={() => {
+                        setConfirmed({ code: asked, text: typing });
+                        amountSheet.current?.dismiss();
+                    }}
                     ref={amountSheet}
-                    value={amountText}
+                    value={typing}
                 />
             )}
         </>

@@ -43,7 +43,3 @@ export function bankEmailReview<Row extends ReviewRow & { date: Date }>(
 /** The server names an entry after its category when the email named nobody. */
 export const isUnnamed = (row: { categoryName: string | null; note: string }) =>
     row.note === "" || row.note === row.categoryName;
-
-/** Without the entry, money that arrived with nothing said about the other side is the bank's own credit alert. */
-export const isIncoming = (question: BankEmailQuestion, row: { income: boolean } | null) =>
-    row === null ? question.arrived && question.from.amount === null : row.income;

@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 
 import { useBankAccounts } from "@/data/accounts";
 import { useMeta } from "@/data/app-meta";
+import { profileRegistry } from "@/data/profile-registry";
 import type { Database } from "@/db/client";
 import { isWatching, RECOGNIZED_BANKS } from "@/domain/bank-email-guide";
 import type { BankEmailGuide, MailService } from "@/domain/bank-email-guide";
@@ -10,18 +11,18 @@ import { SILENT } from "@/state/atom-command";
 import { saveBankEmailGuideCommand } from "@/state/bank-email-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
-export function useGuide(db: Database) {
-    const guide = useMeta(db, "bankEmailGuide");
+export function useGuide() {
+    const guide = useMeta(profileRegistry(), "bankEmailGuide");
     const write = useAtomAction(saveBankEmailGuideCommand, {}, SILENT);
     return {
-        finish: () => write({ db, guide: null }),
+        finish: () => write(null),
         guide,
         /** Going back to look at an earlier step keeps the furthest one, or the other device would resume too early. */
         reach: (service: MailService, step: number, senders: readonly string[]) => {
             if (guide?.service === service && guide.step >= step && guide.senders.join(",") === senders.join(",")) {
                 return;
             }
-            write({ db, guide: { at: Date.now(), senders: [...senders], service, step } });
+            write({ at: Date.now(), senders: [...senders], service, step });
         },
     };
 }

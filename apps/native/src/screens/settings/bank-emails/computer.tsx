@@ -2,7 +2,6 @@ import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { SettingsSection } from "@/components/list/list-row";
-import { useDatabase } from "@/contexts/local-data-context";
 import { GUIDE_STEPS, isWatching } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
 import { useBankEmailSetup } from "@/hooks/use-bank-emails";
@@ -26,7 +25,7 @@ export function BankEmailComputer() {
     const t = useTranslation();
     const router = useRouter();
     const setup = useBankEmailSetup();
-    const { guide } = useGuide(useDatabase());
+    const { guide } = useGuide();
     return (
         <StepScreen
             action={{ label: t("settings.bankEmails.computer.stay"), onPress: () => router.back() }}

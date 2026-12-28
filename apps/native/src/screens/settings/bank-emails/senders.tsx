@@ -18,7 +18,7 @@ export function BankEmailSenders() {
     const router = useRouter();
     const db = useDatabase();
     const service = serviceOf(useLocalSearchParams<{ service?: string }>().service);
-    const { guide, reach } = useGuide(db);
+    const { guide, reach } = useGuide();
     const { banks, held } = useBankChoices(db);
     const [picked, setPicked] = useState<ReadonlySet<string>>(
         () => new Set(guide !== null && guide.senders.length > 0 ? guide.senders : held)

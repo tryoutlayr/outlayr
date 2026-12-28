@@ -20,10 +20,9 @@ import { BankNameMark, CopyField, LoadingStep, Note, StepHeading, StepScreen } f
 const HOME = "/settings/integrations/emails";
 
 export function BankEmailWatch() {
-    const db = useDatabase();
     const setup = useBankEmailSetup();
-    const { finish, guide } = useGuide(db);
-    const { recent, senders } = useBankMail();
+    const { finish, guide } = useGuide();
+    const { recent } = useBankMail();
     const hidden = useSetting("hideAmounts");
     if (setup.kind === "loading") {
         return <LoadingStep />;
@@ -31,7 +30,7 @@ export function BankEmailWatch() {
     if (setup.kind !== "on" || guide === null || !isWatching(guide)) {
         return <Redirect href={HOME} />;
     }
-    const first = firstAutomatic(recent, senders, guide.at);
+    const first = firstAutomatic(recent, guide);
     return first === null ? (
         <Watching guide={guide} setup={setup} />
     ) : (

@@ -19,7 +19,7 @@ import { isQuiet, senderName } from "@/domain/bank-email";
 import type { QuietMessage } from "@/domain/bank-email";
 import { sidesOf } from "@/domain/bank-email-questions";
 import type { BankEmailQuestion } from "@/domain/bank-email-questions";
-import { isIncoming, isUnnamed } from "@/domain/bank-email-review";
+import { isUnnamed } from "@/domain/bank-email-review";
 import type { BankEmailSource } from "@/domain/bank-email-review";
 import { syncedWhen } from "@/domain/review-queue";
 import { useBankEmailQuestions, useBankEmailSources, useBankMail, useHeldBankEmails } from "@/hooks/use-bank-emails";
@@ -210,7 +210,7 @@ export function MailItemRow({
     }
     if (item.kind === "question") {
         const { question } = item;
-        const { other } = sidesOf(question, isIncoming(question, null));
+        const { other } = sidesOf(question);
         return (
             <MailRow
                 amount={

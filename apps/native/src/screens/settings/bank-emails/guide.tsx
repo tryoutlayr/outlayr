@@ -5,7 +5,6 @@ import { View } from "react-native";
 import { SettingsSection } from "@/components/list/list-row";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
-import { useDatabase } from "@/contexts/local-data-context";
 import type { BankEmailOn } from "@/domain/bank-email";
 import { GMAIL_ADD_ADDRESS, gmailSenders, GUIDE_STEPS } from "@/domain/bank-email-guide";
 import type { MailService } from "@/domain/bank-email-guide";
@@ -112,7 +111,7 @@ function Picture({ children }: { children: ReactNode }) {
 
 function useStepper(service: MailService, step: number) {
     const router = useRouter();
-    const { guide, reach } = useGuide(useDatabase());
+    const { guide, reach } = useGuide();
     const senders = guide?.service === service ? guide.senders : [];
     const last = step === GUIDE_STEPS[service];
     return {

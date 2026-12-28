@@ -3,6 +3,8 @@ import { domainOf, knownBank } from "@outlayr/backend/confect/lib/bankEmailSende
 import type { api } from "@outlayr/backend/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 
+import type { BankEmailGuide } from "./bank-email-guide";
+
 type SetupView = typeof BankEmailSetup.Type;
 
 export type BankEmailOn = Extract<SetupView, { kind: "on" }>;
@@ -21,6 +23,12 @@ export const forwardedByHand = (message: BankEmailMessage, senders: readonly Ban
     knownBank(message.sender) === null &&
     !senders.some((known) => known.sender === message.sender);
 
+/** A subdomain counts, as it does for the banks the server knows. */
+const isFromAny = (sender: string, domains: readonly string[]) => {
+    const from = domainOf(sender);
+    return domains.some((domain) => from === domain || from.endsWith(`.${domain}`));
+};
+
 const LIMIT_MS = 24 * 60 * 60 * 1000;
 
 /** The server keeps the note after the day is over, so anything accepted since then clears it. */
@@ -38,17 +46,20 @@ type Landed = "filed" | "held" | "matched";
 /** An email that changed nothing in the ledger. */
 export type QuietMessage = Omit<BankEmailMessage, "status"> & { status: Exclude<BankEmailMessage["status"], Landed> };
 
-export const isQuiet = (message: BankEmailMessage): message is QuietMessage & BankEmailMessage =>
-    message.status !== "filed" && message.status !== "held" && message.status !== "matched";
+export const hasLanded = ({ status }: Pick<BankEmailMessage, "status">) =>
+    status === "filed" || status === "held" || status === "matched";
 
-export const hasLanded = (message: BankEmailMessage) => !isQuiet(message);
+export const isQuiet = (message: BankEmailMessage): message is QuietMessage & BankEmailMessage => !hasLanded(message);
 
-/** The first email a rule sent after the guide began to wait for it. */
-export const firstAutomatic = (
-    messages: readonly BankEmailMessage[],
-    senders: readonly BankEmailSender[],
-    since: number
+/** The first email this guide's own rule sent after the guide began to wait. Another rule's alert proves nothing. */
+export const firstAutomatic = <Message extends Pick<BankEmailMessage, "receivedAt" | "sender" | "status">>(
+    messages: readonly Message[],
+    guide: BankEmailGuide
 ) =>
     messages.findLast(
-        (message) => message.receivedAt > since && hasLanded(message) && !forwardedByHand(message, senders)
+        (message) =>
+            message.sender !== null &&
+            message.receivedAt > guide.at &&
+            hasLanded(message) &&
+            isFromAny(message.sender, guide.senders)
     ) ?? null;

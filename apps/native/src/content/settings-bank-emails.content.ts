@@ -303,6 +303,13 @@ const settingsBankEmails = {
             pt: "Permitir que a IA leia os e-mails do banco encaminhados e crie lançamentos.",
             "pt-PT": "Permitir que a IA leia os e-mails do banco encaminhados e crie registos.",
         }),
+        "settings.bankEmails.off.whoReads": t({
+            en: "A third-party AI gets the sender, subject and text. We delete the email within 24 hours.",
+            de: "Eine externe KI erhält Absender, Betreff und Text. Wir löschen die E-Mail innerhalb von 24 Stunden.",
+            es: "Una IA externa recibe el remitente, el asunto y el texto. Borramos el correo en menos de 24 horas.",
+            fr: "Une IA externe reçoit l'expéditeur, l'objet et le texte. Nous supprimons l'e-mail sous 24 heures.",
+            pt: "Uma IA externa recebe o remetente, o assunto e o texto. Apagamos o e-mail em até 24 horas.",
+        }),
         "settings.bankEmails.off.show": t({
             en: "Show my address",
             de: "Meine Adresse anzeigen",
@@ -570,13 +577,13 @@ const settingsBankEmails = {
             pt: "Desativar os e-mails do banco?",
         }),
         "settings.bankEmails.turnOff.body": t({
-            en: "Your address stops working. Your entries stay. If you use a rule, turn it off in Gmail or Outlook too.",
-            de: "Deine Adresse funktioniert dann nicht mehr. Deine Einträge bleiben. Falls du eine Regel nutzt, deaktiviere sie auch in Gmail oder Outlook.",
-            es: "Tu dirección deja de funcionar. Tus registros se quedan. Si usas una regla, desactívala también en Gmail o en Outlook.",
-            fr: "Votre adresse cesse de fonctionner. Vos opérations restent. Si vous utilisez une règle, désactivez-la aussi dans Gmail ou Outlook.",
-            pt: "Seu endereço deixa de funcionar. Seus lançamentos ficam. Se você usa uma regra, desative-a também no Gmail ou no Outlook.",
+            en: "Your address stops working. Your entries stay. If you use a rule, turn it off in Gmail or Outlook too. Deleting the history also clears your sender choices.",
+            de: "Deine Adresse funktioniert dann nicht mehr. Deine Einträge bleiben. Falls du eine Regel nutzt, deaktiviere sie auch in Gmail oder Outlook. Mit dem Verlauf löschst du auch deine Absenderauswahl.",
+            es: "Tu dirección deja de funcionar. Tus registros se quedan. Si usas una regla, desactívala también en Gmail o en Outlook. Borrar el historial también borra los remitentes que elegiste.",
+            fr: "Votre adresse cesse de fonctionner. Vos opérations restent. Si vous utilisez une règle, désactivez-la aussi dans Gmail ou Outlook. Supprimer l'historique efface aussi vos choix d'expéditeurs.",
+            pt: "Seu endereço deixa de funcionar. Seus lançamentos ficam. Se você usa uma regra, desative-a também no Gmail ou no Outlook. Apagar o histórico também apaga os remetentes que você escolheu.",
             "pt-PT":
-                "O seu endereço deixa de funcionar. Os seus registos ficam. Se usa uma regra, desative-a também no Gmail ou no Outlook.",
+                "O seu endereço deixa de funcionar. Os seus registos ficam. Se usa uma regra, desative-a também no Gmail ou no Outlook. Apagar o histórico também apaga os remetentes que escolheu.",
         }),
         "settings.bankEmails.turnOff.confirm": t({
             en: "Turn off",
@@ -584,6 +591,13 @@ const settingsBankEmails = {
             es: "Desactivar",
             fr: "Désactiver",
             pt: "Desativar",
+        }),
+        "settings.bankEmails.turnOff.forget": t({
+            en: "Turn off and delete history",
+            de: "Deaktivieren und Verlauf löschen",
+            es: "Desactivar y borrar historial",
+            fr: "Désactiver et supprimer l'historique",
+            pt: "Desativar e apagar histórico",
         }),
         "settings.bankEmails.ended.body": t({
             en: "Your Pro plan ended. Outlayr discards new emails without reading them. They won't be imported later.",
