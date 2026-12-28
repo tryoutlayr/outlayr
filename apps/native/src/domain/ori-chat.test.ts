@@ -66,12 +66,13 @@ describe("reading a chat", () => {
             said("two"),
             reply("b", { changed: [], changes: [{ id: "taxi2", replaces: "taxi", step: spend("Taxi", 15) }] }),
         ];
-        const { turns, waiting } = readChat(corrected, FACTS);
+        // The server puts down what a correction replaced as dropped.
+        const { turns, waiting } = readChat(corrected, { ...FACTS, outcomes: new Map([["taxi", "dropped"]]) });
         expect(waiting.map(({ before, id, key }) => ({ before, id, key }))).toStrictEqual([
             { before: TAXI.step, id: "taxi2", key: "taxi" },
         ]);
         expect(turns.map((turn) => turn.reply)).toMatchObject([
-            { changes: [{ fate: "dropped" }, { fate: "dropped" }] },
+            { changes: [{ fate: "dropped", id: "coffee" }] },
             { changes: [{ fate: "waiting" }], touched: [{ how: "removed" }, { how: "changed" }] },
         ]);
     });
@@ -81,6 +82,16 @@ describe("reading a chat", () => {
         expect(waitingIn(more, { outcomes: new Map([["coffee", "saved"]]) })).toStrictEqual([
             ["taxi", "taxi"],
             ["bread", "bread"],
+        ]);
+    });
+
+    it("lets each message speak only for the changes it brought", () => {
+        const BREAD = { id: "bread", step: spend("Bread", 3) };
+        const more = [...FIRST, said("two"), reply("b", { changes: [COFFEE, TAXI, BREAD] })];
+        const outcomes = new Map(["coffee", "taxi", "bread"].map((id) => [id, "saved"] as const));
+        expect(readChat(more, { ...FACTS, outcomes }).turns.map((turn) => turn.reply)).toMatchObject([
+            { changes: [{ id: "coffee" }, { id: "taxi" }] },
+            { changes: [{ id: "bread" }] },
         ]);
     });
 

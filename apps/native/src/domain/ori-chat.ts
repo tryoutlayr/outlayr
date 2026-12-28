@@ -181,8 +181,10 @@ function answered(
     const named = changesIn(answer);
     const next = waiting.map((change) => ({ ...change, before: null, changed: null, touched: false }));
     if (named.length === 0) {
-        return { next, touched: [] };
+        return { brought: [], next, replaced: [], touched: [] };
     }
+    const brought: string[] = [];
+    const replaced: string[] = [];
     const touched: OriTouch[] = [];
     const kept = new Set(named.flatMap(({ id, replaces }) => [id, replaces]));
     const shown = next.findLast(({ id }) => !outcomes.has(id))?.turn;
@@ -217,10 +219,14 @@ function answered(
             result[at] = same ? { ...before, turn } : change;
         }
         if (!same) {
+            brought.push(id);
+            if (before !== undefined) {
+                replaced.push(before.id);
+            }
             touched.push({ how: before === undefined ? "added" : "changed", what: touchedKind(change) });
         }
     }
-    return { next: result, touched };
+    return { brought, next: result, replaced, touched };
 }
 
 interface Exchange {
@@ -253,11 +259,16 @@ const wordsIn = ({ parts }: UIMessage) =>
         .trim();
 
 /** Null for an answer that says nothing this build can show. */
-function replyTo(answer: OriAnswer, touched: readonly OriTouch[]): WholeReply | null {
+function replyTo(
+    answer: OriAnswer,
+    { brought, touched }: { brought: readonly string[]; touched: readonly OriTouch[] }
+): WholeReply | null {
     const { guide, handoff, miss, open, question } = answer;
     const steps = changesIn(answer).flatMap(({ id, step }) => (step === null ? [] : [{ id, step }]));
     if (steps.length > 0) {
-        return { changes: steps.map((change) => ({ ...change, fate: "waiting" })), kind: "changed", touched };
+        // An answer repeats the whole draft, and each message only speaks for what it brought.
+        const own = touched.length === 0 ? steps : steps.filter(({ id }) => brought.includes(id));
+        return { changes: own.map((change) => ({ ...change, fate: "waiting" })), kind: "changed", touched };
     }
     if (question !== undefined) {
         return { kind: "answered", question };
@@ -282,6 +293,7 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
     const { failures, hidden, outcomes, stopped, working } = facts;
     const exchanges = exchangesOf(messages, hidden);
     let waiting: readonly WaitingChange[] = [];
+    const replaced = new Set<string>();
     const turns = exchanges.map(({ asked, replies }, index): ChatTurn => {
         const { createdAt, id } = asked;
         const at = createdAt ?? replies.find((reply) => reply.createdAt !== undefined)?.createdAt ?? null;
@@ -302,20 +314,28 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
         }
         const read = answered(waiting, answer, id, { outcomes, whole: true });
         waiting = read.next;
-        const reply = replyTo(answer, read.touched);
+        for (const replacedId of read.replaced) {
+            replaced.add(replacedId);
+        }
+        const reply = replyTo(answer, read);
         if (reply === null) {
             return { ...turn, reply: { kind: "failed", reason: failure ?? "unclear" } };
         }
         return { ...turn, reply: failure === undefined ? reply : { kind: "unkept", reply } };
     });
     const open = new Set(waiting.map(({ id }) => id));
-    const settled = ({ id, step }: TurnChange): TurnChange => ({
-        fate: outcomes.get(id) ?? (open.has(id) ? "waiting" : "dropped"),
-        id,
-        step,
-    });
+    // A corrected change lives on under a new id, where its fate is told.
+    const livesOn = (id: string) => replaced.has(id) && (outcomes.get(id) ?? "dropped") === "dropped";
+    const settled = (changes: readonly TurnChange[]): TurnChange[] =>
+        changes
+            .filter(({ id }) => !livesOn(id))
+            .map(({ id, step }) => ({
+                fate: outcomes.get(id) ?? (open.has(id) ? "waiting" : "dropped"),
+                id,
+                step,
+            }));
     const known = <Reply extends ChatReply>(reply: Reply): Reply =>
-        "changes" in reply ? { ...reply, changes: reply.changes.map(settled) } : reply;
+        "changes" in reply ? { ...reply, changes: settled(reply.changes) } : reply;
     return {
         turns: turns.map(({ reply, ...turn }) => ({
             ...turn,

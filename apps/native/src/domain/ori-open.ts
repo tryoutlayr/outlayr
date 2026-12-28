@@ -44,6 +44,7 @@ export const ORI_CHATS_FROM_SETTINGS = "/transactions/ori-chats?from=settings" s
 
 /** Ask Ori starts quietly. Only Dictate opens the microphone. */
 export const ORI_FROM_ADD = { params: { from: "add" }, pathname: "/transactions/voice" } as const satisfies Href;
+export const ORI_FROM_CHATS = { params: { from: "chats" }, pathname: "/transactions/voice" } as const satisfies Href;
 
 export type OriAbout = { kind: "short" } | { kind: "charge" | "installment" | "account" | "budget"; id: string };
 
@@ -97,8 +98,15 @@ export function noticeAbout({ from, about, aboutId }: OriParams): OriAbout | und
     return undefined;
 }
 
+const QUIET: readonly (string | undefined)[] = [
+    ORI_FROM_ADD.params.from,
+    ORI_FROM_CHATS.params.from,
+    "notice",
+    "dictate",
+];
+
 export function oriWaits(params?: OriParams) {
-    return params?.from === ORI_FROM_ADD.params.from || params?.from === "notice" || params?.from === "dictate";
+    return QUIET.includes(params?.from);
 }
 
 /** Null for a screen a newer server knows and this build does not. */

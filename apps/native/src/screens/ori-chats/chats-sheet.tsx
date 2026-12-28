@@ -15,6 +15,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { useNow } from "@/data/use-now";
 import { formatDayTitle } from "@/domain/dates";
+import { ORI_FROM_CHATS } from "@/domain/ori-open";
 import { useLongWait } from "@/hooks/use-long-wait";
 import type { OriChat, OriChats } from "@/hooks/use-ori-chats";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -208,7 +209,7 @@ function ChatList({ chats, loadMore, offline, overChat, remove }: ChatsSheetProp
                             openOriChat.show(row.chat.threadId);
                             router.back();
                             if (!overChat) {
-                                router.push("/transactions/voice");
+                                router.push(ORI_FROM_CHATS);
                             }
                         }}
                         open={open.kind === "chat" && open.threadId === row.chat.threadId}
