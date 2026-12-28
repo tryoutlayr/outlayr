@@ -114,11 +114,12 @@ const erase = Effect.fn("OriErasures.erase")(function* erase(db: Database, erasu
     const { askedAt, guestId, userId } = erasure;
     const before = yield* momentOf(registry, erasure);
     for (;;) {
-        // A mutation started signed in as someone else would erase their chats.
+        // The server refuses anyone else, so this only spares a call.
         if (reachableUserId() !== userId) {
             return;
         }
-        if (yield* cloudMutation(api.oriChats.removeAll, { before, guestId }).pipe(Effect.timeout(ERASE_TIMEOUT))) {
+        const ask = cloudMutation(api.oriChats.removeAll, { before, guestId, userId });
+        if (yield* ask.pipe(Effect.timeout(ERASE_TIMEOUT))) {
             break;
         }
         yield* Effect.sleep(NEXT_PAGE);
