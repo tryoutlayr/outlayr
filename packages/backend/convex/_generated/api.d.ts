@@ -47,6 +47,7 @@ import type * as notion from "../notion.js";
 import type * as occurrenceDuplicates from "../occurrenceDuplicates.js";
 import type * as openStats from "../openStats.js";
 import type * as openexchangerates from "../openexchangerates.js";
+import type * as oriStreamLog from "../oriStreamLog.js";
 import type * as pdfImport from "../pdfImport.js";
 import type * as photos from "../photos.js";
 import type * as profileSharing from "../profileSharing.js";
@@ -106,6 +107,7 @@ declare const fullApi: ApiFromModules<{
   occurrenceDuplicates: typeof occurrenceDuplicates;
   openStats: typeof openStats;
   openexchangerates: typeof openexchangerates;
+  oriStreamLog: typeof oriStreamLog;
   pdfImport: typeof pdfImport;
   photos: typeof photos;
   profileSharing: typeof profileSharing;

@@ -38,6 +38,8 @@ import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
 import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
+import oriStreamChunksTable from "./tables/oriStreamChunks";
+import oriStreamRunsTable from "./tables/oriStreamRuns";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
 import outsidePaymentsTable from "./tables/outsidePayments";
@@ -120,6 +122,8 @@ export default defineSchema_({
   merchantKnowledge: Table_.tableDefinition(merchantKnowledgeTable),
   merchantRules: Table_.tableDefinition(merchantRulesTable),
   openStats: Table_.tableDefinition(openStatsTable),
+  oriStreamChunks: Table_.tableDefinition(oriStreamChunksTable),
+  oriStreamRuns: Table_.tableDefinition(oriStreamRunsTable),
   outboundEmails: Table_.tableDefinition(outboundEmailsTable),
   outsideMoves: Table_.tableDefinition(outsideMovesTable),
   outsidePayments: Table_.tableDefinition(outsidePaymentsTable),

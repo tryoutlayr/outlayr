@@ -261,6 +261,20 @@ export type MerchantRulesDoc = Document.Document<typeof schemaDefinition, "merch
  */
 export type OpenStatsDoc = Document.Document<typeof schemaDefinition, "openStats">;
 /**
+ * Decoded document from `oriStreamChunks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriStreamChunksDoc = Document.Document<typeof schemaDefinition, "oriStreamChunks">;
+/**
+ * Decoded document from `oriStreamRuns`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriStreamRunsDoc = Document.Document<typeof schemaDefinition, "oriStreamRuns">;
+/**
  * Decoded document from `outboundEmails`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -529,6 +543,8 @@ export interface Docs {
   merchantKnowledge: MerchantKnowledgeDoc;
   merchantRules: MerchantRulesDoc;
   openStats: OpenStatsDoc;
+  oriStreamChunks: OriStreamChunksDoc;
+  oriStreamRuns: OriStreamRunsDoc;
   outboundEmails: OutboundEmailsDoc;
   outsideMoves: OutsideMovesDoc;
   outsidePayments: OutsidePaymentsDoc;
