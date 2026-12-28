@@ -3,10 +3,11 @@ import { LANGUAGES } from "@outlayr/shared/i18n";
 
 import { HelpArticle } from "@/components/help/help-article";
 import Answer from "@/layouts/answer.astro";
-import { fillSnippets, help, pageLinks } from "@/lib/answers";
+import { fillSnippets, help } from "@/lib/answers";
 import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { answerTrail, article, faqPage, ldJson, metaImage, pageMeta } from "@/lib/seo";
+import { internalLinks } from "@/server/tiered-links";
 
 export const prerender = false;
 
@@ -17,8 +18,8 @@ if (data instanceof Response) {
     return data;
 }
 const page = help(await fillSnippets(data, locale));
-const cards = await pageLinks(page.related, locale);
-const path = `/help/${slug}`;
+const path = `/help/${slug}` as const;
+const { cards, links } = await internalLinks(path, locale, { json: JSON.stringify(page), related: page.related });
 const meta = pageMeta(page.meta.title, page.meta.description, { kind: "help", locale });
 ---
 
@@ -39,5 +40,5 @@ const meta = pageMeta(page.meta.title, page.meta.description, { kind: "help", lo
         ldJson(answerTrail(locale, "help", slug, page.title)),
     ]}
 >
-    <HelpArticle cards={cards} page={page} />
+    <HelpArticle cards={cards} links={links} page={page} />
 </Answer>
