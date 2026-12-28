@@ -186,7 +186,7 @@ export function CountryPage({
                                 <div className="text-muted mt-4 flex max-w-2xl flex-col gap-3 text-lg">
                                     {section.body.map((paragraph, at) => (
                                         <p key={`${section.id}-${at}`}>
-                                            <Linked text={paragraph} />
+                                            <Linked page={`/countries/${page.slug}`} text={paragraph} />
                                         </p>
                                     ))}
                                 </div>

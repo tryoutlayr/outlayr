@@ -36,7 +36,11 @@ export function HelpArticle({
         title: group.title,
     }));
     for (const section of page.more) {
-        sections.push({ body: <Prose paragraphs={section.body} />, id: section.id, title: section.title });
+        sections.push({
+            body: <Prose page={`/help/${page.slug}`} paragraphs={section.body} />,
+            id: section.id,
+            title: section.title,
+        });
     }
     if (page.faq.length > 0) {
         sections.push({ body: <Questions items={page.faq} />, id: "questions", title: labels.questions });

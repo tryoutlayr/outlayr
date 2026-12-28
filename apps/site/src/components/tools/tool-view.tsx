@@ -32,7 +32,7 @@ export function ToolView({
             links={links}
             sections={[
                 {
-                    body: <Prose paragraphs={page.method} />,
+                    body: <Prose page="/tools" paragraphs={page.method} />,
                     id: "method",
                     title: labels.method,
                 },

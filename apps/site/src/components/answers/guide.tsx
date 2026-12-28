@@ -126,7 +126,7 @@ export function Guide({
     const sections: ArticleSection[] = [];
     if (picked) {
         sections.push({
-            body: <Prose paragraphs={picked} />,
+            body: <Prose page={path} paragraphs={picked} />,
             id: "how-we-picked",
             title: labels.picked,
         });
@@ -185,7 +185,7 @@ export function Guide({
         sections.push({
             body: (
                 <>
-                    <Prose paragraphs={section.body} />
+                    <Prose page={path} paragraphs={section.body} />
                     {section.sources ? (
                         <p className="mt-4">
                             {section.sources.map((source) => (

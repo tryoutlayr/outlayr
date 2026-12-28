@@ -127,12 +127,12 @@ export function Takeaways({ items }: { items: readonly string[] }) {
     );
 }
 
-export function Prose({ paragraphs }: { paragraphs: readonly string[] }) {
+export function Prose({ page, paragraphs }: { page: string; paragraphs: readonly string[] }) {
     return (
         <div className="text-muted mt-8 flex max-w-2xl flex-col gap-4 text-lg">
             {paragraphs.map((paragraph) => (
                 <p data-reveal key={paragraph}>
-                    <Linked text={paragraph} />
+                    <Linked page={page} text={paragraph} />
                 </p>
             ))}
         </div>
