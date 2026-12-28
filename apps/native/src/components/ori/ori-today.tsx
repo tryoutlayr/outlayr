@@ -61,6 +61,28 @@ interface Words {
     detail?: string;
 }
 
+/** Where what the matter is about lives in the app. */
+export function matterHref(matter: TodayMatter): Href {
+    switch (matter.kind) {
+        case "short": {
+            return "/runway";
+        }
+        case "due": {
+            const { due } = matter;
+            return due.kind === "cuota"
+                ? { params: { planId: due.planId }, pathname: "/installments/[planId]" }
+                : { params: { accountId: due.accountId }, pathname: "/accounts/[accountId]" };
+        }
+        case "charge": {
+            return { params: { id: matter.charge.bill.id }, pathname: "/transactions/[id]" };
+        }
+        default: {
+            const { budget } = matter;
+            return budget.main ? "/balances/overall" : { params: { id: budget.id }, pathname: "/balances/[id]" };
+        }
+    }
+}
+
 const weekdays = [
     "dates.weekdayLong.0",
     "dates.weekdayLong.1",
@@ -218,7 +240,7 @@ function MatterActions({
     const links: { label: string; press: () => void }[] = [];
     let primary: { label: string; press: () => void } | null = null;
     if (matter.kind === "short") {
-        const runway = { label: t("today.runway"), press: () => onOpen("/runway") };
+        const runway = { label: t("today.runway"), press: () => onOpen(matterHref(matter)) };
         const { move, payday, row } = matter;
         if (move) {
             primary = {
@@ -237,12 +259,7 @@ function MatterActions({
         const { due } = matter;
         links.push({
             label: t(`today.${due.kind}`),
-            press: () =>
-                onOpen(
-                    due.kind === "cuota"
-                        ? { params: { planId: due.planId }, pathname: "/installments/[planId]" }
-                        : { params: { accountId: due.accountId }, pathname: "/accounts/[accountId]" }
-                ),
+            press: () => onOpen(matterHref(matter)),
         });
     } else if (matter.kind === "charge") {
         const { bill, name } = matter.charge;
@@ -268,8 +285,7 @@ function MatterActions({
         }
         links.push({
             label: t("today.purchases"),
-            press: () =>
-                onOpen(budget.main ? "/balances/overall" : { params: { id: budget.id }, pathname: "/balances/[id]" }),
+            press: () => onOpen(matterHref(matter)),
         });
     }
     const quiet = matter.kind === "budget" || matter.kind === "charge";
@@ -296,7 +312,10 @@ function MatterActions({
                         accessibilityRole="button"
                         key={label}
                         onPress={press}
-                        className="min-h-11 min-w-11 shrink justify-center active:opacity-60"
+                        className={cn(
+                            "min-h-11 min-w-11 justify-center active:opacity-60",
+                            index < links.length - 1 && "shrink"
+                        )}
                     >
                         <Detail
                             className={cn(
@@ -555,9 +574,14 @@ const ROOMY_HEIGHT = 480;
 export function OriTodayView({
     result,
     noticeShown = false,
+    underBar = false,
     ...content
 }: Omit<ContentProps, "inset" | "keyboard" | "result" | "room"> &
-    Pick<TodayProps, "noticeShown"> & { result: Opening | null }) {
+    Pick<TodayProps, "noticeShown"> & {
+        result: Opening | null;
+        /** Under a native bar, which leaves no room beside its button. */
+        underBar?: boolean;
+    }) {
     const measure = useOriMeasure();
     const large = useAccessibilityTextSize();
     const [height, setHeight] = useState(0);
@@ -565,7 +589,8 @@ export function OriTodayView({
     const settled = useKeyboardHeight();
     const keyboard = arriving > 0 || settled > 0;
     const roomy = height >= ROOMY_HEIGHT && !large && !keyboard;
-    const top = roomy ? Math.round(height * 0.13) : BESIDE_CLOSE;
+    const tight = underBar ? 0 : BESIDE_CLOSE;
+    const top = roomy ? Math.round(height * 0.13) : tight;
     return (
         <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
             {height === 0 ? null : (
