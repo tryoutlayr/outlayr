@@ -6,6 +6,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import type { MailService, RecognizedBank } from "@/domain/bank-email-guide";
 import { useTranslation } from "@/i18n/context";
 
+import { withAddress } from "./gate";
 import { useBankChoices, useGuide } from "./guide-place";
 import { BankNameMark, MAIL_NAMES, Note, StepHeading, StepScreen } from "./parts";
 
@@ -13,7 +14,7 @@ export function serviceOf(param: string | undefined): MailService {
     return param === "outlook" ? "outlook" : "gmail";
 }
 
-export function BankEmailSenders() {
+export const BankEmailSenders = withAddress(() => {
     const t = useTranslation();
     const router = useRouter();
     const db = useDatabase();
@@ -73,4 +74,4 @@ export function BankEmailSenders() {
             <Note className="pt-4">{t("settings.bankEmails.senders.missing")}</Note>
         </StepScreen>
     );
-}
+});

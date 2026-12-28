@@ -83,6 +83,4 @@ export function useBankEmailsOn() {
 }
 export const useBankMail = cloudRuntime === null ? () => NO_MAIL : useConvexMail;
 export const useBankEmailQuestions = cloudRuntime === null ? () => NO_QUESTIONS : useConvexQuestions;
-/** Money an email reported that is not in the ledger yet, so no entry stands for it in a review list. */
-export const useHeldBankEmails = () => useBankEmailQuestions().filter((question) => question.entryId === null);
 export const useBankEmailSources = cloudRuntime === null ? () => NO_SOURCES : useConvexSources;

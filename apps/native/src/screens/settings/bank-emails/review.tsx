@@ -41,6 +41,7 @@ import { markReviewedCommand } from "@/state/review-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 import { useColors } from "@/theme/use-colors";
 
+import { inPersonal } from "./gate";
 import { entryTitle } from "./mail-list";
 import { BankNameMark, LoadingStep, Note, StepScreen } from "./parts";
 import { ReviewToolbar } from "./review-toolbar";
@@ -53,7 +54,7 @@ interface StepperProps {
     onSkip: () => void;
 }
 
-export function BankEmailReviewer() {
+export const BankEmailReviewer = inPersonal(() => {
     const db = useDatabase();
     const t = useTranslation();
     const router = useRouter();
@@ -129,7 +130,7 @@ export function BankEmailReviewer() {
             )}
         </>
     );
-}
+});
 
 function useMoney() {
     const { language } = useLanguage();

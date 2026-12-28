@@ -1,4 +1,5 @@
 import { isPerson } from "@outlayr/money/account-kind";
+import { EMAIL_ENTRY_PREFIX } from "@outlayr/money/contract";
 import { decimalsFor } from "@outlayr/money/currency";
 import { loanStanding } from "@outlayr/money/loan";
 import { occurrenceId, occurrenceSlot } from "@outlayr/money/occurrence";
@@ -14,6 +15,7 @@ import type { Database } from "@/db/client";
 import { categories, occurrenceSlotSql, transactions } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import { autologExpenseCount, countsAsAutolog, monthUsage } from "@/domain/autolog-cap";
+import { isUnnamed } from "@/domain/bank-email-review";
 import type { AutologAccess, NotificationDebt, PendingWriteLedgerEntry as LedgerEntry } from "@/domain/meta-values";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { firstLocale } from "@/i18n/device-language";
@@ -54,6 +56,7 @@ import {
 } from "./pending-write-decision";
 import type {
     AutopayInstallment,
+    FiledRow,
     PendingWriteDecision,
     PendingWriteFacts,
     SettledOccurrence,
@@ -232,11 +235,12 @@ const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(
     write: PendingWrite
 ) {
     const ids = [...new Set(ledger.map((entry) => entry.txId))];
-    const rows = yield* attempt("read", () =>
+    const found = yield* attempt("read", () =>
         db
             .select({
                 accountId: transactions.accountId,
                 amount: transactions.amount,
+                categoryName: categories.name,
                 currency: transactions.currency,
                 date: transactions.date,
                 id: transactions.id,
@@ -246,13 +250,14 @@ const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(
                 unreviewed: transactions.unreviewed,
             })
             .from(transactions)
+            .leftJoin(categories, eq(categories.id, transactions.categoryId))
             .where(
                 and(
                     isNull(transactions.deletedAt),
                     or(
                         inArray(transactions.id, ids),
                         and(
-                            eq(transactions.unreviewed, true),
+                            like(transactions.id, `${EMAIL_ENTRY_PREFIX}%`),
                             isNull(transactions.feeForId),
                             isNull(transactions.transferId),
                             between(
@@ -264,6 +269,12 @@ const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(
                     )
                 )
             )
+    );
+    // A category standing in for a name the email never gave would read as another merchant.
+    const rows: FiledRow[] = found.map(({ categoryName, ...row }) =>
+        row.id.startsWith(EMAIL_ENTRY_PREFIX) && isUnnamed({ categoryName, note: row.note })
+            ? { ...row, note: "" }
+            : row
     );
     for (const id of ids) {
         if (!id.startsWith(LOAN_PREFIX)) {

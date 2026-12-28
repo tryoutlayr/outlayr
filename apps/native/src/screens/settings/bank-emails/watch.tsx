@@ -10,24 +10,21 @@ import { firstAutomatic } from "@/domain/bank-email";
 import type { BankEmailMessage, BankEmailOn } from "@/domain/bank-email";
 import { isWatching, RECOGNIZED_BANKS } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
-import { useBankEmailSetup, useBankMail } from "@/hooks/use-bank-emails";
+import { useBankMail } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
 
+import { withAddress } from "./gate";
 import { useGuide } from "./guide-place";
-import { MailItemRow, useMailItems } from "./mail-list";
-import { BankNameMark, CopyField, LoadingStep, Note, StepHeading, StepScreen } from "./parts";
+import { MailItemRow, reviewStart, useMailItems } from "./mail-list";
+import { BankNameMark, CopyField, Note, StepHeading, StepScreen } from "./parts";
 
 const HOME = "/settings/integrations/emails";
 
-export function BankEmailWatch() {
-    const setup = useBankEmailSetup();
+export const BankEmailWatch = withAddress(({ setup }) => {
     const { finish, guide } = useGuide();
     const { recent } = useBankMail();
     const hidden = useSetting("hideAmounts");
-    if (setup.kind === "loading") {
-        return <LoadingStep />;
-    }
-    if (setup.kind !== "on" || guide === null || !isWatching(guide)) {
+    if (guide === null || !isWatching(guide)) {
         return <Redirect href={HOME} />;
     }
     const first = firstAutomatic(recent, guide);
@@ -38,7 +35,7 @@ export function BankEmailWatch() {
             <Works finish={finish} first={first} setup={setup} />
         </AmountsHiddenContext>
     );
-}
+});
 
 function Watching({ guide, setup }: { guide: BankEmailGuide; setup: BankEmailOn }) {
     const t = useTranslation();
@@ -87,8 +84,11 @@ function Works({ finish, first, setup }: { finish: () => void; first: BankEmailM
     const t = useTranslation();
     const router = useRouter();
     const db = useDatabase();
-    const item = useMailItems(db).find((candidate) => candidate.kind === "entry" && candidate.row.id === first.entryId);
-    const review = item?.kind === "entry" && item.row.unreviewed ? item.row.id : null;
+    const item = useMailItems(db).find(
+        (candidate) =>
+            (candidate.kind === "entry" || candidate.kind === "question") && candidate.row?.id === first.entryId
+    );
+    const review = item === undefined ? null : reviewStart(item);
     // The place is cleared last: without one this screen redirects home by itself.
     const leave = (start: string | null) => {
         router.dismissTo(HOME);

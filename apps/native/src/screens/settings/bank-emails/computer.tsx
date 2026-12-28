@@ -4,10 +4,10 @@ import { View } from "react-native";
 import { SettingsSection } from "@/components/list/list-row";
 import { GUIDE_STEPS, isWatching } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
-import { useBankEmailSetup } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 
+import { withAddress } from "./gate";
 import { useGuide } from "./guide-place";
 import { CopyField, MAIL_NAMES, NumberedRow, StepHeading, StepScreen, useGetHelp } from "./parts";
 
@@ -21,10 +21,9 @@ function savedPlace(t: TranslateFn, guide: BankEmailGuide | null): string {
         : t("settings.bankEmails.computer.savedStep", { service, step: guide.step, total: GUIDE_STEPS[guide.service] });
 }
 
-export function BankEmailComputer() {
+export const BankEmailComputer = withAddress(({ setup }) => {
     const t = useTranslation();
     const router = useRouter();
-    const setup = useBankEmailSetup();
     const { guide } = useGuide();
     return (
         <StepScreen
@@ -43,13 +42,11 @@ export function BankEmailComputer() {
                     )}
                 </NumberedRow>
             </SettingsSection>
-            {setup.kind === "on" ? (
-                <SettingsSection title={t("settings.bankEmails.address")}>
-                    <View className="pt-3">
-                        <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
-                    </View>
-                </SettingsSection>
-            ) : null}
+            <SettingsSection title={t("settings.bankEmails.address")}>
+                <View className="pt-3">
+                    <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
+                </View>
+            </SettingsSection>
         </StepScreen>
     );
-}
+});

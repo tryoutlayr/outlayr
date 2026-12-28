@@ -2,15 +2,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { SettingsSection } from "@/components/list/list-row";
-import { useBankEmailSetup } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
 
+import { withAddress } from "./gate";
 import { CopyField, Note, NumberedRow, StepHeading, StepScreen, useGetHelp } from "./parts";
 
-export function BankEmailTrouble() {
+export const BankEmailTrouble = withAddress(({ setup }) => {
     const t = useTranslation();
     const router = useRouter();
-    const setup = useBankEmailSetup();
     const topic = useLocalSearchParams<{ topic?: string }>().topic === "google" ? "google" : "arrived";
     return (
         <StepScreen
@@ -21,11 +20,9 @@ export function BankEmailTrouble() {
                 body={t(`settings.bankEmails.trouble.${topic}.body`)}
                 title={t(`settings.bankEmails.trouble.${topic}.title`)}
             />
-            {setup.kind === "on" ? (
-                <View className="pt-4">
-                    <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
-                </View>
-            ) : null}
+            <View className="pt-4">
+                <CopyField label={t("settings.bankEmails.address")} value={setup.address} />
+            </View>
             <SettingsSection title={t(`settings.bankEmails.trouble.${topic}.section`)}>
                 <NumberedRow index={1}>{t(`settings.bankEmails.trouble.${topic}.one`)}</NumberedRow>
                 <NumberedRow index={2}>{t(`settings.bankEmails.trouble.${topic}.two`)}</NumberedRow>
@@ -36,4 +33,4 @@ export function BankEmailTrouble() {
             </Note>
         </StepScreen>
     );
-}
+});

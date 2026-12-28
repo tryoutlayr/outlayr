@@ -4,9 +4,10 @@ import { LinkRow, SettingsSection } from "@/components/list/list-row";
 import { MailService } from "@/domain/bank-email-guide";
 import { useTranslation } from "@/i18n/context";
 
+import { withAddress } from "./gate";
 import { EnvelopeMark, MAIL_NAMES, MailMark, Note, StepHeading, StepScreen, useGetHelp } from "./parts";
 
-export function BankEmailForwarding() {
+export const BankEmailForwarding = withAddress(() => {
     const t = useTranslation();
     const router = useRouter();
     const help = useGetHelp();
@@ -43,4 +44,4 @@ export function BankEmailForwarding() {
             <Note className="pt-3">{t("settings.bankEmails.onlyNew")}</Note>
         </StepScreen>
     );
-}
+});

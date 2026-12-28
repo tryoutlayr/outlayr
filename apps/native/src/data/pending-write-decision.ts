@@ -1,3 +1,4 @@
+import { EMAIL_ENTRY_PREFIX } from "@outlayr/money/contract";
 import { matchCardAccount } from "@outlayr/money/match-card-account";
 import { isMatchableKey, merchantKey } from "@outlayr/money/merchant-key";
 import { anchorDayOf, nextDateInZone, RECURRING_TYPE, SETTLE_WINDOW_DAYS } from "@outlayr/money/recurrence";
@@ -302,6 +303,42 @@ function merchantOf(note: string): string {
     return cleanMerchant(note)?.toLowerCase() ?? "";
 }
 
+function sameMerchant(a: string, b: string): boolean {
+    return a !== "" && b !== "" && (a.includes(b) || b.includes(a));
+}
+
+/**
+ * The entry a bank email already filed for this charge. It came by sync, so no capture on this phone vouches for it:
+ * it needs the exact money and the same merchant or account. In doubt the charge stays its own entry.
+ */
+function emailedCharge(write: PendingWrite, facts: PendingWriteFacts, account: MatchedAccount | null, code: string) {
+    const held = new Set(facts.ledger.map((entry) => entry.txId));
+    const merchant = merchantOf(write.note);
+    const away = (row: FiledRow) => Math.abs(row.date.getTime() - write.date);
+    return (
+        facts.filed
+            .filter((row) => {
+                const filed = merchantOf(row.note);
+                const named = sameMerchant(filed, merchant);
+                const paid = account !== null && row.accountId === account.id;
+                const clashes =
+                    (merchant !== "" && filed !== "" && !named) ||
+                    (account !== null && row.accountId !== null && !paid);
+                return (
+                    row.id.startsWith(EMAIL_ENTRY_PREFIX) &&
+                    !held.has(row.id) &&
+                    away(row) <= WALLET_DEDUPE_WINDOW_MS &&
+                    row.income === write.income &&
+                    row.currency === code &&
+                    Math.abs(row.amount - write.amount) <= AMOUNT_EPSILON &&
+                    (named || paid) &&
+                    !clashes
+                );
+            })
+            .sort((a, b) => away(a) - away(b))[0] ?? null
+    );
+}
+
 function sameCharge(write: PendingWrite, facts: PendingWriteFacts, account: MatchedAccount | null, code: string) {
     const source = sourceOf(write);
     if (!source) {
@@ -320,21 +357,17 @@ function sameCharge(write: PendingWrite, facts: PendingWriteFacts, account: Matc
             )
             .map((entry) => entry.txId)
     );
-    // A bank email's entry arrives by sync, so this phone's ledger never held it.
-    const known = new Set(ledger.map((entry) => entry.txId));
-    const synced = (row: FiledRow) =>
-        row.unreviewed && !known.has(row.id) && Math.abs(write.date - row.date.getTime()) <= WALLET_DEDUPE_WINDOW_MS;
     const merchant = merchantOf(write.note);
     const matches = facts.filed
         .filter((row) => {
-            if (!(ids.has(row.id) || synced(row)) || row.income !== write.income) {
+            if (!ids.has(row.id) || row.income !== write.income) {
                 return false;
             }
             if (account && row.accountId && row.accountId !== account.id) {
                 return false;
             }
             const filed = merchantOf(row.note);
-            const named = merchant !== "" && filed !== "" && (filed.includes(merchant) || merchant.includes(filed));
+            const named = sameMerchant(filed, merchant);
             // A different merchant can be the subscription that shared the installment's price, and a loan
             // in another currency is never this debit's twin.
             if (row.id.startsWith(LOAN_PREFIX) && ((merchant && filed && !named) || row.currency !== code)) {
@@ -534,7 +567,9 @@ export function decidePendingWrite(
         return reversal;
     }
     // Once the first feed pays an installment, its twin could uniquely match a different loan.
-    const twin = automated ? sameCharge(write, facts, account, code) : null;
+    const twin = automated
+        ? (sameCharge(write, facts, account, code) ?? emailedCharge(write, facts, account, code))
+        : null;
     if (twin?.id.startsWith(LOAN_PREFIX)) {
         return { filing, kind: "duplicate", relink: true, txId: twin.id };
     }

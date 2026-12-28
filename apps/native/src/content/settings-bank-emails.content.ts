@@ -68,19 +68,27 @@ const settingsBankEmails = {
             pt: "Não funcionou. Verifique sua conexão e tente de novo.",
             "pt-PT": "Não funcionou. Verifique a sua ligação e tente de novo.",
         }),
-        "settings.bankEmails.unavailable.title": t({
-            en: "Bank emails aren't available",
-            de: "Bank-E-Mails sind nicht verfügbar",
-            es: "Los correos del banco no están disponibles",
-            fr: "Les e-mails bancaires ne sont pas disponibles",
-            pt: "Os e-mails do banco não estão disponíveis",
+        "settings.bankEmails.personal.title": t({
+            en: "Bank emails live in Personal",
+            de: "Bank-E-Mails gehören zu Privat",
+            es: "Los correos del banco van en Personal",
+            fr: "Les e-mails bancaires sont dans Personnel",
+            pt: "Os e-mails do banco ficam no Pessoal",
         }),
-        "settings.bankEmails.unavailable.body": t({
-            en: "This Outlayr server can't receive email yet.",
-            de: "Dieser Outlayr-Server kann noch keine E-Mails empfangen.",
-            es: "Este servidor de Outlayr todavía no puede recibir correos.",
-            fr: "Ce serveur Outlayr ne peut pas encore recevoir d'e-mails.",
-            pt: "Este servidor do Outlayr ainda não pode receber e-mails.",
+        "settings.bankEmails.personal.body": t({
+            en: "Their entries go to your Personal profile, so set them up there.",
+            de: "Ihre Einträge landen in deinem Profil „Privat“, also richte sie dort ein.",
+            es: "Sus registros van a tu perfil Personal, así que se configuran allí.",
+            fr: "Leurs opérations vont dans votre profil Personnel, c'est donc là qu'ils se configurent.",
+            pt: "Os lançamentos vão para o seu perfil Pessoal, então a configuração é feita lá.",
+            "pt-PT": "Os registos vão para o seu perfil Pessoal, por isso a configuração é feita lá.",
+        }),
+        "settings.bankEmails.personal.open": t({
+            en: "Open Personal",
+            de: "Privat öffnen",
+            es: "Abrir Personal",
+            fr: "Ouvrir Personnel",
+            pt: "Abrir Pessoal",
         }),
         "settings.bankEmails.creating.title": t({
             en: "Creating your address",
@@ -1324,6 +1332,13 @@ const settingsBankEmails = {
             es: "¿Nada todavía?",
             fr: "Toujours rien ?",
             pt: "Nada ainda?",
+        }),
+        "settings.bankEmails.gmail.add.answered": t({
+            en: "Google already answered for this address.",
+            de: "Google hat für diese Adresse schon geantwortet.",
+            es: "Google ya respondió por esta dirección.",
+            fr: "Google a déjà répondu pour cette adresse.",
+            pt: "O Google já respondeu sobre este endereço.",
         }),
         "settings.bankEmails.gmail.add.willShow": t({
             en: "The code or confirmation link will appear here. You can come back later.",

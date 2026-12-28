@@ -196,9 +196,24 @@ export function TextLink({
 }
 
 /** Sits on a section's title line, where a full-height target would push the rule down. */
-export function SectionLink({ label, onPress }: { label: string; onPress: () => void }) {
+export function SectionLink({
+    disabled = false,
+    label,
+    onPress,
+}: {
+    disabled?: boolean;
+    label: string;
+    onPress: () => void;
+}) {
     return (
-        <Pressable accessibilityRole="button" className="active:opacity-60" hitSlop={12} onPress={onPress}>
+        <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled }}
+            className={cn("active:opacity-60", disabled && "opacity-40")}
+            disabled={disabled}
+            hitSlop={12}
+            onPress={onPress}
+        >
             <Text className="text-tint text-subtitle font-sans-semibold">{label}</Text>
         </Pressable>
     );

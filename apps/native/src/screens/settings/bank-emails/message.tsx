@@ -16,6 +16,7 @@ import { SILENT } from "@/state/atom-command";
 import { decideBankEmailSenderCommand } from "@/state/bank-email-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
+import { withAddress } from "./gate";
 import { Body, EnvelopeMark, LoadingStep, Note, StepHeading, StepScreen } from "./parts";
 
 function useMessage() {
@@ -43,7 +44,7 @@ function SenderLine({ message }: { message: BankEmailMessage }) {
     );
 }
 
-export function BankEmailSender() {
+export const BankEmailSender = withAddress(() => {
     const t = useTranslation();
     const router = useRouter();
     const haptics = useHaptics();
@@ -100,9 +101,9 @@ export function BankEmailSender() {
             <InlineFailure message={failure} />
         </StepScreen>
     );
-}
+});
 
-export function BankEmailUnverified() {
+export const BankEmailUnverified = withAddress(() => {
     const t = useTranslation();
     const router = useRouter();
     const { message } = useMessage();
@@ -121,4 +122,4 @@ export function BankEmailUnverified() {
             <Body className="pt-5">{t("settings.bankEmails.unverified.check")}</Body>
         </StepScreen>
     );
-}
+});

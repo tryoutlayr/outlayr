@@ -16,7 +16,7 @@ export function useBankEmailConsent() {
     const { accountId } = useAuthSession();
     const setup = useBankEmailSetup();
     const given = setup.kind === "on" && setup.paused !== "consent";
-    const maybeGiven = given || ["creating", "error", "loading", "signedOut"].includes(setup.kind);
+    const maybeGiven = given || ["creating", "error", "full", "late", "loading", "signedOut"].includes(setup.kind);
 
     const send = useAtomAction(
         withdrawBankEmailConsentCommand,

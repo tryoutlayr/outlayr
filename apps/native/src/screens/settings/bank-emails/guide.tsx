@@ -8,49 +8,32 @@ import { cn } from "@/components/tw";
 import type { BankEmailOn } from "@/domain/bank-email";
 import { GMAIL_ADD_ADDRESS, gmailSenders, GUIDE_STEPS } from "@/domain/bank-email-guide";
 import type { MailService } from "@/domain/bank-email-guide";
-import { useBankEmailSetup } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
 import { openInAppBrowser } from "@/lib/app-handoff";
 import { useWhen } from "@/lib/lifecycle";
 
 import { DrawnAddAddress, DrawnForwardTo, DrawnQuickSettings, DrawnSearchOptions, DrawnVerify } from "./drawn-gmail";
 import { DrawnRedirect, DrawnRulesPage, DrawnSenderCondition } from "./drawn-outlook";
+import { withAddress } from "./gate";
 import { useGuide } from "./guide-place";
-import {
-    Body,
-    CopyField,
-    LoadingStep,
-    MAIL_NAMES,
-    MailMark,
-    Note,
-    SectionLink,
-    StepHeading,
-    StepScreen,
-} from "./parts";
+import { Body, CopyField, MAIL_NAMES, MailMark, Note, SectionLink, StepHeading, StepScreen } from "./parts";
 import type { StepAction } from "./parts";
 import { serviceOf } from "./senders";
 
 const GMAIL_URL = "https://mail.google.com/mail/u/0/#settings/fwdandpop";
 
-export function BankEmailGuideStep() {
-    const setup = useBankEmailSetup();
+export const BankEmailGuideStep = withAddress(({ setup }) => {
     const params = useLocalSearchParams<{ service?: string; step?: string }>();
     const service = serviceOf(params.service);
     const step = Math.min(Math.max(Math.trunc(Number(params.step)) || 1, 1), GUIDE_STEPS[service]);
     const t = useTranslation();
-    if (setup.kind === "loading") {
-        return <LoadingStep />;
-    }
-    if (setup.kind !== "on") {
-        return <Redirect href="/settings/integrations/emails" />;
-    }
     return (
         <>
             <Stack.Screen options={{ title: t("settings.bankEmails.guide.title", { service: MAIL_NAMES[service] }) }} />
             {service === "gmail" ? <GmailStep setup={setup} step={step} /> : <OutlookStep setup={setup} step={step} />}
         </>
     );
-}
+});
 
 function StepProgress({ service, step }: { service: MailService; step: number }) {
     const t = useTranslation();
@@ -141,7 +124,7 @@ function GmailStep({ setup, step }: StepProps) {
     const router = useRouter();
     const focused = useIsFocused();
     const { furthest, next, senders } = useStepper("gmail", step);
-    const { address, forwarding } = setup;
+    const { address, forwarding, forwardingAt } = setup;
     const page = { service: "gmail", step } as const;
     const filter = gmailSenders(senders);
 
@@ -172,7 +155,8 @@ function GmailStep({ setup, step }: StepProps) {
             <GuidePage
                 {...page}
                 action={
-                    furthest > GMAIL_ADD_ADDRESS
+                    // The code expires within the hour, so someone back later finds only that Google once wrote.
+                    furthest > GMAIL_ADD_ADDRESS || forwardingAt !== null
                         ? { label: t("common.next"), onPress: next }
                         : {
                               label: t("settings.bankEmails.gmail.open"),
@@ -204,7 +188,13 @@ function GmailStep({ setup, step }: StepProps) {
                             }
                         />
                     </View>
-                    <Note>{t("settings.bankEmails.gmail.add.willShow")}</Note>
+                    <Note>
+                        {t(
+                            forwardingAt === null
+                                ? "settings.bankEmails.gmail.add.willShow"
+                                : "settings.bankEmails.gmail.add.answered"
+                        )}
+                    </Note>
                 </View>
             </GuidePage>
         );

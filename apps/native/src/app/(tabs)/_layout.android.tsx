@@ -2,9 +2,8 @@ import { NativeTabs } from "expo-router/native-tabs";
 
 import { useDatabase } from "@/contexts/local-data-context";
 import { useOverBudgetCount } from "@/data/budgets";
-import { useReviewCount } from "@/data/review-queue";
 import { useNow } from "@/data/use-now";
-import { useHeldBankEmails } from "@/hooks/use-bank-emails";
+import { useToReviewCount } from "@/hooks/use-to-review";
 import { useTranslation } from "@/i18n/context";
 import { tabListeners } from "@/navigation/analytics";
 import { NAV_LABEL_FONT, NAV_LABEL_SIZE } from "@/navigation/material-chrome";
@@ -23,7 +22,7 @@ export default function TabLayout() {
     const db = useDatabase();
     const nowMs = useNow();
     const overBudget = useOverBudgetCount(db, nowMs);
-    const toReview = useReviewCount(db) + useHeldBankEmails().length;
+    const toReview = useToReviewCount(db);
     const chromeHidden = useTabChromeHidden();
 
     // The family carries the weight: Android can't pick one out of a named face.

@@ -22,7 +22,7 @@ import type { BankEmailQuestion } from "@/domain/bank-email-questions";
 import { isUnnamed } from "@/domain/bank-email-review";
 import type { BankEmailSource } from "@/domain/bank-email-review";
 import { syncedWhen } from "@/domain/review-queue";
-import { useBankEmailQuestions, useBankEmailSources, useBankMail, useHeldBankEmails } from "@/hooks/use-bank-emails";
+import { useBankEmailQuestions, useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
@@ -34,8 +34,17 @@ const SHOWN = 8;
 export type MailItem =
     | { at: number; key: string; kind: "entry"; row: ReviewRow; source: BankEmailSource }
     | { at: number; key: string; kind: "message"; message: QuietMessage }
-    | { at: number; key: string; kind: "question"; question: BankEmailQuestion }
+    /** `row` is null when the money is held out of the ledger, or its entry has not synced yet. */
+    | { at: number; key: string; kind: "question"; question: BankEmailQuestion; row: ReviewRow | null }
     | { at: number; emails: number; key: string; kind: "transfer"; source: BankEmailSource; transfer: EmailTransfer };
+
+/** Where the review stepper opens for this item, or null when nothing about it waits for the user. */
+export function reviewStart(item: MailItem): string | null {
+    if (item.kind === "question") {
+        return item.question.id;
+    }
+    return item.kind === "entry" && item.row.unreviewed ? item.row.id : null;
+}
 
 const ids = (values: readonly (string | null)[]) => [...new Set(values.filter((value) => value !== null))];
 
@@ -60,10 +69,10 @@ export function useMailItems(db: Database): readonly MailItem[] {
                 const emails = sources.filter((other) => other.transferId === transfer.id).length;
                 items.push({ at: source.date, emails, key: transfer.id, kind: "transfer", source, transfer });
             }
+        } else if (question !== undefined) {
+            items.push({ at: source.date, key: source.id, kind: "question", question, row: row ?? null });
         } else if (row !== undefined) {
             items.push({ at: source.date, key: source.id, kind: "entry", row, source });
-        } else if (question !== undefined && entryId === null) {
-            items.push({ at: source.date, key: source.id, kind: "question", question });
         }
     }
     for (const message of recent) {
@@ -133,14 +142,28 @@ function TransferGlyph() {
 const openReview = (start: string) =>
     router.push({ params: { start }, pathname: "/settings/integrations/emails/review" });
 
-export function HeldEmails({ db, onOpen }: { db: Database; onOpen?: (start: string) => void }) {
-    const held = useHeldBankEmails();
+export function EmailQuestions({
+    db,
+    onOpen,
+    questions,
+}: {
+    db: Database;
+    onOpen?: (start: string) => void;
+    questions: readonly BankEmailQuestion[];
+}) {
+    const rows = useEntriesById(db, ids(questions.map((question) => question.entryId)));
     return (
         <CompactRowsContext value>
-            {held.map((question) => (
+            {questions.map((question) => (
                 <MailItemRow
                     db={db}
-                    item={{ at: question.date, key: question.id, kind: "question", question }}
+                    item={{
+                        at: question.date,
+                        key: question.id,
+                        kind: "question",
+                        question,
+                        row: (question.entryId === null ? undefined : rows.get(question.entryId)) ?? null,
+                    }}
                     key={question.id}
                     review={onOpen}
                 />
@@ -209,26 +232,31 @@ export function MailItemRow({
         );
     }
     if (item.kind === "question") {
-        const { question } = item;
-        const { other } = sidesOf(question);
+        const { question, row } = item;
+        const { other, own } = sidesOf(question);
+        const held = other.amount === null ? own : other;
+        const { amount, currency: code } = row ?? held;
+        const unfiled = question.incoming
+            ? t("settings.bankEmails.moneyReceived")
+            : t("settings.bankEmails.sentFrom", { bank: question.bank });
         return (
             <MailRow
                 amount={
-                    other.amount === null ? undefined : (
+                    amount === null ? undefined : (
                         <RowAmount
-                            amount={other.amount}
-                            code={other.currency ?? currency}
-                            income={null}
+                            amount={amount}
+                            code={code ?? currency}
+                            income={row?.income ?? null}
                             isFuture={false}
                             showCents={showCents}
-                            transfer
+                            transfer={row === null}
                         />
                     )
                 }
                 detail={`${when} · ${t("settings.bankEmails.needsDetails")}`}
                 leading={<BankNameMark name={question.bank} />}
                 onPress={() => review(question.id)}
-                title={t("settings.bankEmails.sentFrom", { bank: question.bank })}
+                title={row === null ? unfiled : entryTitle(t, row, false)}
             />
         );
     }

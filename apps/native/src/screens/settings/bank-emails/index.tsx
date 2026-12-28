@@ -17,7 +17,7 @@ import { atDailyLimit, forwardedByHand, hasLanded } from "@/domain/bank-email";
 import type { BankEmailOn } from "@/domain/bank-email";
 import { GUIDE_STEPS, isWatching } from "@/domain/bank-email-guide";
 import type { BankEmailGuide } from "@/domain/bank-email-guide";
-import { useBankEmailSetup, useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
+import { useBankEmailSources, useBankMail } from "@/hooks/use-bank-emails";
 import { useOpenPaywall } from "@/hooks/use-pro-gate";
 import { useProEntitled } from "@/hooks/use-pro-locked";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -34,6 +34,7 @@ import {
 } from "@/state/bank-email-commands";
 import { useAtomAction } from "@/state/use-atom-action";
 
+import { inPersonal } from "./gate";
 import { useGuide, useOpenGuide } from "./guide-place";
 import { MailList, useMailItems } from "./mail-list";
 import {
@@ -51,16 +52,17 @@ import {
 } from "./parts";
 import { useBankEmailReview } from "./use-review-items";
 
-export function BankEmails() {
+export const BankEmails = inPersonal(({ setup }) => {
     const t = useTranslation();
     const hidden = useSetting("hideAmounts");
-    const setup = useBankEmailSetup();
     const help = useGetHelp();
     const entitled = useProEntitled();
     const router = useRouter();
 
     switch (setup.kind) {
-        case "loading": {
+        // The gate already sends the second one back to Settings.
+        case "loading":
+        case "unavailable": {
             return <LoadingStep />;
         }
         case "error": {
@@ -69,16 +71,6 @@ export function BankEmails() {
                     <View className="pt-4">
                         <InlineFailure message={t("settings.bankEmails.failed")} />
                     </View>
-                </StepScreen>
-            );
-        }
-        case "unavailable": {
-            return (
-                <StepScreen link={help}>
-                    <StepHeading
-                        body={t("settings.bankEmails.unavailable.body")}
-                        title={t("settings.bankEmails.unavailable.title")}
-                    />
                 </StepScreen>
             );
         }
@@ -126,7 +118,7 @@ export function BankEmails() {
             return unhandled;
         }
     }
-}
+});
 
 const EXAMPLE = { amount: 864.2, bank: "Banesco", card: "4816", currency: "VES", reference: "7842916" } as const;
 
@@ -228,11 +220,13 @@ function TurnOn({ resuming = false }: { resuming?: boolean }) {
     const { busy, failure, turnOn } = useTurnOn({ consented: true });
     const { language } = useLanguage();
     const help = useGetHelp();
+    // The server files into the synced ledger, so on one that never synced the emails would have nowhere to go.
+    const needsSync = !useSyncStatus(useDatabase()).enabled && !resuming;
     return (
         <StepScreen
             action={{
                 busy,
-                disabled: !allowed,
+                disabled: !allowed || needsSync,
                 label: t(resuming ? "settings.bankEmails.resume" : "settings.bankEmails.off.show"),
                 onPress: turnOn,
             }}
@@ -351,6 +345,7 @@ function TurnedOn({ setup }: { setup: BankEmailOn }) {
 function AddressSection({ setup }: { setup: BankEmailOn }) {
     const t = useTranslation();
     const haptics = useHaptics();
+    const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
     const replace = useAtomAction(
         replaceBankEmailAddressCommand,
@@ -359,6 +354,7 @@ function AddressSection({ setup }: { setup: BankEmailOn }) {
                 haptics("error");
                 setFailure(t("settings.bankEmails.failed"));
             },
+            onSettled: () => setBusy(false),
             onSuccess: ({ kind }) => {
                 if (kind === "creating") {
                     haptics("success");
@@ -375,6 +371,7 @@ function AddressSection({ setup }: { setup: BankEmailOn }) {
             { style: "cancel", text: t("common.cancel") },
             {
                 onPress: () => {
+                    setBusy(true);
                     setFailure(null);
                     replace(undefined);
                 },
@@ -384,7 +381,7 @@ function AddressSection({ setup }: { setup: BankEmailOn }) {
         ]);
     return (
         <SettingsSection
-            accessory={<SectionLink label={t("settings.bankEmails.change.action")} onPress={ask} />}
+            accessory={<SectionLink disabled={busy} label={t("settings.bankEmails.change.action")} onPress={ask} />}
             title={t("settings.bankEmails.address")}
         >
             <View className="gap-2 pt-3">

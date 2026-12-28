@@ -268,28 +268,35 @@ describe("a bank push for a Wallet tap", () => {
 });
 
 describe("a bank push for a charge its email already filed", () => {
-    const emailed = row("tx-email", { note: "" });
+    const banks = [
+        { currency: "USD", id: "acc-payoneer", name: "Payoneer" },
+        { currency: "USD", id: "acc-chase", name: "Chase" },
+    ];
     const paid = (id: string) => push(id, "You paid $6.40 at Blue Bottle", { card: "Payoneer" });
+    const beside = (filed: FiledRow, known = banks) =>
+        decidePendingWrite(paid("push"), facts({ banks: known, filed: [filed] }));
 
-    it("merges into the entry that synced in, once", () => {
-        const first = decidePendingWrite(paid("first"), facts({ filed: [emailed] }));
-        expect(first).toMatchObject({ kind: "merge", txId: "tx-email" });
+    it("merges into the emailed entry once, even after the user reviewed it on another phone", () => {
+        const emailed = row("email-1", { unreviewed: false });
+        expect(beside(emailed)).toMatchObject({ kind: "merge", txId: "email-1" });
 
-        const fed = filedAs("first", "tx-email", { source: "notification:payoneer" });
+        const fed = filedAs("first", "email-1", { source: "notification:payoneer" });
         const second = decidePendingWrite(paid("second"), facts({ filed: [emailed], ledger: [fed] }));
         expect(second.kind).toBe("file");
     });
 
-    it("stays its own purchase next to an entry the user typed or another account paid", () => {
-        const banks = [
-            { currency: "USD", id: "acc-payoneer", name: "Payoneer" },
-            { currency: "USD", id: "acc-chase", name: "Chase" },
-        ];
-        const typed = facts({ banks, filed: [row("tx-typed", { unreviewed: false })] });
-        const elsewhere = facts({ banks, filed: [row("tx-chase", { accountId: "acc-chase" })] });
+    it("takes the account as proof when the email named no merchant", () => {
+        expect(beside(row("email-1", { accountId: "acc-payoneer", note: "" })).kind).toBe("merge");
+    });
 
-        expect(decidePendingWrite(paid("push"), typed).kind).toBe("file");
-        expect(decidePendingWrite(paid("push"), elsewhere).kind).toBe("file");
+    it.each([
+        ["one another phone logged", row("tx-synced")],
+        ["another merchant at the same price", row("email-1", { accountId: "acc-payoneer", note: "Corner Deli" })],
+        ["the same merchant from another account", row("email-1", { accountId: "acc-chase" })],
+        ["the same merchant in another currency", row("email-1", { amount: 5.9, currency: "EUR" })],
+        ["no merchant and no account", row("email-1", { note: "" })],
+    ])("stays its own purchase beside %s", (_, filed) => {
+        expect(beside(filed).kind).toBe("file");
     });
 });
 
