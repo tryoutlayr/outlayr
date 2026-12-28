@@ -42,6 +42,7 @@ import { BALANCES_ACCOUNTS } from "@/domain/balances";
 import { offeredAccentValue } from "@/domain/material-accent";
 import { formatAmount, minorUnitsFor } from "@/domain/money";
 import type { MoneyGoal } from "@/domain/money-goal";
+import { ORI_CHATS_FROM_SETTINGS } from "@/domain/ori-open";
 import { coverageNote } from "@/domain/valuation-coverage";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useLanguage, useTranslation } from "@/i18n/context";
@@ -51,6 +52,7 @@ import { ACCENT_OPTIONS, DEFAULT_ACCENT_VALUE } from "@/lib/accent-options";
 import { expectHandoff, openInAppBrowser } from "@/lib/app-handoff";
 import { alternateIconsSupported, useAppIcon } from "@/lib/app-icon";
 import { APP_BUILD, APP_VERSION } from "@/lib/app-version";
+import { useAuthSession } from "@/lib/auth-session";
 import { hasSystemLanguageSettings } from "@/lib/language-settings";
 import { legalUrl } from "@/lib/legal-url";
 import type { Cleanup } from "@/lib/lifecycle";
@@ -194,6 +196,7 @@ export function Settings() {
     });
     const { language } = useLanguage();
     const productNews = useProductNews();
+    const hasSession = useAuthSession().billingId !== null;
 
     const currency = useGlobalCurrency(db);
     const accountCount = useBankAccounts(db).length;
@@ -304,7 +307,7 @@ export function Settings() {
 
     const trimmedQuery = query.trim();
     const searching = trimmedQuery.length > 0;
-    const matchedEntries = matchingSettings(t, trimmedQuery).filter(
+    const matchedEntries = matchingSettings(t, trimmedQuery, hasSession).filter(
         (entry) => entry.id !== "notificationsProductNews" || productNews.kind === "ready"
     );
     const sectionOrder = new Map<TranslationKey, number>();
@@ -630,6 +633,13 @@ export function Settings() {
                         value={aiConsent || consentFor === "sendToAi"}
                     />
                 </RowAnchor>
+                {hasSession ? (
+                    <LinkRow
+                        icon="BubbleChat"
+                        onPress={() => router.push(ORI_CHATS_FROM_SETTINGS)}
+                        title={t("settings.row.oriChats")}
+                    />
+                ) : null}
             </SettingsSection>
 
             <SettingsSection title={t("settings.section.general")}>

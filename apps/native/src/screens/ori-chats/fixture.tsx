@@ -65,6 +65,7 @@ export function FixtureChats({ state }: { state: (typeof FIXTURES)[number] }) {
             failed={state === "failed"}
             loadMore={() => setShown((count) => count + PAGE_SIZE)}
             offline={state === "offline" || state === "offline-list"}
+            overChat
             remove={(threadId) =>
                 new Promise<void>((resolve, reject) => {
                     timers.after(DELETE_MS, () => {

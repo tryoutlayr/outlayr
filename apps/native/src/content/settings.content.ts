@@ -715,6 +715,13 @@ const settings = {
             pt: "Enviar dados a provedores de IA",
             "pt-PT": "Enviar dados a fornecedores de IA",
         }),
+        "settings.row.oriChats": t({
+            en: "Chats with Ori",
+            de: "Chats mit Ori",
+            es: "Conversaciones con Ori",
+            fr: "Conversations avec Ori",
+            pt: "Conversas com a Ori",
+        }),
         "settings.row.share": t({
             en: "Share Outlayr",
             de: "Outlayr teilen",

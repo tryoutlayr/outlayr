@@ -32,7 +32,12 @@ const ROWS_CLOSE = LinearTransition.duration(220).easing(EASE_OUT);
 /** Android lays the sheet out at its full height, so centred text would sit behind the navigation bar at rest. */
 const TOP_ON_ANDROID = "android:justify-start android:pt-14";
 
-export function ChatsSheet(props: OriChats) {
+interface ChatsSheetProps extends OriChats {
+    /** The chat screen is behind the list, so a pick only has to go back to it. */
+    overChat: boolean;
+}
+
+export function ChatsSheet(props: ChatsSheetProps) {
     const t = useTranslation();
     return (
         <View className="ios:bg-background flex-1" collapsable={false}>
@@ -47,7 +52,7 @@ export function ChatsSheet(props: OriChats) {
     );
 }
 
-function SheetBody(props: OriChats) {
+function SheetBody(props: ChatsSheetProps) {
     const t = useTranslation();
     const { chats, failed, offline } = props;
     if (chats !== undefined && chats.length > 0) {
@@ -109,7 +114,7 @@ function ChatRows() {
     );
 }
 
-function ChatList({ chats, loadMore, offline, remove }: OriChats & { chats: readonly OriChat[] }) {
+function ChatList({ chats, loadMore, offline, overChat, remove }: ChatsSheetProps & { chats: readonly OriChat[] }) {
     const t = useTranslation();
     const { language } = useLanguage();
     const router = useRouter();
@@ -202,6 +207,9 @@ function ChatList({ chats, loadMore, offline, remove }: OriChats & { chats: read
                         onOpen={() => {
                             openOriChat.show(row.chat.threadId);
                             router.back();
+                            if (!overChat) {
+                                router.push("/transactions/voice");
+                            }
                         }}
                         open={open.kind === "chat" && open.threadId === row.chat.threadId}
                         zone={zone}
