@@ -30,7 +30,8 @@ interface SentenceValueProps {
     children?: ReactNode;
     figure?: SentenceFigure;
     flagged?: boolean;
-    onPress: () => void;
+    /** Leave it out for a fact that is fixed: it reads as plain text, with no rule. */
+    onPress?: () => void;
     pending?: boolean;
     ruleBottom?: number;
     shake?: boolean;
@@ -103,9 +104,10 @@ export function SentenceValue({
         <Animated.View style={shakeStyle}>
             <Pressable
                 accessibilityLabel={accessibilityLabel}
-                accessibilityRole="button"
+                accessibilityRole={onPress ? "button" : "text"}
                 accessibilityState={{ busy: pending }}
                 accessibilityValue={{ text: value }}
+                disabled={!onPress}
                 onPress={onPress}
                 testID={testID}
             >
@@ -125,11 +127,13 @@ export function SentenceValue({
                         <Text className={cn(textClassName, tone())}>{value}</Text>
                     )}
                 </Animated.View>
-                <SentenceRule
-                    bottom={ruleBottom}
-                    color={flagged ? colors.danger : colors.tint}
-                    key={`rule:${identity}`}
-                />
+                {onPress ? (
+                    <SentenceRule
+                        bottom={ruleBottom}
+                        color={flagged ? colors.danger : colors.tint}
+                        key={`rule:${identity}`}
+                    />
+                ) : null}
             </Pressable>
         </Animated.View>
     );

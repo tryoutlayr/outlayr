@@ -204,13 +204,13 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             },
             { chrome: "sheet", detent: JOIN_DETENT, name: "join/[code]", titleKey: "sharing.join.title" },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: INSTALLMENT_PAY_DETENT,
                 name: "installments/apply",
                 titleKey: "installments.apply.title",
             },
             {
-                chrome: "sheet",
+                chrome: "editor",
                 detent: INSTALLMENT_PAY_DETENT,
                 name: "installments/pay",
                 titleKey: "installments.pay.title",

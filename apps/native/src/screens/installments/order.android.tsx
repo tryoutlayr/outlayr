@@ -101,24 +101,22 @@ function OrderLoaded({ entry, leave, nowMs }: { entry: PlanWithStanding; leave: 
                         </Text>
                     ) : null}
                     {standing.next ? (
-                        <View className="w-full flex-row gap-3 pt-5">
-                            <View className="flex-1">
+                        // Side by side while both amounts fit, else one under the other.
+                        <View className="w-full flex-row flex-wrap gap-3 pt-5">
+                            <View className="min-w-[46%] grow">
                                 <FilledButton
                                     label={t("installments.pay", { amount: money(standing.next.remaining) })}
                                     onPress={() => pay(false)}
                                 />
                             </View>
-                            <View className="flex-1">
+                            <View className="min-w-[46%] grow">
                                 <Pressable
                                     accessibilityRole="button"
                                     android_ripple={{ color: withAlpha(m3.onSecondaryContainer, PRESSED_ALPHA) }}
-                                    className="bg-m3-secondary-container h-14 items-center justify-center overflow-hidden rounded-full px-6"
+                                    className="bg-m3-secondary-container min-h-14 justify-center overflow-hidden rounded-[28px] px-6 py-3"
                                     onPress={() => pay(true)}
                                 >
-                                    <Text
-                                        className="font-sans-medium text-body text-m3-on-secondary-container"
-                                        numberOfLines={1}
-                                    >
+                                    <Text className="font-sans-medium text-body text-m3-on-secondary-container text-center">
                                         {t("installments.payAll", { amount: money(standing.remaining) })}
                                     </Text>
                                 </Pressable>

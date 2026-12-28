@@ -1315,18 +1315,22 @@ export function TransactionForm(props: TransactionFormProps) {
                 websiteOffer
             )),
         extras: [rate.line, split.line, note.line].filter((line) => line !== null),
+        // A plan keeps the account and the expense it was made from, as on the web.
+        accountFixed: installmentOrder.planned,
         onAccountPress: () => enterStep("account"),
         onAmountPress: () => leaveTo("amount"),
         onCategoryPress: () => enterStep("category"),
         onCurrencyPress: () => enterStep("currency"),
         onFeePress: () => enterStep("fee"),
-        onKindPress: () => {
-            if (rest !== undefined) {
-                rest.onWake();
-                return;
-            }
-            handleTypeChange(income ? "expense" : "income");
-        },
+        onKindPress: installmentOrder.planned
+            ? undefined
+            : () => {
+                  if (rest !== undefined) {
+                      rest.onWake();
+                      return;
+                  }
+                  handleTypeChange(income ? "expense" : "income");
+              },
         onMerchantPress: () => enterStep("merchant"),
         onWhenPress: () => enterStep("when"),
         paidVia: cardFee.paidVia,
