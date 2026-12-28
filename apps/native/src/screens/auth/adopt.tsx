@@ -37,7 +37,7 @@ export function LedgerAdoption() {
     if (confirming) {
         return (
             <FirstRun body={t(COPY[confirming].confirm)} layout="plain" scrolls title={t("auth.adopt.confirm.title")}>
-                <View className="gap-3">
+                <View className="gap-3 pt-6">
                     <Pressable
                         accessibilityRole="button"
                         className="bg-accent items-center rounded-full px-7 py-3.5 active:opacity-80 disabled:opacity-50"
