@@ -30,16 +30,14 @@ export const findChat = (db: QueryCtx["db"], userId: string, threadId: string) =
             .unique()
     );
 
-/** Newest first, of one profile or of all. A chat with nothing said in it yet is left out. */
+/** Newest first, of one profile or of all. */
 export const chatsOf = (db: QueryCtx["db"], userId: string, profileId?: string | null) =>
     (profileId === undefined
-        ? db
-              .query("oriChats")
-              .withIndex("by_userId_and_lastActiveAt", (q) => q.eq("userId", userId).gt("lastActiveAt", 0))
+        ? db.query("oriChats").withIndex("by_userId_and_lastActiveAt", (q) => q.eq("userId", userId))
         : db
               .query("oriChats")
               .withIndex("by_userId_and_profileId_and_lastActiveAt", (q) =>
-                  q.eq("userId", userId).eq("profileId", profileId).gt("lastActiveAt", 0)
+                  q.eq("userId", userId).eq("profileId", profileId)
               )
     ).order("desc");
 
@@ -227,6 +225,27 @@ const runsFor = (db: QueryCtx["db"], chatId: Id<"oriChats">, messageId: string) 
             .collect()
     );
 
+/** Puts a message at the end of its chat. What the chat was goes to its run. */
+const appendMessage = Effect.fn("OriChats.appendMessage")(function* appendMessage(
+    db: MutationCtx["db"],
+    { _id: chatId, asked, lastActiveAt, message, title }: Doc<"oriChats">,
+    sent: Pick<Schema.Struct.Type<typeof acceptArgs>, "message" | "messageId" | "title">,
+    now: number
+) {
+    yield* Effect.promise(() =>
+        db.insert("oriChatRows", { body: sent.message, chatId, kind: "message", position: message.length })
+    );
+    yield* Effect.promise(() =>
+        db.patch(chatId, {
+            asked: sent.messageId,
+            lastActiveAt: now,
+            message: { length: message.length + 1, revision: message.revision + 1 },
+            title: title ?? sent.title ?? undefined,
+        })
+    );
+    return { asked, lastActiveAt, message, title };
+});
+
 /** Whether the person stopped a reply before the server heard of its message. */
 const stoppedAhead = (db: QueryCtx["db"], userId: string, runId: string) =>
     Effect.promise(async () => {
@@ -278,10 +297,13 @@ export const accept = Effect.fn("OriChats.accept")(function* accept(
     yield* noteMessage(db, chat, writer, startedAt);
     const record = recordWith("{}", { runId, startedAt, status: "running", threadId });
     const stopped = yield* stoppedAhead(db, userId, runId);
+    // One sent again is in the chat since the first time.
+    const prior = before.length === 0 ? yield* appendMessage(db, chat, sent, startedAt) : undefined;
     const run = yield* Effect.promise(() =>
         db.insert("oriChatRuns", {
             chatId: chat._id,
             messageId,
+            prior,
             record,
             runId,
             startedAt,
@@ -337,18 +359,31 @@ export const updateRun = Effect.fn("OriChats.updateRun")(function* updateRun(
 /** Takes back a message that was accepted and then refused, with the chat that began for it. */
 export const withdrawRun = Effect.fn("OriChats.withdrawRun")(function* withdrawRun(ctx: MutationCtx, run: Run) {
     const { db } = ctx;
+    const { chatId, prior } = run;
     yield* settleCapture(ctx, run, false);
     yield* Effect.promise(() => db.delete(run._id));
-    const chat = yield* Effect.promise(() => db.get(run.chatId));
-    const other = yield* Effect.promise(() =>
-        db
-            .query("oriChatRuns")
-            .withIndex("by_chatId_and_messageId", (q) => q.eq("chatId", run.chatId))
-            .first()
-    );
-    if (chat?.lastActiveAt === 0 && other === null) {
-        yield* Effect.promise(() => db.delete(chat._id));
+    const chat = yield* Effect.promise(() => db.get(chatId));
+    // Once anything else was written after it, the message stays, as one that got no answer.
+    if (chat === null || prior === undefined || chat.message.revision !== prior.message.revision + 1) {
+        return;
     }
+    const row = yield* Effect.promise(() => rowsFrom(db, chatId, "message", prior.message.length).first());
+    if (row !== null) {
+        yield* Effect.promise(() => db.delete(row._id));
+    }
+    const { asked, lastActiveAt, message, title } = prior;
+    yield* Effect.promise(() =>
+        lastActiveAt === 0 ? db.delete(chatId) : db.patch(chatId, { asked, lastActiveAt, message, title })
+    );
+});
+
+/** Whether the reply to an accepted message can still be written: its chat may be deleted since, or its run ended. */
+export const isAnswering = Effect.fn("OriChats.isAnswering")(function* isAnswering(
+    db: QueryCtx["db"],
+    id: Id<"oriChatRuns">
+) {
+    const run = yield* Effect.promise(() => db.get(id));
+    return run?.status === "running" && (yield* Effect.promise(() => db.get(run.chatId))) !== null;
 });
 
 /** A message is accepted a moment before the log of its reply opens. */
@@ -576,16 +611,17 @@ export const findActiveRun = Effect.fn("OriChats.findActiveRun")(function* findA
 
 const STOPS = 500;
 
-/** The messages whose reply the person stopped. */
-export const stopsIn = Effect.fn("OriChats.stopsIn")(function* stopsIn(
+/** The reply being written in a chat, and those the person stopped. */
+export const repliesIn = Effect.fn("OriChats.repliesIn")(function* repliesIn(
     db: QueryCtx["db"],
     userId: string,
     threadId: string
 ) {
     const chat = yield* findChatOf(db, userId, threadId);
     if (chat === null) {
-        return [];
+        return { running: null, stopped: [] };
     }
+    const running = yield* runningIn(db, chat._id);
     const runs = yield* Effect.promise(() =>
         db
             .query("oriChatRuns")
@@ -593,7 +629,10 @@ export const stopsIn = Effect.fn("OriChats.stopsIn")(function* stopsIn(
             .order("desc")
             .take(STOPS)
     );
-    return runs.map(({ messageId }) => messageId);
+    return {
+        running: running && { messageId: running.messageId, runId: running.runId },
+        stopped: runs.map(({ messageId }) => messageId),
+    };
 });
 
 /** Deletes a page of one of a deleted chat's tables. Returns true once nothing of the chat is left. */

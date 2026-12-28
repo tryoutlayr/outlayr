@@ -2,6 +2,7 @@ import { Table } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 import { Id } from "../_generated/id";
+import { Rows } from "./oriChats";
 
 export const RunStatus = Schema.Literals(["aborted", "completed", "failed", "interrupted", "running"]);
 
@@ -14,6 +15,16 @@ export default Table.make(() =>
         chatId: Id("oriChats"),
         /** The person's message. One can be accepted again after its reply failed, and is answered once at most. */
         messageId: Schema.String,
+        /** The chat as it was before this message went in, to put it back if the message is refused. */
+        prior: Schema.optional(
+            Schema.Struct({
+                asked: Schema.optional(Schema.String),
+                /** 0 when the chat began with this message. */
+                lastActiveAt: Schema.Number,
+                message: Rows,
+                title: Schema.optional(Schema.String),
+            })
+        ),
         /** The library's RunRecord as JSON text. */
         record: Schema.String,
         runId: Schema.String,

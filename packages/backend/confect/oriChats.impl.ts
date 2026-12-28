@@ -4,6 +4,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { MutationCtx as ConvexMutationCtx } from "../convex/_generated/server";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
@@ -24,12 +25,13 @@ import {
     findChat,
     findRun,
     findRunOf,
+    isAnswering,
     loadRows,
     recordOutcomes,
     releaseRunning,
+    repliesIn,
     saveRows,
     settledChanges,
-    stopsIn,
     summaryOf,
     trimRows,
     updateRun,
@@ -37,6 +39,7 @@ import {
 } from "./oriChats";
 import spec from "./oriChats.spec";
 import { eraseOriThreadStreams } from "./oriStreamLog";
+import type { CaptureAdmission } from "./receiptScan.spec";
 import { beginTurn } from "./voiceEntry";
 
 const refs = refsTo({ oriChats: spec });
@@ -86,7 +89,7 @@ const get = FunctionImpl.make(
         const ctx = yield* QueryCtx;
         const userId = yield* optionalBillingId(ctx);
         const chat = userId === null ? null : yield* findChat(ctx.db, userId, threadId);
-        if (chat === null || chat.lastActiveAt === 0) {
+        if (chat === null) {
             return null;
         }
         return {
@@ -175,6 +178,9 @@ const spendTake = FunctionImpl.make(
     "spendTake",
     Effect.fn("OriChats.spendTake")(function* spendTake({ context, run, said, takeId, takeThreadId }) {
         const ctx = yield* MutationCtx;
+        if (!(yield* isAnswering(ctx.db, run))) {
+            return "gone" as const;
+        }
         const turn = { context, inChat: true, mode: "final" as const, said, takeId, threadId: takeThreadId };
         const begun = yield* beginTurn(ctx, turn);
         if (begun === null) {
@@ -184,6 +190,21 @@ const spendTake = FunctionImpl.make(
             yield* Effect.promise(() => ctx.db.patch(run, { takeAttemptId: begun.reserved }));
         }
         return { adopts: begun.reuse ? begun.turnId : null };
+    }, Effect.orDie)
+);
+
+const admit = FunctionImpl.make(
+    spec,
+    "admit",
+    Effect.fn("OriChats.admit")(function* admit({ run }) {
+        const ctx = yield* MutationCtx;
+        if (!(yield* isAnswering(ctx.db, run))) {
+            return "gone" as const;
+        }
+        // Under the run's own id and not one the phone picks, or many messages could share one capture.
+        return yield* Effect.promise((): Promise<typeof CaptureAdmission.Type> =>
+            ctx.runMutation(internal.voiceEntry.admit, { attemptId: run, captureId: run })
+        );
     }, Effect.orDie)
 );
 
@@ -234,12 +255,12 @@ const bury = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const stopped = FunctionImpl.make(
+const replies = FunctionImpl.make(
     spec,
-    "stopped",
-    Effect.fn("OriChats.stopped")(function* stopped({ threadId, userId }) {
+    "replies",
+    Effect.fn("OriChats.replies")(function* replies({ threadId, userId }) {
         const { db } = yield* QueryCtx;
-        return yield* stopsIn(db, userId, threadId);
+        return yield* repliesIn(db, userId, threadId);
     })
 );
 
@@ -478,9 +499,9 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(remove),
     Layer.provide(reportOutcomes),
     Layer.provide(outcomes),
-    Layer.provide([acceptMutation, spendTake, withdraw, end]),
+    Layer.provide([acceptMutation, spendTake, admit, withdraw, end]),
     Layer.provide([deadRun, bury]),
-    Layer.provide([recordOutcomesMutation, stopped]),
+    Layer.provide([recordOutcomesMutation, replies]),
     Layer.provide(loadRowsQuery),
     Layer.provide(saveRowsMutation),
     Layer.provide(updateRunMutation),

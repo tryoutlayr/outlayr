@@ -2,6 +2,7 @@ import registeredFunctions from "../confect/_generated/registeredFunctions/oriCh
 
 export const accept = registeredFunctions.accept;
 export const activeRun = registeredFunctions.activeRun;
+export const admit = registeredFunctions.admit;
 export const bury = registeredFunctions.bury;
 export const deadRun = registeredFunctions.deadRun;
 export const drainChat = registeredFunctions.drainChat;
@@ -18,12 +19,12 @@ export const recordOutcomes = registeredFunctions.recordOutcomes;
 export const remove = registeredFunctions.remove;
 export const removeAll = registeredFunctions.removeAll;
 export const removeGuestChats = registeredFunctions.removeGuestChats;
+export const replies = registeredFunctions.replies;
 export const reportOutcomes = registeredFunctions.reportOutcomes;
 export const resumeDrains = registeredFunctions.resumeDrains;
 export const saveRows = registeredFunctions.saveRows;
 export const serverTime = registeredFunctions.serverTime;
 export const spendTake = registeredFunctions.spendTake;
-export const stopped = registeredFunctions.stopped;
 export const trimChat = registeredFunctions.trimChat;
 export const updateRun = registeredFunctions.updateRun;
 export const withdraw = registeredFunctions.withdraw;

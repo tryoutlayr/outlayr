@@ -400,10 +400,12 @@ describe("deleting a guest by ID", () => {
             await ctx.db.insert("analyticsChoices", { deviceId: "phone", profileId: "personal", share: true, userId });
         });
         const accepted = await t.mutation(internal.oriChats.accept, {
+            message: "{}",
             messageId: "message",
             profileId: null,
             runId: "run",
             threadId: "chat",
+            title: null,
             userId,
         });
         if (accepted.status !== "accepted") {

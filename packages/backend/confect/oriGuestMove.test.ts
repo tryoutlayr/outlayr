@@ -11,7 +11,7 @@ import { api, internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
 import schema from "../convex/schema";
 import { runEdge } from "./lib/runEdge";
-import { oriPersistence } from "./oriChats.persistence";
+import { oriPersistence, questionOf } from "./oriChats.persistence";
 import { closeDeadRun } from "./oriStores";
 import { oriStreamLog } from "./oriStreamLog.adapter";
 import { asIdentity, modules, seedAuthUser } from "./test.helpers";
@@ -54,8 +54,9 @@ function setup() {
     const person = async (guest: boolean) => {
         const identity = await seedAuthUser(t, { guest });
         const { userId } = identity;
-        const accept = async (threadId: string, runId: string, messageId: string) => {
-            const sent = { messageId, profileId: null, runId, threadId, userId };
+        const accept = async (threadId: string, runId: string, messageId: string, text = "") => {
+            const question = questionOf({ content: text, id: messageId, role: "user" }, broughtBy);
+            const sent = { ...question, messageId, profileId: null, runId, threadId, userId };
             const accepted = await t.mutation(internal.oriChats.accept, sent);
             if (accepted.status !== "accepted") {
                 throw new Error(accepted.status);
@@ -68,12 +69,9 @@ function setup() {
             async ask(threadId: string, text: string) {
                 const runId = `${userId}-${threadId}-${text}`;
                 const id = `${threadId}-${text}`;
-                const accepted = await accept(threadId, runId, id);
+                const accepted = await accept(threadId, runId, id, text);
                 const { answered, stores } = oriPersistence(ctx, userId, broughtBy, accepted);
-                const thread: ModelMessage[] = [
-                    ...(await stores.messages.loadThread(threadId)),
-                    { content: text, id, role: "user" },
-                ];
+                const thread = await stores.messages.loadThread(threadId);
                 await stores.messages.saveThread(threadId, thread);
                 const finish = async (content: string) => {
                     answered({ dropped: [], useful: true });
@@ -335,9 +333,13 @@ describe("a guest's chats when the guest signs in", () => {
         const { link, move, person, settle, t } = setup();
         const guest = await person(true);
         const account = await person(false);
-        await guest.ask("moved", "change-1");
-        await guest.ask("both", "change-1");
-        await account.ask("both", "change-1");
+        for (const [owner, threadId] of [
+            [guest, "moved"],
+            [guest, "both"],
+            [account, "both"],
+        ] as const) {
+            await (await owner.ask(threadId, "hola")).finish("change-1");
+        }
         await link(guest.userId, account.userId);
         await move();
         const drop = (threadId: string) =>

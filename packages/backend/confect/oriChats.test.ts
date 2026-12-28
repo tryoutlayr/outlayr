@@ -15,7 +15,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import type { ActionCtx } from "../convex/_generated/server";
 import schema from "../convex/schema";
 import { onlyStored, replyLog } from "./lib/oriCapture";
-import { oriPersistence } from "./oriChats.persistence";
+import { oriPersistence, questionOf } from "./oriChats.persistence";
 import { asIdentity, seedAuthUser } from "./test.helpers";
 
 const modules = import.meta.glob("../convex/**/*.ts");
@@ -46,11 +46,26 @@ async function person(t: TestConvex<typeof schema>) {
     const app = asIdentity(t, identity);
     // SAFETY: convex-test calls the same functions with the same arguments; it only types inline handlers on top.
     const ctx = { runMutation: t.mutation, runQuery: t.query } as Pick<ActionCtx, "runMutation" | "runQuery">;
-    const accept = (runId: string, messageId: string, threadId = THREAD, profileId: string | null = null) =>
-        t.mutation(internal.oriChats.accept, { messageId, profileId, runId, threadId, userId });
+    const accept = (
+        runId: string,
+        messageId: string,
+        threadId = THREAD,
+        {
+            profileId = null,
+            question = said(messageId, messageId),
+        }: { profileId?: string | null; question?: ModelMessage } = {}
+    ) =>
+        t.mutation(internal.oriChats.accept, {
+            ...questionOf(question, broughtBy),
+            messageId,
+            profileId,
+            runId,
+            threadId,
+            userId,
+        });
     /** One request of the route whose message was accepted, and its run. */
-    const open = async (runId: string, messageId: string, threadId = THREAD) => {
-        const accepted = await accept(runId, messageId, threadId);
+    const open = async (runId: string, messageId: string, threadId = THREAD, question?: ModelMessage) => {
+        const accepted = await accept(runId, messageId, threadId, { question });
         if (accepted.status !== "accepted") {
             throw new Error(accepted.status);
         }
@@ -66,7 +81,12 @@ async function person(t: TestConvex<typeof schema>) {
         app,
         /** The same up to the question being saved, or to the answer when that is the last message. */
         async ask(runId: string, ...messages: ModelMessage[]) {
-            const stores = await open(runId, lastAsked(messages));
+            const stores = await open(
+                runId,
+                lastAsked(messages),
+                THREAD,
+                messages.findLast(({ role }) => role === "user")
+            );
             await stores.messages.loadThread(THREAD);
             await (messages.at(-1)?.role === "assistant"
                 ? stores.finish(messages)
@@ -75,7 +95,7 @@ async function person(t: TestConvex<typeof schema>) {
         },
         ctx,
         /** Reserves the capture of an accepted message, as a person without Pro. */
-        admit: (run: Id<"oriChatRuns">) => app.mutation(internal.voiceEntry.admit, { attemptId: run, captureId: run }),
+        admit: (run: Id<"oriChatRuns">) => app.mutation(internal.oriChats.admit, { run }),
         latest: () => app.query(api.oriChats.latest, { profileId: null }),
         open,
         request: () => oriPersistence(ctx, userId, broughtBy).stores,
@@ -378,18 +398,84 @@ describe("Ori's saved chats", () => {
         await expect(stored(t)).resolves.toStrictEqual([]);
     });
 
+    it("a message refused in a chat that goes on leaves it as it was", async () => {
+        const t = convexTest(schema, modules);
+        const { ask, open } = await person(t);
+        await ask("run-1", ASKED, PROPOSED);
+        const seen = async () =>
+            (await stored(t)).map((row) => ("message" in row ? { ...row, message: row.message.length } : row));
+        const before = await seen();
+        vi.advanceTimersByTime(1000);
+        const { run } = await open("run-2", "u2");
+        await t.mutation(internal.oriChats.withdraw, { run });
+        await expect(seen()).resolves.toStrictEqual(before);
+    });
+
+    it("a message is in the chat once it is accepted, also when its reply dies before a word", async () => {
+        const t = convexTest(schema, modules);
+        const { accept, app, ask, request } = await person(t);
+        const photo: ModelMessage = {
+            ...said("u1", [{ source: { mimeType: "image/jpeg", type: "data", value: "/9j/4AAQ" }, type: "image" }]),
+            metadata: { ori: { media: ["image"] } },
+        };
+        await accept("run-1", "u1", THREAD, { question: photo });
+        await vi.advanceTimersByTimeAsync(31_000);
+        await t.finishInProgressScheduledFunctions();
+        const [left] = await request().messages.loadThread(THREAD);
+        expect(left).toMatchObject({ content: "[image]", id: "u1", metadata: { ori: { media: ["image"] } } });
+        await expect(request().runs.get("run-1")).resolves.toMatchObject({ status: "failed" });
+        await expect(app.query(api.oriChats.get, { threadId: THREAD })).resolves.toMatchObject({ asked: "u1" });
+
+        await accept("run-2", "u2", THREAD, { question: said("u2", "coffee 4") });
+        await expect(app.query(api.oriChats.latest, { profileId: null })).resolves.toMatchObject({ title: "coffee 4" });
+        await vi.advanceTimersByTimeAsync(31_000);
+        await t.finishInProgressScheduledFunctions();
+        // Sent again it is still one message.
+        await ask("run-3", photo, said("u2", "coffee 4"), answered("a2", "change-1"));
+        const thread = await request().messages.loadThread(THREAD);
+        expect(thread.map(({ id }) => id)).toStrictEqual(["u1", "u2", "a2"]);
+    });
+
+    it("a chat deleted before its message is admitted reserves nothing", async () => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const { admit, app, open } = await person(t);
+        const { run } = await open("run-1", "u1");
+        await app.mutation(api.oriChats.remove, { threadId: THREAD });
+        await expect(admit(run)).resolves.toBe("gone");
+        await expect(t.run(({ db }) => db.query("captureReservations").collect())).resolves.toStrictEqual([]);
+    });
+
+    it("a saved chat names the message its running reply is for", async () => {
+        const t = convexTest(schema, modules);
+        const { ask, open, request } = await person(t);
+        await (await ask("run-1", said("u1", "Taxi 5"))).runs.update("run-1", { status: "failed" });
+        await open("run-2", "u2");
+        const marks = async () =>
+            (await request().messages.loadThread(THREAD)).map(({ metadata }) => metadata?.["ori"]?.answering);
+        await expect(marks()).resolves.toStrictEqual([undefined, "run-2"]);
+        await vi.advanceTimersByTimeAsync(31_000);
+        await t.finishInProgressScheduledFunctions();
+        await expect(marks()).resolves.toStrictEqual([undefined, undefined]);
+    });
+
     it("a chat belongs to the profile it was started in", async () => {
         const t = convexTest(schema, modules);
         const { accept, app, ask } = await person(t);
         await ask("run-1", ASKED, PROPOSED);
-        const work = await accept("run-2", "u1", "thread-2", "work");
+        const work = await accept("run-2", "u1", "thread-2", { profileId: "work" });
         expect(work.status).toBe("accepted");
-        await expect(accept("run-3", "u2", THREAD, "work")).resolves.toStrictEqual({ status: "invalid" });
+        await expect(accept("run-3", "u2", THREAD, { profileId: "work" })).resolves.toStrictEqual({
+            status: "invalid",
+        });
         await expect(app.query(api.oriChats.latest, { profileId: null })).resolves.toMatchObject({ threadId: THREAD });
-        await expect(app.query(api.oriChats.latest, { profileId: "work" })).resolves.toBeNull();
+        await expect(app.query(api.oriChats.latest, { profileId: "work" })).resolves.toMatchObject({
+            threadId: "thread-2",
+        });
         const paginationOpts = { cursor: null, numItems: 9 };
         await expect(app.query(api.oriChats.list, { paginationOpts })).resolves.toMatchObject({
-            page: [{ profileId: null }],
+            page: [{ profileId: "work" }, { profileId: null }],
         });
     });
 

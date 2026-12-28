@@ -11,7 +11,7 @@ import {
     resolveResumeRunId,
     toServerSentEventsResponse,
 } from "@tanstack/ai";
-import type { ChatMiddleware } from "@tanstack/ai";
+import type { ChatMiddleware, UIMessage } from "@tanstack/ai";
 import { reconstructChat, withPersistence } from "@tanstack/ai-persistence";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -41,9 +41,8 @@ import { readSight } from "./lib/oriSight";
 import { runEdge } from "./lib/runEdge";
 import { sha256Hex } from "./lib/sha256Hex";
 import type { ProposedDraft } from "./lib/voiceDraft";
-import { closeDeadRun, oriChats } from "./oriStores";
+import { asAccepted, closeDeadRun, oriChats } from "./oriStores";
 import { cancelOriStream, ORI_STREAM_BATCH_WAIT_MS, oriStreamLog } from "./oriStreamLog.adapter";
-import type { CaptureAttempt } from "./receiptScan.spec";
 import { ChangeOutcome } from "./tables/oriChatChanges";
 import {
     countsAsResult,
@@ -247,10 +246,15 @@ function runSteps(started: OriWorkContent): ChatMiddleware {
 /** The preview whose answer the words adopt, if any. */
 type Adopts = Id<"voiceTurns"> | null;
 
-// Under the run's own id and not one the phone picks, or many messages could share one capture.
+/** The chat was deleted on another phone while its message was on the way to the model. */
+class ChatDeleted extends Schema.TaggedError<ChatDeleted>()("ChatDeleted", {}) {}
+
 const admitMessage = Effect.fn("OriChat.admitMessage")(function* admitMessage(ctx: ActionCtx, run: Id<"oriChatRuns">) {
-    const attempt: CaptureAttempt = { attemptId: run, captureId: run };
-    yield* settleAdmission(Effect.promise(() => ctx.runMutation(internal.voiceEntry.admit, attempt)));
+    yield* settleAdmission(
+        Effect.promise(() => ctx.runMutation(internal.oriChats.admit, { run })).pipe(
+            Effect.flatMap((status) => (status === "gone" ? Effect.fail(new ChatDeleted()) : Effect.succeed(status)))
+        )
+    );
     const adopts: Adopts = null;
     return adopts;
 });
@@ -266,6 +270,9 @@ const admitTake = Effect.fn("OriChat.admitTake")(function* admitTake(
     const spent = yield* Effect.promise(() =>
         ctx.runMutation(internal.oriChats.spendTake, { ...take, context: digest, run, said })
     );
+    if (spent === "gone") {
+        return yield* new ChatDeleted();
+    }
     // A take is spent once. Its words sent again after that pay like typed ones.
     return spent === null ? yield* admitMessage(ctx, run) : spent.adopts;
 });
@@ -299,6 +306,14 @@ export const postOriChat = Effect.fn("OriChat.post")(
             return refusal("invalid");
         }
         const { id: messageId, image, text } = message;
+        const question: UIMessage = {
+            createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(startedAt)),
+            id: messageId,
+            // A photo is read and let go. The chat only remembers there was one.
+            ...(image !== undefined && { metadata: { ori: { media: ["image"] } } }),
+            parts: [{ content: text, type: "text" }],
+            role: "user",
+        };
         const props = { ...forwardedProps, threadId };
         const input =
             image === undefined
@@ -312,8 +327,18 @@ export const postOriChat = Effect.fn("OriChat.post")(
         const thread = { threadId, userId };
         yield* closeDeadRun(ctx, thread);
         const { profileId } = profile.value;
+        const [words] = asAccepted(question);
+        if (words === undefined) {
+            return refusal("invalid");
+        }
         const accepted = yield* Effect.promise(() =>
-            ctx.runMutation(internal.oriChats.accept, { ...thread, messageId, profileId, runId })
+            ctx.runMutation(internal.oriChats.accept, {
+                ...thread,
+                ...words,
+                messageId,
+                profileId,
+                runId,
+            })
         );
         if (accepted.status !== "accepted") {
             return refusal(accepted.status);
@@ -379,16 +404,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
             abortController,
             adapter: new AnswerAdapter(watched),
             debug: { logger: { ...quietErrors.logger, error: failed } },
-            messages: [
-                {
-                    createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(startedAt)),
-                    id: messageId,
-                    // A photo is read and let go. The chat only remembers there was one.
-                    ...(image !== undefined && { metadata: { ori: { media: ["image"] } } }),
-                    parts: [{ content: text, type: "text" }],
-                    role: "user",
-                },
-            ],
+            messages: [question],
             middleware: [
                 withPersistence(chats),
                 runSteps({ stage: image === undefined ? "readingWords" : "readingPhoto" }),
@@ -414,7 +430,10 @@ export const postOriChat = Effect.fn("OriChat.post")(
         }
         return keptAlive(response);
     },
-    Effect.catchTags({ AiRefused: ({ status }) => Effect.succeed(refusal(status)) })
+    Effect.catchTags({
+        AiRefused: ({ status }) => Effect.succeed(refusal(status)),
+        ChatDeleted: () => Effect.succeed(refusal("gone")),
+    })
 );
 
 /** Follows a reply that is still being written, or opens a saved chat. Neither needs the AI permission. */

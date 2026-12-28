@@ -7,6 +7,7 @@ import type {
     ToolCall,
 } from "@tanstack/ai";
 import type { ActivityStore, MessageStore, RunStore } from "@tanstack/ai-persistence";
+import type { FunctionReturnType } from "convex/server";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -28,6 +29,8 @@ type MediaKind = typeof MediaKind.Type;
 
 /** What Ori keeps under `metadata.ori` on a stored message. */
 interface OriMetadata {
+    /** The run writing the reply to this message. */
+    readonly answering?: string;
     /** What came with a person's message. The files themselves are never stored. */
     readonly media?: readonly MediaKind[];
     /** By change id. A change that is missing is still waiting. */
@@ -173,18 +176,24 @@ function changesOf(messages: readonly ModelMessage[], broughtBy: Reader): readon
     });
 }
 
-function withStops(messages: readonly ModelMessage[], stops: ReadonlySet<string>) {
-    return messages.map((message) =>
-        message.role === "user" && message.id !== undefined && stops.has(message.id)
-            ? {
-                  ...message,
-                  metadata: {
-                      ...message.metadata,
-                      ori: { ...message.metadata?.["ori"], stopped: true } satisfies OriMetadata,
-                  },
-              }
-            : message
-    );
+/** Notes on each message whose reply runs or was stopped. None of it is stored with the message. */
+function withReplies(
+    messages: readonly ModelMessage[],
+    { running, stopped }: FunctionReturnType<typeof internal.oriChats.replies>
+) {
+    const stops = new Set(stopped);
+    return messages.map((message) => {
+        if (message.role !== "user" || message.id === undefined) {
+            return message;
+        }
+        const noted: OriMetadata = {
+            ...(running?.messageId === message.id && { answering: running.runId }),
+            ...(stops.has(message.id) && { stopped: true }),
+        };
+        return Object.keys(noted).length === 0
+            ? message
+            : { ...message, metadata: { ...message.metadata, ori: { ...message.metadata?.["ori"], ...noted } } };
+    });
 }
 
 /** Every row of an answer gets them: a reload joins an answer's rows and keeps only the metadata of the first. */
@@ -230,6 +239,12 @@ function titleOf(messages: readonly ModelMessage[], broughtBy: Reader) {
     const lastSpace = cut.lastIndexOf(" ");
     return `${lastSpace > 0 ? cut.slice(0, lastSpace) : cut}…`;
 }
+
+/** A person's message as `accept` stores it, before anything is read or charged. */
+export const questionOf = (message: ModelMessage, broughtBy: Reader) => ({
+    message: encodeMessage(message),
+    title: titleOf([message], broughtBy),
+});
 
 const parseRun = (record: string): RunRecord => JSON.parse(record);
 
@@ -390,7 +405,9 @@ export function oriPersistence(
         }
     });
 
-    let ended: Promise<readonly [ReadonlyMap<string, typeof Outcome.Type>, readonly string[]]> | null = null;
+    const repliesIn = (threadId: string) => ctx.runQuery(internal.oriChats.replies, { threadId, userId });
+    type Replies = Awaited<ReturnType<typeof repliesIn>>;
+    let ended: Promise<readonly [ReadonlyMap<string, typeof Outcome.Type>, Replies]> | null = null;
 
     const messages: MessageStore = {
         async loadThread(threadId: string) {
@@ -400,12 +417,9 @@ export function oriPersistence(
             if (bodies.length === 0) {
                 return [];
             }
-            ended ??= Promise.all([
-                runEdge(settledIn(threadId)),
-                ctx.runQuery(internal.oriChats.stopped, { threadId, userId }),
-            ]);
-            const [settled, stops] = await ended;
-            return withOutcomes(withStops(bodies.map(decodeMessage), new Set(stops)), settled, broughtBy);
+            ended ??= Promise.all([runEdge(settledIn(threadId)), repliesIn(threadId)]);
+            const [settled, replies] = await ended;
+            return withOutcomes(withReplies(bodies.map(decodeMessage), replies), settled, broughtBy);
         },
         async saveThread(threadId, thread) {
             const changes = changesOf(thread, broughtBy);

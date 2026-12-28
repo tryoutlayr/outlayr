@@ -2,7 +2,7 @@ import { Table } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 /** `length` is how many rows count. Rows past it are leftovers of a longer version, about to be deleted. */
-const Rows = Schema.Struct({ length: Schema.Number, revision: Schema.Number });
+export const Rows = Schema.Struct({ length: Schema.Number, revision: Schema.Number });
 
 export const ChatAbout = Schema.Literal("installments");
 
@@ -21,7 +21,6 @@ export default Table.make(() =>
         fromGuest: Schema.optional(Schema.String),
         /** When a guest last sent a message in it. Missing in an account's chat, which never expires. */
         guestActiveAt: Schema.optional(Schema.Number),
-        /** 0 until its first message is stored. The message is accepted before that, and a run needs its chat. */
         lastActiveAt: Schema.Number,
         message: Rows,
         /** The profile it was started in, whose ledger its changes are for. Null for the personal one. */

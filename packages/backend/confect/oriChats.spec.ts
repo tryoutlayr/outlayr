@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
 import { Id } from "./_generated/id";
+import { CaptureAdmission } from "./receiptScan.spec";
 import { ChangeOutcome } from "./tables/oriChatChanges";
 import { RowKind } from "./tables/oriChatRows";
 import { RunStatus } from "./tables/oriChatRuns";
@@ -35,10 +36,13 @@ const thread = { threadId: ClientId, userId: Schema.String };
 
 export const acceptArgs = {
     ...thread,
+    /** The words as a row of the chat, so they are in it before anything else can go wrong. */
+    message: Schema.String,
     messageId: ClientId,
     /** The profile open on the phone. Null for the personal one. */
     profileId: Schema.NullOr(ClientId),
     runId: ClientId,
+    title: Schema.NullOr(Schema.String),
 };
 
 const Run = { run: Id("oriChatRuns") };
@@ -199,7 +203,18 @@ export default GroupSpec.make()
             }),
             name: "spendTake",
             /** Null when there is no such take. `adopts` is the answer a preview already has, or is about to. */
-            returns: () => Schema.NullOr(Schema.Struct({ adopts: Schema.NullOr(Id("voiceTurns")) })),
+            returns: () =>
+                Schema.NullOr(
+                    Schema.Union([Schema.Struct({ adopts: Schema.NullOr(Id("voiceTurns")) }), Schema.Literal("gone")])
+                ),
+        })
+    )
+    .addFunction(
+        /** Reserves the capture of an accepted message. "gone": its chat was deleted since, or its run ended. */
+        FunctionSpec.internalMutation({
+            args: () => Run,
+            name: "admit",
+            returns: () => Schema.Union([CaptureAdmission, Schema.Literal("gone")]),
         })
     )
     .addFunction(
@@ -229,9 +244,13 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalQuery({
             args: () => thread,
-            name: "stopped",
-            /** The messages whose reply the person stopped. */
-            returns: () => Schema.Array(Schema.String),
+            name: "replies",
+            returns: () =>
+                Schema.Struct({
+                    running: Schema.NullOr(Schema.Struct({ messageId: Schema.String, runId: Schema.String })),
+                    /** The messages whose reply the person stopped. */
+                    stopped: Schema.Array(Schema.String),
+                }),
         })
     )
     .addFunction(
