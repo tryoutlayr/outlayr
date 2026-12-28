@@ -313,7 +313,7 @@ function Conversation({
             case "turn": {
                 return (
                     <OriTurnRow
-                        correcting={draft !== null}
+                        correcting={item.latest && draft !== null}
                         latest={item.latest}
                         onStop={on.stop}
                         turn={item.turn}
