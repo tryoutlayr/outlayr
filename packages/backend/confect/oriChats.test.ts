@@ -274,6 +274,46 @@ describe("Ori's saved chats", () => {
         await expect(request().messages.loadThread(THREAD)).resolves.toStrictEqual(first);
     });
 
+    it("erasing all of them late takes what began before, however many, and leaves what began since", async () => {
+        const t = convexTest({ modules, schema, transactionLimits: true });
+        const owner = await person(t);
+        const other = await person(t);
+        const open = async (request: typeof owner.request, threadId: string) => {
+            const stores = request();
+            await stores.runs.createOrResume({ runId: threadId, startedAt: Date.now(), threadId });
+            await stores.messages.loadThread(threadId);
+            await stores.messages.saveThread(threadId, [ASKED]);
+            return stores;
+        };
+        for (let index = 0; index < 25; index += 1) {
+            await open(owner.request, `old-${index}`);
+        }
+        const writing = await open(owner.request, "written");
+        await open(other.request, "old-1");
+        vi.advanceTimersByTime(1000);
+        const before = await owner.app.mutation(api.oriChats.serverTime, {});
+        vi.advanceTimersByTime(1000);
+        await open(owner.request, "new");
+
+        const erase = () => owner.app.mutation(api.oriChats.removeAll, { before });
+        await expect(erase()).resolves.toBeFalsy();
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        await expect(erase()).resolves.toBeTruthy();
+        await writing.messages.saveThread("written", [ASKED, PROPOSED]);
+        await writing.runs.update("written", { finishedAt: Date.now(), status: "completed" });
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+        const threads = await t.run(async (ctx) =>
+            (await ctx.db.query("oriChats").collect()).map(({ threadId, userId }) => [threadId, userId])
+        );
+        expect(threads.toSorted()).toStrictEqual([
+            ["new", owner.userId],
+            ["old-1", other.userId],
+        ]);
+        await expect(stored(t)).resolves.toHaveLength(6);
+        await expect(owner.request().messages.loadThread("new")).resolves.toStrictEqual([ASKED]);
+    });
+
     it("an outcome is only kept for a change the chat proposed", async () => {
         const t = convexTest(schema, modules);
         const { app, ask } = await person(t);

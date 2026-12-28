@@ -212,6 +212,16 @@ const BOOKKEEPING = defineMeta({
     pendingWriteLedger: { elements: PendingWriteLedgerEntry, scope: "device" },
     // The guest last seen here, whose chats with Ori move to the account they sign in to.
     oriGuest: { default: null, schema: Schema.String, scope: "device" },
+    // People who erased their chats with Ori, until the server did it. `before` is `askedAt` on the server's clock.
+    oriChatErasures: {
+        elements: Schema.Struct({
+            askedAt: Schema.Finite,
+            before: Schema.NullOr(Schema.Finite),
+            guestId: Schema.optional(Schema.String),
+            userId: Schema.String,
+        }),
+        scope: "device",
+    },
     // Guests whose ledger was replaced by the account's. The server erases their chats when that account asks.
     oriGuestRemovals: {
         elements: Schema.Struct({ accountId: Schema.String, guestId: Schema.String }),

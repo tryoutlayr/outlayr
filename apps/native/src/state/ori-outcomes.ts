@@ -27,6 +27,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { cloudMutation, connectedUserId, isCloudAccount, reachableUserId } from "@/lib/convex";
 
 import { logged } from "./entry-save";
+import { bringErasures, settleErasures } from "./ori-erasures";
 
 export { layOver, outcomesArrived, unsentOutcomes } from "@/data/ori-outcomes-core";
 export type { OriChat, OriOutcome } from "@/data/ori-outcomes-core";
@@ -124,6 +125,7 @@ export const sendOutcomes = Effect.fn("OriOutcomes.send")(function* sendOutcomes
 const settleAccount = Effect.fn("OriOutcomes.settleAccount")(function* settleAccount(db: Database, userId: string) {
     const guestId = yield* Meta.get(db, "oriGuest");
     if (guestId !== null) {
+        yield* bringErasures(guestId, userId);
         yield* bringOutcomes(db, guestId, userId);
     }
     yield* forgetOutcomes(db, [userId]);
@@ -186,6 +188,7 @@ export const settleOutcomes = Effect.fn("OriOutcomes.settle")(function* settleOu
     }
     yield* removeGuests(db);
     yield* sendOutcomes(db);
+    yield* settleErasures(db);
 }, logged("Failed to settle what became of Ori's changes"));
 
 /** After the ledger is settled with an account, which must not wait for it. */

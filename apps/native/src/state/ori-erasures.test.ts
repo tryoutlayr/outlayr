@@ -1,0 +1,138 @@
+import type { api } from "@outlayr/backend/convex/_generated/api";
+import { getFunctionName } from "convex/server";
+import type { FunctionArgs, FunctionReference } from "convex/server";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { Meta } from "@/data/app-meta-core";
+import { recordOutcomes } from "@/data/ori-outcomes-core";
+import type { Database } from "@/db/client";
+import { oriOutcomes } from "@/db/schema";
+import { transactionalDatabase } from "@/db/test-database";
+import { openOriChat } from "@/screens/ori-chats/open-chat";
+
+import { askErasure, settleErasures } from "./ori-erasures";
+import { settleOutcomes } from "./ori-outcomes";
+import { leaveUnsent, leftChat } from "./ori-unsent";
+
+type Removal = FunctionArgs<typeof api.oriChats.removeAll>;
+
+let mockRegistry: Database;
+vi.mock("@/data/profile-registry", () => ({ profileRegistry: () => mockRegistry }));
+vi.mock<Partial<typeof import("@/lib/auth-client")>>(import("@/lib/auth-client"), () => ({
+    authClient: null,
+    storedCookie: () => "session",
+}));
+vi.mock("@/lib/convex", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/convex")>()),
+    cloudMutation: (mutation: FunctionReference<"mutation">, args: Removal) =>
+        getFunctionName(mutation) === "oriChats:serverTime"
+            ? Clock.currentTimeMillis.pipe(Effect.map((now) => now + SKEW))
+            : Effect.try(() => mockRemoveAll(args)),
+    connectedUserId: () => mockSession.userId,
+    isCloudAccount: () => !mockSession.guest,
+    reachableUserId: () => (mockSession.online ? mockSession.userId : null),
+}));
+
+const mockSession = { guest: false, online: false, userId: "ana" };
+const mockRemoveAll = vi.fn<(removal: Removal) => boolean>();
+
+const run = Effect.runPromise;
+const NOW = Date.UTC(2026, 11, 28, 15);
+const HOUR = 3_600_000;
+/** This phone runs three hours slow. */
+const SKEW = 3 * HOUR;
+
+const waiting = () => run(Meta.get(mockRegistry, "oriChatErasures"));
+const kept = (db: Database) =>
+    db
+        .select()
+        .from(oriOutcomes)
+        .all()
+        .map(({ threadId }) => threadId);
+const save = (db: Database, threadId: string) =>
+    run(recordOutcomes(db, { threadId, userId: "ana" }, [{ changeId: "change-1", outcome: "saved", rowIds: ["r"] }]));
+
+beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    mockRegistry = transactionalDatabase();
+    Object.assign(mockSession, { guest: false, online: false, userId: "ana" });
+    mockRemoveAll.mockReset().mockReturnValue(true);
+});
+
+afterEach(() => {
+    openOriChat.reset();
+    vi.useRealTimers();
+});
+
+describe("erasing the chats with Ori", () => {
+    it("asked offline, goes out later for the moment it was asked, and keeps what was saved since", async () => {
+        const db = transactionalDatabase();
+        await save(db, "old");
+        await run(askErasure("ana"));
+        await run(settleErasures(db));
+        expect(mockRemoveAll).not.toHaveBeenCalled();
+        expect(kept(db)).toStrictEqual(["old"]);
+
+        vi.setSystemTime(NOW + 5 * HOUR);
+        await save(db, "new");
+        mockSession.online = true;
+        await run(settleErasures(db));
+
+        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: undefined }]]);
+        expect(kept(db)).toStrictEqual(["new"]);
+        await expect(waiting()).resolves.toStrictEqual([]);
+    });
+
+    it("keeps what says a change was saved until the server has no chat left, and asks for the same moment", async () => {
+        const db = transactionalDatabase();
+        await save(db, "old");
+        await run(askErasure("ana"));
+        mockSession.online = true;
+        mockRemoveAll.mockImplementationOnce(() => {
+            throw new Error("server down");
+        });
+        await run(settleErasures(db));
+        expect(kept(db)).toStrictEqual(["old"]);
+
+        vi.setSystemTime(NOW + HOUR);
+        await run(settleErasures(db));
+        expect(new Set(mockRemoveAll.mock.calls.map(([{ before }]) => before))).toStrictEqual(new Set([NOW + SKEW]));
+        expect(kept(db)).toStrictEqual([]);
+    });
+
+    it("never erases the chats of someone else who signs in on this phone, and waits for who asked", async () => {
+        const db = transactionalDatabase();
+        await run(askErasure("ana"));
+        Object.assign(mockSession, { online: true, userId: "luis" });
+        await run(settleOutcomes(db));
+        expect(mockRemoveAll).not.toHaveBeenCalled();
+
+        mockSession.userId = "ana";
+        await run(settleOutcomes(db));
+        expect(mockRemoveAll).toHaveBeenCalledOnce();
+    });
+
+    it("asked by a guest, goes out as the account they sign in to, for that guest's chats only", async () => {
+        const db = transactionalDatabase();
+        Object.assign(mockSession, { guest: true, userId: "guest-1" });
+        await run(settleOutcomes(db));
+        await run(askErasure("guest-1"));
+        Object.assign(mockSession, { guest: false, online: true, userId: "ana" });
+        await run(settleOutcomes(db));
+
+        expect(mockRemoveAll.mock.calls).toStrictEqual([[{ before: NOW + SKEW, guestId: "guest-1" }]]);
+    });
+
+    it("leaves no unsent words to open an erased chat again, not even from the chat on screen", async () => {
+        const words = [{ id: "u1", photo: null, take: null, text: "twenty at Netflix" }];
+        leaveUnsent({ threadId: "left", userId: "ana" }, words, null);
+        openOriChat.show("open");
+        await run(askErasure("ana"));
+        leaveUnsent({ threadId: "open", userId: "ana" }, words, null);
+
+        expect(openOriChat.get()).toStrictEqual({ kind: "new" });
+        expect(leftChat("ana")).toBeUndefined();
+    });
+});

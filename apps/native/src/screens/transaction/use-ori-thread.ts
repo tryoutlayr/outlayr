@@ -8,6 +8,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useMirror, useOnUnmount, useTimers, useWhen } from "@/lib/lifecycle";
 import { openOriChat, useOpenOriChat } from "@/screens/ori-chats/open-chat";
+import { useErasedChats } from "@/state/ori-erasures";
 import { leftChat, NO_CHAT } from "@/state/ori-unsent";
 
 type Latest = FunctionReturnType<typeof api.oriChats.latest>;
@@ -45,7 +46,9 @@ export function useOriThread() {
     const [automatic, setAutomatic] = useState<string | null>(null);
 
     const looking = open.kind === "latest";
-    const latest: Latest | Error | undefined = useQueries(looking && signedIn ? LATEST : {}).latest;
+    const answer: Latest | Error | undefined = useQueries(looking && signedIn ? LATEST : {}).latest;
+    const isErased = useErasedChats(billingId);
+    const latest = answer && !(answer instanceof Error) && isErased(answer) ? null : answer;
     useMirror([looking, latest, billingId], () => {
         // A late answer never takes the place of what the person picked.
         if (openOriChat.get().kind !== "latest") {

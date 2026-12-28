@@ -28,6 +28,7 @@ export default Table.make(() =>
     })
 )
     .index("by_guestActiveAt", ["guestActiveAt"])
+    .index("by_userId", ["userId"])
     .index("by_userId_and_fromGuest", ["userId", "fromGuest"])
     .index("by_userId_and_lastActiveAt", ["userId", "lastActiveAt"])
     .index("by_userId_and_threadId", ["userId", "threadId"]);

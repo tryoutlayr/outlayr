@@ -19,6 +19,8 @@ export default {
 ["list"]: RegisteredConvexFunction.register({ ...definitions["list"], handler: forward(definitions["list"].handler) }),
 ["get"]: RegisteredConvexFunction.register({ ...definitions["get"], handler: forward(definitions["get"].handler) }),
 ["remove"]: RegisteredConvexFunction.register({ ...definitions["remove"], handler: forward(definitions["remove"].handler) }),
+["serverTime"]: RegisteredConvexFunction.register({ ...definitions["serverTime"], handler: forward(definitions["serverTime"].handler) }),
+["removeAll"]: RegisteredConvexFunction.register({ ...definitions["removeAll"], handler: forward(definitions["removeAll"].handler) }),
 ["removeGuestChats"]: RegisteredConvexFunction.register({ ...definitions["removeGuestChats"], handler: forward(definitions["removeGuestChats"].handler) }),
 ["reportOutcomes"]: RegisteredConvexFunction.register({ ...definitions["reportOutcomes"], handler: forward(definitions["reportOutcomes"].handler) }),
 ["loadRows"]: RegisteredConvexFunction.register({ ...definitions["loadRows"], handler: forward(definitions["loadRows"].handler) }),

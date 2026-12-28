@@ -11,6 +11,7 @@ import type { EraseResidue, EraseScope } from "@/data/erase";
 import { useTransactionCount } from "@/data/transactions";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
+import { useAuthSession } from "@/lib/auth-session";
 import { notifyFailure } from "@/lib/notify";
 import { clearStoredPhotos } from "@/lib/photo-storage";
 import { clearSpotlight } from "@/lib/spotlight";
@@ -25,6 +26,7 @@ export function EraseData() {
     const db = useDatabase();
     const router = useRouter();
     const t = useTranslation();
+    const { billingId } = useAuthSession();
     const inDetailPane = useInDetailPane();
     const count = useTransactionCount(db);
     const eraseData = useAtomAction(
@@ -51,7 +53,7 @@ export function EraseData() {
         Alert.alert(t(title), t(message), [
             { style: "cancel", text: t("common.cancel") },
             {
-                onPress: () => eraseData({ db, residue: RESIDUE, scope }),
+                onPress: () => eraseData({ billingId, db, residue: RESIDUE, scope }),
                 style: "destructive",
                 text: t("settings.erase.action"),
             },

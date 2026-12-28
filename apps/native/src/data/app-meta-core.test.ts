@@ -196,6 +196,12 @@ const STORED_TODAY = {
     ],
     privacyNoticeSeen: ["3"],
     oriGuest: ["guest-1"],
+    oriChatErasures: [
+        JSON.stringify([
+            { askedAt: 1, before: null, userId: "account-1" },
+            { askedAt: 1, before: 2, guestId: "guest-1", userId: "account-1" },
+        ]),
+    ],
     oriGuestRemovals: [JSON.stringify([{ accountId: "account-1", guestId: "guest-1" }])],
     profileMadeHere: ["true"],
     recapOfferSeen: ["0", "202611"],

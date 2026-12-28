@@ -12,6 +12,8 @@ const ClientId = Schema.String.check(Schema.isMaxLength(200));
 export const ChatSummary = Schema.Struct({
     lastActiveAt: Schema.Number,
     saved: Schema.Number,
+    /** On the server's clock, like `before` of `removeAll`. */
+    startedAt: Schema.Number,
     threadId: Schema.String,
     /** Null until someone types something, such as after a first message that was only a photo. */
     title: Schema.NullOr(Schema.String),
@@ -76,6 +78,25 @@ export default GroupSpec.make()
             args: () => ({ threadId: ClientId }),
             name: "remove",
             returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        /** For `before` of `removeAll`: a phone's own clock can be hours off. */
+        FunctionSpec.publicMutation({ args: () => ({}), name: "serverTime", returns: () => Schema.Number })
+    )
+    .addFunction(
+        /**
+         * Erases every chat the person began before a moment, however late the call arrives. Safe to repeat. True once
+         * none is left; until then the server goes on by itself.
+         */
+        FunctionSpec.publicMutation({
+            args: () => ({
+                before: Schema.Number,
+                /** Only the chats of this guest, who asked and then signed in to the account that calls. */
+                guestId: Schema.optional(ClientId),
+            }),
+            name: "removeAll",
+            returns: () => Schema.Boolean,
         })
     )
     .addFunction(
@@ -196,6 +217,8 @@ export default GroupSpec.make()
     .addFunction(
         FunctionSpec.internalMutation({
             args: () => ({
+                /** Only the chats that began before this. */
+                before: Schema.optional(Schema.Number),
                 /** Only the chats this guest brought. */
                 fromGuest: Schema.optional(Schema.String),
                 userId: Schema.String,

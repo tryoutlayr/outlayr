@@ -80,6 +80,7 @@ const findChange = (db: QueryCtx["db"], chatId: Id<"oriChats">, changeId: string
 export const summaryOf = (chat: Doc<"oriChats">) => ({
     lastActiveAt: chat.lastActiveAt,
     saved: chat.saved,
+    startedAt: chat._creationTime,
     threadId: chat.threadId,
     title: chat.title ?? null,
     waiting: chat.waiting,

@@ -42,6 +42,7 @@ function fixtureChats(nowMs: number): OriChat[] {
         return {
             lastActiveAt: nowMs - index * 7 * HOUR_MS,
             saved,
+            startedAt: nowMs - index * 7 * HOUR_MS,
             threadId: `fixture-${index + 1}`,
             title: TITLES[index % TITLES.length] ?? null,
             waiting,
