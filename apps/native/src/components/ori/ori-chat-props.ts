@@ -149,6 +149,8 @@ export interface OriChatViewProps {
     entitled: boolean;
     examples: readonly string[];
     input: {
+        /** Nothing can be sent before the person agrees to it, so the field asks for that. */
+        asks: boolean;
         level: SharedValue<number>;
         /** What is heard so far. */
         partial: string;

@@ -570,6 +570,7 @@ export function OriChatView({ chat: state, elsewhere, input, on, overlay, ...res
                 </View>
                 {elsewhere === null ? (
                     <OriDock
+                        asks={input.asks}
                         disabled={saving || state.kind === "unavailable"}
                         full={full}
                         inputRef={input.ref}

@@ -486,7 +486,7 @@ function Fixture({ state, step }: { state: string; step: number | null }) {
             elsewhere={null}
             entitled
             examples={["Gasté 15 en el almuerzo", "¿Cuánto gasté este mes?"]}
-            input={{ level, partial: "", ref: inputRef, text, voice }}
+            input={{ asks: false, level, partial: "", ref: inputRef, text, voice }}
             on={{
                 attach: NOOP,
                 cancelVoice: () => setVoice("off"),

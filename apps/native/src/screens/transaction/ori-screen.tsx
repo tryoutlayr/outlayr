@@ -413,6 +413,7 @@ function OriSession({
                 entitled={entitled}
                 examples={examples}
                 input={{
+                    asks: !allowed,
                     level,
                     partial,
                     ref: inputRef,
