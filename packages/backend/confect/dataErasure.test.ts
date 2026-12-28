@@ -27,7 +27,7 @@ type PushRows = FunctionArgs<typeof api.sync.push>["rows"];
 
 const HOME = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
 const NEW = "7c1f0a52-4d6e-4b83-9a27-3e5d8f1b6c09";
-const NEWEST = "8d2e1b63-5f7a-4c94-8b38-4f6e9a2c7d1b";
+const OFFLINE = "8d2e1b63-5f7a-4c94-8b38-4f6e9a2c7d1b";
 const UNLISTED = "9e3f2c74-6a8b-4da5-9c49-5a7f0b3d8e2c";
 const WORK = "5d2e7a14-93b8-4f61-8c0d-1e6b3f9a2c47";
 const LOOK = { customColor: null, emoji: null, icon: null, imageColor: null, imageKey: null, name: "Secret profile" };
@@ -950,8 +950,9 @@ describe("a profile being erased", () => {
         // From a phone whose clock is behind: it looks older than the erase.
         await push(t, { id: "new", runs: -HOUR, who: owner }, [registryRow(NEW, Date.now() - HOUR)]);
         await expect(heard(owner, NEW)).resolves.toBeUndefined();
-        await push(t, { id: "new", profileId: NEWEST, who: owner }, [entry("coffee", Date.now())]);
-        await expect(heard(owner, NEWEST)).resolves.toBeUndefined();
+        // The server met this one after the erase, so only the phone knows when it was made.
+        await push(t, { id: "offline", profileId: OFFLINE, who: owner }, [entry("coffee", START)]);
+        await expect(heard(owner, OFFLINE)).resolves.toBe(at);
     });
 
     it("lets nobody in until it is empty", async () => {
@@ -1130,6 +1131,34 @@ describe("photos", () => {
         expect([...bucket.held]).toStrictEqual([key]);
     });
 
+    it("stay when an entry takes one just before the bucket is asked to delete it", async () => {
+        const eraseFor = async (turns: number) => {
+            const t = harness();
+            const owner = await seedAuthUser(t);
+            const bucket = fakeBucket();
+            const key = photoKeyFor(owner.userId, "receipt.jpg");
+            bucket.held.add(key);
+            await t.run((ctx) => ctx.db.insert("photoSizes", { bytes: 5, key, userId: owner.userId }));
+            pass(MINUTE);
+            await erase(t, owner);
+            let turn = 0;
+            for (; turn < turns && bucket.held.has(key); turn += 1) {
+                vi.advanceTimersToNextTimer();
+                await t.finishInProgressScheduledFunctions();
+            }
+            const take = () => push(t, { id: "phone", who: owner }, [entry("lunch", Date.now(), { imageKey: key })]);
+            return { held: () => [...bucket.held].length, take, t, turn };
+        };
+        const { turn: last } = await eraseFor(100);
+        for (const early of [1, 2, 3]) {
+            const { held, t, take } = await eraseFor(last - early);
+            expect(held()).toBe(1);
+            await take();
+            await settle(t);
+            expect(held()).toBe(1);
+        }
+    });
+
     it("can't be opened from the moment of the erase, but for one an entry since then has", async () => {
         const t = harness();
         const owner = await seedAuthUser(t);
@@ -1237,6 +1266,26 @@ describe("what is connected", () => {
         await expect(jobs(t)).resolves.toStrictEqual([]);
     });
 
+    it("hands out no automation from before it while it still has them, and does the ones since", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const receive = (note: string) =>
+            t.run((ctx) =>
+                ctx.db.insert("inboundWrites", {
+                    receivedAt: Date.now(),
+                    userId: owner.userId,
+                    write: { amount: 5, date: START, income: false, note },
+                })
+            );
+        await receive("old");
+        pass(MINUTE);
+        await erase(t, owner);
+        pass(MINUTE);
+        await receive("new");
+        const waiting = await asIdentity(t, owner).query(api.webhooks.inbox, {});
+        expect(waiting.map(({ write }) => write.note)).toStrictEqual(["new"]);
+    });
+
     it("ends a public link and a webhook the person was using", async () => {
         const t = harness();
         const owner = await seedProUser(t);
@@ -1309,6 +1358,21 @@ describe("what is connected", () => {
             turns: (await ctx.db.query("voiceTurns").collect()).map((row) => row.said),
         }));
         expect(left).toStrictEqual({ captures: ["new"], links: 1, turns: ["new"] });
+    });
+
+    it("tells the phone once the ledger is empty, however long the chats take", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        await push(t, { id: "phone", who: owner }, [entry("lunch", START)]);
+        pass(MINUTE);
+        const at = await erase(t, owner);
+        await expect(emptied(t, owner, at)).resolves.toBeNull();
+        while ((await jobs(t))[0]?.stage !== "account") {
+            vi.advanceTimersToNextTimer();
+            await t.finishInProgressScheduledFunctions();
+        }
+        await expect(emptied(t, owner, at)).resolves.toStrictEqual([]);
+        await expect(live(t, owner)).resolves.toStrictEqual([]);
     });
 
     it("is not done until the chats and the voice notes are gone too", async () => {

@@ -36,7 +36,7 @@ import type { SpendDb } from "./budget-spent";
 import { tombstone } from "./deletion-plan";
 import { queueEnrichment } from "./enrichment-queue-core";
 import { captureEntrySaved, usualCardFee } from "./entry-filed-core";
-import { capturedAt, emptiedAt } from "./erased-traces";
+import { capturedAt, isErasedCapture } from "./erased-traces";
 import { inboundEntryId } from "./inbound-entry-id";
 import { readPlans } from "./installments-core";
 import { ledgerZoneOf } from "./ledger-zone";
@@ -746,7 +746,7 @@ const applyInTransaction = Effect.fn("PendingWrites.applyInTransaction")(functio
     { captured, knownAccess, now, reads }: ApplyOptions
 ) {
     const nothing = { ...before, applied: 0, filed: null };
-    if (isDismissedPurchase(queued) || (capturedAt(queued) ?? Infinity) < (yield* emptiedAt(db))) {
+    if (isDismissedPurchase(queued) || (yield* isErasedCapture(db, queued))) {
         return nothing;
     }
     const at = now.getTime();

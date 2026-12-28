@@ -304,10 +304,10 @@ const heardOfErase = Effect.fn("SyncCore.heardOfErase")(function* heardOfErase(
         db,
         Effect.gen(function* heard() {
             if (yield* isNews) {
+                yield* Meta.set(db, "erasedSeen", at);
                 if (hadLedger) {
                     yield* forgetTraces(db, until);
                 }
-                yield* Meta.set(db, "erasedSeen", at);
                 yield* Meta.set(db, "erasedHere", until);
             }
         }),

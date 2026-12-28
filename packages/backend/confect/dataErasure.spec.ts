@@ -54,6 +54,13 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        FunctionSpec.internalAction({
+            args: () => ({ keys: Schema.Array(Schema.String), userId: Schema.String }),
+            name: "releasePhotos",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
         FunctionSpec.internalQuery({
             args: () => ({}),
             name: "duePhotos",

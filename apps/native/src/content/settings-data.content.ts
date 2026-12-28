@@ -88,15 +88,15 @@ const settingsData = {
             pt: "Apagar",
         }),
         "settings.erase.confirmBudgetsBody": t({
-            en: "Every transaction, recurring template, transfer, budget and photo in this profile will be deleted. Its accounts, categories, savings goals, tags and settings are kept. This can't be undone.",
-            de: "Jeder Eintrag, jede wiederkehrende Vorlage, jede Umbuchung, jedes Budget und jedes Foto in diesem Profil wird gelöscht. Konten, Kategorien, Sparziele, Tags und Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-            es: "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos y fotos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y configuración se conservan. Esto no se puede deshacer.",
+            en: "Every transaction with its photos, recurring template, transfer and budget in this profile will be deleted. Its accounts, categories, savings goals, tags and settings are kept. This can't be undone.",
+            de: "Alle Einträge mit ihren Fotos, wiederkehrenden Vorlagen, Umbuchungen und Budgets in diesem Profil werden gelöscht. Konten, Kategorien, Sparziele, Tags und Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+            es: "Se eliminarán todas las transacciones con sus fotos, las plantillas recurrentes, las transferencias y los presupuestos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y configuración se conservan. Esto no se puede deshacer.",
             "es-ES":
-                "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos y fotos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y ajustes se conservan. Esto no se puede deshacer.",
-            fr: "Toutes les opérations, modèles récurrents, virements, budgets et photos de ce profil seront supprimés. Ses comptes, catégories, objectifs d'épargne, étiquettes et réglages sont conservés. Cette action est irréversible.",
-            pt: "Todos os lançamentos, modelos recorrentes, transferências, orçamentos e fotos deste perfil serão apagados. Suas contas, categorias, metas de economia, tags e ajustes são mantidos. Isso não pode ser desfeito.",
+                "Se eliminarán todas las transacciones con sus fotos, las plantillas recurrentes, las transferencias y los presupuestos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y ajustes se conservan. Esto no se puede deshacer.",
+            fr: "Toutes les opérations avec leurs photos, les modèles récurrents, les virements et les budgets de ce profil seront supprimés. Ses comptes, catégories, objectifs d'épargne, étiquettes et réglages sont conservés. Cette action est irréversible.",
+            pt: "Todos os lançamentos com suas fotos, os modelos recorrentes, as transferências e os orçamentos deste perfil serão apagados. Suas contas, categorias, metas de economia, tags e ajustes são mantidos. Isso não pode ser desfeito.",
             "pt-PT":
-                "Todos os registos, modelos recorrentes, transferências, orçamentos e fotos deste perfil serão apagados. As suas contas, categorias, objetivos de poupança, etiquetas e definições são mantidos. Isto não pode ser desfeito.",
+                "Todos os registos com as suas fotos, os modelos recorrentes, as transferências e os orçamentos deste perfil serão apagados. As suas contas, categorias, objetivos de poupança, etiquetas e definições são mantidos. Isto não pode ser desfeito.",
         }),
         "settings.erase.confirmBudgetsTitle": t({
             en: "Erase transactions and budgets?",

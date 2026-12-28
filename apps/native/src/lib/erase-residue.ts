@@ -33,6 +33,7 @@ export const residueStores = (db: Database): ResidueStores => ({
     clearExports: Effect.try({ catch: failed, try: clearSharedFiles }),
     clearOutcomes: (until) => clearOutcomes(db, until).pipe(Effect.mapError(failed)),
     clearSpotlight: emptySpotlight().pipe(Effect.mapError(failed)),
+    listPhotos: photoFiles.list,
     // The open one too, which can be a profile's while the photos were Personal's.
     openKept: openKept.pipe(
         Effect.map((kept) => [db, ...kept]),

@@ -61,7 +61,26 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           key: string;
-          once?: boolean;
+          provider:
+            | { kind: "convex" }
+            | {
+                accessKeyId: string;
+                bucket: string;
+                endpoint?: string;
+                forcePathStyle: boolean;
+                kind: "s3";
+                region: string;
+                secretAccessKey: string;
+              };
+        },
+        null,
+        Name
+      >;
+      removeNow: FunctionReference<
+        "action",
+        "internal",
+        {
+          key: string;
           provider:
             | { kind: "convex" }
             | {

@@ -13,6 +13,7 @@ import { Meta } from "./app-meta-core";
 import type { MetaName } from "./app-meta-registry";
 import { inboundEntryId } from "./inbound-entry-id";
 import { photoFileName } from "./photo-store-core";
+import type { StoredPhoto } from "./photo-store-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
 
 /**
@@ -65,7 +66,7 @@ export const noteErasedPhotos = Effect.fn("ErasedTraces.notePhotos")(function* n
     }
 });
 
-/** When a capture reached this phone, by its own clock. Null for one from the server that an older build queued. */
+/** When a capture was made or asked for, on this phone's clock. Null for one from the server an older build queued. */
 export const capturedAt = (write: PendingWrite) =>
     write.queuedAt ?? (inboundEntryId(write.id) === null ? write.date : null);
 
@@ -74,6 +75,17 @@ export type WipeCheck = Effect.Success<ReturnType<typeof unlessWiped>>;
 /** When the person last had everything here erased, on this phone or on another, by this phone's clock. */
 export const emptiedAt = (db: Database) =>
     Effect.zipWith(Meta.get(db, "wipedAt"), Meta.get(db, "erasedHere"), (here, elsewhere) => Math.max(here, elsewhere));
+
+/** Whether an erase covers it. For one from the server its own clock is exact, and this phone's is not. */
+const predates = (write: PendingWrite, { emptied, seen }: { readonly emptied: number; readonly seen: number }) =>
+    (capturedAt(write) ?? Infinity) < emptied || (write.receivedAt ?? Infinity) < seen;
+
+export const isErasedCapture = Effect.fn("ErasedTraces.isErasedCapture")(function* isErasedCapture(
+    db: Database,
+    write: PendingWrite
+) {
+    return predates(write, { emptied: yield* emptiedAt(db), seen: yield* Meta.get(db, "erasedSeen") });
+});
 
 /** Taken before rows are asked for, and run with their write: what left the server before an erase must not land. */
 export const unlessWiped = (db: Database) =>
@@ -86,10 +98,11 @@ export const unlessWiped = (db: Database) =>
 /** `until` is on this phone's clock. */
 export const forgetTraces = Effect.fn("ErasedTraces.forget")(function* forgetTraces(db: Database, until: number) {
     const waiting = yield* Meta.get(db, "autologWaiting");
+    const seen = yield* Meta.get(db, "erasedSeen");
     yield* Meta.set(
         db,
         "autologWaiting",
-        waiting.filter((write) => (capturedAt(write) ?? Infinity) >= until)
+        waiting.filter((write) => !predates(write, { emptied: until, seen }))
     );
     yield* Meta.remove(db, TRACES);
     // Never the same number twice, so a clean up that ends now does not end this one's.
@@ -102,12 +115,8 @@ export const forgetTraces = Effect.fn("ErasedTraces.forget")(function* forgetTra
 
 const PHOTO_SPECS = SYNCED_TABLES.flatMap((table) => SYNCED_SPECS[table].photos ?? []);
 
-/** Writes down in `db` every photo file of a ledger that goes, and those it had still to clear itself. */
-export const notePhotosIn = Effect.fn("ErasedTraces.notePhotosIn")(function* notePhotosIn(
-    db: Database,
-    ledger: Database
-) {
-    const uris: unknown[] = [...(yield* Meta.get(ledger, "erasedPhotos"))];
+const photosIn = Effect.fn("ErasedTraces.photosIn")(function* photosIn(ledger: Database) {
+    const uris: unknown[] = [];
     for (const { imageUri, table } of PHOTO_SPECS) {
         const rows = yield* Effect.tryPromise({
             catch: failed,
@@ -115,6 +124,15 @@ export const notePhotosIn = Effect.fn("ErasedTraces.notePhotosIn")(function* not
         });
         uris.push(...rows.map((row) => row.imageUri));
     }
+    return uris.filter(isUri);
+});
+
+/** Writes down in `db` every photo file of a ledger that goes, and those it had still to clear itself. */
+export const notePhotosIn = Effect.fn("ErasedTraces.notePhotosIn")(function* notePhotosIn(
+    db: Database,
+    ledger: Database
+) {
+    const uris = [...(yield* Meta.get(ledger, "erasedPhotos")), ...(yield* photosIn(ledger))];
     yield* transaction(db, noteErasedPhotos(db, uris), failed);
 });
 
@@ -146,6 +164,7 @@ export interface ResidueStores {
     /** What became of Ori's changes, in every ledger of this phone, up to a moment on its clock. */
     readonly clearOutcomes: (until: number) => Effect.Effect<void, EraseResidueError>;
     readonly clearSpotlight: Effect.Effect<void, EraseResidueError>;
+    readonly listPhotos: () => readonly StoredPhoto[];
     /** The other ledgers of this phone that stay. All of them, or it fails. */
     readonly openKept: Effect.Effect<readonly Database[], EraseResidueError, Scope.Scope>;
     readonly removePhoto: (name: string) => void;
@@ -180,6 +199,33 @@ export const clearErasedPhotos = Effect.fn("ErasedTraces.clearPhotos")(function*
     }
 }, Effect.scoped);
 
+/**
+ * A profile deleted long ago took the names of its photos with it, so what no ledger names goes too. Not a file made
+ * since: it is written when picked and named only when saved.
+ */
+const clearOrphanPhotos = Effect.fn("ErasedTraces.clearOrphans")(function* clearOrphanPhotos(
+    db: Database,
+    { listPhotos, openKept, removePhoto }: Pick<ResidueStores, "listPhotos" | "openKept" | "removePhoto">
+) {
+    const until = yield* emptiedAt(db);
+    const named = new Set<string>();
+    for (const ledger of [db, ...(yield* openKept)]) {
+        for (const uri of yield* photosIn(ledger)) {
+            named.add(photoFileName(uri));
+        }
+    }
+    yield* Effect.try({
+        catch: failed,
+        try: () => {
+            for (const { modifiedAt, name } of listPhotos()) {
+                if (modifiedAt < until && !named.has(name)) {
+                    removePhoto(name);
+                }
+            }
+        },
+    });
+}, Effect.scoped);
+
 /** In its turn among the writes: they share one connection, which shows an erase that can still fail. */
 export const owedResidue = (db: Database) =>
     transaction(
@@ -204,6 +250,7 @@ export const clearResidue = Effect.fn("ErasedTraces.clearResidue")(function* cle
                   stores.clearSpotlight,
                   stores.clearCalculator,
                   stores.clearExports,
+                  clearOrphanPhotos(db, stores),
                   Effect.flatMap(emptiedAt(db), stores.clearOutcomes),
               ];
     // Each goes as far as it can, so one that is refused does not keep the others.

@@ -242,6 +242,63 @@ describe("a profile erased from another device", () => {
         await expect(categoriesOn(work)).resolves.toStrictEqual(starters.filter((name) => name !== "Fuel"));
     });
 
+    it.each(["is left", "stays as a new one"])("%s when it was made offline before the erase", async (outcome) => {
+        const id = "9e3f2c74-6a8b-4da5-9c49-5a7f0b3d8e2c";
+        const trip = transactionalDatabase();
+        await run(setSyncEnabled(trip, true));
+        await run(Meta.set(trip, "ledgerAdoption", mockAccount.userId));
+        const at = new Date();
+        await personal.insert(profiles).values({ dateCreated: at, id, name: "Trip", updatedAt: at });
+        await log(trip, "old");
+        const answer = {
+            categoryName: "Fun",
+            domain: null,
+            emoji: null,
+            isNewCategory: false,
+            parentCategoryName: null,
+            tags: [],
+        };
+        await run(Meta.set(trip, "merchantBook", { cafe: { answer, expiresAt: Date.now() + 60 * MINUTE } }));
+        mockNext = id;
+        mockLedger = trip;
+        pass(MINUTE);
+        await eraseElsewhere();
+        pass(MINUTE);
+        if (outcome !== "is left") {
+            await log(trip, "new");
+        }
+        await syncOpen(trip, id);
+        await run(leaveErasedProfile(trip));
+        await syncOpen(trip, id);
+        const [row] = await personal.select().from(profiles).where(eq(profiles.id, id));
+        if (outcome === "is left") {
+            expect(mockNext).toBeUndefined();
+        } else {
+            expect(mockNext).toBe(id);
+            expect(row?.name).toBe("Profile");
+            await expect(notesOn(trip)).resolves.toStrictEqual(["new"]);
+            await expect(run(Meta.get(trip, "merchantBook"))).resolves.toStrictEqual(
+                await run(Meta.get(transactionalDatabase(), "merchantBook"))
+            );
+        }
+    });
+
+    it("is not left when it was made after the erase, before the server has its row", async () => {
+        await eraseElsewhere();
+        pass(MINUTE);
+        const id = "9e3f2c74-6a8b-4da5-9c49-5a7f0b3d8e2c";
+        const trip = transactionalDatabase();
+        await run(setSyncEnabled(trip, true));
+        await run(Meta.set(trip, "ledgerAdoption", mockAccount.userId));
+        const at = new Date();
+        await personal.insert(profiles).values({ dateCreated: at, id, name: "Trip", updatedAt: at });
+        mockNext = id;
+        await syncOpen(trip, id);
+        await run(leaveErasedProfile(trip));
+        expect(mockNext).toBe(id);
+        await expect(namesOn(personal)).resolves.toContain("Trip");
+    });
+
     it("leaves nothing of what Ori did in a ledger that is not open", async () => {
         const chat = { threadId: "thread", userId: mockAccount.userId };
         await run(recordOutcomes(work, chat, [{ changeId: "old", outcome: "saved", rowIds: ["row"] }]));

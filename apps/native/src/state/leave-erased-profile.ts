@@ -3,11 +3,12 @@ import * as Effect from "effect/Effect";
 
 import { Meta } from "@/data/app-meta-core";
 import { isUsedSince, putBackStarters, reviveProfile } from "@/data/erased-profiles";
-import { emptiedAt } from "@/data/erased-traces";
+import { emptiedAt, EraseResidueError, forgetTraces } from "@/data/erased-traces";
 import { reopenDrains } from "@/data/pending-writes";
 import { knowsErase, profileRegistry } from "@/data/profile-registry";
 import type { Database } from "@/db/client";
 import { profiles } from "@/db/schema";
+import { transaction } from "@/db/transaction";
 import { activeProfileId } from "@/lib/active-profile";
 import { isJoinedProfile } from "@/lib/joined-profiles";
 
@@ -51,6 +52,8 @@ export const leaveErasedProfile = Effect.fn("LeaveErasedProfile.leave")(
                 }
                 yield* Effect.sync(reopenDrains);
             }
+            // One made offline had never synced, and the sync takes such a ledger for one the erase did not reach.
+            yield* transaction(db, forgetTraces(db, since), (cause) => new EraseResidueError({ cause }));
             yield* reviveProfile(profileRegistry(), id, yield* Meta.get(db, "erasedSeen"));
         }
         // Also in one given back before it was open: only its own sync empties it.

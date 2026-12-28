@@ -179,6 +179,7 @@ const STORES: ResidueStores = {
     clearExports: Effect.void,
     clearOutcomes: () => Effect.void,
     clearSpotlight: Effect.void,
+    listPhotos: () => [],
     openKept: Effect.succeed([]),
     removePhoto: () => undefined,
 };
@@ -682,12 +683,15 @@ describe("erasing everything", () => {
         await sync(phone);
         await sync(tablet);
         const waiting = (note: string, date: number): PendingWrite => ({
-            ...inboundPendingWrite({
-                // SAFETY: only its text is read here.
-                id: note as InboxRow["id"],
-                receivedAt: Date.now(),
-                write: { amount: 5, date, income: false, note },
-            }),
+            ...inboundPendingWrite(
+                {
+                    // SAFETY: only its text is read here.
+                    id: note as InboxRow["id"],
+                    receivedAt: Date.now(),
+                    write: { amount: 5, date, income: false, note },
+                },
+                Date.now()
+            ),
         });
         await run(Meta.set(tablet.db, "autologWaiting", [waiting("old", Date.now() + 60 * MINUTE)]));
         pass(MINUTE);
@@ -699,6 +703,33 @@ describe("erasing everything", () => {
         await sync(tablet);
         const left = await run(Meta.get(tablet.db, "autologWaiting"));
         expect(left.map(({ note }) => note)).toStrictEqual(["new"]);
+    });
+
+    it.each([
+        { asked: "before it", received: "before it", stays: false },
+        { asked: "after it", received: "before it", stays: false },
+        { asked: "after it", received: "after it", stays: true },
+    ])("files an automation asked for $asked and received $received: $stays", async ({ asked, received, stays }) => {
+        const ana = await seedAuthUser(mockServer);
+        const phone = await phoneOf(ana);
+        const tablet = await phoneOf(ana);
+        await sync(phone);
+        await sync(tablet);
+        const early = Date.now();
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+        pass(MINUTE);
+        await sync(tablet);
+        const moment = (when: string) => (when === "before it" ? early : Date.now());
+        const row: InboxRow = {
+            // SAFETY: only its text is read here.
+            id: "automation" as InboxRow["id"],
+            receivedAt: moment(received),
+            write: { amount: 5, date: START, income: false, note: "Bakery" },
+        };
+        await run(applyPendingWrites(tablet.db, [inboundPendingWrite(row, moment(asked))]));
+        await expect(notesOn(tablet)).resolves.toStrictEqual(stays ? ["Bakery"] : []);
     });
 
     it("keeps a photo that a profile which stays still shows", async () => {
@@ -718,6 +749,34 @@ describe("erasing everything", () => {
             removePhoto: (name) => removed.push(name),
         });
         expect(removed).toStrictEqual(["gone.jpg"]);
+    });
+
+    it("takes the photos of a ledger that is long gone, once it could read every one that stays", async () => {
+        const phone = await phoneOf(await seedAuthUser(mockServer));
+        const home = await phoneOf(null);
+        await log(home, "shared");
+        await home.db.update(transactions).set({ imageUri: "file:///photos/shared.jpg" });
+        const files = new Map([
+            ["orphan.jpg", Date.now()],
+            ["shared.jpg", Date.now()],
+        ]);
+        const stores: ResidueStores = {
+            ...STORES,
+            listPhotos: () => [...files].map(([name, modifiedAt]) => ({ modifiedAt, name })),
+            openKept: Effect.succeed([home.db]),
+            removePhoto: (name) => files.delete(name),
+        };
+        pass(MINUTE);
+        await eraseEverything(phone, {
+            ...stores,
+            openKept: Effect.fail(new EraseResidueError({ cause: "one ledger does not open" })),
+        });
+        expect([...files.keys()]).toStrictEqual(["orphan.jpg", "shared.jpg"]);
+        pass(MINUTE);
+        // Picked for an entry that is not saved yet.
+        files.set("picked.jpg", Date.now());
+        await run(clearResidue(phone.db, stores));
+        expect([...files.keys()]).toStrictEqual(["shared.jpg", "picked.jpg"]);
     });
 
     it("sends back no name of a profile it took", async () => {

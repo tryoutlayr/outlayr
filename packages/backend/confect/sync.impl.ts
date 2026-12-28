@@ -79,7 +79,6 @@ import {
     PULL_PAGE_MAX,
     PUSH_BATCH_LIMIT,
     PushTooLarge,
-    syncOwner,
     toWire,
     transactionPolicyTieDecision,
     versioned,
@@ -444,7 +443,10 @@ const dropPhotoOf = Effect.fn("Sync.dropPhotoOf")(function* dropPhotoOf(accountI
     const key = "imageKey" in row.fields ? row.fields.imageKey : null;
     if (key !== null && ownsPhotoKey(accountId, key)) {
         const scheduler = yield* Scheduler;
-        yield* scheduler.runAfter(Duration.zero, refs.internal.dataErasure.dropPhoto, { key, userId: accountId });
+        yield* scheduler.runAfter(Duration.zero, refs.internal.dataErasure.releasePhotos, {
+            keys: [key],
+            userId: accountId,
+        });
     }
 });
 
@@ -878,20 +880,24 @@ const pullSince = FunctionImpl.make(
     )
 );
 
-/** Goes by what the erase itself marked: no clock can tell a profile made since from one it took. */
-const isErasedProfile = Effect.fn("Sync.isErasedProfile")(function* isErasedProfile(
+/**
+ * When the erase that took this profile was, or one it can be older than: until its row gets here only the phone knows
+ * when it was made. Nothing for one that is or was shared, or whose row says it stays.
+ */
+const profileErasedAt = Effect.fn("Sync.profileErasedAt")(function* profileErasedAt(
     accountId: string,
     profileId: string
 ) {
+    const erasedAt = (yield* syncStateOf(accountId))?.erasedAt;
+    if (erasedAt === undefined) {
+        return;
+    }
     const row = yield* (yield* DatabaseReader)
         .table(profilesTable)
         .get("by_user_and_localId", accountId, profileId)
         .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
-    if (row !== null) {
-        return row.deletedAt !== null && row.name === "";
-    }
-    // Its row only leaves a phone that is in Personal, so the erase can have met the ledger alone.
-    return (yield* syncStateOf(syncOwner(accountId, profileId)))?.erasedAt !== undefined;
+    const isKept = row === null ? yield* everShared(profileId) : row.deletedAt === null || row.name !== "";
+    return isKept ? undefined : erasedAt;
 });
 
 // A dead session answers null, never an empty page a device would read as having nothing left to pull.
@@ -907,9 +913,9 @@ const pullSinceV2 = FunctionImpl.make(
             }
             const page = yield* pullSinceFor(ctx, accountId, { ...args, useStateHead: true });
             const erasedAt =
-                args.profileId === undefined || (yield* isErasedProfile(accountId, args.profileId))
+                args.profileId === undefined
                     ? (yield* syncStateOf(accountId))?.erasedAt
-                    : undefined;
+                    : yield* profileErasedAt(accountId, args.profileId);
             return {
                 cursor: page.cursor,
                 hasMore: page.hasMore,

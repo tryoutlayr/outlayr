@@ -383,13 +383,8 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
     return { done: true, removed: mailRemoved };
 });
 
-/** Only for a photo nothing live names, or an account being erased. */
-export const releaseObject = Effect.fn("Account.releaseObject")(function* releaseObject(
-    ctx: MutationCtx,
-    key: string,
-    /** Without the storage's own retries, for a caller that has to look again before each. */
-    { once }: { readonly once?: true } = {}
-) {
+/** A photo of before the storage component. False when this is not one. */
+export const dropMapped = Effect.fn("Account.dropMapped")(function* dropMapped(ctx: MutationCtx, key: string) {
     const mapping = yield* Effect.promise(() =>
         ctx.db
             .query("photoObjects")
@@ -399,10 +394,17 @@ export const releaseObject = Effect.fn("Account.releaseObject")(function* releas
     if (mapping) {
         yield* Effect.promise(() => ctx.db.delete(mapping._id));
         yield* Effect.promise(() => ctx.storage.delete(mapping.storageId));
+    }
+    return mapping !== null;
+});
+
+/** Only for a photo nothing live names, or an account being erased. */
+export const releaseObject = Effect.fn("Account.releaseObject")(function* releaseObject(ctx: MutationCtx, key: string) {
+    if (yield* dropMapped(ctx, key)) {
         return;
     }
     const setup = yield* storageSetup;
     yield* Effect.promise(() =>
-        ctx.runMutation(components.storage.objects.remove, { key, once, provider: componentProvider(setup) })
+        ctx.runMutation(components.storage.objects.remove, { key, provider: componentProvider(setup) })
     );
 });

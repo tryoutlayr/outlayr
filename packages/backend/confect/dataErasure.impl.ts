@@ -29,7 +29,7 @@ import profileInvitesTable from "./_generated/tables/profileInvites";
 import syncStateTable from "./_generated/tables/syncState";
 import { configuredClients, isAlreadyDisconnected } from "./banking";
 import spec from "./dataErasure.spec";
-import { PURGE_BATCH, releaseObject } from "./lib/account";
+import { dropMapped, PURGE_BATCH } from "./lib/account";
 import { refuseOther, requireUserId } from "./lib/auth";
 import { tryOpenGrant } from "./lib/bankGrant";
 import { decryptStoredToken } from "./lib/betterAuth";
@@ -247,7 +247,8 @@ const hasBegun = Effect.fn("DataErasure.hasBegun")(function* hasBegun(userId: st
 });
 
 const leftAlone = Effect.fn("DataErasure.leftAlone")(function* leftAlone(userId: string, job: Job | null) {
-    return job === null || job.stage === "services" ? yield* sharedProfileIds(userId) : null;
+    // The chats and the rest go on after that, and the phone waits for its chats by itself.
+    return job?.stage === "access" || job?.stage === "ledgers" ? null : yield* sharedProfileIds(userId);
 });
 
 const erase = FunctionImpl.make(
@@ -524,23 +525,16 @@ const dropAccountRecords = Effect.fn("DataErasure.dropAccountRecords")(function*
     return reports.length === 0;
 });
 
-/**
- * Its record stays, to look again once no upload link handed out before can still work. The bucket is asked once each
- * time: a try it queued for later would not see an entry that took the photo meanwhile.
- */
-const releaseUnnamed = Effect.fn("DataErasure.releaseUnnamed")(function* releaseUnnamed(
+/** Its record stays, to look again once no upload link handed out before can still work. */
+const markUnnamed = Effect.fn("DataErasure.markUnnamed")(function* markUnnamed(
     photo: Docs["photoSizes"],
     ledgers: readonly string[]
 ) {
-    const ctx = yield* MutationCtx;
-    if (yield* isStillNamed(photo.key, ledgers)) {
-        yield* Effect.promise(() => ctx.db.patch(photo._id, { goneBy: undefined }));
-        return false;
-    }
-    yield* releaseObject(ctx, photo.key, { once: true });
-    const goneBy = (yield* Clock.currentTimeMillis) + UPLOAD_WEIGH_DELAY_SECONDS * 1000;
-    yield* Effect.promise(() => ctx.db.patch(photo._id, { goneBy }));
-    return true;
+    const { db } = yield* MutationCtx;
+    const isNamed = yield* isStillNamed(photo.key, ledgers);
+    const goneBy = isNamed ? undefined : (yield* Clock.currentTimeMillis) + UPLOAD_WEIGH_DELAY_SECONDS * 1000;
+    yield* Effect.promise(() => db.patch(photo._id, { goneBy }));
+    return !isNamed;
 });
 
 const erasePhotos = Effect.fn("DataErasure.erasePhotos")(function* erasePhotos({ after, at, userId }: Job) {
@@ -552,8 +546,14 @@ const erasePhotos = Effect.fn("DataErasure.erasePhotos")(function* erasePhotos({
             .withIndex("by_user", (q) => q.eq("userId", userId).gt("_creationTime", after).lt("_creationTime", at))
             .take(Math.min(PHOTO_BATCH, photosPerPage(ledgers)))
     );
+    const keys: string[] = [];
     for (const photo of photos) {
-        yield* releaseUnnamed(photo, ledgers);
+        if (yield* markUnnamed(photo, ledgers)) {
+            keys.push(photo.key);
+        }
+    }
+    if (keys.length > 0) {
+        yield* (yield* Scheduler).runAfter(Duration.zero, refs.internal.dataErasure.releasePhotos, { keys, userId });
     }
     return photos.at(-1)?._creationTime ?? null;
 });
@@ -573,7 +573,39 @@ const dropPhoto = FunctionImpl.make(
     "dropPhoto",
     Effect.fn("DataErasure.dropPhoto")(function* dropPhoto({ key, userId }) {
         const photo = yield* photoSizeOf(key);
-        return photo?.userId === userId && (yield* releaseUnnamed(photo, yield* ledgersWithPhotos(userId)));
+        if (photo?.userId !== userId || !(yield* markUnnamed(photo, yield* ledgersWithPhotos(userId)))) {
+            return false;
+        }
+        yield* dropMapped(yield* MutationCtx, key);
+        return true;
+    }, Effect.orDie)
+);
+
+/** Looks who names it right before the delete: an entry can have taken it since whoever asked for this looked. */
+const releasePhoto = Effect.fn("DataErasure.releasePhoto")(function* releasePhoto(photo: {
+    readonly key: string;
+    readonly userId: string;
+}) {
+    const { runMutation } = yield* MutationRunner;
+    const ctx = yield* ActionCtx;
+    const provider = componentProvider(yield* storageSetup);
+    const released = yield* runMutation(refs.internal.dataErasure.dropPhoto, photo);
+    if (released) {
+        yield* Effect.tryPromise(() =>
+            ctx.runAction(components.storage.objects.removeNow, { key: photo.key, provider })
+        ).pipe(Effect.catchCause((cause) => Effect.logWarning("[erase] photo not deleted yet", cause)));
+    }
+    return released;
+});
+
+const releasePhotos = FunctionImpl.make(
+    spec,
+    "releasePhotos",
+    Effect.fn("DataErasure.releasePhotos")(function* releasePhotos({ keys, userId }) {
+        for (const key of keys) {
+            yield* releasePhoto({ key, userId });
+        }
+        return null;
     }, Effect.orDie)
 );
 
@@ -621,7 +653,7 @@ const endPhotos = FunctionImpl.make(
             const stored = yield* Effect.tryPromise(() =>
                 ctx.runAction(components.storage.objects.confirmUpload, { key, provider })
             ).pipe(Effect.option);
-            const released = yield* runMutation(refs.internal.dataErasure.dropPhoto, photo);
+            const released = yield* releasePhoto(photo);
             if (released && Option.isSome(stored) && stored.value.kind === "missing") {
                 yield* runMutation(refs.internal.dataErasure.forgetPhoto, { key });
             }
@@ -843,7 +875,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(erase),
     Layer.provide(emptied),
     Layer.provide(step),
-    Layer.provide(Layer.mergeAll(dropPhoto, duePhotos, forgetPhoto, endPhotos)),
+    Layer.provide(Layer.mergeAll(dropPhoto, releasePhotos, duePhotos, forgetPhoto, endPhotos)),
     Layer.provide(heldServices),
     Layer.provide(endServices),
     Layer.provide(keepServices),

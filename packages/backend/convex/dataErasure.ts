@@ -9,5 +9,6 @@ export const erase = registeredFunctions.erase;
 export const forgetPhoto = registeredFunctions.forgetPhoto;
 export const heldServices = registeredFunctions.heldServices;
 export const keepServices = registeredFunctions.keepServices;
+export const releasePhotos = registeredFunctions.releasePhotos;
 export const resume = registeredFunctions.resume;
 export const step = registeredFunctions.step;

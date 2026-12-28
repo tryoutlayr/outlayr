@@ -351,7 +351,9 @@ The phone drops its rows and seeds the default categories. The server does the r
   phone sent. They share their ids across devices, so a `dateCreated` past the moment is what
   tells a new one from the erased one.
 - **A capture counts from when it was made.** Filed after the erase, it is written with the
-  time of the capture. The phone that erased, or has heard, drops it before it is filed.
+  time of the capture. The phone that erased, or has heard, drops it before it is filed. One from
+  an automation counts from when the server got it (`receivedAt`), and `inbox` leaves out those
+  from before.
 - **Settings are erased unless listed** (`KEPT_SETTINGS`). The web keeps rules, paused charges
   and merchant names in settings no phone declares.
 - **A tombstone sent back is ignored.** Builds before this one stamp a currency on erased rows
@@ -370,19 +372,23 @@ The phone drops its rows and seeds the default categories. The server does the r
   same one on this phone, which is what its captures are dated by. The conversion can only err
   early: a capture from just before the erase may stay, a new one is never lost.
 - **An erased profile that is open** learns it from its own pull, which names the erase only
-  when the server erased that profile's row, or its ledger if the row had not arrived. The phone
-  goes back to Personal and deletes the ledger from there. If anything in it is from after the
+  when the server erased that profile's row, or its ledger. One with no row on the server was
+  made offline, so it hears of the account's last erase, and its `dateCreated` tells the phone
+  whether that covers it. The phone goes back to Personal and deletes the ledger from there. If anything in it is from after the
   erase, the profile stays instead, with a neutral name and the starting categories, and the next
   sync clears the rest.
 - **What is no row is cleaned up after** (`erased-traces.ts`): photo files, Spotlight, exports,
   the pickers' copies, Ori's outcomes. `erasedPhotos` lists the files by name and `eraseResidue`
-  holds a number per erase, so a clean up only ticks off what it finished itself.
+  holds a number per erase, so a clean up only ticks off what it finished itself. A profile
+  deleted long ago left files nobody lists, so what no ledger names goes too, once every one
+  that stays could be read.
 - **The phone waits with a query** (`emptied`), and asks once. Repeating the mutation made it
   lose to the server's own pages, which rewrite the job it reads, and closed the socket.
 - **Profiles that are or were shared are left out** by the server, whatever a phone sends. One
   that is being erased can't be shared until it is gone.
-- **A photo is deleted from the bucket with one try per step.** A long retry could outlive the
-  check that no row names it, and take the photo of a new entry. Links stop at the moment of
+- **A photo is deleted from the bucket right after the check that no row names it**
+  (`releasePhotos`), with one try. A retry that waited could take the photo of a new entry, so
+  the cron checks again and asks again. Links stop at the moment of
   the erase: `readUrls` leaves out a photo only an erased row names.
 - **Pages are cut by bytes, not only by rows**, since notes can be long, and the photo step
   shares its lookups among the ledgers it has to search.
