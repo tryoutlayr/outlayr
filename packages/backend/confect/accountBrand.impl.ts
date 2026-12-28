@@ -18,7 +18,8 @@ import merchantKnowledgeSpec from "./merchantKnowledge.spec";
 
 const refs = refsTo({ enrichment: enrichmentSpec, merchantKnowledge: merchantKnowledgeSpec });
 
-const NOT_FOUND = { brand: null };
+const NOT_FOUND = { answered: true, brand: null };
+const NOT_ASKED = { answered: false, brand: null };
 
 const find = FunctionImpl.make(
     spec,
@@ -31,7 +32,10 @@ const find = FunctionImpl.make(
             const regionCode = sanitizeRegionCode(args.regionCode);
             const scope = accountScope(regionCode);
             const keys = accountKeys(company, scope);
-            if (caller === null || keys === null) {
+            if (caller === null) {
+                return NOT_ASKED;
+            }
+            if (keys === null) {
                 return NOT_FOUND;
             }
             const { runQuery } = yield* QueryRunner;
@@ -41,10 +45,10 @@ const find = FunctionImpl.make(
             });
             // Only a search confirms a website. The other sources are a guess of a model or of one person.
             if (known?.source === "web") {
-                return { brand: { domain: known.domain, name: known.merchantName ?? company } };
+                return { answered: true, brand: { domain: known.domain, name: known.merchantName ?? company } };
             }
             if (!args.groundedLookup) {
-                return NOT_FOUND;
+                return NOT_ASKED;
             }
             const [key] = keys;
             const { distinctId, model } = yield* openAiGateFor(ctx, caller, {
@@ -74,10 +78,17 @@ const find = FunctionImpl.make(
                 },
                 model
             );
-            const { domain = null, merchantName = null } = result?.answer ?? {};
-            return domain === null || merchantName === null ? NOT_FOUND : { brand: { domain, name: merchantName } };
+            if (result === null) {
+                // Nothing was learned, so it must not use up the one search a day this company gets.
+                yield* Effect.promise(() => rateLimiter.reset(ctx, "groundedPerKey", { key }));
+                return NOT_ASKED;
+            }
+            const { domain, merchantName } = result.answer;
+            return domain === null || merchantName === null
+                ? NOT_FOUND
+                : { answered: true, brand: { domain, name: merchantName } };
         },
-        Effect.catchTags({ AiRefused: () => Effect.succeed(NOT_FOUND) }),
+        Effect.catchTags({ AiRefused: () => Effect.succeed(NOT_ASKED) }),
         Effect.orDie
     )
 );

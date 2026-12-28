@@ -50,8 +50,13 @@ describe("accountBrand.find", () => {
         await pro.action(api.accountBrand.find, { ...ASK, aiConsent: undefined });
         expect(outside).not.toHaveBeenCalled();
 
-        await expect(pro.action(api.accountBrand.find, ASK)).resolves.toStrictEqual({ brand: null });
-        expect(outside.mock.calls.length).toBeGreaterThan(0);
+        await expect(pro.action(api.accountBrand.find, ASK)).resolves.toStrictEqual({ answered: false, brand: null });
+        const asked = outside.mock.calls.length;
+        expect(asked).toBeGreaterThan(0);
+
+        // The search failed, so asking again has to search again.
+        await pro.action(api.accountBrand.find, ASK);
+        expect(outside.mock.calls.length).toBeGreaterThan(asked);
     });
 
     it("answers from the shared list only with a website a search confirmed for an account", async () => {
@@ -73,10 +78,11 @@ describe("accountBrand.find", () => {
 
         await record("takenos|ves", "a-shop.example", "web");
         await record("takenos|acve", "a-guess.example", "model");
-        await expect(free.action(api.accountBrand.find, ASK)).resolves.toStrictEqual({ brand: null });
+        await expect(free.action(api.accountBrand.find, ASK)).resolves.toStrictEqual({ answered: false, brand: null });
 
         await record("takenos|acve", "takenos.com", "web");
         await expect(free.action(api.accountBrand.find, ASK)).resolves.toStrictEqual({
+            answered: true,
             brand: { domain: "takenos.com", name: "Takenos" },
         });
         expect(outside).not.toHaveBeenCalled();

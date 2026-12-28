@@ -1,5 +1,7 @@
 import { FoundBrand } from "@outlayr/backend/confect/accountBrand.spec";
 import { api } from "@outlayr/backend/convex/_generated/api";
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
@@ -15,10 +17,14 @@ import { aiConsentArgs, cloudAction, isCloudAuthenticated } from "./convex";
 
 const decodeFound = Schema.decodeUnknownEffect(FoundBrand);
 
-const answers = new Map<string, Brand | null>();
+/** As long as a conversation with Ori lasts. The server searches for a company once a day, so sooner is no use. */
+const NOTHING_FOUND_MS = Duration.toMillis("1 hour");
+
+const answers = new Map<string, Brand>();
+const nothingUntil = new Map<string, number>();
 const running = new Map<string, Fiber.Fiber<Brand | null>>();
 
-/** Everything looked up since the app opened, so the next sentence about the same account does not ask again. */
+/** Every brand found since the app opened, so the next sentence about the same account does not ask again. */
 export const companyBrands: CompanyBrands = answers;
 
 const ask = Effect.fn("CompanyBrand.ask")(
@@ -36,8 +42,12 @@ const ask = Effect.fn("CompanyBrand.ask")(
             locale: device?.languageTag?.trim() || undefined,
             regionCode: device?.regionCode?.trim() || undefined,
         });
-        const { brand } = yield* decodeFound(reply);
-        answers.set(company, brand);
+        const { answered, brand } = yield* decodeFound(reply);
+        if (brand !== null) {
+            answers.set(company, brand);
+        } else if (answered) {
+            nothingUntil.set(company, (yield* Clock.currentTimeMillis) + NOTHING_FOUND_MS);
+        }
         return brand;
     },
     // Offline, or a backend without this function. Not an answer, so the next plan asks again.
@@ -49,19 +59,21 @@ const ask = Effect.fn("CompanyBrand.ask")(
  * still gets its logo.
  */
 export const findCompanyBrand = (db: Database, company: string): Effect.Effect<Brand | null> =>
-    Effect.suspend(() => {
-        const known = answers.get(company);
-        if (known !== undefined) {
-            return Effect.succeed(known);
-        }
-        const fiber =
-            running.get(company) ??
-            Effect.runFork(
-                Effect.ensuring(
-                    ask(db, company),
-                    Effect.sync(() => running.delete(company))
-                )
-            );
-        running.set(company, fiber);
-        return Fiber.join(fiber);
-    });
+    Clock.currentTimeMillis.pipe(
+        Effect.flatMap((now) => {
+            const known = answers.get(company);
+            if (known !== undefined || now < (nothingUntil.get(company) ?? 0)) {
+                return Effect.succeed(known ?? null);
+            }
+            const fiber =
+                running.get(company) ??
+                Effect.runFork(
+                    Effect.ensuring(
+                        ask(db, company),
+                        Effect.sync(() => running.delete(company))
+                    )
+                );
+            running.set(company, fiber);
+            return Fiber.join(fiber);
+        })
+    );

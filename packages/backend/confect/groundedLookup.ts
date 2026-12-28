@@ -30,7 +30,8 @@ import { traceModel } from "./lib/aiTracing";
 import { CATEGORY_RULES, sanitizeCategoryName } from "./lib/categoryChoice";
 import { encodePromptData } from "./lib/ledgerPrompt";
 import type { CategoryBranch } from "./lib/ledgerPrompt";
-import { logoExists } from "./lib/merchantLogo";
+import { checkLogo } from "./lib/merchantLogo";
+import type { LogoCheck } from "./lib/merchantLogo";
 import { corroborates, isKnowledgeKey, shouldPublish } from "./lib/merchantTrust";
 import type { KnowledgeCandidate } from "./lib/merchantTrust";
 import { budgetConfig, estimateMicros, measureMicros, WORST_CASE_SEARCH_CALLS } from "./lib/spend";
@@ -214,7 +215,7 @@ function merchantParent(site: string, merchantName: string) {
 export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(function* runGroundedLookupCall(
     model: TextModel,
     args: GroundedRunArgs,
-    hasLogo: (domain: string) => Effect.Effect<boolean> = logoExists
+    check: (domain: string) => Effect.Effect<LogoCheck> = checkLogo
 ) {
     const forAccount = args.accountScope !== undefined;
     const canonicalCategories = CANONICAL_CATEGORY_NAMES[args.income ? "income" : "expense"];
@@ -269,9 +270,14 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
             }
         }
         for (const site of sites) {
-            if (yield* hasLogo(site)) {
+            const logo = yield* check(site);
+            if (logo === "found") {
                 domain = site;
                 break;
+            }
+            // The phone asks again for the picture of an account. A merchant's is never asked for again.
+            if (logo === "unknown" && forAccount) {
+                domain ??= site;
             }
         }
     }

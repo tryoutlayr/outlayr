@@ -161,7 +161,7 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
                         key: "excelsior gama|ves",
                         name: "Excelsior Gama",
                     },
-                    (site) => Effect.succeed(site === "gamaenlinea.com")
+                    (site) => Effect.succeed(site === "gamaenlinea.com" ? "found" : "none")
                 )
             );
             expect(outcome.answer.domain).toBe(expected);
@@ -255,7 +255,7 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         const grounding = searchModel(searched(text, [`https://${domain}/menu`]));
         const outcome = await runEdge(
             runGroundedLookupCall(grounding.model, { income: false, key: "el rincon", name: "El Rincón" }, (site) =>
-                Effect.succeed(site !== domain)
+                Effect.succeed(site === domain ? "none" : "found")
             )
         );
         expect(outcome.answer.domain).toBe(expected);
@@ -273,7 +273,7 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         const outcome = await runEdge(
             runGroundedLookupCall(grounding.model, BASE_ARGS, (domain) => {
                 probes.push(domain);
-                return Effect.succeed(domain === "unrelated.example");
+                return Effect.succeed(domain === "unrelated.example" ? "found" : "none");
             })
         );
         expect(probes).toStrictEqual(["farmatodo.com"]);
@@ -335,6 +335,21 @@ describe("runGroundedLookup guards (ADR-11 order)", () => {
         const spend = await t.run((ctx) => ctx.db.query("groundedSpend").collect());
         expect(spend).toHaveLength(1);
         expect(spend[0]).toMatchObject({ published: true });
+    });
+
+    it.each([
+        [503, "takenos.com"],
+        [404, null],
+    ])("finds an account's website when the check of its logo answers %i", async (status, domain) => {
+        vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status })));
+        const answer = { ...CONFIDENT_PAYLOAD, domain: "takenos.com", merchantName: "Takenos" };
+        const outcome = await callLookup(searchModel(searched(JSON.stringify(answer), ["https://takenos.com/"])), {
+            accountScope: "acve",
+            income: true,
+            key: "takenos|acve",
+            name: "Takenos",
+        });
+        expect(outcome.answer.domain).toBe(domain);
     });
 
     it("keeps the answer for an account away from payees with the same name", async () => {

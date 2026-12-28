@@ -16,8 +16,12 @@ export const findArgs = {
     shareAnalytics: Schema.optional(Schema.Boolean),
 };
 
-/** Null when there is no website anyone could confirm. */
-export const FoundBrand = Schema.Struct({ brand: Schema.NullOr(AccountBrand) });
+export const FoundBrand = Schema.Struct({
+    /** False when nobody looked, over a limit or a failure for example: a null brand then says nothing. */
+    answered: Schema.Boolean,
+    /** Null when there is no website anyone could confirm. */
+    brand: Schema.NullOr(AccountBrand),
+});
 
 export default GroupSpec.make().addFunction(
     FunctionSpec.publicAction({ args: () => findArgs, name: "find", returns: () => FoundBrand })
