@@ -5,6 +5,7 @@ import { useDatabase } from "@/contexts/local-data-context";
 import { useOverBudgetCount } from "@/data/budgets";
 import { useReviewCount } from "@/data/review-queue";
 import { useNow } from "@/data/use-now";
+import { useHeldBankEmails } from "@/hooks/use-bank-emails";
 import { useTranslation } from "@/i18n/context";
 import { tabListeners } from "@/navigation/analytics";
 import { GlassTabBar } from "@/navigation/glass-tab-bar";
@@ -26,7 +27,7 @@ export default function TabLayout() {
     const db = useDatabase();
     const nowMs = useNow();
     const overBudget = useOverBudgetCount(db, nowMs);
-    const toReview = useReviewCount(db);
+    const toReview = useReviewCount(db) + useHeldBankEmails().length;
     const glass = useGlassTabBar();
     const chromeHidden = useTabChromeHidden();
 

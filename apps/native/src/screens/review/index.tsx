@@ -18,6 +18,7 @@ import { useDeferredDelete } from "@/data/use-deferred-delete";
 import { useNow } from "@/data/use-now";
 import { useValuation } from "@/data/use-valuation";
 import { groupByAccount, lastSyncInto, syncedWhen } from "@/domain/review-queue";
+import { useHeldBankEmails } from "@/hooks/use-bank-emails";
 import { useBankOverview } from "@/hooks/use-bank-overview";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { BANKING_READY } from "@/lib/banking-providers";
@@ -25,6 +26,7 @@ import { useWhen } from "@/lib/lifecycle";
 import { useTransactionRowActions } from "@/lib/use-transaction-row-actions";
 import { SwipeableTransactionRow } from "@/screens/log/components/swipeable-transaction-row";
 import { useEntryAuthors } from "@/screens/log/use-entry-authors";
+import { HeldEmails } from "@/screens/settings/bank-emails/mail-list";
 import { markReviewedCommand } from "@/state/review-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
 
@@ -50,7 +52,8 @@ export function Review() {
     // Waiting for focus keeps back from popping an editor opened over the sheet instead.
     const [confirmed, setConfirmed] = useState(false);
     const focused = useIsFocused();
-    useWhen(confirmed && focused && rows.length === 0, () => {
+    const held = useHeldBankEmails().length;
+    useWhen(confirmed && focused && rows.length === 0 && held === 0, () => {
         router.back();
     });
 
@@ -62,6 +65,12 @@ export function Review() {
         }
         // A toast would sit under this modal sheet.
         Alert.alert(t("log.review.confirmFailed"));
+    };
+
+    // The stepper is a page, which cannot sit on top of this sheet.
+    const openEmail = (start: string) => {
+        router.back();
+        router.push({ params: { start }, pathname: "/settings/integrations/emails/review" });
     };
 
     const confirmAll = () => {
@@ -83,6 +92,9 @@ export function Review() {
                     contentContainerStyle={{ paddingBottom: 24, paddingHorizontal: 20 }}
                     contentInsetAdjustmentBehavior="automatic"
                 >
+                    <View className="pt-2">
+                        <HeldEmails db={db} onOpen={openEmail} />
+                    </View>
                     {groupByAccount(rows).map((group) => (
                         <View className="pt-5" key={group.accountId ?? "none"}>
                             <GroupHeader

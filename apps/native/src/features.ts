@@ -1363,6 +1363,12 @@ export const features = {
         says: ["link my bank", "linked banks", "connect my bank account", "bank sign-in expired"],
         steps: [{ see: "Sign in again" }, { press: 'label="Link another bank"' }, { see: "US banks" }],
     },
+    "bank-emails": {
+        link: "/settings/integrations/emails",
+        proves: "A signed-in Pro account sees its private address, what each forwarded email became, and the review of the ones that need details.",
+        says: ["bank emails", "forward bank alerts", "gmail forwarding", "outlook rule", "private address"],
+        steps: [{ see: "Recent emails" }, { press: 'label="To review"' }, { see: "Review & next" }],
+    },
     "wallet-guide": {
         link: "/settings/integrations/wallet",
         proves: "The Apple Pay guide opens from Get the shortcut, starts on Add Shortcut, steps ahead from its segments without leaving the app, and finishes on checking a purchase.",

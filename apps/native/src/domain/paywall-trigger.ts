@@ -5,6 +5,7 @@ export const PaywallTrigger = Schema.Literals([
     "accounts",
     "app_icon",
     "autolog",
+    "bank_emails",
     "banks",
     "budgets",
     "captures",

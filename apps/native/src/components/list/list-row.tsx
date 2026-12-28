@@ -156,6 +156,7 @@ export function LinkRow({
 
 export function ToggleRow({
     icon,
+    leading,
     title,
     detail,
     value,
@@ -163,7 +164,8 @@ export function ToggleRow({
     testID,
     titleLines,
 }: {
-    icon: SettingsIconName;
+    icon?: SettingsIconName;
+    leading?: ReactNode;
     title: string;
     detail?: string;
     value: boolean;
@@ -173,7 +175,7 @@ export function ToggleRow({
 }) {
     const colors = useColors();
     return (
-        <RowShell detail={detail} icon={icon} title={title} titleLines={titleLines}>
+        <RowShell detail={detail} icon={icon} leading={leading} title={title} titleLines={titleLines}>
             <Switch
                 accessibilityLabel={title}
                 onValueChange={onValueChange}

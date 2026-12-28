@@ -11,6 +11,7 @@ import type { ActionMenuItem } from "@/components/action-menu";
 import { AmountsHiddenContext } from "@/components/amount-text";
 import { CategoryIconTile } from "@/components/category-icon-tile";
 import { CompactRowsContext } from "@/components/compact-rows";
+import { useEmailSourcesOf } from "@/components/matched-emails";
 import { Text } from "@/components/text";
 import { rowByline, rowFigure, TransactionRow, UnderAmount } from "@/components/transaction-row";
 import type { RowTransaction } from "@/components/transaction-row";
@@ -83,6 +84,40 @@ function FactRow({ children, label }: { children: ReactNode; label: string }) {
     );
 }
 
+function EmailFacts({ id, isTransfer }: { id: string; isTransfer: boolean }) {
+    const t = useTranslation();
+    const sources = useEmailSourcesOf(id, isTransfer);
+    const [source] = sources;
+    if (source === undefined) {
+        return null;
+    }
+    if (isTransfer) {
+        return (
+            <FactRow label={t("settings.bankEmails.review.matched")}>
+                <Text className="text-foreground text-body flex-1" numberOfLines={2}>
+                    {[...new Set(sources.map(({ bank }) => bank))].join(", ")}
+                </Text>
+            </FactRow>
+        );
+    }
+    return (
+        <>
+            <FactRow label={t("settings.bankEmails.review.payment")}>
+                <Text className="text-foreground text-body flex-1">
+                    {t(source.card ? "settings.bankEmails.review.card" : "settings.bankEmails.review.transfer")}
+                </Text>
+            </FactRow>
+            {source.reference === null ? null : (
+                <FactRow label={t("settings.bankEmails.review.reference")}>
+                    <Text className="text-foreground flex-1 font-mono text-[14px]" selectable>
+                        {source.reference}
+                    </Text>
+                </FactRow>
+            )}
+        </>
+    );
+}
+
 interface FactsProps {
     accountName: string | null;
     date: string;
@@ -136,6 +171,7 @@ function EntryFacts({ accountName, date, isTransfer, note, row, t }: FactsProps)
                     {date}
                 </Text>
             </FactRow>
+            <EmailFacts id={row.id} isTransfer={isTransfer} />
             {note === "" ? null : (
                 <FactRow label={isTransfer ? t("transfers.field.note") : t("transaction.field.notes")}>
                     <Text className="text-foreground text-body flex-1" numberOfLines={4}>

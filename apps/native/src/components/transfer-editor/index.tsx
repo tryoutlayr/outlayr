@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmountNumpad } from "@/components/amount-numpad";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { LinkRow } from "@/components/list/list-row";
+import { MatchedEmails } from "@/components/matched-emails";
 import { Text } from "@/components/text";
 import { TransactionFormAmountPad } from "@/components/transaction-form/amount-pad";
 import { TransactionFormCta } from "@/components/transaction-form/cta";
@@ -911,6 +912,8 @@ export default function TransferEditor({
                         }}
                         rest={rest}
                     />
+
+                    <MatchedEmails saved={saved} />
 
                     {unlink === undefined ? null : (
                         <Pressable

@@ -10,6 +10,7 @@ import { useLanguage, useTranslation } from "@/i18n/context";
 import { TRIGGERS_IN_SHORTCUTS } from "@/lib/wallet-shortcut";
 
 import { useBanksRow } from "./hub-banks-row";
+import { useEmailsRow } from "./hub-emails-row";
 
 export interface HubAutologRow {
     readonly key: string;
@@ -55,6 +56,10 @@ export function useHubAutologRows(db: Database): readonly HubAutologRow[] {
     const banksRow = useBanksRow();
     if (banksRow !== null) {
         rows.push(banksRow);
+    }
+    const emailsRow = useEmailsRow();
+    if (emailsRow !== null) {
+        rows.push(emailsRow);
     }
     return rows;
 }

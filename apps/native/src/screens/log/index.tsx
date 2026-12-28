@@ -72,6 +72,7 @@ import { paywallHref } from "@/domain/paywall-trigger";
 import { mergeByRecency } from "@/domain/transfer-log-rows";
 import type { TransferLogRow } from "@/domain/transfer-log-rows";
 import { useAiGate } from "@/hooks/use-ai-gate";
+import { useHeldBankEmails } from "@/hooks/use-bank-emails";
 import { useReviewAsk } from "@/hooks/use-review-ask";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { shareDayCard } from "@/lib/day-card-share";
@@ -500,6 +501,7 @@ export function Log() {
         "subscriptions",
         !noRows && listFilter === "all" && upcomingRows.some((row) => row.recurringType !== RECURRING_TYPE.none)
     );
+    const heldEmails = useHeldBankEmails().length;
     const reviewRows = useReviewQueue(db).filter((row) => !goesWithPendingDelete(row, pendingId, pendingCuotas));
     const { authorKey, authorOf } = useEntryAuthors([
         ...reviewRows,
@@ -653,6 +655,8 @@ export function Log() {
             <LogTravelZone db={db} />
             {listFilter === "all" ? (
                 <LogReview
+                    db={db}
+                    held={heldEmails}
                     zone={zone}
                     authorOf={authorOf}
                     currency={currency}

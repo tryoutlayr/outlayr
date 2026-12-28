@@ -51,6 +51,7 @@ type SettingsData = typeof import("@/content/settings-data.content").default;
 type SettingsFeatureLab = typeof import("@/content/settings-feature-lab.content").default;
 type SettingsIntegrations = typeof import("@/content/settings-integrations.content").default;
 type SettingsNotifications = typeof import("@/content/settings-notifications.content").default;
+type SettingsBankEmails = typeof import("@/content/settings-bank-emails.content").default;
 type SettingsBanks = typeof import("@/content/settings-banks.content").default;
 type SettingsWallet = typeof import("@/content/settings-wallet.content").default;
 type SettingsWebhooks = typeof import("@/content/settings-webhooks.content").default;
@@ -102,6 +103,7 @@ export const DICTIONARY_KEYS = [
     "settings",
     "settings-account",
     "settings-account-panel",
+    "settings-bank-emails",
     "settings-banks",
     "settings-controls",
     "settings-data",
@@ -163,6 +165,7 @@ type Content =
     | SettingsFeatureLab["content"]
     | SettingsIntegrations["content"]
     | SettingsNotifications["content"]
+    | SettingsBankEmails["content"]
     | SettingsBanks["content"]
     | SettingsWallet["content"]
     | SettingsWebhooks["content"]

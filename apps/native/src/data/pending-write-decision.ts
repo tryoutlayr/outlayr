@@ -320,10 +320,14 @@ function sameCharge(write: PendingWrite, facts: PendingWriteFacts, account: Matc
             )
             .map((entry) => entry.txId)
     );
+    // A bank email's entry arrives by sync, so this phone's ledger never held it.
+    const known = new Set(ledger.map((entry) => entry.txId));
+    const synced = (row: FiledRow) =>
+        row.unreviewed && !known.has(row.id) && Math.abs(write.date - row.date.getTime()) <= WALLET_DEDUPE_WINDOW_MS;
     const merchant = merchantOf(write.note);
     const matches = facts.filed
         .filter((row) => {
-            if (!ids.has(row.id) || row.income !== write.income) {
+            if (!(ids.has(row.id) || synced(row)) || row.income !== write.income) {
                 return false;
             }
             if (account && row.accountId && row.accountId !== account.id) {

@@ -267,6 +267,32 @@ describe("a bank push for a Wallet tap", () => {
     });
 });
 
+describe("a bank push for a charge its email already filed", () => {
+    const emailed = row("tx-email", { note: "" });
+    const paid = (id: string) => push(id, "You paid $6.40 at Blue Bottle", { card: "Payoneer" });
+
+    it("merges into the entry that synced in, once", () => {
+        const first = decidePendingWrite(paid("first"), facts({ filed: [emailed] }));
+        expect(first).toMatchObject({ kind: "merge", txId: "tx-email" });
+
+        const fed = filedAs("first", "tx-email", { source: "notification:payoneer" });
+        const second = decidePendingWrite(paid("second"), facts({ filed: [emailed], ledger: [fed] }));
+        expect(second.kind).toBe("file");
+    });
+
+    it("stays its own purchase next to an entry the user typed or another account paid", () => {
+        const banks = [
+            { currency: "USD", id: "acc-payoneer", name: "Payoneer" },
+            { currency: "USD", id: "acc-chase", name: "Chase" },
+        ];
+        const typed = facts({ banks, filed: [row("tx-typed", { unreviewed: false })] });
+        const elsewhere = facts({ banks, filed: [row("tx-chase", { accountId: "acc-chase" })] });
+
+        expect(decidePendingWrite(paid("push"), typed).kind).toBe("file");
+        expect(decidePendingWrite(paid("push"), elsewhere).kind).toBe("file");
+    });
+});
+
 describe("a push that reverses an earlier charge", () => {
     const MINUTE = 60 * 1000;
     const DAY = 24 * HOUR;

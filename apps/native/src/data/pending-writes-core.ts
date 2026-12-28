@@ -226,11 +226,12 @@ type Batch = Pick<PendingWriteFacts, "access" | "captured" | "ledger" | "usage">
     repayment: NotificationDebt | null;
 };
 
-const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(db: Database, ledger: Batch["ledger"]) {
+const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(
+    db: Database,
+    ledger: Batch["ledger"],
+    write: PendingWrite
+) {
     const ids = [...new Set(ledger.map((entry) => entry.txId))];
-    if (ids.length === 0) {
-        return [];
-    }
     const rows = yield* attempt("read", () =>
         db
             .select({
@@ -245,7 +246,24 @@ const filedRows = Effect.fn("PendingWrites.filedRows")(function* filedRows(db: D
                 unreviewed: transactions.unreviewed,
             })
             .from(transactions)
-            .where(and(inArray(transactions.id, ids), isNull(transactions.deletedAt)))
+            .where(
+                and(
+                    isNull(transactions.deletedAt),
+                    or(
+                        inArray(transactions.id, ids),
+                        and(
+                            eq(transactions.unreviewed, true),
+                            isNull(transactions.feeForId),
+                            isNull(transactions.transferId),
+                            between(
+                                transactions.date,
+                                new Date(write.date - WALLET_DEDUPE_WINDOW_MS),
+                                new Date(write.date + WALLET_DEDUPE_WINDOW_MS)
+                            )
+                        )
+                    )
+                )
+            )
     );
     for (const id of ids) {
         if (!id.startsWith(LOAN_PREFIX)) {
@@ -357,7 +375,7 @@ const gatherFacts = Effect.fn("PendingWrites.gatherFacts")(function* gatherFacts
             lookups: yield* readRemoteEnrichment(db),
         },
         deviceCurrency: firstLocale()?.currencyCode ?? null,
-        filed: yield* filedRows(db, batch.ledger),
+        filed: yield* filedRows(db, batch.ledger, write),
         ledgerCurrency: yield* Meta.get(db, "currency"),
         loans: yield* openLoans(db, accounts, write, now),
         subscriptions: yield* openSubscriptions(db, write),
@@ -627,7 +645,7 @@ const reverseDecision = Effect.fn("PendingWrites.reverseDecision")(function* rev
         db,
         Effect.gen(function* reverse() {
             // The editor can commit between the decision and this transaction.
-            const filed = yield* filedRows(db, ledger);
+            const filed = yield* filedRows(db, ledger, write);
             if (reversedMatch(write, { filed, ledger }, decision.account)?.id !== decision.txId) {
                 return ledger;
             }
