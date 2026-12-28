@@ -108,7 +108,7 @@ const insertFee = Effect.fn("Transfers.insertFee")(function* insertFee(
         db.insert(transactions).values({
             ...feeColumns(input, side, fee, amountUsd, { calendar, now }),
             categoryId: null,
-            id: newId(),
+            id: newId("fees"),
             income: false,
             transferId,
         })
@@ -196,7 +196,7 @@ export const stageTransfer = Effect.fn("Transfers.stageTransfer")(function* stag
 ) {
     yield* assertMovable("create", input);
     const now = yield* DateTime.nowAsDate;
-    const id = newId();
+    const id = newId("transfers");
     const { feesUsd, fromAmountUsd, toAmountUsd } = yield* freezeLegs(db, "create", input);
     const write = Effect.gen(function* write() {
         const { calendar } = zonedCalendar(yield* ledgerZoneOf(db));

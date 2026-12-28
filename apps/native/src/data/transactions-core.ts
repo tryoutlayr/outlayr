@@ -330,7 +330,7 @@ const writeFee = Effect.fn("Transactions.writeFee")(function* writeFee(
         return;
     }
     if (existing === null) {
-        yield* query(operation, () => db.insert(transactions).values({ ...values, id: newId(), updatedAt: now }));
+        yield* query(operation, () => db.insert(transactions).values({ ...values, id: newId("fees"), updatedAt: now }));
         return;
     }
     yield* query(operation, () =>
@@ -406,11 +406,13 @@ const insertEntry = Effect.fn("Transactions.insertEntry")(function* insertEntry<
     input: TransactionInput,
     options: CreateOptions<E>
 ) {
-    const id = options.id ?? newId();
+    const id = options.id ?? newId("transactions");
     const row = yield* toRow(db, id, input);
     const fee = input.fee == null ? null : yield* cardFeeValues(db, id, feePurchase(row, input.paidTotal), input.fee);
     yield* query("create", () =>
-        db.insert(transactions).values(fee === null ? [row] : [row, { ...fee, id: newId(), updatedAt: row.updatedAt }])
+        db
+            .insert(transactions)
+            .values(fee === null ? [row] : [row, { ...fee, id: newId("fees"), updatedAt: row.updatedAt }])
     );
     if (options.inSameTransaction) {
         yield* options.inSameTransaction(id);
