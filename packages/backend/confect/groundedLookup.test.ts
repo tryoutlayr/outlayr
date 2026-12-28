@@ -86,6 +86,16 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         });
     });
 
+    it("tells a search that found nothing from one that failed", async () => {
+        const nothing = JSON.stringify({ categoryName: null, domain: null, merchantName: null, tags: [] });
+        const answered = async (step: FakeResponseStep) =>
+            (await callLookup(searchModel(step), { ...BASE_ARGS, accountScope: "acve" })).answered;
+
+        await expect(answered(searched(nothing, ["https://unrelated.example/"]))).resolves.toBeTruthy();
+        await expect(answered(searched("I could not tell.", ["https://unrelated.example/"]))).resolves.toBeFalsy();
+        await expect(answered({ text: nothing })).resolves.toBeFalsy();
+    });
+
     it("does not retry a failed provider call", async () => {
         const throwing = fakeModel([fails("network down")], {
             feature: "grounded_lookup",

@@ -178,6 +178,8 @@ export interface GroundedAnswer {
 
 export interface GroundedCallOutcome {
     answer: GroundedAnswer;
+    /** False when the reply made no sense or no search came back: finding nothing then says nothing. */
+    answered: boolean;
     candidate: KnowledgeCandidate & { merchantName: string | null };
     inputTokens: number;
     outputTokens: number;
@@ -187,6 +189,7 @@ export interface GroundedCallOutcome {
 
 export interface GroundedResult {
     answer: GroundedAnswer;
+    answered: boolean;
     modelId: string;
 }
 
@@ -307,6 +310,7 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
 
     return {
         answer,
+        answered: output !== UNPARSEABLE_GROUNDED_OUTPUT && result.searches > 0,
         candidate,
         inputTokens: result.inputTokens,
         outputTokens: result.outputTokens,
@@ -429,7 +433,7 @@ export const groundedAnswer: (
             searchCalls: outcome.searchCalls,
         })
     );
-    const result: GroundedResult = { answer: outcome.answer, modelId };
+    const result: GroundedResult = { answer: outcome.answer, answered: outcome.answered, modelId };
     return result;
 }, Effect.orDie);
 

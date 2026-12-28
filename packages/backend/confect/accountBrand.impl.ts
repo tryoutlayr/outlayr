@@ -78,7 +78,7 @@ const find = FunctionImpl.make(
                 },
                 model
             );
-            if (result === null) {
+            if (result === null || !result.answered) {
                 // Nothing was learned, so it must not use up the one search a day this company gets.
                 yield* Effect.promise(() => rateLimiter.reset(ctx, "groundedPerKey", { key }));
                 return NOT_ASKED;
