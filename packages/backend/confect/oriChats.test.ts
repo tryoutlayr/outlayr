@@ -179,6 +179,23 @@ describe("Ori's saved chats", () => {
         await expect(stored(t)).resolves.toStrictEqual([]);
     });
 
+    it("a deleted chat's reply tried again can't write into the chat that took its thread id", async () => {
+        const t = convexTest(schema, modules);
+        const { app, ask, request } = await person(t);
+        const failed = await ask("run-1", ASKED);
+        await failed.runs.update("run-1", { status: "failed" });
+        await app.mutation(api.oriChats.remove, { threadId: THREAD });
+        const fresh = said("u9", "a new start");
+        await ask("run-2", fresh);
+
+        const again = request();
+        await again.messages.loadThread(THREAD);
+        await again.runs.createOrResume({ runId: "run-1", startedAt: Date.now(), threadId: THREAD });
+        await again.messages.saveThread(THREAD, [fresh, ASKED]);
+
+        await expect(request().messages.loadThread(THREAD)).resolves.toStrictEqual([fresh]);
+    });
+
     it("erasing a deleted chat leaves the runs of the one that took its thread id", async () => {
         const t = convexTest(schema, modules);
         const { app, ask, request } = await person(t);

@@ -114,10 +114,6 @@ const chatToOpen = Effect.fn("OriChats.chatToOpen")(function* chatToOpen(
     ctx: MutationCtx,
     { chatId, threadId, userId }: Schema.Struct.Type<typeof openRunArgs>
 ) {
-    // Only here does a chat begin, so an erased account can't get one back.
-    if (!(yield* isLive(ctx, userId))) {
-        return null;
-    }
     if (chatId !== null) {
         const seen = yield* Effect.promise(() => ctx.db.get(chatId));
         return seen?.userId === userId ? seen._id : null;
@@ -148,6 +144,10 @@ export const openRun = Effect.fn("OriChats.openRun")(function* openRun(
     const { record, runId, startedAt, status, threadId, userId } = args;
     const runningSince = yield* Clock.currentTimeMillis;
     const existing = yield* findRun(ctx.db, userId, runId);
+    // Only here does a chat begin, so an erased account can't get one back.
+    if (!(yield* isLive(ctx, userId))) {
+        return { chatId: null, record: existing?.record ?? record };
+    }
     if (existing !== null) {
         yield* Effect.promise(() => ctx.db.patch(existing._id, { runningSince }));
         const chat = yield* Effect.promise(() => ctx.db.get(existing.chatId));
