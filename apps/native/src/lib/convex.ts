@@ -50,6 +50,15 @@ export function isCloudAccount(): boolean {
     return cloudSession === "account";
 }
 
+export function currentCloudAccount(): string | null {
+    return cloudAccountId;
+}
+
+/** Whether calls go out as the account a ledger syncs as. A session still connecting could turn out to be anyone's. */
+export function callsRunAs(subject: string | null): boolean {
+    return subject === null || cloudAccountId === subject;
+}
+
 export function subscribeCloudAuthenticated(listener: () => void): () => void {
     authListeners.add(listener);
     return () => {

@@ -11,13 +11,14 @@ vi.mock("@/lib/active-profile", async (importOriginal) => ({
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
+import { setCloudSession } from "@/lib/convex";
 import { subscribeEraseCleanup } from "@/lib/erase-cleanup";
 import { asCloudCall } from "@/lib/fake-cloud";
 import * as JoinedProfiles from "@/lib/joined-profiles";
 
 import { Meta } from "./app-meta-core";
 import type { PullFn } from "./sync-engine-core";
-import { outboxPendingCount, setSyncEnabled } from "./sync-outbox-core";
+import { enableSyncForAccount, outboxPendingCount, setSyncEnabled } from "./sync-outbox-core";
 import * as SyncStore from "./sync-store";
 
 const AT = new Date(1000);
@@ -46,13 +47,16 @@ const inbox = (onCall: () => void) => ({
     }),
 });
 
-const syncWith = (db: Database, pull: PullFn) =>
+const syncWith = (db: Database, pull: PullFn, onPush: () => void = () => undefined) =>
     Effect.runPromise(
         SyncStore.make.pipe(
             Effect.flatMap((store) => store.sync(db)),
             Effect.provideService(SyncStore.SyncTransport, {
                 pull,
-                push: asCloudCall(async () => ({ accepted: 0, nextSeq: 1, skipped: 0 })),
+                push: asCloudCall(async () => {
+                    onPush();
+                    return { accepted: 0, nextSeq: 1, skipped: 0 };
+                }),
             }),
             Effect.provideService(
                 SyncStore.InboxTransport,
@@ -222,4 +226,17 @@ test("a signed-out pass sets the flag, keeps the queue, skips the inbox, and a c
     await Effect.runPromise(store.stamp(db));
     await expect(Effect.runPromise(Meta.get(db, "syncSignedOut"))).resolves.toBe(false);
     await expect(Effect.runPromise(Meta.get(db, "syncedAt"))).resolves.not.toBeNull();
+});
+
+test.each(["account-b", null])("keeps the outbox when the session becomes %s while a push is out", async (next) => {
+    const db = migratedDatabase();
+    await Effect.runPromise(enableSyncForAccount(db, "account-a"));
+    await addTransaction(db, "offline");
+    setCloudSession("account", "account-a");
+
+    const pass = syncWith(db, emptyPull, () => setCloudSession(next === null ? null : "account", next));
+
+    await expect(pass).rejects.toMatchObject({ stage: "signedOut" });
+    setCloudSession(null);
+    await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(1);
 });

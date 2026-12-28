@@ -42,16 +42,16 @@ export const resolveLedger = Effect.fn("ProfileLedger.resolve")(function* resolv
     profileId: string | undefined
 ) {
     if (profileId === undefined) {
-        return { joined: false, key: accountId, ownerId: accountId };
+        return { joined: false, key: accountId, member: null, ownerId: accountId };
     }
     const row = yield* membership(profileId, accountId);
     if (row === null) {
-        return { joined: false, key: syncOwner(accountId, profileId), ownerId: accountId };
+        return { joined: false, key: syncOwner(accountId, profileId), member: null, ownerId: accountId };
     }
     if (row.leftAt !== null) {
         return yield* new NotProfileMember();
     }
-    return { joined: true, key: syncOwner(row.ownerId, profileId), ownerId: row.ownerId };
+    return { joined: true, key: syncOwner(row.ownerId, profileId), member: row, ownerId: row.ownerId };
 });
 
 // The owner's registry row wins once it has synced; until then the look the owner sent with the invite stands in.

@@ -173,6 +173,20 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
   Keys are client-written, so a push drops another person's key unless that ledger already names
   it (`withoutForeignPhoto` in `confect/sync.impl.ts`); membership covers keys stored before that,
   such as a restored archive's.
+  On the device a joined ledger is a replica of the account that joined it, so sign-in never offers
+  or adopts it. While its file syncs as another account it opens for nobody else: sign-in lands on
+  Personal, the sync and photo passes stay paused, and an invite, a switch or a move into it is
+  refused. The file waits, unsent entries included, until that account returns. One with nothing
+  unsent is deleted when the signed-in account isn't a member. An answer that arrives after another
+  account signed in counts as signed out, so the outbox stays.
+- **Erasing a shared profile is its owner's call.** `pushFor` skips a member's erase and hands
+  the stored rows back (`shareVerdict`). An erase stamps every row it changes with one instant and
+  gives its entries the zero date, so the instant kept in `profileMembers.refusedErase` ties the
+  undated rows to it. The stored rows stay as they were: only that member's pulls carry the later
+  `restoredAt` that beats their tombstones (`servedToMember`), and `storedFromMember` takes it off
+  that member's edits, for the last 50 erases. Stored, it would beat the owner's unsent edits, and every
+  later phone edit of a budget, split, photo, attachment or account, which have no local
+  `restoredAt`.
 - **The registry** is the synced `profiles` table, and only Personal's file holds rows. Another
   profile reads it over a second connection (`src/data/profile-registry.ts`); edits made there
   queue in Personal's outbox and push on the next launch into Personal.

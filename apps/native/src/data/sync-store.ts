@@ -10,6 +10,7 @@ import type { SyncLimit } from "@/domain/sync-limit";
 import { activeProfileId } from "@/lib/active-profile";
 import { syncTransport } from "@/lib/cloud-sync";
 import { inboundWritesTransport } from "@/lib/cloud-webhooks";
+import { callsRunAs } from "@/lib/convex";
 import { requestEraseCleanup } from "@/lib/erase-cleanup";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
@@ -20,7 +21,13 @@ import { deletedProfilesOwed, knowsErase, retireProfiles } from "./profile-regis
 import { seedHomeTimeZone } from "./settings-core";
 import { runSync } from "./sync-engine-core";
 import type { SyncCoreError } from "./sync-engine-core";
-import { getSyncCursor, isSyncEnabled, outboxPendingCount, setSyncedAt } from "./sync-outbox-core";
+import {
+    getSyncAccountSubject,
+    getSyncCursor,
+    isSyncEnabled,
+    outboxPendingCount,
+    setSyncedAt,
+} from "./sync-outbox-core";
 import type { SyncOutboxError } from "./sync-outbox-core";
 import { invalidateAll } from "./table-invalidation";
 
@@ -71,7 +78,19 @@ export const make = Effect.gen(function* make() {
 
     const sync = Effect.fn("SyncStore.sync")(function* sync(db: Database) {
         const inbox = yield* InboxTransport;
-        const { caughtUp, heldByLimit, tables } = yield* runSync(db, transport).pipe(
+        const subject = yield* getSyncAccountSubject(db).pipe(surfaced("gate"));
+        // The session can end or change hands while a pass is out. Calls then read as signed out, so the outbox stays
+        // for the account this ledger syncs as.
+        const asSubject = <A, E>(call: Effect.Effect<A | null, E>) =>
+            Effect.suspend(() =>
+                callsRunAs(subject)
+                    ? call.pipe(Effect.map((answer) => (callsRunAs(subject) ? answer : null)))
+                    : Effect.succeed(null)
+            );
+        const { caughtUp, heldByLimit, tables } = yield* runSync(db, {
+            pull: (args) => asSubject(transport.pull(args)),
+            push: (args) => asSubject(transport.push(args)),
+        }).pipe(
             // Before `surfaced` folds a dead session into a pass failure: the flag is the one failure Settings shows.
             Effect.catchTags({
                 SyncSignedOut: (error) =>

@@ -9,13 +9,14 @@ import { reopenDrains } from "@/data/pending-writes";
 import { pendingPhotoUploads, uploadPhotos } from "@/data/photo-sync-core";
 import { deleteProfileLedger, profileLedgerDeletionPending, profileLedgerExists } from "@/data/profile-ledger-files";
 import { profileRegistry } from "@/data/profile-registry";
-import { prepareProfileLedger } from "@/data/profiles";
+import { ensureReplica, departedLedgerWaitsFor, prepareProfileLedger } from "@/data/profiles";
 import { SyncStore } from "@/data/sync-store";
 import type { Database } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { activeProfileId, retargetProfileSwitch } from "@/lib/active-profile";
 import { photoTransport } from "@/lib/cloud-photos";
-import { cloudMutation, cloudQuery, isCloudAccount } from "@/lib/convex";
+import { membershipLost } from "@/lib/cloud-sync";
+import { cloudMutation, cloudQuery, currentCloudAccount } from "@/lib/convex";
 import {
     isJoinedProfile,
     joinedProfilesCache,
@@ -59,18 +60,39 @@ const cacheAfterLeaving = (current: JoinedProfilesCache, id: string): JoinedProf
     joined: current.joined.filter((entry) => entry.profileId !== id),
 });
 
+// The joined list leaves out the account's own profiles, so a missing one is not proof it left. Only a refusal is.
+const ownStanding = Effect.fn("JoinedProfiles.ownStanding")(function* ownStanding(profileId: string) {
+    return yield* cloudQuery(api.sync.pullSinceV2, { cursor: 0, limit: 1, profileId }).pipe(
+        Effect.map((page) => (page === null ? "unknown" : "open")),
+        Effect.catch((error) => Effect.succeed(membershipLost(error) ? "left" : "unknown"))
+    );
+});
+
 const retireDeparted = Effect.fn("JoinedProfiles.retireDeparted")(function* retireDeparted(
     operation: typeof ProfileSharingOperation.Type,
-    id: string
+    id: string,
+    accountId: string
 ) {
     // The ledger this runtime has open cannot be deleted under it, so the next launch retires it.
     if (id === activeProfileId()) {
         return;
     }
-    yield* Effect.sync(() => retireLedger(id));
-    yield* deleteProfileLedger(id);
-    if (profileLedgerDeletionPending(id)) {
+    const waitsFor = yield* departedLedgerWaitsFor(id, accountId);
+    // It stays listed as departed, so a later pass asks again once that account has been back.
+    if (waitsFor === "another") {
         return;
+    }
+    const standing = waitsFor === "self" ? yield* ownStanding(id) : "left";
+    // The answer only speaks for the account that asked.
+    if (standing === "unknown" || currentCloudAccount() !== accountId) {
+        return;
+    }
+    if (standing === "left") {
+        yield* Effect.sync(() => retireLedger(id));
+        yield* deleteProfileLedger(id);
+        if (profileLedgerDeletionPending(id)) {
+            return;
+        }
     }
     const current = joinedProfilesCache();
     if (!current.departed.includes(id)) {
@@ -84,13 +106,15 @@ const retireDeparted = Effect.fn("JoinedProfiles.retireDeparted")(function* reti
 
 export const reconcileJoinedProfiles = Effect.fn("JoinedProfiles.reconcile")(function* reconcile() {
     // Older backends answer a signed-out read with no memberships, which would read as every shared ledger revoked.
-    if (!isCloudAccount()) {
+    const accountId = currentCloudAccount();
+    if (accountId === null) {
         return;
     }
     const before = joinedProfilesWrites();
     const server = yield* cloudQuery(api.profileSharing.joinedV2, {});
-    // A join that wrote while this query was in flight would read as departed and lose its ledger.
-    if (joinedProfilesWrites() !== before) {
+    // A join that wrote while this query was in flight would read as departed and lose its ledger, and an account that
+    // signed in meanwhile has a list of its own.
+    if (joinedProfilesWrites() !== before || currentCloudAccount() !== accountId) {
         return;
     }
     const activeId = activeProfileId();
@@ -115,7 +139,7 @@ export const reconcileJoinedProfiles = Effect.fn("JoinedProfiles.reconcile")(fun
     }
     for (const id of plan.cache.departed) {
         if (id !== droppedActiveId) {
-            yield* retireDeparted("reconcile", id);
+            yield* retireDeparted("reconcile", id, accountId);
         }
     }
 }, ledgerMoves.withPermits(1));
@@ -156,9 +180,9 @@ export const joinProfileCommand = createRuntimeCommand(appRuntime, {
                 operation: "join",
             });
         }
-        if (!profileLedgerExists(profileId)) {
-            yield* prepareProfileLedger(profileId, input.from, undefined, { replicaFor: accountId });
-        }
+        yield* profileLedgerExists(profileId)
+            ? ensureReplica(profileId, accountId)
+            : prepareProfileLedger(profileId, input.from, undefined, { replicaFor: accountId });
         yield* settleLedger(input.from);
         yield* withRollback(enter(profileId));
         return claim.status;

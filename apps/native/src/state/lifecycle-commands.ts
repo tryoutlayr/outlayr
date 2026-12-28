@@ -1,3 +1,4 @@
+import { api } from "@outlayr/backend/convex/_generated/api";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -9,12 +10,19 @@ import { buildArchive, restoreArchive } from "@/data/archive-core";
 import { eraseData } from "@/data/erase";
 import { clearResidue } from "@/data/erased-traces";
 import type { ResidueStores } from "@/data/erased-traces";
-import { completeAdoption, localLedgerState, prepareAccountAdoption, runAdoption } from "@/data/ledger-adoption";
+import {
+    belongsToAnotherAccount,
+    completeAdoption,
+    localLedgerState,
+    prepareAccountAdoption,
+    runAdoption,
+} from "@/data/ledger-adoption";
 import { deferAccount, finishFirstRun } from "@/data/onboarding-core";
 import { reconcilePhotos } from "@/data/photo-store-core";
 import type { PhotoFiles } from "@/data/photo-store-core";
 import { downloadEveryPhoto } from "@/data/photo-sync-core";
 import { deviceHasProfiles, ownsActiveLedger } from "@/data/profile-registry";
+import { enableReplica } from "@/data/profiles";
 import { isSyncEnabled } from "@/data/sync-outbox-core";
 import { pickCardAccount } from "@/data/wallet-state-core";
 import { tombstoneProfiles, wipePersonal } from "@/data/whole-erase";
@@ -25,11 +33,14 @@ import { runtimeLanguage } from "@/i18n/runtime";
 import { activeProfileId } from "@/lib/active-profile";
 import { adoptionEngine } from "@/lib/adoption-engine";
 import { photoTransport } from "@/lib/cloud-photos";
+import { cloudQuery } from "@/lib/convex";
+import { isSharedLedger } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
 import { askErasure, whoErases } from "./ori-erasures";
 import { leavingGuest, settleOutcomesSoon } from "./ori-outcomes";
+import { leaveForPersonal } from "./profiles-commands";
 
 export const finishFirstRunCommand = createRuntimeCommand(appRuntime, {
     execute: (db: Database) => finishFirstRun(db),
@@ -134,11 +145,44 @@ export const restoreArchiveWithPhotos = Effect.fn("Lifecycle.restoreArchive")(
     }
 );
 
+// A joined profile is a copy of its owner's ledger, so signing in never offers it or pushes it whole. The account it
+// already syncs as carries on, and any other lands on Personal. Null for a profile that is the account's own.
+const reconcileJoinedLedger = Effect.fn("Adoption.reconcileJoinedLedger")(function* reconcileJoinedLedger(
+    profileId: string,
+    db: Database,
+    accountId: string
+) {
+    // The cache can predate this sign-in, so it proves the profile is shared but not that this account is in it.
+    const shared = isSharedLedger(profileId);
+    const anothers = yield* belongsToAnotherAccount(db, accountId);
+    if (!(shared && anothers)) {
+        const memberships = yield* cloudQuery(api.profileSharing.joinedV2, {});
+        if (memberships === null) {
+            return "defer";
+        }
+        const member = memberships.some((entry) => entry.profileId === profileId);
+        if (!(shared || member)) {
+            return null;
+        }
+        if (member && !anothers) {
+            yield* enableReplica(db, accountId);
+            return "settled";
+        }
+    }
+    yield* leaveForPersonal(db);
+    return "defer";
+});
+
 export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* reconcile(input: {
     accountId: string;
     db: Database;
 }) {
     const { accountId, db } = input;
+    const profileId = activeProfileId();
+    const joined = profileId === undefined ? null : yield* reconcileJoinedLedger(profileId, db, accountId);
+    if (joined !== null) {
+        return joined;
+    }
     yield* prepareAccountAdoption(db, accountId);
     const engine = adoptionEngine(db);
     const remote = engine ? yield* engine.accountLedger() : "unknown";
@@ -150,7 +194,7 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
         return "defer";
     }
     // The phone that made a profile chose its currency, and only a push carries it to the account other phones read.
-    const madeHere = plan === "fresh" && activeProfileId() !== undefined && (yield* Meta.get(db, "profileMadeHere"));
+    const madeHere = plan === "fresh" && profileId !== undefined && (yield* Meta.get(db, "profileMadeHere"));
     const actions = madeHere ? adoptionActions("adopt") : adoptionActions(plan);
     if (actions) {
         yield* completeAdoption(db, engine, actions, accountId);

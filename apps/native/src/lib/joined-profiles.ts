@@ -76,6 +76,11 @@ export function isJoinedProfile(profileId: string): boolean {
     return joinedProfilesCache().joined.some((entry) => entry.profileId === profileId);
 }
 
+/** Also true of a departed profile, whose file can still wait for the account it syncs as. */
+export function isSharedLedger(profileId: string): boolean {
+    return isJoinedProfile(profileId) || joinedProfilesCache().departed.includes(profileId);
+}
+
 export function activeLedgerIsJoined(): boolean {
     const active = activeProfileId();
     return active !== undefined && isJoinedProfile(active);
