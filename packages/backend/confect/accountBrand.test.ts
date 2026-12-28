@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
+import { isNameOfSite } from "./accountBrand";
 import { authenticatedAs, modules, seedAuthUser, seedProUser } from "./test.helpers";
 
 const ASK = {
@@ -104,5 +105,17 @@ describe("accountBrand.find", () => {
             brand: { domain: "takenos.com", name: "Takenos" },
         });
         expect(outside).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ["Chase", "chase.com", true],
+        ["Banco de Venezuela", "www.bancodevenezuela.com", true],
+        ["Cash App", "cash.app", true],
+        ["Crédit Agricole", "credit-agricole.fr", true],
+        ["Northbank Ann", "annual.northbank.com", false],
+        ["Chase Ann", "chase.com", false],
+        ["App", "cash.app", false],
+    ])("%s is the name of %s: %s", (company, domain, expected) => {
+        expect(isNameOfSite(company, domain)).toBe(expected);
     });
 });

@@ -399,13 +399,13 @@ describe("runGroundedLookup guards (ADR-11 order)", () => {
             );
         };
         await share("first", "Chase Alice Personal Savings", "chase.com");
-        await share("second", "Chase A", "chase.com");
+        await share("second", "Northbank Ann", "annual.northbank.com");
         await share("third", "Bank of America", "bankofamerica.com");
         const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
-        expect(JSON.stringify(rows)).not.toMatch(/alice|chase/iu);
-        expect(rows).toMatchObject([
-            { domain: "bankofamerica.com", key: "bank of america|acus", merchantName: "Bank of America" },
+        expect(rows.map(({ domain, merchantName }) => [merchantName, domain])).toStrictEqual([
+            ["Bank of America", "bankofamerica.com"],
         ]);
+        expect(JSON.stringify(rows)).not.toMatch(/alice/iu);
     });
 
     it("records spend without publishing a domain when the logo worker is unavailable", async () => {
