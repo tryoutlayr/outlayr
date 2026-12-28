@@ -1308,15 +1308,15 @@ const settingsBankEmails = {
             "pt-PT": "Adicione o seu endereço",
         }),
         "settings.bankEmails.gmail.add.body": t({
-            en: "Choose Add a forwarding address. Paste your private address, then choose Next, Proceed and OK.",
-            de: "Wähle „Weiterleitungsadresse hinzufügen“. Füge deine private Adresse ein und wähle dann „Weiter“, „Fortfahren“ und „OK“.",
-            es: "Elige Agregar una dirección de reenvío. Pega tu dirección privada y luego elige Siguiente, Continuar y Aceptar.",
+            en: "Choose Add a forwarding address. Paste your private address, then choose Next, Proceed and OK. Button missing? Reload Gmail.",
+            de: "Wähle „Weiterleitungsadresse hinzufügen“. Füge deine private Adresse ein und wähle dann „Weiter“, „Fortfahren“ und „OK“. Kein Button zu sehen? Lade Gmail neu.",
+            es: "Elige Agregar una dirección de reenvío. Pega tu dirección privada y luego elige Siguiente, Continuar y Aceptar. ¿No ves el botón? Recarga Gmail.",
             "es-ES":
-                "Elige Añadir una dirección de reenvío. Pega tu dirección privada y luego elige Siguiente, Continuar y Aceptar.",
-            fr: "Choisissez Ajouter une adresse de transfert. Collez votre adresse privée, puis choisissez Suivant, Continuer et OK.",
-            pt: "Escolha Adicionar um endereço de encaminhamento. Cole seu endereço privado e escolha Próxima, Continuar e OK.",
+                "Elige Añadir una dirección de reenvío. Pega tu dirección privada y luego elige Siguiente, Continuar y Aceptar. ¿No ves el botón? Recarga Gmail.",
+            fr: "Choisissez Ajouter une adresse de transfert. Collez votre adresse privée, puis choisissez Suivant, Continuer et OK. Le bouton n'apparaît pas ? Rechargez Gmail.",
+            pt: "Escolha Adicionar um endereço de encaminhamento. Cole seu endereço privado e escolha Próxima, Continuar e OK. Não vê o botão? Recarregue o Gmail.",
             "pt-PT":
-                "Escolha Adicionar um endereço de encaminhamento. Cole o seu endereço privado e escolha Próxima, Continuar e OK.",
+                "Escolha Adicionar um endereço de encaminhamento. Cole o seu endereço privado e escolha Próxima, Continuar e OK. Não vê o botão? Recarregue o Gmail.",
         }),
         "settings.bankEmails.gmail.add.waiting": t({
             en: "Waiting for Google",
@@ -1502,12 +1502,13 @@ const settingsBankEmails = {
             pt: "Encaminhe só o que corresponde",
         }),
         "settings.bankEmails.gmail.forward.body": t({
-            en: "Check Forward it to. Pick your Outlayr address, then choose Create filter.",
-            de: "Setze das Häkchen bei „Weiterleiten an“. Wähle deine Outlayr-Adresse und dann „Filter erstellen“.",
-            es: "Marca Reenviar a. Elige tu dirección de Outlayr y luego Crear filtro.",
-            fr: "Cochez Transférer à. Choisissez votre adresse Outlayr, puis Créer un filtre.",
-            pt: "Marque Encaminhar para. Escolha seu endereço do Outlayr e depois Criar filtro.",
-            "pt-PT": "Marque Encaminhar para. Escolha o seu endereço do Outlayr e depois Criar filtro.",
+            en: "Check Forward it to. Gmail may show another address, so pick your Outlayr one. Then choose Create filter.",
+            de: "Setze das Häkchen bei „Weiterleiten an“. Gmail zeigt eventuell eine andere Adresse, wähle also deine Outlayr-Adresse. Dann wähle „Filter erstellen“.",
+            es: "Marca Reenviar a. Gmail puede mostrar otra dirección, así que elige la de Outlayr. Luego elige Crear filtro.",
+            fr: "Cochez Transférer à. Gmail peut afficher une autre adresse : choisissez celle d'Outlayr. Puis choisissez Créer un filtre.",
+            pt: "Marque Encaminhar para. O Gmail pode mostrar outro endereço, então escolha o do Outlayr. Depois escolha Criar filtro.",
+            "pt-PT":
+                "Marque Encaminhar para. O Gmail pode mostrar outro endereço, por isso escolha o do Outlayr. Depois escolha Criar filtro.",
         }),
         "settings.bankEmails.gmail.forward.picture": t({
             en: "Gmail's filter actions, with Forward it to checked and your address picked",
