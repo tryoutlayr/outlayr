@@ -13,6 +13,7 @@ import { subscribeCloudAuthenticated, subscribeCloudReconnect } from "@/lib/conv
 import { DailyReminderSteps } from "@/lib/daily-reminder-sync";
 import { DueReminderPasses } from "@/lib/due-reminder-sync";
 import { EnrichmentSync } from "@/lib/enrichment-sync";
+import { finishErase } from "@/lib/erase-residue";
 import { syncInstallmentReminders } from "@/lib/installment-reminder-sync";
 import { subscribeJoinedReconcile } from "@/lib/joined-profiles";
 import { replateLogos } from "@/lib/logo-replate";
@@ -101,7 +102,7 @@ const outcomeReportsAtom = Atom.family((db: Database) =>
                     { concurrency: "unbounded" }
                 ).pipe(
                     Stream.buffer({ capacity: 1, strategy: "sliding" }),
-                    Stream.runForEach(() => settleOutcomes(db))
+                    Stream.runForEach(() => Effect.andThen(finishErase(db), settleOutcomes(db)))
                 );
             })
         )

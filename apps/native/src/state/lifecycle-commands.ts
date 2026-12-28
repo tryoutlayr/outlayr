@@ -7,6 +7,8 @@ import * as Schema from "effect/Schema";
 import { Meta } from "@/data/app-meta-core";
 import { buildArchive, restoreArchive } from "@/data/archive-core";
 import { eraseData } from "@/data/erase";
+import { clearResidue } from "@/data/erased-traces";
+import type { ResidueStores } from "@/data/erased-traces";
 import { completeAdoption, localLedgerState, prepareAccountAdoption, runAdoption } from "@/data/ledger-adoption";
 import { deferAccount, finishFirstRun } from "@/data/onboarding-core";
 import { reconcilePhotos } from "@/data/photo-store-core";
@@ -15,9 +17,11 @@ import { downloadEveryPhoto } from "@/data/photo-sync-core";
 import { deviceHasProfiles, ownsActiveLedger } from "@/data/profile-registry";
 import { isSyncEnabled } from "@/data/sync-outbox-core";
 import { pickCardAccount } from "@/data/wallet-state-core";
+import { tombstoneProfiles, wipePersonal } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
 import { adoptionActions, adoptionPlan } from "@/domain/ledger-adoption";
 import type { AdoptionActions } from "@/domain/ledger-adoption";
+import { runtimeLanguage } from "@/i18n/runtime";
 import { activeProfileId } from "@/lib/active-profile";
 import { adoptionEngine } from "@/lib/adoption-engine";
 import { photoTransport } from "@/lib/cloud-photos";
@@ -57,25 +61,49 @@ export const requireOwnLedger = Effect.fn("Lifecycle.requireOwnLedger")(function
 
 export const eraseDataCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Lifecycle.eraseData")(function* erase(input: {
-        billingId: string | null;
         db: Database;
         residue: Parameters<typeof eraseData>[2];
         scope: Parameters<typeof eraseData>[1];
     }) {
-        const { billingId, db, residue, scope } = input;
         yield* requireOwnLedger();
-        const erased = eraseData(db, scope, residue, deviceHasProfiles());
-        if (scope !== "everything") {
-            return yield* erased;
-        }
-        // Asked for first: an app closed in between would leave the chats, and nobody would know.
-        const userId = yield* whoErases(db, billingId);
-        if (userId !== null) {
-            yield* askErasure(userId);
-        }
-        yield* erased.pipe(Effect.ensuring(settleOutcomesSoon(db)));
+        yield* eraseData(input.db, input.scope, input.residue, deviceHasProfiles());
     }),
     label: "lifecycle:erase-data",
+});
+
+export class NotPersonalError extends Schema.TaggedError<NotPersonalError>()("NotPersonalError", {}) {
+    override get message(): string {
+        return "Everything can only be erased from Personal";
+    }
+}
+
+/** Everything the person has, here and on the server. What this phone can't do now is written down and done later. */
+export const eraseEverythingCommand = createRuntimeCommand(appRuntime, {
+    execute: Effect.fn("Lifecycle.eraseEverything")(function* eraseEverything(input: {
+        accountId: string | null;
+        billingId: string | null;
+        db: Database;
+        stores: ResidueStores;
+    }) {
+        const { db } = input;
+        // A profile has its own ledger open, and the request is kept in Personal's.
+        if (activeProfileId() !== undefined) {
+            return yield* new NotPersonalError();
+        }
+        const eraser = yield* whoErases(db, input);
+        const along = Effect.gen(function* ask() {
+            // The server tells an account which of its profiles are shared. Without one, none can be.
+            if (eraser?.isAccount !== true) {
+                yield* tombstoneProfiles(db, yield* Clock.currentTimeMillis, []);
+            }
+            if (eraser !== null) {
+                yield* askErasure(eraser);
+            }
+        });
+        yield* wipePersonal(db, runtimeLanguage(), along);
+        yield* clearResidue(db, input.stores).pipe(Effect.ensuring(settleOutcomesSoon(db)));
+    }),
+    label: "lifecycle:erase-everything",
 });
 
 export const exportArchive = Effect.fn("Lifecycle.exportArchive")(function* exportArchive(input: {

@@ -87,22 +87,41 @@ const settingsData = {
             fr: "Effacer",
             pt: "Apagar",
         }),
-        "settings.erase.confirmEverythingBody": t({
-            en: "Every transaction, recurring template, transfer, budget, photo and chat with Ori will be deleted. Your accounts, categories, savings goals, tags and settings are kept. This can't be undone.",
-            de: "Jeder Eintrag, jede wiederkehrende Vorlage, jede Umbuchung, jedes Budget, jedes Foto und jeder Chat mit Ori wird gelöscht. Deine Konten, Kategorien, Sparziele, Tags und Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
-            es: "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos, fotos y chats con Ori. Tus cuentas, categorías, metas de ahorro, etiquetas y configuración se conservan. Esto no se puede deshacer.",
+        "settings.erase.confirmBudgetsBody": t({
+            en: "Every transaction, recurring template, transfer, budget and photo in this profile will be deleted. Its accounts, categories, savings goals, tags and settings are kept. This can't be undone.",
+            de: "Jeder Eintrag, jede wiederkehrende Vorlage, jede Umbuchung, jedes Budget und jedes Foto in diesem Profil wird gelöscht. Konten, Kategorien, Sparziele, Tags und Einstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+            es: "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos y fotos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y configuración se conservan. Esto no se puede deshacer.",
             "es-ES":
-                "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos, fotos y chats con Ori. Tus cuentas, categorías, metas de ahorro, etiquetas y ajustes se conservan. Esto no se puede deshacer.",
-            fr: "Toutes les opérations, modèles récurrents, virements, budgets, photos et conversations avec Ori seront supprimés. Vos comptes, catégories, objectifs d'épargne, étiquettes et réglages sont conservés. Cette action est irréversible.",
-            pt: "Todos os lançamentos, modelos recorrentes, transferências, orçamentos, fotos e conversas com a Ori serão apagados. Suas contas, categorias, metas de economia, tags e ajustes são mantidos. Isso não pode ser desfeito.",
+                "Se eliminarán todas las transacciones, plantillas recurrentes, transferencias, presupuestos y fotos de este perfil. Sus cuentas, categorías, metas de ahorro, etiquetas y ajustes se conservan. Esto no se puede deshacer.",
+            fr: "Toutes les opérations, modèles récurrents, virements, budgets et photos de ce profil seront supprimés. Ses comptes, catégories, objectifs d'épargne, étiquettes et réglages sont conservés. Cette action est irréversible.",
+            pt: "Todos os lançamentos, modelos recorrentes, transferências, orçamentos e fotos deste perfil serão apagados. Suas contas, categorias, metas de economia, tags e ajustes são mantidos. Isso não pode ser desfeito.",
             "pt-PT":
-                "Todos os registos, modelos recorrentes, transferências, orçamentos, fotos e conversas com a Ori serão apagados. As suas contas, categorias, objetivos de poupança, etiquetas e definições são mantidos. Isto não pode ser desfeito.",
+                "Todos os registos, modelos recorrentes, transferências, orçamentos e fotos deste perfil serão apagados. As suas contas, categorias, objetivos de poupança, etiquetas e definições são mantidos. Isto não pode ser desfeito.",
+        }),
+        "settings.erase.confirmBudgetsTitle": t({
+            en: "Erase transactions and budgets?",
+            de: "Einträge und Budgets löschen?",
+            es: "¿Borrar transacciones y presupuestos?",
+            fr: "Effacer les opérations et les budgets ?",
+            pt: "Apagar lançamentos e orçamentos?",
+            "pt-PT": "Apagar registos e orçamentos?",
+        }),
+        "settings.erase.confirmEverythingBody": t({
+            en: "Everything you have in Outlayr will be deleted, on this device and all your others: accounts, transactions, transfers, budgets, goals, categories, tags, debts, installments, photos, your other profiles and your chats with Ori. Your banks, Notion, automations, assistants and shared links are disconnected.\n\nA device that is offline is erased when it connects again.\n\nYou stay signed in, and your plan and app settings are kept. Shared profiles are not touched.\n\nThis can't be undone.",
+            de: "Alles, was du in Outlayr hast, wird gelöscht, auf diesem und allen anderen Geräten: Konten, Einträge, Umbuchungen, Budgets, Ziele, Kategorien, Tags, Schulden, Raten, Fotos, deine anderen Profile und deine Chats mit Ori. Deine Banken, Notion, Automatisierungen, Assistenten und geteilten Links werden getrennt.\n\nEin Gerät ohne Verbindung wird gelöscht, sobald es wieder online ist.\n\nDu bleibst angemeldet, und dein Tarif und die App-Einstellungen bleiben erhalten. Geteilte Profile bleiben unberührt.\n\nDas lässt sich nicht rückgängig machen.",
+            es: "Se eliminará todo lo que tienes en Outlayr, en este dispositivo y en todos los demás: cuentas, transacciones, transferencias, presupuestos, metas, categorías, etiquetas, deudas, cuotas, fotos, tus otros perfiles y tus chats con Ori. Se desconectan tus bancos, Notion, automatizaciones, asistentes y enlaces compartidos.\n\nUn dispositivo sin conexión se borra cuando vuelva a conectarse.\n\nTu sesión sigue abierta, y tu plan y la configuración de la app se conservan. Los perfiles compartidos no se tocan.\n\nEsto no se puede deshacer.",
+            "es-ES":
+                "Se eliminará todo lo que tienes en Outlayr, en este dispositivo y en todos los demás: cuentas, transacciones, transferencias, presupuestos, metas, categorías, etiquetas, deudas, plazos, fotos, tus otros perfiles y tus chats con Ori. Se desconectan tus bancos, Notion, automatizaciones, asistentes y enlaces compartidos.\n\nUn dispositivo sin conexión se borra cuando vuelva a conectarse.\n\nTu sesión sigue abierta, y tu plan y los ajustes de la app se conservan. Los perfiles compartidos no se tocan.\n\nEsto no se puede deshacer.",
+            fr: "Tout ce que vous avez dans Outlayr sera supprimé, sur cet appareil et tous les autres : comptes, opérations, virements, budgets, objectifs, catégories, étiquettes, dettes, échéances, photos, vos autres profils et vos conversations avec Ori. Vos banques, Notion, automatisations, assistants et liens partagés sont déconnectés.\n\nUn appareil hors ligne est effacé dès qu'il se reconnecte.\n\nVous restez connecté, et votre formule et les réglages de l'app sont conservés. Les profils partagés ne sont pas touchés.\n\nCette action est irréversible.",
+            pt: "Tudo o que você tem no Outlayr será apagado, neste dispositivo e em todos os outros: contas, lançamentos, transferências, orçamentos, metas, categorias, tags, dívidas, parcelas, fotos, seus outros perfis e suas conversas com a Ori. Seus bancos, Notion, automações, assistentes e links compartilhados são desconectados.\n\nUm dispositivo sem conexão é apagado quando voltar a se conectar.\n\nSua sessão continua aberta, e seu plano e os ajustes do app são mantidos. Os perfis compartilhados não são afetados.\n\nIsso não pode ser desfeito.",
+            "pt-PT":
+                "Tudo o que tem no Outlayr será apagado, neste dispositivo e em todos os outros: contas, registos, transferências, orçamentos, objetivos, categorias, etiquetas, dívidas, prestações, fotos, os seus outros perfis e as suas conversas com a Ori. Os seus bancos, Notion, automatizações, assistentes e ligações partilhadas são desligados.\n\nUm dispositivo sem ligação é apagado quando voltar a ligar-se.\n\nA sua sessão continua aberta, e o seu plano e as definições da app são mantidos. Os perfis partilhados não são afetados.\n\nIsto não pode ser desfeito.",
         }),
         "settings.erase.confirmEverythingTitle": t({
             en: "Erase everything?",
             de: "Alles löschen?",
             es: "¿Borrar todo?",
-            fr: "Tout effacer ?",
+            fr: "Tout effacer ?",
             pt: "Apagar tudo?",
         }),
         "settings.erase.confirmTransactionsBody": t({
@@ -137,13 +156,29 @@ const settingsData = {
             pt: "Não deu para apagar tudo",
             "pt-PT": "Não foi possível apagar tudo",
         }),
+        "settings.erase.everything": t({
+            en: "Everything",
+            de: "Alles",
+            es: "Todo",
+            fr: "Tout",
+            pt: "Tudo",
+        }),
         "settings.erase.footer": t({
-            en: "Your categories are kept either way.",
-            de: "Deine Kategorien bleiben in beiden Fällen erhalten.",
-            es: "Tus categorías se conservan en ambos casos.",
-            fr: "Vos catégories sont conservées dans les deux cas.",
-            pt: "Suas categorias são mantidas nos dois casos.",
-            "pt-PT": "As suas categorias são mantidas em ambos os casos.",
+            en: "Transactions only keeps your budgets and categories. Everything starts you over, on all your devices.",
+            de: "„Nur Einträge“ behält deine Budgets und Kategorien. „Alles“ fängt von vorn an, auf all deinen Geräten.",
+            es: "Solo las transacciones conserva tus presupuestos y categorías. Todo te deja como al principio, en todos tus dispositivos.",
+            fr: "« Opérations uniquement » conserve vos budgets et vos catégories. « Tout » repart de zéro, sur tous vos appareils.",
+            pt: "Só os lançamentos mantém seus orçamentos e categorias. Tudo faz você começar do zero, em todos os seus dispositivos.",
+            "pt-PT":
+                "Só os registos mantém os seus orçamentos e categorias. Tudo recomeça do zero, em todos os seus dispositivos.",
+        }),
+        "settings.erase.profileFooter": t({
+            en: "This erases only this profile. To erase everything you have, switch to Personal first.",
+            de: "Das löscht nur dieses Profil. Um alles zu löschen, wechsle zuerst zu Persönlich.",
+            es: "Esto borra solo este perfil. Para borrar todo lo que tienes, cambia primero a Personal.",
+            fr: "Ceci n'efface que ce profil. Pour tout effacer, passez d'abord à Personnel.",
+            pt: "Isso apaga só este perfil. Para apagar tudo o que você tem, mude antes para Pessoal.",
+            "pt-PT": "Isto apaga só este perfil. Para apagar tudo o que tem, mude primeiro para Pessoal.",
         }),
         "settings.erase.onThisDevice": t({
             en: "On this device",

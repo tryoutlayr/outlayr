@@ -27,9 +27,10 @@ vi.mock("@/lib/auth-client", () => ({
 vi.mock("@/lib/convex", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/convex")>()),
     cloudMutation: (mutation: FunctionReference<"mutation">, args: Removal) =>
-        getFunctionName(mutation) === "oriChats:serverTime"
-            ? Clock.currentTimeMillis.pipe(Effect.map((now) => now + SKEW))
-            : Effect.try(() => mockRemoveAll(args)),
+        ({
+            "dataErasure:erase": Effect.succeed([]),
+            "oriChats:serverTime": Clock.currentTimeMillis.pipe(Effect.map((now) => now + SKEW)),
+        })[getFunctionName(mutation)] ?? Effect.try(() => mockRemoveAll(args)),
     connectedUserId: () => mockSession.userId,
     isCloudAccount: () => !mockSession.guest,
     reachableUserId: () => (mockSession.online ? mockSession.userId : null),
@@ -44,6 +45,9 @@ const NOW = Date.UTC(2026, 11, 28, 15);
 const HOUR = 3_600_000;
 /** This phone runs three hours slow. */
 const SKEW = 3 * HOUR;
+
+const ANA = { isAccount: true, userId: "ana" };
+const NOBODY = { accountId: null, billingId: null };
 
 const waiting = () => run(Meta.get(mockRegistry, "oriChatErasures"));
 const kept = (db: Database) =>
@@ -71,7 +75,7 @@ describe("erasing the chats with Ori", () => {
     it("asked offline, goes out later for the moment it was asked, and keeps what was saved since", async () => {
         const db = transactionalDatabase();
         await save(db, "old");
-        await run(askErasure("ana"));
+        await run(askErasure(ANA));
         await run(settleErasures(db));
         expect(mockRemoveAll).not.toHaveBeenCalled();
         expect(kept(db)).toStrictEqual(["old"]);
@@ -89,7 +93,7 @@ describe("erasing the chats with Ori", () => {
     it("keeps what says a change was saved until the server has no chat left, and asks for the same moment", async () => {
         const db = transactionalDatabase();
         await save(db, "old");
-        await run(askErasure("ana"));
+        await run(askErasure(ANA));
         mockSession.online = true;
         mockRemoveAll.mockImplementationOnce(() => {
             throw new Error("server down");
@@ -105,7 +109,7 @@ describe("erasing the chats with Ori", () => {
 
     it("never erases the chats of someone else who signs in on this phone, and waits for who asked", async () => {
         const db = transactionalDatabase();
-        await run(askErasure("ana"));
+        await run(askErasure(ANA));
         Object.assign(mockSession, { online: true, userId: "luis" });
         await run(settleOutcomes(db));
         expect(mockRemoveAll).not.toHaveBeenCalled();
@@ -119,7 +123,7 @@ describe("erasing the chats with Ori", () => {
         const db = transactionalDatabase();
         Object.assign(mockSession, { guest: true, userId: "guest-1" });
         await run(settleOutcomes(db));
-        await run(askErasure("guest-1"));
+        await run(askErasure({ isAccount: false, userId: "guest-1" }));
         Object.assign(mockSession, { guest: false, online: true, userId: "ana" });
         await run(settleOutcomes(db));
 
@@ -130,7 +134,7 @@ describe("erasing the chats with Ori", () => {
         const words = [{ id: "u1", photo: null, take: null, text: "twenty at Netflix" }];
         leaveUnsent({ threadId: "left", userId: "ana" }, words, null);
         openOriChat.show("open");
-        await run(askErasure("ana"));
+        await run(askErasure(ANA));
         leaveUnsent({ threadId: "open", userId: "ana" }, words, null);
 
         expect(openOriChat.get()).toStrictEqual({ kind: "new" });
@@ -141,16 +145,16 @@ describe("erasing the chats with Ori", () => {
         const db = transactionalDatabase();
         await run(Meta.set(db, "ledgerAdoption", "ana"));
         mockGetSession.mockResolvedValueOnce({ data: { user: { id: "luis" } }, error: null });
-        await expect(run(whoErases(db, null))).resolves.toBe("luis");
+        await expect(run(whoErases(db, NOBODY))).resolves.toStrictEqual({ isAccount: true, userId: "luis" });
 
         mockGetSession.mockResolvedValueOnce({ data: null, error: new Error("offline") });
-        await expect(run(Effect.flip(whoErases(db, null)))).resolves.toMatchObject({ _tag: "SessionUnknown" });
+        await expect(run(Effect.flip(whoErases(db, NOBODY)))).resolves.toMatchObject({ _tag: "SessionUnknown" });
     });
 
     it("signed out, erases for the account the ledger belongs to", async () => {
         const db = transactionalDatabase();
         await run(Meta.set(db, "ledgerAdoption", "ana"));
         mockSession.cookie = "";
-        await expect(run(whoErases(db, null))).resolves.toBe("ana");
+        await expect(run(whoErases(db, NOBODY))).resolves.toStrictEqual(ANA);
     });
 });

@@ -1,4 +1,5 @@
 import { count, gt, isNotNull, isNull, or } from "drizzle-orm";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -158,6 +159,10 @@ export const completeAdoption = Effect.fn("LedgerAdoption.completeAdoption")(fun
     accountId: string,
     persistMarker: (target: Database, subject: string) => ReturnType<typeof markAdopted> = markAdopted
 ) {
+    // Resuming with the same account brings nothing: what it erased meanwhile stays erased here too.
+    if (actions.pushLocal && (yield* adoptedAccount(db)) !== accountId) {
+        yield* Meta.set(db, "broughtAt", yield* Clock.currentTimeMillis);
+    }
     const enabledForAttempt = yield* runAdoption(db, engine, actions, accountId);
     yield* persistMarker(db, accountId).pipe(
         Effect.tapError(() => (enabledForAttempt ? resetSyncForAccountSwitch(db) : Effect.void))

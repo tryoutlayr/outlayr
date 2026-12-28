@@ -1115,9 +1115,9 @@ export const features = {
     },
     "erase-everything": {
         link: "/settings/erase",
-        proves: "Erasing everything says what goes, the chats with Ori among it, before it is confirmed.",
+        proves: "Erasing everything says what goes, where and what stays, before it is confirmed.",
         says: ["erase all data", "delete everything", "erase my chats with Ori"],
-        steps: [{ press: 'label="Transactions and budgets"' }, { see: "chat with Ori will be deleted" }],
+        steps: [{ press: 'label="Everything"' }, { see: "Shared profiles are not touched" }],
     },
     "app-tour": {
         link: "/settings",

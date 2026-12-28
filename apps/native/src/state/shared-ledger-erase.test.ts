@@ -100,7 +100,7 @@ const residue = { clearSpotlight: () => Effect.void, clearStoredPhotos: () => un
 async function erase(phone: Phone, scope: "everything" | "transactions") {
     await pickUp(phone);
     const registry = AtomRegistry.make({ initialValues: [[appRuntime.layer, Layer.empty]] });
-    const result = await eraseDataCommand.run(registry, { billingId: null, db: phone.ledger, residue, scope });
+    const result = await eraseDataCommand.run(registry, { db: phone.ledger, residue, scope });
     registry.dispose();
     return result;
 }

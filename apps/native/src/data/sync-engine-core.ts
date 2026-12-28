@@ -1,6 +1,7 @@
 import { compareVersions, era } from "@outlayr/backend/confect/lib/syncOrder";
 import type { Version } from "@outlayr/backend/confect/lib/syncOrder";
 import type { LedgerCalendar } from "@outlayr/money/calendar";
+import { ERASED_BY } from "@outlayr/money/erase";
 import { occurrenceId, occurrenceRule, occurrenceSlot, readOccurrencePeriod } from "@outlayr/money/occurrence";
 import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import {
@@ -52,8 +53,10 @@ import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
 import { restoreEntry, tombstone } from "./deletion-plan";
+import { forgetTraces, noteResidue } from "./erased-traces";
 import { ledgerZoneOf } from "./ledger-zone";
 import { legacyOccurrenceOwner, oneOff } from "./occurrence-guard";
+import { photoFileName } from "./photo-store-core";
 import { needsUpload } from "./photo-sync-core";
 import { getOrCreateDeviceId, getSyncCursor, isSyncEnabled, setSyncCursor } from "./sync-outbox-core";
 import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
@@ -135,6 +138,7 @@ export interface PulledRow extends WireRow {
 }
 
 export type PushFn = (args: {
+    broughtAt?: number;
     deviceId: string;
     rows: WireRow[];
 }) => Effect.Effect<{ accepted: number; skipped: number; nextSeq: number } | null, CloudError>;
@@ -143,7 +147,7 @@ export type PullFn = (args: {
     cursor: number;
     limit: number;
     tables?: readonly SyncedTable[];
-}) => Effect.Effect<{ rows: PulledRow[]; cursor: number; hasMore: boolean } | null, CloudError>;
+}) => Effect.Effect<{ rows: PulledRow[]; cursor: number; erasedAt?: number; hasMore: boolean } | null, CloudError>;
 
 export type LocalValue = Date | WireValue;
 
@@ -276,7 +280,23 @@ interface PushAttempt {
  * A free plan over its cap refuses the whole batch server side, so its rows stay queued and the pass must not look
  * like a transient failure that a retry loop can spin on.
  */
-const pushAttempt = (push: PushFn, args: { deviceId: string; rows: WireRow[] }) =>
+/** This device kept more than the rows about what was erased. One new to the account has nothing of it. */
+const heardOfErase = (db: Database, erasedAt: number, hadLedger: boolean) =>
+    transaction(
+        db,
+        Effect.gen(function* heard() {
+            if (erasedAt <= (yield* Meta.get(db, "erasedSeen"))) {
+                return;
+            }
+            if (hadLedger) {
+                yield* forgetTraces(db, erasedAt);
+            }
+            yield* Meta.set(db, "erasedSeen", erasedAt);
+        }),
+        failedAt("transaction")
+    ).pipe(Effect.mapError(failedAt("write")));
+
+const pushAttempt = (push: PushFn, args: Parameters<PushFn>[0]) =>
     push(args).pipe(
         Effect.map((answer): PushAttempt => ({ accepted: answer !== null, held: null })),
         Effect.catchTags({
@@ -296,6 +316,7 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
         return 0;
     }
     const deviceId = yield* getOrCreateDeviceId(db);
+    const broughtAt = yield* Meta.get(db, "broughtAt").pipe(Effect.mapError(failedAt("read")));
     let held = yield* Meta.get(db, "syncHeldByLimit").pipe(Effect.mapError(failedAt("read")));
     let pushed = 0;
 
@@ -343,7 +364,11 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
         }
 
         if (rows.length > 0) {
-            const attempt = yield* pushAttempt(push, { deviceId, rows }).pipe(Effect.mapError(failedAt("push")));
+            const attempt = yield* pushAttempt(push, {
+                deviceId,
+                rows,
+                ...(broughtAt !== null && { broughtAt }),
+            }).pipe(Effect.mapError(failedAt("push")));
             // The server rolled the batch back, so every queued row stays where it is until the next accepted push.
             if (attempt.held !== null) {
                 // An appMeta write wakes the engine while rows wait, so rewriting the same limit would retry forever.
@@ -482,6 +507,21 @@ function reminderLeads(winners: readonly PulledRow[], localEntries: ReadonlyMap<
     return carriedLeads;
 }
 
+/** No row will name these files any more, so they are written down before the tombstones land. */
+const noteErasedPhotos = Effect.fn("SyncCore.noteErasedPhotos")(function* noteErasedPhotos(
+    db: Database,
+    winners: readonly PulledRow[],
+    existing: ReadonlyMap<SyncedTable, ReadonlyMap<string, Row>>
+) {
+    const names = winners.flatMap((row) => {
+        const uri = row.deviceId === ERASED_BY ? existing.get(row.table)?.get(row.localId)?.imageUri : null;
+        return isWireString(uri) ? [photoFileName(uri)] : [];
+    });
+    if (names.length > 0) {
+        yield* noteResidue(db, names).pipe(Effect.mapError(failedAt("write")));
+    }
+});
+
 export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* writePulledRows(
     db: Database,
     page: { rows: readonly PulledRow[]; cursor: number },
@@ -541,6 +581,7 @@ export const writePulledRows = Effect.fn("SyncCore.writePulledRows")(function* w
         }
     }
 
+    yield* noteErasedPhotos(db, winners, existing);
     const carriedLeads = reminderLeads(winners, existing.get("transactions"));
     let calendar: LedgerCalendar | null | undefined;
     const replicatedVerbatim: PulledRow[] = [];
@@ -1170,7 +1211,14 @@ const leaveOutGoal = Effect.fn("SyncCore.leaveOutGoal")(function* leaveOutGoal(
 
 function detachesFile(row: PulledRow, local: Row | undefined, { imageKey }: Row) {
     const { photos } = SYNCED_SPECS[row.table];
-    if (photos === null || !isWireString(local?.imageUri) || !isWireString(local.imageKey)) {
+    if (photos === null || !isWireString(local?.imageUri)) {
+        return false;
+    }
+    // Not even one still waiting to upload is anybody's replacement.
+    if (row.deviceId === ERASED_BY) {
+        return true;
+    }
+    if (!isWireString(local.imageKey)) {
         return false;
     }
     if (photos.dormant) {
@@ -1475,6 +1523,9 @@ const walkLog = Effect.fn("SyncCore.walkLog")(function* walkLog(
             return yield* new SyncSignedOut();
         }
         caughtUp = !page.hasMore;
+        if (page.erasedAt !== undefined) {
+            yield* heardOfErase(db, page.erasedAt, from > 0);
+        }
         if (page.rows.length === 0) {
             break;
         }

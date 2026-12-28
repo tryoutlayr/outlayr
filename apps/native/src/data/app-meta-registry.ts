@@ -163,6 +163,13 @@ const BOOKKEEPING = defineMeta({
     dismissedPaydays: { elements: Schema.String, scope: "synced" },
     dismissedSubscriptions: { elements: Schema.String, scope: "synced" },
     notificationDebts: { elements: NotificationDebt, scope: "device" },
+    // When this ledger was put into its account on purpose, by adopting it or restoring a backup. An account that was
+    // erased before that takes the older rows, instead of refusing them as leftovers.
+    broughtAt: { default: null, schema: NumberText, scope: "device" },
+    // Photo files an erase left without a row. The key itself says the rest of the clean up is still owed.
+    eraseResidue: { elements: Schema.String, scope: "device" },
+    // The last erase of the account this device has heard of, on the server's clock.
+    erasedSeen: { default: 0, schema: NumberText, scope: "device" },
     enrichmentOutbox: { elements: Schema.String, scope: "device" },
     favouriteCurrencies: { default: [], schema: FavouriteCurrenciesText, scope: "device" },
     firstLaunch: { default: false, schema: BoolText, scope: "device" },
@@ -217,6 +224,8 @@ const BOOKKEEPING = defineMeta({
         elements: Schema.Struct({
             askedAt: Schema.Finite,
             before: Schema.NullOr(Schema.Finite),
+            /** Everything the person has, not only the chats. */
+            everything: Schema.optional(Schema.Boolean),
             guestId: Schema.optional(Schema.String),
             userId: Schema.String,
         }),

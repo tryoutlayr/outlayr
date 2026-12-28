@@ -8,6 +8,7 @@ import { Meta } from "@/data/app-meta-core";
 import type { MetaValue } from "@/data/app-meta-registry";
 import { dropOutcomesUntil, failed } from "@/data/ori-outcomes-core";
 import { profileRegistry } from "@/data/profile-registry";
+import { tombstoneProfiles } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
 import { authClient, storedCookie } from "@/lib/auth-client";
@@ -44,13 +45,22 @@ const changeErasures = Effect.fn("OriErasures.change")(function* changeErasures(
     );
 });
 
+export interface Eraser {
+    /** Only an account has a ledger on the server. A guest there has chats and nothing else. */
+    readonly isAccount: boolean;
+    readonly userId: string;
+}
+
 /**
- * Whose chats an erase is about, or null when nobody has any. Fails when that can't be known, so an erase never says
- * it took chats it did not ask for.
+ * Whose data an erase is about, or null when the server has nobody's. Fails when that can't be known, so an erase never
+ * says it took what it did not ask for.
  */
-export const whoErases = Effect.fn("OriErasures.who")(function* whoErases(db: Database, billingId: string | null) {
+export const whoErases = Effect.fn("OriErasures.who")(function* whoErases(
+    db: Database,
+    { accountId, billingId }: { readonly accountId: string | null; readonly billingId: string | null }
+) {
     if (billingId !== null) {
-        return billingId;
+        return { isAccount: accountId !== null, userId: billingId } satisfies Eraser;
     }
     // A phone that kept the cookie but not the session: signed in, but only the server can say as whom.
     const client = authClient;
@@ -62,21 +72,22 @@ export const whoErases = Effect.fn("OriErasures.who")(function* whoErases(db: Da
             return yield* new SessionUnknown({ cause: error });
         }
         if (data) {
-            return data.user.id;
+            return { isAccount: data.user.isAnonymous !== true, userId: data.user.id } satisfies Eraser;
         }
     }
     // Signed out, with the ledger of an account still here. It goes out once that account signs in again.
-    return yield* Meta.get(db, "ledgerAdoption");
+    const adopted = yield* Meta.get(db, "ledgerAdoption");
+    return adopted === null ? null : ({ isAccount: true, userId: adopted } satisfies Eraser);
 });
 
-/** Keeps that the person wants every chat they have by now erased, for as long as the server can't be told. */
-export const askErasure = Effect.fn("OriErasures.ask")(function* askErasure(userId: string) {
+/** Keeps that the person wants what they have by now erased, for as long as the server can't be told. */
+export const askErasure = Effect.fn("OriErasures.ask")(function* askErasure({ isAccount, userId }: Eraser) {
     const askedAt = yield* Clock.currentTimeMillis;
     // Personal, the ledger every profile of this phone can open.
     yield* changeErasures(profileRegistry(), (erasures) => [
         // This one covers what an earlier one still had to erase.
         ...erasures.filter((erasure) => erasure.userId !== userId || erasure.guestId !== undefined),
-        { askedAt, before: null, userId },
+        { askedAt, before: null, everything: isAccount, userId },
     ]);
     const open = openOriChat.get();
     forgetUnsent(userId, open.kind === "chat" ? open.threadId : null);
@@ -109,24 +120,42 @@ const momentOf = Effect.fn("OriErasures.moment")(function* momentOf(registry: Da
     return before;
 });
 
-const erase = Effect.fn("OriErasures.erase")(function* erase(db: Database, erasure: Erasure) {
-    const registry = profileRegistry();
-    const { askedAt, guestId, userId } = erasure;
-    const before = yield* momentOf(registry, erasure);
+/** Asks again while the answer is `null` or `false`. Null when someone else is signed in by then. */
+const untilErased = Effect.fn("OriErasures.untilErased")(function* untilErased<A, E>(
+    userId: string,
+    ask: Effect.Effect<A, E>
+) {
     for (;;) {
-        // A mutation started signed in as someone else would erase their chats.
+        // A mutation started signed in as someone else would erase what is theirs.
         if (reachableUserId() !== userId) {
-            return;
+            return null;
         }
-        if (yield* cloudMutation(api.oriChats.removeAll, { before, guestId }).pipe(Effect.timeout(ERASE_TIMEOUT))) {
-            break;
+        const answer = yield* ask.pipe(Effect.timeout(ERASE_TIMEOUT));
+        if (answer !== null && answer !== false) {
+            return answer;
         }
         yield* Effect.sleep(NEXT_PAGE);
+    }
+});
+
+const erase = Effect.fn("OriErasures.erase")(function* erase(db: Database, erasure: Erasure) {
+    const registry = profileRegistry();
+    const { askedAt, everything, guestId, userId } = erasure;
+    const before = yield* momentOf(registry, erasure);
+    if (everything === true) {
+        const shared = yield* untilErased(userId, cloudMutation(api.dataErasure.erase, { before }));
+        if (shared === null) {
+            return;
+        }
+        yield* tombstoneProfiles(registry, askedAt, shared);
+    }
+    if ((yield* untilErased(userId, cloudMutation(api.oriChats.removeAll, { before, guestId }))) === null) {
+        return;
     }
     // Not before: until its chat is gone, only this says that a change was already saved.
     yield* dropOutcomesUntil(db, userId, askedAt);
     yield* changeErasures(registry, (erasures) => erasures.filter((other) => !isSame(other, erasure)));
-}, logged("Failed to erase the chats with Ori"));
+}, logged("Failed to erase what the person asked to"));
 
 /** Asks the server for what is waiting, only as the person who wanted it. Safe to repeat. */
 export const settleErasures = Effect.fn("OriErasures.settle")(function* settleErasures(db: Database) {
