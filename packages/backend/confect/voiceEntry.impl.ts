@@ -33,10 +33,13 @@ import { outboundHttp } from "./lib/http";
 import { encodePromptData } from "./lib/ledgerPrompt";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { fixedBurst } from "./lib/limits";
+import { askedOf } from "./lib/oriHistory";
+import type { OriHistory } from "./lib/oriHistory";
 import { readSight } from "./lib/oriSight";
 import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
 import type { ProposedDraft } from "./lib/voiceDraft";
+import { chatHistory } from "./oriStores";
 import type { CaptureAttempt } from "./receiptScan.spec";
 import { isPro } from "./revenuecat";
 import {
@@ -70,10 +73,11 @@ import {
     turnMessages,
     VOICE_INSTRUCTIONS,
 } from "./voiceEntry";
-import spec, { LookInput, PreviewTextInput, SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
+import spec, { HearInput, LookInput, PreviewTextInput, SpeakTextInput, VoiceEntryInput } from "./voiceEntry.spec";
 
 const refs = refsTo({ voiceEntry: spec });
 
+const isHearInput = Schema.is(HearInput);
 const isLookInput = Schema.is(LookInput);
 const isPreviewTextInput = Schema.is(PreviewTextInput);
 const isVoiceEntryInput = Schema.is(VoiceEntryInput);
@@ -100,19 +104,21 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
     readonly card: number | undefined;
     readonly context: LedgerContext;
     readonly dictate?: boolean | undefined;
+    /** Of the chat these words go to. Left out, the turns of the voice thread are the history. */
+    readonly history?: OriHistory | undefined;
     readonly mode: "preview" | "final" | "paid";
     readonly model: TextModel;
     readonly takeId?: string | undefined;
     readonly text: string;
     readonly threadId: string;
 }) {
-    const { after, card, context, mode, model, takeId, text, threadId } = turn;
+    const { after, card, context, history, mode, model, takeId, text, threadId } = turn;
     const { runMutation } = yield* MutationRunner;
     const begun = yield* runMutation(refs.internal.voiceEntry.beginTurn, {
         after,
         card,
         captureAttemptId: turn.captureAttemptId,
-        context: yield* sha256Hex(encodePromptData(context)),
+        context: yield* sha256Hex(history ? askedOf(context, history) : encodePromptData(context)),
         mode,
         said: text,
         takeId,
@@ -127,7 +133,8 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
         return success;
     }
 
-    const { asked, attempt, planned, previous, turnId, unfinished } = begun;
+    const { attempt, turnId } = begun;
+    const { asked, planned, previous, unfinished } = history ?? begun;
     // Only the newest draft matters while the preceding write is in flight.
     const partials = yield* Queue.sliding<ProposedDraft | null>(1);
     const writer = yield* Effect.forkChild(
@@ -526,7 +533,7 @@ const openStream = FunctionImpl.make(
 );
 
 const textTurn = Effect.fn("VoiceEntry.textTurn")(
-    function* textTurn(args: typeof SpeakTextInput.Type, mode: "preview" | "final") {
+    function* textTurn(args: typeof SpeakTextInput.Type, mode: "preview" | "final", history?: OriHistory) {
         const ctx = yield* ActionCtx;
         // Words without a take pay with the capture they name: typed ones, or a take sent again.
         const named = args.takeId === undefined && args.captureId !== undefined ? newAttempt(args.captureId) : null;
@@ -563,6 +570,7 @@ const textTurn = Effect.fn("VoiceEntry.textTurn")(
             card: args.card,
             context: ledgerContext(args),
             dictate: args.dictate,
+            history,
             mode: named ? "paid" : mode,
             model,
             takeId: args.takeId,
@@ -574,8 +582,52 @@ const textTurn = Effect.fn("VoiceEntry.textTurn")(
     Effect.orDie
 );
 
+const hear = FunctionImpl.make(
+    spec,
+    "hear",
+    Effect.fn("VoiceEntry.hear")(
+        function* hear(args) {
+            const ctx = yield* ActionCtx;
+            const attempt = newAttempt(args.captureId);
+            const { admitted: speech } = yield* openAiGate(ctx, {
+                admit: Effect.fn("VoiceEntry.hearRungs")(function* hearRungs() {
+                    const resolved = yield* resolveSpeechModel();
+                    if (Option.isNone(resolved)) {
+                        return yield* refuse("notConfigured");
+                    }
+                    if (!isHearInput(args)) {
+                        return yield* refuse("invalid");
+                    }
+                    yield* reserveVoice(attempt);
+                    return resolved.value;
+                }),
+                args,
+                route: route({ feature: "voice_entry" }),
+            });
+            const heard = yield* transcribeClip(speech, args.audio, args.language);
+            // The words pay when they are sent, under the same name. Someone can still take them back.
+            yield* settleAttempt(ctx, attempt.attemptId, false);
+            return "error" in heard
+                ? {
+                      status: heard.error === "empty" ? ("unclear" as const) : ("providerError" as const),
+                      transcript: null,
+                  }
+                : { status: "ok" as const, transcript: heard.text };
+        },
+        Effect.catchTags({ AiRefused: ({ status }) => Effect.succeed({ status, transcript: null }) }),
+        Effect.orDie
+    )
+);
+
 const speakText = FunctionImpl.make(spec, "speakText", (args) => textTurn(args, "final"));
-const previewText = FunctionImpl.make(spec, "previewText", (args) => textTurn(args, "preview"));
+const previewText = FunctionImpl.make(
+    spec,
+    "previewText",
+    Effect.fn("VoiceEntry.previewText")(function* previewText({ chatId, ...args }) {
+        const history = chatId === undefined ? undefined : yield* chatHistory(yield* ActionCtx, chatId);
+        return yield* textTurn(args, "preview", history);
+    }, Effect.orDie)
+);
 
 const landSight = FunctionImpl.make(
     spec,
@@ -685,6 +737,16 @@ const answerTurn = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const answerOf = FunctionImpl.make(
+    spec,
+    "answerOf",
+    Effect.fn("VoiceEntry.answerOf")(function* answerOf({ turnId }) {
+        const { db } = yield* QueryCtx;
+        const turn = yield* Effect.promise(() => db.get(turnId));
+        return { failed: turn === null || turn.failed === true, proposed: turn?.proposed ?? null };
+    }, Effect.orDie)
+);
+
 const forgetUser = FunctionImpl.make(
     spec,
     "forgetUser",
@@ -721,8 +783,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(openStream),
     Layer.provide(previewText),
     Layer.provide(speakText),
-    Layer.provide(look),
-    Layer.provide(landSight),
+    Layer.provide(Layer.mergeAll(look, landSight, hear, answerOf)),
     Layer.provide(spendStream),
     Layer.provide(turns),
     Layer.provide(threadOwnerQuery),

@@ -283,7 +283,7 @@ function mentionsCurrency(sentence: string, code?: string): boolean {
 }
 
 /** A new transaction inside a plan, held to the same checks as one said alone. */
-function stepDraft(step: EntryStepOutput, context: LedgerContext): VoiceDraft | null {
+export function stepDraft(step: EntryStepOutput, context: LedgerContext): VoiceDraft | null {
     return step.kind === "entry"
         ? null
         : normalizeDraft(
@@ -414,7 +414,7 @@ export function partialDraft(
     return proposed.draft === null ? null : proposed;
 }
 
-interface EarlierTurn {
+export interface EarlierTurn {
     asked?: VoiceQuestion | undefined;
     planned?: readonly PlanStep[] | undefined;
     previous: { draft: VoiceDraft; said: string } | null;

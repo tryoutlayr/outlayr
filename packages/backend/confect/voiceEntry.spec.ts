@@ -80,6 +80,8 @@ export const lookArgs = {
 
 export const previewTextArgs = {
     ...ledgerArgs,
+    /** The chat these words will be sent to, whose changes they may correct. */
+    chatId: Schema.optional(Schema.String),
     dictate: Schema.optional(Schema.Boolean),
     takeId: Schema.String,
     transcript: Schema.String,
@@ -115,6 +117,20 @@ export const PreviewTextInput = Schema.Struct({
     ...checkedLedgerFields,
     transcript: Schema.String.check(Schema.isMaxLength(MAX_TRANSCRIPT_LENGTH)),
 }).check(withinNameBudget);
+
+export const hearArgs = {
+    aiConsent: Schema.optional(Schema.Number),
+    audio: Schema.instanceOf(ArrayBuffer),
+    captureId: Schema.String,
+    language: Schema.optional(Schema.String),
+    shareAnalytics: Schema.optional(Schema.Boolean),
+};
+
+export const HearInput = Schema.Struct({ ...hearArgs, audio: AudioClip, language: Schema.optional(LanguageTag) });
+
+export const HearResult = Schema.Struct({ status: SpeakStatus, transcript: Schema.NullOr(Schema.String) });
+
+export type HearResult = typeof HearResult.Type;
 
 export const openStreamArgs = {
     dictate: Schema.optional(Schema.Boolean),
@@ -254,6 +270,14 @@ export default GroupSpec.make()
             returns: () => Schema.Struct({ retry: Schema.Boolean }),
         })
     )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            args: () => ({ turnId: Id("voiceTurns") }),
+            name: "answerOf",
+            returns: () => Schema.Struct({ failed: Schema.Boolean, proposed: Schema.NullOr(ProposedDraft) }),
+        })
+    )
+    .addFunction(FunctionSpec.publicAction({ args: () => hearArgs, name: "hear", returns: () => HearResult }))
     .addFunction(
         FunctionSpec.internalMutation({
             args: () => ({ userId: Schema.String }),
