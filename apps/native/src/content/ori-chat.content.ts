@@ -26,6 +26,21 @@ const oriChat = {
             fr: "Avant",
             pt: "Antes",
         }),
+        "chat.elsewhere": t({
+            en: "This chat is from {profile}. Switch to that profile to write or save.",
+            de: "Dieser Chat gehört zu {profile}. Wechsle zu diesem Profil, um zu schreiben oder zu speichern.",
+            es: "Este chat es de {profile}. Cambia a ese perfil para escribir o guardar.",
+            fr: "Cette discussion vient de {profile}. Passez à ce profil pour écrire ou enregistrer.",
+            pt: "Esta conversa é de {profile}. Troque para esse perfil para escrever ou salvar.",
+            "pt-PT": "Esta conversa é de {profile}. Mude para esse perfil para escrever ou guardar.",
+        }),
+        "chat.elsewhereGone": t({
+            en: "This chat is from another profile.",
+            de: "Dieser Chat gehört zu einem anderen Profil.",
+            es: "Este chat es de otro perfil.",
+            fr: "Cette discussion vient d'un autre profil.",
+            pt: "Esta conversa é de outro perfil.",
+        }),
         "chat.fate.deleted_one": t({
             en: "Saved, then deleted",
             de: "Gespeichert, dann gelöscht",

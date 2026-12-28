@@ -1,6 +1,7 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation, usePaginatedQuery_experimental } from "convex/react";
 
+import { activeProfileId } from "@/lib/active-profile";
 import { useAuthSession } from "@/lib/auth-session";
 import { cloudRuntime } from "@/lib/cloud-runtime";
 import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
@@ -29,13 +30,14 @@ export interface OriChats {
     readonly remove: (threadId: string) => Promise<void>;
 }
 
-function useConvexOriChats(): OriChats {
+/** Those of the profile that is open, or of all of them. */
+function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
     const authenticated = useCloudAuthenticated();
     const offline = useCloudSocketDown();
     const isErased = useErasedChats(useAuthSession().billingId);
     const remove = useMutation(api.oriChats.remove);
     const { canLoadMore, data, loadMore, status } = usePaginatedQuery_experimental({
-        args: authenticated ? {} : "skip",
+        args: authenticated ? { ...(!everywhere && { profileId: activeProfileId() ?? null }) } : "skip",
         initialNumItems: PAGE_SIZE,
         query: api.oriChats.list,
     });
@@ -63,4 +65,4 @@ const NO_CHATS: OriChats = {
 };
 
 // Builds without a cloud runtime mount no Convex provider, and its hooks throw without one.
-export const useOriChats = cloudRuntime === null ? () => NO_CHATS : useConvexOriChats;
+export const useOriChats = cloudRuntime === null ? (_: { everywhere: boolean }) => NO_CHATS : useConvexOriChats;

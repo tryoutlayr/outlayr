@@ -15,5 +15,5 @@ export function OriChatsScreen() {
 }
 
 function SavedChats({ overChat }: { overChat: boolean }) {
-    return <ChatsSheet {...useOriChats()} overChat={overChat} />;
+    return <ChatsSheet {...useOriChats({ everywhere: !overChat })} overChat={overChat} />;
 }

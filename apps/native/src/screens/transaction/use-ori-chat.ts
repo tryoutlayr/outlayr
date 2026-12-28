@@ -12,6 +12,7 @@ import { localIsoDate } from "@/domain/voice-entry";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { trackCapturesWall } from "@/hooks/use-usage-limits";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
+import { activeProfileId } from "@/lib/active-profile";
 import { CONVEX_SITE_URL } from "@/lib/cloud-configuration";
 import { aiConsentArgs, useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useLatest, useLayoutMirror, useMirror, useOnChange } from "@/lib/lifecycle";
@@ -36,6 +37,8 @@ const QUEUE_LIMIT = 5;
 
 // One more than the screen lets in: a recording that began while there was room still has to fit when it ends.
 const QUEUE = { maxSize: QUEUE_LIMIT + 1, whenBusy: "queue" } as const;
+
+const NONE_WAITING: readonly never[] = [];
 
 const HISTORY = { pageSize: 500 };
 
@@ -90,7 +93,7 @@ function useSavedChat(
 ) {
     const signedIn = useCloudAuthenticated();
     const asks = signedIn && userId !== null && !looking && !isNew;
-    const { asked, chat: server, failed } = useOriSavedChat(asks ? threadId : null);
+    const { asked, chat: server, failed, profileId } = useOriSavedChat(asks ? threadId : null);
     const never = empty && !mine && facts.said.length === 0;
     const gone = facts.gone || (asks && server === null && (facts.kept === userId || never));
     /** The next chat opens by itself, unless this one still holds words nobody took. */
@@ -110,11 +113,29 @@ function useSavedChat(
         }
         return undefined;
     });
-    return { asked, failed, gone, passing, server };
+    return {
+        asked,
+        /** The profile it belongs to, when that is not the one that is open. Its changes are about another ledger. */
+        elsewhere: profileId === undefined || profileId === (activeProfileId() ?? null) ? null : { profileId },
+        failed,
+        gone,
+        passing,
+        server,
+    };
 }
 
 /** Ori's chat: TanStack's `useChat` over the one that is open, with recording, photos, and what waits to be saved. */
-export function useOriChat(db: Database, { waits = false }: { waits?: boolean } = {}) {
+export function useOriChat(
+    db: Database,
+    {
+        allowed,
+        waits = false,
+    }: {
+        /** They agreed to send what they say to the AI. Without it a saved chat can only be read. */
+        allowed: boolean;
+        waits?: boolean;
+    }
+) {
     const thread = useOriThread();
     const { isNew, looking, threadId } = thread;
     const userId = thread.userId ?? "";
@@ -126,7 +147,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const deliverRef = useRef<((said: OriSaid) => void) | null>(null);
     const recorder = useVoiceRecorder(db, {
         chat: { deliver: (said) => deliverRef.current?.(said), id: threadId },
-        waits,
+        waits: waits || !allowed,
     });
     const { context, currency, recording, request } = recorder;
     const { zone } = context;
@@ -164,7 +185,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
 
     const chat = useChat({
         connection: line.connection,
-        forwardedProps: { ...request, ...aiConsentArgs() },
+        forwardedProps: { ...request, ...aiConsentArgs(), profileId: activeProfileId() ?? null },
         history: HISTORY,
         onError: (error) => {
             line.fail(error, chatRef.current.messages.findLast(({ role }) => role === "user")?.id);
@@ -187,7 +208,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const working = !closed && (busy || isGoing(facts, last));
 
     const pump = (free: boolean) => {
-        for (const said of line.letGo(free)) {
+        for (const said of allowed ? line.letGo(free) : []) {
             const { id, take } = said;
             const body = { ...take, ...(said.photo !== null && { regionCode }) };
             void chatRef.current.sendMessage({ content: contentOf(said), id }, { body });
@@ -199,7 +220,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
         }
         return undefined;
     });
-    useMirror([line, facts, idle], () => {
+    useMirror([line, facts, idle, allowed], () => {
         pump(idle);
         return undefined;
     });
@@ -229,7 +250,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
         }
         return undefined;
     });
-    const { asked, failed, gone, passing, server } = useSavedChat(line, facts, {
+    const { asked, elsewhere, failed, gone, passing, server } = useSavedChat(line, facts, {
         empty: loaded && messages.length === 0,
         thread,
     });
@@ -291,7 +312,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const draft = useOriDraft(db, {
         context,
         photos: new Set(turns.flatMap(({ id, photo, photoGone }) => (photo !== null || photoGone ? [id] : []))),
-        waiting,
+        waiting: elsewhere === null ? waiting : NONE_WAITING,
         working,
     });
 
@@ -362,6 +383,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
 
     return {
         draft,
+        elsewhere,
         /** Room for one more message. Recording and photos wait for it too. */
         full,
         /** The picture an entry read from it keeps. */

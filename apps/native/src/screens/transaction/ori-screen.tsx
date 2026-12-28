@@ -3,6 +3,7 @@ import type { Href } from "expo-router";
 import { useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 
+import { AiConsentPromptSheet, useRecordAiConsent } from "@/components/ai-consent";
 import { LimitToast } from "@/components/limit-toast";
 import type { OriChange, OriChatViewProps } from "@/components/ori/ori-chat-props";
 import { OriChatView } from "@/components/ori/ori-chat-view";
@@ -13,6 +14,8 @@ import { getAccountById } from "@/data/accounts-core";
 import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { photoFileName } from "@/data/photo-store-core";
+import { useProfiles } from "@/data/profiles";
+import { useAiConsent } from "@/data/settings";
 import { useNow } from "@/data/use-now";
 import { clearHandedOffWords, handedOffWords, noticeAbout, openHref, oriWaits } from "@/domain/ori-open";
 import type { OriParams } from "@/domain/ori-open";
@@ -26,6 +29,7 @@ import { isLimitRefusal, useLimitNotice } from "@/hooks/use-usage-limits";
 import type { PhotoSource } from "@/hooks/use-voice-entry";
 import { useTranslation } from "@/i18n/context";
 import type { OpenScreen } from "@/lib/cloud-ai";
+import { useJoinedProfiles } from "@/lib/joined-profiles";
 import { useLayoutMirror, useMirror, useOnChange, useOnMount } from "@/lib/lifecycle";
 import { useHaptics } from "@/lib/use-haptics";
 import { handOff } from "@/screens/installments/use-screenshot-import";
@@ -38,6 +42,7 @@ import { useAccountBrands } from "./use-account-brands";
 import { useEntryStores } from "./use-entry-stores";
 import { useHandoffHaptics } from "./use-handoff-haptics";
 import { useOriChat } from "./use-ori-chat";
+import type { OriChatHook } from "./use-ori-chat";
 import { useOriExamples } from "./use-ori-examples";
 import { useOriNews } from "./use-ori-news";
 import { useOriReplies } from "./use-ori-replies";
@@ -52,7 +57,9 @@ const NO_TURNS: readonly never[] = [];
 /** Its own component, so the list of chats is only asked for while the opening can offer one. */
 function UnsavedReader({ except, publish }: { except: string; publish: (unsaved: UnsavedChat | null) => void }) {
     const t = useTranslation();
-    const found = useOriChats().chats?.find(({ threadId, waiting }) => waiting > 0 && threadId !== except);
+    const found = useOriChats({ everywhere: false }).chats?.find(
+        ({ threadId, waiting }) => waiting > 0 && threadId !== except
+    );
     const { threadId, title, waiting } = found ?? {};
     useMirror([threadId, title, waiting], () => {
         publish(
@@ -63,6 +70,24 @@ function UnsavedReader({ except, publish }: { except: string; publish: (unsaved:
         return () => publish(null);
     });
     return null;
+}
+
+/** What stands in place of the composer in a chat of another profile, which this ledger cannot save from. */
+function useElsewhere(elsewhere: OriChatHook["elsewhere"]) {
+    const t = useTranslation();
+    const profiles = useProfiles();
+    const joined = useJoinedProfiles();
+    if (elsewhere === null) {
+        return null;
+    }
+    const { profileId } = elsewhere;
+    const name =
+        profileId === null
+            ? t("profiles.personal")
+            : (profiles.find(({ id }) => id === profileId)?.name ??
+              joined.find((profile) => profile.profileId === profileId)?.look.name);
+    // This phone may not have that profile any more, and then there is nothing to switch to.
+    return name === undefined ? t("chat.elsewhereGone") : t("chat.elsewhere", { profile: name });
 }
 
 export function OriVoiceScreen() {
@@ -98,7 +123,18 @@ function OriSession({
         }
         return undefined;
     });
-    const chat = useOriChat(db, { waits: oriWaits(origin) });
+    const allowed = useAiConsent(db) === "allowed";
+    const recordAiConsent = useRecordAiConsent();
+    const [asking, setAsking] = useState(false);
+    /** Reading a saved chat needs no consent. Whatever would send something asks for it instead. */
+    const consents = () => {
+        if (!allowed) {
+            Keyboard.dismiss();
+            setAsking(true);
+        }
+        return allowed;
+    };
+    const chat = useOriChat(db, { allowed, waits: oriWaits(origin) });
     const { draft, recorder, state, threadId, userId } = chat;
     const { accounts, categories, live, recording } = recorder;
     const { attach, cancel, finish, hush, level, listenAgain, partial, phase, picking, saying } = recording;
@@ -255,6 +291,9 @@ function OriSession({
     };
 
     const send = (words: string) => {
+        if (!consents()) {
+            return;
+        }
         if (chat.send(words)) {
             setText("");
         } else {
@@ -268,11 +307,15 @@ function OriSession({
     // The mic never records someone typing, whichever of the two started first.
     const speak = () => {
         inputRef.current?.blur();
-        listenAgain();
+        if (consents()) {
+            listenAgain();
+        }
     };
     const attachFrom = (source: PhotoSource) => {
         Keyboard.dismiss();
-        attach(source);
+        if (consents()) {
+            attach(source);
+        }
     };
 
     const hrefOf = (screen: OpenScreen) => openHref(screen, { accounts, categories, now: new Date(nowMs), zone });
@@ -303,6 +346,7 @@ function OriSession({
     });
 
     const [unsaved, setUnsaved] = useState<UnsavedChat | null>(null);
+    const elsewhere = useElsewhere(chat.elsewhere);
 
     const changes = (draft.draft?.changes ?? []).map(({ changeId: _, entry, write, ...change }): OriChange => {
         const maybe = write?.do === "addAccount" ? write.maybe : null;
@@ -365,6 +409,7 @@ function OriSession({
             {open !== null && open.turns.length === 0 ? <UnsavedReader except={threadId} publish={setUnsaved} /> : null}
             <OriChatView
                 chat={view}
+                elsewhere={elsewhere}
                 entitled={entitled}
                 examples={examples}
                 input={{
@@ -387,7 +432,11 @@ function OriSession({
                         router.back();
                     },
                     finishVoice: finish,
-                    focusInput: hush,
+                    focusInput: () => {
+                        if (consents()) {
+                            hush();
+                        }
+                    },
                     guess: (key, right) => {
                         const write = draft.rows.find(({ row }) => row.key === key)?.row.write;
                         if (!saving && write?.do === "addAccount") {
@@ -419,6 +468,9 @@ function OriSession({
                         }
                     },
                     retry: (id) => {
+                        if (!consents()) {
+                            return;
+                        }
                         // There is no photo to send again.
                         if (id === saying && (failure === "noCamera" || failure === "unreadable")) {
                             attachFrom("library");
@@ -454,6 +506,16 @@ function OriSession({
                 zone={zone}
             />
             {sheets.sheets}
+            <AiConsentPromptSheet
+                ask="voice"
+                onAnswer={(yes) => {
+                    setAsking(false);
+                    if (yes) {
+                        recordAiConsent(db, true);
+                    }
+                }}
+                open={asking}
+            />
         </View>
     );
 }

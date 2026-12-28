@@ -144,6 +144,8 @@ export type OriChatState =
 
 export interface OriChatViewProps {
     chat: OriChatState;
+    /** Said in place of the composer when the chat belongs to another profile, and can only be read. */
+    elsewhere: string | null;
     entitled: boolean;
     examples: readonly string[];
     input: {

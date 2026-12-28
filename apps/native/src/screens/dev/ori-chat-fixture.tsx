@@ -483,6 +483,7 @@ function Fixture({ state, step }: { state: string; step: number | null }) {
     return (
         <OriChatView
             chat={shown}
+            elsewhere={null}
             entitled
             examples={["Gasté 15 en el almuerzo", "¿Cuánto gasté este mes?"]}
             input={{ level, partial: "", ref: inputRef, text, voice }}
