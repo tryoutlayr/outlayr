@@ -101,14 +101,14 @@ export function cleanRead(output: NotificationRead, text: string): NotificationR
     const currency = code !== null && isPickableCurrency(code) ? code : null;
     const merchant = output.merchant?.trim() ?? "";
     const debt = output.kind === "debt" && output.debt !== null ? output.debt : null;
-    const named = merchant !== "" && merchant.length <= MAX_NAME_LENGTH;
     return {
         amount: printedAmount(text, output.amount, currency),
         currency,
         debt: debt && { installment: cleanInstallment(debt.installment), verb: debt.verb },
         kind: output.kind === "debt" && debt === null ? "other" : output.kind,
-        merchant: named ? merchant : null,
-        ...(named && output.person === true && { person: true }),
+        merchant: merchant !== "" && merchant.length <= MAX_NAME_LENGTH ? merchant : null,
+        // Kept without a name too: the phone can still find one in the text.
+        ...(output.person === true && { person: true }),
     };
 }
 
