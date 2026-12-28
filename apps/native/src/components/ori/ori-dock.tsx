@@ -26,6 +26,8 @@ export const dockInset = (bottom: number) => Math.max(Platform.OS === "android" 
 
 export interface OriDockProps {
     disabled?: boolean;
+    /** No more messages for now. The words being typed stay. */
+    full?: boolean;
     inputRef: RefObject<OriInputHandle | null>;
     level: SharedValue<number>;
     listening: boolean;
@@ -43,6 +45,7 @@ export interface OriDockProps {
 
 export function OriDock({
     disabled = false,
+    full = false,
     inputRef,
     level,
     listening,
@@ -62,7 +65,7 @@ export function OriDock({
     const insets = useSafeAreaInsets();
     const hasText = text.trim().length > 0;
     const recording = listening || starting;
-    const buttonDisabled = disabled || starting;
+    const buttonDisabled = disabled || starting || (full && !recording);
     const sending = recording || hasText;
     const send = recording ? onFinish : onSend;
 
@@ -98,7 +101,7 @@ export function OriDock({
                             <TapMenu
                                 accessibilityLabel={t("voice.action.attach")}
                                 items={
-                                    disabled
+                                    disabled || full
                                         ? []
                                         : [
                                               {
@@ -118,7 +121,10 @@ export function OriDock({
                                 testID="ori-attach"
                             >
                                 <View
-                                    className={cn("size-11 items-center justify-center", disabled && "opacity-[0.64]")}
+                                    className={cn(
+                                        "size-11 items-center justify-center",
+                                        (disabled || full) && "opacity-[0.64]"
+                                    )}
                                 >
                                     <HugeiconsIcon
                                         color={colors.foreground}
@@ -138,7 +144,7 @@ export function OriDock({
                                     onChangeText={onChangeText}
                                     onFocus={onFocus}
                                     onSubmitEditing={() => {
-                                        if (hasText && !disabled) {
+                                        if (hasText && !buttonDisabled) {
                                             onSend();
                                         }
                                     }}
