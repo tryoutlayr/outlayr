@@ -5,6 +5,7 @@ import { FIGURE, printedAmount } from "../notificationRead";
 import type { EmailRead } from "./emailRead";
 
 const MARK = String.raw`(?:Bs\.?[ ]?[SFD]?\.?|[A-Z]{3,4}|\p{Sc})`;
+const CURRENCY_NAME = "(?:bol[ií]vares|d[oó]lares|dollars|euros|pesos)";
 const FEE = new RegExp(
     String.raw`(?<!\p{L})(?:comisi[oó]n(?:es)?|fees?|tarifa|IGTF)(?:\s*(?:de|por|of|:|=|-))?\s*${MARK}?\s*(?:${FIGURE.source})`,
     "giu"
@@ -15,16 +16,16 @@ const BALANCE = new RegExp(
 );
 // Email tables put the label on one line and its figure, with nothing else, on the next.
 const BALANCE_LABEL =
-    /^\s*(?:(?:saldo|cupo)(?: (?:disponible|actual|restante|final))?|(?:(?:available|current|remaining) )?balance|(?:available|remaining) credit)\s*:?\s*$/iu;
+    /^\s*(?:(?:saldo|cupo)(?: (?:disponible|actual|restante|final))?|(?:(?:available|current|remaining) )?balance|(?:available|current|remaining) credit)\s*:?\s*$/iu;
 const ONLY_MONEY = new RegExp(
-    String.raw`^\s*(?:Bs\.?[ ]?[SFD]?\.?|\p{Sc}|([A-Z]{3}))?\s*(?:${FIGURE.source})\s*(?:Bs\.?|\p{Sc}|([A-Z]{3}))?\s*$`,
+    String.raw`^\s*(?:Bs\.?[ ]?[SFD]?\.?|\p{Sc}|([A-Z]{3}))?\s*(?:${FIGURE.source})\s*(?:Bs\.?|\p{Sc}|${CURRENCY_NAME}|([A-Z]{3}))?\s*$`,
     "u"
 );
 const CURRENCY_BEFORE = /(?:(?<!\p{L})Bs\.?[ ]?[SFDsfd]?\.?|\p{Sc}|(?<!\p{L})([A-Z]{3,4}))\s*$/u;
 const LABEL_BEFORE = /(?<!\p{L})(?:monto|importe|valor|total|amount)(?!\p{L})[^\d\n]{0,20}\n?\s*$/iu;
 // In "TDD # 0417 Bs. 12350.75" the mark belongs to the figure after it.
 const CURRENCY_AFTER = /^\s*(?:Bs(?!\p{L})|\p{Sc}|([A-Z]{3,4})(?!\p{L}))(?!\.?\s*\d)/u;
-const NAMED_AFTER = /^\s*(?:bol[ií]vares|d[oó]lares|dollars|euros|pesos)(?!\p{L})/iu;
+const NAMED_AFTER = new RegExp(String.raw`^\s*${CURRENCY_NAME}(?!\p{L})`, "iu");
 const DECIMAL = /^(?:\d+|\d{1,3}(?:[., '\u2019\u00A0\u202F]\d{3})+)[.,]\d{2}$/u;
 
 const BOLIVARES = new Set(["BS", "BSD", "BSF", "BSS", "VED", "VEF"]);
