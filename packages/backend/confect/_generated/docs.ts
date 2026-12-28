@@ -261,6 +261,34 @@ export type MerchantRulesDoc = Document.Document<typeof schemaDefinition, "merch
  */
 export type OpenStatsDoc = Document.Document<typeof schemaDefinition, "openStats">;
 /**
+ * Decoded document from `oriChatChanges`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatChangesDoc = Document.Document<typeof schemaDefinition, "oriChatChanges">;
+/**
+ * Decoded document from `oriChatRows`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatRowsDoc = Document.Document<typeof schemaDefinition, "oriChatRows">;
+/**
+ * Decoded document from `oriChatRuns`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatRunsDoc = Document.Document<typeof schemaDefinition, "oriChatRuns">;
+/**
+ * Decoded document from `oriChats`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriChatsDoc = Document.Document<typeof schemaDefinition, "oriChats">;
+/**
  * Decoded document from `outboundEmails`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -529,6 +557,10 @@ export interface Docs {
   merchantKnowledge: MerchantKnowledgeDoc;
   merchantRules: MerchantRulesDoc;
   openStats: OpenStatsDoc;
+  oriChatChanges: OriChatChangesDoc;
+  oriChatRows: OriChatRowsDoc;
+  oriChatRuns: OriChatRunsDoc;
+  oriChats: OriChatsDoc;
   outboundEmails: OutboundEmailsDoc;
   outsideMoves: OutsideMovesDoc;
   outsidePayments: OutsidePaymentsDoc;

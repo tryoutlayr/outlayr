@@ -38,6 +38,10 @@ import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
 import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
+import oriChatChangesTable from "./tables/oriChatChanges";
+import oriChatRowsTable from "./tables/oriChatRows";
+import oriChatRunsTable from "./tables/oriChatRuns";
+import oriChatsTable from "./tables/oriChats";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
 import outsidePaymentsTable from "./tables/outsidePayments";
@@ -120,6 +124,10 @@ export default defineSchema_({
   merchantKnowledge: Table_.tableDefinition(merchantKnowledgeTable),
   merchantRules: Table_.tableDefinition(merchantRulesTable),
   openStats: Table_.tableDefinition(openStatsTable),
+  oriChatChanges: Table_.tableDefinition(oriChatChangesTable),
+  oriChatRows: Table_.tableDefinition(oriChatRowsTable),
+  oriChatRuns: Table_.tableDefinition(oriChatRunsTable),
+  oriChats: Table_.tableDefinition(oriChatsTable),
   outboundEmails: Table_.tableDefinition(outboundEmailsTable),
   outsideMoves: Table_.tableDefinition(outsideMovesTable),
   outsidePayments: Table_.tableDefinition(outsidePaymentsTable),
