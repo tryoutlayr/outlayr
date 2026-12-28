@@ -83,7 +83,8 @@ const retireDeparted = Effect.fn("JoinedProfiles.retireDeparted")(function* reti
         return;
     }
     const standing = waitsFor === "self" ? yield* ownStanding(id) : "left";
-    if (standing === "unknown") {
+    // The answer only speaks for the account that asked.
+    if (standing === "unknown" || currentCloudAccount() !== accountId) {
         return;
     }
     if (standing === "left") {

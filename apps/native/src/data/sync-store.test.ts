@@ -209,13 +209,13 @@ test("a signed-out pass sets the flag, keeps the queue, skips the inbox, and a c
     await expect(Effect.runPromise(Meta.get(db, "syncedAt"))).resolves.not.toBeNull();
 });
 
-test("keeps the outbox when another account signs in while a push is out", async () => {
+test.each(["account-b", null])("keeps the outbox when the session becomes %s while a push is out", async (next) => {
     const db = migratedDatabase();
     await Effect.runPromise(enableSyncForAccount(db, "account-a"));
     await addTransaction(db, "offline");
     setCloudSession("account", "account-a");
 
-    const pass = syncWith(db, emptyPull, () => setCloudSession("account", "account-b"));
+    const pass = syncWith(db, emptyPull, () => setCloudSession(next === null ? null : "account", next));
 
     await expect(pass).rejects.toMatchObject({ stage: "signedOut" });
     setCloudSession(null);

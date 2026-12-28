@@ -47,9 +47,9 @@ export function currentCloudAccount(): string | null {
     return cloudAccountId;
 }
 
-/** False while nobody is known to be signed in: a session still connecting replaces no one. */
-export function anotherAccountSignedIn(subject: string | null): boolean {
-    return subject !== null && cloudAccountId !== null && cloudAccountId !== subject;
+/** Whether calls go out as the account a ledger syncs as. A session still connecting could turn out to be anyone's. */
+export function callsRunAs(subject: string | null): boolean {
+    return subject === null || cloudAccountId === subject;
 }
 
 export function subscribeCloudAuthenticated(listener: () => void): () => void {

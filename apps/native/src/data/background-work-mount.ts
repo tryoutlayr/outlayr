@@ -10,7 +10,7 @@ import { signals } from "@/lib/app-events";
 import { armChosenReminder } from "@/lib/chosen-reminder";
 import { CloudError } from "@/lib/cloud-error";
 import { photoTransport } from "@/lib/cloud-photos";
-import { anotherAccountSignedIn } from "@/lib/convex";
+import { callsRunAs } from "@/lib/convex";
 import { DailyReminderSteps } from "@/lib/daily-reminder-sync";
 import { DueReminderPasses } from "@/lib/due-reminder-sync";
 import { EnrichmentSync } from "@/lib/enrichment-sync";
@@ -71,15 +71,15 @@ const syncLedgerPhotos = Effect.fn("BackgroundWork.syncLedgerPhotos")(function* 
         // A pass outlives a sign-in, and an upload lands under whoever is signed in when it starts.
         requestUpload: (name, bytes) =>
             Effect.suspend(() =>
-                anotherAccountSignedIn(subject)
-                    ? Effect.fail(
+                callsRunAs(subject)
+                    ? transport.requestUpload(name, bytes)
+                    : Effect.fail(
                           new CloudError({
-                              cause: new Error("Another account signed in"),
+                              cause: new Error("The ledger syncs as another account"),
                               kind: "mutation",
                               path: "photos:requestUpload",
                           })
                       )
-                    : transport.requestUpload(name, bytes)
             ),
     });
 });

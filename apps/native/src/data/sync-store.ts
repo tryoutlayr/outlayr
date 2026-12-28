@@ -10,7 +10,7 @@ import type { SyncLimit } from "@/domain/sync-limit";
 import { activeProfileId } from "@/lib/active-profile";
 import { syncTransport } from "@/lib/cloud-sync";
 import { inboundWritesTransport } from "@/lib/cloud-webhooks";
-import { anotherAccountSignedIn } from "@/lib/convex";
+import { callsRunAs } from "@/lib/convex";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
 import { Meta } from "./app-meta-core";
@@ -78,12 +78,13 @@ export const make = Effect.gen(function* make() {
     const sync = Effect.fn("SyncStore.sync")(function* sync(db: Database) {
         const inbox = yield* InboxTransport;
         const subject = yield* getSyncAccountSubject(db).pipe(surfaced("gate"));
-        const replaced = () => anotherAccountSignedIn(subject);
-        // Another account can sign in while a pass is out. Its answers settle nothing here, so they read as signed out
-        // and the outbox stays for the account this ledger syncs as.
+        // The session can end or change hands while a pass is out. Calls then read as signed out, so the outbox stays
+        // for the account this ledger syncs as.
         const asSubject = <A, E>(call: Effect.Effect<A | null, E>) =>
             Effect.suspend(() =>
-                replaced() ? Effect.succeed(null) : call.pipe(Effect.map((answer) => (replaced() ? null : answer)))
+                callsRunAs(subject)
+                    ? call.pipe(Effect.map((answer) => (callsRunAs(subject) ? answer : null)))
+                    : Effect.succeed(null)
             );
         const { caughtUp, heldByLimit, tables } = yield* runSync(db, {
             pull: (args) => asSubject(transport.pull(args)),
