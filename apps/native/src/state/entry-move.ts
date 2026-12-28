@@ -18,7 +18,7 @@ import { ensureOutboxTriggers } from "@/db/outbox-triggers";
 import { tags, transactionTags } from "@/db/schema";
 import { databaseNameFor } from "@/domain/profiles";
 import { pushTransportFor } from "@/lib/cloud-sync";
-import { currentCloudAccount, isCloudAccount } from "@/lib/convex";
+import { isCloudAccount } from "@/lib/convex";
 import { activeLedgerIsJoined, isSharedLedger } from "@/lib/joined-profiles";
 
 import migrationsBundle from "../../drizzle/migrations";
@@ -102,6 +102,7 @@ export interface MoveEntryInput {
     readonly commit: Omit<EntryCommit, "carry" | "initial" | "installments">;
     readonly entryId: string;
     readonly profileId: string | undefined;
+    readonly signedInAs: string | null;
 }
 
 /** Writes a new copy in the target ledger first, so a failure anywhere leaves a duplicate instead of a loss. */
@@ -116,12 +117,10 @@ export const moveEntryToProfile = Effect.fn("EntryMove.moveEntryToProfile")(func
     const target = yield* guard("read", () => openDatabase(databaseNameFor(input.profileId)));
     const movedId = yield* Effect.gen(function* moveInTarget() {
         yield* migrateLedger(target);
-        const cloudAccount = currentCloudAccount();
         if (
             input.profileId !== undefined &&
             isSharedLedger(input.profileId) &&
-            cloudAccount !== null &&
-            (yield* belongsToAnotherAccount(target, cloudAccount))
+            (input.signedInAs === null || (yield* belongsToAnotherAccount(target, input.signedInAs)))
         ) {
             return yield* new MoveEntryError({ cause: new Error("It syncs as another account"), operation: "read" });
         }

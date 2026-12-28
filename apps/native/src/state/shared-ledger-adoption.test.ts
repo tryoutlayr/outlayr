@@ -1,5 +1,7 @@
 import type { DefaultFunctionArgs, FunctionReference } from "convex/server";
 import { makeFunctionReference } from "convex/server";
+import { ConvexError } from "convex/values";
+import type { Value } from "convex/values";
 import { isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -92,23 +94,26 @@ vi.mock("expo-localization", () => ({
     getLocales: () => [{ currencyCode: "USD", languageCode: "en" }],
 }));
 vi.mock("expo-notifications", () => ({}));
-vi.mock("@/lib/convex", async (importOriginal) => {
-    const call = (path: FunctionReference<"mutation"> | string, args: DefaultFunctionArgs) =>
-        asCloudCall(() =>
+// The client rebuilds a server refusal with the app's own ConvexError, and the backend here loads another copy of it.
+const mockOnServer = <A>(run: () => Promise<A>) =>
+    asCloudCall(() =>
+        run().catch((error: unknown) => {
+            throw error instanceof Error && "data" in error ? new ConvexError(error.data as Value) : error;
+        })
+    )();
+vi.mock("@/lib/convex", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/convex")>()),
+    cloudMutation: (path: FunctionReference<"mutation"> | string, args: DefaultFunctionArgs) =>
+        mockOnServer(() =>
             authenticatedAs(mockServer, mockAccount).mutation(
                 typeof path === "string" ? makeFunctionReference<"mutation">(path) : path,
                 args
             )
-        )();
-    return {
-        ...(await importOriginal<typeof import("@/lib/convex")>()),
-        cloudMutation: call,
-        cloudQuery: (query: FunctionReference<"query">, args: DefaultFunctionArgs) =>
-            asCloudCall(() => authenticatedAs(mockServer, mockAccount).query(query, args))(),
-        currentCloudAccount: () => mockAccount.subject,
-        isCloudAccount: () => true,
-    };
-});
+        ),
+    cloudQuery: (query: FunctionReference<"query">, args: DefaultFunctionArgs) =>
+        mockOnServer(() => authenticatedAs(mockServer, mockAccount).query(query, args)),
+    currentCloudAccount: () => mockAccount.subject,
+}));
 
 import { adoptedAccount, markAdopted } from "@/data/ledger-adoption";
 import { reopenDrains } from "@/data/pending-writes";
@@ -227,6 +232,7 @@ const moveCoffeeHome = () =>
         },
         entryId: "coffee",
         profileId: HOME,
+        signedInAs: mockAccount.subject,
     });
 
 const openHome = (account: SeededIdentity) =>
@@ -372,25 +378,48 @@ describe("a joined profile when someone signs in", () => {
         await expectFirstToCarryOn();
     });
 
-    it("sends what the owner wrote offline after a member used their phone", async () => {
-        await joinElsewhere(second);
-        resetJoinedProfiles();
-        const ledger = mockMigratedDatabase();
-        mockFiles.set(databaseNameFor(HOME), ledger);
-        await run(enableSyncForAccount(ledger, owner.subject));
-        await run(markAdopted(ledger, owner.subject));
-        await ledger.insert(transactions).values(entry("Offline"));
-        await nameHomeInPersonal();
-        await signIn(second);
+    it.each(["Offline", null])(
+        "keeps the owner's file, with %s unsent, after a member used their phone",
+        async (note) => {
+            await joinElsewhere(second);
+            resetJoinedProfiles();
+            const ledger = mockMigratedDatabase();
+            mockFiles.set(databaseNameFor(HOME), ledger);
+            await run(enableSyncForAccount(ledger, owner.subject));
+            await run(markAdopted(ledger, owner.subject));
+            if (note !== null) {
+                await ledger.insert(transactions).values(entry(note));
+            }
+            await nameHomeInPersonal();
+            await signIn(second);
+            await run(reconcileJoinedProfiles());
+            expect(mockOpenProfile).toBeUndefined();
+
+            mockAccount = owner;
+            await run(reconcileJoinedProfiles());
+            expect(homeLedger()).toBe(ledger);
+            await expect(openHome(owner)).resolves.toBe(true);
+            await sync();
+
+            await expect(serverNotes(owner)).resolves.toStrictEqual([
+                "Later",
+                ...(note === null ? [] : [note]),
+                "Rent",
+            ]);
+        }
+    );
+
+    it("drops the copy of a member the owner removed", async () => {
+        await authenticatedAs(mockServer, owner).mutation(api.profileSharing.removeMember, {
+            memberId: first.subject,
+            profileId: HOME,
+        });
+
+        await signIn(first);
         await run(reconcileJoinedProfiles());
+
         expect(mockOpenProfile).toBeUndefined();
-
-        mockAccount = owner;
-        await run(reconcileJoinedProfiles());
-        await expect(openHome(owner)).resolves.toBe(true);
-        await sync();
-
-        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
+        expect(mockFiles.has(databaseNameFor(HOME))).toBe(false);
     });
 
     it("drops a copy with nothing unsent once an account outside the profile signs in", async () => {

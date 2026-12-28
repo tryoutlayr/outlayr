@@ -94,8 +94,11 @@ export const ensureReplica = Effect.fn("Profiles.ensureReplica")(function* ensur
     }).pipe(Effect.ensuring(closeDatabase(ledger).pipe(Effect.ignore)));
 });
 
-/** Whose unsent entries a ledger holds. An unreadable one answers "another", since deleting it could lose them. */
-export const unsentEntriesOf = Effect.fn("Profiles.unsentEntriesOf")(function* unsentEntriesOf(
+/**
+ * Whom a departed ledger waits for. Null when nothing is lost by deleting it: another account's copy with everything
+ * sent. An unreadable one answers "another", since deleting it could lose entries.
+ */
+export const departedLedgerWaitsFor = Effect.fn("Profiles.departedLedgerWaitsFor")(function* departedLedgerWaitsFor(
     id: string,
     accountId: string
 ) {
@@ -107,11 +110,11 @@ export const unsentEntriesOf = Effect.fn("Profiles.unsentEntriesOf")(function* u
         (ledger) =>
             Effect.gen(function* read() {
                 yield* Effect.tryPromise(() => migrate(ledger, migrationsBundle));
-                const unsent = (yield* outboxPendingCount(ledger)) + (yield* pendingPhotoUploads(ledger));
-                if (unsent === 0) {
-                    return null;
+                if (!(yield* belongsToAnotherAccount(ledger, accountId))) {
+                    return "self";
                 }
-                return (yield* belongsToAnotherAccount(ledger, accountId)) ? "another" : "self";
+                const unsent = (yield* outboxPendingCount(ledger)) + (yield* pendingPhotoUploads(ledger));
+                return unsent > 0 ? "another" : null;
             }),
         (ledger) => closeDatabase(ledger).pipe(Effect.ignore)
     ).pipe(

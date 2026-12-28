@@ -9,12 +9,13 @@ import { reopenDrains } from "@/data/pending-writes";
 import { pendingPhotoUploads, uploadPhotos } from "@/data/photo-sync-core";
 import { deleteProfileLedger, profileLedgerDeletionPending, profileLedgerExists } from "@/data/profile-ledger-files";
 import { profileRegistry } from "@/data/profile-registry";
-import { ensureReplica, prepareProfileLedger, unsentEntriesOf } from "@/data/profiles";
+import { ensureReplica, departedLedgerWaitsFor, prepareProfileLedger } from "@/data/profiles";
 import { SyncStore } from "@/data/sync-store";
 import type { Database } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { activeProfileId, retargetProfileSwitch } from "@/lib/active-profile";
 import { photoTransport } from "@/lib/cloud-photos";
+import { membershipLost } from "@/lib/cloud-sync";
 import { cloudMutation, cloudQuery, currentCloudAccount } from "@/lib/convex";
 import {
     isJoinedProfile,
@@ -59,6 +60,14 @@ const cacheAfterLeaving = (current: JoinedProfilesCache, id: string): JoinedProf
     joined: current.joined.filter((entry) => entry.profileId !== id),
 });
 
+// The joined list leaves out the account's own profiles, so a missing one is not proof it left. Only a refusal is.
+const ownStanding = Effect.fn("JoinedProfiles.ownStanding")(function* ownStanding(profileId: string) {
+    return yield* cloudQuery(api.sync.pullSinceV2, { cursor: 0, limit: 1, profileId }).pipe(
+        Effect.map((page) => (page === null ? "unknown" : "open")),
+        Effect.catch((error) => Effect.succeed(membershipLost(error) ? "left" : "unknown"))
+    );
+});
+
 const retireDeparted = Effect.fn("JoinedProfiles.retireDeparted")(function* retireDeparted(
     operation: typeof ProfileSharingOperation.Type,
     id: string,
@@ -68,15 +77,16 @@ const retireDeparted = Effect.fn("JoinedProfiles.retireDeparted")(function* reti
     if (id === activeProfileId()) {
         return;
     }
-    const unsent = yield* unsentEntriesOf(id, accountId);
+    const waitsFor = yield* departedLedgerWaitsFor(id, accountId);
     // It stays listed as departed, so a later pass asks again once that account has been back.
-    if (unsent === "another") {
+    if (waitsFor === "another") {
         return;
     }
-    // The list names only what others share, so the account's own profile is missing from it too. The server answers
-    // null only for a profile the account left.
-    const own = unsent === "self" && (yield* cloudQuery(api.profileSharing.members, { profileId: id })) !== null;
-    if (!own) {
+    const standing = waitsFor === "self" ? yield* ownStanding(id) : "left";
+    if (standing === "unknown") {
+        return;
+    }
+    if (standing === "left") {
         yield* Effect.sync(() => retireLedger(id));
         yield* deleteProfileLedger(id);
         if (profileLedgerDeletionPending(id)) {

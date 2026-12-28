@@ -58,6 +58,7 @@ import type { SheetRest } from "@/hooks/use-resting-sheet";
 import { useToggleFavouriteCurrency } from "@/hooks/use-toggle-favourite-currency";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
+import { useAuthSession } from "@/lib/auth-session";
 import { celebration } from "@/lib/celebration";
 import { useLatest, useLayoutMirror, useMirror } from "@/lib/lifecycle";
 import { notifyFailure, notifySaved, notifySuccess } from "@/lib/notify";
@@ -236,6 +237,7 @@ export function TransactionForm(props: TransactionFormProps) {
     const compactPad = Platform.OS === "android" && phoneSize === "compact" && !wide;
     const currencyListHeight = Math.round(screenHeight * CURRENCY_LIST_FRACTION);
     const globalCurrency = useGlobalCurrency(db);
+    const { accountId: signedInAs } = useAuthSession();
     const zone = useLedgerZone(db);
 
     const [nameSeed] = useState(() => initial?.note ?? copyOf?.note ?? seed?.note ?? "");
@@ -309,6 +311,7 @@ export function TransactionForm(props: TransactionFormProps) {
                 },
                 entryId: initial.id,
                 profileId,
+                signedInAs,
             }).pipe(
                 Effect.as(true),
                 Effect.tap(() =>

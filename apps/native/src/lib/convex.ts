@@ -47,6 +47,11 @@ export function currentCloudAccount(): string | null {
     return cloudAccountId;
 }
 
+/** False while nobody is known to be signed in: a session still connecting replaces no one. */
+export function anotherAccountSignedIn(subject: string | null): boolean {
+    return subject !== null && cloudAccountId !== null && cloudAccountId !== subject;
+}
+
 export function subscribeCloudAuthenticated(listener: () => void): () => void {
     authListeners.add(listener);
     return () => {
