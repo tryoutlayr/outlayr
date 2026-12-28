@@ -1,5 +1,6 @@
 import type { Document, QueryInitializer } from "@confect/server";
 import { isPerson } from "@outlayr/money/account-kind";
+import { EMAIL_ENTRY_PREFIX } from "@outlayr/money/contract";
 import { decimalsFor } from "@outlayr/money/currency";
 import { entryRow } from "@outlayr/money/entry-row";
 import { DAY_MS, isoDay, wall, zoneCalendar } from "@outlayr/money/ledger-zone";
@@ -299,6 +300,10 @@ const pickedRate = (row: TransactionsDoc) =>
         ? row.exchangeRateType
         : null;
 
+const emailEntryId = Effect.fn("EmailFiling.entryId")(function* emailEntryId(userId: string, messageKey: string) {
+    return EMAIL_ENTRY_PREFIX + (yield* keyedLocalId(userId, `email:${messageKey}`));
+});
+
 const insertRow = Effect.fn("EmailFiling.insertRow")(function* insertRow(
     filing: Filing,
     entry: {
@@ -312,7 +317,7 @@ const insertRow = Effect.fn("EmailFiling.insertRow")(function* insertRow(
     }
 ) {
     const { accountId, date, details, income, key, money, note } = entry;
-    const localId = yield* keyedLocalId(filing.userId, key);
+    const localId = yield* emailEntryId(filing.userId, key);
     const recent = yield* (yield* DatabaseReader)
         .table(transactionsTable)
         .index("by_user_and_seq", (q) => q.eq("userId", filing.userId), "desc")
@@ -1249,7 +1254,7 @@ const fileMovement = Effect.fn("EmailFiling.movement")(function* fileMovement(
                   date: email.date,
                   details: yield* detailsOf(email),
                   income: email.kind === "in",
-                  key: `email:${email.key}`,
+                  key: email.key,
                   money: { amount, currency: email.money.currency },
                   note: email.name,
               })
@@ -1294,7 +1299,7 @@ const fileEmailRead = FunctionImpl.make(
         const reader = yield* DatabaseReader;
         const known = yield* reader.table(emailEntriesTable).get("by_userId", userId, messageKey).pipe(orNull);
         // The keyed row outlives its record, so an email kept after the records were cleared still files once.
-        const filedRow = yield* rowOf(userId, yield* keyedLocalId(userId, `email:${messageKey}`));
+        const filedRow = yield* rowOf(userId, yield* emailEntryId(userId, messageKey));
         if (known !== null || filedRow !== null) {
             return done;
         }
@@ -1562,7 +1567,7 @@ const answerAsPayment = Effect.fn("EmailFiling.answerAsPayment")(function* answe
             date: record.date,
             details: null,
             income: false,
-            key: `email:${record.key}`,
+            key: record.key,
             money,
             note: "",
         });

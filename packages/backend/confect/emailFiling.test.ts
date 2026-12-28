@@ -1176,6 +1176,7 @@ describe("email records", () => {
         const stored = JSON.stringify(await records(w));
         expect(stored).not.toMatch(/Ana|Lunch|5550100|345/u);
         await expect(only(w)).resolves.toMatchObject({ details: "Lunch", note: "Ana Prueba" });
-        await expect(Effect.runPromise(keyedLocalId(w.userId, "email:m1"))).resolves.toBe((await only(w)).localId);
+        const id = await Effect.runPromise(keyedLocalId(w.userId, "email:m1"));
+        expect((await only(w)).localId).toBe(`email-${id}`);
     });
 });
