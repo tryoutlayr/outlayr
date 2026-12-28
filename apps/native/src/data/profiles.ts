@@ -48,7 +48,8 @@ export const prepareProfileLedger = Effect.fn("Profiles.prepareLedger")(function
     id: string,
     from: Database,
     currency: string | undefined,
-    options: BootstrapOptions = {}
+    options: BootstrapOptions = {},
+    madeFor: string | null = null
 ) {
     // An existing file may hold entries from before ready markers, so only a fresh one is safe to delete.
     const existed = profileLedgerFileExists(id);
@@ -61,7 +62,7 @@ export const prepareProfileLedger = Effect.fn("Profiles.prepareLedger")(function
     yield* Effect.gen(function* seed() {
         yield* Effect.tryPromise({ catch: failed("create"), try: () => migrate(ledger, migrationsBundle) });
         yield* bootstrapLocalData(ledger, options);
-        yield* seedProfileLedger(from, ledger, currency);
+        yield* seedProfileLedger(from, ledger, currency, madeFor);
         if (replicaFor !== undefined) {
             yield* enableReplica(ledger, replicaFor);
         }
@@ -125,6 +126,7 @@ export const departedLedgerWaitsFor = Effect.fn("Profiles.departedLedgerWaitsFor
 });
 
 export const createProfile = Effect.fn("Profiles.create")(function* createProfile(input: {
+    accountId: string | null;
     currency: string;
     from: Database;
     id: string;
@@ -133,7 +135,7 @@ export const createProfile = Effect.fn("Profiles.create")(function* createProfil
 }) {
     // A retry after a failed switch must not reseed the ledger the first attempt already finished.
     if (!profileLedgerExists(input.id)) {
-        yield* prepareProfileLedger(input.id, input.from, input.currency);
+        yield* prepareProfileLedger(input.id, input.from, input.currency, {}, input.accountId);
     }
     yield* createOrUpdateProfile(profileRegistry(), { ...input.identity, id: input.id, name: input.name });
     return input.id;

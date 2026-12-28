@@ -120,6 +120,11 @@ export const leaveForPersonal = Effect.fn("Profiles.leaveForPersonal")(function*
     yield* withRollback(enter(undefined));
 });
 
+export const leaveForPersonalCommand = createRuntimeCommand(appRuntime, {
+    execute: (db: Database) => leaveForPersonal(db),
+    label: "profiles:leave-for-personal",
+});
+
 export const switchProfileCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Profiles.switch")(function* switchProfile(input: {
         accountId: string | null;
@@ -164,6 +169,7 @@ export const switchProfileCommand = createRuntimeCommand(appRuntime, {
 
 export const createProfileCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Profiles.createAndSwitch")(function* createAndSwitch(input: {
+        accountId: string | null;
         currency: string;
         from: Database;
         id: string;

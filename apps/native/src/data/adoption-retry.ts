@@ -7,24 +7,20 @@ export interface AdoptionRetry {
     schedule: () => void;
 }
 
-export function createSingleAdoptionRetry(): AdoptionRetry {
+export function createAdoptionRetry(): AdoptionRetry {
     let pending = false;
-    let used = false;
 
     return {
         run: (reconcile) =>
             Effect.suspend(() => {
-                if (!pending || used) {
+                if (!pending) {
                     return Effect.succeed(false);
                 }
                 pending = false;
-                used = true;
                 return Effect.as(reconcile, true);
             }),
         schedule() {
-            if (!used) {
-                pending = true;
-            }
+            pending = true;
         },
     };
 }
@@ -41,7 +37,7 @@ export interface AdoptionSlot {
 export const createAdoptionSlot = (accountId: string): AdoptionSlot => ({
     accountId,
     inFlight: null,
-    retry: createSingleAdoptionRetry(),
+    retry: createAdoptionRetry(),
 });
 
 export const reconcileOnce = Effect.fn("AdoptionRetry.reconcileOnce")(function* reconcileOnce<E, R>(

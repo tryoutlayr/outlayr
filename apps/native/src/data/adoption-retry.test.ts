@@ -2,20 +2,21 @@ import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { createAdoptionSlot, createSingleAdoptionRetry, reconcileOnce } from "./adoption-retry";
+import { createAdoptionRetry, createAdoptionSlot, reconcileOnce } from "./adoption-retry";
 import type { AdoptionOutcome } from "./adoption-retry";
 
 describe("adoption retry", () => {
-    it("adoption-retries-once", async () => {
-        const retry = createSingleAdoptionRetry();
+    it("retries once for each check that did not go through", async () => {
+        const retry = createAdoptionRetry();
         const run = vi.fn();
         const reconcile = Effect.sync(run);
 
         retry.schedule();
         await expect(Effect.runPromise(retry.run(reconcile))).resolves.toBe(true);
-        retry.schedule();
         await expect(Effect.runPromise(retry.run(reconcile))).resolves.toBe(false);
-        expect(run).toHaveBeenCalledOnce();
+        retry.schedule();
+        await expect(Effect.runPromise(retry.run(reconcile))).resolves.toBe(true);
+        expect(run).toHaveBeenCalledTimes(2);
     });
 
     it("shares one reconcile between overlapping callers and frees the slot after", async () => {
@@ -40,7 +41,7 @@ describe("adoption retry", () => {
         expect(slot.inFlight).toBeNull();
     });
 
-    it("settles a failed reconcile and arms the one foreground retry", async () => {
+    it("settles a failed reconcile and arms a retry", async () => {
         const slot = createAdoptionSlot("acct-1");
         const retried = vi.fn();
 

@@ -93,6 +93,11 @@ export const belongsToAnotherAccount = Effect.fn("LedgerAdoption.belongsToAnothe
     }
 );
 
+/** A profile this phone made while signed in as this account. Nobody else's entries can be in it. */
+export const isMadeFor = Effect.fn("LedgerAdoption.isMadeFor")(function* isMadeFor(db: Database, accountId: string) {
+    return (yield* Meta.get(db, "profileMadeHere")) && (yield* getSyncAccountSubject(db)) === accountId;
+});
+
 export const markAdopted = Effect.fn("LedgerAdoption.markAdopted")(function* markAdopted(
     db: Database,
     accountId: string

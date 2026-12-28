@@ -11,6 +11,7 @@ import { eraseData } from "@/data/erase";
 import {
     belongsToAnotherAccount,
     completeAdoption,
+    isMadeFor,
     localLedgerState,
     prepareAccountAdoption,
     runAdoption,
@@ -25,7 +26,7 @@ import { yieldUnedited } from "@/data/starting-categories";
 import { isSyncEnabled } from "@/data/sync-outbox-core";
 import { pickCardAccount } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
-import { adoptionActions, adoptionPlan } from "@/domain/ledger-adoption";
+import { adoptionActions, adoptionPlan, RESUME_ADOPTION } from "@/domain/ledger-adoption";
 import type { AdoptionActions } from "@/domain/ledger-adoption";
 import { activeProfileId } from "@/lib/active-profile";
 import { adoptionEngine } from "@/lib/adoption-engine";
@@ -143,8 +144,15 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
     if (joined !== null) {
         return joined;
     }
+    const madeForAccount = profileId !== undefined && (yield* isMadeFor(db, accountId));
     yield* prepareAccountAdoption(db, accountId);
     const engine = adoptionEngine(db);
+    // It opened before this check, so a replace could wipe an entry being written, and both sides are one profile's.
+    if (madeForAccount) {
+        yield* yieldUnedited(db);
+        yield* completeAdoption(db, engine, RESUME_ADOPTION, accountId);
+        return "settled";
+    }
     const remote = engine ? yield* engine.accountLedger() : "unknown";
     const plan = adoptionPlan(yield* localLedgerState(db), remote);
     if (plan === "ask") {

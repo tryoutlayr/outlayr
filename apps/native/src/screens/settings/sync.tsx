@@ -36,7 +36,7 @@ export function Sync() {
     const openPaywall = useOpenPaywall();
     const { language } = useLanguage();
     const { accountId } = useAuthSession();
-    const { status } = useLedgerAdoption();
+    const { status, unconfirmed } = useLedgerAdoption();
     const { enabled, heldByLimit, pending, signedOut, syncedAt } = useSyncStatus(db);
     const { use24Hour } = useDisplaySettings().state;
     const [busy, setBusy] = useState(false);
@@ -59,7 +59,7 @@ export function Sync() {
         syncEnabled: enabled,
         syncedAt,
     });
-    const owned = ownsSyncSwitch(capability.kind, status);
+    const owned = !unconfirmed && ownsSyncSwitch(capability.kind, status);
     const presentation = syncPresentation(capability.kind, { enabled, limit: heldByLimit, signedOut });
     // Opting in sets the flag and resumes, which is the one path that turns a settled device's sync back on.
     const waitingForOptIn = useFreeSyncWaiting();

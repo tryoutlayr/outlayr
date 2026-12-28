@@ -88,6 +88,7 @@ describe("adoption choice", () => {
 describe("first pull", () => {
     const signedInWithSyncOff = {
         adopted: false,
+        madeHere: false,
         restoring: false,
         signedIn: true,
         syncedAt: null,
@@ -101,6 +102,11 @@ describe("first pull", () => {
         ["the first pull landed", { adopted: true, syncedAt: 1, syncEnabled: true }, false],
         ["a free account that never said yes to syncing", { waitingForOptIn: true }, false],
         ["sync switched off by hand", { adopted: true }, false],
+        [
+            "a profile made here whose first sync is still waiting",
+            { adopted: true, madeHere: true, syncEnabled: true },
+            false,
+        ],
         ["signed out", { signedIn: false }, false],
     ])("%s", (_, probe, pending) => {
         expect(firstPullPending({ ...signedInWithSyncOff, ...probe })).toBe(pending);

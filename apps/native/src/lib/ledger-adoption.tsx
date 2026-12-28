@@ -14,6 +14,7 @@ import { useProLocked, useProPending } from "@/hooks/use-pro-locked";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { subscribeAppState } from "@/lib/app-state";
 import { useAuthSession } from "@/lib/auth-session";
+import { currentCloudAccount, subscribeCloudAuthenticated } from "@/lib/convex";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 import { useMirror } from "@/lib/lifecycle";
 import { reconcileLedgerCommand, retryLedgerReconcileCommand } from "@/state/adoption-commands";
@@ -27,6 +28,8 @@ export interface LedgerAdoption {
     choose: (choice: AdoptionChoice) => void;
     failed: boolean;
     status: AdoptionStatus;
+    /** The ledger is open, but the server has not confirmed its account yet, so nothing may turn sync on. */
+    unconfirmed: boolean;
 }
 
 const SETTLED: LedgerAdoption = {
@@ -35,6 +38,7 @@ const SETTLED: LedgerAdoption = {
     },
     failed: false,
     status: "settled",
+    unconfirmed: false,
 };
 
 const LedgerAdoptionContext = createContext<LedgerAdoption>(SETTLED);
@@ -43,14 +47,17 @@ export function useLedgerAdoption(): LedgerAdoption {
     return useContext(LedgerAdoptionContext);
 }
 
-function shownStatus(holding: boolean, skipping: boolean, reconciled: AdoptionStatus): AdoptionStatus {
-    if (holding) {
-        return "resolving";
-    }
+function shownStatus(
+    holding: boolean,
+    skipping: boolean,
+    reconciled: AdoptionStatus,
+    opensNow: boolean
+): AdoptionStatus {
     if (skipping) {
         return "settled";
     }
-    return reconciled;
+    const status = holding ? "resolving" : reconciled;
+    return opensNow && status === "resolving" ? "settled" : status;
 }
 
 /**
@@ -64,6 +71,12 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     // Read during render rather than awaited, so a reconciled device never shows a frame of the cover.
     const adoptedAccount = useMeta(db, "ledgerAdoption");
     const settled = accountId != null && adoptedAccount === accountId;
+
+    // A profile this phone made for the signed-in account opens without a connection, and its check runs behind it.
+    // Kept from the first render, since the check can clear the account's name for a moment.
+    const madeHere = useMeta(db, "profileMadeHere");
+    const [madeFor] = useState(useMeta(db, "syncAccountSubject"));
+    const opensNow = madeHere && accountId != null && madeFor === accountId;
 
     const [reconciled, setReconciled] = useState<AdoptionStatus>("resolving");
     const [failed, setFailed] = useState(false);
@@ -82,7 +95,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     // reconciles, because settling would claim a check that never ran.
     const skipping = !holding && (accountId == null || settled || (optInGate && confirmedFree));
     const reconcilingFor = holding || skipping ? null : accountId;
-    const status = shownStatus(holding, skipping, reconciled);
+    const status = shownStatus(holding, skipping, reconciled, opensNow);
 
     const [startedFor, setStartedFor] = useState<string | null>(null);
     if (reconcilingFor !== startedFor) {
@@ -113,15 +126,22 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
         };
 
         fireAtomCommand(registry, reconcileLedgerCommand, input, {});
-        const unsubscribe = subscribeAppState((state) => {
+        const retry = () => fireAtomCommand(registry, retryLedgerReconcileCommand, input, {});
+        const stopForeground = subscribeAppState((state) => {
             if (state === "active") {
-                fireAtomCommand(registry, retryLedgerReconcileCommand, input, {});
+                retry();
+            }
+        });
+        const stopConnected = subscribeCloudAuthenticated(() => {
+            if (currentCloudAccount() === reconcilingFor) {
+                retry();
             }
         });
 
         return () => {
             cancelled = true;
-            unsubscribe();
+            stopForeground();
+            stopConnected();
         };
     });
 
@@ -147,7 +167,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
         );
     };
 
-    const value = { choose, failed, status };
+    const value = { choose, failed, status, unconfirmed: opensNow && !skipping };
 
     // oxlint-disable-next-line react/jsx-no-constructed-context-values -- the compiler caches the object for this provider.
     return <LedgerAdoptionContext.Provider value={value}>{children}</LedgerAdoptionContext.Provider>;

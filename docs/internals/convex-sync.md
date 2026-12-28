@@ -188,6 +188,13 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
   that member's edits, for the last 50 erases. Stored, it would beat the owner's unsent edits, and every
   later phone edit of a budget, split, photo, attachment or account, which have no local
   `restoredAt`.
+- **A profile opens before its account is confirmed only where it was made.** It is born naming the
+  account that made it (`syncAccountSubject`, with sync off), so on that phone it opens without a
+  connection for that account alone. Opening confirms nothing: rows go up once the server has
+  answered for the account. That first sync always merges, never replaces or asks, since the person
+  may be writing in it by then and both sides are the same profile. Any other ledger waits under
+  `AuthCover`: one from another phone may only look empty, and one that names nobody could be
+  anyone's.
 - **The registry** is the synced `profiles` table, and only Personal's file holds rows. Another
   profile reads it over a second connection (`src/data/profile-registry.ts`); edits made there
   queue in Personal's outbox and push on the next launch into Personal.
