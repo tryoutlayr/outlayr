@@ -1,0 +1,119 @@
+import type { UIMessage } from "@tanstack/ai-react";
+import { describe, expect, it } from "vite-plus/test";
+
+import type { PlanStep } from "@/lib/cloud-ai";
+
+import { readChat, withSaved } from "./ori-chat";
+import type { ChatFacts } from "./ori-chat";
+
+const spend = (merchant: string, amount: number): PlanStep => ({
+    do: "add",
+    draft: {
+        accountName: null,
+        amount,
+        categoryName: null,
+        currency: null,
+        date: "2026-12-27",
+        details: null,
+        domain: null,
+        income: false,
+        kind: "entry",
+        merchant,
+        recurrence: null,
+    },
+});
+
+const said = (id: string): UIMessage => ({ id, parts: [{ content: `words of ${id}`, type: "text" }], role: "user" });
+
+interface Proposal {
+    readonly changed?: readonly string[];
+    readonly changes: readonly { readonly id: string; readonly replaces?: string; readonly step: PlanStep }[];
+}
+
+const reply = (id: string, data: Proposal): UIMessage => ({
+    id,
+    parts: [
+        { data: { draft: null, miss: "unsupported", ...data }, raw: "", status: "complete", type: "structured-output" },
+    ],
+    role: "assistant",
+});
+
+const writing = (id: string, partial: { readonly changes?: readonly object[] }): UIMessage => ({
+    id,
+    parts: [{ partial, raw: "", status: "streaming", type: "structured-output" }],
+    role: "assistant",
+});
+
+const FACTS: ChatFacts = {
+    failures: new Map(),
+    hidden: new Set(),
+    outcomes: new Map(),
+    stopped: new Set(),
+    working: false,
+};
+
+const COFFEE = { id: "coffee", step: spend("Coffee", 4) };
+const TAXI = { id: "taxi", step: spend("Taxi", 12) };
+const FIRST = [said("one"), reply("a", { changes: [COFFEE, TAXI] })];
+
+const waitingIn = (messages: readonly UIMessage[], facts: Partial<ChatFacts> = {}) =>
+    readChat(messages, { ...FACTS, ...facts }).waiting.map(({ id, key }) => [id, key]);
+
+describe("reading a chat", () => {
+    it("keeps the row of a corrected change, and drops what the correction left out", () => {
+        const corrected = [
+            ...FIRST,
+            said("two"),
+            reply("b", { changed: [], changes: [{ id: "taxi2", replaces: "taxi", step: spend("Taxi", 15) }] }),
+        ];
+        const { turns, waiting } = readChat(corrected, FACTS);
+        expect(waiting.map(({ before, id, key }) => ({ before, id, key }))).toStrictEqual([
+            { before: TAXI.step, id: "taxi2", key: "taxi" },
+        ]);
+        expect(turns.map((turn) => turn.reply)).toMatchObject([
+            { changes: [{ fate: "dropped" }, { fate: "dropped" }] },
+            { changes: [{ fate: "waiting" }], touched: [{ how: "removed" }, { how: "changed" }] },
+        ]);
+    });
+
+    it("adds a new change to the ones that wait, and never offers a saved one again", () => {
+        const more = [...FIRST, said("two"), reply("b", { changes: [{ id: "bread", step: spend("Bread", 3) }] })];
+        expect(waitingIn(more, { outcomes: new Map([["coffee", "saved"]]) })).toStrictEqual([
+            ["taxi", "taxi"],
+            ["bread", "bread"],
+        ]);
+    });
+
+    // A correction repeats the list from its top, so the changes further down are not there yet.
+    it("removes nothing while a correction is still being written", () => {
+        const half = [...FIRST, said("two"), writing("b", { changes: [{ ...COFFEE }] })];
+        expect(waitingIn(half, { working: true })).toStrictEqual([
+            ["coffee", "coffee"],
+            ["taxi", "taxi"],
+        ]);
+    });
+
+    it("puts the changes back as they were when a correction fails or is stopped", () => {
+        const change = { id: "coffee2", replaces: "coffee", step: spend("Coffee", 5) };
+        const broken = [...FIRST, said("two"), writing("b", { changes: [change] })];
+        const before = [
+            ["coffee", "coffee"],
+            ["taxi", "taxi"],
+        ];
+        expect(waitingIn(broken, { working: true })[0]).toStrictEqual(["coffee2", "coffee"]);
+        expect(waitingIn(broken, { failures: new Map([["two", "offline"]]) })).toStrictEqual(before);
+        expect(waitingIn(broken, { stopped: new Set(["two"]) })).toStrictEqual(before);
+    });
+
+    it("tells an answer the chat could not keep from one that failed, and still offers its changes", () => {
+        const { turns, waiting } = readChat(FIRST, { ...FACTS, failures: new Map([["one", "provider"]]) });
+        expect(turns[0]?.reply.kind).toBe("unkept");
+        expect(waiting).toHaveLength(2);
+    });
+
+    it("keeps the turns that came after the saved chat was read", () => {
+        const now = [said("one"), writing("a", {}), said("two"), writing("b", {})];
+        expect(withSaved(now, FIRST).map(({ id }) => id)).toStrictEqual(["one", "a", "two", "b"]);
+        expect(readChat(withSaved(now, FIRST), { ...FACTS, working: true }).turns[0]?.reply.kind).toBe("changed");
+    });
+});

@@ -87,6 +87,7 @@ const ANSWERED: ThreadTurn = { order: 1, proposed: { draft: null, miss: "amount"
 function makeTransport(overrides: Partial<VoiceThreadTransport> = {}): VoiceThreadTransport {
     return {
         end: vi.fn(() => Effect.succeed(null)),
+        hear: vi.fn(() => Effect.succeed({ ok: true as const, transcript: "quince" })),
         look: vi.fn(() => Effect.succeed(OK)),
         openStream: vi.fn(() => Effect.succeed(OPENED)),
         previewText: vi.fn(() => Effect.void),

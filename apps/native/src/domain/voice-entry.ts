@@ -394,10 +394,12 @@ export interface VoiceTakeMetrics {
 
 export function voiceTakeProperties(
     take: VoiceTakeMetrics,
-    result: "answered" | "drafted" | "cancelled" | VoiceFailure,
+    /** "sent" for words a chat took, whose answer is no longer this take's. */
+    result: "answered" | "drafted" | "cancelled" | "sent" | VoiceFailure,
     now: number
 ) {
-    const reason = result === "answered" || result === "cancelled" || result === "drafted" ? null : result;
+    const reason =
+        result === "answered" || result === "cancelled" || result === "drafted" || result === "sent" ? null : result;
     const draftedAt = result === "drafted" ? now : null;
     return {
         outcome: reason === null || reason === "silent" || reason === "unclear" ? result : "failed",

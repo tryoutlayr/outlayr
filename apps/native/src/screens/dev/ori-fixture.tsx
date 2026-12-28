@@ -22,7 +22,7 @@ import type { Brand } from "@/domain/ori-brand";
 import { readGuide } from "@/domain/ori-guide";
 import type { GuideAnswer } from "@/domain/ori-guide";
 import { addsAccount, brandedRows, toggled, withBrand, wornDomain } from "@/domain/ori-plan";
-import type { OriPlanLedger, PlanBrands, PlanChoices, PlanRow } from "@/domain/ori-plan";
+import type { OriPlanLedger, PlanBrands, PlanChoices, PlanRow, StepRow } from "@/domain/ori-plan";
 import { setupRows } from "@/domain/ori-setup";
 import { oriToday } from "@/domain/ori-today";
 import type { TodayCharge, Dismissal } from "@/domain/ori-today";
@@ -563,7 +563,7 @@ function planRows(nowMs: number): PlanRow[] {
     if (review?.kind !== "entry") {
         return [];
     }
-    return [
+    const rows: StepRow[] = [
         {
             choice: null,
             key: "add",
@@ -658,6 +658,7 @@ function planRows(nowMs: number): PlanRow[] {
         },
         { choice: null, key: "missing", name: "Farmacia", problem: { kind: "notFound" }, write: null },
     ];
+    return rows.map((row, index) => ({ ...row, steps: [index] }));
 }
 
 function ChangesFixture() {
@@ -697,7 +698,8 @@ function BrandsFixture({ alone }: { alone: boolean }) {
                 { amount, currency: "USD", do: "account", how: "add", isCredit: false, matching: null, name },
                 NO_LEDGER
             )
-        );
+        )
+        .map((row, index) => ({ ...row, steps: [index] }));
     const brandRef = useRef<BottomSheetModal>(null);
     const [choices, setChoices] = useState<PlanChoices>(() => new Map());
     const [picks, setPicks] = useState<PlanBrands>(() => new Map());

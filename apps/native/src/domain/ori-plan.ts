@@ -81,7 +81,8 @@ export type PlanProblem =
     /** The one a tap can settle, so it keeps what it would add. */
     | { draft: ResolvedVoiceEntry; kind: "needsCategory" };
 
-export type PlanRow = {
+/** What one step comes to. */
+export type StepRow = {
     /** Rows that share it all fit one thing that was said, so at most one of them is meant. */
     choice: string | null;
     key: string;
@@ -91,6 +92,11 @@ export type PlanRow = {
     /** A setting is named by the screen, in the words the settings use. */
     setting?: OriSetting;
 } & ({ problem: null; write: PlanWrite } | { problem: PlanProblem; write: null });
+
+export type PlanRow = StepRow & {
+    /** Where in the plan the steps are that it carries out. The last one made it; the ones before went into it. */
+    steps: readonly number[];
+};
 
 export interface OriPlanLedger extends OriMoneyLedger {
     /** Newest first. */
@@ -311,11 +317,11 @@ const saidOf = ({ accountName, categoryName, matching }: EntryFind) => matching 
 const addedName = (draft: ResolvedVoiceDraft, spoken: readonly (string | null)[]) =>
     draft.kind === "entry" ? draft.merchant.trim() : spoken.filter((name) => name !== null).join(" → ");
 
-function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[], nth: number): PlanRow {
+function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[], nth: number): StepRow {
     const name = addedName(draft, spoken);
     // By what it says, so a row left out stays out when the next sentence takes another one away.
     const base = { choice: null, key: `add:${foldName(name)}:${draft.amount}:${nth}`, name };
-    const problem = (kind: PlanProblem): PlanRow => ({ ...base, problem: kind, write: null });
+    const problem = (kind: PlanProblem): StepRow => ({ ...base, problem: kind, write: null });
     if (draft.kind === "entry") {
         if (draft.accountId === null && draft.spokenAccount !== null) {
             return problem({ kind: "unknownAccount", name: draft.spokenAccount });
@@ -335,14 +341,14 @@ function addedRow(draft: ResolvedVoiceDraft, spoken: readonly (string | null)[],
     return { ...base, problem: null, write: { do: "add", draft } };
 }
 
-function changedRows(step: Extract<PlanStep, { find: EntryFind }>, index: number, input: OriPlanInput): PlanRow[] {
+function changedRows(step: Extract<PlanStep, { find: EntryFind }>, index: number, input: OriPlanInput): StepRow[] {
     const { ledger } = input;
     const result = found(step.find, input);
     if (!("items" in result)) {
         return [{ choice: null, key: `${step.do}:${index}`, name: saidOf(step.find), problem: result, write: null }];
     }
     const choice = result.unsure ? `${step.do}:${index}` : null;
-    const rows = result.items.map((item): PlanRow => {
+    const rows = result.items.map((item): StepRow => {
         // One of several that may be meant never merges with a change that is sure of its entry.
         const base = { choice, key: `${choice ?? step.do}:${item.id}`, name: nameOf(item, ledger) };
         if (step.do === "delete") {
@@ -401,11 +407,18 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
         rows.flatMap((row) => (row.write?.do === "delete" && row.choice === null ? [row.write.item.id] : []))
     );
     const byKey = new Map<string, PlanRow>();
-    for (const row of rows) {
-        const seen = byKey.get(row.key);
-        if (row.write?.do === "edit" && deleted.has(row.write.item.id)) {
+    /** The edits that went into deleting their entry. */
+    const undone = new Map<string, number[]>();
+    for (const read of rows) {
+        const seen = byKey.get(read.key);
+        if (read.write?.do === "edit" && deleted.has(read.write.item.id)) {
+            if (read.choice === null) {
+                const { id } = read.write.item;
+                undone.set(id, [...(undone.get(id) ?? []), ...read.steps]);
+            }
             continue;
         }
+        const row = { ...read, steps: [...(seen?.steps ?? []), ...read.steps] };
         if (seen?.write?.do === "edit" && row.write?.do === "edit") {
             const patch = { ...seen.write.patch, ...row.write.patch };
             byKey.set(row.key, { ...row, problem: null, write: { ...row.write, patch } });
@@ -415,17 +428,22 @@ function merged(rows: readonly PlanRow[]): PlanRow[] {
         } else if (seen?.write == null || (row.write !== null && !isEntryWrite(row.write))) {
             // Two limits for the same category: the last one said is the one they want.
             byKey.set(row.key, row);
+        } else {
+            byKey.set(row.key, { ...seen, steps: [...read.steps, ...seen.steps] });
         }
     }
     return [...byKey.values()].map((row): PlanRow => {
+        if (row.write?.do === "delete" && row.choice === null) {
+            return { ...row, steps: [...(undone.get(row.write.item.id) ?? []), ...row.steps] };
+        }
         if (row.write?.do !== "edit") {
             return row;
         }
-        const { choice, key, name, write } = row;
+        const { choice, key, name, steps, write } = row;
         const patch = roundedPatch(write.patch, write.item);
         return patch === null
-            ? { choice, key, name, problem: { kind: "incomplete" }, write: null }
-            : { choice, key, name, problem: null, write: { ...write, patch } };
+            ? { choice, key, name, problem: { kind: "incomplete" }, steps, write: null }
+            : { choice, key, name, problem: null, steps, write: { ...write, patch } };
     });
 }
 
@@ -481,24 +499,23 @@ export function resolveOriPlan(input: OriPlanInput): PlanReading {
         sameName.set(name, nth + 1);
         return nth;
     };
-    const rows = merged(
-        plan.flatMap((step, index): PlanRow[] => {
-            if (isSetupStep(step)) {
-                return setupRows(step, ledger);
-            }
-            if (isMoneyStep(step)) {
-                return moneyRows(step, index, { calendar, ledger, now, nthKey: (key) => `${key}:${nthOf(key)}` });
-            }
-            if (step.do !== "add") {
-                return changedRows(step, index, input);
-            }
-            const { draft } = step;
-            const spoken = draft.kind === "transfer" ? [draft.fromAccountName, draft.toAccountName] : [];
-            const resolved = resolveVoiceDraft({ ...context, draft, now, zone: calendar.zone });
-            const nth = nthOf(`${foldName(addedName(resolved, spoken))}:${resolved.amount}`);
-            return [addedRow(resolved, spoken, nth)];
-        })
-    );
+    const rowsOf = (step: PlanStep, index: number): StepRow[] => {
+        if (isSetupStep(step)) {
+            return setupRows(step, ledger);
+        }
+        if (isMoneyStep(step)) {
+            return moneyRows(step, index, { calendar, ledger, now, nthKey: (key) => `${key}:${nthOf(key)}` });
+        }
+        if (step.do !== "add") {
+            return changedRows(step, index, input);
+        }
+        const { draft } = step;
+        const spoken = draft.kind === "transfer" ? [draft.fromAccountName, draft.toAccountName] : [];
+        const resolved = resolveVoiceDraft({ ...context, draft, now, zone: calendar.zone });
+        const nth = nthOf(`${foldName(addedName(resolved, spoken))}:${resolved.amount}`);
+        return [addedRow(resolved, spoken, nth)];
+    };
+    const rows = merged(plan.flatMap((step, index) => rowsOf(step, index).map((row) => ({ ...row, steps: [index] }))));
     const money = rows.map(({ choice, key, write }) => ({ choice, key, write: moneyIn(write) }));
     const problems = new Map<string, PlanProblem>(clashes(money, movedAccounts(rows.map(({ write }) => write))));
     for (const key of twins(rows)) {
@@ -538,9 +555,9 @@ export const filedRows = (rows: readonly PlanRow[], filings: PlanFilings): PlanR
         if (row.problem?.kind !== "needsCategory" || filing === undefined) {
             return row;
         }
-        const { choice, key, name, problem } = row;
+        const { choice, key, name, problem, steps } = row;
         const draft = { ...problem.draft, ...filing, categoryUnresolved: false };
-        return { choice, key, name, problem: null, write: { do: "add", draft } };
+        return { choice, key, name, problem: null, steps, write: { do: "add", draft } };
     });
 
 export interface BrandPick {

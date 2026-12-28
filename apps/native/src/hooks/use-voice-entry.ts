@@ -59,7 +59,13 @@ import { TranscriptStreamError } from "@/lib/transcript-stream";
 import { RECEIPT_SCAN_TIMEOUT, timedCaptureCommand, VOICE_SPEAK_TIMEOUT } from "@/state/capture-commands";
 import { entryMedia, fromCommand, voidFlowCommand } from "@/state/entry-commands";
 import { logged } from "@/state/entry-save";
+import type { OriSaid } from "@/state/ori-unsent";
 import { useAtomCommand } from "@/state/use-atom-command";
+
+const hearCommand = timedCaptureCommand<Effect.Success<ReturnType<VoiceThreadTransport["hear"]>>, CloudError>({
+    operation: "speak",
+    timeout: VOICE_SPEAK_TIMEOUT,
+});
 
 const speakCommand = timedCaptureCommand<Effect.Success<ReturnType<VoiceThreadTransport["speakText"]>>, CloudError>({
     operation: "speak",
@@ -132,6 +138,12 @@ export interface Sight {
 
 export type PhotoSource = "camera" | "library";
 
+/** Takes the words and photos instead of the thread, and answers them itself. `id` is the chat they go to. */
+export interface OriChatPort {
+    deliver: (said: OriSaid) => void;
+    id: string;
+}
+
 interface UseVoiceEntryArgs<Context> {
     context: Context;
     /** The subtag Scribe takes as `language_code`, like `es`. */
@@ -144,6 +156,7 @@ interface UseVoiceEntryArgs<Context> {
     transport?: VoiceThreadTransport;
     /** Opens without listening. */
     waits?: boolean;
+    chat?: OriChatPort;
 }
 
 export interface UseVoiceEntryResult<Context> {
@@ -163,6 +176,8 @@ export interface UseVoiceEntryResult<Context> {
     /** Shows an earlier card or plan again, which the next sentence may then correct. */
     reopen: (reviewed: Reviewed<Context>) => void;
     retry: () => void;
+    /** Names what is being said now, and stays its id once a chat has it. */
+    saying: string;
     /** The last card or plan that came, or was opened again. */
     reviewed: Reviewed<Context> | null;
     sendText: (text: string) => void;
@@ -331,7 +346,10 @@ const activeTake = (startedAt: number, spoken: boolean): ActiveTake => ({
     takeId: null,
 });
 
-function endTake(ref: RefObject<ActiveTake | null>, result: "answered" | "cancelled" | "drafted" | VoiceFailure) {
+function endTake(
+    ref: RefObject<ActiveTake | null>,
+    result: "answered" | "cancelled" | "drafted" | "sent" | VoiceFailure
+) {
     const take = ref.current;
     if (take === null) {
         return;
@@ -374,6 +392,7 @@ interface VoicePorts<Context> {
     latest: RefObject<{
         answered: Answered<Context> | null;
         reviewed: Reviewed<Context> | null;
+        chat: UseVoiceEntryArgs<Context>["chat"];
         context: Context;
         regionCode: string | undefined;
         request: UseVoiceEntryArgs<Context>["request"];
@@ -383,6 +402,7 @@ interface VoicePorts<Context> {
     retryRef: RefObject<Attempt | null>;
     setPhase: (phase: VoicePhase<Context>) => void;
     setPreviewTake: (id: string | null) => void;
+    setSaying: (captureId: string) => void;
     /** The photo being sent, null for words. */
     setSending: (sight: Sight | null) => void;
     setSpoke: (spoke: boolean) => void;
@@ -547,6 +567,80 @@ const openTakeStream: <Context>(ports: VoicePorts<Context>, take: number) => Eff
         return null;
     });
 
+/** The words of an attempt. Null when a recording could not be turned into any, which has been said by then. */
+const wordsOf = Effect.fn("VoiceEntry.wordsOf")(function* wordsOf<Context>(
+    ports: VoicePorts<Context>,
+    take: number,
+    attempt: Attempt
+) {
+    if (attempt.kind !== "take" || attempt.take.kind !== "clip") {
+        return attemptText(attempt) ?? "";
+    }
+    const { api, latest, retryRef, speakAbortRef, takeRef } = ports;
+    const { capture } = attempt;
+    const controller = new AbortController();
+    speakAbortRef.current = controller;
+    const { language } = latest.current.request;
+    const result = yield* fromCommand(hearCommand, {
+        call: api.hear({
+            audio: attempt.take.audio,
+            captureId: capture.id,
+            ...(language !== undefined && { language }),
+        }),
+        signal: controller.signal,
+    }).pipe(Effect.exit);
+    if (take !== takeRef.current) {
+        return null;
+    }
+    if (Exit.isFailure(result)) {
+        fail(ports, take, "offline");
+        return null;
+    }
+    const heard = Option.getOrNull(result.value);
+    if (heard?.ok) {
+        return heard.transcript;
+    }
+    if (heard === null) {
+        fail(ports, take, "timeout");
+        return null;
+    }
+    retryRef.current = null;
+    const reason = FAILURE_FOR[heard.reason];
+    yield* trackCapturesWall(reason, ports.pool?.db);
+    fail(ports, take, reason);
+    return null;
+});
+
+const handOver = Effect.fn("VoiceEntry.handOver")(function* handOver<Context>(
+    ports: VoicePorts<Context>,
+    take: number,
+    attempt: Attempt
+) {
+    const { activeRef, captureRef, latest, retryRef, takeRef, threadRef } = ports;
+    retryRef.current = { ...attempt, takeId: null };
+    const text = yield* wordsOf(ports, take, attempt);
+    const { chat } = latest.current;
+    if (text === null || chat === undefined || take !== takeRef.current) {
+        return;
+    }
+    const { capture, takeId } = attempt;
+    const takeThreadId = threadRef.current;
+    // Transcribing the clip again settled what its take had reserved.
+    const live = attempt.kind === "take" && attempt.take.kind === "transcript";
+    endTake(activeRef, "sent");
+    retryRef.current = null;
+    captureRef.current = newCapture();
+    ports.setSaying(captureRef.current.id);
+    ports.setSending(null);
+    ports.setPhase({ kind: "idle" });
+    chat.deliver({
+        id: capture.id,
+        photo: attempt.kind === "photo" ? { image: attempt.image, shown: attempt.photo } : null,
+        take: live && takeId !== null && takeThreadId !== null ? { takeId, takeThreadId } : null,
+        text,
+    });
+});
+
 const sendAttempt: <Context>(
     ports: VoicePorts<Context>,
     take: number,
@@ -559,6 +653,10 @@ const sendAttempt: <Context>(
     resent = false
 ) {
     const { api, latest, retryRef, setPhase, speakAbortRef, takeRef } = ports;
+    if (latest.current.chat !== undefined) {
+        yield* handOver(ports, take, attempt);
+        return;
+    }
     const { capture } = attempt;
     const text = attemptText(attempt);
     // Sent again, the take's payment may be spent, and the capture's name still covers it.
@@ -840,9 +938,10 @@ function sendPreview<Context>(
 ) {
     active.lastPreview = text;
     active.previews += 1;
-    const { answered, request, reviewed, zone } = ports.latest.current;
+    const { answered, chat, request, reviewed, zone } = ports.latest.current;
     const args = {
         ...request,
+        ...(chat !== undefined && { chatId: chat.id }),
         after: answeredOrder(answered, threadId),
         card: answeredOrder(reviewed, threadId),
         threadId,
@@ -953,6 +1052,7 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
 
 // Must render inside the Convex provider.
 export function useVoiceEntry<Context>({
+    chat,
     context,
     language,
     pool,
@@ -977,6 +1077,7 @@ export function useVoiceEntry<Context>({
     const threadRef = useRef<string | null>(null);
     const [firstCapture] = useState(newCapture);
     const captureRef = useRef(firstCapture);
+    const [saying, setSaying] = useState(firstCapture.id);
     const retryRef = useRef<Attempt | null>(null);
     const activeRef = useRef<ActiveTake | null>(null);
     const speakAbortRef = useRef<AbortController | null>(null);
@@ -1005,7 +1106,7 @@ export function useVoiceEntry<Context>({
     ).turns;
     const thread: readonly ThreadTurn[] = Array.isArray(threadTurns) ? threadTurns : NO_TURNS;
 
-    const latest = useLatest({ answered, context, regionCode, request, reviewed, zone });
+    const latest = useLatest({ answered, chat, context, regionCode, request, reviewed, zone });
 
     const ports: VoicePorts<Context> = {
         api,
@@ -1019,6 +1120,7 @@ export function useVoiceEntry<Context>({
         retryRef,
         setPhase,
         setPreviewTake,
+        setSaying,
         setSending,
         setSpoke,
         setThreadId,
@@ -1184,6 +1286,7 @@ export function useVoiceEntry<Context>({
         reopen,
         retry,
         reviewed,
+        saying,
         sendText,
         sight,
         spoke,

@@ -132,6 +132,33 @@ const live = (db: Database) =>
     );
 
 describe("a plan read against the ledger", () => {
+    // A step that is left out of every row would stay waiting, and be offered again once the rest is saved.
+    it("says which steps a row carries out, the ones that went into it included", async () => {
+        const { entry, plan } = await setUp();
+        await entry("Taxi", 10, 20);
+        await entry("Lunch", 7, 20);
+        const limit = (amount: number): PlanStep => ({
+            amount,
+            categoryName: "Food",
+            currency: null,
+            do: "budget",
+            unit: null,
+        });
+        const rows = plan(
+            edit({ matching: "Taxi" }, { amount: 12 }),
+            remove({ matching: "Lunch" }),
+            limit(100),
+            edit({ matching: "Taxi" }, { date: "2026-12-19" }),
+            edit({ matching: "Lunch" }, { amount: 8 }),
+            limit(200)
+        );
+        expect(rows.map(({ steps, write }) => [write?.do, steps])).toStrictEqual([
+            ["edit", [0, 3]],
+            ["delete", [4, 1]],
+            ["budget", [2, 5]],
+        ]);
+    });
+
     it("deletes only what was named, never the fee or the loan that belongs to another entry", async () => {
         const { ana, bank, db, entry, plan, wallet } = await setUp();
         const fee = { amount: null, categoryId: null, currency: "USD", note: "Uber fee", rate: 0.03 } as const;

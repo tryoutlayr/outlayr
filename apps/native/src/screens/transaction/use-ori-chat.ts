@@ -1,0 +1,370 @@
+import { api } from "@outlayr/backend/convex/_generated/api";
+import { useChat } from "@tanstack/ai-react";
+import type { UIMessage } from "@tanstack/ai-react";
+import { useQueries } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import * as Base64 from "effect/encoding/Base64";
+import * as Predicate from "effect/Predicate";
+import { useState } from "react";
+
+import type { Database } from "@/db/client";
+import { newId } from "@/domain/ids";
+import { withSaved } from "@/domain/ori-chat";
+import { localIsoDate } from "@/domain/voice-entry";
+import { useRegionCode } from "@/hooks/use-region-code";
+import { trackCapturesWall } from "@/hooks/use-usage-limits";
+import type { VoicePhase } from "@/hooks/use-voice-entry";
+import { CONVEX_SITE_URL } from "@/lib/cloud-configuration";
+import { aiConsentArgs, useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
+import { useLatest, useMirror, useOnChange } from "@/lib/lifecycle";
+import { oriChatToken } from "@/lib/ori-chat-token";
+import { openOriChat } from "@/screens/ori-chats/open-chat";
+import { voidFlowCommand } from "@/state/entry-commands";
+import { createOriLine, failureOf, isGoing, queueIn, saidIn, untakenIn } from "@/state/ori-line";
+import type { LineFacts, OriLine } from "@/state/ori-line";
+import { sendOutcomes, unsentOutcomes } from "@/state/ori-outcomes";
+import type { OriSaid } from "@/state/ori-unsent";
+import { useAtomCommand } from "@/state/use-atom-command";
+
+import { useOriDraft } from "./use-ori-draft";
+import { useOriThread } from "./use-ori-thread";
+import { useOriTurns } from "./use-ori-turns";
+import type { OriChatReply, OriChatTurn } from "./use-ori-turns";
+import { useVoiceRecorder } from "./use-voice-recorder";
+
+/** What waits behind the reply that runs. */
+const QUEUE_LIMIT = 5;
+
+// One more than the screen lets in: a recording that began while there was room still has to fit when it ends.
+const QUEUE = { maxSize: QUEUE_LIMIT + 1, whenBusy: "queue" } as const;
+
+const HISTORY = { pageSize: 500 };
+
+const contentOf = ({ photo, text }: OriSaid) =>
+    photo === null
+        ? text
+        : [
+              {
+                  source: {
+                      mimeType: "image/jpeg",
+                      type: "data" as const,
+                      value: Base64.encode(new Uint8Array(photo.image)),
+                  },
+                  type: "image" as const,
+              },
+          ];
+
+function useLineFacts(line: OriLine) {
+    // Plain state, as the library keeps its own: read any other way, the two would render apart.
+    const [held, setHeld] = useState(() => ({ facts: line.get(), line }));
+    useMirror([line], () => {
+        const sync = () => setHeld({ facts: line.get(), line });
+        sync();
+        return line.subscribe(sync);
+    });
+    return held.line === line ? held.facts : line.get();
+}
+
+/** A recording being heard, a photo being made ready, or either of them failed: a turn no chat has yet. */
+function localReply(phase: VoicePhase, photo: boolean): OriChatReply | null {
+    if (phase.kind === "failed") {
+        return { kind: "failed", reason: phase.reason };
+    }
+    if (phase.kind !== "sending") {
+        return null;
+    }
+    return { kind: "working", stage: phase.text === null && !photo ? { kind: "hearing" } : null };
+}
+
+/** The chat as the server lists it, and whether it was deleted, here or on another phone. */
+function useSavedChat(
+    line: OriLine,
+    facts: LineFacts,
+    {
+        empty,
+        thread: { automatic, isNew, looking, mine, threadId, userId },
+    }: {
+        /** It was read, and has nothing in it. */
+        empty: boolean;
+        thread: ReturnType<typeof useOriThread>;
+    }
+) {
+    const signedIn = useCloudAuthenticated();
+    const asks = signedIn && userId !== null && !looking && !isNew;
+    const result: Error | FunctionReturnType<typeof api.oriChats.get> | undefined = useQueries(
+        asks ? { chat: { args: { threadId }, query: api.oriChats.get } } : {}
+    ).chat;
+    const server = result instanceof Error ? undefined : result;
+    const never = empty && !mine && facts.said.length === 0;
+    const gone = facts.gone || (asks && server === null && (facts.kept === userId || never));
+    /** The next chat opens by itself, unless this one still holds words nobody took. */
+    const passing = gone && automatic && untakenIn(facts).length === 0;
+    useMirror([line, server, userId], () => {
+        if (server !== undefined && server !== null && userId !== null) {
+            line.keep(userId);
+        }
+        return undefined;
+    });
+    useMirror([line, gone, passing], () => {
+        if (gone) {
+            line.vanish();
+        }
+        if (passing) {
+            openOriChat.reset();
+        }
+        return undefined;
+    });
+    return { gone, passing, server };
+}
+
+/** Ori's chat: TanStack's `useChat` over the one that is open, with recording, photos, and what waits to be saved. */
+export function useOriChat(db: Database, { waits = false }: { waits?: boolean } = {}) {
+    const thread = useOriThread();
+    const { isNew, looking, threadId } = thread;
+    const userId = thread.userId ?? "";
+    const runFlow = useAtomCommand(voidFlowCommand);
+    const regionCode = useRegionCode();
+    const [openedAt] = useState(() => new Date());
+
+    const deliverRef = useLatest((said: OriSaid) => deliver(said));
+    const recorder = useVoiceRecorder(db, {
+        chat: { deliver: (said) => deliverRef.current(said), id: threadId },
+        waits,
+    });
+    const { context, currency, recording, request } = recorder;
+    const { zone } = context;
+
+    // Someone can make an account of their guest one while the chat is open, and it stays the same chat.
+    const owner = useLatest(userId);
+    const makeLine = () =>
+        createOriLine(threadId, {
+            isNew: () => isNew,
+            report: () => ({
+                outcomes: unsentOutcomes(db, { threadId, userId: owner.current }),
+                today: localIsoDate(new Date(), zone),
+            }),
+            token: (fresh) => oriChatToken(owner.current || null, fresh),
+            url: `${CONVEX_SITE_URL}/ori/chat`,
+        });
+    const [heldLine, setLine] = useState(makeLine);
+    let line = heldLine;
+    if (line.threadId !== threadId) {
+        line = makeLine();
+        setLine(line);
+    }
+    const facts = useLineFacts(line);
+    useMirror([line], () => {
+        line.open(owner.current, Date.now());
+        return () => line.leave(owner.current, Date.now());
+    });
+
+    const chat = useChat({
+        connection: line.connection,
+        forwardedProps: { ...request, ...aiConsentArgs() },
+        history: HISTORY,
+        onError: (error) => {
+            line.fail(error, chatRef.current.messages.findLast(({ role }) => role === "user")?.id);
+            void runFlow(trackCapturesWall(failureOf(error), db));
+        },
+        persistence: true,
+        queue: QUEUE,
+        threadId,
+    });
+    const chatRef = useLatest(chat);
+
+    const messages: readonly UIMessage[] = facts.saved === null ? chat.messages : withSaved(chat.messages, facts.saved);
+    const last = messages.findLast(({ role }) => role === "user")?.id;
+    const busy = chat.status === "submitted" || chat.status === "streaming";
+    const idle = !busy && !chat.isHydrating;
+    const closed =
+        last === undefined ||
+        last === facts.waiting ||
+        [facts.failures, facts.hidden, facts.stopped].some((ids) => ids.has(last));
+    const working = !closed && (busy || isGoing(facts, last));
+
+    const pump = (free: boolean) => {
+        for (const said of line.letGo(free)) {
+            const { id, take } = said;
+            const body = { captureId: id, ...take, ...(said.photo !== null && { regionCode }) };
+            void chatRef.current.sendMessage({ content: contentOf(said), id }, { body });
+        }
+    };
+    useMirror([line, chat.isHydrating], () => {
+        if (!chat.isHydrating) {
+            line.loaded(chat.messages);
+        }
+        return undefined;
+    });
+    useMirror([line, facts, idle], () => {
+        pump(idle);
+        return undefined;
+    });
+    useMirror([line, facts.saved, idle], () => {
+        if (facts.saved !== null && idle) {
+            chat.setMessages(withSaved(chat.messages, facts.saved));
+            line.shown();
+        }
+        return undefined;
+    });
+
+    const loaded = !chat.isHydrating && !busy;
+    const { gone, passing, server } = useSavedChat(line, facts, {
+        empty: loaded && messages.length === 0,
+        thread,
+    });
+    useMirror([line, gone, busy], () => {
+        if (gone && busy) {
+            chat.stop();
+        }
+        return undefined;
+    });
+    useOnChange([line, working], ([nextLine, nextWorking], [previousLine]) => {
+        if (nextLine === previousLine && !nextWorking) {
+            void runFlow(sendOutcomes(db));
+        }
+        return undefined;
+    });
+
+    const { turns, waiting } = useOriTurns(db, {
+        chat: { threadId, userId },
+        currency,
+        facts,
+        messages,
+        server,
+        working,
+    });
+    const { phase, saying, sight } = recording;
+    const unheard = localReply(phase, sight !== null);
+    const local: OriChatTurn[] =
+        unheard === null
+            ? []
+            : [
+                  {
+                      at: openedAt,
+                      id: saying,
+                      photo: sight?.photo ?? null,
+                      photoGone: false,
+                      reply: unheard,
+                      text: phase.kind === "failed" ? (phase.transcript ?? "") : (recording.heard ?? ""),
+                  },
+              ];
+
+    const draft = useOriDraft(db, {
+        context,
+        photos: new Set(turns.flatMap(({ id, photo, photoGone }) => (photo !== null || photoGone ? [id] : []))),
+        waiting,
+        working,
+    });
+
+    const queue = queueIn(facts, chat.messages);
+    const shownQueue = queue.filter(({ id }) => id !== facts.straight || id === facts.waiting || facts.on === "person");
+
+    const down = useCloudSocketDown();
+    useOnChange([down], ([isDown]) => {
+        if (!isDown) {
+            line.reload();
+        }
+        return undefined;
+    });
+
+    function deliver(said: OriSaid) {
+        line.say(said, idle);
+        if (gone) {
+            // The words go with the person to a chat that exists.
+            line.startOver();
+            openOriChat.startNew();
+            return;
+        }
+        thread.named();
+        pump(idle);
+    }
+
+    const full = queue.length >= QUEUE_LIMIT;
+
+    /** False when there is no room, and the text stays where it was typed. */
+    const send = (text: string) => {
+        const words = text.trim();
+        if (words === "" || full || looking) {
+            return false;
+        }
+        if (recording.phase.kind === "sending") {
+            // The recorder is busy with a photo or a recording, which typing must not replace.
+            deliver({ id: newId(), photo: null, take: null, text: words });
+        } else {
+            recording.sendText(words);
+        }
+        return true;
+    };
+
+    const state = () => {
+        if (thread.offline || thread.failed || (facts.offline && chat.isHydrating)) {
+            return { kind: "unavailable", why: "offline" } as const;
+        }
+        if (gone) {
+            return passing ? ({ kind: "loading" } as const) : ({ kind: "unavailable", why: "gone" } as const);
+        }
+        if (looking || (chat.isHydrating && !isNew)) {
+            return { kind: "loading" } as const;
+        }
+        return {
+            chat: {
+                draft: draft.draft,
+                id: threadId,
+                queue: shownQueue.map(({ id, photo, text }) => ({ id, photo: photo?.shown ?? null, text })),
+                turns: [...turns.map((turn) => ({ ...turn, at: turn.at ?? openedAt })), ...local],
+            },
+            kind: "open",
+        } as const;
+    };
+
+    return {
+        draft,
+        /** Room for one more message. Recording and photos wait for it too. */
+        full,
+        /** The picture an entry read from it keeps. */
+        pictureOf: (turnId: string) => saidIn(facts, turnId)?.photo?.image ?? null,
+        recorder,
+        reload: () => line.reload(),
+        removeQueued: (id: string) => {
+            const held = chat.queue.find(({ content }) => Predicate.hasProperty(content, "id") && content.id === id);
+            if (held !== undefined) {
+                chat.cancelQueued(held.id);
+            }
+            line.remove(id);
+        },
+        /** Only for a reply that failed or was stopped. */
+        retry: (turnId: string) => {
+            if (turnId === saying) {
+                recording.retry();
+                return;
+            }
+            const turn = turns.find(({ id }) => id === turnId);
+            if (turn === undefined || (turn.reply.kind !== "failed" && turn.reply.kind !== "stopped")) {
+                return;
+            }
+            const had = saidIn(facts, turnId);
+            if (turn.photoGone) {
+                recording.attach("library");
+            } else if (turnId === last && had !== undefined) {
+                const at = chat.messages.findIndex(({ id }) => id === turnId);
+                chat.setMessages(chat.messages.slice(0, at));
+                line.tryAgain(turnId);
+            } else {
+                deliver({ id: newId(), photo: had?.photo ?? null, take: null, text: turn.text });
+            }
+        },
+        send,
+        state: state(),
+        /** Only the reply that runs. */
+        stop: () => {
+            if (working && last !== undefined) {
+                line.stop(last);
+                chat.stop();
+            }
+        },
+        threadId,
+        userId,
+    };
+}
+
+export type OriChatHook = ReturnType<typeof useOriChat>;
