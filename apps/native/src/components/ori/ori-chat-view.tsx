@@ -283,6 +283,7 @@ function Conversation({
     const now = new Date(useNow());
     const list = useRef<LegendListRef>(null);
     const [height, setHeight] = useState(0);
+    const [ready, setReady] = useState(false);
     const news = reopened && today?.result?.kind === "matters" ? today.result : null;
     const items = itemsOf(chat, news !== null, now, zone);
     const [shown] = useState(() => new Set(reopened ? items.map(({ id }) => id) : []));
@@ -353,6 +354,7 @@ function Conversation({
                             // On iOS the first scroll runs before the rows are measured and stops short of the message.
                             onReady={() => {
                                 void list.current?.scrollToIndex({ ...place, animated: false });
+                                setReady(true);
                             }}
                             ref={list}
                             renderItem={({ item }: { item: Item }) => (
@@ -360,6 +362,8 @@ function Conversation({
                             )}
                             scrollIndicatorInsets={{ top: headerHeight }}
                             showsVerticalScrollIndicator={false}
+                            // After the photo picker, UIKit draws the header too tall until the list changes its size.
+                            style={{ marginBottom: ready ? 0 : 1 }}
                         />
                     </ShownRowsContext>
                 )}
