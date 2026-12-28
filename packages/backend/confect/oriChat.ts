@@ -11,7 +11,9 @@ import {
 } from "@tanstack/ai";
 import type { ChatMiddleware } from "@tanstack/ai";
 import { reconstructChat, withPersistence } from "@tanstack/ai-persistence";
+import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -27,6 +29,7 @@ import { optionalBillingId } from "./lib/auth";
 import { newAttempt, settleAdmission, settleAttempt } from "./lib/captures";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { answerWriter } from "./lib/oriAnswer";
+import { givesBackAtEnd, settledOnce } from "./lib/oriCapture";
 import { droppedBy } from "./lib/oriChanges";
 import { askedOf, historyOf } from "./lib/oriHistory";
 import type { OriHistory } from "./lib/oriHistory";
@@ -216,11 +219,11 @@ async function* adoptAnswer(
 }
 
 async function* answerPhoto(
-    { context, history, land, model }: Asked,
+    { context, history, land, model, signal }: Asked,
     image: ArrayBuffer,
     regionCode: string | undefined
 ): AsyncGenerator<AnswerEvent<OriAnswer>> {
-    const proposed = await runEdge(readSight(model, image, { ...context, regionCode }));
+    const proposed = await runEdge(readSight(model, image, { ...context, regionCode }), { signal });
     if (proposed === null) {
         throw new Error("The photo could not be read");
     }
@@ -306,6 +309,8 @@ const admitTake = Effect.fn("OriChat.admitTake")(function* admitTake(
 
 export const postOriChat = Effect.fn("OriChat.post")(
     function* postOriChat(ctx: ActionCtx, request: Request) {
+        // Before the body is read: a chat deleted while its photo uploads has to refuse the reply.
+        const startedAt = yield* Clock.currentTimeMillis;
         const userId = yield* optionalBillingId(ctx);
         if (userId === null) {
             return refusal("unauthenticated");
@@ -318,7 +323,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
         const { forwardedProps, messages, runId, threadId } = params.value;
         const abortController = new AbortController();
         const log = yield* Effect.try(() =>
-            oriStreamLog(ctx, { request, userId, writer: { abortController, threadId } })
+            oriStreamLog(ctx, { request, userId, writer: { abortController, startedAt, threadId } })
         ).pipe(
             Effect.mapError(() => null),
             Effect.option
@@ -369,7 +374,8 @@ export const postOriChat = Effect.fn("OriChat.post")(
             // Not the chat's: a saved chat would tie these records to the person for as long as it is kept.
             sessionId: newId(),
         });
-        const { adopts, giveBack, land } = admitted;
+        const { adopts } = admitted;
+        const { giveBack, land } = settledOnce(admitted);
         const asked: Asked = { context, history, land, model, signal: abortController.signal };
         const answer = () => {
             if (image !== undefined) {
@@ -391,6 +397,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
             adapter: new AnswerAdapter(watched),
             messages: [
                 {
+                    createdAt: DateTime.toDateUtc(DateTime.makeUnsafe(startedAt)),
                     id,
                     // A photo is read and let go. The chat only remembers there was one.
                     ...(image !== undefined && { metadata: { ori: { media: ["image"] } } }),
@@ -418,7 +425,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
         // `request.signal` stays out of the run: it fires when the phone drops off, and the reply has to outlive that.
         const response = toServerSentEventsResponse(stream, {
             abortController,
-            durability: { adapter: log.value, batchWaitMs: ORI_STREAM_BATCH_WAIT_MS },
+            durability: { adapter: givesBackAtEnd(log.value, giveBack), batchWaitMs: ORI_STREAM_BATCH_WAIT_MS },
             headers: STREAM_HEADERS,
         });
         if (request.signal.aborted) {
