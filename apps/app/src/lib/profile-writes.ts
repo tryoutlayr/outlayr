@@ -65,7 +65,7 @@ export async function createProfile(
             },
             now
         ),
-        ...seededCategories(input.categoryLabel, now).map((row) => categoryPush(row)),
+        ...seededCategories(input.categoryLabel).map((row) => categoryPush(row)),
     ]);
     await pushProfileRow({
         deletedAt: null,

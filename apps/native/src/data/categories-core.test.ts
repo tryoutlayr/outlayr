@@ -118,7 +118,6 @@ describe("pickFreeCategoryIcon", () => {
 
 describe("presetLabelUpdates", () => {
     const seededAt = new Date(1000);
-    const now = new Date(5000);
     const groceries = (overrides: Partial<Category> = {}) => ({
         customName: false,
         dateCreated: seededAt,
@@ -131,10 +130,15 @@ describe("presetLabelUpdates", () => {
     });
 
     it("translates an untouched English seed and keeps it reading as untouched", () => {
-        expect(presetLabelUpdates([groceries()], "es", null, now)).toStrictEqual([
+        expect(presetLabelUpdates([groceries()], "es", null)).toStrictEqual([
             {
                 id: seededCategoryId("Groceries", false),
-                set: { dateCreated: now, name: "Supermercado", preset: "Groceries", updatedAt: now },
+                set: {
+                    dateCreated: new Date(1001),
+                    name: "Supermercado",
+                    preset: "Groceries",
+                    updatedAt: new Date(1001),
+                },
             },
         ]);
     });
@@ -142,7 +146,7 @@ describe("presetLabelUpdates", () => {
     it("marks a renamed seed with its preset without renaming or restamping it", () => {
         const renamed = groceries({ name: "Food", updatedAt: new Date(2000) });
 
-        expect(presetLabelUpdates([renamed], "es", null, now)).toStrictEqual([
+        expect(presetLabelUpdates([renamed], "es", null)).toStrictEqual([
             { id: renamed.id, set: { customName: true, preset: "Groceries" } },
         ]);
     });
@@ -150,16 +154,16 @@ describe("presetLabelUpdates", () => {
     it("never translates a name the user chose, even the English one", () => {
         const chosen = groceries({ customName: true, preset: "Groceries", updatedAt: new Date(2000) });
 
-        expect(presetLabelUpdates([chosen], "es", null, now)).toStrictEqual([]);
+        expect(presetLabelUpdates([chosen], "es", null)).toStrictEqual([]);
     });
 
     it("translates only from English or this device's previous language", () => {
         const fromPeer = groceries({ name: "Courses", preset: "Groceries", updatedAt: new Date(2000) });
         const fromSelf = groceries({ name: "Supermercado", preset: "Groceries", updatedAt: new Date(2000) });
 
-        expect(presetLabelUpdates([fromPeer], "es", "es", now)).toStrictEqual([]);
-        expect(presetLabelUpdates([fromSelf], "fr", "es", now)).toStrictEqual([
-            { id: fromSelf.id, set: { name: "Courses", preset: "Groceries", updatedAt: now } },
+        expect(presetLabelUpdates([fromPeer], "es", "es")).toStrictEqual([]);
+        expect(presetLabelUpdates([fromSelf], "fr", "es")).toStrictEqual([
+            { id: fromSelf.id, set: { name: "Courses", preset: "Groceries", updatedAt: new Date(2001) } },
         ]);
     });
 });

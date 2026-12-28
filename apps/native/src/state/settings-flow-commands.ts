@@ -9,7 +9,7 @@ import { Meta } from "@/data/app-meta-core";
 import { noteLimitHit } from "@/data/limit-hit-core";
 import { finishOnboarding } from "@/data/onboarding-core";
 import type { PhotoFiles } from "@/data/photo-store-core";
-import { setCurrency } from "@/data/settings-core";
+import { acceptCurrency } from "@/data/settings-core";
 import { exportTransactionsCsv } from "@/data/transfer-core";
 import { flushDeferredDeletes } from "@/data/use-deferred-delete";
 import type { Database } from "@/db/client";
@@ -70,11 +70,10 @@ export const applyUpdateCommand = createCommand({
 
 export const finishAsExistingCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Onboarding.finishAsExisting")(function* finishAsExisting(input: {
-        code: string;
         db: Database;
         track: () => void;
     }) {
-        yield* setCurrency(input.db, input.code);
+        yield* acceptCurrency(input.db);
         // `finishOnboarding` settles the root guard, which swaps the stack.
         yield* finishOnboarding(input.db, "existingAccount");
         yield* Effect.sync(input.track);

@@ -162,6 +162,7 @@ export const resetSyncForAccountSwitch = Effect.fn("SyncOutbox.resetSyncForAccou
                 yield* query("reset", () => db.delete(outbox));
                 yield* Meta.remove(db, [
                     "freeSyncSheetSeen",
+                    "startingCategoriesSettled",
                     "syncAccountSubject",
                     "syncCursor",
                     "syncedAt",

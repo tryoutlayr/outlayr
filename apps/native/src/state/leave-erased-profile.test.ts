@@ -86,6 +86,7 @@ import {
     openProfileRegistry,
     retireProfiles,
 } from "@/data/profile-registry";
+import { settleStartingCategories } from "@/data/starting-categories";
 import { runSync } from "@/data/sync-engine-core";
 import { setSyncEnabled } from "@/data/sync-outbox-core";
 import type { Database } from "@/db/client";
@@ -231,10 +232,16 @@ describe("a profile erased from another device", () => {
         expect(mockLedger).not.toBeNull();
         await expect(namesOn(personal)).resolves.toStrictEqual(["Profile"]);
         await syncPersonal();
+        // The repair of accounts that never got them runs after any sync, and must leave these to the erase.
+        const repair = () => run(settleStartingCategories(work, syncTransport().pull, "en"));
         await syncOpen(work, WORK);
+        await repair();
+        await expect(categoriesOn(work)).resolves.toStrictEqual([]);
         await run(leaveErasedProfile(work));
         expect(mockNext).toBe(WORK);
         await syncOpen(work, WORK);
+        await run(Meta.remove(work, ["startingCategoriesSettled"]));
+        await repair();
         await expect(notesOn(work)).resolves.toStrictEqual(["new"]);
         await expect(categoriesOn(work)).resolves.toStrictEqual(starters);
         // One the person deletes after that is theirs to delete.

@@ -128,8 +128,7 @@ export interface PresetLabelUpdate {
 export function presetLabelUpdates(
     rows: readonly LabelledRow[],
     language: Language,
-    previous: Language | null,
-    now: Date
+    previous: Language | null
 ): PresetLabelUpdate[] {
     const seeded = new Map<string, CategoryPreset>(
         (["expense", "income"] as const).flatMap((namespace) =>
@@ -152,8 +151,10 @@ export function presetLabelUpdates(
         const customName = row.customName || (stored == null && current !== capitalizeCategoryName(preset));
         if (!customName && current != null && current !== capitalizeCategoryName(target) && sources.includes(current)) {
             const pristine = row.dateCreated?.getTime() === row.updatedAt.getTime();
+            // One step newer than the row it translates, so it never beats an edit another device has yet to send.
+            const next = DateTime.toDate(DateTime.makeUnsafe(row.updatedAt.getTime() + 1));
             return [
-                { id: row.id, set: { name: target, preset, updatedAt: now, ...(pristine && { dateCreated: now }) } },
+                { id: row.id, set: { name: target, preset, updatedAt: next, ...(pristine && { dateCreated: next }) } },
             ];
         }
         return row.preset === preset && row.customName === customName
@@ -179,7 +180,8 @@ export const localizePresetCategories = Effect.fn("Categories.localizePresetCate
                 .from(categories)
                 .where(isNull(categories.deletedAt))
         );
-        const updates = presetLabelUpdates(rows, language, languageFromTag(stored), yield* DateTime.nowAsDate);
+        const versions = new Map(rows.map((row) => [row.id, row.updatedAt]));
+        const updates = presetLabelUpdates(rows, language, languageFromTag(stored));
         if (updates.length === 0 && stored === language) {
             return;
         }
@@ -187,8 +189,16 @@ export const localizePresetCategories = Effect.fn("Categories.localizePresetCate
             db,
             Effect.gen(function* write() {
                 for (const update of updates) {
+                    const version = versions.get(update.id);
+                    if (version === undefined) {
+                        continue;
+                    }
                     yield* query("localize", () =>
-                        db.update(categories).set(update.set).where(eq(categories.id, update.id))
+                        db
+                            .update(categories)
+                            .set(update.set)
+                            // A rename made since the read above stays.
+                            .where(and(eq(categories.id, update.id), eq(categories.updatedAt, version)))
                     );
                 }
                 yield* Meta.set(db, "categoryLanguage", language);

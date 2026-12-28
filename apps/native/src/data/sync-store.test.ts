@@ -81,6 +81,7 @@ function zoneRow(localId: string, value: string, seq: number) {
 
 test("waits for the last page, even across a failed first pull, and preserves the owner's home", async () => {
     const db = migratedDatabase();
+    await Effect.runPromise(Meta.set(db, "startingCategoriesSettled", true));
     await expect(syncWith(db, emptyPull)).resolves.toMatchObject({ caughtUp: false });
     expect(Meta.getSync(db, "homeTimeZone")).toBeNull();
     await Effect.runPromise(setSyncEnabled(db, true));
@@ -118,6 +119,7 @@ test.each([
         const membership = vi.spyOn(JoinedProfiles, "activeLedgerIsJoined").mockReturnValue(joined);
         try {
             await Effect.runPromise(setSyncEnabled(db, true));
+            await Effect.runPromise(Meta.set(db, "startingCategoriesSettled", true));
             const pull: PullFn =
                 legacy === null
                     ? emptyPull
