@@ -297,6 +297,7 @@ export function oriPersistence(
 ) {
     const known = { activity: new Map<string, Stored>(), message: new Map<string, Stored>() };
     let answer: Answer | null = null;
+    let stored = false;
 
     const loadPage = (threadId: string, kind: Kind, cursor: string | null) =>
         Effect.promise(() => ctx.runQuery(internal.oriChats.loadRows, { cursor, kind, threadId, userId }));
@@ -383,6 +384,7 @@ export function oriPersistence(
         }
         if (result.status === "saved") {
             known[kind].set(threadId, { bodies: rows.map((row) => row.body), revision: result.revision });
+            stored ||= finished !== null;
         } else if (finished !== null) {
             return yield* new AnswerNotStored();
         }
@@ -454,6 +456,8 @@ export function oriPersistence(
         answered: (finished: Answer) => {
             answer = finished;
         },
+        /** Whether the finished answer is in the chat. */
+        stored: () => stored,
         stores: { activities, messages, runs },
     };
 }

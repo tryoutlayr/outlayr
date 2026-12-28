@@ -31,7 +31,7 @@ import { optionalBillingId } from "./lib/auth";
 import { settleAdmission } from "./lib/captures";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { answerWriter } from "./lib/oriAnswer";
-import { replyLog } from "./lib/oriCapture";
+import { onlyStored, replyLog } from "./lib/oriCapture";
 import { droppedBy } from "./lib/oriChanges";
 import { askedOf, historyOf } from "./lib/oriHistory";
 import type { OriHistory } from "./lib/oriHistory";
@@ -399,7 +399,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
             threadId,
         });
         // `request.signal` stays out of the run: it fires when the phone drops off, and the reply has to outlive that.
-        const response = toServerSentEventsResponse(stream, {
+        const response = toServerSentEventsResponse(onlyStored(stream, chats.stored), {
             abortController,
             durability: {
                 adapter: replyLog(log, () => ctx.runMutation(internal.oriChats.end, { run })),

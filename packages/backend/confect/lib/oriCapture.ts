@@ -1,5 +1,6 @@
-import type { StreamDurability } from "@tanstack/ai";
+import type { StreamChunk, StreamDurability } from "@tanstack/ai";
 
+import { AnswerNotStored } from "../oriChats.persistence";
 import { StreamUnavailable } from "../oriStreamLog.adapter";
 import { CHAT_GONE } from "./oriMessage";
 
@@ -31,4 +32,15 @@ export function replyLog(log: StreamDurability, end: () => Promise<null>): Strea
             }
         },
     };
+}
+
+// The library tells the phone a reply finished also when storing its answer threw. Here such a reply fails instead, so
+// nobody saves from an answer no other phone has, and its message can be sent again.
+export async function* onlyStored(stream: AsyncIterable<StreamChunk>, stored: () => boolean) {
+    for await (const chunk of stream) {
+        if (chunk.type === "RUN_FINISHED" && !stored()) {
+            throw new AnswerNotStored();
+        }
+        yield chunk;
+    }
 }

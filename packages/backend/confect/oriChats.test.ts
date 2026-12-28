@@ -1,7 +1,10 @@
 /// <reference types="vite/client" />
 
 import rateLimiterTest from "@convex-dev/rate-limiter/test";
+import { AnswerAdapter } from "@outlayr/ai/answer";
+import { chat, toServerSentEventsResponse } from "@tanstack/ai";
 import type { ModelMessage } from "@tanstack/ai";
+import { withPersistence } from "@tanstack/ai-persistence";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
 import type { TestConvex } from "convex-test";
@@ -11,6 +14,7 @@ import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { ActionCtx } from "../convex/_generated/server";
 import schema from "../convex/schema";
+import { onlyStored, replyLog } from "./lib/oriCapture";
 import { oriPersistence } from "./oriChats.persistence";
 import { asIdentity, seedAuthUser } from "./test.helpers";
 
@@ -69,6 +73,7 @@ async function person(t: TestConvex<typeof schema>) {
                 : stores.messages.saveThread(THREAD, messages));
             return stores;
         },
+        ctx,
         /** Reserves the capture of an accepted message, as a person without Pro. */
         admit: (run: Id<"oriChatRuns">) => app.mutation(internal.voiceEntry.admit, { attemptId: run, captureId: run }),
         latest: () => app.query(api.oriChats.latest, { profileId: null }),
@@ -314,6 +319,57 @@ describe("Ori's saved chats", () => {
         await expect(owed()).resolves.toStrictEqual({ held: 0, used: 2 });
     });
 
+    it("an answer that could not be stored fails, live and when it is followed, and costs nothing", async () => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const { accept, admit, ctx, userId } = await person(t);
+        const accepted = await accept("run-1", "u1");
+        if (accepted.status !== "accepted") {
+            throw new Error(accepted.status);
+        }
+        const { run } = accepted;
+        await expect(admit(run)).resolves.toBe("ok");
+        const chats = oriPersistence(ctx, userId, broughtBy, accepted);
+        const written: string[] = [];
+        const log = {
+            append: async (chunks: readonly { type: string }[]) => chunks.map(({ type }) => String(written.push(type))),
+            close: () => Promise.resolve(),
+            read: async function* read() {
+                // Nothing is replayed here.
+            },
+            resumeFrom: () => null,
+            snapshot: () => Promise.resolve([]),
+        };
+        const stream = chat({
+            adapter: new AnswerAdapter(async function* answer() {
+                chats.answered({ dropped: [], useful: true });
+                // Over what one row may hold, so the last write fails.
+                yield { answer: { text: "a word ".repeat(100_000) }, type: "answer" as const };
+            }),
+            messages: [{ content: "coffee 4", id: "u1", role: "user" }],
+            middleware: [withPersistence(chats)],
+            outputSchema: { properties: { text: { type: "string" } }, required: ["text"], type: "object" },
+            runId: "run-1",
+            stream: true,
+            threadId: THREAD,
+        });
+        const response = toServerSentEventsResponse(onlyStored(stream, chats.stored), {
+            durability: { adapter: replyLog(log, () => t.mutation(internal.oriChats.end, { run })) },
+        });
+        const live = await response.text();
+        for (const heard of [live, written.join(" ")]) {
+            expect(heard).toContain("RUN_ERROR");
+            expect(heard).not.toContain("RUN_FINISHED");
+        }
+        const owed = await t.run(async ({ db }) => ({
+            held: (await db.query("captureReservations").collect()).length,
+            used: (await db.query("captureMonths").first())?.used,
+        }));
+        expect(owed).toStrictEqual({ held: 0, used: 0 });
+        await expect(accept("run-2", "u1")).resolves.toMatchObject({ status: "accepted" });
+    });
+
     it("a refused message leaves no chat and no reservation behind", async () => {
         const t = convexTest(schema, modules);
         const { open } = await person(t);
@@ -492,14 +548,14 @@ describe("Ori's saved chats", () => {
         const t = convexTest(schema, modules);
         const { app, ask } = await person(t);
         await ask("run-1", said("u1", "[image]"), answered("a1", "installments"));
-        const chat = () => app.query(api.oriChats.latest, { profileId: null });
-        await expect(chat()).resolves.toMatchObject({ about: "installments", saved: 0, title: null, waiting: 1 });
+        const latest = () => app.query(api.oriChats.latest, { profileId: null });
+        await expect(latest()).resolves.toMatchObject({ about: "installments", saved: 0, title: null, waiting: 1 });
 
         await app.mutation(api.oriChats.reportOutcomes, {
             outcomes: [{ changeId: "u1", outcome: "saved", rowIds: ["row-1"] }],
             threadId: THREAD,
         });
-        await expect(chat()).resolves.toMatchObject({ saved: 1, waiting: 0 });
+        await expect(latest()).resolves.toMatchObject({ saved: 1, waiting: 0 });
     });
 
     it("a chat of only photos is called what the first one was of", async () => {
