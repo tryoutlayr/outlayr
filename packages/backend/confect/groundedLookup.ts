@@ -247,6 +247,7 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
 
     const merchantName = groundedMerchantName(args.name, output.merchantName ?? null);
     let domain: string | null = null;
+    let answerSite: string | null = null;
     if (merchantName !== null && (output.domainConfidence === "high" || output.domainConfidence === "medium")) {
         const supported = (site: string) => result.sources.some(({ url }) => corroborates(site, url));
         const sites = new Set(
@@ -278,11 +279,12 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
                 domain = site;
                 break;
             }
-            // The phone asks again for the picture of an account. A merchant's is never asked for again.
-            if (logo === "unknown" && forAccount) {
-                domain ??= site;
+            if (logo === "unknown") {
+                answerSite ??= site;
             }
         }
+        // The phone asks for the picture itself, so a check that failed is no reason to drop the site.
+        answerSite = domain ?? answerSite;
     }
     const categoryName = sanitizeCategoryName(output.categoryName);
     const emoji = sanitizeEmoji(output.emoji ?? null);
@@ -292,7 +294,8 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
     const canonical = data.categoryTree === undefined ? categoryName : sanitizeCategoryName(output.canonicalCategory);
     const candidate = {
         categoryName: forAccount ? ACCOUNT_CATEGORY : (canonicalCategories.find((name) => name === canonical) ?? null),
-        domain,
+        // The shared list only takes a merchant's site once its logo was seen.
+        domain: forAccount ? answerSite : domain,
         emoji,
         key: args.key,
         merchantName,
@@ -302,7 +305,7 @@ export const runGroundedLookupCall = Effect.fn("GroundedLookup.runCall")(functio
     const answer: GroundedAnswer = {
         categoryName,
         parentCategoryName: sanitizeCategoryName(output.parentCategoryName),
-        domain,
+        domain: answerSite,
         emoji,
         merchantName,
         tags,

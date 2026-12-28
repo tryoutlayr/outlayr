@@ -272,6 +272,15 @@ describe("runGroundedLookupCall (single-call collapse, measured 2026-08-03)", ()
         expect(outcome.candidate.domain).toBe(expected);
     });
 
+    it("gives the person a merchant's site whose logo check failed, and keeps it off the shared list", async () => {
+        const grounding = searchModel(searched(JSON.stringify(CONFIDENT_PAYLOAD), ["https://farmatodo.com/"]));
+        const outcome = await runEdge(
+            runGroundedLookupCall(grounding.model, BASE_ARGS, () => Effect.succeed("unknown"))
+        );
+        expect(outcome.answer.domain).toBe("farmatodo.com");
+        expect(outcome.candidate.domain).toBeNull();
+    });
+
     it("does not probe an unsupported alternate when the main site has no logo", async () => {
         const grounding = searchModel(
             searched(JSON.stringify({ ...CONFIDENT_PAYLOAD, alternateDomain: "unrelated.example" }), [
