@@ -40,10 +40,8 @@ vi.mock<Partial<typeof import("@/lib/auth-client")>>(import("@/lib/auth-client")
 }));
 vi.mock("@/lib/convex", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/convex")>()),
-    cloudMutation: (mutation: unknown, args: Report & { guestId: string }) =>
-        mutation === "oriChats:removeGuestChats"
-            ? Effect.try(() => mockRemoveGuest(args.guestId))
-            : Effect.sync(() => mockServer(args)),
+    cloudMutation: (_mutation: unknown, args: Report | { guestId: string }) =>
+        "guestId" in args ? Effect.try(() => mockRemoveGuest(args.guestId)) : Effect.sync(() => mockServer(args)),
     connectedUserId: () => mockSession.userId,
     isCloudAccount: () => !mockSession.guest,
     reachableUserId: () => (mockSession.online ? mockSession.userId : null),

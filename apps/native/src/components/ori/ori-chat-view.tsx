@@ -413,7 +413,7 @@ function Opening({
     const phases = { listening: "listening", off: "idle", starting: "starting" } as const;
     const phase = phases[voice];
     return (
-        <OriStage arrival={null} level={level} state={voice === "listening" ? "listening" : "idle"}>
+        <OriStage level={level} state={voice === "listening" ? "listening" : "idle"}>
             <View className="flex-1" style={{ paddingTop: headerHeight }}>
                 <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
                     {voice === "off" && today !== undefined && today.result?.kind !== "nothing" ? (

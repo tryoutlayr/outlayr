@@ -173,17 +173,12 @@ export interface UseVoiceEntryResult<Context> {
     preview: ThreadTurn | null;
     phase: VoicePhase<Context>;
     picking: boolean;
-    /** Shows an earlier card or plan again, which the next sentence may then correct. */
-    reopen: (reviewed: Reviewed<Context>) => void;
     retry: () => void;
     /** Names what is being said now, and stays its id once a chat has it. */
     saying: string;
-    /** The last card or plan that came, or was opened again. */
-    reviewed: Reviewed<Context> | null;
     sendText: (text: string) => void;
     /** The photo behind the current phase, or null when it came from words. */
     sight: Sight | null;
-    spoke: boolean;
     threadId: string | null;
     turns: VoiceTurn[];
 }
@@ -405,7 +400,6 @@ interface VoicePorts<Context> {
     setSaying: (captureId: string) => void;
     /** The photo being sent, null for words. */
     setSending: (sight: Sight | null) => void;
-    setSpoke: (spoke: boolean) => void;
     setThreadId: (threadId: string | null) => void;
     speakAbortRef: RefObject<AbortController | null>;
     start: (flow: Effect.Effect<void>) => void;
@@ -854,15 +848,12 @@ const attachPhoto = Effect.fn("VoiceEntry.attachPhoto")(function* attachPhoto<Co
 });
 
 function hearLevel<Context>(ports: VoicePorts<Context>, sample: number, at: number) {
-    const { setSpoke, start, takeRef, watchRef } = ports;
+    const { start, takeRef, watchRef } = ports;
     const watch = watchRef.current;
     if (watch === null) {
         return;
     }
     const judged = judgeSilence(watch, sample, at);
-    if (watch.lastSpeechAt === null && judged.watch.lastSpeechAt !== null) {
-        setSpoke(true);
-    }
     watchRef.current = judged.watch;
     if (ports.latest.current.request.dictate && judged.verdict !== "tooLong" && judged.verdict !== "nothingSaid") {
         const last = judged.watch.lastSpeechAt;
@@ -978,7 +969,7 @@ function streamFailed<Context>(ports: VoicePorts<Context>, error: TranscriptStre
 }
 
 const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>(ports: VoicePorts<Context>) {
-    const { setPhase, setSpoke, takeRef, transcriptRef, watchRef } = ports;
+    const { setPhase, takeRef, transcriptRef, watchRef } = ports;
     const startedAt = yield* Clock.currentTimeMillis;
     supersedeTake(ports);
     ports.retryRef.current = null;
@@ -1019,7 +1010,6 @@ const startTake = Effect.fn("VoiceEntry.startTake")(function* startTake<Context>
                 }
                 active.listeningAt = at;
                 watchRef.current = startSilenceWatch(at);
-                setSpoke(false);
                 setPhase({ kind: "listening" });
             })
         )
@@ -1069,7 +1059,6 @@ export function useVoiceEntry<Context>({
     const [sending, setSending] = useState<Sight | null>(null);
     const [picking, setPicking] = useState(false);
     const [sights, setSights] = useState<ReadonlyMap<string, Sight>>(() => new Map());
-    const [spoke, setSpoke] = useState(false);
     const [previewTake, setPreviewTake] = useState<string | null>(null);
     /** Bumped by every cancel/listenAgain so a stop racing a start cannot land on the wrong take. */
     const takeRef = useRef(0);
@@ -1122,7 +1111,6 @@ export function useVoiceEntry<Context>({
         setPreviewTake,
         setSaying,
         setSending,
-        setSpoke,
         setThreadId,
         speakAbortRef,
         start,
@@ -1231,12 +1219,6 @@ export function useVoiceEntry<Context>({
         setPhase(answered !== null && answered.threadId === threadId ? answered.phase : { kind: "idle" });
     };
 
-    const reopen = (earlier: Reviewed<Context>) => {
-        setAnswered(earlier);
-        setReviewed(earlier);
-        setPhase(earlier.phase);
-    };
-
     const attach = (source: PhotoSource) => {
         hush();
         setPicking(true);
@@ -1283,13 +1265,10 @@ export function useVoiceEntry<Context>({
                   null),
         phase: settledPhase,
         picking,
-        reopen,
         retry,
-        reviewed,
         saying,
         sendText,
         sight,
-        spoke,
         threadId,
         turns,
     };

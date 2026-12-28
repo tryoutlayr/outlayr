@@ -553,21 +553,7 @@ export function resolveOriPlan(input: OriPlanInput): PlanReading {
 
 export type Filing = NonNullable<VoiceEntryCorrections["category"]>;
 
-/** The categories picked by hand, by what was bought: the next sentence reads the plan again and must not lose them. */
-export type PlanFilings = ReadonlyMap<string, Filing>;
-
 export const filingKey = ({ income, merchant }: ResolvedVoiceEntry) => `${income}:${foldName(merchant)}`;
-
-export const filedRows = (rows: readonly PlanRow[], filings: PlanFilings): PlanRow[] =>
-    rows.map((row) => {
-        const filing = row.problem?.kind === "needsCategory" ? filings.get(filingKey(row.problem.draft)) : undefined;
-        if (row.problem?.kind !== "needsCategory" || filing === undefined) {
-            return row;
-        }
-        const { choice, key, name, problem, steps } = row;
-        const draft = { ...problem.draft, ...filing, categoryUnresolved: false };
-        return { choice, key, name, problem: null, steps, write: { do: "add", draft } };
-    });
 
 export interface BrandPick {
     /** Null for none. */
@@ -664,14 +650,6 @@ export function onlyQuestion({ choices, rows }: ReadPlan): { brand: Brand; row: 
     }
     return row.write.maybe === null ? null : { brand: row.write.maybe, row };
 }
-
-/** What the person can still say or pick to make the row whole. */
-const LACKS: ReadonlySet<PlanProblem["kind"]> = new Set(["incomplete", "needsAccount", "needsCategory", "needsDate"]);
-
-export const lacksAnswer = ({ problem }: PlanRow) => problem !== null && LACKS.has(problem.kind);
-
-/** False for a plan that only says why nothing can be done, which is over once it is read. */
-export const canStillSave = (rows: readonly PlanRow[]) => rows.some((row) => row.write !== null || lacksAnswer(row));
 
 /** The person's own taps, over what each row starts as. */
 export type PlanChoices = ReadonlyMap<string, boolean>;

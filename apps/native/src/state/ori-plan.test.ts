@@ -18,7 +18,7 @@ import type { Database } from "@/db/client";
 import { transactionalDatabase } from "@/db/test-database";
 import { dictationWrites } from "@/domain/dictation";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
-import { chosenWrites, filedRows, filingKey, resolveOriPlan, toggled } from "@/domain/ori-plan";
+import { chosenWrites, resolveOriPlan, toggled } from "@/domain/ori-plan";
 import type { PlanChoices, PlanRow } from "@/domain/ori-plan";
 import type { EntryChange, EntryFind, PlanStep, VoiceDraft } from "@/lib/cloud-ai";
 
@@ -332,21 +332,6 @@ describe("a plan carried out", () => {
             )
         );
         expect(cardFeeFor(db, taxi)?.amount).toBe(5);
-    });
-
-    it("keeps the category picked for a new entry when the next sentence reads the plan again", async () => {
-        const { db, plan, transport } = await setUp();
-        const [row] = plan(add({ amount: 40, categoryName: null, merchant: "Workshop" }));
-        if (row?.problem?.kind !== "needsCategory") {
-            throw new Error("Expected a row to file");
-        }
-        const filings = new Map([[filingKey(row.problem.draft), { categoryId: transport, pendingCategory: null }]]);
-        const corrected = plan(add({ amount: 45, categoryName: null, merchant: "Workshop" }), add({}));
-        const rows = filedRows(corrected, filings);
-        await run(saveOriPlan(db, chosenWrites({ choices: NONE, rows }), false));
-        expect(
-            db.all(sql`SELECT amount, categoryId FROM transactions WHERE note = 'Workshop' AND deletedAt IS NULL`)
-        ).toStrictEqual([{ amount: 45, categoryId: transport }]);
     });
 
     it("rolls back the first dictated expense if the next insert fails, then undoes a retry as one change", async () => {

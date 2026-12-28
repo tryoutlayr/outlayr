@@ -18,8 +18,7 @@ import { useAccessibilityTextSize } from "@/hooks/use-accessibility-text-size";
 import { useLanguage, useTranslation } from "@/i18n/context";
 import { useColors } from "@/theme/use-colors";
 
-import { AFTER_ARRIVAL, OriTarget, QUICK_OUT } from "./ori-stage";
-import type { OriField } from "./ori-stage";
+import { QUICK_IN, QUICK_OUT } from "./ori-stage";
 
 const LOGO_SIZE = 30;
 const LOGO_RADIUS = 8;
@@ -36,8 +35,6 @@ function Chevron() {
 }
 
 interface OriRowProps {
-    /** The quote whose words land on this value. */
-    field?: OriField;
     label: string;
     onPress: () => void;
     question?: boolean;
@@ -45,7 +42,7 @@ interface OriRowProps {
     value: string;
 }
 
-export function OriFieldRow({ field, label, onPress, question = false, suggested = false, value }: OriRowProps) {
+export function OriFieldRow({ label, onPress, question = false, suggested = false, value }: OriRowProps) {
     const t = useTranslation();
     // Side by side at the largest sizes, a value breaks in the middle of a word.
     const stacked = useAccessibilityTextSize();
@@ -67,19 +64,13 @@ export function OriFieldRow({ field, label, onPress, question = false, suggested
             <View className="shrink">
                 <Text className="text-foreground font-sans-medium text-body">{label}</Text>
                 {suggested ? (
-                    <Animated.View entering={AFTER_ARRIVAL} exiting={QUICK_OUT}>
+                    <Animated.View entering={QUICK_IN} exiting={QUICK_OUT}>
                         <Text className="text-muted font-sans-medium text-footnote">{t("voice.suggested")}</Text>
                     </Animated.View>
                 ) : null}
             </View>
             <View className={cn("flex-row items-center gap-1.5", stacked ? "justify-between" : "flex-1 justify-end")}>
-                {field === undefined ? (
-                    <Text className={valueClass}>{value}</Text>
-                ) : (
-                    <OriTarget field={field}>
-                        <Text className={valueClass}>{value}</Text>
-                    </OriTarget>
-                )}
+                <Text className={valueClass}>{value}</Text>
                 <Chevron />
             </View>
         </Pressable>
@@ -105,11 +96,9 @@ export function OriMerchantRow({ mark, name, onPress }: { mark: string | null; n
                 />
             )}
             <View className="flex-1 flex-row">
-                <OriTarget field="merchant">
-                    <Text className="text-foreground font-sans-semibold text-title">
-                        {name.trim() === "" ? t("transaction.sentence.blank.merchant") : name}
-                    </Text>
-                </OriTarget>
+                <Text className="text-foreground font-sans-semibold text-title">
+                    {name.trim() === "" ? t("transaction.sentence.blank.merchant") : name}
+                </Text>
             </View>
             <Chevron />
         </Pressable>
@@ -164,9 +153,7 @@ export function OriAmountRow({ amount, code, income, onPress }: OriAmountRowProp
             onPress={onPress}
         >
             <View className="flex-1" pointerEvents="none">
-                <OriTarget field="amount">
-                    <OriAmountValue amount={amount} code={code} fitWidth={fitWidth} income={income === true} />
-                </OriTarget>
+                <OriAmountValue amount={amount} code={code} fitWidth={fitWidth} income={income === true} />
             </View>
             <Chevron />
         </Pressable>
@@ -214,26 +201,13 @@ export function OriDateRow({
     const t = useTranslation();
     const { language } = useLanguage();
     const shown = dateLabel(date, now, language, t, zone);
-    return (
-        <OriFieldRow
-            field="date"
-            label={t("transaction.field.date")}
-            onPress={onPress}
-            suggested={suggested}
-            value={shown}
-        />
-    );
+    return <OriFieldRow label={t("transaction.field.date")} onPress={onPress} suggested={suggested} value={shown} />;
 }
 
 export function OriScheduleRow({ onPress, recurrence }: { onPress: () => void; recurrence: ResolvedRecurrence }) {
     const t = useTranslation();
     return (
-        <OriFieldRow
-            field="schedule"
-            label={t("transaction.field.schedule")}
-            onPress={onPress}
-            value={scheduleLabel(t, recurrence)}
-        />
+        <OriFieldRow label={t("transaction.field.schedule")} onPress={onPress} value={scheduleLabel(t, recurrence)} />
     );
 }
 
@@ -315,7 +289,6 @@ export function OriEntryFields({
         <View>
             <Hairline />
             <OriFieldRow
-                field="category"
                 label={t("transaction.field.category")}
                 onPress={onCategory}
                 question={category === null || draft.categoryUnresolved}
@@ -324,7 +297,6 @@ export function OriEntryFields({
             />
             <Hairline />
             <OriFieldRow
-                field="account"
                 label={t("transaction.field.account")}
                 onPress={onAccount}
                 question={accountMissing}
@@ -372,10 +344,9 @@ export function OriEntryCard({ mark, onAmount, onMerchant, ...fields }: OriEntry
     );
 }
 
-export interface OriTransferCardProps {
+export interface OriTransferFieldsProps {
     accountName: (id: string) => string | null;
     fromName: string | null;
-    onAmount: () => void;
     onDate: () => void;
     onDetails: () => void;
     onFrom: () => void;
@@ -387,8 +358,6 @@ export interface OriTransferCardProps {
     draft: ResolvedVoiceTransfer;
     zone: LedgerZone;
 }
-
-export type OriTransferFieldsProps = Omit<OriTransferCardProps, "onAmount">;
 
 /** Everything about a transfer but its amount. */
 export function OriTransferFields({
@@ -447,16 +416,6 @@ export function OriTransferFields({
                     />
                 </>
             )}
-        </View>
-    );
-}
-
-export function OriTransferCard({ onAmount, ...fields }: OriTransferCardProps) {
-    const { amount, currency } = fields.draft;
-    return (
-        <View>
-            <OriAmountRow amount={amount} code={currency} income={null} onPress={onAmount} />
-            <OriTransferFields {...fields} />
         </View>
     );
 }

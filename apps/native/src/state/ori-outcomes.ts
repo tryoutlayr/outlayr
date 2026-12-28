@@ -145,9 +145,7 @@ const removeGuestChats = Effect.fn("OriOutcomes.removeGuestChats")(function* rem
         if (!isCloudAccount() || reachableUserId() !== accountId) {
             continue;
         }
-        yield* cloudMutation<{ guestId: string }, null>("oriChats:removeGuestChats", { guestId }).pipe(
-            Effect.timeout(SEND_TIMEOUT)
-        );
+        yield* cloudMutation(api.oriChats.removeGuestChats, { guestId }).pipe(Effect.timeout(SEND_TIMEOUT));
         const left = yield* Meta.get(db, "oriGuestRemovals");
         yield* Meta.set(
             db,
