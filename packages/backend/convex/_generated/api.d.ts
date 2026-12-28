@@ -12,6 +12,7 @@ import type * as accountDeletion from "../accountDeletion.js";
 import type * as accountStatus from "../accountStatus.js";
 import type * as analyticsChoices from "../analyticsChoices.js";
 import type * as appVersion from "../appVersion.js";
+import type * as bankEmail from "../bankEmail.js";
 import type * as bankGrants from "../bankGrants.js";
 import type * as banking from "../banking.js";
 import type * as billing from "../billing.js";
@@ -72,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   accountStatus: typeof accountStatus;
   analyticsChoices: typeof analyticsChoices;
   appVersion: typeof appVersion;
+  bankEmail: typeof bankEmail;
   bankGrants: typeof bankGrants;
   banking: typeof banking;
   billing: typeof billing;
@@ -158,4 +160,6 @@ export declare const components: {
   enrichmentPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"enrichmentPool">;
   emailPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"emailPool">;
   bankSyncPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankSyncPool">;
+  bankEmailPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankEmailPool">;
+  bankEmailAddressPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankEmailAddressPool">;
 };

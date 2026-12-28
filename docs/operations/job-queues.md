@@ -1,6 +1,6 @@
 # Job queues
 
-Three `@convex-dev/workpool` components run the backend's background work: `enrichmentPool` (merchant lookups), `emailPool` (account mail) and `bankSyncPool` (the bank list).
+Five `@convex-dev/workpool` components run the backend's background work: `enrichmentPool` (merchant lookups), `emailPool` (account mail), `bankSyncPool` (the bank list), `bankEmailPool` (bank emails users forward to their Outlayr address) and `bankEmailAddressPool` (the Cloudflare rule behind each of those addresses).
 
 ## Deploying workpool 0.5 for the first time
 
@@ -33,3 +33,5 @@ convex run --component emailPool deadLetter:discard '{"id": "<id>"}'
 - `emailPool`: the `outboundEmails` row stays, except a code, which `emailOutbox.expire` deletes.
 - `enrichmentPool`: a lookup that succeeded already wrote its outcome. One that failed stays queued in `enrichmentJobs`, out of the results, until the app asks for the same entry again.
 - `bankSyncPool`: nothing. The nightly sync runs again.
+- `bankEmailPool`: the raw email stays until `bankEmail.expire` deletes it, 23 hours after it arrived, and marks the message `failed`. If it was filed, the entry is there but its message does not link to it. The user's next emails wait up to an hour, then go on without it.
+- `bankEmailAddressPool`: a removal keeps its `bankEmailRemovals` row and starts again every hour until the rule is gone. A new address shows as `late` until the user tries again.

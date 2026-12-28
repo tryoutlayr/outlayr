@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { components } from "../../convex/_generated/api";
 import type { MutationCtx } from "../../convex/_generated/server";
+import { releaseCode } from "../bankEmailAddress";
 import { COPY_BATCH } from "../sharedReports";
 import { removePlanCheck } from "./analyticsSharing";
 import { componentProvider, storageSetup } from "./storageSetup";
@@ -12,6 +13,8 @@ import { SYNCED_TABLES } from "./syncTables";
 export const PURGE_BATCH = 200;
 
 const CELLS_PURGE_BATCH = 8;
+// Up to 900 KB each, and one transaction reads at most 16 MiB.
+const RAW_EMAIL_PURGE_BATCH = 8;
 
 const FORGOTTEN_LOOK = { customColor: null, emoji: null, icon: null, imageColor: null, imageKey: null, name: "" };
 
@@ -37,7 +40,32 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
     ctx: MutationCtx,
     userId: string
 ) {
+    const rawEmails = yield* Effect.promise(() =>
+        ctx.db
+            .query("bankEmailRaw")
+            .withIndex("by_userId", (q) => q.eq("userId", userId))
+            .take(RAW_EMAIL_PURGE_BATCH)
+    );
+    if (rawEmails.length > 0) {
+        yield* Effect.all(
+            rawEmails.map((row) => Effect.promise(() => ctx.db.delete(row._id))),
+            { concurrency: "unbounded", discard: true }
+        );
+        return { done: false, removed: rawEmails.length };
+    }
+    const addresses = yield* Effect.promise(() =>
+        ctx.db
+            .query("bankEmailAddresses")
+            .withIndex("by_userId", (q) => q.eq("userId", userId))
+            .take(PURGE_BATCH)
+    );
+    for (const { _id, code } of addresses) {
+        yield* releaseCode(ctx, code);
+        yield* Effect.promise(() => ctx.db.delete(_id));
+    }
     for (const table of [
+        "bankEmailSenders",
+        "bankEmailMessages",
         "analyticsChoices",
         "planChecks",
         "ledgerWindows",

@@ -73,15 +73,30 @@ export const revenueCatSecretKey = secret("REVENUECAT_SECRET_KEY");
 // Off until RevenueCat grants `banking` and every linked user has been re-mirrored; until then Pro includes bank sync.
 export const bankingEntitlement = Config.Boolean("BANKING_ENTITLEMENT").pipe(Config.withDefault(false));
 
-export const proAccounts = Config.String("PRO_ACCOUNTS").pipe(
-    Config.withDefault(""),
-    Config.map((value) =>
-        value
-            .split(",")
-            .map((entry) => entry.trim().toLowerCase())
-            .filter((entry) => entry !== "")
-    )
-);
+const accountList = (name: string) =>
+    Config.String(name).pipe(
+        Config.withDefault(""),
+        Config.map((value) =>
+            value
+                .split(",")
+                .map((entry) => entry.trim().toLowerCase())
+                .filter((entry) => entry !== "")
+        )
+    );
+
+export const proAccounts = accountList("PRO_ACCOUNTS");
+
+// `accounts` is the beta list, in the form of PRO_ACCOUNTS: emails, or `all`. The feature needs the other three. The
+// Worker's INBOX_DOMAIN must match the domain, and `workerUrl` is where the Worker answers.
+export const bankEmailConfig = Config.all({
+    accounts: accountList("BANK_EMAIL_ACCOUNTS"),
+    domain: text("BANK_EMAIL_DOMAIN"),
+    secret: Config.schema(
+        Schema.Redacted(Schema.String.check(Schema.isMinLength(MIN_WEBHOOK_AUTH_LENGTH))),
+        "BANK_EMAIL_SECRET"
+    ).pipe(Config.option),
+    workerUrl: text("BANK_EMAIL_WORKER_URL"),
+});
 
 export const revenueCatMetricsConfig = Config.all({
     projectId: text("REVENUECAT_PROJECT_ID"),
