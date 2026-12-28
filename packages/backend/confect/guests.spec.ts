@@ -5,6 +5,14 @@ import { EmailLimit } from "./lib/authLimits";
 
 export default GroupSpec.make()
     .addFunction(
+        FunctionSpec.internalMutation({
+            name: "link",
+            args: () => ({ accountId: Schema.String, guestId: Schema.String }),
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(FunctionSpec.internalMutation({ name: "resumeLinks", args: () => ({}), returns: () => Schema.Null }))
+    .addFunction(
         FunctionSpec.internalAction({
             name: "retire",
             args: () => ({ attempt: Schema.optional(Schema.Number), guestId: Schema.String }),

@@ -79,6 +79,17 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        /**
+         * For a person who kept only the account's ledger: erases the chats that guest brought, except those the person
+         * went on in since. Safe to repeat, and at any later time.
+         */
+        FunctionSpec.publicMutation({
+            args: () => ({ guestId: ClientId }),
+            name: "removeGuestChats",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
         FunctionSpec.publicMutation({
             args: () => ({
                 outcomes: Schema.Array(ChangeOutcome).check(Schema.isMaxLength(200)),
@@ -176,8 +187,19 @@ export default GroupSpec.make()
     .addFunction(FunctionSpec.internalMutation({ args: () => ({}), name: "resumeDrains", returns: () => Schema.Null }))
     .addFunction(
         FunctionSpec.internalMutation({
-            args: () => ({ userId: Schema.String }),
+            args: () => ({
+                /** Only the chats this guest brought. */
+                fromGuest: Schema.optional(Schema.String),
+                userId: Schema.String,
+            }),
             name: "forgetUser",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ before: Schema.optional(Schema.Number), cursor: Schema.NullOr(Schema.String) }),
+            name: "forgetIdleGuests",
             returns: () => Schema.Null,
         })
     );

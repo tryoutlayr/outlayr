@@ -482,16 +482,16 @@ function createAuth(ctx: GenericCtx<DataModel>) {
                 storeOTP: "hashed",
             }),
             anonymous({
-                onLinkAccount: ({ anonymousUser, newUser }) =>
-                    newUser.user.isAnonymous === true || newUser.user.id === anonymousUser.user.id
-                        ? undefined
-                        : runEdge(
-                              Effect.tryPromise(() =>
-                                  requireActionCtx(ctx).runAction(internal.guests.retire, {
-                                      guestId: anonymousUser.user.id,
-                                  })
-                              ).pipe(Effect.ignoreCause({ log: true, message: "guests.retire failed" }))
-                          ),
+                // A failure fails the sign-in on purpose. The plugin deletes the guest next, and without a link nobody
+                // could ever open their chats again. The guest is still signed in and can try once more.
+                onLinkAccount: async ({ anonymousUser, newUser }) => {
+                    if (newUser.user.isAnonymous !== true && newUser.user.id !== anonymousUser.user.id) {
+                        await requireRunMutationCtx(ctx).runMutation(internal.guests.link, {
+                            accountId: newUser.user.id,
+                            guestId: anonymousUser.user.id,
+                        });
+                    }
+                },
             }),
             expo(),
             crossDomain({ siteUrl }),

@@ -5,7 +5,7 @@ import type * as Schema from "effect/Schema";
 
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../convex/_generated/server";
-import { liveAuthUser } from "./lib/authUser";
+import { findLink, writerOf } from "./guestLinks";
 import type { openRunArgs, saveRowsArgs } from "./oriChats.spec";
 import type { ChangeOutcome } from "./tables/oriChatChanges";
 import type { RowKind } from "./tables/oriChatRows";
@@ -41,6 +41,17 @@ export const findRun = (db: QueryCtx["db"], userId: string, runId: string) =>
             .withIndex("by_userId_and_runId", (q) => q.eq("userId", userId).eq("runId", runId))
             .unique()
     );
+
+/** The run a request opened, also once its guest signed in and the run moved to the account. */
+export const findRunOf = Effect.fn("OriChats.findRunOf")(function* findRunOf(
+    db: QueryCtx["db"],
+    userId: string,
+    runId: string
+) {
+    const run = yield* findRun(db, userId, runId);
+    const link = run === null ? yield* findLink(db, userId) : null;
+    return link === null ? run : yield* findRun(db, link.accountId, runId);
+});
 
 const findChange = (db: QueryCtx["db"], chatId: Id<"oriChats">, changeId: string) =>
     Effect.promise(() =>
@@ -107,60 +118,94 @@ export const loadRows = Effect.fn("OriChats.loadRows")(function* loadRows(
     };
 });
 
-const isLive = (ctx: MutationCtx, userId: string) =>
-    Effect.promise(async () => (await liveAuthUser(ctx, userId)) !== null);
+type Writer = NonNullable<Effect.Success<ReturnType<typeof writerOf>>>;
 
 const chatToOpen = Effect.fn("OriChats.chatToOpen")(function* chatToOpen(
-    ctx: MutationCtx,
-    { chatId, threadId, userId }: Schema.Struct.Type<typeof openRunArgs>
+    { db }: MutationCtx,
+    { chatId, threadId, userId }: Schema.Struct.Type<typeof openRunArgs>,
+    writer: Writer
 ) {
     if (chatId !== null) {
-        const seen = yield* Effect.promise(() => ctx.db.get(chatId));
-        return seen?.userId === userId ? seen._id : null;
+        const seen = yield* Effect.promise(() => db.get(chatId));
+        return seen?.userId === userId || seen?.userId === writer.userId ? seen : null;
     }
-    const existing = yield* findChat(ctx.db, userId, threadId);
+    const existing = yield* findChat(db, userId, threadId);
     if (existing !== null) {
-        return existing._id;
+        return existing;
+    }
+    if (writer.kind === "signedIn") {
+        const moved = yield* findChat(db, writer.userId, threadId);
+        if (moved !== null) {
+            return moved.fromGuest === writer.guestId ? moved : null;
+        }
     }
     const empty = { length: 0, revision: 0 };
-    return yield* Effect.promise(() =>
-        ctx.db.insert("oriChats", {
+    const opened = yield* Effect.promise(() =>
+        db.insert("oriChats", {
             activity: empty,
             lastActiveAt: 0,
             message: empty,
             saved: 0,
             threadId,
-            userId,
+            userId: writer.userId,
             waiting: 0,
+            ...(writer.kind === "signedIn" && { fromGuest: writer.guestId }),
         })
     );
+    return yield* Effect.promise(() => db.get(opened));
 });
+
+/** A run opens with every message a person sends, so this is where a chat learns who last wrote in it, and when. */
+const noteMessage = (db: MutationCtx["db"], { _id, fromGuest }: Doc<"oriChats">, { kind }: Writer, now: number) =>
+    Effect.promise(async () => {
+        if (kind === "guest") {
+            await db.patch(_id, { guestActiveAt: now });
+        } else if (kind === "account" && fromGuest !== undefined) {
+            await db.patch(_id, { fromGuest: undefined });
+        }
+    });
 
 /** Opens a run, or picks up the one with that id. Without a `chatId` the run has nowhere to write. */
 export const openRun = Effect.fn("OriChats.openRun")(function* openRun(
     ctx: MutationCtx,
     args: Schema.Struct.Type<typeof openRunArgs>
 ) {
+    const { db } = ctx;
     const { record, runId, startedAt, status, threadId, userId } = args;
-    const runningSince = yield* Clock.currentTimeMillis;
-    const existing = yield* findRun(ctx.db, userId, runId);
+    const now = yield* Clock.currentTimeMillis;
+    const existing = yield* findRunOf(db, userId, runId);
+    const writer = yield* writerOf(ctx, userId);
     // Only here does a chat begin, so an erased account can't get one back.
-    if (!(yield* isLive(ctx, userId))) {
+    if (writer === null) {
         return { chatId: null, record: existing?.record ?? record };
     }
     if (existing !== null) {
-        yield* Effect.promise(() => ctx.db.patch(existing._id, { runningSince }));
-        const chat = yield* Effect.promise(() => ctx.db.get(existing.chatId));
+        yield* Effect.promise(() => db.patch(existing._id, { runningSince: now }));
+        const chat = yield* Effect.promise(() => db.get(existing.chatId));
         // The run of a deleted chat stays with that chat, or trying it again would bring the chat back.
-        return { chatId: chat?.threadId === threadId ? chat._id : null, record: existing.record };
+        if (chat?.threadId !== threadId) {
+            return { chatId: null, record: existing.record };
+        }
+        yield* noteMessage(db, chat, writer, now);
+        return { chatId: chat._id, record: existing.record };
     }
-    const chatId = yield* chatToOpen(ctx, args);
-    if (chatId !== null) {
-        yield* Effect.promise(() =>
-            ctx.db.insert("oriChatRuns", { chatId, record, runId, runningSince, startedAt, status, userId })
-        );
+    const chat = yield* chatToOpen(ctx, args, writer);
+    if (chat === null) {
+        return { chatId: null, record };
     }
-    return { chatId, record };
+    yield* noteMessage(db, chat, writer, now);
+    yield* Effect.promise(() =>
+        db.insert("oriChatRuns", {
+            chatId: chat._id,
+            record,
+            runId,
+            runningSince: now,
+            startedAt,
+            status,
+            userId: chat.userId,
+        })
+    );
+    return { chatId: chat._id, record };
 });
 
 const patchRecord = (record: string, patch: string) => JSON.stringify({ ...JSON.parse(record), ...JSON.parse(patch) });
@@ -184,7 +229,8 @@ export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
     const { db } = ctx;
     const { changed, chatId, kind, length, title, userId, withdrawn } = args;
     const chat = yield* Effect.promise(() => db.get(chatId));
-    if (chat?.userId !== userId || !(yield* isLive(ctx, userId))) {
+    const writer = yield* writerOf(ctx, userId);
+    if (chat === null || writer === null || (chat.userId !== userId && chat.userId !== writer.userId)) {
         return { status: "gone" as const };
     }
     const before = chat[kind];

@@ -8,6 +8,13 @@ const Rows = Schema.Struct({ length: Schema.Number, revision: Schema.Number });
 export default Table.make(() =>
     Schema.Struct({
         activity: Rows,
+        /**
+         * The guest it came from, until the person goes on in it from the account. Keeping only the account's ledger
+         * erases the chats still marked.
+         */
+        fromGuest: Schema.optional(Schema.String),
+        /** When a guest last sent a message in it. Missing in an account's chat, which never expires. */
+        guestActiveAt: Schema.optional(Schema.Number),
         /** 0 until its first message is stored. The library opens a run before that, and a run needs its chat. */
         lastActiveAt: Schema.Number,
         message: Rows,
@@ -20,5 +27,7 @@ export default Table.make(() =>
         waiting: Schema.Number,
     })
 )
+    .index("by_guestActiveAt", ["guestActiveAt"])
+    .index("by_userId_and_fromGuest", ["userId", "fromGuest"])
     .index("by_userId_and_lastActiveAt", ["userId", "lastActiveAt"])
     .index("by_userId_and_threadId", ["userId", "threadId"]);

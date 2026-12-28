@@ -98,7 +98,7 @@ describe("retiring a guest", () => {
             {
                 distinct_id: "outlayr-backend",
                 event: "guest_retirement_stuck",
-                properties: { $process_person_profile: false, analytics: false, customer: false },
+                properties: { $process_person_profile: false, analytics: false, customer: false, data: true },
             },
         ]);
         const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
