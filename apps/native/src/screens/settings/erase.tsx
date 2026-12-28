@@ -8,6 +8,7 @@ import { SettingsScreen } from "@/components/settings/settings-screen";
 import { Text } from "@/components/text";
 import { useDatabase } from "@/contexts/local-data-context";
 import type { EraseResidue, EraseScope } from "@/data/erase";
+import { ownsActiveLedger } from "@/data/profile-registry";
 import { useTransactionCount } from "@/data/transactions";
 import type { TranslationKey } from "@/i18n/catalog";
 import { useTranslation } from "@/i18n/context";
@@ -27,6 +28,7 @@ export function EraseData() {
     const t = useTranslation();
     const inDetailPane = useInDetailPane();
     const count = useTransactionCount(db);
+    const owned = ownsActiveLedger();
     const eraseData = useAtomAction(
         eraseDataCommand,
         {
@@ -68,30 +70,39 @@ export function EraseData() {
                 </Text>
             </View>
 
-            <SettingsSection footer={t("settings.erase.footer")} title={t("settings.erase.section")}>
+            <SettingsSection
+                footer={t(owned ? "settings.erase.footer" : "settings.data.ownerOnly")}
+                title={t("settings.erase.section")}
+            >
                 <LinkRow
-                    destructive
+                    destructive={owned}
                     icon="Delete02"
                     noChevron
-                    onPress={() =>
-                        confirm(
-                            "transactions",
-                            "settings.erase.confirmTransactionsTitle",
-                            "settings.erase.confirmTransactionsBody"
-                        )
+                    onPress={
+                        owned
+                            ? () =>
+                                  confirm(
+                                      "transactions",
+                                      "settings.erase.confirmTransactionsTitle",
+                                      "settings.erase.confirmTransactionsBody"
+                                  )
+                            : undefined
                     }
                     title={t("settings.erase.transactionsOnly")}
                 />
                 <LinkRow
-                    destructive
+                    destructive={owned}
                     icon="Delete02"
                     noChevron
-                    onPress={() =>
-                        confirm(
-                            "everything",
-                            "settings.erase.confirmEverythingTitle",
-                            "settings.erase.confirmEverythingBody"
-                        )
+                    onPress={
+                        owned
+                            ? () =>
+                                  confirm(
+                                      "everything",
+                                      "settings.erase.confirmEverythingTitle",
+                                      "settings.erase.confirmEverythingBody"
+                                  )
+                            : undefined
                     }
                     title={t("settings.erase.transactionsAndBudgets")}
                 />
