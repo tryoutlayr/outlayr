@@ -1,5 +1,8 @@
 export const AI_CONSENT_VERSION = 2;
 
+/** Starts the id of every entry a bank email filed, so a phone can tell it from one another device logged. */
+export const EMAIL_ENTRY_PREFIX = "email-";
+
 export const PRO_ENTITLEMENT_ID = "pro";
 
 export const PROFILE_SEAT_LIMIT = 5;

@@ -10,8 +10,15 @@ const FEE = new RegExp(
     "giu"
 );
 const BALANCE = new RegExp(
-    String.raw`(?<!\p{L})(?:(?:(?:saldo|cupo) (?:disponible|actual|restante|final)|(?:available|current|remaining) (?:balance|credit))(?!\p{L})|(?:saldo|balance)(?=\s*:))(?:[^\d\n]{0,40}|\s*:?\s*${MARK}?\s*)(?:${FIGURE.source})`,
+    String.raw`(?<!\p{L})(?:(?:(?:saldo|cupo) (?:disponible|actual|restante|final)|(?:available|current|remaining) (?:balance|credit))(?!\p{L})|(?:saldo|balance)(?=\s*:))[^\d\n]{0,40}(?:${FIGURE.source})`,
     "giu"
+);
+// Email tables put the label on one line and its figure, with nothing else, on the next.
+const BALANCE_LABEL =
+    /^\s*(?:(?:saldo|cupo)(?: (?:disponible|actual|restante|final))?|(?:(?:available|current|remaining) )?balance|(?:available|remaining) credit)\s*:?\s*$/iu;
+const ONLY_MONEY = new RegExp(
+    String.raw`^\s*(?:Bs\.?[ ]?[SFD]?\.?|\p{Sc}|([A-Z]{3}))?\s*(?:${FIGURE.source})\s*(?:Bs\.?|\p{Sc}|([A-Z]{3}))?\s*$`,
+    "u"
 );
 const CURRENCY_BEFORE = /(?:(?<!\p{L})Bs\.?[ ]?[SFDsfd]?\.?|\p{Sc}|(?<!\p{L})([A-Z]{3,4}))\s*$/u;
 const LABEL_BEFORE = /(?<!\p{L})(?:monto|importe|valor|total|amount)(?!\p{L})[^\d\n]{0,20}\n?\s*$/iu;
@@ -83,19 +90,28 @@ const printedMoney = (text: string, amount: number | null, currency: string) =>
         currency
     );
 
+/** Blanks every balance: it is not a movement, and a login alert can print one. */
+function withoutBalances(text: string): string {
+    const lines = text.replaceAll(BALANCE, "#").split("\n");
+    return lines
+        .map((line, index) => {
+            const [money, ...codes] = ONLY_MONEY.exec(line) ?? [];
+            const alone = money !== undefined && codes.every((code) => code === undefined || isPickableCurrency(code));
+            return alone && BALANCE_LABEL.test(lines[index - 1] ?? "") ? "#" : line;
+        })
+        .join("\n");
+}
+
 /** Leaves only the figures that can be money, so a reference, code, phone or year never passes for an amount. */
 function moneyText(text: string): string {
-    return text
-        .replaceAll(BALANCE, "#")
-        .replaceAll(FIGURE, (figure, offset: number, whole: string) =>
-            DECIMAL.test(figure) || isMarked(whole, offset, offset + figure.length) ? figure : "#"
-        );
+    return withoutBalances(text).replaceAll(FIGURE, (figure, offset: number, whole: string) =>
+        DECIMAL.test(figure) || isMarked(whole, offset, offset + figure.length) ? figure : "#"
+    );
 }
 
 /** `marked` when some figure sits next to a currency or an amount label, `bare` when one only looks like money. */
 export function amountsIn(text: string): "bare" | "marked" | "none" {
-    // A balance is not a movement, and a login alert can print one.
-    const moved = text.replaceAll(BALANCE, "#");
+    const moved = withoutBalances(text);
     const figures = [...moved.matchAll(FIGURE)];
     if (figures.some(({ 0: figure, index }) => isMarked(moved, index, index + figure.length))) {
         return "marked";

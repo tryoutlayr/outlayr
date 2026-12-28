@@ -156,6 +156,7 @@ describe("messages that must never reach the model", () => {
         ["Account activity", "New login from Chrome.\nBalance: USD 45.00"],
         ["Account activity", "New login from Chrome.\nBalance:\nUSD 45.00"],
         ["Account activity", "New login from Chrome.\nAvailable balance\nUSD 45.00"],
+        ["Account activity", "New login from Chrome.\nBalance\nUSD 45.00"],
     ])("discards %s: %s", async (subject, body) => {
         const email = await opened(plainEmail(subject, body));
         const { model, requests } = fakeModel([answers(EMAILS.banescoCard.expected)]);
@@ -227,6 +228,9 @@ describe("cleanEmailRead", () => {
         await expect(fee("Payment of 45.00 USD. Fee: 2.00 EUR.", 2)).resolves.toMatchObject({ fee: null });
         await expect(fee("Payment of 45.00 USD. Fee: 2.00 USD.", 2)).resolves.toMatchObject({ fee: 2 });
         await expect(fee("Payment of 45.00 USD. Fee: 45.00 USD.", 45)).resolves.toMatchObject({ fee: 45 });
+        await expect(fee("Payment of 45.00 USD.\nAvailable balance\nFee 1.00 USD", 1)).resolves.toMatchObject({
+            fee: 1,
+        });
         await expect(fee("Payment of 45.00 USD. Fee: 45.00 EUR.", 45)).resolves.toMatchObject({ fee: null });
     });
 
