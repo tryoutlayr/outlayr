@@ -12,7 +12,7 @@ const ZERO = ERASED_DATE.getTime();
 // The membership row stays small however often a member erases.
 const KEPT_ERAS = 50;
 
-/** Every era a phone may still hold, the newest last. */
+/** The latest eras a phone may still hold, the newest last. */
 export const withEra = (eras: readonly number[], next: number) =>
     next > (eras.at(-1) ?? 0) ? [...eras, next].slice(-KEPT_ERAS) : eras;
 
@@ -86,7 +86,7 @@ export function servedToMember(
     return lifted ? { ...row, restoredAt: Math.max(row.restoredAt ?? 0, floor) } : row;
 }
 
-/** The member's next edit of a row sends the lifted stamp back, and the ledger gets the one the row had when served. */
+/** A member's edit of a handed-back row sends the lifted stamp along, and the ledger must not store it. */
 export function storedFromMember<Row extends PushRow>(
     row: Row,
     existing: SyncedDoc | null,

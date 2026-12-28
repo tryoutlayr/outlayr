@@ -178,7 +178,7 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
   gives its entries the zero date, so the instant kept in `profileMembers.refusedErase` ties the
   undated rows to it. The stored rows stay as they were: only that member's pulls carry the later
   `restoredAt` that beats their tombstones (`servedToMember`), and `storedFromMember` takes it off
-  the member's next edit. Stored, it would beat the owner's unsent edits, and every
+  that member's edits, for the last 50 erases. Stored, it would beat the owner's unsent edits, and every
   later phone edit of a budget, split, photo, attachment or account, which have no local
   `restoredAt`.
 - **The registry** is the synced `profiles` table, and only Personal's file holds rows. Another

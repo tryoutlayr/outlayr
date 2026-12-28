@@ -383,7 +383,7 @@ describe("a member's erase of a shared ledger", () => {
         expect((await settled()).transactions?.[2]).toMatchObject({ amount: 950, deletedAt: null, id: "rent" });
     });
 
-    it("lets the owner edit a plan the member edited between two erases", async () => {
+    it("lets the owner edit a plan the member edited after two erases", async () => {
         await erase(member);
         await settled();
         await new Promise((resolve) => {
