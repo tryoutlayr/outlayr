@@ -29,6 +29,9 @@ export function readGuide(raw: string | null): Guide | null {
 
 export const writeGuide = (guide: Guide | null) => ({ [GUIDE_KEY]: guide === null ? "" : JSON.stringify(guide) });
 
+/** For an address that is gone. Unlike a finished guide, the next address offers one again. */
+export const NO_GUIDE = { [GUIDE_KEY]: null };
+
 /** Google's answer moves the guide on, except one from before this step, or Back could never leave step 3. */
 export const guideStep = (guide: Guide, answeredAt: number | null) =>
     guide.service === "gmail" && guide.step === 2 && answeredAt !== null && answeredAt >= guide.at ? 3 : guide.step;
@@ -86,19 +89,19 @@ interface RecentEmail {
 
 const NEVER_READ: ReadonlySet<string> = new Set(["unverified", "blocked", "dropped", "overLimit", "expired"]);
 
-/** An email a rule sent, newest first. A forward by hand carries the user's own address, which no list holds. */
+/** An email this guide's rule sent, newest first. Another rule's alert proves nothing, nor does one sent by hand. */
 export function ruleEmail<Email extends RecentEmail>(
     recent: readonly Email[],
-    strangers: readonly { sender: string }[],
+    domains: readonly string[],
     since: number
 ): Email | null {
-    const listed = new Set(strangers.map(({ sender }) => sender));
+    const listed = (sender: string) => {
+        const from = domainOf(sender);
+        return domains.some((domain) => from === domain || from.endsWith(`.${domain}`));
+    };
     const sent = recent.filter(
         ({ receivedAt, sender, status }) =>
-            receivedAt >= since &&
-            sender !== null &&
-            !NEVER_READ.has(status) &&
-            (knownBank(sender) !== null || listed.has(sender))
+            receivedAt >= since && sender !== null && !NEVER_READ.has(status) && listed(sender)
     );
     return sent.find(({ status }) => HAS_ENTRY.has(status)) ?? sent[0] ?? null;
 }

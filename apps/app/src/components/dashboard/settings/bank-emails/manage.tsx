@@ -17,19 +17,22 @@ import { viewTransition } from "@/lib/motion";
 
 import { SettingsConfirmDialog } from "../dialog-footer";
 import { EmailList, seenSenders, useRecentEmails, useSenders } from "./emails";
-import { ConsentCheck, Problem, useTurnOn } from "./intro";
+import { useGuide } from "./guide";
+import { AiNotice, ConsentCheck, Problem, useTurnOn } from "./intro";
 import { AddressPart, Foot, GetHelp, Lead, ListRow, Logo, Part, Say, Split, ViewButton } from "./parts";
 import type { Setup } from "./setup";
 
 function ChangeAddress() {
     const { change, common } = useIntlayer("dashboard-bank-emails");
     const [open, setOpen] = useState(false);
+    const { forget: forgetGuide } = useGuide();
     const replace = async () => {
         const { kind } = await convexClient().mutation(api.bankEmail.replaceAddress, {});
         if (kind !== "creating") {
             toast.error(kind === "tooMany" ? common.tooMany.value : common.failed.value);
             throw new Error(`The address was not replaced: ${kind}`);
         }
+        forgetGuide();
     };
     return (
         <>
@@ -55,6 +58,7 @@ function TurnOff() {
     const [open, setOpen] = useState(false);
     const [forget, setForget] = useState(false);
     const id = useId();
+    const { forget: forgetGuide } = useGuide();
     const turnOff = async () => {
         try {
             await convexClient().mutation(api.bankEmail.turnOff, { forget });
@@ -62,6 +66,7 @@ function TurnOff() {
             toast.error(common.failed.value);
             throw cause;
         }
+        forgetGuide();
     };
     return (
         <>
@@ -218,7 +223,12 @@ export function Paused({ reason }: { reason: "consent" | "proEnded" | "user" }) 
     return (
         <Split>
             <Lead title={ended.heading}>{body}</Lead>
-            {asks ? <ConsentCheck checked={allowed} onChange={setAllowed} /> : null}
+            {asks ? (
+                <>
+                    <ConsentCheck checked={allowed} onChange={setAllowed} />
+                    <AiNotice />
+                </>
+            ) : null}
             <Part action={<RuleGuide />} title={ended.rule}>
                 <Say>{ended.ruleBody}</Say>
             </Part>

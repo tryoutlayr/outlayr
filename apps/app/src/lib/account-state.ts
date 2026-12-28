@@ -210,6 +210,7 @@ export function warmSettingsState(client: QueryClient) {
     void client.prefetchQuery({ ...referralsQuery, ...unlessKnown });
     void client.prefetchQuery({ ...connectionsQuery, ...unlessKnown });
     void client.prefetchQuery({ ...bankOverviewQuery, ...unlessKnown });
+    void client.prefetchQuery({ ...bankEmailQuery, ...unlessKnown });
     void client.prefetchQuery({ ...pushConfigQuery, ...unlessKnown });
     void client.prefetchQuery({ ...joinedProfilesQuery, ...unlessKnown });
     void client.prefetchQuery({ ...profileSharingEnabledQuery, ...unlessKnown });

@@ -198,7 +198,7 @@ export const features = {
         says: ["email settings", "which emails do I get", "product news emails"],
         steps: [{ see: "Address" }, { see: "Always sent" }, { see: "Sign-in codes" }],
     },
-    // Needs BANK_EMAIL_DOMAIN and BANK_EMAIL_ACCOUNTS on the local Convex, or the page says it isn't available yet.
+    // Needs BANK_EMAIL_DOMAIN and BANK_EMAIL_ACCOUNTS on the local Convex, or the page goes back to Connections.
     bankEmails: {
         link: "/settings/connections/bank-emails",
         proves: "Bank emails asks for permission to read forwarded emails with AI, then asks the server for a private address.",

@@ -7,18 +7,19 @@ import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { AccountTile } from "@/components/ledger/tiles";
+import { useAmountDraft } from "@/components/ui/amount-draft";
 import { flowMotion } from "@/components/ui/flow-motion";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useMoneyField } from "@/components/ui/use-money-field";
 import { convexClient } from "@/lib/convex";
-import { choicesOf, isIncoming, missingAmount, sidesOf } from "@/lib/email-questions";
+import { choicesOf, missingAmount, replyOf, sidesOf } from "@/lib/email-questions";
 import type { MoveChoice } from "@/lib/email-questions";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { settleJob } from "@/lib/settle";
 import { transferAccounts } from "@/lib/transfer-create";
 
-import { timeOfDay, useDateFormat } from "../home/format";
+import { timeOfDay, unbroken, useDateFormat } from "../home/format";
 import type { FoldedRow } from "../home/rows";
 import { BankLogo, SourceRow } from "./email-facts";
 import { PaneShell, usePaneKeys } from "./entry-pane-shell";
@@ -52,17 +53,25 @@ function AmountField({
     hint,
     label,
     onAmount,
+    onDraft,
     value,
 }: {
     currency: string;
     hint: ReactNode;
     label: ReactNode;
     onAmount: (amount: number | null) => void;
+    onDraft: (pending: boolean) => void;
     value: number | null;
 }) {
     const id = useId();
     const input = useRef<HTMLInputElement>(null);
-    const { blur, focus, paste, shown, typed, warned } = useMoneyField({ amount: value, currency, input, onAmount });
+    const { blur, focus, paste, shown, typed, warned } = useMoneyField({
+        amount: value,
+        currency,
+        input,
+        onAmount,
+        onDraft,
+    });
     return (
         <section className="mt-6">
             <label className="text-app-title block pb-2 font-semibold" htmlFor={id}>
@@ -101,41 +110,35 @@ function useAnswer({
 }: Pick<QueueQuestion, "onAnswered" | "onAnswering" | "question">) {
     const { ledger } = useDashboard();
     const accounts = transferAccounts(ledger.books);
-    const incoming = isIncoming(question, ledger);
-    const { other, own } = sidesOf(question, incoming);
+    const { incoming } = question;
+    const { other, own } = sidesOf(question);
     const accountOf = (id: string | null) => accounts.find(({ localId }) => localId === id);
     const [ownPick, setOwnPick] = useState<string | null>(null);
     const [picked, setPicked] = useState(() =>
         question.arrived ? (accountOf(other.accountId)?.localId ?? null) : null
     );
     const [typed, setTyped] = useState<{ amount: number | null; currency: string } | null>(null);
+    const draft = useAmountDraft();
     const [saving, setSaving] = useState(false);
     const [problem, setProblem] = useState<Problems | null>(null);
 
     const knownOwn = accountOf(own.accountId)?.localId ?? null;
     const ownId = knownOwn ?? ownPick;
-    const choices = choicesOf(question, incoming, ownId, accounts);
+    const choices = choicesOf(question, ownId, accounts);
     const choice = choiceOf(picked, choices);
-    const missing = choice && missingAmount(question, incoming, choice, (id) => accountOf(id)?.currency ?? null, ownId);
+    const missing = choice && missingAmount(question, choice, (id) => accountOf(id)?.currency ?? null, ownId);
     // A figure typed for one currency means nothing in another.
     const amount = missing !== null && typed?.currency === missing.currency ? typed.amount : null;
     const asksOwn = knownOwn === null && (question.entryId === null || choice?.kind === "account");
-    const ready = choice !== null && !(asksOwn && ownPick === null) && (missing === null || (amount ?? 0) > 0);
+    const reply = replyOf({ amount, choice, missing, ownId, question, unfinished: draft.pending });
 
     const answer = () => {
-        if (!ready || saving) {
+        if (reply === null || saving) {
             return;
         }
         setSaving(true);
         setProblem(null);
         onAnswering(question);
-        const extra = amount === null ? {} : { amount };
-        const isMove = choice.kind === "account" && ownId !== null;
-        const [from, to] = isMove && incoming ? [choice.accountId, ownId] : [ownId, isMove ? choice.accountId : null];
-        const reply =
-            from !== null && to !== null
-                ? { ...extra, fromAccountId: from, kind: "move" as const, toAccountId: to }
-                : { ...extra, ...(ownId !== null && { accountId: ownId }), kind: "notMove" as const };
         void settleJob(
             async () => {
                 const { kind } = await convexClient().mutation(api.emailFiling.answerMove, {
@@ -164,6 +167,7 @@ function useAnswer({
         answer,
         asksOwn,
         choices,
+        draft: draft.report,
         incoming,
         missing: missing && {
             ...missing,
@@ -180,7 +184,7 @@ function useAnswer({
         pickOwn: setOwnPick,
         picked,
         problem,
-        ready,
+        ready: reply !== null,
         saving,
         type: (next: number | null, currency: string) => {
             setTyped({ amount: next, currency });
@@ -279,7 +283,7 @@ export function QuestionPane({
     const answer = useAnswer({ onAnswered, onAnswering, question });
     usePaneKeys({ active: true, mode: keys, onCategory: undefined, onClose, onDelete: () => undefined, onStep });
 
-    const { accounts, amount, asksOwn, missing, other, own, ownPick, picked, pickOwn, problem, type } = answer;
+    const { accounts, amount, asksOwn, draft, missing, other, own, ownPick, picked, pickOwn, problem, type } = answer;
     const known = own.amount === null ? other : own;
     const shown = known.amount === null || known.currency === null ? null : money(known.amount, known.currency);
     const bolivares = other.currency === "VES" && own.amount === null;
@@ -298,7 +302,7 @@ export function QuestionPane({
                         {bolivares ? words.bolivares : words.transfer}
                     </h2>
                     <div className="text-app-label text-muted-foreground font-mono tabular-nums">
-                        {date.full(row.day)} · {clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)))}
+                        {date.full(row.day)} · {unbroken(clockTime(timeOfDay(row.at, ledger.offsetAt(row.at))))}
                     </div>
                 </div>
                 {shown === null ? null : (
@@ -326,6 +330,7 @@ export function QuestionPane({
                         key={`amount-${missing.currency}`}
                         label={(missing.leaves ? words.left : words.reached)({ account: missing.name })}
                         onAmount={(next) => type(next, missing.currency)}
+                        onDraft={draft}
                         value={amount}
                     />
                 )}

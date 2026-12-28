@@ -40,16 +40,21 @@ describe("banks preselected for the rule", () => {
 describe("the first email a rule sent", () => {
     const email = { entryId: "e1", receivedAt: 2000, sender: "alerts@banesco.com", status: "filed" };
 
+    const listed = ["banesco.com"];
+
     it("is never one forwarded by hand, one from before the rule, or one that failed the sender check", () => {
-        expect(ruleEmail([{ ...email, sender: "ana@example.com" }], [], 1000)).toBeNull();
-        expect(ruleEmail([{ ...email, receivedAt: 900 }], [], 1000)).toBeNull();
-        expect(ruleEmail([{ ...email, status: "unverified" }], [], 1000)).toBeNull();
-        expect(ruleEmail([email], [], 1000)).toBe(email);
+        expect(ruleEmail([{ ...email, sender: "ana@example.com" }], listed, 1000)).toBeNull();
+        expect(ruleEmail([{ ...email, receivedAt: 900 }], listed, 1000)).toBeNull();
+        expect(ruleEmail([{ ...email, status: "unverified" }], listed, 1000)).toBeNull();
+        expect(ruleEmail([email], listed, 1000)).toBe(email);
     });
 
-    it("counts a new sender that waits for an answer", () => {
-        const waiting = { ...email, sender: "pagos@tienda.example", status: "waiting" };
-        expect(ruleEmail([waiting], [{ sender: "pagos@tienda.example" }], 1000)).toBe(waiting);
+    it("comes from a bank this rule names, not from another rule's alert or a lookalike", () => {
+        const from = (sender: string) => ruleEmail([{ ...email, sender }], listed, 1000);
+        expect(from("alerts@mail.banesco.com")).not.toBeNull();
+        expect(from("alerts@bancamiga.com")).toBeNull();
+        expect(from("alerts@notbanesco.com")).toBeNull();
+        expect(from("alerts@banesco.com.example.com")).toBeNull();
     });
 });
 

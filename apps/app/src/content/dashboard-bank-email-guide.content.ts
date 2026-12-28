@@ -1056,17 +1056,6 @@ const dashboardBankEmailGuide = {
                 ja: "ルールからメールが届きましたが、取引は含まれていませんでした。",
                 ko: "규칙이 메일을 보냈지만 거래 내용은 없었어요.",
             }),
-            waitingBody: t({
-                en: "Your rule sent an email from a sender we don't know yet.",
-                de: "Deine Regel hat eine E-Mail von einem noch unbekannten Absender gesendet.",
-                es: "Tu regla envió un correo de un remitente que aún no conocemos.",
-                fr: "Votre règle a envoyé un e-mail d'un expéditeur que nous ne connaissons pas encore.",
-                pt: "Sua regra enviou um e-mail de um remetente que ainda não conhecemos.",
-                it: "La regola ha inviato un'email da un mittente che non conosciamo ancora.",
-                nl: "Je regel stuurde een e-mail van een afzender die we nog niet kennen.",
-                ja: "ルールから、まだ確認していない送信元のメールが届きました。",
-                ko: "규칙이 아직 모르는 곳의 메일을 보냈어요.",
-            }),
             inRule: t({
                 en: "You can manage senders in your email rule.",
                 de: "Absender verwaltest du in deiner E-Mail-Regel.",

@@ -1560,7 +1560,7 @@ export function TransactionsScreen({ search, setSearch }: TransactionsScreenProp
     const picked = rows.filter((row) => pickedIds.has(row.id));
     const selectionTotals = tally(ledger, picked);
     const selectionNet = amountsHidden ? "•••" : cash(selectionTotals.in - selectionTotals.out, "always");
-    const exportRows = exporting === "selected" ? picked : rows;
+    const exportRows = exporting === "selected" ? picked : filed;
     const exportTotals = exporting === "selected" ? selectionTotals : totals;
     const reviewIds = reviewing ? questions.unasked(rows) : [];
     const count = (value: number) => value.toLocaleString(locale);

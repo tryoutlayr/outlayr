@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
+import { usePersonalLedger } from "@/components/dashboard/transactions/use-email-questions";
 import { Button } from "@/components/ui/button";
 import { LoadError, useKeptFailure } from "@/components/ui/load-error";
-import { Skeleton } from "@/components/ui/skeleton";
 import { bankEmailQuery } from "@/lib/account-state";
 import { GUIDE_KEY, hasEntry, isWatching, readGuide, setupStage } from "@/lib/bank-emails";
 import type { Guide } from "@/lib/bank-emails";
@@ -14,12 +14,12 @@ import { viewTransition } from "@/lib/motion";
 
 import { SectionHead, Tray } from "../parts";
 import { FirstEmail, Landed } from "./address";
-import { useRecentEmails, useSenders } from "./emails";
+import { useRecentEmails } from "./emails";
 import { ChooseService, GuidePage, Resume, Watching } from "./guide";
 import { NoConfirmation, NothingArrived } from "./help";
-import { Making, ProIntro, Start, Unavailable } from "./intro";
+import { InPersonal, Making, ProIntro, Start } from "./intro";
 import { Manage, Paused } from "./manage";
-import { Split } from "./parts";
+import { Waiting } from "./parts";
 import { DecideSender, UnverifiedEmail } from "./sender";
 import type { Setup } from "./setup";
 import type { BankEmailView } from "./views";
@@ -47,11 +47,10 @@ function useTitles() {
 function useShown(setup: Setup, view: BankEmailView | undefined, id: string | undefined): Shown {
     const titles = useTitles();
     const recent = useRecentEmails();
-    const senders = useSenders();
     const saved = useMetaValue(GUIDE_KEY);
     const guide = readGuide(saved);
     if (view === "sender") {
-        return { content: <DecideSender sender={senders.find((each) => each.id === id)} />, title: titles.page };
+        return { content: <DecideSender id={id} />, title: titles.page };
     }
     if (view === "email") {
         return { content: <UnverifiedEmail email={recent.find((each) => each.id === id)} />, title: titles.page };
@@ -128,20 +127,16 @@ function WithAddress({ id, setup, view }: { id: string | undefined; setup: Setup
     return <Page title={title}>{content}</Page>;
 }
 
-const Waiting = () => (
-    <Split>
-        <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="h-12" />
-        <Skeleton className="h-40" />
-    </Split>
-);
-
 export function BankEmails({ id, view }: { id: string | undefined; view: BankEmailView | undefined }) {
     const { common, row } = useIntlayer("dashboard-bank-emails");
     const query = useQuery(bankEmailQuery);
     const failure = useKeptFailure(query.error, query.isPending);
+    const personal = usePersonalLedger();
     const setup = query.data;
-    if (setup?.kind === "on") {
+    if (setup?.kind === "unavailable") {
+        return <Navigate replace to="/settings/connections" />;
+    }
+    if (setup?.kind === "on" && personal) {
         return <WithAddress id={id} setup={setup} view={view} />;
     }
     let content = <Waiting />;
@@ -155,10 +150,10 @@ export function BankEmails({ id, view }: { id: string | undefined; view: BankEma
                 title={common.loadFailed}
             />
         );
-    } else if (setup?.kind === "unavailable") {
-        content = <Unavailable />;
     } else if (setup?.kind === "notPro") {
         content = <ProIntro />;
+    } else if (setup !== undefined && (!personal || setup.kind === "on")) {
+        content = <InPersonal />;
     } else if (setup?.kind === "off") {
         content = <Start />;
     } else if (setup !== undefined) {

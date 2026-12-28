@@ -7,7 +7,7 @@ import { useMatch } from "@tanstack/react-router";
 import { useContext, useSyncExternalStore } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { limitsQuery, planQuery, referralsQuery } from "@/lib/account-state";
+import { bankEmailQuery, limitsQuery, planQuery, referralsQuery } from "@/lib/account-state";
 import { LedgerSettingsContext, metaFlag, useMeta } from "@/lib/ledger-settings";
 import { productNewsQuery } from "@/lib/product-news";
 import { INITIAL_SYNC, readSync, subscribeSync } from "@/lib/sync-status";
@@ -102,7 +102,7 @@ const SECTION_ALIASES: Partial<Record<SectionId, readonly string[]>> = {
     about: ["about", "info", "version"],
     account: ["account", "sign in", "sessions", "password"],
     categories: ["categories", "category", "budget categories"],
-    connections: ["connections", "agents", "banks", "bank sync", "bank emails", "webhooks"],
+    connections: ["connections", "agents", "banks", "bank sync", "webhooks"],
     currency: ["currency", "money format", "native currency"],
     data: ["data", "export", "import", "backup", "erase", "delete data"],
     email: ["email", "email address"],
@@ -176,8 +176,10 @@ export function useSettingsRegistry() {
     const { data: productNews } = useQuery(productNewsQuery);
     const { data: held } = useQuery({ ...planQuery, enabled: false });
     const { data: referrals } = useQuery({ ...referralsQuery, enabled: false });
+    const { data: bankEmailSetup } = useQuery(bankEmailQuery);
     const showUpcoming = metaFlag(useMeta(), "showUpcoming", true);
     const personal = useMatch({ from: "/_account/_app", select: (match) => !match.loaderData?.profileId });
+    const hasBankEmails = bankEmailSetup !== undefined && bankEmailSetup.kind !== "unavailable";
     const renewing = held?.state === "renews" && held.store === "stripe";
     const { currency } = settings;
     let syncLabel: string = syncCopy.syncing.value;
@@ -218,6 +220,7 @@ export function useSettingsRegistry() {
             label: bankEmails.row.title.value,
             route: "/settings/connections/bank-emails",
             section: "connections",
+            visible: () => hasBankEmails,
         },
         {
             aliases: ["webhooks", "hooks", "receive and send entries", "inbound", "outbound"],
@@ -474,7 +477,9 @@ export function useSettingsRegistry() {
             "sign in again",
             "reauthentication",
         ]),
-        field("connections.bankEmails", "connections", bankEmails.row.section.value, ["bank emails", "email import"]),
+        field("connections.bankEmails", "connections", bankEmails.row.section.value, ["bank emails", "email import"], {
+            visible: () => hasBankEmails,
+        }),
         field("connections.webhooks", "connections", webhooks.webhooks.value, ["webhooks", "receive and send entries"]),
         field("connections.webhooks.receive", "connections", webhooks.receive.value, ["receive webhooks"], {
             route: "/settings/connections/webhooks",

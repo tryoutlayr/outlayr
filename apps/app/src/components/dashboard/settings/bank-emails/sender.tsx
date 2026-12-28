@@ -1,26 +1,46 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { Button } from "@/components/ui/button";
+import { LoadError, useKeptFailure } from "@/components/ui/load-error";
+import { bankEmailSendersQuery } from "@/lib/account-state";
 import { senderOf } from "@/lib/bank-emails";
 import { convexClient } from "@/lib/convex";
 import { viewTransition } from "@/lib/motion";
 import { settleJob } from "@/lib/settle";
 
 import { EmailList, useRecentEmails } from "./emails";
-import type { Email, Sender } from "./emails";
+import type { Email } from "./emails";
 import { Problem } from "./intro";
-import { Foot, GetHelp, Lead, ListRow, Logo, PAGE, Part, Say, Split, ViewButton, useWhen } from "./parts";
+import { Foot, GetHelp, Lead, ListRow, Logo, PAGE, Part, Say, Split, ViewButton, Waiting, useWhen } from "./parts";
 
-export function DecideSender({ sender }: { sender: Sender | undefined }) {
+export function DecideSender({ id }: { id: string | undefined }) {
     const { common, sender: copy, unverified } = useIntlayer("dashboard-bank-emails");
     const navigate = useNavigate();
     const when = useWhen();
+    const senders = useQuery(bankEmailSendersQuery);
+    const failure = useKeptFailure(senders.error, senders.isPending);
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
-    if (sender === undefined || sender.status !== "waiting") {
+    if (senders.data === undefined) {
+        return failure.error === null ? (
+            <Waiting />
+        ) : (
+            <LoadError
+                error={failure.error}
+                kind="dock"
+                onRetry={() => senders.refetch()}
+                retrying={failure.retrying}
+                title={common.loadFailed}
+            />
+        );
+    }
+    const sender = senders.data.find((each) => each.id === id);
+    // The answer reaches this list before the page has left.
+    if (sender === undefined || (sender.status !== "waiting" && !busy)) {
         return (
             <Split>
                 <Lead title={copy.answered} />
@@ -37,7 +57,14 @@ export function DecideSender({ sender }: { sender: Sender | undefined }) {
         setProblem(null);
         void settleJob(
             async () => {
-                await convexClient().mutation(api.bankEmail.decideSender, { decision, senderId: sender.id });
+                const { kind } = await convexClient().mutation(api.bankEmail.decideSender, {
+                    decision,
+                    senderId: sender.id,
+                });
+                if (kind !== "saved") {
+                    setProblem(common.failed.value);
+                    return;
+                }
                 await navigate({ search: {}, to: PAGE, viewTransition: viewTransition("push-left", { back: true }) });
             },
             { done: () => setBusy(false), failed: () => setProblem(common.failed.value) }

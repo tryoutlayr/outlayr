@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
     GUIDE_STEPS,
+    NO_GUIDE,
     bankSenders,
     gmailFilter,
     googleLink,
@@ -31,7 +32,7 @@ import {
     OutlookRedirectPicture,
     OutlookRulesPicture,
 } from "./drawn";
-import { FiledRow, useRecentEmails, useSenders } from "./emails";
+import { FiledRow, useRecentEmails } from "./emails";
 import { useAccountNames } from "./intro";
 import {
     AddressPart,
@@ -66,6 +67,7 @@ export function useGuide() {
             save(writeGuide(null));
             show(undefined);
         },
+        forget: () => save(NO_GUIDE),
         move: (guide: Guide, step: number) => save(writeGuide({ ...guide, at: Date.now(), step })),
         save: (guide: Guide) => save(writeGuide(guide)),
         start: (service: MailService, senders: readonly string[]) => {
@@ -613,24 +615,16 @@ export function Resume({ guide, setup }: { guide: Guide; setup: Setup }) {
 }
 
 export function Watching({ guide, setup }: { guide: Guide; setup: Setup }) {
-    const { common, sender: senderCopy } = useIntlayer("dashboard-bank-emails");
+    const { common } = useIntlayer("dashboard-bank-emails");
     const { watching } = useIntlayer("dashboard-bank-email-guide");
     const recent = useRecentEmails();
-    const strangers = useSenders();
     const { finish, move } = useGuide();
-    const email = ruleEmail(recent, strangers, guide.at);
+    const email = ruleEmail(recent, guide.senders, guide.at);
     if (email !== null && email.status !== "queued") {
-        const waiting = strangers.find(({ sender, status }) => sender === email.sender && status === "waiting");
-        let body: ReactNode = watching.worksBody;
-        if (waiting) {
-            body = watching.waitingBody;
-        } else if (!hasEntry(email)) {
-            body = watching.noEntryBody;
-        }
         return (
             <Split>
                 <Lead key="works" title={watching.works}>
-                    {body}
+                    {hasEntry(email) ? watching.worksBody : watching.noEntryBody}
                 </Lead>
                 {hasEntry(email) ? (
                     <Part key="entry" title={common.toReview}>
@@ -640,14 +634,9 @@ export function Watching({ guide, setup }: { guide: Guide; setup: Setup }) {
                 <AddressPart address={setup.address} key="address" />
                 <Say key="rule">{watching.inRule}</Say>
                 <Foot key="foot" start={<GetHelp />}>
-                    <Button onClick={finish} variant={waiting ? "outline" : "default"}>
+                    <Button onClick={finish} variant="default">
                         {watching.manage}
                     </Button>
-                    {waiting ? (
-                        <ViewButton id={waiting.id} variant="default" view="sender">
-                            {senderCopy.heading}
-                        </ViewButton>
-                    ) : null}
                 </Foot>
             </Split>
         );

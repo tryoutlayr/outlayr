@@ -27,7 +27,7 @@ import { entryTags } from "@/lib/rule-writes";
 import { cn } from "@/lib/utils";
 
 import { catalogOf } from "../home/catalog";
-import { timeOfDay, useCategoryName, useDateFormat } from "../home/format";
+import { timeOfDay, unbroken, useCategoryName, useDateFormat } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
 import { EntryEmail, TransferEmails } from "./email-facts";
@@ -639,7 +639,7 @@ function EntryReadPane({
     const accountLabel = account?.name ?? (row.accountId === null ? form.none.value : "");
     const emailed = emailName(row, fallbackCategory);
     const merchantName = emailed || fallbackCategory;
-    const when = `${date.full(row.day)} · ${clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)))}`;
+    const when = `${date.full(row.day)} · ${unbroken(clockTime(timeOfDay(row.at, ledger.offsetAt(row.at))))}`;
     const docCurrency = entryDoc.currency ?? raw?.currency ?? ledger.currency;
     const foreign = docCurrency !== ledger.currency && ISO_CURRENCY.test(docCurrency) ? docCurrency : null;
     const foreignAmount = raw?.amount ?? entryDoc.amount;
@@ -826,7 +826,7 @@ function EntryHeader({
                 )}
                 <DateEditor commit={commit} doc={doc}>
                     <SavedValue value={when}>
-                        <span className="text-app-label text-muted-foreground group-data-popup-open:text-app-tint font-mono tabular-nums">
+                        <span className="text-app-label text-muted-foreground group-data-popup-open:text-app-tint text-start font-mono tabular-nums">
                             {when}
                         </span>
                     </SavedValue>
@@ -1050,7 +1050,7 @@ function TransferPane({
     const fromName = ledger.accounts.get(row.fromId)?.name ?? "";
     const toName = ledger.accounts.get(row.toId)?.name ?? "";
     const doc = ledger.books.transfers.find((each) => each.localId === row.id);
-    const when = `${date.full(row.day)} · ${clockTime(timeOfDay(row.at, ledger.offsetAt(row.at)))}`;
+    const when = `${date.full(row.day)} · ${unbroken(clockTime(timeOfDay(row.at, ledger.offsetAt(row.at))))}`;
     const fees = tally(ledger, [row]).out;
     const pair = row.sent > 0 && row.arrivedCurrency !== row.sentCurrency ? row.arrived / row.sent : null;
     const note = doc?.note?.trim() ?? "";

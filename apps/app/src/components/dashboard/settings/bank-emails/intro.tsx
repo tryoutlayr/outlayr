@@ -5,17 +5,20 @@ import { AI_CONSENT_VERSION } from "@outlayr/money/contract";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useIntlayer } from "react-intlayer";
+import { toast } from "sonner";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
+import { SiteLink } from "@/components/site-link";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { convexClient } from "@/lib/convex";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
+import { switchToProfile } from "@/lib/profile-switch";
 import { settleJob } from "@/lib/settle";
 
-import { Foot, GetHelp, Lead, ListRow, Logo, Numbered, Part, Say, SideTitle, Split } from "./parts";
+import { Foot, GetHelp, Lead, ListRow, Logo, Numbered, PAGE, Part, Say, SideTitle, Split } from "./parts";
 
 /** Asks for an address, or wakes one that is paused. What comes next shows in `setup`, which is live. */
 export function useTurnOn() {
@@ -56,6 +59,20 @@ export function ConsentCheck({ checked, onChange }: { checked: boolean; onChange
                 {start.consent}
             </label>
         </div>
+    );
+}
+
+/** What the permission sends and how long it is kept. */
+export function AiNotice() {
+    const { common } = useIntlayer("dashboard-bank-emails");
+    const { privacy } = useIntlayer("ai-consent");
+    return (
+        <Say>
+            {common.ai}{" "}
+            <SiteLink className="text-app-ink underline underline-offset-2" target="_blank" to="/privacy">
+                {privacy}
+            </SiteLink>
+        </Say>
     );
 }
 
@@ -112,7 +129,7 @@ export function ProIntro() {
 }
 
 export function Start() {
-    const { common, start } = useIntlayer("dashboard-bank-emails");
+    const { start } = useIntlayer("dashboard-bank-emails");
     const [allowed, setAllowed] = useState(false);
     const { busy, problem, turnOn } = useTurnOn();
     return (
@@ -136,7 +153,7 @@ export function Start() {
                 <Say>{start.reviews}</Say>
             </Part>
             <ConsentCheck checked={allowed} onChange={setAllowed} />
-            <Say>{common.keepBankEmail}</Say>
+            <AiNotice />
             <Problem>{problem}</Problem>
             <Foot start={<GetHelp />}>
                 <Button
@@ -185,12 +202,28 @@ export function Making({ kind }: { kind: keyof typeof MAKING }) {
     );
 }
 
-export function Unavailable() {
-    const { making } = useIntlayer("dashboard-bank-emails");
+/** Members share a profile's settings and never see bank emails, so everything here opens in Personal alone. */
+export function InPersonal() {
+    const { personal } = useIntlayer("dashboard-bank-emails");
+    const { switchFailed } = useIntlayer("profiles");
+    const [busy, setBusy] = useState(false);
+    const open = () => {
+        setBusy(true);
+        void settleJob(() => switchToProfile(null, PAGE), {
+            failed: () => {
+                setBusy(false);
+                toast.error(switchFailed.value);
+            },
+        });
+    };
     return (
         <Split>
-            <Lead title={making.unavailable} />
-            <Foot start={<GetHelp />} />
+            <Lead title={personal.heading}>{personal.body}</Lead>
+            <Foot start={<GetHelp />}>
+                <Button aria-busy={busy || undefined} disabled={busy} onClick={open} variant="default">
+                    {personal.open}
+                </Button>
+            </Foot>
         </Split>
     );
 }

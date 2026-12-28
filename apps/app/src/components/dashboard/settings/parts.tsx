@@ -412,7 +412,7 @@ export function Choice<Value extends string | number>({
 export function useSaveSettings() {
     const { dbClient } = useRouteContext({ from: "__root__" });
     const { saveFailed } = useIntlayer("dashboard-settings");
-    return (changes: Readonly<Record<string, string>>) => {
+    return (changes: Readonly<Record<string, string | null>>) => {
         writeSettings(dbClient, changes).catch(() => {
             toast.error(saveFailed.value);
         });

@@ -8,12 +8,13 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
-import { timeOfDay } from "@/components/dashboard/home/format";
+import { timeOfDay, unbroken } from "@/components/dashboard/home/format";
 import { useEntryDay } from "@/components/dashboard/import/file-parts";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
 import { MerchantTile } from "@/components/ledger/tiles";
 import { Button } from "@/components/ui/button";
 import { flowMotion } from "@/components/ui/flow-motion";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
@@ -64,6 +65,14 @@ export function Lead({ children, title }: { children?: ReactNode; title: ReactNo
         </div>
     );
 }
+
+export const Waiting = () => (
+    <Split>
+        <Skeleton className="h-8 w-2/3" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-40" />
+    </Split>
+);
 
 export const Say = ({ children }: { children: ReactNode }) => (
     <p className="max-w-[62ch] leading-[1.45] wrap-anywhere">{children}</p>
@@ -238,5 +247,5 @@ export function useWhen() {
     const { ledger } = useDashboard();
     const day = useEntryDay();
     const { clockTime } = useDisplayFormat();
-    return (at: number) => `${day(at)}, ${clockTime(timeOfDay(at, ledger.offsetAt(at)))}`;
+    return (at: number) => `${day(at)}, ${unbroken(clockTime(timeOfDay(at, ledger.offsetAt(at))))}`;
 }
