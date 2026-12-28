@@ -82,9 +82,9 @@ export function OriNewsRow({
             onPress={() => onOpen(matterHref(matter))}
         >
             <HugeiconsIcon color={colors.foreground} icon={Calendar03Icon} size={18} strokeWidth={1.8} />
-            <View className={cn("min-w-0 flex-1", !stacked && "flex-row items-center gap-3")}>
+            <View className={cn("min-w-0 flex-1", !stacked && "flex-row flex-wrap items-center gap-x-3")}>
                 <Text
-                    className={cn("text-body text-foreground font-sans-semibold", !stacked && "flex-1")}
+                    className={cn("text-body text-foreground font-sans-semibold", !stacked && "grow")}
                     numberOfLines={stacked ? undefined : 1}
                 >
                     {title}
