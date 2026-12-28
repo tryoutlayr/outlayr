@@ -261,6 +261,12 @@ export function wasStopped({ metadata }: UIMessage) {
     return Predicate.hasProperty(ori, "stopped") && ori.stopped === true;
 }
 
+/** The run the server says is writing the reply to this message. */
+export function runAnswering({ metadata }: UIMessage) {
+    const ori: unknown = metadata?.["ori"];
+    return Predicate.hasProperty(ori, "answering") && Predicate.isString(ori.answering) ? ori.answering : null;
+}
+
 const wordsIn = ({ parts }: UIMessage) =>
     parts
         .flatMap((part) => (part.type === "text" && !MEDIA_MARKS.has(part.content) ? [part.content] : []))

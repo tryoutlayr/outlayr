@@ -12,6 +12,7 @@ type Chunk = Sse["connect"] extends (...args: never[]) => AsyncIterable<infer It
 /** The server, and what happens to a request on its way there or back. */
 const mockServer = {
     active: null as string | null,
+    joined: [] as string[],
     messages: [] as UIMessage[],
     online: true,
     post: (() => undefined) as (id: string, runId: string, signal: AbortSignal) => Promise<void> | void,
@@ -43,6 +44,7 @@ vi.mock("@tanstack/ai-react", async (importOriginal) => {
                     : Promise.reject(lost());
             },
             async *joinRun(runId: string) {
+                mockServer.joined.push(runId);
                 yield { runId, type: "RUN_STARTED" };
             },
         }),
@@ -59,11 +61,11 @@ const lineOf = () =>
     });
 
 const words = (id: string): OriSaid => ({ id, photo: null, take: null, text: id });
-const asked = (id: string, stopped = false): UIMessage => ({
+const asked = (id: string, noted?: { answering?: string; stopped?: true }): UIMessage => ({
     id,
     parts: [{ content: id, type: "text" }],
     role: "user",
-    ...(stopped && { metadata: { ori: { stopped } } }),
+    ...(noted && { metadata: { ori: noted } }),
 });
 // SAFETY: only the fields that tell an answer is whole are read here.
 const answer = (id: string) =>
@@ -97,7 +99,14 @@ function say(line: OriLine, id: string) {
 
 beforeEach(() => {
     vi.useFakeTimers();
-    Object.assign(mockServer, { active: null, messages: [], online: true, post: () => undefined, posts: [] });
+    Object.assign(mockServer, {
+        active: null,
+        joined: [],
+        messages: [],
+        online: true,
+        post: () => undefined,
+        posts: [],
+    });
 });
 afterEach(() => {
     vi.useRealTimers();
@@ -114,6 +123,34 @@ describe("a connection lost before the first word of a reply", () => {
         await expect(send(line, "coffee", "run-1")).resolves.toMatchObject([{ runId: "run-1" }]);
         expect(mockServer.posts).toStrictEqual(["coffee"]);
         expect(line.get().taken.has("coffee")).toBe(true);
+    });
+
+    it("never takes another phone's reply for its own, and says its own failed", async () => {
+        const line = lineOf();
+        say(line, "coffee");
+        mockServer.post = (id) => {
+            mockServer.post = () => undefined;
+            // Its run died, and another phone began the next one in the same chat.
+            Object.assign(mockServer, { active: "run-b", messages: [asked(id)] });
+            setTimeout(() => {
+                Object.assign(mockServer, { active: null, messages: [asked(id), asked("taxi"), answer("b")] });
+            }, 1000);
+            throw new TypeError("Network request failed");
+        };
+        await send(line, "coffee", "run-a");
+        expect(mockServer.joined).toStrictEqual([]);
+        expect(line.get().failures.get("coffee")).toBe("provider");
+    });
+
+    it("follows the run of its message when another phone sent it again", async () => {
+        const line = lineOf();
+        say(line, "coffee");
+        mockServer.post = (id) => {
+            Object.assign(mockServer, { active: "run-b", messages: [asked(id, { answering: "run-b" })] });
+            throw new TypeError("Network request failed");
+        };
+        await send(line, "coffee", "run-a");
+        expect(mockServer.joined).toStrictEqual(["run-b"]);
     });
 
     it("sends again what the server never saw", async () => {
@@ -182,7 +219,7 @@ test("sends a message the person stopped when they ask for it again", async () =
     say(line, "coffee");
     await send(line, "coffee", "run-1");
     line.stop("coffee");
-    mockServer.messages = [asked("coffee", true)];
+    mockServer.messages = [asked("coffee", { stopped: true })];
     line.tryAgain("coffee");
     await send(line, "coffee", "run-2");
     expect(mockServer.posts).toStrictEqual(["coffee", "coffee"]);

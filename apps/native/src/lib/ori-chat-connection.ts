@@ -4,7 +4,7 @@ import type { UIMessage } from "@tanstack/ai-react";
 import * as Schema from "effect/Schema";
 
 import type { OriOutcome } from "@/data/ori-outcomes-core";
-import { wasStopped } from "@/domain/ori-chat";
+import { runAnswering, wasStopped } from "@/domain/ori-chat";
 import { GOES_BY_ITSELF_MS } from "@/state/ori-unsent";
 
 const RESEND_MS = 500;
@@ -65,6 +65,10 @@ function isAnswered(messages: readonly UIMessage[], messageId: string) {
         parts.some((part) => part.type === "structured-output" && part.status === "complete")
     );
 }
+
+/** The message a run writes the reply to. */
+const askedOf = (messages: readonly UIMessage[], runId: string) =>
+    messages.find((message) => runAnswering(message) === runId)?.id ?? null;
 
 /** Whether nothing more will come for the message: it has a finished answer, or the person stopped it. */
 export const isSettled = (messages: readonly UIMessage[], messageId: string) =>
@@ -201,16 +205,20 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
         }
     };
 
+    /** The message of each run seen in the saved chat, for when the run can no longer be followed. */
+    const answers = new Map<string, string>();
+
     const joinRun: NonNullable<typeof sse.joinRun> = async function* joinRun(runId, signal, config) {
+        const messageId = answers.get(runId) ?? null;
         try {
             for await (const chunk of sse.joinRun(runId, signal, config)) {
-                if (isEndless(chunk) && (await endedWell(null, signal))) {
+                if (isEndless(chunk) && (await endedWell(messageId, signal))) {
                     return;
                 }
                 yield chunk;
             }
         } catch (error) {
-            if (!signal?.aborted && !(await endedWell(null, signal))) {
+            if (!signal?.aborted && !(await endedWell(messageId, signal))) {
                 throw error;
             }
         }
@@ -222,8 +230,9 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
     async function standing(messageId: string) {
         const { activeRun, messages } = await load();
         const known = messages.some(({ id }) => id === messageId);
-        const last = messages.findLast(({ role }) => role === "user")?.id;
-        const own = activeRun !== null && (activeRun.runId === runs.get(messageId) || last === messageId);
+        const answering = activeRun && askedOf(messages, activeRun.runId);
+        // Any other run is of a message from another phone, whatever the last one here is.
+        const own = activeRun !== null && (activeRun.runId === runs.get(messageId) || answering === messageId);
         const settled = retried.has(messageId) ? isAnswered(messages, messageId) : isSettled(messages, messageId);
         return { activeRun, known, messages, own, settled };
     }
@@ -294,6 +303,7 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
         if (run !== undefined) {
             joined.set(run.runId, found.activeRun.runId);
         }
+        answers.set(found.activeRun.runId, messageId);
         yield* joinRun(found.activeRun.runId, signal);
         return true;
     }
@@ -406,6 +416,10 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
             try {
                 // oxlint-disable-next-line no-await-in-loop -- tried again only after it failed.
                 const saved = await load(options);
+                const asked = saved.activeRun && askedOf(saved.messages, saved.activeRun.runId);
+                if (saved.activeRun !== null && asked !== null) {
+                    answers.set(saved.activeRun.runId, asked);
+                }
                 ports.offline(false);
                 return saved;
             } catch {
