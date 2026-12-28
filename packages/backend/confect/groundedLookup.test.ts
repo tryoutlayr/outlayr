@@ -337,6 +337,24 @@ describe("runGroundedLookup guards (ADR-11 order)", () => {
         expect(spend[0]).toMatchObject({ published: true });
     });
 
+    it("keeps the answer for an account away from payees with the same name", async () => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const answer = { ...CONFIDENT_PAYLOAD, domain: "takenos.com", merchantName: "Takenos" };
+        const grounding = searchModel(searched(JSON.stringify(answer), ["https://takenos.com/"]));
+
+        await t.action(async (ctx) =>
+            callRun(ctx, { accountScope: "acve", income: true, key: "taquenos|acve", name: "Taquenos" }, grounding)
+        );
+
+        const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
+        expect(rows.map(({ domain, key }) => [key, domain]).sort()).toStrictEqual([
+            ["takenos|acve", "takenos.com"],
+            ["taquenos|acve", "takenos.com"],
+        ]);
+    });
+
     it("records spend without publishing a domain when the logo worker is unavailable", async () => {
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);

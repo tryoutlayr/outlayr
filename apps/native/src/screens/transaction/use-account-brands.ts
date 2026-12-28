@@ -1,0 +1,62 @@
+import { useAtomSubscribe, useAtomValue } from "@effect/atom-react/Hooks";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+
+import type { Database } from "@/db/client";
+import { accountBrandStates, addsAccount } from "@/domain/ori-plan";
+import type { AccountBrandState, CompanyBrands, PlanReading } from "@/domain/ori-plan";
+import type { UnsavedWork } from "@/domain/voice-review";
+import type { Reviewed, VoicePhase } from "@/hooks/use-voice-entry";
+import { brandPicturesAtom, companyBrandsAtom } from "@/state/account-brands";
+import { logoDomainsKey } from "@/state/merchant-logos";
+
+type Planned<Context> = Extract<VoicePhase<Context>, { kind: "planned" }>;
+
+const NO_ANSWERS: CompanyBrands = new Map();
+
+/**
+ * Looks up the companies behind the new accounts on screen, and says how each row stands. An answer reads the plan
+ * again, under the brands picked by hand, so one that comes late never replaces what the person chose.
+ */
+export function useAccountBrands<Context>(
+    db: Database,
+    {
+        readPlan,
+        replacePlan,
+        reviewed,
+        saving,
+        work,
+    }: {
+        readPlan: (planned: Planned<Context>) => PlanReading;
+        replacePlan: (next: PlanReading) => void;
+        reviewed: Reviewed<Context> | null;
+        saving: boolean;
+        work: UnsavedWork | null;
+    }
+): ReadonlyMap<string, AccountBrandState> {
+    const rows = work?.kind === "plan" ? work.rows.filter(addsAccount) : [];
+    const companies = logoDomainsKey(rows.flatMap(({ write: { company } }) => company ?? []));
+    const domains = logoDomainsKey(rows.flatMap(({ write: { brand, maybe } }) => (brand ?? maybe)?.domain ?? []));
+    const lookups = companyBrandsAtom(db)(companies);
+    const result = useAtomValue(lookups);
+    const pictures = useAtomValue(brandPicturesAtom(domains));
+
+    useAtomSubscribe(
+        lookups,
+        (next) => {
+            const planned = reviewed?.phase;
+            // What is being saved is what was read when the button was tapped.
+            if (saving || planned?.kind !== "planned" || !AsyncResult.isSuccess(next)) {
+                return;
+            }
+            const isAnswered = planned.plan.some(
+                (step) => step.do === "account" && step.company !== undefined && next.value.get(step.company)
+            );
+            if (isAnswered) {
+                replacePlan(readPlan(planned));
+            }
+        },
+        { immediate: true }
+    );
+
+    return accountBrandStates(rows, { answers: AsyncResult.getOrElse(result, () => NO_ANSWERS), pictures });
+}

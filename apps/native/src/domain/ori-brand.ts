@@ -14,8 +14,10 @@ const BRANDS = institutionNames.filter(({ key }) => resolveInstitutionDomain(key
 
 const compact = (name: string) => merchantKey(name).replaceAll(" ", "");
 
-/** As it sounds: b and v are one sound in Spanish, so "Velo" is how a phone writes Belo. */
-const heard = (name: string) => compact(name).replaceAll("v", "b");
+const HARD_C = /qu(?=[ei])|q|c(?![eih])/gu;
+
+/** As it sounds in Spanish, b as v and k as a hard c or qu: a phone writes "Velo" for Belo, "Taquenos" for Takenos. */
+const heard = (name: string) => compact(name).replaceAll("v", "b").replaceAll(HARD_C, "k");
 
 const LONG_NAME = 8;
 const SHORT_NAME = 5;

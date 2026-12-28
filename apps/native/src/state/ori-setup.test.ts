@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { accountsRepo } from "@/data/accounts-core";
@@ -12,12 +16,27 @@ import { readOriSettings } from "@/data/ori-settings";
 import type { Database } from "@/db/client";
 import { transactionalDatabase } from "@/db/test-database";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
-import { addsAccount, brandedRows, chosenWrites, resolveOriPlan, withBrand } from "@/domain/ori-plan";
+import {
+    accountBrandStates,
+    addsAccount,
+    brandedRows,
+    chosenWrites,
+    resolveOriPlan,
+    withBrand,
+    withCompanyBrands,
+} from "@/domain/ori-plan";
 import type { PlanBrands, PlanChoices, PlanReading, PlanRow } from "@/domain/ori-plan";
 import type { AccountStep, CategoryStep, PlanStep, SettingStep } from "@/lib/cloud-ai";
 
+import { dressAccount } from "./brand-logo";
 import { saveOriPlan, undoOriPlan } from "./ori-plan";
 
+const LOGO = { imageColor: "#123456", imageUri: "file:///late.jpg" };
+const download = vi.hoisted(() => ({ outcomes: [] as { bytes?: Uint8Array; kind: "logo" | "none" }[] }));
+vi.mock("@/lib/logo-fetch", () => ({
+    fetchMerchantImage: () => Effect.sync(() => download.outcomes.shift() ?? { kind: "none" }),
+}));
+vi.mock("@/lib/persist-logo", () => ({ persistLogo: () => Effect.succeed(LOGO) }));
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
 vi.mock("./surfaces-commands", () => ({ rearmInstallmentReminders: () => undefined }));
 
@@ -147,6 +166,79 @@ describe("accounts, categories and settings Ori changes", () => {
         const picks = accepting(read([account({ brand: guess, name: "Soro bang" })]));
         const later = read([account({ name: "Soro bang" }), account({ name: "Cash" })]);
         expect(brandedRows(later, picks)).toMatchObject([{ name: "Zorro Bank" }, { name: "Cash" }]);
+    });
+
+    it("never lets an answer from the web replace what was picked or taken off by hand", async () => {
+        const { read } = await setUp();
+        const steps = [
+            account({ company: "Zorro Bank", name: "Zorro Bank" }),
+            account({ company: "Lobo Pay", name: "Lobo Pay" }),
+            account({ company: "Oso Card", name: "Oso Kard" }),
+        ];
+        const before = read(steps);
+        const mine = { domain: "mine.example", name: "Mine" };
+        const picks = withBrand(
+            before,
+            withBrand(before, new Map(), "account:zorro bank", mine),
+            "account:lobo pay",
+            null
+        );
+        const oso = { domain: "oso.example", name: "Oso Card" };
+        const later = read(
+            withCompanyBrands(
+                steps,
+                new Map([
+                    ["Zorro Bank", { domain: "zorro.example", name: "Zorro Bank" }],
+                    ["Lobo Pay", { domain: "lobo.example", name: "Lobo Pay" }],
+                    ["Oso Card", oso],
+                ])
+            )
+        );
+        expect(brandedRows(later, picks)).toMatchObject([
+            { name: "Zorro Bank", write: { brand: mine, company: null } },
+            { name: "Lobo Pay", write: { brand: null, company: null, maybe: null } },
+            // Only sounds like it, so it is asked.
+            { name: "Oso Kard", write: { brand: null, maybe: oso } },
+        ]);
+    });
+
+    it("looks up only what the server called a company, never the name of an account", async () => {
+        const { read } = await setUp();
+        const { rows } = read([account({ name: "Mamá" }), account({ company: "Zorro Bank", name: "Zorro con Ana" })]);
+        const states = accountBrandStates(rows, { answers: new Map(), pictures: new Map() });
+        expect([...states.values()]).toStrictEqual([{ kind: "none" }, { company: "Zorro Bank", kind: "lookingUp" }]);
+    });
+
+    it("gives a saved account its logo after a download that failed, but not one changed or deleted since", async () => {
+        const { db } = await setUp();
+        const saved = (name: string) => run(accountsRepo.create(db, { currency: "USD", name }));
+        const [plain, styled, gone] = await Promise.all([saved("Plain"), saved("Styled"), saved("Gone")]);
+        const dress = (id: string, outcomes: typeof download.outcomes) => {
+            download.outcomes = outcomes;
+            const brand = Effect.succeed({ domain: "zorro.example", name: "Zorro" });
+            return run(
+                Effect.gen(function* late() {
+                    const fiber = yield* Effect.forkChild(dressAccount(db, id, brand));
+                    yield* TestClock.adjust("1 minute");
+                    yield* Fiber.join(fiber);
+                }).pipe(Effect.provide(Layer.merge(TestClock.layer(), FetchHttpClient.layer)))
+            );
+        };
+        const logo = { bytes: new Uint8Array(1), kind: "logo" } as const;
+        await dress(plain, [{ kind: "none" }, { kind: "none" }, logo]);
+        await run(accountsRepo.update(db, styled, { emoji: "🦊" }));
+        await dress(styled, [logo]);
+        db.run(sql`UPDATE accounts SET deletedAt = 1 WHERE id = ${gone}`);
+        await dress(gone, [logo]);
+        expect(
+            db.all(
+                sql`SELECT name, emoji, imageUri FROM accounts WHERE name IN ('Plain', 'Styled', 'Gone') ORDER BY name`
+            )
+        ).toStrictEqual([
+            { emoji: null, imageUri: null, name: "Gone" },
+            { emoji: null, imageUri: LOGO.imageUri, name: "Plain" },
+            { emoji: "🦊", imageUri: null, name: "Styled" },
+        ]);
     });
 
     it("never leaves two accounts with one name", async () => {

@@ -3,7 +3,7 @@ import { readOriPlanLedger } from "@/data/ori-plan-ledger";
 import { usePendingDeletes } from "@/data/use-deferred-delete";
 import { useInsightsCalendar } from "@/data/use-insights";
 import type { Database } from "@/db/client";
-import { resolveOriPlan } from "@/domain/ori-plan";
+import { resolveOriPlan, withCompanyBrands } from "@/domain/ori-plan";
 import { resolveVoiceDraft } from "@/domain/voice-entry";
 import { useCapturePool } from "@/hooks/use-capture-pool";
 import { useProLocked } from "@/hooks/use-pro-locked";
@@ -12,6 +12,7 @@ import { useVoiceEntry } from "@/hooks/use-voice-entry";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { useLanguage } from "@/i18n/context";
 import { languageSubtag } from "@/i18n/languages";
+import { companyBrands } from "@/lib/company-brand";
 
 import { usePromptLedger } from "./use-prompt-ledger";
 import { useResolvedPhase } from "./use-resolved-phase";
@@ -61,7 +62,15 @@ export function useVoiceRecorder(
     const readPlan = ({ context: sent, plan }: Planned) => {
         const now = new Date();
         const ledger = readOriPlanLedger(db, now, pending);
-        return resolveOriPlan({ calendar, context: sent, language, ledger, locked, now, plan });
+        return resolveOriPlan({
+            calendar,
+            context: sent,
+            language,
+            ledger,
+            locked,
+            now,
+            plan: withCompanyBrands(plan, companyBrands),
+        });
     };
     const reading = useResolvedPhase(phase, (next) => (!dictate && next.kind === "planned" ? readPlan(next) : null));
 

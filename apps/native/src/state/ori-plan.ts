@@ -4,6 +4,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { getAccountById } from "@/data/accounts-core";
 import { cardFeeFor } from "@/data/card-fees-core";
 import { NO_PENDING_DELETES } from "@/data/deletion-plan";
 import { captureEntrySaved, captureInstallmentPlanSaved } from "@/data/entry-filed-core";
@@ -15,16 +16,18 @@ import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import { savedTransfer, transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
+import { brandOf } from "@/domain/ori-brand";
 import { isEntryWrite, isSettingWrite, isSetupWrite, stillReads } from "@/domain/ori-plan";
 import type { EntryWrite, OriPatch, PlanWrite } from "@/domain/ori-plan";
 import type { SettingWrite } from "@/domain/ori-setup";
 import { savableEntry, savableTransfer } from "@/domain/voice-entry";
+import { findCompanyBrand } from "@/lib/company-brand";
 import { freshEntries } from "@/lib/fresh-entries";
 import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 import { trackUsage } from "@/lib/usage-events";
 import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
 
-import { pickLogoInTime } from "./brand-logo";
+import { dressAccount, pickLogoInTime } from "./brand-logo";
 import type { BrandLogo } from "./brand-logo";
 import { discardStoredPhoto } from "./entry-commands";
 import { noteSavedEntry, writeEntry } from "./entry-commit";
@@ -255,6 +258,36 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
     }
     return { changes, settings } satisfies SavedPlan;
 });
+
+/** The logos that were not here when the plan was saved. Only for a brand they saw, or one that is named exactly. */
+export const dressNewAccounts = (
+    db: Database,
+    writes: readonly PlanWrite[],
+    { logos, saved }: { logos: PlanLogos; saved: SavedPlan }
+) => {
+    const added = saved.changes.filter(({ before, table }) => table === "accounts" && before === null);
+    const missing = writes.flatMap((write) => {
+        const row =
+            write.do === "addAccount" ? added.find(({ id }) => getAccountById(db, id)?.name === write.name) : null;
+        if (write.do !== "addAccount" || !row || logos.has(write)) {
+            return [];
+        }
+        const { brand, company, name } = write;
+        if (brand !== null) {
+            return [dressAccount(db, row.id, Effect.succeed(brand))];
+        }
+        if (company === null) {
+            return [];
+        }
+        const sure = findCompanyBrand(db, company).pipe(Effect.map((guess) => brandOf(name, guess ?? undefined).sure));
+        return [dressAccount(db, row.id, sure)];
+    });
+    return Effect.forkDetach(
+        logged("Failed to put a late logo on an account")(
+            Effect.all(missing, { concurrency: "unbounded", discard: true })
+        )
+    );
+};
 
 export const undoOriPlan = Effect.fn("OriPlan.undo")(function* undoOriPlan(
     db: Database,

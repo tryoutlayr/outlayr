@@ -24,6 +24,8 @@ export type SetupWrite =
           balance: number;
           /** Null for a plain one. */
           brand: Brand | null;
+          /** The company it is with when its website is not known yet, to look it up. Null for a plain name. */
+          company: string | null;
           currency: string;
           do: "addAccount";
           kind: "asset" | "liability";
@@ -83,6 +85,7 @@ function accountChange(step: AccountStep, ledger: OriSetupLedger): MoneyProblem 
         return {
             balance: step.isCredit && balance !== 0 ? -balance : balance,
             brand,
+            company: brand === null && maybe === null ? (step.company ?? null) : null,
             currency,
             do: "addAccount",
             kind: step.isCredit ? "liability" : "asset",

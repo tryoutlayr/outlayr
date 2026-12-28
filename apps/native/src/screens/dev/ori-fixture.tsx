@@ -631,6 +631,7 @@ function planRows(nowMs: number): PlanRow[] {
             write: {
                 balance: -500,
                 brand: null,
+                company: null,
                 currency: "USD",
                 do: "addAccount",
                 kind: "liability",
