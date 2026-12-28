@@ -37,6 +37,34 @@ export type AppMetaDoc = Document.Document<typeof schemaDefinition, "appMeta">;
  */
 export type BankAccountsDoc = Document.Document<typeof schemaDefinition, "bankAccounts">;
 /**
+ * Decoded document from `bankEmailAddresses`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type BankEmailAddressesDoc = Document.Document<typeof schemaDefinition, "bankEmailAddresses">;
+/**
+ * Decoded document from `bankEmailMessages`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type BankEmailMessagesDoc = Document.Document<typeof schemaDefinition, "bankEmailMessages">;
+/**
+ * Decoded document from `bankEmailRaw`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type BankEmailRawDoc = Document.Document<typeof schemaDefinition, "bankEmailRaw">;
+/**
+ * Decoded document from `bankEmailSenders`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type BankEmailSendersDoc = Document.Document<typeof schemaDefinition, "bankEmailSenders">;
+/**
  * Decoded document from `bankEntries`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -497,6 +525,10 @@ export interface Docs {
   analyticsChoices: AnalyticsChoicesDoc;
   appMeta: AppMetaDoc;
   bankAccounts: BankAccountsDoc;
+  bankEmailAddresses: BankEmailAddressesDoc;
+  bankEmailMessages: BankEmailMessagesDoc;
+  bankEmailRaw: BankEmailRawDoc;
+  bankEmailSenders: BankEmailSendersDoc;
   bankEntries: BankEntriesDoc;
   bankHolders: BankHoldersDoc;
   bankInstitutionLogos: BankInstitutionLogosDoc;

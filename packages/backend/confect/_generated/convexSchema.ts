@@ -6,6 +6,10 @@ import accountsTable from "./tables/accounts";
 import analyticsChoicesTable from "./tables/analyticsChoices";
 import appMetaTable from "./tables/appMeta";
 import bankAccountsTable from "./tables/bankAccounts";
+import bankEmailAddressesTable from "./tables/bankEmailAddresses";
+import bankEmailMessagesTable from "./tables/bankEmailMessages";
+import bankEmailRawTable from "./tables/bankEmailRaw";
+import bankEmailSendersTable from "./tables/bankEmailSenders";
 import bankEntriesTable from "./tables/bankEntries";
 import bankHoldersTable from "./tables/bankHolders";
 import bankInstitutionLogosTable from "./tables/bankInstitutionLogos";
@@ -88,6 +92,10 @@ export default defineSchema_({
   analyticsChoices: Table_.tableDefinition(analyticsChoicesTable),
   appMeta: Table_.tableDefinition(appMetaTable),
   bankAccounts: Table_.tableDefinition(bankAccountsTable),
+  bankEmailAddresses: Table_.tableDefinition(bankEmailAddressesTable),
+  bankEmailMessages: Table_.tableDefinition(bankEmailMessagesTable),
+  bankEmailRaw: Table_.tableDefinition(bankEmailRawTable),
+  bankEmailSenders: Table_.tableDefinition(bankEmailSendersTable),
   bankEntries: Table_.tableDefinition(bankEntriesTable),
   bankHolders: Table_.tableDefinition(bankHoldersTable),
   bankInstitutionLogos: Table_.tableDefinition(bankInstitutionLogosTable),

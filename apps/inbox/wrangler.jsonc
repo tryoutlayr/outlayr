@@ -1,0 +1,13 @@
+{
+    "name": "outlayr-inbox",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-10-01",
+    // An invocation log names the sender and the recipient of every email.
+    "observability": { "enabled": false },
+    "workers_dev": false,
+    "vars": {
+        "CONVEX_SITE_URL": "https://edge.tryoutlayr.com",
+        // Not chosen yet. While it is empty the Worker refuses every email.
+        "INBOX_DOMAIN": "",
+    },
+}
