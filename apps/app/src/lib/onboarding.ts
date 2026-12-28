@@ -94,8 +94,10 @@ export function onboardingGate(
     return onboardingDue(progress, books) ? "onboarding" : "dashboard";
 }
 
+export const ONBOARDING_KEY = "outlayr.onboarding.";
+
 const keyOf = (userId: string | undefined) =>
-    scopedStorageKey(`outlayr.onboarding.${userId ?? "signed-out"}`, browserProfileId());
+    scopedStorageKey(`${ONBOARDING_KEY}${userId ?? "signed-out"}`, browserProfileId());
 const CHANGED = "outlayr:onboarding";
 
 // Private mode refuses the write, and the flow must still reach its end from memory.

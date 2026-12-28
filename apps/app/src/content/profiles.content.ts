@@ -126,6 +126,18 @@ const profiles = {
             ja: "プロフィールを削除しました",
             ko: "프로필을 삭제했어요",
         }),
+        /** What a profile is called when everything was erased and it was used again since. */
+        erased: t({
+            en: "Profile",
+            de: "Profil",
+            es: "Perfil",
+            fr: "Profil",
+            pt: "Perfil",
+            it: "Profilo",
+            nl: "Profiel",
+            ja: "プロフィール",
+            ko: "프로필",
+        }),
         details: t({
             en: "Details",
             de: "Details",

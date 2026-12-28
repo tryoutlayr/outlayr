@@ -4,8 +4,9 @@ import type { DbClient } from "@tanstack/react-db";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 
 import { PROFILE, PUSHER } from "./db-keys";
+import { profileArgs } from "./profile";
 import { answerOrThrow } from "./sync-answer";
-import { recordSuperseded } from "./sync-status";
+import { reconnected, recordSuperseded } from "./sync-status";
 
 type PushRef = typeof api.sync.pushV2;
 
@@ -46,10 +47,24 @@ export function webDeviceId() {
     }
 }
 
+/**
+ * The server ages rows by `sentAt`, to tell what an erase covers. Convex keeps a push made offline and sends it as it
+ * was, so one waits here instead: an hour in that queue would read as a browser whose clock is an hour behind.
+ */
+export async function sendRows(pusher: LedgerPusher, args: Omit<FunctionArgs<PushRef>, "sentAt">) {
+    const waiting = reconnected();
+    if (waiting) {
+        await waiting;
+    }
+    return answerOrThrow(await pusher.mutation(api.sync.pushV2, { ...args, sentAt: Date.now() }));
+}
+
+/** `broughtAt` is when a backup was restored: its rows can be older than an erase and still belong here. */
 export async function pushRows(
     db: DbClient,
     rows: readonly PushRow[],
-    onPushed?: (count: number, seq: number, superseded: number) => void
+    onPushed?: (count: number, seq: number, superseded: number) => void,
+    broughtAt?: number
 ) {
     const pusher = db.requireDependency<LedgerPusher>(PUSHER);
     const deviceId = webDeviceId();
@@ -58,11 +73,13 @@ export async function pushRows(
     let superseded = 0;
     for (let start = 0; start < rows.length; start += BATCH) {
         const batch = rows.slice(start, start + BATCH);
-        const args: FunctionArgs<PushRef> =
-            profileId === null ? { deviceId, rows: batch } : { deviceId, profileId, rows: batch };
         // oxlint-disable-next-line no-await-in-loop -- the server hands out seq in push order, so batches go one at a time.
-        const answer = await pusher.mutation(api.sync.pushV2, args);
-        const { nextSeq, superseded: lost } = answerOrThrow(answer);
+        const { nextSeq, superseded: lost } = await sendRows(pusher, {
+            deviceId,
+            rows: batch,
+            ...profileArgs(profileId),
+            ...(broughtAt !== undefined && { broughtAt }),
+        });
         superseded += lost ?? 0;
         pushedSeq = nextSeq - 1;
         recordSuperseded(superseded);

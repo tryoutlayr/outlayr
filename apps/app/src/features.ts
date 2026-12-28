@@ -226,6 +226,19 @@ export const features = {
             { see: "Renews yearly at" },
         ],
     },
+    eraseEverything: {
+        link: "/settings/data",
+        proves: "From Personal, Erase offers everything the person has, and its dialog says what goes, what stays and asks for the word.",
+        says: ["erase everything", "delete all my data", "start over"],
+        steps: [
+            { press: 'label="Erase"' },
+            { press: `text="Everything"` },
+            { press: 'label="Erase everything"' },
+            { see: "Erase everything?" },
+            { see: "your other profiles and your chats with Ori" },
+            { see: "shared profiles are kept" },
+        ],
+    },
     paywall: {
         link: "/pro",
         proves: "The paywall chooses a plan with real comparisons, runtime web prices, monthly and yearly options and no trial timeline.",

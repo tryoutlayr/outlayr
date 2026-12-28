@@ -51,6 +51,7 @@ import { convexClient } from "@/lib/convex";
 import { prepareLedger } from "@/lib/dashboard-series-ledger";
 import type { Ledger } from "@/lib/dashboard-series-ledger";
 import { serverSeeds } from "@/lib/db";
+import { ERASE_UNKNOWN, browserMark, hearErasure, pageMark, subscribeMarks } from "@/lib/erasure-mark";
 import { errorRef, failedAt } from "@/lib/error-ref";
 import { watchKeyboardInset } from "@/lib/keyboard-inset";
 import type { LedgerBooks } from "@/lib/ledger-books";
@@ -65,6 +66,7 @@ import {
 } from "@/lib/ledger-db";
 import { serverLedger } from "@/lib/ledger-server";
 import { claimHomeZone } from "@/lib/ledger-settings";
+import type { PulledPage } from "@/lib/ledger-sync";
 import { lightPathOf } from "@/lib/ledger-window";
 import { profileOf } from "@/lib/ledger-write";
 import { viewCovered } from "@/lib/light-views";
@@ -101,6 +103,10 @@ const CommandPalette = lazy(async () => {
 const StartingCategories = lazy(async () => {
     const { StartingCategories: restore } = await import("@/components/dashboard/shell/starting-categories");
     return { default: restore };
+});
+const ErasedLedger = lazy(async () => {
+    const { ErasedLedger: follower } = await import("@/components/dashboard/shell/erased-ledger");
+    return { default: follower };
 });
 const RoutePending = lazy(async () => {
     const { RoutePending: pending } = await import("@/components/dashboard/route-pending");
@@ -432,6 +438,7 @@ function useLiveLedger(userId: string | undefined, onLanded: (outcome: "landed" 
     };
     useMirror([dbClient, onLanded, router, userId], () => {
         dropOldCopy();
+        watchSync(convexClient());
         ledgerCommitter(dbClient, userId).resume();
         retry();
         const stops = [
@@ -440,7 +447,6 @@ function useLiveLedger(userId: string | undefined, onLanded: (outcome: "landed" 
                 return forgetLedger().finally(() => window.location.reload());
             }),
             keepLedgerHistory(dbClient),
-            watchSync(convexClient()),
             watchKeyboardInset(),
         ];
         return () => {
@@ -547,6 +553,31 @@ function ledgerFilters(search: Pick<DashboardSearch, "accounts" | "category" | "
     );
 }
 
+const everyErase = () => Number.POSITIVE_INFINITY;
+
+/** An erase of everything, from here or another device, that this page has not dealt with yet. */
+function useErasure(userId: string | undefined, registry: PulledPage | null | undefined) {
+    const at = registry && registry.erasedAt !== ERASE_UNKNOWN ? (registry.erasedAt ?? 0) : null;
+    const [opened, setOpened] = useState(at);
+    if (opened === null && at !== null) {
+        setOpened(at);
+    }
+    const byPage = useSyncExternalStore(subscribeMarks, pageMark, everyErase);
+    const byBrowser = useSyncExternalStore(
+        subscribeMarks,
+        () => (userId === undefined ? 0 : browserMark(userId)),
+        everyErase
+    );
+    const isNews = at !== null && opened !== null && at > opened;
+    const owed = at !== null && at > byPage && (isNews || at > byBrowser) ? at : null;
+    useMirror([owed], () => {
+        if (owed !== null) {
+            hearErasure(owed);
+        }
+    });
+    return owed === null ? null : { at: owed, isNews };
+}
+
 function LiveDashboard({ bare, books: synced, children }: { bare: boolean; books: LedgerBooks; children: ReactNode }) {
     const loaded = Route.useLoaderData();
     const books = useRatedBooks(synced);
@@ -562,10 +593,19 @@ function LiveDashboard({ bare, books: synced, children }: { bare: boolean; books
     const profiles = profilesOf(registry.data);
     const active = activeProfileOf(profiles, loaded.profileId);
     const joinedLost = joinedProfileLost(joined.data, loaded.profileId);
+    const erasure = useErasure(loaded.userId, registry.data);
     // A null registry is signed out or unknown, so it never says the profile was removed.
     const registryKnown = registry.isSuccess && registry.data != null;
-    useMirror([active, joined.isSuccess, joinedLost, loaded.profileId, registryKnown], () => {
-        if (registryKnown && joined.isSuccess && joinedLost && loaded.profileId !== null && active === null) {
+    useMirror([active, erasure === null, joined.isSuccess, joinedLost, loaded.profileId, registryKnown], () => {
+        // An erase says for itself what became of the open profile.
+        if (
+            erasure === null &&
+            registryKnown &&
+            joined.isSuccess &&
+            joinedLost &&
+            loaded.profileId !== null &&
+            active === null
+        ) {
             noteProfileLost();
             void removeProfileAndSwitch(loaded.profileId);
         }
@@ -646,6 +686,11 @@ function LiveDashboard({ bare, books: synced, children }: { bare: boolean; books
                                     <StartingCategories />
                                 </Suspense>
                             ) : null}
+                            {erasure === null || loaded.userId === undefined ? null : (
+                                <Suspense fallback={null}>
+                                    <ErasedLedger {...erasure} userId={loaded.userId} />
+                                </Suspense>
+                            )}
                             <LostProfile profileId={loaded.lostProfileId} />
                             <ProfileLostNotice />
                         </AccountFlowsProvider>

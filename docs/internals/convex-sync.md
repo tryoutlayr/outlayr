@@ -411,6 +411,11 @@ The phone drops its rows and seeds the default categories. The server does the r
   that is not signed in.
 - **The phone waits with a query** (`emptied`), and asks once. Repeating the mutation made it
   lose to the server's own pages, which rewrite the job it reads, and closed the socket.
+- **A browser cleans up once per erase** (`apps/app/src/lib/erasure.ts`). Every tab learns of one
+  from the `erasedAt` in its profile registry, and `outlayr-erased:<user>` keeps the last one dealt
+  with. A tab reloads only after `emptied` answers, and only once nothing is typed or unsent in it.
+  A push made offline waits for the connection before it is stamped with `sentAt`: Convex would
+  replay the old stamp, and rows from before the erase would read as new.
 - **Profiles that are or were shared are left out** by the server, whatever a phone sends. One
   that is being erased can't be shared until it is gone.
 - **A photo is deleted from the bucket right after the check that no row names it**

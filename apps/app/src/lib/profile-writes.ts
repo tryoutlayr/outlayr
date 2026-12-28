@@ -1,11 +1,9 @@
 import type { PushRow } from "@outlayr/backend/confect/sync";
-import { api } from "@outlayr/backend/convex/_generated/api";
 
 import { categoryPush, seededCategories } from "./category-writes";
 import { convexClient } from "./convex";
-import { settingsRows, webDeviceId } from "./ledger-write";
+import { sendRows, settingsRows, webDeviceId } from "./ledger-write";
 import type { LedgerProfile } from "./profile-registry";
-import { answerOrThrow } from "./sync-answer";
 import { recordSuperseded } from "./sync-status";
 
 export interface ProfileIdentity {
@@ -17,13 +15,13 @@ export interface ProfileIdentity {
 type ProfileRow = Extract<PushRow, { table: "profiles" }>;
 
 const pushProfileRow = async (row: ProfileRow) => {
-    const pushed = await convexClient().mutation(api.sync.pushV2, { deviceId: webDeviceId(), rows: [row] });
-    recordSuperseded(answerOrThrow(pushed).superseded ?? 0);
+    const pushed = await sendRows(convexClient(), { deviceId: webDeviceId(), rows: [row] });
+    recordSuperseded(pushed.superseded ?? 0);
 };
 
 const pushProfileRows = async (profileId: string, rows: PushRow[]) => {
-    const pushed = await convexClient().mutation(api.sync.pushV2, { deviceId: webDeviceId(), profileId, rows });
-    recordSuperseded(answerOrThrow(pushed).superseded ?? 0);
+    const pushed = await sendRows(convexClient(), { deviceId: webDeviceId(), profileId, rows });
+    recordSuperseded(pushed.superseded ?? 0);
 };
 
 const fieldsOf = (
@@ -105,6 +103,32 @@ export async function saveProfile(profile: LedgerProfile, input: { identity: Pro
         },
         localId: profile.id,
         restoredAt: null,
+        table: "profiles",
+        updatedAt: now,
+    });
+}
+
+/** Someone wrote in an erased profile after the erase. It stays as a new one, since how it looked was erased. */
+export async function reviveProfile(id: string, name: string, categoryLabel: (preset: string) => string) {
+    const now = Date.now();
+    await pushProfileRows(
+        id,
+        seededCategories(categoryLabel).map((row) => categoryPush(row))
+    );
+    await pushProfileRow({
+        deletedAt: null,
+        fields: {
+            customColor: null,
+            dateCreated: now,
+            emoji: null,
+            icon: null,
+            imageColor: null,
+            imageKey: null,
+            name,
+            sortOrder: 0,
+        },
+        localId: id,
+        restoredAt: now,
         table: "profiles",
         updatedAt: now,
     });

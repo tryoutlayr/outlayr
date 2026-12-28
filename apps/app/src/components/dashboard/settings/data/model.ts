@@ -21,7 +21,7 @@ export interface PulledRow {
     updatedAt: number;
 }
 
-export type EraseScope = "transactions" | "everything";
+export type EraseScope = "transactions" | "budgets";
 
 type Change = Readonly<Record<string, WireField>>;
 
@@ -45,7 +45,7 @@ const ERASE_CHANGES: Partial<Record<SyncedTable, Change>> = {
     transfers: wire(ERASED_TRANSFER),
 };
 
-const EVERYTHING_CHANGES: Partial<Record<SyncedTable, Change>> = {
+const BUDGET_CHANGES: Partial<Record<SyncedTable, Change>> = {
     budgetPlans: { amount: null, currency: null },
     budgets: wire(TOMBSTONED_BUDGET),
     mainBudget: wire(TOMBSTONED_MAIN_BUDGET),
@@ -84,7 +84,7 @@ function pushOf(row: PulledRow, change: Change, deletedAt: number | null, restor
 const isErased = (row: PulledRow) => row.fields.date === ERASED_DAY;
 
 export function eraseRows(rows: readonly PulledRow[], scope: EraseScope, now: number): PushRow[] {
-    const changes = scope === "everything" ? { ...ERASE_CHANGES, ...EVERYTHING_CHANGES } : ERASE_CHANGES;
+    const changes = scope === "budgets" ? { ...ERASE_CHANGES, ...BUDGET_CHANGES } : ERASE_CHANGES;
     // An entry in Recently Deleted can still come back, so it keeps how it was split.
     const restorable = new Set(
         rows
@@ -399,7 +399,7 @@ function absentPush(row: PulledRow, now: number) {
               });
     }
     if (row.deletedAt === null) {
-        return pushOf(row, ERASE_CHANGES[row.table] ?? EVERYTHING_CHANGES[row.table] ?? {}, now, row.restoredAt, now);
+        return pushOf(row, ERASE_CHANGES[row.table] ?? BUDGET_CHANGES[row.table] ?? {}, now, row.restoredAt, now);
     }
     return row.table === "transactions" && !isErased(row)
         ? pushOf(row, ERASE_CHANGES.transactions ?? {}, row.deletedAt, row.restoredAt, now)

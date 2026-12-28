@@ -20,13 +20,13 @@ const Imported = Schema.Struct({
     transferIds: Ids,
 }) satisfies Schema.Codec<AppImportResult, unknown>;
 
-const KEY = "outlayr.import.moneyManager.v1";
+export const IMPORTED_KEY = "outlayr.import.moneyManager.v1";
 const decode = Schema.decodeUnknownOption(Imported);
 
 /** `ImportRecord` has no room for budgets, transfers or renames, so Undo reads them back from here. */
 export function keepImported(recordId: string, imported: AppImportResult) {
     try {
-        globalThis.localStorage?.setItem(scopedStorageKey(`${KEY}:${recordId}`), JSON.stringify(imported));
+        globalThis.localStorage?.setItem(scopedStorageKey(`${IMPORTED_KEY}:${recordId}`), JSON.stringify(imported));
     } catch {
         // Undo then falls back to the entries and accounts the record itself lists.
     }
@@ -34,7 +34,7 @@ export function keepImported(recordId: string, imported: AppImportResult) {
 
 export function keptImported(recordId: string): AppImportResult | null {
     try {
-        const raw = globalThis.localStorage?.getItem(scopedStorageKey(`${KEY}:${recordId}`));
+        const raw = globalThis.localStorage?.getItem(scopedStorageKey(`${IMPORTED_KEY}:${recordId}`));
         return raw ? Option.getOrNull(decode(JSON.parse(raw))) : null;
     } catch {
         return null;

@@ -5,13 +5,15 @@ import Upload04Icon from "@hugeicons/core-free-icons/Upload04Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { isoDay, wallNoon } from "@outlayr/money/ledger-zone";
 import { transactionsToCsv } from "@outlayr/money/transaction-csv";
+import { useOnMount, useTimers } from "@outlayr/shared/lifecycle";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
+import { Link, useLoaderData, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 import { toast } from "sonner";
 
+import { useLedgerDb } from "@/components/dashboard/accounts/flows";
 import { Empty } from "@/components/dashboard/home/empty";
 import { useDateFormat } from "@/components/dashboard/home/format";
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
@@ -32,13 +34,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { seededCategories } from "@/lib/category-writes";
 import { shiftPeriodKey } from "@/lib/dashboard-series-period";
+import { endRequest, followErasure, startErasure, stopAsking } from "@/lib/erasure";
+import { isErasing, keepPageFor, takeErased } from "@/lib/erasure-mark";
 import { addDays } from "@/lib/ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { pushRows } from "@/lib/ledger-write";
 import { useOwnsLedger } from "@/lib/profile-registry";
 import { settleJob } from "@/lib/settle";
 
+import { usePresetLabel } from "../categories/preset-label";
 import { settingsNotices } from "../categories/write";
 import { SettingsConfirmDialog, SettingsDialogFrame } from "../dialog-footer";
 import { SectionHead, SettingRow, SettingsSection, Tray } from "../parts";
@@ -547,16 +553,17 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
         setConfirming(false);
         setRestoring(true);
         setFailed(false);
-        return settleJob(
+        const restored = settleJob(
             async () => {
-                const pushes = archivePushes(picked.document, await pullRows(), nowMs());
+                const now = nowMs();
+                const pushes = archivePushes(picked.document, await pullRows(), now);
                 if (pushes === null) {
                     setProblem({ kind: "wrong", name: picked.name });
                     setPicked(null);
                     return;
                 }
                 setProgress({ done: 0, total: pushes.length });
-                await pushRows(dbClient, pushes, (done) => setProgress({ done, total: pushes.length }));
+                await pushRows(dbClient, pushes, (done) => setProgress({ done, total: pushes.length }), now);
                 await queryClient.invalidateQueries({ queryKey: DELETED_KEY });
                 setPicked(null);
                 setCompleted(true);
@@ -570,6 +577,7 @@ function RestoreTab({ onExport }: { onExport: () => void }) {
                 },
             }
         );
+        return keepPageFor(restored);
     };
     const chooser = (
         <input
@@ -762,6 +770,10 @@ function DeletedTab() {
         if (busyId !== null) {
             return;
         }
+        if (isErasing()) {
+            toast.error(copy.failed.value);
+            return;
+        }
         const rows = query.data ?? [];
         const push = restoreEntryRows(rows, id, accounts, nowMs());
         if (push.length === 0) {
@@ -938,37 +950,119 @@ function DeletedTab() {
     );
 }
 
+type EraseChoice = EraseScope | "everything";
+
+/** Past this the server is still at it and needs no page, so the dialog lets go. */
+const ERASE_WAIT_MS = 30_000;
+
+function useEraseCopy(choice: EraseChoice) {
+    const { erase: copy } = useIntlayer("dashboard-data");
+    const count = useLiveEntries().length;
+    return {
+        budgets: {
+            action: copy.eraseBudgetsAction,
+            body: copy.confirmBudgetsBody,
+            label: copy.transactionsAndBudgets,
+            title: copy.confirmBudgetsTitle,
+        },
+        everything: {
+            action: copy.eraseEverythingAction,
+            body: copy.confirmEverythingBody,
+            label: copy.everything,
+            title: copy.confirmEverythingTitle,
+        },
+        transactions: {
+            action: copy.confirmAction({ count }),
+            body: copy.confirmTransactionsBody,
+            label: copy.transactionsOnly,
+            title: copy.confirmTransactionsTitle,
+        },
+    }[choice];
+}
+
+/** Erases all the person has, on the server. Answers what to tell them when it did not start, or null. */
+function useEraseEverything() {
+    const { erase: copy } = useIntlayer("dashboard-data");
+    const { erased } = useIntlayer("profiles");
+    const timers = useTimers();
+    const categoryLabel = usePresetLabel();
+    const db = useLedgerDb();
+    const userId = useLoaderData({ from: "/_account/_app", select: (loaded) => loaded.userId });
+    return async (onStarted: () => void) => {
+        if (userId === undefined) {
+            return copy.notStarted;
+        }
+        const starters = seededCategories(categoryLabel).map(({ localId, name }) => ({
+            id: localId,
+            name: name ?? "",
+        }));
+        const at = await startErasure(userId, starters);
+        if (at === "refused") {
+            return copy.notStarted;
+        }
+        if (at === "unanswered") {
+            return copy.unanswered;
+        }
+        onStarted();
+        const followed = followErasure(at, true, { categoryLabel, db, profileName: erased.value, userId }).catch(
+            () => undefined
+        );
+        await Promise.race([
+            followed,
+            new Promise((resolve) => {
+                timers.after(ERASE_WAIT_MS, () => resolve(undefined));
+            }),
+        ]);
+        stopAsking();
+        toast(copy.stillErasing.value);
+        return null;
+    };
+}
+
 function EraseBody({
     busy,
+    choice,
     onBusy,
     onClose,
-    scope,
 }: {
     busy: boolean;
+    choice: EraseChoice;
     onBusy: (busy: boolean) => void;
     onClose: () => void;
-    scope: EraseScope;
 }) {
     const { erase: copy, restore: restoreCopy } = useIntlayer("dashboard-data");
+    const { action, body, title } = useEraseCopy(choice);
+    const eraseEverything = useEraseEverything();
     const committer = useLedgerCommitter(settingsNotices);
     const queryClient = useQueryClient();
-    const count = useLiveEntries().length;
     const owned = useOwnsLedger();
     const [typed, setTyped] = useState("");
-    const [failed, setFailed] = useState(false);
+    const [failed, setFailed] = useState<ReactNode>(null);
+    const [started, setStarted] = useState(false);
     const formId = useId();
     const cancel = useRef<HTMLButtonElement>(null);
     const word = copy.word.value;
+    useOnMount(() => endRequest);
     const erase = async () => {
         if (owned !== true || busy) {
             return;
         }
         onBusy(true);
-        setFailed(false);
+        setFailed(null);
+        if (choice === "everything") {
+            const problem = await eraseEverything(() => setStarted(true));
+            if (problem === null) {
+                onClose();
+                return;
+            }
+            setFailed(problem);
+            onBusy(false);
+            return;
+        }
         const rows = await pullRows().catch(() => null);
-        if (rows === null || !(await committer.commit(eraseRows(rows, scope, nowMs())))) {
+        if (rows === null || !(await committer.commit(eraseRows(rows, choice, nowMs())))) {
             committer.notify({ failed: true, text: copy.failed.value });
-            setFailed(true);
+            setFailed(copy.failed);
             onBusy(false);
             return;
         }
@@ -976,10 +1070,10 @@ function EraseBody({
         toast.success(copy.erased.value);
         onClose();
     };
-    const actionLabel = scope === "everything" ? copy.eraseEverythingAction : copy.confirmAction({ count });
     return (
         <SettingsDialogFrame
-            description={scope === "everything" ? copy.confirmEverythingBody : copy.confirmTransactionsBody}
+            description={body}
+            descriptionClassName="whitespace-pre-line"
             footer={
                 <>
                     <Button disabled={busy} onClick={onClose} ref={cancel} type="button" variant="ghost">
@@ -992,7 +1086,7 @@ function EraseBody({
                         type="submit"
                         variant="destructive"
                     >
-                        <SwapText swapKey={busy}>{busy ? copy.erasing : actionLabel}</SwapText>
+                        <SwapText swapKey={busy}>{busy ? copy.erasing : action}</SwapText>
                     </Button>
                 </>
             }
@@ -1005,7 +1099,7 @@ function EraseBody({
             open
             role="alertdialog"
             showCloseButton={false}
-            title={scope === "everything" ? copy.confirmEverythingTitle : copy.confirmTransactionsTitle}
+            title={title}
         >
             <form
                 className="flex min-w-0 flex-col gap-3"
@@ -1033,7 +1127,8 @@ function EraseBody({
                         />
                     </Field>
                 </div>
-                {failed ? <FormError>{copy.failed}</FormError> : null}
+                {failed ? <FormError>{failed}</FormError> : null}
+                {started ? <output className="text-app-muted text-app-label">{copy.stillErasing}</output> : null}
             </form>
         </SettingsDialogFrame>
     );
@@ -1041,31 +1136,41 @@ function EraseBody({
 
 function EraseDialog({
     busy,
+    choice,
     onBusy,
     onClose,
     open,
-    scope,
 }: {
     busy: boolean;
+    choice: EraseChoice;
     onBusy: (busy: boolean) => void;
     onClose: () => void;
     open: boolean;
-    scope: EraseScope;
 }) {
     if (!open) {
         return null;
     }
-    return <EraseBody busy={busy} onBusy={onBusy} onClose={onClose} scope={scope} />;
+    return <EraseBody busy={busy} choice={choice} onBusy={onBusy} onClose={onClose} />;
 }
 
 function EraseTab({ onExport }: { onExport: () => void }) {
     const { erase: copy, ownerOnly } = useIntlayer("dashboard-data");
     const count = useLiveEntries().length;
     const owned = useOwnsLedger();
-    const [scope, setScope] = useState<EraseScope>("transactions");
+    const inPersonal = useLoaderData({ from: "/_account/_app", select: (loaded) => loaded.profileId === null });
+    const [choice, setChoice] = useState<EraseChoice>("transactions");
+    const { action, label } = useEraseCopy(choice);
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
-    const actionLabel = scope === "everything" ? copy.eraseEverythingAction : copy.confirmAction({ count });
+    let footer: ReactNode = inPersonal ? copy.footer : copy.profileFooter;
+    if (owned === false) {
+        footer = ownerOnly;
+    }
+    useOnMount(() => {
+        if (takeErased()) {
+            toast.success(copy.erased.value);
+        }
+    });
     return (
         <>
             <Tray>
@@ -1081,18 +1186,27 @@ function EraseTab({ onExport }: { onExport: () => void }) {
                     <RadioGroup
                         aria-label={copy.title.value}
                         className="gap-0"
+                        disabled={owned === false}
                         onValueChange={(next) => {
-                            if (next === "transactions" || next === "everything") {
-                                setScope(next);
+                            if (next === "transactions" || next === "budgets" || next === "everything") {
+                                setChoice(next);
                             }
                         }}
-                        value={scope}
+                        value={choice}
                     >
                         <RadioRow hint={copy.transactionsOnlyHint} label={copy.transactionsOnly} value="transactions" />
-                        <RadioRow hint={copy.everythingHint} label={copy.everything} value="everything" />
+                        {inPersonal ? (
+                            <RadioRow hint={copy.everythingHint} label={copy.everything} value="everything" />
+                        ) : (
+                            <RadioRow
+                                hint={copy.transactionsAndBudgetsHint}
+                                label={copy.transactionsAndBudgets}
+                                value="budgets"
+                            />
+                        )}
                     </RadioGroup>
                     <p className="border-app-rule text-app-muted text-app-label border-t py-3 leading-[1.45]">
-                        {owned === false ? ownerOnly : copy.footer}
+                        {footer}
                     </p>
                 </SettingsSection>
                 <SettingsSection title={copy.before}>
@@ -1103,12 +1217,10 @@ function EraseTab({ onExport }: { onExport: () => void }) {
                         </Button>
                     </SettingRow>
                     <div className="border-app-rule flex flex-wrap items-center justify-between gap-3 border-t py-3">
-                        <span className="text-app-body min-w-0 font-medium">
-                            {scope === "everything" ? copy.everything : copy.transactionsOnly}
-                        </span>
+                        <span className="text-app-body min-w-0 font-medium">{label}</span>
                         <Button
                             className="max-sm:h-11"
-                            disabled={owned !== true || (scope === "transactions" && count === 0)}
+                            disabled={owned !== true || (choice === "transactions" && count === 0)}
                             onClick={() => {
                                 setBusy(false);
                                 setOpen(true);
@@ -1117,12 +1229,12 @@ function EraseTab({ onExport }: { onExport: () => void }) {
                             type="button"
                             variant="destructive"
                         >
-                            {actionLabel}
+                            {action}
                         </Button>
                     </div>
                 </SettingsSection>
             </Tray>
-            <EraseDialog busy={busy} onBusy={setBusy} onClose={() => setOpen(false)} open={open} scope={scope} />
+            <EraseDialog busy={busy} choice={choice} onBusy={setBusy} onClose={() => setOpen(false)} open={open} />
         </>
     );
 }
