@@ -1,9 +1,13 @@
-import { decimalsFor } from "./currency";
+import * as Effect from "effect/Effect";
+
+import { decimalsFor, isUsdValued } from "./currency";
+import { utcDateString } from "./dates";
 import { EVERY_OPTIONS } from "./installment-draft";
 import type { EveryOption } from "./installment-draft";
 import { termsFromPlan } from "./installment-terms";
 import { generateSchedule, splitTotal } from "./installments";
 import type { InstallmentStanding, ScheduledInstallment } from "./installments";
+import type { RateLookup } from "./rates";
 import { roundMoney } from "./round";
 import { uuidV5 } from "./uuid5";
 import { DEVICE_ZONE, toPickerDate, zonedCalendar } from "./zoned-calendar";
@@ -109,6 +113,42 @@ export function totalAfter(
     return amount === purchase.amount ? Math.max(scheduled, amount) : amount;
 }
 
+interface PurchasePrice {
+    amount: number;
+    amountUsd: number | null;
+    /** Null means the plan's own currency. */
+    currency: string | null;
+    date: Date;
+}
+
+/**
+ * What a plan adds up to after its purchase changed. A purchase moved to another currency is a new price, worth its
+ * frozen USD in the plan's currency; null when no rate can say.
+ */
+export const followedTotal = Effect.fn("InstallmentEdit.followedTotal")(function* followedTotal<E>(
+    lookup: RateLookup<E>,
+    rows: readonly Standing[],
+    previous: Pick<PurchasePrice, "amount" | "currency">,
+    current: PurchasePrice,
+    currency: string
+) {
+    if (current.currency === previous.currency) {
+        const from = { amount: previous.amount, currency: previous.currency ?? currency };
+        return totalAfter(rows, from, current.amount, currency);
+    }
+    if (current.currency === null || current.currency === currency) {
+        return current.amount;
+    }
+    if (current.amountUsd === null) {
+        return null;
+    }
+    if (isUsdValued(currency)) {
+        return roundMoney(current.amountUsd, decimalsFor(currency));
+    }
+    const quote = yield* lookup(currency, "official", utcDateString(current.date.getTime()));
+    return quote === null ? null : roundMoney(current.amountUsd * quote.rate, decimalsFor(currency));
+});
+
 function datesFrom(start: Date, every: EveryOption, count: number, zone: LedgerZone): Date[] {
     return generateSchedule(
         {
@@ -209,10 +249,14 @@ export function editedPlan(
                 : datesFrom(edit.firstDue, edit.every, left, zone);
     }
 
-    // An installment with a late fee is the last to go, since the fee was charged for that one.
-    const staying = new Set(
-        [...pending.filter(({ row }) => row.fee > 0), ...pending.filter(({ row }) => !(row.fee > 0))].slice(0, left)
-    );
+    // A partly paid installment is the last to go, then one with a late fee, since the fee was charged for that one.
+    const claim = ({ covered, row }: Standing) => {
+        if (covered > 0) {
+            return 0;
+        }
+        return row.fee > 0 ? 1 : 2;
+    };
+    const staying = new Set([...pending].sort((a, b) => claim(a) - claim(b)).slice(0, left));
     const survivors = pending.filter((each) => staying.has(each));
     const lastSequence = Math.max(0, ...standing.map(({ row }) => row.sequence));
     const relaid = dates.map((dueDate, index) => {

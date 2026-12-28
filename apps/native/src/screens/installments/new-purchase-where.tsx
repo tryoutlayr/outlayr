@@ -4,7 +4,7 @@ import ShopSignIcon from "@hugeicons-pro/core-stroke-rounded/ShopSignIcon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { IconSvgElement } from "@hugeicons/react-native";
 import { toAccountKind } from "@outlayr/money/account-kind";
-import { startingDraft } from "@outlayr/money/installment-terms";
+import { startingDraft } from "@outlayr/money/installment-start";
 import {
     installmentAppDomain,
     installmentAppsIn,

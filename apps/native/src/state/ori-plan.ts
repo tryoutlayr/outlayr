@@ -99,10 +99,7 @@ export const editEntry = Effect.fn("OriPlan.editEntry")(function* editEntry(
         // The loans carry the entry's own date, account and name.
         shares.length === 0 ? {} : { inSameTransaction: () => writeShares(db, id, shares) }
     );
-    if (planMoved) {
-        captureInstallmentPlanSaved({ mode: "edit", source: "entry" });
-    }
-    return row.income;
+    return { income: row.income, planMoved };
 });
 
 const editTransfer = Effect.fn("OriPlan.editTransfer")(function* editTransfer(
@@ -176,8 +173,13 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
             yield* editTransfer(db, item.id, write.patch);
             return nothing;
         }
-        const income = yield* editEntry(db, item.id, write.patch);
-        return Effect.sync(() => captureEntrySaved({ income, mode: "edit", source: "voice" }));
+        const { income, planMoved } = yield* editEntry(db, item.id, write.patch);
+        return Effect.sync(() => {
+            captureEntrySaved({ income, mode: "edit", source: "voice" });
+            if (planMoved) {
+                captureInstallmentPlanSaved({ mode: "edit", source: "entry" });
+            }
+        });
     }
     yield* item.kind === "transfer" ? transfersRepo.softDelete(db, item.id) : transactionsRepo.remove(db, item.id);
     return Effect.sync(() => {

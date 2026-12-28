@@ -101,7 +101,7 @@ describe("a new count", () => {
         expect(one?.id).toBe(other?.id);
     });
 
-    it("keeps the installment a late fee belongs to, and hands over the fee when none can stay", () => {
+    it("keeps a partly paid installment, then the one a late fee belongs to, and hands over the fee when none can stay", () => {
         const rows = [
             cuota(1, 100, new Date(2026, 0, 1)),
             cuota(2, 100, new Date(2026, 1, 1)),
@@ -110,6 +110,8 @@ describe("a new count", () => {
         const shorter = relaid(PLAN, standing(100, rows), edit({ count: 2 }), "USD");
         expect(shorter.dropped).toStrictEqual(["row-2"]);
         expect(shorter.rows.at(-1)).toMatchObject({ amount: 200, dueDate: new Date(2026, 1, 1), id: "row-3" });
+        const started = relaid(PLAN, standing(150, rows), edit({ count: 2 }), "USD");
+        expect(started).toMatchObject({ dropped: ["row-3"], feesTo: "row-2" });
         const closed = relaid(PLAN, standing(100, rows), edit({ count: 1, price: 100 }), "USD");
         expect(closed).toMatchObject({ dropped: ["row-2", "row-3"], feesTo: "row-1" });
     });

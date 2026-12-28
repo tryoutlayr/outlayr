@@ -325,13 +325,14 @@ const PLAN_PROBLEM = {
     "all-paid": "planPaid",
     "count-below-paid": "planBelowPaid",
     "due-before-paid": "date",
+    "no-rate": "rateMissing",
     "nothing-left": "planTooSmall",
     "price-below-paid": "planBelowPaid",
-} as const satisfies Record<PlanEditProblem["kind"], EntryProblem>;
+} as const satisfies Record<PlanEditProblem["kind"] | "no-rate", EntryProblem>;
 
 export const isPlanProblem = (
     problem: string | null
-): problem is Exclude<(typeof PLAN_PROBLEM)[keyof typeof PLAN_PROBLEM], "date"> =>
+): problem is Exclude<(typeof PLAN_PROBLEM)[keyof typeof PLAN_PROBLEM], "date" | "rateMissing"> =>
     problem === "planBelowPaid" || problem === "planPaid" || problem === "planTooSmall";
 
 /** Why this draft cannot be saved. An entry that never had a category may stay without one. */
@@ -359,7 +360,7 @@ export function entryProblem(
     if (frozen.amountUsd === null && kept === null) {
         return "rateMissing";
     }
-    const plan = doc === null ? null : planRows(ledger, doc, { amount: draft.amount, layout }, at);
+    const plan = doc === null ? null : planRows(ledger, doc, frozen, layout, at);
     return plan !== null && "problem" in plan ? PLAN_PROBLEM[plan.problem.kind] : null;
 }
 
@@ -482,7 +483,8 @@ export function editedEntry(
     at: number,
     layout?: PlanLayout
 ): CommitRow[] {
-    const plan = planRows(ledger, doc, { amount: draft.amount, layout }, at);
+    const { frozen } = frozenOf(ledger, doc.localId, draft, doc, at);
+    const plan = planRows(ledger, doc, frozen, layout, at);
     // `entryProblem` refuses these first; one that gets here must not save a price its plan cannot follow.
     return "problem" in plan ? [] : [...entryRows(ledger, doc, draft, at), ...plan.rows];
 }

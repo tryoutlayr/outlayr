@@ -1,11 +1,10 @@
 import { toAccountKind } from "@outlayr/money/account-kind";
 import { canonicalUsd } from "@outlayr/money/canonical-usd";
-import { decimalsFor, isUsdValued } from "@outlayr/money/currency";
-import { utcDateString } from "@outlayr/money/dates";
+import { decimalsFor } from "@outlayr/money/currency";
 import { installmentAllocations as effectiveAllocations } from "@outlayr/money/installment-allocations";
 import { draftSchedule, paidBeforeCount } from "@outlayr/money/installment-draft";
 import type { InstallmentDraft } from "@outlayr/money/installment-draft";
-import { editedPlan, planLayout, totalAfter } from "@outlayr/money/installment-edit";
+import { editedPlan, followedTotal, planLayout } from "@outlayr/money/installment-edit";
 import type { EditedPlan, PlanEditProblem, PlanLayout } from "@outlayr/money/installment-edit";
 import { planStanding } from "@outlayr/money/installments";
 import type { InstallmentStanding, PlanStanding, ScheduledInstallment } from "@outlayr/money/installments";
@@ -41,7 +40,7 @@ import { ledgerZoneOf } from "./ledger-zone";
 import { localRateLookup } from "./rates";
 import { restoreStamp } from "./sync-engine-core";
 import { getTransactionById, transactionsRepo } from "./transactions-core";
-import type { CreateOptions, Transaction, TransactionInput } from "./transactions-core";
+import type { CreateOptions, TransactionInput } from "./transactions-core";
 import { stageTransfer } from "./transfers-core";
 
 const toMinorUnits = (amount: number, currency: string) => Math.round(amount * 10 ** decimalsFor(currency));
@@ -348,34 +347,6 @@ const REFUSED = {
     "price-below-paid": "price-below-paid",
 } as const satisfies Record<PlanEditProblem["kind"], typeof InstallmentRejection.Type>;
 
-/** The plan's total after its purchase changed, repriced only when the purchase moved to another currency. */
-const followedTotal = Effect.fn("Installments.followedTotal")(function* followedTotal(
-    db: Database,
-    { plan, standing }: PlanWithStanding,
-    previous: Transaction,
-    current: Transaction
-) {
-    if (current.currency === previous.currency) {
-        const from = { amount: previous.amount, currency: previous.currency ?? plan.currency };
-        return totalAfter(standing.rows, from, current.amount, plan.currency);
-    }
-    if (current.currency === plan.currency) {
-        return current.amount;
-    }
-    const failed = new InstallmentsError({ operation: "update-purchase", reason: "no-rate" });
-    if (current.amountUsd === null) {
-        return yield* failed;
-    }
-    if (isUsdValued(plan.currency)) {
-        return roundToMinorUnits(current.amountUsd, plan.currency);
-    }
-    const day = utcDateString(current.date.getTime());
-    const quote = yield* localRateLookup(db)(plan.currency, "official", day).pipe(
-        Effect.mapError((cause) => new InstallmentsError({ cause, operation: "update-purchase" }))
-    );
-    return quote === null ? yield* failed : roundToMinorUnits(current.amountUsd * quote.rate, plan.currency);
-});
-
 const writeEditedPlan = Effect.fn("Installments.writeEditedPlan")(function* writeEditedPlan(
     db: Database,
     planId: string,
@@ -399,8 +370,8 @@ const writeEditedPlan = Effect.fn("Installments.writeEditedPlan")(function* writ
             );
             continue;
         }
-        // Every row opens a new era, the paid ones too: a peer that had not seen this edit holds amounts and deletes
-        // from the old schedule, and one of them landing among these would stop the plan adding up to its price.
+        // Every row opens a new era, the paid ones too: a peer that had not seen this edit holds amounts and earlier
+        // deletes from the old schedule, and one landing among these would stop the plan adding up to its price.
         yield* query("update-purchase", () =>
             db
                 .update(installments)
@@ -822,7 +793,16 @@ export const installmentsRepo = {
                 if (plan === undefined && !repriced) {
                     return false;
                 }
-                const price = yield* followedTotal(db, entry, previous, current);
+                const price = yield* followedTotal(
+                    localRateLookup(db),
+                    entry.standing.rows,
+                    previous,
+                    current,
+                    entry.plan.currency
+                ).pipe(Effect.mapError((cause) => new InstallmentsError({ cause, operation: "update-purchase" })));
+                if (price === null) {
+                    return yield* new InstallmentsError({ operation: "update-purchase", reason: "no-rate" });
+                }
                 const edited = editedPlan(
                     entry.plan.id,
                     entry.standing.rows,
