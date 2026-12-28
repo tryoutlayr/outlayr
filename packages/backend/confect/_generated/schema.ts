@@ -38,6 +38,7 @@ import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
 import oriStreamChunksTable from "./tables/oriStreamChunks";
+import oriStreamErasuresTable from "./tables/oriStreamErasures";
 import oriStreamRunsTable from "./tables/oriStreamRuns";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
@@ -122,6 +123,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly merchantRules: typeof merchantRulesTable;
   readonly openStats: typeof openStatsTable;
   readonly oriStreamChunks: typeof oriStreamChunksTable;
+  readonly oriStreamErasures: typeof oriStreamErasuresTable;
   readonly oriStreamRuns: typeof oriStreamRunsTable;
   readonly outboundEmails: typeof outboundEmailsTable;
   readonly outsideMoves: typeof outsideMovesTable;
@@ -194,6 +196,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   merchantRules: merchantRulesTable,
   openStats: openStatsTable,
   oriStreamChunks: oriStreamChunksTable,
+  oriStreamErasures: oriStreamErasuresTable,
   oriStreamRuns: oriStreamRunsTable,
   outboundEmails: outboundEmailsTable,
   outsideMoves: outsideMovesTable,

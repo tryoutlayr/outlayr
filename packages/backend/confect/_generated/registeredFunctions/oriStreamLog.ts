@@ -17,10 +17,12 @@ const definitions = ConvexFunctionDefinitions.buildForGroup<typeof import("../..
 export default {
 ["open"]: RegisteredConvexFunction.register({ ...definitions["open"], handler: forward(definitions["open"].handler) }),
 ["append"]: RegisteredConvexFunction.register({ ...definitions["append"], handler: forward(definitions["append"].handler) }),
+["renew"]: RegisteredConvexFunction.register({ ...definitions["renew"], handler: forward(definitions["renew"].handler) }),
 ["close"]: RegisteredConvexFunction.register({ ...definitions["close"], handler: forward(definitions["close"].handler) }),
 ["cancel"]: RegisteredConvexFunction.register({ ...definitions["cancel"], handler: forward(definitions["cancel"].handler) }),
 ["endAbandoned"]: RegisteredConvexFunction.register({ ...definitions["endAbandoned"], handler: forward(definitions["endAbandoned"].handler) }),
-["expire"]: RegisteredConvexFunction.register({ ...definitions["expire"], handler: forward(definitions["expire"].handler) }),
 ["eraseThread"]: RegisteredConvexFunction.register({ ...definitions["eraseThread"], handler: forward(definitions["eraseThread"].handler) }),
+["purge"]: RegisteredConvexFunction.register({ ...definitions["purge"], handler: forward(definitions["purge"].handler) }),
+["sweep"]: RegisteredConvexFunction.register({ ...definitions["sweep"], handler: forward(definitions["sweep"].handler) }),
 ["read"]: RegisteredConvexFunction.register({ ...definitions["read"], handler: forward(definitions["read"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../oriStreamLog.spec")["default"]>;

@@ -39,6 +39,7 @@ import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
 import oriStreamChunksTable from "./tables/oriStreamChunks";
+import oriStreamErasuresTable from "./tables/oriStreamErasures";
 import oriStreamRunsTable from "./tables/oriStreamRuns";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
@@ -123,6 +124,7 @@ export default defineSchema_({
   merchantRules: Table_.tableDefinition(merchantRulesTable),
   openStats: Table_.tableDefinition(openStatsTable),
   oriStreamChunks: Table_.tableDefinition(oriStreamChunksTable),
+  oriStreamErasures: Table_.tableDefinition(oriStreamErasuresTable),
   oriStreamRuns: Table_.tableDefinition(oriStreamRunsTable),
   outboundEmails: Table_.tableDefinition(outboundEmailsTable),
   outsideMoves: Table_.tableDefinition(outsideMovesTable),
