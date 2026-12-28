@@ -73,18 +73,17 @@ export function useOriTurns(
 
     const pastOf = ({ fate, id, step }: TurnChange): OriPastChange => {
         const proposed = proposalOf(step, currency);
-        const row = fate === "saved" ? rowsOf.get(id)?.flatMap((rowId) => savedRows.get(rowId) ?? [])[0] : undefined;
+        const row = rowsOf.get(id)?.flatMap((rowId) => savedRows.get(rowId) ?? [])[0];
         if (row === undefined) {
             return { ...proposed, fate, key: id };
         }
-        return row.deleted
-            ? { ...proposed, fate: "deleted", key: id }
-            : {
-                  fate,
-                  key: id,
-                  money: { amount: row.amount, currency: row.currency ?? currency },
-                  name: row.name || proposed.name,
-              };
+        const { deleted, money } = row;
+        return {
+            fate: fate === "saved" && deleted ? "deleted" : fate,
+            key: id,
+            money: money === null ? proposed.money : { ...money, currency: money.currency ?? currency },
+            name: row.name || proposed.name,
+        };
     };
     const wholeOf = (reply: WholeReply): Shown<WholeReply> =>
         reply.kind === "changed" ? { ...reply, changes: reply.changes.map(pastOf) } : reply;

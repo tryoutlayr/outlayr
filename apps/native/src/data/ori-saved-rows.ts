@@ -1,20 +1,19 @@
 import { inArray } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
-import { transactions, transfers } from "@/db/schema";
+import { accounts, transactions, transfers } from "@/db/schema";
 
 import { useLiveQuery } from "./live-query";
 
 export interface SavedRow {
-    amount: number;
-    /** Null for the ledger's own. */
-    currency: string | null;
     deleted: boolean;
+    /** Null for an account, whose balance moves on. A null `currency` is the ledger's own. */
+    money: { amount: number; currency: string | null } | null;
     /** Empty for a transfer. */
     name: string;
 }
 
-/** What the entries and transfers a chat saved are today, by id. Rows of other tables are not in it. */
+/** What the entries, transfers and accounts a chat saved are today, by id. Rows of other tables are not in it. */
 export function useOriSavedRows(db: Database, rowIds: readonly string[]): ReadonlyMap<string, SavedRow> {
     const ids = [...rowIds];
     const key = ids.join(",");
@@ -47,12 +46,21 @@ export function useOriSavedRows(db: Database, rowIds: readonly string[]): Readon
                 .where(inArray(transfers.id, ids)),
         [db, key]
     );
+    const opened = useLiveQuery(
+        accounts,
+        () =>
+            db
+                .select({ deletedAt: accounts.deletedAt, id: accounts.id, name: accounts.name })
+                .from(accounts)
+                .where(inArray(accounts.id, ids)),
+        [db, key]
+    );
+    const rows = [
+        ...entries.map(({ amount, currency, ...row }) => ({ ...row, money: { amount, currency } })),
+        ...moves.map(({ amount, currency, ...row }) => ({ ...row, money: { amount, currency }, name: "" })),
+        ...opened.map((row) => ({ ...row, money: null })),
+    ];
     return new Map(
-        [...entries, ...moves.map((move) => ({ ...move, name: "" }))].map(
-            ({ amount, currency, deletedAt, id, name }) => [
-                id,
-                { amount, currency, deleted: deletedAt !== null, name: name.trim() },
-            ]
-        )
+        rows.map(({ deletedAt, id, money, name }) => [id, { deleted: deletedAt !== null, money, name: name.trim() }])
     );
 }

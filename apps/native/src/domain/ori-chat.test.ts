@@ -66,7 +66,8 @@ describe("reading a chat", () => {
             said("two"),
             reply("b", { changed: [], changes: [{ id: "taxi2", replaces: "taxi", step: spend("Taxi", 15) }] }),
         ];
-        const { turns, waiting } = readChat(corrected, FACTS);
+        // The server puts down what a correction replaced as dropped.
+        const { turns, waiting } = readChat(corrected, { ...FACTS, outcomes: new Map([["taxi", "dropped"]]) });
         expect(waiting.map(({ before, id, key }) => ({ before, id, key }))).toStrictEqual([
             { before: TAXI.step, id: "taxi2", key: "taxi" },
         ]);

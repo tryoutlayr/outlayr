@@ -318,11 +318,11 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
     });
     const open = new Set(waiting.map(({ id }) => id));
     // A corrected change lives on under a new id. To call it discarded would say the person lost it.
-    const settled = ({ id, step }: TurnChange): TurnChange => ({
-        fate: outcomes.get(id) ?? (open.has(id) || replaced.has(id) ? "waiting" : "dropped"),
-        id,
-        step,
-    });
+    const fateOf = (id: string): TurnChange["fate"] => {
+        const outcome = outcomes.get(id) ?? (open.has(id) ? "waiting" : "dropped");
+        return outcome === "dropped" && replaced.has(id) ? "waiting" : outcome;
+    };
+    const settled = ({ id, step }: TurnChange): TurnChange => ({ fate: fateOf(id), id, step });
     const known = <Reply extends ChatReply>(reply: Reply): Reply =>
         "changes" in reply ? { ...reply, changes: reply.changes.map(settled) } : reply;
     return {
