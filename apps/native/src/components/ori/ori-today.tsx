@@ -593,7 +593,7 @@ export function OriTodayView({
     const arriving = useArrivingKeyboardHeight();
     const settled = useKeyboardHeight();
     const keyboard = arriving > 0 || settled > 0;
-    const roomy = height >= ROOMY_HEIGHT && !large && !keyboard;
+    const roomy = height >= ROOMY_HEIGHT && !large && !keyboard && content.foot === undefined;
     const tight = underBar ? 0 : BESIDE_CLOSE;
     const top = roomy ? Math.round(height * 0.13) : tight;
     return (

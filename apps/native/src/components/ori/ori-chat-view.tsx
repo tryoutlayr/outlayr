@@ -22,6 +22,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SHORT_SCREEN_HEIGHT } from "@/components/first-run-parts";
 import { Text } from "@/components/text";
 import { useKeyboardShown } from "@/components/transaction-form/stage/use-keyboard-shown";
 import { cn } from "@/components/tw";
@@ -410,15 +411,17 @@ function Opening({
     zone,
 }: Pick<OriChatViewProps, "examples" | "input" | "on" | "today" | "unsaved" | "zone"> & { headerHeight: number }) {
     const t = useTranslation();
-    const { fontScale } = useWindowDimensions();
+    const { fontScale, height: screen } = useWindowDimensions();
     const typing = useKeyboardShown();
+    const largeText = useAccessibilityTextSize();
     const [height, setHeight] = useState(0);
     const phases = { listening: "listening", off: "idle", starting: "starting" } as const;
     const phase = phases[voice];
     const result = today?.result ?? null;
     const news = voice === "off" && text === "" && result?.kind !== "nothing" ? result : null;
-    // With large text it would leave the news a single line.
-    const footScrolls = useAccessibilityTextSize() && news !== null;
+    // Held in place, it would cover the news' own buttons.
+    const crowded = news?.kind === "matters" && screen < SHORT_SCREEN_HEIGHT;
+    const footScrolls = crowded || (news !== null && largeText);
     const foot =
         voice === "off" && !typing ? (
             <>
