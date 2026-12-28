@@ -25,6 +25,7 @@ import accountsTable from "./_generated/tables/accounts";
 import appMetaTable from "./_generated/tables/appMeta";
 import budgetsTable from "./_generated/tables/budgets";
 import convertedPaymentsTable from "./_generated/tables/convertedPayments";
+import profileMembersTable from "./_generated/tables/profileMembers";
 import profilesTable from "./_generated/tables/profiles";
 import syncStateTable from "./_generated/tables/syncState";
 import transactionsTable from "./_generated/tables/transactions";
@@ -36,6 +37,14 @@ import { heldBySeed, liveRows, MONEY_TABLES, openingBefore, scheduleCellRefresh 
 import type { MoneyTable, SeedHold } from "./lib/ledgerCells";
 import { exchangeRatesFor } from "./lib/ledgerRates";
 import { completeTransactions, snapshotPage, windowTransactions } from "./lib/ledgerWindow";
+import {
+    eraseInstant,
+    isErasedAt,
+    isLaterBudgetErase,
+    servedToMember,
+    storedFromMember,
+    withEra,
+} from "./lib/memberErase";
 import { ownsPhotoKey, photoNameFromKey } from "./lib/photoKeys";
 import { dieNotProfileMember, endSharing, isReferenced, resolveLedger } from "./lib/profileLedger";
 import { refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
@@ -352,11 +361,9 @@ const guardFreeLimits = Effect.fn("Sync.guardFreeLimits")(function* guardFreeLim
 // A loser that read the winner before writing (a clock behind it) never reads it again, so a winner that outranks
 // it outright takes a fresh seq. A tie is left alone: in-place repairs tie, and a device re-reads its own kept tie
 // (writePulledRows), so handing a tie back would only trade the repair back and forth.
-function pushVerdict(
-    row: PushRow,
-    existing: SyncedDoc | null,
-    candidate: Parameters<typeof incomingWins>[0]
-): "accept" | "skip" | { winner: SyncedDoc; newer: boolean } {
+type Verdict = "accept" | "skip" | { winner: SyncedDoc; newer: boolean };
+
+function pushVerdict(row: PushRow, existing: SyncedDoc | null, candidate: Parameters<typeof incomingWins>[0]): Verdict {
     if (existing === null) {
         return "accept";
     }
@@ -374,6 +381,58 @@ function pushVerdict(
     }
     return compareVersions(stored, candidate) > 0 ? { winner: existing, newer: true } : "skip";
 }
+
+const watchErase = (member: Docs["profileMembers"] | null) => ({
+    /** Whether this push has already handed part of an erase back. */
+    handedBack: false,
+    member,
+    refused: member?.refusedErase,
+});
+
+// Erasing a shared ledger is its owner's call, so a member's erase hands the stored rows back. It is skipped, never an
+// error: a batch that fails stays queued and stops that phone's sync.
+function shareVerdict(
+    verdict: Verdict,
+    erase: ReturnType<typeof watchErase>,
+    { existing, pushed, row, seq }: { existing: SyncedDoc | null; pushed: PushRow; row: PushRow; seq: number }
+): Verdict {
+    if (erase.member === null) {
+        return verdict;
+    }
+    const at = eraseInstant(row);
+    // The owner's own erase, sent back by a member's phone, matches the stored tombstone.
+    if (at !== null && at !== erase.refused?.at && at !== (existing && versioned(existing).deletedAt)) {
+        erase.refused = { created: 0, eras: [], seq: 0, ...erase.refused, at };
+    }
+    const { refused } = erase;
+    if (verdict !== "accept" || refused === undefined) {
+        return verdict;
+    }
+    if (!isErasedAt(row, refused.at) && !(erase.handedBack && isLaterBudgetErase(row, refused.at))) {
+        return verdict;
+    }
+    erase.handedBack = true;
+    // Never stored: another phone may still send its own copy of the row, as two phones log one recurring charge.
+    if (existing === null) {
+        return "skip";
+    }
+    erase.refused = {
+        at: refused.at,
+        created: Math.max(refused.created, existing._creationTime),
+        eras: withEra(refused.eras, era(pushed) + 1),
+        seq,
+    };
+    return { newer: false, winner: existing };
+}
+
+const saveRefusedErase = Effect.fn("Sync.saveRefusedErase")(function* saveRefusedErase({
+    member,
+    refused,
+}: ReturnType<typeof watchErase>) {
+    if (member !== null && refused !== member.refusedErase) {
+        yield* (yield* DatabaseWriter).table(profileMembersTable).patch(member._id, { refusedErase: refused });
+    }
+});
 
 const reEmitWinner = Effect.fn("Sync.reEmitWinner")(function* reEmitWinner(
     table: SyncedTable,
@@ -414,35 +473,37 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     const movedCells: number[] = [];
     const reEmittedWinners = new Set<string>();
     const reEmittedConverted = new Map<string, number>();
+    const erase = watchErase(ledger.member);
 
     // Rows are applied in order: `seq` is handed out one per accepted row, and two rows for the same localId
     // in one batch require the second lookup to observe the first row's upsert.
-    for (const pushed of args.rows) {
-        const row = yield* withoutForeignPhoto(accountId, userId, pushed);
+    for (const sent of args.rows) {
+        const pushed = yield* withoutForeignPhoto(accountId, userId, sent);
         // Before every other rule: a converted original belongs to the server, so no payload (live, edit or
         // tombstone) may overwrite or lift it. The stored tombstone is re-emitted once per batch, even when
         // the payload would have lost, because the pushing device's cursor has to see it again.
-        if (row.table === "transactions") {
-            const transferId = yield* convertedTransfer(userId, row.localId);
+        if (pushed.table === "transactions") {
+            const transferId = yield* convertedTransfer(userId, pushed.localId);
             if (transferId !== null) {
                 const stored = yield* (yield* DatabaseReader)
                     .table(transactionsTable)
-                    .get("by_user_and_localId", userId, row.localId)
+                    .get("by_user_and_localId", userId, pushed.localId)
                     .pipe(Effect.catchTags({ GetByIndexFailure: () => Effect.succeed(null) }));
                 if (stored !== null) {
                     // A repeat in the same batch keeps its seq but may still lift the era.
-                    const seq = reEmittedConverted.get(row.localId) ?? nextSeq;
-                    yield* reEmitConvertedTombstone(stored, transferId, row, { now, seq });
+                    const seq = reEmittedConverted.get(pushed.localId) ?? nextSeq;
+                    yield* reEmitConvertedTombstone(stored, transferId, pushed, { now, seq });
                     if (seq === nextSeq) {
                         nextSeq += 1;
-                        reEmittedConverted.set(row.localId, seq);
+                        reEmittedConverted.set(pushed.localId, seq);
                     }
                 }
                 skipped += 1;
                 continue;
             }
         }
-        const existing = yield* findExisting(userId, row);
+        const existing = yield* findExisting(userId, pushed);
+        const row = storedFromMember(pushed, existing, ledger.member);
         const candidate = {
             deletedAt: row.deletedAt,
             deviceId: args.deviceId,
@@ -450,7 +511,12 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
             updatedAt: row.updatedAt,
             valuation: "amountUsd" in row.fields ? valuationOf(row.fields) : undefined,
         };
-        const verdict = pushVerdict(row, existing, candidate);
+        const verdict = shareVerdict(pushVerdict(row, existing, candidate), erase, {
+            existing,
+            pushed,
+            row,
+            seq: nextSeq,
+        });
         if (verdict !== "accept") {
             if (verdict !== "skip") {
                 if (verdict.newer) {
@@ -505,6 +571,7 @@ const pushFor = Effect.fn("Sync.pushFor")(function* pushFor(ctx: ConvexMutationC
     }
 
     yield* guardFreeLimits(userId, before);
+    yield* saveRefusedErase(erase);
 
     const changesMapping = args.rows.some((row) => row.table === "accounts" || row.table === "installmentPlans");
     yield* counter.advanceTo(nextSeq, changesMapping ? undefined : movedCells);
@@ -594,7 +661,7 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
                         ...(isNumber(date) && { date }),
                         ...(isNumber(recurringType) && { recurringType }),
                     });
-                return { held, row };
+                return { created: 0, held, row };
             });
     }
     // Replicated columns already use their stored representation. toWire still selects the public fields.
@@ -616,6 +683,7 @@ const readSeqRange = Effect.fn("Sync.readSeqRange")(function* readSeqRange(
     });
     // The predicate needs the stored doc's date, so it is decided here rather than on the wire row.
     return docs.map((doc) => ({
+        created: doc._creationTime,
         held: seeded !== undefined && heldBySeed(seeded, table, doc),
         row: toWire(table, doc),
     }));
@@ -643,6 +711,7 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
         yield* requirePro(ctx, ledger.ownerId);
     }
     const userId = ledger.key;
+    const refused = ledger.member?.refusedErase;
     const limit = Math.min(Math.max(Math.trunc(args.limit ?? PULL_PAGE_LIMIT), 1), PULL_PAGE_MAX);
     const tables: readonly SyncedTable[] = args.tables ?? SYNCED_TABLES;
 
@@ -670,7 +739,7 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
             ? snapshotPage(snapshot.packed, args.seeded)
             : null;
     const projected = snapshot && !direct ? expandRows(snapshot.packed) : null;
-    const rows: { held: boolean; row: ReturnType<typeof toWire> }[] = [];
+    const rows: { created: number; held: boolean; row: ReturnType<typeof toWire> }[] = [];
     let after = args.cursor;
     let span = limit;
     // The verified head bounds every table, even when returning ordinary rows.
@@ -698,7 +767,12 @@ const pullSinceFor = Effect.fn("Sync.pullSinceFor")(function* pullSinceFor(
                 cursor: Math.max(last?.seq ?? args.cursor, direct?.cursor ?? args.cursor),
                 ...(direct && { blocks: direct.blocks }),
                 hasMore: merged.length >= need,
-                rows: rows.flatMap((entry) => (entry.held ? [] : [entry.row])),
+                rows: rows.flatMap((entry) => {
+                    if (entry.held) {
+                        return [];
+                    }
+                    return [refused ? servedToMember(entry, refused, args.cursor) : entry.row];
+                }),
             };
         }
         // An empty range is the head of the log or a wide gap; the unbounded read answers either.
