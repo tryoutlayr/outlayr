@@ -168,28 +168,23 @@ export function useOriSaving(
         };
     };
 
-    const save = ({ dropped, writes }: DraftSave, onFailed?: () => void) => {
+    const save = ({ changes, dropped, writes }: DraftSave, onFailed?: () => void) => {
         if (writes.length === 0 || !hold()) {
             return;
         }
-        const plan = writes.map(({ changeId, write }): PlanWrite => {
-            const kept = write.do === "add" && write.draft.kind === "entry" ? keep(changeId) : undefined;
+        // The one that won, whose words and photo the write has.
+        const changeOf = (index: number) => changes[index]?.at(-1)?.changeId ?? "";
+        const plan = writes.map((write, index): PlanWrite => {
+            const kept = write.do === "add" && write.draft.kind === "entry" ? keep(changeOf(index)) : undefined;
             return write.do === "add" && kept !== undefined ? { ...write, kept } : write;
         });
         const forget = (unless: (changeId: string) => boolean) => {
             for (const [index, write] of plan.entries()) {
                 const uri = write.do === "add" ? write.kept?.imageUri : undefined;
-                if (uri && !unless(writes[index]?.changeId ?? "")) {
+                if (uri && !unless(changeOf(index))) {
                     discardStoredPhoto(uri);
                 }
             }
-        };
-        const source = {
-            changes: writes.map(({ absorbed, changeId, position }) => [
-                ...absorbed.map((id) => ({ changeId: id, position: 0 })),
-                { changeId, position },
-            ]),
-            chat,
         };
         const asksSystem = plan.some((write) => isSettingWrite(write) && needsNotifications(write));
         const allowed = asksSystem
@@ -197,7 +192,7 @@ export function useOriSaving(
             : Effect.succeed(true);
         const saved = fetchPlanLogos(plan).pipe(
             Effect.flatMap((logos) =>
-                Effect.tap(saveOriPlan(db, plan, locked, logos, source), (done) =>
+                Effect.tap(saveOriPlan(db, plan, locked, logos, { changes, chat }), (done) =>
                     dressNewAccounts(db, plan, { logos, saved: done })
                 )
             ),

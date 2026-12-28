@@ -416,3 +416,12 @@ therefore *different rows* with the same name. A naive merge produces a doubled 
 category list on the second device. This is why case 1 in §1 is **replace, not merge** —
 wiping the untouched local store is what makes the second device inherit the account's
 categories instead of stacking its own on top. Do not try to reconcile them by name.
+
+### Rows saved from an Ori chat
+
+A change Ori proposed can be saved on two phones before they sync, so its rows do not get random ids. `changeRowIds` (`apps/native/src/data/ori-changes-core.ts`) builds each one from the chat's `threadId`, the `changeId`, its position in the change and a slot, usually the table. Both phones write the same rows and R1 and R2 merge them: money is never doubled, and a change undone on one phone stays undone when the other saves it later.
+
+- **Never change the namespace, a slot name or the order of the parts.** Another version of the app would give the same change other ids and enter it twice. A new table a change can write needs a slot in its `newId(slot)` call, or its rows double.
+- **The user id is not a part**, so the rows stay the same when a guest's chats move to an account.
+- **New categories and tags keep random ids.** Two phones can each add "Pets"; no money doubles, and the person merges them.
+- **Accepted gap.** An entry saved on phone A and corrected there by hand is replaced by the same change saved later on phone B, if B had not synced. R2 has no way to tell the correction from the first save.

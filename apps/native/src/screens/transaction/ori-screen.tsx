@@ -14,7 +14,6 @@ import { UNDO_WINDOW_MS } from "@/data/deferred-delete-registry";
 import { useLedgerZone } from "@/data/ledger-zone";
 import { photoFileName } from "@/data/photo-store-core";
 import { useNow } from "@/data/use-now";
-import type { DraftWrite } from "@/domain/ori-draft";
 import { clearHandedOffWords, handedOffWords, noticeAbout, openHref, oriWaits } from "@/domain/ori-open";
 import type { OriParams } from "@/domain/ori-open";
 import { onlyQuestion } from "@/domain/ori-plan";
@@ -220,10 +219,9 @@ function OriSession({
         if (single === null) {
             return;
         }
-        const { absorbed, changeId } = single;
+        const { carries, changeId } = single;
         const toForm = () => (next.kind === "entry" ? openForm(next, changeId) : openTransferForm(next, changeId));
-        const write: DraftWrite = { absorbed, changeId, position: 0, write: { do: "add", draft: next } };
-        saver.save({ dropped: [], writes: [write] }, toForm);
+        saver.save({ changes: [carries], dropped: [], writes: [{ do: "add", draft: next }] }, toForm);
     };
     const sheets = useOriSheets(db, { chat, saveEntry: saveSingle, saving });
 

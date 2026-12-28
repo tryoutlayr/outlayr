@@ -2,6 +2,8 @@ import { CHAT_GONE } from "@outlayr/backend/confect/lib/oriMessage";
 import { StreamHttpError, xhrServerSentEvents } from "@tanstack/ai-react";
 import type { UIMessage } from "@tanstack/ai-react";
 
+import type { OriOutcome } from "@/data/ori-outcomes-core";
+
 const RESEND_MS = 500;
 /** Longer than the server lets any reply run without a sign of life. */
 const BUSY_LIMIT_MS = 90_000;
@@ -15,8 +17,10 @@ export interface OriChatPorts {
     /** Made here and never sent, so the server has nothing to load. */
     isNew: () => boolean;
     offline: (offline: boolean) => void;
+    /** The server recorded what the request reported. */
+    recorded: (outcomes: readonly OriOutcome[]) => void;
     /** Read when the request leaves, not when the message was written. */
-    report: () => object;
+    report: () => { readonly outcomes: readonly OriOutcome[]; readonly today: string };
     /** The chat as the server keeps it, when a reply was finished without this connection seeing its end. */
     saved: (messages: UIMessage[]) => void;
     /** The message is in the chat the server keeps. */
@@ -181,9 +185,10 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
             sent.add(messageId);
             ports.asking(messageId);
             let heard = false;
+            const report = ports.report();
             try {
                 // oxlint-disable-next-line no-await-in-loop -- one reply at a time.
-                for await (const chunk of sse.connect(said, { ...data, ...ports.report() }, signal, run)) {
+                for await (const chunk of sse.connect(said, { ...data, ...report }, signal, run)) {
                     if (chunk.type === "RUN_ERROR" && chunk.code === CHAT_GONE) {
                         hold(null);
                         ports.gone();
@@ -191,6 +196,7 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
                         heard = true;
                         hold(null);
                         ports.taken(messageId);
+                        ports.recorded(report.outcomes);
                     }
                     if (heard && isEndless(chunk) && (await endedWell(messageId, signal))) {
                         return;

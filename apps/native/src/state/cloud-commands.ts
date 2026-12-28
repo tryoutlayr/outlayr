@@ -2,6 +2,8 @@ import type { KnownFeature } from "@outlayr/backend/confect/featureFinder";
 import type { UnknownError } from "effect/Cause";
 import * as Effect from "effect/Effect";
 
+import { forgetOutcomes } from "@/data/ori-outcomes-core";
+import type { OriOutcomesError } from "@/data/ori-outcomes-core";
 import type { ProfilesError } from "@/data/profiles-core";
 import { setSyncEnabled } from "@/data/sync-outbox-core";
 import type { SyncOutboxError } from "@/data/sync-outbox-core";
@@ -38,6 +40,7 @@ import type { SecureStorageError } from "@/lib/secure-storage";
 import { SecureStorage } from "@/lib/secure-storage";
 
 import { createCommand, createRuntimeCommand } from "./atom-command";
+import { sendOutcomes } from "./ori-outcomes";
 import { reopenDrainsIfStillInLedger, settleBeforeSignOut, signOutToPersonal } from "./profiles-commands";
 
 type AuthClient = NonNullable<typeof authClient>;
@@ -81,27 +84,32 @@ export const signOutCommand = createRuntimeCommand(appRuntime, {
     execute: (input: { allowLocal: () => void; client: AuthClient; db: Database; navigateToLedger: () => void }) =>
         settleBeforeSignOut(input.db).pipe(
             Effect.flatMap((ownsDrains) =>
-                runAccountLifecycle<ProfilesError | SyncOutboxError | UnknownError, never>("signOut", {
-                    allowLocal: input.allowLocal,
-                    navigateToLedger: input.navigateToLedger,
-                    quiesce: quiesce(input.db),
-                    signOut: () =>
-                        Effect.suspend(() => {
-                            const release = holdPushRegistration();
-                            return signOutToPersonal(
-                                forgetCaptureLookup().pipe(
-                                    Effect.andThen(forgetReviewPush()),
-                                    Effect.andThen(forgetBudgetPush()),
-                                    Effect.andThen(forgetAnalyticsChoice),
-                                    Effect.andThen(Effect.tryPromise(() => input.client.signOut())),
-                                    Effect.asVoid
-                                )
-                            ).pipe(
-                                Effect.tap(() => Effect.sync(() => releaseIfSignedOut(release))),
-                                Effect.onError(() => Effect.sync(release))
-                            );
-                        }),
-                }).pipe(
+                runAccountLifecycle<OriOutcomesError | ProfilesError | SyncOutboxError | UnknownError, never>(
+                    "signOut",
+                    {
+                        allowLocal: input.allowLocal,
+                        navigateToLedger: input.navigateToLedger,
+                        quiesce: quiesce(input.db),
+                        signOut: () =>
+                            Effect.suspend(() => {
+                                const release = holdPushRegistration();
+                                return signOutToPersonal(
+                                    forgetCaptureLookup().pipe(
+                                        Effect.andThen(forgetReviewPush()),
+                                        Effect.andThen(forgetBudgetPush()),
+                                        Effect.andThen(forgetAnalyticsChoice),
+                                        Effect.andThen(sendOutcomes(input.db).pipe(Effect.timeoutOption("3 seconds"))),
+                                        Effect.andThen(Effect.tryPromise(() => input.client.signOut())),
+                                        Effect.andThen(forgetOutcomes(input.db)),
+                                        Effect.asVoid
+                                    )
+                                ).pipe(
+                                    Effect.tap(() => Effect.sync(() => releaseIfSignedOut(release))),
+                                    Effect.onError(() => Effect.sync(release))
+                                );
+                            }),
+                    }
+                ).pipe(
                     // A step that fails before the active file moves must leave the drains open for a retry.
                     Effect.onError(() => (ownsDrains ? reopenDrainsIfStillInLedger : Effect.void))
                 )
@@ -178,6 +186,10 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
                 // SAFETY: `prepareDeletion` is the only producer and adds the pair `StoredDeletionPreparation` needs.
                 resumeProviderRevocation(preparation as StoredDeletionPreparation),
         });
+        // With the whole device reset, the file they were in is gone.
+        if (!deleteAll) {
+            yield* forgetOutcomes(db);
+        }
     }),
     label: "cloud:delete-account",
 });

@@ -17,6 +17,21 @@ const LATEST = { latest: { args: {}, query: api.oriChats.latest } };
 /** A cold start has no connection for a moment, which is not being offline. */
 const CONNECT_GRACE_MS = 5000;
 
+/** Whether something that needs the connection has waited too long for it. */
+export function useWaitedOffline(waiting: boolean) {
+    const timers = useTimers();
+    const down = useCloudSocketDown();
+    const [offline, setOffline] = useState(false);
+    useWhen(waiting && down, () => {
+        const stop = timers.after(CONNECT_GRACE_MS, () => setOffline(true));
+        return () => {
+            stop();
+            setOffline(false);
+        };
+    });
+    return offline;
+}
+
 /** Which chat the screen is on: the last one, the one picked in the list, or a new one that gets its id here. */
 export function useOriThread() {
     const { billingId } = useAuthSession();
@@ -49,16 +64,7 @@ export function useOriThread() {
         return undefined;
     });
 
-    const timers = useTimers();
-    const down = useCloudSocketDown();
-    const [offline, setOffline] = useState(false);
-    useWhen(looking && down, () => {
-        const stop = timers.after(CONNECT_GRACE_MS, () => setOffline(true));
-        return () => {
-            stop();
-            setOffline(false);
-        };
-    });
+    const offline = useWaitedOffline(looking);
     useOnUnmount(openOriChat.reset);
 
     const threadId = open.kind === "chat" ? open.threadId : made.threadId;

@@ -1,12 +1,10 @@
-import { api } from "@outlayr/backend/convex/_generated/api";
 import { useChat } from "@tanstack/ai-react";
 import type { UIMessage } from "@tanstack/ai-react";
-import { useQueries } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import * as Base64 from "effect/encoding/Base64";
 import * as Predicate from "effect/Predicate";
 import { useState } from "react";
 
+import { useOriSavedChat } from "@/data/ori-saved-chat";
 import type { Database } from "@/db/client";
 import { newId } from "@/domain/ids";
 import { withSaved } from "@/domain/ori-chat";
@@ -20,14 +18,15 @@ import { useLatest, useMirror, useOnChange } from "@/lib/lifecycle";
 import { oriChatToken } from "@/lib/ori-chat-token";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 import { voidFlowCommand } from "@/state/entry-commands";
+import { logged } from "@/state/entry-save";
 import { createOriLine, failureOf, isGoing, queueIn, saidIn, untakenIn } from "@/state/ori-line";
 import type { LineFacts, OriLine } from "@/state/ori-line";
-import { sendOutcomes, unsentOutcomes } from "@/state/ori-outcomes";
+import { outcomesArrived, replyEnded, replyStarted, unsentOutcomes } from "@/state/ori-outcomes";
 import type { OriSaid } from "@/state/ori-unsent";
 import { useAtomCommand } from "@/state/use-atom-command";
 
 import { useOriDraft } from "./use-ori-draft";
-import { useOriThread } from "./use-ori-thread";
+import { useOriThread, useWaitedOffline } from "./use-ori-thread";
 import { useOriTurns } from "./use-ori-turns";
 import type { OriChatReply, OriChatTurn } from "./use-ori-turns";
 import { useVoiceRecorder } from "./use-voice-recorder";
@@ -91,10 +90,7 @@ function useSavedChat(
 ) {
     const signedIn = useCloudAuthenticated();
     const asks = signedIn && userId !== null && !looking && !isNew;
-    const result: Error | FunctionReturnType<typeof api.oriChats.get> | undefined = useQueries(
-        asks ? { chat: { args: { threadId }, query: api.oriChats.get } } : {}
-    ).chat;
-    const server = result instanceof Error ? undefined : result;
+    const { chat: server, failed } = useOriSavedChat(asks ? threadId : null);
     const never = empty && !mine && facts.said.length === 0;
     const gone = facts.gone || (asks && server === null && (facts.kept === userId || never));
     /** The next chat opens by itself, unless this one still holds words nobody took. */
@@ -114,7 +110,7 @@ function useSavedChat(
         }
         return undefined;
     });
-    return { gone, passing, server };
+    return { failed, gone, passing, server };
 }
 
 /** Ori's chat: TanStack's `useChat` over the one that is open, with recording, photos, and what waits to be saved. */
@@ -139,6 +135,13 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const makeLine = () =>
         createOriLine(threadId, {
             isNew: () => isNew,
+            recorded: (outcomes) => {
+                void runFlow(
+                    logged("Failed to forget what the server recorded of Ori's changes")(
+                        outcomesArrived(db, { threadId, userId: owner.current }, outcomes)
+                    )
+                );
+            },
             report: () => ({
                 outcomes: unsentOutcomes(db, { threadId, userId: owner.current }),
                 today: localIsoDate(new Date(), zone),
@@ -208,7 +211,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     });
 
     const loaded = !chat.isHydrating && !busy;
-    const { gone, passing, server } = useSavedChat(line, facts, {
+    const { failed, gone, passing, server } = useSavedChat(line, facts, {
         empty: loaded && messages.length === 0,
         thread,
     });
@@ -218,21 +221,31 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
         }
         return undefined;
     });
+    // What was saved of a reply can only be reported once the server stored it. Leaving the chat does not end it.
+    useMirror([line, working], () => {
+        if (working) {
+            replyStarted(threadId);
+        }
+        return undefined;
+    });
     useOnChange([line, working], ([nextLine, nextWorking], [previousLine]) => {
         if (nextLine === previousLine && !nextWorking) {
-            void runFlow(sendOutcomes(db));
+            void runFlow(replyEnded(db, threadId));
         }
         return undefined;
     });
 
-    const { turns, waiting } = useOriTurns(db, {
+    const { known, turns, waiting } = useOriTurns(db, {
         chat: { threadId, userId },
         currency,
         facts,
         messages,
+        mine: thread.mine,
         server,
         working,
     });
+    const unread = !(known || gone || looking);
+    const unreachable = useWaitedOffline(unread);
     const { phase, saying, sight } = recording;
     const unheard = localReply(phase, sight !== null);
     const local: OriChatTurn[] =
@@ -297,13 +310,13 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     };
 
     const state = () => {
-        if (thread.offline || thread.failed || (facts.offline && chat.isHydrating)) {
+        if (thread.offline || thread.failed || failed || unreachable || (facts.offline && chat.isHydrating)) {
             return { kind: "unavailable", why: "offline" } as const;
         }
         if (gone) {
             return passing ? ({ kind: "loading" } as const) : ({ kind: "unavailable", why: "gone" } as const);
         }
-        if (looking || (chat.isHydrating && !isNew)) {
+        if (looking || unread || (chat.isHydrating && !isNew)) {
             return { kind: "loading" } as const;
         }
         return {
@@ -311,7 +324,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
                 draft: draft.draft,
                 id: threadId,
                 queue: shownQueue.map(({ id, photo, text }) => ({ id, photo: photo?.shown ?? null, text })),
-                turns: [...turns.map((turn) => ({ ...turn, at: turn.at ?? openedAt })), ...local],
+                turns: [...turns, ...local].map((turn) => ({ ...turn, at: turn.at ?? openedAt })),
             },
             kind: "open",
         } as const;

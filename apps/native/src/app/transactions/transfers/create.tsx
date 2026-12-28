@@ -10,6 +10,7 @@ import { useBankAccounts } from "@/data/accounts";
 import { AMOUNT_CEILING } from "@/domain/numpad";
 import { useDiscardGuard } from "@/hooks/use-discard-guard";
 import { useTranslation } from "@/i18n/context";
+import { oriSeed } from "@/state/entry-params";
 
 export default function TransferCreateScreen() {
     const { leave, setDirty } = useDiscardGuard();
@@ -27,6 +28,8 @@ export default function TransferCreateScreen() {
         /** "1" when the voice draft named a source the ledger could not place. */
         fromUnresolved?: string;
         note?: string;
+        oriChange?: string;
+        oriThread?: string;
         toAccountId?: string;
         toUnresolved?: string;
     }>();
@@ -58,6 +61,7 @@ export default function TransferCreateScreen() {
         fromAccountId,
         fromUnresolved: params.fromUnresolved === "1" || (exchange && fromAccountId === undefined),
         note: params.note,
+        ori: oriSeed(params),
         toAccountId,
         toUnresolved: params.toUnresolved === "1" || (exchange && toAccountId === undefined),
     };

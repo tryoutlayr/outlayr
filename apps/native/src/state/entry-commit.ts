@@ -20,6 +20,8 @@ import { captureEntrySaved, captureInstallmentPlanSaved, usualCardFee } from "@/
 import { ExpenseSharesError, writeShares } from "@/data/expense-shares-core";
 import type { ExpenseShare } from "@/data/expense-shares-core";
 import { installmentsRepo } from "@/data/installments-core";
+import { enterChange } from "@/data/ori-changes-core";
+import type { OriChange } from "@/data/ori-changes-core";
 import { backfillRecurring } from "@/data/recurrence-backfill";
 import { readRemoteEnrichment } from "@/data/settings-core";
 import { splitsRepo } from "@/data/splits-core";
@@ -37,6 +39,7 @@ import { rememberAttempt } from "@/lib/research";
 import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 
 import { logged } from "./entry-save";
+import { sendOutcomesSoon } from "./ori-outcomes";
 import { recordTipsStart } from "./short-flow-commands";
 import { rearmInstallmentReminders } from "./surfaces-commands";
 
@@ -86,6 +89,8 @@ type ExtrasWrite = ReturnType<typeof writeExtras>;
 export interface EntryCommit<E = never> {
     attachments?: readonly AttachmentDraft[];
     carry?: (id: string) => Step<E> | null;
+    /** The change of an Ori chat this saves, which is then never entered twice. */
+    change?: OriChange;
     db: Database;
     draft: EntryDraft;
     fromEmptyLog?: boolean;
@@ -335,7 +340,8 @@ export const noteSavedEntry = Effect.fn("EntryCommit.noteSaved")(function* noteS
 });
 
 export const commitEntry = Effect.fn("EntryCommit.commit")(function* commitEntry<E>(commit: EntryCommit<E>) {
-    const saved = yield* writeEntry(commit).pipe(Effect.exit);
+    const { change, db, draft } = commit;
+    const saved = yield* enterChange(db, change, writeEntry(commit)).pipe(Effect.exit);
     if (Exit.isFailure(saved)) {
         const failure = Cause.squash(saved.cause);
         const missingCategory = failure instanceof PendingCategoryError;
@@ -346,8 +352,13 @@ export const commitEntry = Effect.fn("EntryCommit.commit")(function* commitEntry
         );
         return { kind: "failed", missingCategory, missingRate } as const;
     }
-    const id = saved.value;
-    const { db, draft } = commit;
+    const { already, id } = saved.value;
+    if (change !== undefined) {
+        yield* sendOutcomesSoon(db);
+    }
+    if (already) {
+        return { already, id, kind: "saved", scheduleFailed: false } as const;
+    }
     yield* noteSavedEntry(commit, id);
     const carry = commit.carry?.(id) ?? null;
     if (carry !== null) {
@@ -364,5 +375,5 @@ export const commitEntry = Effect.fn("EntryCommit.commit")(function* commitEntry
     }
     // Scheduled now: the next resume may come after the due date.
     yield* detached("Subscription reminder sync failed", syncSubscriptionReminders(db));
-    return { id, kind: "saved", scheduleFailed } as const;
+    return { already, id, kind: "saved", scheduleFailed } as const;
 });

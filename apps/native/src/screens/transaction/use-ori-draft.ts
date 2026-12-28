@@ -294,7 +294,7 @@ export function useOriDraft(
             single === null || only === undefined
                 ? null
                 : {
-                      absorbed: only.absorbed,
+                      carries: only.carries,
                       changeId: only.change.id,
                       draft: applyVoiceCorrections(single.base, single.corrections),
                       key: only.row.key,

@@ -468,7 +468,7 @@ function Unavailable({
     why,
 }: {
     headerHeight: number;
-    on: Pick<OriChatViewProps["on"], "newChat" | "reload">;
+    on: Pick<OriChatViewProps["on"], "manual" | "newChat" | "reload">;
     why: "gone" | "offline";
 }) {
     const t = useTranslation();
@@ -479,7 +479,7 @@ function Unavailable({
                 body={gone ? undefined : t("voice.failed.offline")}
                 title={t(gone ? "chat.gone" : "chat.offline")}
             />
-            <View className="py-2">
+            <View className="gap-3 py-2">
                 {/* A deleted chat cannot come back, so trying again would only fail again. */}
                 <Button
                     className="rounded-full"
@@ -490,6 +490,11 @@ function Unavailable({
                 >
                     {t(gone ? "chat.new" : "common.retry")}
                 </Button>
+                {gone ? null : (
+                    <Button className="rounded-full" fullWidth onPress={on.manual} size="lg" variant="secondary">
+                        {t("voice.action.manual")}
+                    </Button>
+                )}
             </View>
         </View>
     );

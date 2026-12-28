@@ -11,7 +11,8 @@ const MINUTE = 60_000;
 const lineOf = (threadId: string, isNew = true) =>
     createOriLine(threadId, {
         isNew: () => isNew,
-        report: () => ({}),
+        recorded: () => undefined,
+        report: () => ({ outcomes: [], today: "2026-12-28" }),
         token: () => Promise.resolve(null),
         url: "http://localhost/ori/chat",
     });

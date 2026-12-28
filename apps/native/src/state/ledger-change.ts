@@ -209,7 +209,7 @@ function putBack(db: Database, { after, before, id, table }: RowChange, now: Dat
 
 function takeOut(db: Database, { id, table }: RowChange, now: Date) {
     const stamp = { deletedAt: now.getTime(), updatedAt: now.getTime() };
-    const values = table === "budgets" ? { ...TOMBSTONED_BUDGET, green: 0, ...stamp } : stamp;
+    const values = table === "budgets" ? { ...TOMBSTONED_BUDGET, green: 0, rollover: 0, ...stamp } : stamp;
     const assignments = Object.entries(values).map(([name, value]) => sql`${sql.identifier(name)} = ${value}`);
     db.run(
         sql`UPDATE ${sql.identifier(table)} SET ${sql.join(assignments, sql`, `)} WHERE id = ${id} AND deletedAt IS NULL`

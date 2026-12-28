@@ -18,6 +18,12 @@ export interface OriChange {
     position?: number;
 }
 
+/** A change that a form was opened to finish. Whose chat it is comes from the session, never from the link. */
+export interface OriSeed {
+    changeId: string;
+    threadId: string;
+}
+
 // Never change: a device with another namespace would enter again what the others already saved.
 const CHANGE_NAMESPACE = "7d0c6f0a-52a1-4e0b-9d4e-3c1f8a96b2d7";
 
@@ -49,13 +55,20 @@ export const enteredRows = (db: Database, change: OriChange): string[] =>
 
 /**
  * Saves what a change proposes as one row, unless a save of it is already here. A deleted row counts too: its deletion
- * would win over a second save on every device.
+ * would win over a second save on every device. Without a change it is only the write.
  */
-export const enterChange = <E, R>(db: Database, change: OriChange, write: Effect.Effect<string, E, R>) =>
-    transaction(
+export const enterChange = Effect.fn("OriChanges.enter")(function* enterChange<E, R>(
+    db: Database,
+    change: OriChange | undefined,
+    write: Effect.Effect<string, E, R>
+) {
+    if (change === undefined) {
+        return { already: false, id: yield* write };
+    }
+    const { changeId, chat } = change;
+    return yield* transaction(
         db,
         Effect.gen(function* enter() {
-            const { changeId, chat } = change;
             const found = yield* Effect.try({ catch: failed, try: () => enteredRows(db, change) });
             const [entered] = found;
             if (entered !== undefined) {
@@ -64,9 +77,9 @@ export const enterChange = <E, R>(db: Database, change: OriChange, write: Effect
             }
             const rows = changeRowIds(change);
             const id = yield* write.pipe(Effect.provideService(RowIds, rows.next));
-            const rowIds = [...new Set([id, ...rows.made])];
-            yield* recordOutcomes(db, chat, [{ changeId, outcome: "saved", rowIds }]);
+            yield* recordOutcomes(db, chat, [{ changeId, outcome: "saved", rowIds: [...new Set([id, ...rows.made])] }]);
             return { already: false, id };
         }),
         failed
     );
+});
