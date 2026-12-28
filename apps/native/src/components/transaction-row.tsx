@@ -582,7 +582,7 @@ export function TransactionRow({
                     subtitle={byline}
                     title={transaction.note}
                     unplaced={unplaced}
-                    wrapped={stacked || (dated && transaction.installment != null)}
+                    wrapped={stacked || transaction.installment != null}
                 />
             </View>
             {stacked ? null : amount}
