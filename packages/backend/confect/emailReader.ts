@@ -207,7 +207,6 @@ export const readEmail = Effect.fn("EmailReader.readEmail")(
         const document = emailDocument(email);
         const output = yield* generateObject(model, Answer, {
             messages: [{ content: `${sentLine(email.date)}<email>\n${document}\n</email>`, role: "user" }],
-            silent: true,
             system: SYSTEM,
             timeout: REQUEST_TIMEOUT_MS,
         });

@@ -283,6 +283,10 @@ describe("readEmail", () => {
         expect(result).toStrictEqual({ read: null, status: "providerError" });
         expect(send).toHaveBeenCalledOnce();
         expect(JSON.stringify(send.mock.calls)).not.toContain("ESPIGA");
-        expect(logged.flatMap((spy) => spy.mock.calls)).toStrictEqual([]);
+        // An Error's message is not in its JSON.
+        const lines = logged.flatMap((spy) =>
+            spy.mock.calls.flat().map((part) => `${String(part)} ${JSON.stringify(part)}`)
+        );
+        expect(lines.join("\n")).not.toContain("ESPIGA");
     });
 });
