@@ -76,6 +76,33 @@ export {
 } from "@outlayr/money/category-rules";
 export type { SuggestedCategoryPreset } from "@outlayr/money/category-rules";
 
+export const seededRows = (language: Language, at: Date) =>
+    (["expense", "income"] as const).flatMap((namespace) => {
+        const pool = SUGGESTED_CATEGORY_PRESETS[namespace];
+        return SEEDED_CATEGORY_NAMES[namespace].map((name, order) => {
+            const preset = pool.find((candidate) => candidate.name === name);
+            if (preset == null) {
+                throw new Error(
+                    `Seeded category "${name}" has no ${namespace} preset to draw its icon and color from.`
+                );
+            }
+            return {
+                color: preset.color,
+                dateCreated: at,
+                deletedAt: null,
+                emoji: null,
+                icon: preset.icon,
+                id: seededCategoryId(preset.name, namespace === "income"),
+                income: namespace === "income",
+                name: translateIn(language, PRESET_LABELS[name]),
+                parentId: null,
+                preset: name,
+                sortOrder: order,
+                updatedAt: at,
+            };
+        });
+    });
+
 // Inspects the table, not the `firstLaunch` marker: `bootstrap.ts` writes that after this returns, so a crash between
 // them would seed a second full set.
 export const seedCategories = Effect.fn("Categories.seedCategories")(function* seedCategories(
@@ -87,32 +114,7 @@ export const seedCategories = Effect.fn("Categories.seedCategories")(function* s
         return;
     }
 
-    const now = yield* DateTime.nowAsDate;
-    const rows = (["expense", "income"] as const).flatMap((namespace) => {
-        const pool = SUGGESTED_CATEGORY_PRESETS[namespace];
-        return SEEDED_CATEGORY_NAMES[namespace].map((name, order) => {
-            const preset = pool.find((candidate) => candidate.name === name);
-            if (preset == null) {
-                throw new Error(
-                    `Seeded category "${name}" has no ${namespace} preset to draw its icon and color from.`
-                );
-            }
-            return {
-                color: preset.color,
-                dateCreated: now,
-                deletedAt: null,
-                emoji: null,
-                icon: preset.icon,
-                id: seededCategoryId(preset.name, namespace === "income"),
-                income: namespace === "income",
-                name: translateIn(language, PRESET_LABELS[name]),
-                parentId: null,
-                preset: name,
-                sortOrder: order,
-                updatedAt: now,
-            };
-        });
-    });
+    const rows = seededRows(language, yield* DateTime.nowAsDate);
     yield* query("seed", () => db.insert(categories).values(rows));
 });
 

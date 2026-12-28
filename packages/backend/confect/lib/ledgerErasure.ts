@@ -1,4 +1,5 @@
-import { ERASED_BY, ERASED_DATE, ERASED_SETTINGS } from "@outlayr/money/erase";
+import { SEEDED_CATEGORY_NAMES, seededCategoryId } from "@outlayr/money/category-rules";
+import { ERASED_BY, ERASED_DATE, isErasedSetting } from "@outlayr/money/erase";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -178,8 +179,6 @@ const BLANK = {
     },
 } satisfies { readonly [Table in RowTable]: Blank<Table> };
 
-const erasedSettings = new Set<string>(ERASED_SETTINGS);
-
 type Clocks = NonNullable<Docs["syncState"]["clocks"]>;
 
 const CLOCKS_KEPT = 20;
@@ -256,10 +255,20 @@ const writtenBefore = (at: number, row: Stamps, skew: number) =>
 /** Every install gives a default category the same id, so one seeded since the erase takes over the erased row. */
 const seededSince = (at: number, dateCreated: number | null, skew: number) => (dateCreated ?? 0) + skew >= at;
 
+const startingCategories: ReadonlySet<string> = new Set(
+    (["expense", "income"] as const).flatMap((kind) =>
+        SEEDED_CATEGORY_NAMES[kind].map((name) => seededCategoryId(name, kind === "income"))
+    )
+);
+
+/** One nobody edited, which devices send as the oldest version. No erase covers it: it says nothing of the person. */
+const isUntouchedStarter = (row: PushRow) =>
+    row.table === "categories" && row.updatedAt === 0 && row.deletedAt === null && startingCategories.has(row.localId);
+
 /** Also a row the erase covered and someone edited later, unless they brought it back on purpose. */
 export function predates(at: number, row: SyncedDoc, skew: number): boolean {
     if ("key" in row) {
-        return erasedSettings.has(row.key) && row.value !== null && writtenBefore(at, row, skew);
+        return isErasedSetting(row.key) && row.value !== null && writtenBefore(at, row, skew);
     }
     const broughtBack =
         (row.restoredAt ?? 0) + skew >= at || ("parentId" in row && seededSince(at, row.dateCreated, skew));
@@ -273,11 +282,11 @@ export const isBlank = (row: SyncedDoc) => "deletedAt" in row && row.deletedAt !
  * left to the erase, which has not reached it yet and blanks it with whatever was written since.
  */
 export function refusedByErasure(erasedAt: number, row: PushRow, existing: SyncedDoc | null, skew: number): boolean {
-    if (!writtenBefore(erasedAt, row, skew)) {
+    if (!writtenBefore(erasedAt, row, skew) || isUntouchedStarter(row)) {
         return false;
     }
     if (row.table === "appMeta") {
-        return erasedSettings.has(row.localId);
+        return isErasedSetting(row.localId);
     }
     return existing === null || ("deletedAt" in existing && existing.deletedAt !== null);
 }
@@ -301,6 +310,14 @@ export function broughtSince(
     return broughtAt !== undefined && broughtAt + skew >= erasedAt;
 }
 
+/** A device sending back the very tombstone it was given. Older builds do, after filling in a missing currency. */
+export const echoesBlank = (row: PushRow, existing: SyncedDoc | null) =>
+    existing !== null &&
+    isBlank(existing) &&
+    "deletedAt" in existing &&
+    row.deletedAt === existing.deletedAt &&
+    row.updatedAt === existing.updatedAt;
+
 /**
  * Phones have no `restoredAt` on some tables, categories among them, so the server keeps it for them. Without it a
  * default category or a backup's row could never leave its tombstone, and a later edit of it would lose to it.
@@ -317,7 +334,7 @@ export function withRestoredAt<Row extends PushRow>(
     const restoredAt = row.restoredAt ?? 0;
     if (existing === null) {
         // An erase still going through the ledger would take it for one of the old ones.
-        const isOld = from.brought && writtenBefore(erasedAt, row, from.skew);
+        const isOld = (from.brought || isUntouchedStarter(row)) && writtenBefore(erasedAt, row, from.skew);
         return isOld ? { ...row, restoredAt: Math.max(restoredAt, from.now) } : row;
     }
     if (!("deletedAt" in existing)) {
@@ -326,7 +343,9 @@ export function withRestoredAt<Row extends PushRow>(
     if (existing.deletedAt === null) {
         return { ...row, restoredAt: Math.max(restoredAt, existing.restoredAt ?? 0) || null };
     }
-    const seeded = row.table === "categories" && seededSince(erasedAt, row.fields.dateCreated, from.skew);
+    const seeded =
+        isUntouchedStarter(row) ||
+        (row.table === "categories" && seededSince(erasedAt, row.fields.dateCreated, from.skew));
     const lifts = isBlank(existing) && (from.brought || seeded || restoredAt + from.skew >= erasedAt);
     return lifts ? { ...row, restoredAt: Math.max(restoredAt, from.now, era(existing) + 1) } : row;
 }

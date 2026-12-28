@@ -38,6 +38,7 @@ import { heldBySeed, liveRows, MONEY_TABLES, openingBefore, scheduleCellRefresh 
 import type { MoneyTable, SeedHold } from "./lib/ledgerCells";
 import {
     blankPush,
+    echoesBlank,
     everShared,
     noteClock,
     refusedByErasure,
@@ -463,6 +464,9 @@ const erasureGate = Effect.fn("Sync.erasureGate")(function* erasureGate(
             }
             const brought = broughtSince(erasedAt, args, { erasedDevices, skew });
             const existing = yield* findExisting(ledger.key, row);
+            if (echoesBlank(row, existing)) {
+                return { moved: [], row: null };
+            }
             if (brought || !(yield* coveredByErasure(erasedAt, row, existing, skew))) {
                 return { moved: [], row: withRestoredAt(erasedAt, row, existing, { brought, now, skew }) };
             }

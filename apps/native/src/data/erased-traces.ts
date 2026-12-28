@@ -16,7 +16,6 @@ import { SYNCED_SPECS, SYNCED_TABLES } from "./sync-tables";
 const TRACES = [
     "autologNudge",
     "csvImport",
-    "dayZone",
     "enrichmentOutbox",
     "exploreSelection",
     "lastTransactionAccount",

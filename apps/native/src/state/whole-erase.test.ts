@@ -76,6 +76,7 @@ import type { ResidueStores } from "@/data/erased-traces";
 import { completeAdoption } from "@/data/ledger-adoption";
 import { runSync } from "@/data/sync-engine-core";
 import { enqueueAllForSync, setSyncEnabled } from "@/data/sync-outbox-core";
+import { seedAfterErase } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
 import { accounts, categories, profiles, transactions } from "@/db/schema";
 import { transactionalDatabase } from "@/db/test-database";
@@ -83,6 +84,7 @@ import { choiceActions } from "@/domain/ledger-adoption";
 import { adoptionEngine } from "@/lib/adoption-engine";
 import { syncTransport } from "@/lib/cloud-sync";
 import { appRuntime } from "@/lib/runtime";
+import { subscribeSyncNudge } from "@/lib/sync-nudge";
 
 import { api } from "../../../../packages/backend/convex/_generated/api";
 import { eraseEverythingCommand } from "./lifecycle-commands";
@@ -126,6 +128,7 @@ async function sync(phone: Phone) {
     mockPhone = phone;
     // One pass to send and read, one more to read what the server left in place of what it refused.
     await run(runSync(phone.db, syncTransport()));
+    await run(seedAfterErase(phone.db, "en"));
     await run(runSync(phone.db, syncTransport()));
 }
 
@@ -215,6 +218,39 @@ describe("erasing everything", () => {
         await expect(run(Meta.get(tablet.db, "walletCards"))).resolves.toStrictEqual([]);
     });
 
+    it("leaves the starting categories on every phone, also when the one that erased does not sync", async () => {
+        const ana = await seedAuthUser(mockServer);
+        const phone = await phoneOf(ana);
+        const tablet = await phoneOf(ana);
+        const atFirst = await categoriesOn(phone);
+        await sync(phone);
+        await sync(tablet);
+        await run(setSyncEnabled(phone.db, false));
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+        await sync(tablet);
+        const later = await phoneOf(ana);
+        await later.db.delete(categories);
+        await sync(later);
+        for (const device of [phone, tablet, later]) {
+            await expect(categoriesOn(device)).resolves.toStrictEqual(atFirst);
+        }
+
+        const [gone] = atFirst;
+        pass(MINUTE);
+        const at = new Date();
+        await tablet.db
+            .update(categories)
+            .set({ deletedAt: at, updatedAt: at })
+            .where(eq(categories.id, gone ?? ""));
+        await sync(tablet);
+        await sync(later);
+        for (const device of [tablet, later]) {
+            await expect(categoriesOn(device)).resolves.toStrictEqual(atFirst.slice(1));
+        }
+    });
+
     it("asked offline, brings nothing back until the server erased too, however late", async () => {
         const phone = await phoneOf(await seedAuthUser(mockServer));
         await log(phone, "old");
@@ -232,7 +268,13 @@ describe("erasing everything", () => {
         await expect(sync(phone)).rejects.toThrow();
         await expect(notesOn(phone)).resolves.toStrictEqual(["new"]);
 
+        let woken = 0;
+        const stop = subscribeSyncNudge(() => {
+            woken += 1;
+        });
         await settle(phone);
+        stop();
+        expect(woken).toBe(1);
         await sync(phone);
         await expect(notesOn(phone)).resolves.toStrictEqual(["new"]);
         await expect(run(Meta.get(phone.db, "oriChatErasures"))).resolves.toStrictEqual([]);

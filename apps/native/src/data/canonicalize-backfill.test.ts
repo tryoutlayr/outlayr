@@ -78,6 +78,15 @@ describe("stampLedgerCurrency", () => {
         expect(rows.map((row) => row.currency).sort()).toStrictEqual(["EUR", "JPY"]);
     });
 
+    it("leaves an erased row alone, or every phone would push the whole erased ledger back", async () => {
+        const db = makeDb();
+        await db.insert(appMeta).values({ key: "currency", value: "EUR" });
+        await add(db, { amount: 0, currency: null });
+        await db.update(transactions).set({ deletedAt: JULY_28 });
+
+        await expect(Effect.runPromise(stampLedgerCurrency(db))).resolves.toBe(0);
+    });
+
     it("refuses when the ledger never set one", async () => {
         const db = makeDb();
         await add(db, { amount: 10, currency: null });

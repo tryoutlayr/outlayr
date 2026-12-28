@@ -5,6 +5,7 @@ import rateLimiterTest from "@convex-dev/rate-limiter/test";
 import { BankingError } from "@outlayr/banking/provider";
 import type { BankAccountRef } from "@outlayr/banking/provider";
 import { bankingProviders } from "@outlayr/banking/registry";
+import { seededCategoryId } from "@outlayr/money/category-rules";
 import { storageComponent } from "@outlayr/storage/test";
 import revenuecatTest from "convex-revenuecat/test";
 import { convexTest } from "convex-test";
@@ -218,6 +219,9 @@ describe("erasing everything", () => {
             entry("lunch", now),
             setting("moneyGoal", "secret goal", now),
             setting("currency", "VES", now),
+            // Only the web has these: no phone declares them.
+            setting("rules", "secret rule", now),
+            setting("recurring", "secret paused charge", now),
         ]);
         await push(t, { id: "other", who: stranger }, [entry("theirs", now)]);
         await t.run((ctx) =>
@@ -341,6 +345,53 @@ describe("erasing everything", () => {
         expect(food).toMatchObject({ deletedAt: null, fields: { name: "Renamed" } });
         // Another phone holds the tombstone, which only a later restore beats.
         expect(food?.restoredAt).toBeGreaterThan(START + HOUR);
+    });
+
+    it("lets a starting category nobody edited in, whatever its age, but never over what the person did", async () => {
+        const t = harness();
+        const owner = await seedProUser(t);
+        const [groceries, rent, fuel] = ["Groceries", "Rent", "Fuel"].map((name) => seededCategoryId(name, false));
+        // The oldest version there is, as the web and phones send the ones they put back.
+        const starter = (id: string | undefined): PushRows[number] => ({
+            ...categoryPush(id ?? "", "Starter"),
+            updatedAt: 0,
+        });
+        const deleted = (id: string | undefined): PushRows[number] => ({
+            ...categoryPush(id ?? "", "Mine"),
+            deletedAt: Date.now(),
+            updatedAt: Date.now(),
+        });
+        const phone: Device = { id: "phone", who: owner };
+        const web: Device = { id: "web", who: owner };
+        await push(t, phone, [starter(groceries), starter(fuel)]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        pass(MINUTE);
+        await push(t, phone, [deleted(fuel)]);
+
+        // One was erased, one the account never held, and one was deleted since.
+        await push(t, web, [starter(groceries), starter(rent), starter(fuel), starter("not-a-starting-one")]);
+        await expect(live(t, owner)).resolves.toStrictEqual([groceries, rent].sort());
+
+        await push(t, { ...web, profileId: WORK }, [starter(groceries)]);
+        await expect(live(t, owner, WORK)).resolves.toStrictEqual([groceries]);
+    });
+
+    it("writes nothing when a device sends its tombstones back", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const phone: Device = { id: "phone", who: owner };
+        await push(t, phone, [entry("old", Date.now())]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        const erased = await pull(t, owner);
+        const { deletedAt = null, updatedAt = 0 } = erased.find((row) => row.localId === "old") ?? {};
+        const { fields } = entry("old", 0);
+
+        await push(t, phone, [{ ...entry("old", updatedAt), deletedAt, fields: { ...fields, note: "" } }]);
+        await expect(pull(t, owner)).resolves.toStrictEqual(erased);
     });
 
     it("lets a backup restored since bring its rows back", async () => {

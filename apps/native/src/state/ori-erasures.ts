@@ -13,6 +13,7 @@ import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
 import { authClient, storedCookie } from "@/lib/auth-client";
 import { cloudMutation, reachableUserId } from "@/lib/convex";
+import { requestSyncNudge } from "@/lib/sync-nudge";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 
 import { logged } from "./entry-save";
@@ -155,6 +156,10 @@ const erase = Effect.fn("OriErasures.erase")(function* erase(db: Database, erasu
     // Not before: until its chat is gone, only this says that a change was already saved.
     yield* dropOutcomesUntil(db, userId, askedAt);
     yield* changeErasures(registry, (erasures) => erasures.filter((other) => !isSame(other, erasure)));
+    if (everything === true) {
+        // No pull could run until now, and nothing else wakes the sync for what the other devices wrote since.
+        yield* Effect.sync(requestSyncNudge);
+    }
 }, logged("Failed to erase what the person asked to"));
 
 /** Asks the server for what is waiting, only as the person who wanted it. Safe to repeat. */

@@ -1117,7 +1117,7 @@ export const features = {
         link: "/settings/erase",
         proves: "Erasing everything says what goes, where and what stays, before it is confirmed.",
         says: ["erase all data", "delete everything", "erase my chats with Ori"],
-        steps: [{ press: 'label="Everything"' }, { see: "Shared profiles are not touched" }],
+        steps: [{ press: 'label="Everything"' }, { see: "app settings and shared profiles are kept" }],
     },
     "app-tour": {
         link: "/settings",

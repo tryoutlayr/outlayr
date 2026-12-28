@@ -336,7 +336,13 @@ The phone drops its rows and seeds the default categories. The server does the r
   device: only one in `syncState.erasedDevices` had rows in what was erased.
 - **Default categories share their ids across devices.** One with a `dateCreated` past the
   moment lifts the blank tombstone, and the server keeps the `restoredAt` that phones have no
-  column for.
+  column for. So does one nobody edited, which goes up as `updatedAt` 0. Any phone that sees a
+  default blanked puts it back that way (`seedAfterErase`): the one that erased may not sync.
+  A deleted category keeps its name, which is how the two are told apart.
+- **Settings are erased unless listed** (`KEPT_SETTINGS`). The web keeps rules, paused charges
+  and merchant names in settings no phone declares.
+- **A tombstone sent back is ignored.** Builds before this one stamp a currency on erased rows
+  and push them all; answering each with a new tombstone would never end.
 - **Pulls wait.** `cloud-sync.ts` refuses to pull while this phone still owes an erase, or the
   old rows would come down again.
 - **Profiles that are or were shared are left out** by the server, whatever a phone sends.

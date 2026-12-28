@@ -1,16 +1,17 @@
-import { ERASED_SETTINGS } from "@outlayr/money/erase";
-import { isNotNull, isNull } from "drizzle-orm";
+import { isErasedSetting } from "@outlayr/money/erase";
+import { and, inArray, isNotNull, isNull } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@/db/client";
-import { profiles } from "@/db/schema";
+import { categories, profiles } from "@/db/schema";
 import { transaction } from "@/db/transaction";
 import type { Language } from "@/i18n/languages";
 
 import { Meta } from "./app-meta-core";
-import { seedCategories } from "./categories-core";
+import { SYNCED_META_NAMES } from "./app-meta-registry";
+import { seedCategories, seededRows } from "./categories-core";
 import { forgetTraces, noteResidue } from "./erased-traces";
 import { photoFileName } from "./photo-store-core";
 import { tombstoneProfile } from "./profiles-core";
@@ -61,7 +62,7 @@ export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<
                 }
                 yield* forgetTraces(db, yield* Clock.currentTimeMillis);
                 yield* Meta.remove(db, [
-                    ...ERASED_SETTINGS,
+                    ...SYNCED_META_NAMES.filter(isErasedSetting),
                     "broughtAt",
                     "syncCursor",
                     "syncHeldByLimit",
@@ -74,6 +75,52 @@ export const wipePersonal = Effect.fn("WholeErase.wipe")(function* wipePersonal<
         )
     );
     yield* Effect.sync(() => invalidateAll(SYNCED_TABLES));
+});
+
+// Older than any edit, so a rename or a delete another device has yet to send wins over a row put back here.
+const OLDEST = new Date(0);
+
+/**
+ * Puts back the starting categories an erase blanked, on whichever device sees them first: the one that erased may not
+ * sync, or be the web. One the person deleted keeps its name, and stays deleted.
+ */
+export const seedAfterErase = Effect.fn("WholeErase.seedAfter")(function* seedAfterErase(
+    db: Database,
+    language: Language
+) {
+    const seeds = seededRows(language, OLDEST);
+    const blanked = yield* query(() =>
+        db
+            .select({ id: categories.id })
+            .from(categories)
+            .where(
+                and(
+                    inArray(
+                        categories.id,
+                        seeds.map((seed) => seed.id)
+                    ),
+                    isNotNull(categories.deletedAt),
+                    isNull(categories.name),
+                    isNull(categories.preset)
+                )
+            )
+    );
+    if (blanked.length === 0) {
+        return;
+    }
+    const ids = blanked.map((row) => row.id);
+    yield* withForeignKeysOff(
+        db,
+        transaction(
+            db,
+            Effect.gen(function* putBack() {
+                yield* query(() => db.delete(categories).where(inArray(categories.id, ids)));
+                yield* query(() => db.insert(categories).values(seeds.filter((seed) => ids.includes(seed.id))));
+            }),
+            failed
+        )
+    );
+    yield* Effect.sync(() => invalidateAll(["categories"]));
 });
 
 /** Their ledgers go when the registry next opens or syncs. `kept` are the ones the server left, for being shared. */
