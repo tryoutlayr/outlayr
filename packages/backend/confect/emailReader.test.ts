@@ -273,7 +273,7 @@ describe("readEmail", () => {
             chatOptions.logger.errors("structuredOutput fatal", { error });
             return Promise.reject(error);
         });
-        const logged = (["debug", "error", "info", "log", "warn"] as const).map((level) =>
+        const logged = (["debug", "dir", "error", "info", "log", "warn"] as const).map((level) =>
             vi.spyOn(console, level).mockReturnValue(undefined)
         );
         const send = vi.fn<Parameters<typeof withTracing>[1]>(() => Promise.resolve());
@@ -283,10 +283,12 @@ describe("readEmail", () => {
         expect(result).toStrictEqual({ read: null, status: "providerError" });
         expect(send).toHaveBeenCalledOnce();
         expect(JSON.stringify(send.mock.calls)).not.toContain("ESPIGA");
-        // An Error's message is not in its JSON.
-        const lines = logged.flatMap((spy) =>
-            spy.mock.calls.flat().map((part) => `${String(part)} ${JSON.stringify(part)}`)
+        // JSON leaves out an Error's message.
+        const lines = JSON.stringify(
+            logged.map(({ mock }) => mock.calls),
+            (_key, value: unknown) => (value instanceof Error ? { ...value, message: value.message } : value)
         );
-        expect(lines.join("\n")).not.toContain("ESPIGA");
+        expect(lines).toContain("structuredOutput fatal");
+        expect(lines).not.toContain("ESPIGA");
     });
 });
