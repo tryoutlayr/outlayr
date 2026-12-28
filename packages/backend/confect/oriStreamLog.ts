@@ -48,7 +48,7 @@ export const eraseOriStreams = Effect.fn("OriStreamLog.eraseOriStreams")(functio
     const erasures = yield* Effect.promise(() =>
         db
             .query("oriStreamErasures")
-            .withIndex("by_user_and_erasedAt", (q) => q.eq("userId", userId))
+            .withIndex("by_user_and_thread", (q) => q.eq("userId", userId))
             .collect()
     );
     yield* Effect.promise(() => Promise.all(erasures.map(({ _id }) => db.delete(_id))));
@@ -60,7 +60,7 @@ export const eraseOriThreadStreams = Effect.fn("OriStreamLog.eraseOriThreadStrea
     { db, scheduler }: Pick<MutationCtx, "db" | "scheduler">,
     { threadId, userId }: { threadId: string; userId: string }
 ): Effect.fn.Return<void> {
-    const erasure = { erasedAt: yield* Clock.currentTimeMillis, threadId, userId };
-    yield* Effect.promise(() => db.insert("oriStreamErasures", erasure));
-    yield* Effect.promise(() => scheduler.runAfter(0, internal.oriStreamLog.eraseThread, erasure));
+    const erasedAt = yield* Clock.currentTimeMillis;
+    yield* Effect.promise(() => db.insert("oriStreamErasures", { erasedAt, threadId, userId }));
+    yield* Effect.promise(() => scheduler.runAfter(0, internal.oriStreamLog.eraseThread, { threadId, userId }));
 });

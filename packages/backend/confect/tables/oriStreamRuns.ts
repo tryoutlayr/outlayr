@@ -16,8 +16,6 @@ export default Table.make(() =>
         purgeAt: Schema.Number,
         /** The id the phone chose, unique per person only. */
         runId: Schema.String,
-        /** When the request that writes it began. */
-        startedAt: Schema.Number,
         /** How many chunks are stored; the last one's `seq`. */
         tail: Schema.Number,
         /** Null when a stop arrived before the reply it stops. */

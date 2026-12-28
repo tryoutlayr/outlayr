@@ -22,8 +22,6 @@ export default GroupSpec.make({ experimental_reuseContext: true })
             args: () => ({
                 ...Batch,
                 runId: Schema.String,
-                /** When the request began, to refuse one that a deleted chat overtook. */
-                startedAt: Schema.Number,
                 threadId: Schema.String,
                 userId: Schema.String,
                 writer: Schema.String,
@@ -59,7 +57,7 @@ export default GroupSpec.make({ experimental_reuseContext: true })
     .addFunction(
         FunctionSpec.internalMutation({
             name: "eraseThread",
-            args: () => ({ erasedAt: Schema.Number, threadId: Schema.String, userId: Schema.String }),
+            args: () => ({ threadId: Schema.String, userId: Schema.String }),
             returns: () => Schema.Null,
         })
     )
