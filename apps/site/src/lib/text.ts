@@ -11,6 +11,23 @@ export function paragraphText(block: PortableTextBlock | ConvertedBlock) {
         .join("");
 }
 
+const link = Schema.Struct({ _key: Schema.String, _type: Schema.Literal("link"), href: Schema.String });
+const linkedSpans = Schema.decodeUnknownSync(
+    Schema.Array(Schema.Struct({ marks: Schema.optional(Schema.Array(Schema.String)), text: Schema.String }))
+);
+const isLink = Schema.is(link);
+
+/** Keeps links to the site's own pages as `[label](/path)`, which `Linked` renders. */
+export function linkedText(block: PortableTextBlock) {
+    const defs = Array.isArray(block.markDefs) ? block.markDefs.filter(isLink) : [];
+    return linkedSpans(block.children)
+        .map(({ marks, text }) => {
+            const href = defs.find(({ _key }) => marks?.includes(_key))?.href;
+            return href?.startsWith("/") && !href.startsWith("//") ? `[${text}](${href})` : text;
+        })
+        .join("");
+}
+
 export function headings(body: PortableTextBlock[]) {
     const slugger = new GithubSlugger();
     return body.flatMap((block) => {
