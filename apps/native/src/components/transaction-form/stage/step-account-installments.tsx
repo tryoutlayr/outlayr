@@ -221,7 +221,10 @@ export function StepAccountInstallments({ accounts, onPick, searchable }: StepAc
 export function InstallmentAppMark({ domain }: { domain: string }) {
     const colors = useColors();
     const uri = useMerchantMark(null, domain);
-    return uri === null ? null : (
+    // Holds the logo's place, so the name does not move when it arrives.
+    return uri === null ? (
+        <View style={{ height: TILE, width: TILE }} />
+    ) : (
         <CategoryIconTile color={colors.foreground} icon={null} imageUri={uri} radius={6} size={TILE} type="solid" />
     );
 }
