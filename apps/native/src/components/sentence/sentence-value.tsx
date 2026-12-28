@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import Animated, {
     useAnimatedReaction,
     useAnimatedStyle,
@@ -30,7 +30,8 @@ interface SentenceValueProps {
     children?: ReactNode;
     figure?: SentenceFigure;
     flagged?: boolean;
-    onPress: () => void;
+    /** Leave it out for a fact that is fixed: it reads as plain text, with no rule. */
+    onPress?: () => void;
     pending?: boolean;
     ruleBottom?: number;
     shake?: boolean;
@@ -99,6 +100,36 @@ export function SentenceValue({
         return pending ? "text-muted" : "text-foreground";
     };
 
+    const fact = (
+        <Animated.View className="flex-row items-baseline gap-1.5" entering={valueEntering()} key={identity}>
+            {children}
+            {figure ? (
+                <FlowAmount
+                    amount={figure.amount}
+                    className={cn(textClassName, tone())}
+                    code={figure.code}
+                    prefix={symbolPrefix(currencySymbol(figure.code))}
+                    showCents
+                    still
+                />
+            ) : (
+                <Text className={cn(textClassName, tone())}>{value}</Text>
+            )}
+        </Animated.View>
+    );
+
+    if (!onPress) {
+        return (
+            <View
+                accessibilityLabel={accessibilityLabel}
+                accessibilityValue={{ text: value }}
+                accessible
+                testID={testID}
+            >
+                {fact}
+            </View>
+        );
+    }
     return (
         <Animated.View style={shakeStyle}>
             <Pressable
@@ -110,21 +141,7 @@ export function SentenceValue({
                 testID={testID}
             >
                 <SentenceWash active={active} />
-                <Animated.View className="flex-row items-baseline gap-1.5" entering={valueEntering()} key={identity}>
-                    {children}
-                    {figure ? (
-                        <FlowAmount
-                            amount={figure.amount}
-                            className={cn(textClassName, tone())}
-                            code={figure.code}
-                            prefix={symbolPrefix(currencySymbol(figure.code))}
-                            showCents
-                            still
-                        />
-                    ) : (
-                        <Text className={cn(textClassName, tone())}>{value}</Text>
-                    )}
-                </Animated.View>
+                {fact}
                 <SentenceRule
                     bottom={ruleBottom}
                     color={flagged ? colors.danger : colors.tint}

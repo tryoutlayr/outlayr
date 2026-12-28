@@ -13,7 +13,7 @@ import { convexTest } from "convex-test";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, test, vi } from "vite-plus/test";
 
 import { api, internal } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
@@ -298,6 +298,23 @@ describe("shared answers", () => {
 
         await expect(t.run((ctx) => ctx.db.query("merchantKnowledge").collect())).resolves.toStrictEqual([]);
     });
+});
+
+test("a failed job throws without the provider's own error, which Convex would log", async () => {
+    const t = setup();
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-anthropic-key");
+    vi.stubGlobal("fetch", () =>
+        Promise.resolve(Response.json({ error: { message: "Ana Prueba 1234.56" }, type: "error" }, { status: 400 }))
+    );
+    const { _creationTime, _id, ...row } = queuedRow({});
+    const jobId = await t.run((ctx) => ctx.db.insert("enrichmentJobs", row));
+
+    const failure = await t.action(internal.enrichmentQueue.work, { jobId }).catch(String);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+
+    expect(failure).toContain("Model call failed");
+    expect(failure).not.toContain("Ana Prueba");
 });
 
 describe("model route", () => {

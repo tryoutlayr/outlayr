@@ -48,6 +48,7 @@ interface SentenceBodyProps {
     merchantField?: TransactionMerchantField;
     merchantTile?: ReactNode;
     moveNote?: string;
+    accountFixed?: boolean;
     onAccountPress: () => void;
     coach?: ReactNode;
     notePrompt?: ReactNode;
@@ -55,7 +56,7 @@ interface SentenceBodyProps {
     onCategoryPress: () => void;
     onCurrencyPress: () => void;
     onFeePress: () => void;
-    onKindPress: () => void;
+    onKindPress?: () => void;
     onLayout?: (height: number) => void;
     onMerchantPress: () => void;
     onWhenPress: () => void;
@@ -94,6 +95,7 @@ export function TransactionSentenceBody({
     merchantField,
     merchantTile,
     moveNote,
+    accountFixed,
     onAccountPress,
     onAmountPress,
     onCategoryPress,
@@ -160,6 +162,7 @@ export function TransactionSentenceBody({
                     merchant={merchant}
                     merchantField={merchantField}
                     merchantTile={merchantTile}
+                    accountFixed={accountFixed}
                     onAccountPress={onAccountPress}
                     onAmountPress={onAmountPress}
                     onCategoryPress={onCategoryPress}

@@ -83,12 +83,15 @@ interface TransactionSentenceProps {
     /** Set while the name is the step: the slot becomes the field the keyboard types into. */
     merchantField?: TransactionMerchantField;
     merchantTile?: ReactNode;
+    /** Reads as plain text: a plan's purchase stays on its account. */
+    accountFixed?: boolean;
     onAccountPress: () => void;
     onAmountPress: () => void;
     onCategoryPress: () => void;
     onCurrencyPress: () => void;
     onFeePress: () => void;
-    onKindPress: () => void;
+    /** Left out where the entry has to stay an expense. */
+    onKindPress?: () => void;
     onMerchantPress: () => void;
     onWhenPress: () => void;
     paidVia?: TransactionPaidViaClause;
@@ -119,6 +122,7 @@ export function TransactionSentence({
     merchant,
     merchantField,
     merchantTile,
+    accountFixed = false,
     onAccountPress,
     onAmountPress,
     onCategoryPress,
@@ -208,7 +212,7 @@ export function TransactionSentence({
             slots={{
                 ...people?.slots,
                 account:
-                    account === null ? (
+                    account === null && !accountFixed ? (
                         <SentenceBlank
                             accessibilityLabel={labels.account.field}
                             active={activeSlot === "account"}
@@ -221,8 +225,8 @@ export function TransactionSentence({
                         <SentenceValue
                             accessibilityLabel={labels.account.field}
                             active={activeSlot === "account"}
-                            onPress={onAccountPress}
-                            value={account}
+                            onPress={accountFixed ? undefined : onAccountPress}
+                            value={account ?? labels.account.blank}
                         >
                             {accountTile}
                         </SentenceValue>

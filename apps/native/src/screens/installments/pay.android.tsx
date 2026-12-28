@@ -4,11 +4,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AmountEntrySheet } from "@/components/amount-entry-sheet";
 import { HeroNumber } from "@/components/amount-text";
-import { FilledButton } from "@/components/filled-button";
 import { InlineFailure } from "@/components/form/inline-failure";
 import { OutlinedDateField } from "@/components/material/outlined-date-field";
 import { OutlinedSelectField } from "@/components/material/outlined-field";
 import { MonoLabel } from "@/components/mono-label";
+import { SaveBar } from "@/components/save-bar";
 import { SheetHeader, SheetHeaderIconButton } from "@/components/sheet-header";
 import { Text } from "@/components/text";
 import { useNow } from "@/data/use-now";
@@ -26,7 +26,6 @@ function fieldValue(value: string) {
     );
 }
 
-/** Not pinned to the foot: a sheet is as tall as its largest detent, so it would rest off screen. */
 export function PayInstallment({ all, fromPush, planId }: { all: boolean; fromPush?: string; planId: string }) {
     const props = usePayEntry(planId, all, fromPush);
     return props === null ? null : <PayForm {...props} />;
@@ -86,7 +85,7 @@ function PayForm(props: PayFormProps) {
             </SheetHeader>
             <ScrollView
                 className="flex-1"
-                contentContainerStyle={{ paddingBottom: insets.bottom + 16, paddingHorizontal: 16 }}
+                contentContainerStyle={{ paddingBottom: pickingFrom ? insets.bottom + 16 : 16, paddingHorizontal: 16 }}
             >
                 {pickingFrom ? (
                     <View>
@@ -162,13 +161,17 @@ function PayForm(props: PayFormProps) {
                                 withTime
                             />
                         ) : null}
-                        <View className="pt-2">
-                            <InlineFailure message={failure} />
-                            <FilledButton busy={busy} disabled={busy || !canPay} label={ctaLabel} onPress={confirm} />
-                        </View>
                     </View>
                 )}
             </ScrollView>
+            {pickingFrom ? null : (
+                <>
+                    <View className="px-4">
+                        <InlineFailure message={failure} />
+                    </View>
+                    <SaveBar busy={busy} disabled={busy || !canPay} label={ctaLabel} onPress={confirm} />
+                </>
+            )}
 
             <AmountEntrySheet
                 code={plan.currency}

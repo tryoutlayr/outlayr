@@ -9,6 +9,7 @@ import { deadline } from "./deadline";
 import { failedCall, modelCallError } from "./errors";
 import type { TextModel } from "./model";
 import type { WebSearch } from "./provider";
+import { quietErrors } from "./quiet-logger";
 import { webSearchCount } from "./tracing";
 
 interface Prompt {
@@ -27,6 +28,7 @@ const OUTLAYR_INSTRUCTIONS = [
 const callOptions = (model: TextModel, prompt: Prompt, abortController: AbortController) => ({
     abortController,
     adapter: model.adapter,
+    debug: quietErrors,
     messages: [...prompt.messages],
     middleware: model.middleware === undefined ? undefined : [...model.middleware()],
     modelOptions: model.modelOptions,

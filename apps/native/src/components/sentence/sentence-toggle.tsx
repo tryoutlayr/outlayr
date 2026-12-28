@@ -12,7 +12,8 @@ const SWAP_GLYPH = 13;
 
 interface SentenceToggleProps {
     accessibilityLabel: string;
-    onPress: () => void;
+    /** Leave it out where the value is fixed: it reads as plain text. */
+    onPress?: () => void;
     value: string;
 }
 
@@ -20,7 +21,11 @@ interface SentenceToggleProps {
 export function SentenceToggle({ accessibilityLabel, onPress, value }: SentenceToggleProps) {
     const { ruleBottom, textClassName } = useSentenceStyle();
     const colors = useColors();
+    const label = <Text className={cn(textClassName, "text-foreground")}>{value}</Text>;
 
+    if (!onPress) {
+        return label;
+    }
     return (
         <Pressable
             accessibilityLabel={accessibilityLabel}
@@ -29,7 +34,7 @@ export function SentenceToggle({ accessibilityLabel, onPress, value }: SentenceT
             onPress={onPress}
         >
             <View className="flex-row items-baseline gap-1.5">
-                <Text className={cn(textClassName, "text-foreground")}>{value}</Text>
+                {label}
                 <HugeiconsIcon color={colors.tint} icon={ArrowDataTransferVerticalIcon} size={SWAP_GLYPH} />
             </View>
             <View
