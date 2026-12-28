@@ -35,6 +35,7 @@ import { useOnChange } from "@/lib/lifecycle";
 import { useColors } from "@/theme/use-colors";
 
 import { fateLines, stageLine } from "./chat-wording";
+import { FAILURE_KEY } from "./failure-wording";
 import { Arriving, ArrivingRow, ShownRowsContext } from "./ori-arrival";
 import { draftArrives, draftCount, draftTitle, OriChangeRow, OriDraftTitle } from "./ori-changes";
 import type { OriChange, OriChat, OriChatViewProps, OriDraft, OriTurn } from "./ori-chat-props";
@@ -44,7 +45,6 @@ import { FittingExamples } from "./ori-examples";
 import { OriListening } from "./ori-listening";
 import { OriNewsRow } from "./ori-news-row";
 import { OriNotice } from "./ori-notice";
-import { FAILURE_KEY } from "./ori-screen-view";
 import { OriStage } from "./ori-stage";
 import { OriTodayView } from "./ori-today";
 import { OriTurnRow } from "./ori-turn";

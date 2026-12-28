@@ -4,15 +4,22 @@ import type { ReactNode, RefObject } from "react";
 import type { SharedValue } from "react-native-reanimated";
 
 import type { Brand } from "@/domain/ori-brand";
+import type { TransactionIdentity } from "@/domain/transaction-identity";
 import type { PhotoSource, VoiceFailure } from "@/hooks/use-voice-entry";
 
 import type { OriInputHandle } from "./ori-dock";
-import type { OriPhoto } from "./ori-header";
 import type { TodayProps } from "./ori-today";
+
+export interface OriPhoto {
+    height: number;
+    uri: string;
+    width: number;
+}
 
 /** Only what the server or the phone reported. A stage that takes long stays until the next one is reported. */
 export type OriStage =
-    | { kind: "hearing" | "preparing" | "readingPhoto" | "readingWords" | "received" }
+    /** `sending` until the server has the message, and `received` from then on. */
+    | { kind: "hearing" | "preparing" | "readingPhoto" | "readingWords" | "received" | "sending" }
     | { company: string; kind: "lookingUp" };
 
 /** What one reply did to the changes, for its line under the words. */
@@ -78,7 +85,9 @@ export type OriCompany =
     | { brand: Brand; kind: "found"; uri: string }
     | { brand: Brand; kind: "noPicture"; trying: boolean }
     | { company: string; kind: "lookingUp" }
-    | { kind: "none" };
+    | { kind: "none" }
+    /** Where an entry was made. Its category holds the place, as in the Log, until a logo comes, if one does. */
+    | { identity: TransactionIdentity; kind: "store"; uri: string | null };
 
 export interface OriChange {
     /** Set only when the reply moved it from one amount to another. */
@@ -114,8 +123,8 @@ export interface OriDraft {
     changes: readonly OriChange[];
     saving: boolean;
     /**
-     * No field can move any more, so Save shows. A logo still being looked up does not hold it back, and neither does
-     * a failed or stopped correction, which leaves the changes as they were.
+     * The reply ended, so no field can move any more and Save shows. The phone looks companies and logos up on its own
+     * and never holds this back. Neither does a failed or stopped correction, which leaves the changes as they were.
      */
     settled: boolean;
 }

@@ -269,6 +269,14 @@ const oriChat = {
             fr: "Message reçu",
             pt: "Mensagem recebida",
         }),
+        "chat.stage.sending": t({
+            en: "Sending your message",
+            de: "Nachricht wird gesendet",
+            es: "Enviando tu mensaje",
+            fr: "Envoi de votre message",
+            pt: "Enviando sua mensagem",
+            "pt-PT": "A enviar a sua mensagem",
+        }),
         "chat.stop": t({
             en: "Stop",
             de: "Stoppen",

@@ -265,7 +265,7 @@ export const ROOT_STACK: readonly { group: RootStackGroup; screens: readonly Roo
             { chrome: "fullModal", name: "pro-tutorial" },
             { chrome: "entrySheet", name: "transactions/[id]" },
             { chrome: "entrySheet", name: "transactions/transfers/[id]" },
-            { chrome: "bareModal", name: "transactions/voice" },
+            { chrome: "modal", name: "transactions/voice", titleKey: "appIcon.ori.label" },
             { chrome: "sheet", detent: 0.72, name: "transactions/ori-chats", titleKey: "oriChats.title" },
             { chrome: "bareModal", name: "transactions/dictate" },
             { chrome: "bareModal", name: "transactions/scan" },

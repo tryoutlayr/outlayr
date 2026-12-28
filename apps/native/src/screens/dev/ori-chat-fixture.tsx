@@ -141,7 +141,6 @@ const DONE: OriReply = {
 };
 
 const work = (stage: Extract<OriReply, { kind: "working" }>["stage"]): OriReply => ({ kind: "working", stage });
-const LOOKING = work({ company: "Takenos", kind: "lookingUp" });
 const FOUND = { brand: TAKENOS, kind: "found", uri: LOGO } as const;
 const SEARCHING = { company: "Takenos", kind: "lookingUp" } as const;
 
@@ -162,6 +161,7 @@ const alone = (now: number, reply: OriReply, draft: OriDraft | null, text = FIRS
 /** One reply from the message to the end, as the server reports it. */
 const correctionSteps = (now: number): OriChat[] => [
     { ...correction(now, DONE, draftOf(true, account(), purchase())), turns: turnsBefore(now) },
+    correction(now, work({ kind: "sending" }), draftOf(false, account(), purchase())),
     correction(now, work({ kind: "received" }), draftOf(false, account(), purchase())),
     correction(now, work({ kind: "readingWords" }), draftOf(false, account(), purchase())),
     correction(now, work({ kind: "preparing" }), draftOf(false, account(), purchase())),
@@ -171,7 +171,7 @@ const correctionSteps = (now: number): OriChat[] => [
         draftOf(false, account({ ...CORRECTED, money: { amount: null, currency: USD } }), purchase())
     ),
     correction(now, work({ kind: "preparing" }), draftOf(false, account(CORRECTED), purchase())),
-    correction(now, LOOKING, draftOf(false, account({ ...CORRECTED, company: SEARCHING }), purchase())),
+    correction(now, DONE, draftOf(true, account({ ...CORRECTED, company: SEARCHING }), purchase())),
     correction(now, DONE, draftOf(true, account({ ...CORRECTED, company: FOUND }), purchase())),
 ];
 
@@ -199,6 +199,7 @@ const firstSteps = (now: number): OriChat[] => {
     };
     return [
         { draft: null, id: "chat", queue: [], turns: [] },
+        alone(now, work({ kind: "sending" }), null),
         alone(now, work({ kind: "received" }), null),
         alone(now, work({ kind: "readingWords" }), null),
         alone(now, preparing, null),
@@ -215,7 +216,7 @@ const firstSteps = (now: number): OriChat[] => {
             draftOf(false, opened, purchase({ detail: "Gasto", money: { amount: null, currency: VES }, touched: true }))
         ),
         alone(now, preparing, draftOf(false, opened, purchase({ touched: true }))),
-        alone(now, LOOKING, draftOf(false, { ...opened, company: SEARCHING }, purchase({ touched: true }))),
+        alone(now, done, draftOf(true, { ...opened, company: SEARCHING }, purchase({ touched: true }))),
         alone(now, done, draftOf(true, { ...opened, company: FOUND }, purchase({ touched: true }))),
     ];
 };
@@ -356,7 +357,7 @@ const STATES = {
         ],
     }),
     queue: (now) => ({
-        ...correction(now, LOOKING, draftOf(false, account({ ...CORRECTED, company: SEARCHING }), purchase())),
+        ...correction(now, work({ kind: "preparing" }), draftOf(false, account(CORRECTED), purchase())),
         queue: [
             "Y el gasto fue ayer.",
             "Ponle la etiqueta salud.",

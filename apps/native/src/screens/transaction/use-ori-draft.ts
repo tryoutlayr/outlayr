@@ -8,25 +8,43 @@ import { usePendingDeletes } from "@/data/use-deferred-delete";
 import { useInsightsCalendar } from "@/data/use-insights";
 import { useNow } from "@/data/use-now";
 import type { Database } from "@/db/client";
+import { pendingCategoryFor } from "@/domain/category-presets";
 import { formatRelativeDay } from "@/domain/dates";
 import type { Brand } from "@/domain/ori-brand";
 import { proposalOf } from "@/domain/ori-chat";
 import type { WaitingChange } from "@/domain/ori-chat";
 import { draftRows, draftSave, stillSuggested } from "@/domain/ori-draft";
 import type { DraftRow, ReviewedByKey } from "@/domain/ori-draft";
-import { isChosen, resolveOriPlan, standingChoices, toggled, withBrand } from "@/domain/ori-plan";
-import type { OriPlanInput, PlanBrands, PlanChoices, PlanWrite } from "@/domain/ori-plan";
-import { resolveVoiceDraft, spokenDateToLocal } from "@/domain/voice-entry";
+import {
+    filingKey,
+    isChosen,
+    resolveOriPlan,
+    standingChoices,
+    toggled,
+    withBrand,
+    withCompanyBrands,
+} from "@/domain/ori-plan";
+import type { Filing, OriPlanInput, PlanBrands, PlanChoices, PlanWrite } from "@/domain/ori-plan";
+import { foldName, resolveVoiceDraft, spokenDateToLocal } from "@/domain/voice-entry";
+import type { ResolvedVoiceEntry } from "@/domain/voice-entry";
 import { applyVoiceCorrections } from "@/domain/voice-review";
 import type { VoiceCorrections, VoiceEntryCorrections, VoiceTransferCorrections } from "@/domain/voice-review";
 import { useProLocked } from "@/hooks/use-pro-locked";
 import { useLanguage, useTranslation } from "@/i18n/context";
+import { companyBrands } from "@/lib/company-brand";
 
 import { useResolvedPhase } from "./use-resolved-phase";
 
-/** What the join adds: `company`, `guess`, and what a single change opens. */
+/** An expense or income of a change: one already in the ledger, or a new one as far as it has arrived. */
+export type SeenEntry =
+    | { id: string; kind: "saved" }
+    | ({ kind: "new" } & Pick<ResolvedVoiceEntry, "categoryId" | "domain" | "merchant" | "pendingCategory">);
+
+/** What the screen adds: `company`, `guess`, and what a single change opens. */
 export interface OriDraftChange extends Omit<OriChange, "company" | "edit" | "fields" | "guess"> {
     changeId: string;
+    /** Null for what is not an expense or income. */
+    entry: SeenEntry | null;
     /** What a save would write, for its logo. Null while it arrives and when it cannot be saved. */
     write: PlanWrite | null;
 }
@@ -40,6 +58,12 @@ const isGain = (write: PlanWrite) => {
     }
     return write.do === "addAccount" && write.kind === "asset";
 };
+
+function entryOf(write: PlanWrite | null): SeenEntry | null {
+    return (write?.do === "edit" || write?.do === "delete") && write.item.kind === "entry"
+        ? { id: write.item.id, kind: "saved" }
+        : null;
+}
 
 const sameMoney = (a: OriChange["money"], b: OriChange["money"]) =>
     a?.amount === b?.amount && a?.currency === b?.currency;
@@ -79,12 +103,14 @@ export function useOriDraft(
         return reply === null ? null : { now, read: readOriPlanLedger(db, now, pending) };
     });
     const signature = [revision, last?.turn, ...whole.map(({ id }) => id)].join(",");
+    // Without the revision: the companies are looked up once for each plan, and their answers read it again.
+    const steps = useResolvedPhase(whole.map(({ id }) => id).join(","), () => whole.flatMap(({ step }) => step ?? []));
     const resolved = useResolvedPhase(signature, () => {
         if (ledger === null) {
             return null;
         }
         const { now, read } = ledger;
-        const plan = whole.flatMap(({ step }) => step ?? []);
+        const plan = withCompanyBrands(steps, companyBrands);
         return {
             bases: new Map(
                 whole.flatMap(({ id, step }) =>
@@ -133,6 +159,7 @@ export function useOriDraft(
             changeId: change.id,
             checked: alone ? null : isChosen(row, standing),
             detail: write === null ? "" : detailOf(write, wording),
+            entry: read_?.kind === "entry" ? { ...read_, kind: "new" } : entryOf(write),
             gain: write !== null && isGain(write),
             key: row.key,
             money,
@@ -166,6 +193,10 @@ export function useOriDraft(
             transfer: t("transfers.title"),
         };
         const legs = [fromAccountName, toAccountName].filter(Boolean).join(" → ");
+        const filed = categoryName ? foldName(categoryName) : null;
+        const category = context.categories.find(
+            ({ income: gains, name }) => gains === (income === true) && foldName(name ?? "") === filed
+        );
         return [
             {
                 before: null,
@@ -179,6 +210,19 @@ export function useOriDraft(
                 ]
                     .filter(Boolean)
                     .join(" · "),
+                entry:
+                    kind === "entry"
+                        ? {
+                              categoryId: category?.id ?? null,
+                              domain: null,
+                              kind: "new",
+                              merchant: merchant ?? "",
+                              pendingCategory:
+                                  categoryName && category === undefined
+                                      ? pendingCategoryFor(categoryName, null)
+                                      : null,
+                          }
+                        : null,
                 gain: income === true,
                 key,
                 money:
@@ -223,11 +267,20 @@ export function useOriDraft(
         draft,
         editEntry: (key: string, patch: VoiceEntryCorrections) =>
             correct(key, (corrections) => ({ ...corrections, entry: { ...corrections.entry, ...patch } })),
+        /** Every new entry of the same place, as one answer settles them all. */
+        fileLike: (unfiled: ResolvedVoiceEntry, category: Filing) => {
+            for (const { problem, key } of listed) {
+                if (problem?.kind === "needsCategory" && filingKey(problem.draft) === filingKey(unfiled)) {
+                    correct(key, (corrections) => ({ ...corrections, entry: { ...corrections.entry, category } }));
+                }
+            }
+        },
         editTransfer: (key: string, patch: VoiceTransferCorrections) =>
             correct(key, (corrections) => ({ ...corrections, transfer: { ...corrections.transfer, ...patch } })),
         locked,
         /** After a save that found the ledger changed. */
         reread: () => reread((count) => count + 1),
+        rows,
         /** `brand` is the answer Save itself gives to the one brand it asks about. */
         save: (answer?: { brand: Brand; key: string }) => {
             if (answer === undefined || resolved === null) {
@@ -241,13 +294,16 @@ export function useOriDraft(
             single === null || only === undefined
                 ? null
                 : {
+                      absorbed: only.absorbed,
                       changeId: only.change.id,
                       draft: applyVoiceCorrections(single.base, single.corrections),
                       key: only.row.key,
-                      receipt: only.change.receipt,
+                      /** The accounts of a transfer as they were said, for one the ledger does not have. */
+                      said: single.draft.kind === "transfer" ? single.draft : null,
                       suggested: stillSuggested(single),
-                      turn: only.change.turn,
                   },
+        /** The plan as it was said, the same one until another change arrives. */
+        steps,
         toggle: (key: string) => setChoices((before) => toggled(listed, standingChoices(listed, before), key)),
     };
 }

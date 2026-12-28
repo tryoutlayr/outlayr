@@ -1,7 +1,7 @@
 import { useNavigation, useRouter } from "expo-router";
 import { Shimmer } from "panelui-native/components/shimmer";
 import type React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import Animated, {
     FadeIn,
     FadeOut,
@@ -17,7 +17,10 @@ import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AiConsentGate } from "@/components/ai-consent";
+import { CloseToolbar } from "@/components/close-toolbar";
 import { ModalClose } from "@/components/modal-close";
+import { FAILURE_KEY } from "@/components/ori/failure-wording";
+import { ScreenHeader } from "@/components/screen-header";
 import { OriVoice } from "@/components/voice/ori-voice";
 import type { OriState } from "@/components/voice/ori-voice";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -25,7 +28,7 @@ import { useAiConsent } from "@/data/settings";
 import type { AuthGate } from "@/domain/auth-gate";
 import type { ResolvedVoiceEntry } from "@/domain/voice-entry";
 import { useAiGate } from "@/hooks/use-ai-gate";
-import type { VoiceFailure, VoicePhase } from "@/hooks/use-voice-entry";
+import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useWhen } from "@/lib/lifecycle";
@@ -38,22 +41,6 @@ import { useVoiceRecorder } from "./use-voice-recorder";
 
 const ORI_SIZE = 150;
 const ORI_PRESS_SCALE = 0.96;
-
-const FAILURE_KEY = {
-    cameraDenied: "receipt.failed.denied",
-    denied: "voice.failed.denied",
-    noCamera: "receipt.failed.noCamera",
-    notConfigured: "voice.failed.notConfigured",
-    notEntitled: "voice.failed.notEntitled",
-    offline: "voice.failed.offline",
-    provider: "voice.failed.provider",
-    rateLimited: "voice.failed.rateLimited",
-    silent: "voice.failed.silent",
-    timeout: "voice.failed.timeout",
-    unauthenticated: "voice.failed.unauthenticated",
-    unclear: "voice.failed.unclear",
-    unreadable: "receipt.failed.unreadable",
-} as const satisfies Record<VoiceFailure, string>;
 
 function oriStateOf(phase: VoicePhase): OriState {
     switch (phase.kind) {
@@ -89,14 +76,17 @@ function VoiceShell({
     /** Leaving under a save would land its callbacks on the wrong route. */
     closeDisabled?: boolean;
     contentClassName?: string;
-    onClose: () => void;
+    /** Null under a native bar, which has its own. */
+    onClose: (() => void) | null;
     overlay?: React.ReactNode;
 }) {
     const t = useTranslation();
     const insets = useSafeAreaInsets();
     return (
         <View className="bg-background flex-1">
-            <ModalClose accessibilityLabel={t("voice.close")} disabled={closeDisabled} onPress={onClose} />
+            {onClose === null ? null : (
+                <ModalClose accessibilityLabel={t("voice.close")} disabled={closeDisabled} onPress={onClose} />
+            )}
             <View className={contentClassName}>{children}</View>
             <View className="gap-2 px-5" style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
                 {bottom}
@@ -188,7 +178,7 @@ function LiveCaption({ caret, text }: { caret: boolean; text: string }) {
     );
 }
 
-function VoiceGateScreen({ gate }: { gate: Exclude<AuthGate, "signed-in"> }) {
+function VoiceGateScreen({ bar, gate }: { bar: boolean; gate: Exclude<AuthGate, "signed-in"> }) {
     const router = useRouter();
     const t = useTranslation();
     let status = t("voice.state.starting");
@@ -198,7 +188,7 @@ function VoiceGateScreen({ gate }: { gate: Exclude<AuthGate, "signed-in"> }) {
         status = t("voice.failed.unauthenticated");
     }
     return (
-        <VoiceShell bottom={null} onClose={() => router.back()}>
+        <VoiceShell bottom={null} onClose={bar ? null : () => router.back()}>
             <OriVoice size={ORI_SIZE} state={gate === "restoring" ? "idle" : "failed"} />
             <StatusLine waiting={gate === "restoring"}>{status}</StatusLine>
         </VoiceShell>
@@ -270,18 +260,39 @@ function OnboardingRecorder({ onEntry }: OnboardingVoiceProps) {
 }
 
 /** The recorder and thread need a cloud session, an account's or a Pro guest's; consent comes first. */
-export function VoiceGate({ children }: { children: React.ReactNode }) {
+export function VoiceGate({ bar = false, children }: { bar?: boolean; children: React.ReactNode }) {
     const gate = useAiGate();
     const consent = useAiConsent(useDatabase());
-    if (gate === "signed-in") {
-        if (consent !== "allowed") {
-            return <AiConsentGate ask="voice" />;
-        }
+    if (gate === "signed-in" && consent === "allowed") {
         return children;
     }
-    return <VoiceGateScreen gate={gate} />;
+    return (
+        <>
+            {bar ? <GateBar /> : null}
+            {gate === "signed-in" ? <AiConsentGate ask="voice" /> : <VoiceGateScreen bar={bar} gate={gate} />}
+        </>
+    );
+}
+
+/** The bar the chat takes over. iOS remounts a modal whose bar appears after it opened. */
+function GateBar() {
+    return (
+        <>
+            <ScreenHeader />
+            {/* On Android the modal's own X is the navigation icon. */}
+            {Platform.OS === "android" ? null : <CloseToolbar placement="left" />}
+        </>
+    );
 }
 
 export function VoiceEntryScreen({ onEntry }: Partial<OnboardingVoiceProps>) {
-    return <VoiceGate>{onEntry ? <OnboardingRecorder onEntry={onEntry} /> : <OriVoiceScreen />}</VoiceGate>;
+    return onEntry ? (
+        <VoiceGate>
+            <OnboardingRecorder onEntry={onEntry} />
+        </VoiceGate>
+    ) : (
+        <VoiceGate bar>
+            <OriVoiceScreen />
+        </VoiceGate>
+    );
 }

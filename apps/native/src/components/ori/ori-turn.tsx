@@ -10,6 +10,7 @@ import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
 import Globe02Icon from "@hugeicons-pro/core-stroke-rounded/Globe02Icon";
 import ScanImageIcon from "@hugeicons-pro/core-stroke-rounded/ScanImageIcon";
 import SearchList01Icon from "@hugeicons-pro/core-stroke-rounded/SearchList01Icon";
+import SentIcon from "@hugeicons-pro/core-stroke-rounded/SentIcon";
 import StopCircleIcon from "@hugeicons-pro/core-stroke-rounded/StopCircleIcon";
 import TickDouble02Icon from "@hugeicons-pro/core-stroke-rounded/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
@@ -30,10 +31,9 @@ import { useColors } from "@/theme/use-colors";
 
 import { fateLines, stageLine } from "./chat-wording";
 import type { FateLine } from "./chat-wording";
+import { FAILURE_KEY } from "./failure-wording";
 import { Arriving } from "./ori-arrival";
-import type { OriChoice, OriReply, OriStage, OriTurn } from "./ori-chat-props";
-import type { OriPhoto } from "./ori-header";
-import { FAILURE_KEY } from "./ori-screen-view";
+import type { OriChoice, OriPhoto, OriReply, OriStage, OriTurn } from "./ori-chat-props";
 import { useOriMoney } from "./use-ori-money";
 
 type Icon = ComponentProps<typeof HugeiconsIcon>["icon"];
@@ -56,6 +56,7 @@ const STAGE_ICON = {
     readingPhoto: ScanImageIcon,
     readingWords: SearchList01Icon,
     received: TickDouble02Icon,
+    sending: SentIcon,
 } as const satisfies Record<OriStage["kind"], Icon>;
 
 const FATE_LOOK = {

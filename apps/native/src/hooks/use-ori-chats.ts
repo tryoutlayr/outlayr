@@ -1,17 +1,10 @@
+import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation, usePaginatedQuery_experimental } from "convex/react";
-import { makeFunctionReference } from "convex/server";
-import type { PaginationOptions, PaginationResult } from "convex/server";
 
 import { cloudRuntime } from "@/lib/cloud-runtime";
 import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 
 const PAGE_SIZE = 30;
-
-// By name until `api.oriChats` is on this branch: swap both for `api.oriChats.list` and `api.oriChats.remove`.
-const LIST = makeFunctionReference<"query", { paginationOpts: PaginationOptions }, PaginationResult<OriChat>>(
-    "oriChats:list"
-);
-const REMOVE = makeFunctionReference<"mutation", { threadId: string }, null>("oriChats:remove");
 
 export interface OriChat {
     readonly lastActiveAt: number;
@@ -35,11 +28,11 @@ export interface OriChats {
 function useConvexOriChats(): OriChats {
     const authenticated = useCloudAuthenticated();
     const offline = useCloudSocketDown();
-    const remove = useMutation(REMOVE);
+    const remove = useMutation(api.oriChats.remove);
     const { canLoadMore, data, loadMore, status } = usePaginatedQuery_experimental({
         args: authenticated ? {} : "skip",
         initialNumItems: PAGE_SIZE,
-        query: LIST,
+        query: api.oriChats.list,
     });
     return {
         chats: data,

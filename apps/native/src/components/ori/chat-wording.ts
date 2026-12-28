@@ -13,6 +13,7 @@ const STAGE_KEY = {
     readingPhoto: "chat.stage.readingPhoto",
     readingWords: "chat.stage.readingWords",
     received: "chat.stage.received",
+    sending: "chat.stage.sending",
 } as const satisfies Record<Exclude<OriStage["kind"], "lookingUp" | "preparing">, TranslatableKey>;
 
 /** A reply may turn out to be only words, so it is a change once the first one is being written. */

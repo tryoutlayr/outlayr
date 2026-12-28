@@ -4,47 +4,40 @@ import { useRef } from "react";
 
 import type { Database } from "@/db/client";
 import { accountBrandStates, addsAccount } from "@/domain/ori-plan";
-import type { AccountBrandState, CompanyBrands, PlanReading } from "@/domain/ori-plan";
-import type { UnsavedWork } from "@/domain/voice-review";
-import type { Reviewed, VoicePhase } from "@/hooks/use-voice-entry";
+import type { AccountBrandState, CompanyBrands, PlanRow } from "@/domain/ori-plan";
 import type { PlanStep } from "@/lib/cloud-ai";
 import { brandPicturesAtom, companyBrandsAtom } from "@/state/account-brands";
 import { logoDomainsKey } from "@/state/merchant-logos";
 
-type Planned<Context> = Extract<VoicePhase<Context>, { kind: "planned" }>;
-
 const NO_ANSWERS: CompanyBrands = new Map();
-const NO_PLAN: readonly PlanStep[] = [];
 
 /**
  * Looks up the companies behind the new accounts on screen, and says how each row stands. An answer reads the plan
  * again, under the brands picked by hand, so one that comes late never replaces what the person chose.
  */
-export function useAccountBrands<Context>(
+export function useAccountBrands(
     db: Database,
     {
-        readPlan,
-        replacePlan,
-        reviewed,
+        reread,
+        rows,
         saving,
-        work,
+        steps,
     }: {
-        readPlan: (planned: Planned<Context>) => PlanReading;
-        replacePlan: (next: PlanReading, planned: Planned<Context>) => void;
-        reviewed: Reviewed<Context> | null;
+        reread: () => void;
+        rows: readonly PlanRow[];
         saving: boolean;
-        work: UnsavedWork | null;
+        /** The plan the rows were read from: the same one until it says something else. */
+        steps: readonly PlanStep[];
     }
 ): ReadonlyMap<string, AccountBrandState> {
-    const rows = work?.kind === "plan" ? work.rows.filter(addsAccount) : [];
-    const plan = reviewed?.phase.kind === "planned" ? reviewed.phase.plan : NO_PLAN;
+    const accounts = rows.filter(addsAccount);
     const companies = logoDomainsKey(
-        rows.flatMap(({ write: { brand, company, maybe } }) =>
+        accounts.flatMap(({ write: { brand, company, maybe } }) =>
             brand === null && maybe === null ? (company ?? []) : []
         )
     );
-    const domains = logoDomainsKey(rows.flatMap(({ write: { brand, maybe } }) => (brand ?? maybe)?.domain ?? []));
-    const lookups = companyBrandsAtom(db)(plan)(companies);
+    const domains = logoDomainsKey(accounts.flatMap(({ write: { brand, maybe } }) => (brand ?? maybe)?.domain ?? []));
+    const lookups = companyBrandsAtom(db)(steps)(companies);
     const result = useAtomValue(lookups);
     const pictures = useAtomValue(brandPicturesAtom(domains));
     // Once each: a row that cannot take its answer, for a name already in use, stays on the list. Every render hears
@@ -54,20 +47,16 @@ export function useAccountBrands<Context>(
     useAtomSubscribe(
         lookups,
         (next) => {
-            const planned = reviewed?.phase;
             // What is being saved is what was read when the button was tapped.
-            if (saving || planned?.kind !== "planned" || !AsyncResult.isSuccess(next)) {
-                return;
-            }
-            if (next.value === applied.current) {
+            if (saving || !AsyncResult.isSuccess(next) || next.value === applied.current) {
                 return;
             }
             applied.current = next.value;
-            const isAnswered = planned.plan.some(
+            const isAnswered = steps.some(
                 (step) => step.do === "account" && step.company !== undefined && next.value.get(step.company)
             );
             if (isAnswered) {
-                replacePlan(readPlan(planned), planned);
+                reread();
             }
         },
         { immediate: true }

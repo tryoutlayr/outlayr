@@ -158,11 +158,16 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
         if (filing === null) {
             return yield* new OriPlanStale();
         }
+        const { kept } = write;
         const commit: EntryCommit = {
+            attachments:
+                kept === undefined || kept.imageUri === null
+                    ? []
+                    : [{ id: null, imageKey: null, imageUri: kept.imageUri, name: null }],
             db,
-            draft: voiceEntryDraft(draft, filing.categoryId),
+            draft: { ...voiceEntryDraft(draft, filing.categoryId), receipt: kept?.receipt },
             pendingCategory: filing.pendingCategory ?? undefined,
-            source: "voice",
+            source: kept === undefined ? "voice" : "scan",
         };
         const id = yield* writeEntry(commit);
         if (draft.recurrence !== null) {

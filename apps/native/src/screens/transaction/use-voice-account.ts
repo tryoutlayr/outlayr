@@ -9,12 +9,10 @@ import type { PaywallTrigger } from "@/domain/paywall-trigger";
 import { savableEntry, stillCurrent } from "@/domain/voice-entry";
 import type { ResolvedVoiceEntry } from "@/domain/voice-entry";
 import { useAccountSaveCapped, useCurrencyBlocked } from "@/hooks/use-pro-gate";
-import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { useLatest } from "@/lib/lifecycle";
 import { createAccountCommand } from "@/state/accounts-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
 
-type Filing = NonNullable<ReturnType<typeof savableEntry>>;
 type Trigger = Extract<typeof PaywallTrigger.Type, "accounts" | "currencies" | "installment_apps">;
 
 interface VoiceAccountArgs {
@@ -28,8 +26,9 @@ interface VoiceAccountArgs {
     newAccountRef: RefObject<BottomSheetModal | null>;
     onPaywall: (trigger: Trigger) => void;
     onPick: (accountId: string) => void;
-    onSave: (draft: ResolvedVoiceEntry, filing: Filing) => void;
-    phase: VoicePhase;
+    onSave: (draft: ResolvedVoiceEntry) => void;
+    /** Another one is another entry, even with the same words. */
+    request: string | null;
 }
 
 /**
@@ -46,14 +45,13 @@ export function useVoiceAccount({
     onPaywall,
     onPick,
     onSave,
-    phase,
+    request,
 }: VoiceAccountArgs) {
     const createPending = useRef(false);
     const capped = useAccountSaveCapped();
     const currencyBlocked = useCurrencyBlocked(null);
     const createAccount = useAtomCommand(createAccountCommand);
-    const review = phase.kind === "review" ? phase : null;
-    const latestReview = useLatest(review);
+    const latestRequest = useLatest(request);
     const latestEntry = useLatest(entry);
 
     const openPicker = () => accountPickerRef.current?.present();
@@ -91,7 +89,7 @@ export function useVoiceAccount({
         newAccountRef.current?.dismiss();
         const accountId = created.value;
         // A retake while the write was in flight leaves this entry behind; the account stays, the old entry does not.
-        if (review === null || latestReview.current !== review) {
+        if (request === null || latestRequest.current !== request) {
             return true;
         }
         onPick(accountId);
@@ -107,7 +105,7 @@ export function useVoiceAccount({
             categoryIds: live.categoryIds,
         });
         if (filing !== null && current) {
-            onSave(placed, filing);
+            onSave(placed);
         }
         return true;
     };

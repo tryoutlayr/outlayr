@@ -9,6 +9,7 @@ import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { CategoryIconTile } from "@/components/category-icon-tile";
 import { Text } from "@/components/text";
 import { cn } from "@/components/tw";
 import {
@@ -88,9 +89,27 @@ function Check({ checked, settled }: { checked: boolean; settled: boolean }) {
 
 const COMPANY_ICON = { lookingUp: Search01Icon, noPicture: Building03Icon, none: Wallet01Icon } as const;
 
-/** One box for its four states, so finding the logo moves nothing. */
+const TILE_RADIUS = 10;
+
+/** One box for every state, so finding the logo moves nothing. */
 function CompanyTile({ company }: { company: OriCompany }) {
     const colors = useColors();
+    if (company.kind === "store") {
+        const { color, emoji, icon } = company.identity;
+        return (
+            <Arriving value={`${company.uri}:${color}:${icon ?? emoji}`}>
+                <CategoryIconTile
+                    color={color}
+                    emoji={emoji}
+                    icon={icon}
+                    imageUri={company.uri}
+                    radius={TILE_RADIUS}
+                    size={TILE_SIZE}
+                    type="solid"
+                />
+            </Arriving>
+        );
+    }
     return (
         <View style={{ height: TILE_SIZE, width: TILE_SIZE }}>
             <Arriving className="flex-1 items-center justify-center" value={company.kind}>
@@ -100,7 +119,7 @@ function CompanyTile({ company }: { company: OriCompany }) {
                         accessible={false}
                         contentFit="cover"
                         source={{ uri: company.uri }}
-                        style={{ borderRadius: 10, height: TILE_SIZE, width: TILE_SIZE }}
+                        style={{ borderRadius: TILE_RADIUS, height: TILE_SIZE, width: TILE_SIZE }}
                     />
                 ) : (
                     <HugeiconsIcon
@@ -206,6 +225,10 @@ function ChangeMoney({ change, className, strong }: { change: OriChange; classNa
     );
 }
 
+/** The store of an entry is changed with its name, not by picking a logo. */
+const picksCompany = ({ company, problem }: OriChange) =>
+    company !== null && company.kind !== "store" && problem === null;
+
 /** The website tells a real company without a picture from a plain account. */
 const detailOf = ({ company, detail }: OriChange) =>
     [company?.kind === "noPicture" ? company.brand.domain : null, detail].filter(Boolean).join(" · ");
@@ -234,6 +257,7 @@ function ChangeBody({ change, on, settled }: Pick<ChangeRowProps, "change" | "on
     const { checked, company, edit, key, problem, touched } = change;
     // While Ori writes, the ones she is on stand out. After that, the ones that will be saved do.
     const strong = problem === null && (settled ? checked !== false : touched);
+    const pickable = picksCompany(change);
     return (
         <View className="min-h-[64px] flex-row items-center gap-3 py-2.5">
             {checked === null ? null : <Check checked={checked && problem === null} settled={settled} />}
@@ -241,7 +265,7 @@ function ChangeBody({ change, on, settled }: Pick<ChangeRowProps, "change" | "on
                 <Pressable
                     accessible={false}
                     className="active:opacity-60"
-                    disabled={!settled || problem !== null}
+                    disabled={!settled || !pickable}
                     hitSlop={TILE_SLOP}
                     onPress={() => on.chooseCompany(key)}
                 >
@@ -274,7 +298,7 @@ export function OriChangeRow({ change, first, on, settled }: ChangeRowProps) {
     const t = useTranslation();
     const haptics = useHaptics();
     const { spoken } = useOriMoney();
-    const { checked, company, edit, fields, key, name, problem } = change;
+    const { checked, edit, fields, key, name, problem } = change;
     const { now, was } = moneyText(change, spoken, t);
     const role = rowRoleOf(change);
     const presses = settled && role !== "text";
@@ -284,7 +308,7 @@ export function OriChangeRow({ change, first, on, settled }: ChangeRowProps) {
             {edit === null ? (
                 <Pressable
                     accessibilityActions={
-                        settled && company !== null && problem === null
+                        settled && picksCompany(change)
                             ? [{ label: t("voice.brand.change"), name: CHANGE_COMPANY }]
                             : undefined
                     }

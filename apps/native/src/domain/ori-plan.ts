@@ -68,8 +68,15 @@ export interface OriPatch {
     merchant?: string;
 }
 
+/** The photo an entry was read from: the file already on disk, and what the receipt lists. */
+export interface KeptPhoto {
+    /** Null when the file could not be written. */
+    imageUri: string | null;
+    receipt: string | null;
+}
+
 export type EntryWrite =
-    | { do: "add"; draft: ResolvedVoiceDraft }
+    | { do: "add"; draft: ResolvedVoiceDraft; kept?: KeptPhoto }
     | { do: "delete"; item: SavedOriItem }
     | { do: "edit"; item: SavedOriItem; patch: OriPatch };
 
