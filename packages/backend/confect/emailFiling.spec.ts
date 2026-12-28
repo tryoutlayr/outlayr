@@ -51,6 +51,8 @@ export const MoveQuestion = Schema.Struct({
     entryId: Schema.NullOr(Schema.String),
     from: QuestionSide,
     id: Id("emailEntries"),
+    // The bank that wrote received the money, so its account is `to`. Otherwise it is `from`.
+    incoming: Schema.Boolean,
     to: QuestionSide,
 });
 

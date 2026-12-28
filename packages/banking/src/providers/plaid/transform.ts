@@ -168,5 +168,6 @@ export const toBankTransactions = (page: PlaidSync, accountId: string, nowMs: nu
             transactedAt: nowMs,
         });
     }
-    return [...byId.values()];
+    // Voids first, so a payment's replacement finds its place free.
+    return [...byId.values()].toSorted((a, b) => Number(b.status === "void") - Number(a.status === "void"));
 };

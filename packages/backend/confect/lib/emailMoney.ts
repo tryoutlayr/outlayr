@@ -10,7 +10,7 @@ const FEE = new RegExp(
     "giu"
 );
 const BALANCE = new RegExp(
-    String.raw`(?<!\p{L})(?:(?:(?:saldo|cupo) (?:disponible|actual|restante|final)|(?:available|current|remaining) (?:balance|credit))(?!\p{L})(?:\s*:\s*)?|(?:saldo|balance)\s*:\s*)[^\d\n]{0,40}(?:${FIGURE.source})`,
+    String.raw`(?<!\p{L})(?:(?:(?:saldo|cupo) (?:disponible|actual|restante|final)|(?:available|current|remaining) (?:balance|credit))(?!\p{L})|(?:saldo|balance)(?=\s*:))(?:[^\d\n]{0,40}|\s*:?\s*${MARK}?\s*)(?:${FIGURE.source})`,
     "giu"
 );
 const CURRENCY_BEFORE = /(?:(?<!\p{L})Bs\.?[ ]?[SFDsfd]?\.?|\p{Sc}|(?<!\p{L})([A-Z]{3,4}))\s*$/u;
