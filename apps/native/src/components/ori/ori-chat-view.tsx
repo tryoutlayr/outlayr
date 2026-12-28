@@ -291,9 +291,11 @@ function Conversation({
     const settled = draft?.settled === true;
     const latest = items.findLastIndex(({ kind }) => kind === "turn");
     const landing = headerHeight + Math.round(height * LANDING);
+    // Without a `viewPosition` the list puts its last row at the bottom, and an answer would open past its start.
+    const place = { index: latest, viewOffset: landing, viewPosition: 0 };
 
     useOnChange([chat.turns.at(-1)?.id], () => {
-        void list.current?.scrollToIndex({ animated: !reducedMotion, index: latest, viewOffset: landing });
+        void list.current?.scrollToIndex({ ...place, animated: !reducedMotion });
         return undefined;
     });
 
@@ -344,17 +346,13 @@ function Conversation({
                             data={items}
                             getItemType={({ kind }: Item) => kind}
                             // The list stays hidden until this scroll ends, and a new chat has nowhere to scroll.
-                            initialScrollIndex={reopened ? { index: latest, viewOffset: landing } : undefined}
+                            initialScrollIndex={reopened ? place : undefined}
                             keyExtractor={({ id }: Item) => id}
                             keyboardDismissMode="on-drag"
                             keyboardShouldPersistTaps="handled"
                             // On iOS the first scroll runs before the rows are measured and stops short of the message.
                             onReady={() => {
-                                void list.current?.scrollToIndex({
-                                    animated: false,
-                                    index: latest,
-                                    viewOffset: landing,
-                                });
+                                void list.current?.scrollToIndex({ ...place, animated: false });
                             }}
                             ref={list}
                             renderItem={({ item }: { item: Item }) => (
