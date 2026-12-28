@@ -147,7 +147,8 @@ export function useInsights(
     const parts = useParts(db, categoriesById);
     const counted = countedLedger(
         txData,
-        { now: new Date(nowMs), since: queryStart },
+        // Not `queryStart`: the compiler caches nothing built from a date that lives across the hooks above.
+        { now: new Date(nowMs), since: windowStart(period, new Date(nowMs), offset - 1, calendar) },
         { parts, schedules },
         displayCurrency,
         rates
