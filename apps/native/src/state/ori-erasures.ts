@@ -135,7 +135,7 @@ const untilErased = Effect.fn("OriErasures.untilErased")(function* untilErased<A
     again = ask
 ) {
     for (let next = ask; ; next = again) {
-        // A mutation started signed in as someone else would erase what is theirs.
+        // The server refuses anyone else, so this only spares a call.
         if (reachableUserId() !== userId) {
             return null;
         }

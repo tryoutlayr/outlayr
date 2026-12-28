@@ -90,7 +90,7 @@ function useSavedChat(
 ) {
     const signedIn = useCloudAuthenticated();
     const asks = signedIn && userId !== null && !looking && !isNew;
-    const { chat: server, failed } = useOriSavedChat(asks ? threadId : null);
+    const { asked, chat: server, failed } = useOriSavedChat(asks ? threadId : null);
     const never = empty && !mine && facts.said.length === 0;
     const gone = facts.gone || (asks && server === null && (facts.kept === userId || never));
     /** The next chat opens by itself, unless this one still holds words nobody took. */
@@ -110,7 +110,7 @@ function useSavedChat(
         }
         return undefined;
     });
-    return { failed, gone, passing, server };
+    return { asked, failed, gone, passing, server };
 }
 
 /** Ori's chat: TanStack's `useChat` over the one that is open, with recording, photos, and what waits to be saved. */
@@ -211,9 +211,17 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     });
 
     const loaded = !chat.isHydrating && !busy;
-    const { failed, gone, passing, server } = useSavedChat(line, facts, {
+    const { asked, failed, gone, passing, server } = useSavedChat(line, facts, {
         empty: loaded && messages.length === 0,
         thread,
+    });
+    /** Another phone wrote in it. */
+    const behind = idle && !gone && asked !== null && !messages.some(({ id }) => id === asked);
+    useMirror([line, behind, asked], () => {
+        if (behind) {
+            void line.refresh();
+        }
+        return undefined;
     });
     useMirror([line, gone, busy], () => {
         if (gone && busy) {

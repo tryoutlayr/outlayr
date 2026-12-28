@@ -8,6 +8,8 @@ const Rows = Schema.Struct({ length: Schema.Number, revision: Schema.Number });
 export default Table.make(() =>
     Schema.Struct({
         activity: Rows,
+        /** The person's last message, so another phone can tell it has not read it. */
+        asked: Schema.optional(Schema.String),
         /**
          * The guest it came from, until the person goes on in it from the account. Keeping only the account's ledger
          * erases the chats still marked.

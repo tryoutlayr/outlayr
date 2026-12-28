@@ -54,24 +54,26 @@ const isEndless = ({ type }: { type: string }) => type === "RUN_ERROR";
 
 /** A wait that anyone can cut short. */
 function pausable() {
-    let wake: (() => void) | null = null;
+    const wakes = new Set<() => void>();
     return {
-        end: () => wake?.(),
+        end: () => {
+            for (const wake of wakes) {
+                wake();
+            }
+        },
         wait: (ms: number | null, signal?: AbortSignal) =>
             new Promise<void>((resolve) => {
-                const timer = ms === null ? null : setTimeout(() => wake?.(), ms);
-                wake = () => {
-                    wake = null;
-                    if (timer !== null) {
-                        clearTimeout(timer);
-                    }
-                    signal?.removeEventListener("abort", end);
+                const wake = () => {
+                    wakes.delete(wake);
+                    clearTimeout(timer);
+                    signal?.removeEventListener("abort", wake);
                     resolve();
                 };
-                const end = () => wake?.();
-                signal?.addEventListener("abort", end, { once: true });
+                const timer = ms === null ? undefined : setTimeout(wake, ms);
+                wakes.add(wake);
+                signal?.addEventListener("abort", wake, { once: true });
                 if (signal?.aborted) {
-                    end();
+                    wake();
                 }
             }),
     };
@@ -151,6 +153,9 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
     const endedWell = (messageId: string | null, signal?: AbortSignal) =>
         finishedElsewhere(messageId, signal).catch(() => false);
 
+    /** Reads what another phone wrote, once its reply ends. */
+    const refresh = () => endedWell(null);
+
     const connect: typeof sse.connect = async function* connect(messages, data, signal, run) {
         // The server keeps the chat and reads only what is new. The rest would send every photo again each time.
         const said = messages.slice(-1);
@@ -168,6 +173,10 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
                     ports.saved(saved.messages);
                     hold(null);
                     return;
+                }
+                if (saved.activeRun === null && !saved.messages.some(({ id }) => id === messageId)) {
+                    // What it waited for was written on another phone.
+                    ports.saved(saved.messages);
                 }
                 if (saved.activeRun !== null && Date.now() < giveUpAt) {
                     hold(messageId);
@@ -276,6 +285,7 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
 
     return {
         connection: { ...sse, cancelRun, connect, hydrate, joinRun },
+        refresh,
         reload: () => opening.end(),
         /** Takes back a message the server has not taken yet. */
         withdraw: (messageId: string) => {
