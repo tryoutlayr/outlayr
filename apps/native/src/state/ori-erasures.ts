@@ -1,6 +1,7 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import { useMeta } from "@/data/app-meta";
 import { Meta } from "@/data/app-meta-core";
@@ -9,6 +10,7 @@ import { dropOutcomesUntil, failed } from "@/data/ori-outcomes-core";
 import { profileRegistry } from "@/data/profile-registry";
 import type { Database } from "@/db/client";
 import { transaction } from "@/db/transaction";
+import { authClient, storedCookie } from "@/lib/auth-client";
 import { cloudMutation, reachableUserId } from "@/lib/convex";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 
@@ -21,6 +23,9 @@ type Erasure = MetaValue<"oriChatErasures">[number];
 const CLOCK_TIMEOUT = "5 seconds";
 const ERASE_TIMEOUT = "30 seconds";
 const NEXT_PAGE = "1 second";
+const SESSION_TIMEOUT = "10 seconds";
+
+class SessionUnknown extends Schema.TaggedError<SessionUnknown>()("SessionUnknown", { cause: Schema.Defect() }) {}
 
 const isSame = (one: Erasure, other: Erasure) =>
     one.userId === other.userId && one.guestId === other.guestId && one.askedAt === other.askedAt;
@@ -37,6 +42,31 @@ const changeErasures = Effect.fn("OriErasures.change")(function* changeErasures(
         ),
         failed
     );
+});
+
+/**
+ * Whose chats an erase is about, or null when nobody has any. Fails when that can't be known, so an erase never says
+ * it took chats it did not ask for.
+ */
+export const whoErases = Effect.fn("OriErasures.who")(function* whoErases(db: Database, billingId: string | null) {
+    if (billingId !== null) {
+        return billingId;
+    }
+    // A phone that kept the cookie but not the session: signed in, but only the server can say as whom.
+    const client = authClient;
+    if (client !== null && storedCookie() !== "") {
+        const { data, error } = yield* Effect.tryPromise(() => client.getSession()).pipe(
+            Effect.timeout(SESSION_TIMEOUT)
+        );
+        if (error) {
+            return yield* new SessionUnknown({ cause: error });
+        }
+        if (data) {
+            return data.user.id;
+        }
+    }
+    // Signed out, with the ledger of an account still here. It goes out once that account signs in again.
+    return yield* Meta.get(db, "ledgerAdoption");
 });
 
 /** Keeps that the person wants every chat they have by now erased, for as long as the server can't be told. */

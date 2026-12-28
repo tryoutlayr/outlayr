@@ -12,7 +12,7 @@ import { oriOutcomes } from "@/db/schema";
 import { transactionalDatabase } from "@/db/test-database";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 
-import { askErasure, settleErasures } from "./ori-erasures";
+import { askErasure, settleErasures, whoErases } from "./ori-erasures";
 import { settleOutcomes } from "./ori-outcomes";
 import { leaveUnsent, leftChat } from "./ori-unsent";
 
@@ -20,9 +20,9 @@ type Removal = FunctionArgs<typeof api.oriChats.removeAll>;
 
 let mockRegistry: Database;
 vi.mock("@/data/profile-registry", () => ({ profileRegistry: () => mockRegistry }));
-vi.mock<Partial<typeof import("@/lib/auth-client")>>(import("@/lib/auth-client"), () => ({
-    authClient: null,
-    storedCookie: () => "session",
+vi.mock("@/lib/auth-client", () => ({
+    authClient: { getSession: () => mockGetSession() },
+    storedCookie: () => mockSession.cookie,
 }));
 vi.mock("@/lib/convex", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/convex")>()),
@@ -35,7 +35,8 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
     reachableUserId: () => (mockSession.online ? mockSession.userId : null),
 }));
 
-const mockSession = { guest: false, online: false, userId: "ana" };
+const mockGetSession = vi.fn<() => Promise<{ data: { user: { id: string } } | null; error: Error | null }>>();
+const mockSession = { cookie: "session", guest: false, online: false, userId: "ana" };
 const mockRemoveAll = vi.fn<(removal: Removal) => boolean>();
 
 const run = Effect.runPromise;
@@ -57,7 +58,7 @@ const save = (db: Database, threadId: string) =>
 beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
     mockRegistry = transactionalDatabase();
-    Object.assign(mockSession, { guest: false, online: false, userId: "ana" });
+    Object.assign(mockSession, { cookie: "session", guest: false, online: false, userId: "ana" });
     mockRemoveAll.mockReset().mockReturnValue(true);
 });
 
@@ -134,5 +135,22 @@ describe("erasing the chats with Ori", () => {
 
         expect(openOriChat.get()).toStrictEqual({ kind: "new" });
         expect(leftChat("ana")).toBeUndefined();
+    });
+
+    it("before the session is restored, erases for who the server says it is, or not at all", async () => {
+        const db = transactionalDatabase();
+        await run(Meta.set(db, "ledgerAdoption", "ana"));
+        mockGetSession.mockResolvedValueOnce({ data: { user: { id: "luis" } }, error: null });
+        await expect(run(whoErases(db, null))).resolves.toBe("luis");
+
+        mockGetSession.mockResolvedValueOnce({ data: null, error: new Error("offline") });
+        await expect(run(Effect.flip(whoErases(db, null)))).resolves.toMatchObject({ _tag: "SessionUnknown" });
+    });
+
+    it("signed out, erases for the account the ledger belongs to", async () => {
+        const db = transactionalDatabase();
+        await run(Meta.set(db, "ledgerAdoption", "ana"));
+        mockSession.cookie = "";
+        await expect(run(whoErases(db, null))).resolves.toBe("ana");
     });
 });

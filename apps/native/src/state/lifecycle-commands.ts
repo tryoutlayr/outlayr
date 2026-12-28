@@ -23,7 +23,7 @@ import { photoTransport } from "@/lib/cloud-photos";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
-import { askErasure } from "./ori-erasures";
+import { askErasure, whoErases } from "./ori-erasures";
 import { leavingGuest, settleOutcomesSoon } from "./ori-outcomes";
 
 export const finishFirstRunCommand = createRuntimeCommand(appRuntime, {
@@ -54,10 +54,15 @@ export const eraseDataCommand = createRuntimeCommand(appRuntime, {
         scope: Parameters<typeof eraseData>[1];
     }) => {
         const erase = eraseData(db, scope, residue, deviceHasProfiles());
+        if (scope !== "everything") {
+            return erase;
+        }
         // Asked for first: an app closed in between would leave the chats, and nobody would know.
-        return scope === "everything" && billingId !== null
-            ? askErasure(billingId).pipe(Effect.andThen(erase), Effect.ensuring(settleOutcomesSoon(db)))
-            : erase;
+        return whoErases(db, billingId).pipe(
+            Effect.flatMap((userId) => (userId === null ? Effect.void : askErasure(userId))),
+            Effect.andThen(erase),
+            Effect.ensuring(settleOutcomesSoon(db))
+        );
     },
     label: "lifecycle:erase-data",
 });
