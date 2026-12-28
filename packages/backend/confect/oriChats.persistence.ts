@@ -73,7 +73,7 @@ interface StoredMessage extends Omit<ModelMessage, "structuredOutput"> {
 const encode = (value: ActivityRecord | Partial<RunRecord> | StoredMessage) => JSON.stringify(value, withoutFiles);
 
 // Everything a row may keep. A field the library or a tool adds is dropped until it is listed here, so neither a file
-// nor a ledger row's id can reach the tables, or the model, inside one.
+// nor a ledger row's id can reach the tables, or the model, inside one. A tool must list its fields here first.
 const STORED = {
     activity: ["activityType", "content", "id", "index"],
     answer: ["data", "errorMessage", "raw", "reasoning", "status", "type"],
@@ -383,7 +383,8 @@ export function oriPersistence(
                 threadId,
                 userId,
             });
-            if (!chatIds.has(threadId)) {
+            // A run with no chat may write nowhere, not even into a chat that took over the thread id.
+            if (opened.chatId === null || !chatIds.has(threadId)) {
                 chatIds.set(threadId, opened.chatId);
             }
             return parseRun(opened.record);
