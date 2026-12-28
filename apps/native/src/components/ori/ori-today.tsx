@@ -236,7 +236,6 @@ function MatterActions({
     onChange,
 }: { matter: TodayMatter; words: Wording } & Actions) {
     const { t, shown, weekday, dated, nameOf, hidden } = words;
-    const large = useAccessibilityTextSize();
     const links: { label: string; press: () => void }[] = [];
     let primary: { label: string; press: () => void } | null = null;
     if (matter.kind === "short") {
@@ -257,10 +256,7 @@ function MatterActions({
         }
     } else if (matter.kind === "due") {
         const { due } = matter;
-        links.push({
-            label: t(`today.${due.kind}`),
-            press: () => onOpen(matterHref(matter)),
-        });
+        primary = { label: t(`today.${due.kind}`), press: () => onOpen(matterHref(matter)) };
     } else if (matter.kind === "charge") {
         const { bill, name } = matter.charge;
         if (bill.recurringType !== RECURRING_TYPE.none) {
@@ -271,22 +267,22 @@ function MatterActions({
         }
     } else {
         const { budget } = matter;
+        const purchases = { label: t("today.purchases"), press: () => onOpen(matterHref(matter)) };
         if (matter.kind === "budget" && matter.raise !== null && !hidden) {
             const amount = matter.raise;
             const label = shown(amount, budget.currency);
-            links.push({
+            primary = {
                 label: t("today.raise", { amount: label }),
                 press: () =>
                     onChange(
                         { kind: "raise", budget, amount },
                         t("today.raised", { name: budget.name, amount: label })
                     ),
-            });
+            };
+            links.push(purchases);
+        } else {
+            primary = purchases;
         }
-        links.push({
-            label: t("today.purchases"),
-            press: () => onOpen(matterHref(matter)),
-        });
     }
     const quiet = matter.kind === "budget" || matter.kind === "charge";
     links.push({ label: t(quiet ? "today.got" : "today.later"), press: () => onDismiss(matter.dismiss) });
@@ -302,26 +298,31 @@ function MatterActions({
                     size="lg"
                     variant="primary"
                 >
-                    {primary.label}
+                    <Text
+                        adjustsFontSizeToFit
+                        className="font-sans-medium text-primary-foreground shrink text-[18px]"
+                        numberOfLines={1}
+                    >
+                        {primary.label}
+                    </Text>
                 </Button>
             ) : null}
-            <View className={cn("items-center justify-center", large ? "gap-1" : "flex-row gap-3")}>
+            <View className="flex-row flex-wrap justify-center gap-x-6">
                 {links.map(({ label, press }, index) => (
                     <Pressable
                         accessibilityLabel={label}
                         accessibilityRole="button"
                         key={label}
                         onPress={press}
-                        className={cn(
-                            "min-h-11 min-w-11 justify-center active:opacity-60",
-                            index < links.length - 1 && "shrink"
-                        )}
+                        className="min-h-11 max-w-full min-w-11 justify-center active:opacity-60"
                     >
                         <Detail
+                            adjustsFontSizeToFit
                             className={cn(
                                 "text-center",
                                 index === links.length - 1 ? "text-muted" : "font-sans-semibold"
                             )}
+                            numberOfLines={1}
                         >
                             {label}
                         </Detail>

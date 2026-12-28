@@ -171,7 +171,7 @@ const correctionSteps = (now: number): OriChat[] => [
         draftOf(false, account({ ...CORRECTED, money: { amount: null, currency: USD } }), purchase())
     ),
     correction(now, work({ kind: "preparing" }), draftOf(false, account(CORRECTED), purchase())),
-    correction(now, LOOKING, draftOf(true, account({ ...CORRECTED, company: SEARCHING }), purchase())),
+    correction(now, LOOKING, draftOf(false, account({ ...CORRECTED, company: SEARCHING }), purchase())),
     correction(now, DONE, draftOf(true, account({ ...CORRECTED, company: FOUND }), purchase())),
 ];
 
@@ -215,7 +215,7 @@ const firstSteps = (now: number): OriChat[] => {
             draftOf(false, opened, purchase({ detail: "Gasto", money: { amount: null, currency: VES }, touched: true }))
         ),
         alone(now, preparing, draftOf(false, opened, purchase({ touched: true }))),
-        alone(now, LOOKING, draftOf(true, { ...opened, company: SEARCHING }, purchase({ touched: true }))),
+        alone(now, LOOKING, draftOf(false, { ...opened, company: SEARCHING }, purchase({ touched: true }))),
         alone(now, done, draftOf(true, { ...opened, company: FOUND }, purchase({ touched: true }))),
     ];
 };
@@ -356,7 +356,7 @@ const STATES = {
         ],
     }),
     queue: (now) => ({
-        ...correction(now, LOOKING, draftOf(true, account({ ...CORRECTED, company: SEARCHING }), purchase())),
+        ...correction(now, LOOKING, draftOf(false, account({ ...CORRECTED, company: SEARCHING }), purchase())),
         queue: [
             "Y el gasto fue ayer.",
             "Ponle la etiqueta salud.",
