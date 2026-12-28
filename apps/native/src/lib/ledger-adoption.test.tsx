@@ -13,11 +13,13 @@ import { unusedDatabase as mockUnusedDatabase } from "@/db/test-database";
 const mockDatabase = mockUnusedDatabase();
 let mockMeta: Record<string, unknown> = {};
 let mockPro = { locked: false, pending: false };
+let mockJoined = false;
 let mockRegion: string | undefined = "US";
 const META_DEFAULTS: Record<string, unknown> = { freeSyncOptIn: null, freeSyncSheetSeen: false, ledgerAdoption: null };
 
 vi.mock("@/contexts/local-data-context", () => ({ useDatabase: () => mockDatabase }));
 vi.mock("@/lib/auth-session", () => ({ useAuthSession: () => ({ accountId: "acct-1" }) }));
+vi.mock("@/lib/joined-profiles", () => ({ activeLedgerIsJoined: () => mockJoined }));
 vi.mock("@/data/live-query", () => ({ useLiveValue: () => null }));
 vi.mock("@/data/app-meta", () => ({
     useMeta: (_db: unknown, name: string) => (name in mockMeta ? mockMeta[name] : META_DEFAULTS[name]),
@@ -65,6 +67,7 @@ describe("ledgerAdoptionProvider", () => {
     beforeEach(() => {
         mockMeta = {};
         mockPro = { locked: false, pending: false };
+        mockJoined = false;
         mockRegion = "US";
         mockRelease = () => undefined;
         mockReconcile.mockClear();
@@ -113,6 +116,16 @@ describe("ledgerAdoptionProvider", () => {
             mockRelease();
         });
         expect(getByText("settled")).toBeTruthy();
+    });
+
+    it("reconciles an open joined profile without waiting for the opt-in", async () => {
+        mockPro = { locked: true, pending: false };
+        mockRegion = "DE";
+        mockJoined = true;
+        await render(adoption());
+        await act(async () => undefined);
+
+        expect(mockReconcile).toHaveBeenCalledOnce();
     });
 
     it("reconciles a free account outside the opt-in regions without asking", async () => {

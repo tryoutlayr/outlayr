@@ -173,6 +173,11 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
   Keys are client-written, so a push drops another person's key unless that ledger already names
   it (`withoutForeignPhoto` in `confect/sync.impl.ts`); membership covers keys stored before that,
   such as a restored archive's.
+  On the device a joined ledger is a replica of the account that joined it, so sign-in never offers
+  or adopts it. While its file syncs as another account it opens for nobody else: sign-in lands on
+  Personal, the sync and photo passes stay paused, and an invite, a switch or a move into it is
+  refused. The file waits, unsent entries included, until that account returns. One with nothing
+  unsent is deleted when the signed-in account isn't a member.
 - **Erasing a shared profile is its owner's call.** `pushFor` skips a member's erase and hands
   the stored rows back (`shareVerdict`). An erase stamps every row it changes with one instant and
   gives its entries the zero date, so the instant kept in `profileMembers.refusedErase` ties the

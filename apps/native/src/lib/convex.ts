@@ -43,6 +43,10 @@ export function isCloudAccount(): boolean {
     return cloudSession === "account";
 }
 
+export function currentCloudAccount(): string | null {
+    return cloudAccountId;
+}
+
 export function subscribeCloudAuthenticated(listener: () => void): () => void {
     authListeners.add(listener);
     return () => {

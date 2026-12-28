@@ -114,6 +114,12 @@ export const signOutToPersonal = Effect.fn("Profiles.signOutToPersonal")(functio
     yield* signOut.pipe(Effect.ensuring(reload.pipe(Effect.ignore)));
 });
 
+/** Lands on Personal and keeps the open ledger's file whole for the account it syncs as. */
+export const leaveForPersonal = Effect.fn("Profiles.leaveForPersonal")(function* leaveForPersonal(db: Database) {
+    yield* settleLedger(db);
+    yield* withRollback(enter(undefined));
+});
+
 export const switchProfileCommand = createRuntimeCommand(appRuntime, {
     execute: Effect.fn("Profiles.switch")(function* switchProfile(input: {
         accountId: string | null;

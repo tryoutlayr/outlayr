@@ -14,6 +14,7 @@ import { useProLocked, useProPending } from "@/hooks/use-pro-locked";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { subscribeAppState } from "@/lib/app-state";
 import { useAuthSession } from "@/lib/auth-session";
+import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 import { useMirror } from "@/lib/lifecycle";
 import { reconcileLedgerCommand, retryLedgerReconcileCommand } from "@/state/adoption-commands";
 import { SILENT } from "@/state/atom-command";
@@ -72,7 +73,8 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     const freeSyncOptIn = useMeta(db, "freeSyncOptIn");
     // A free account reconciles like a Pro one, except on an EEA/UK device until the person opts in with the sheet
     // or the Settings switch.
-    const optInGate = inOptInRegion(regionCode) && freeSyncOptIn !== accountId;
+    // A joined profile syncs from the moment it is joined, so it never waits for that yes.
+    const optInGate = inOptInRegion(regionCode) && freeSyncOptIn !== accountId && !activeLedgerIsJoined();
     // Held while the entitlement resolves on a device that asks first: settling hands the local ledger to
     // `RootStack`, and a Pro customer editing it before reconciliation would turn an automatic adoption into a merge.
     const holding = accountId != null && !settled && optInGate && entitlementPending;

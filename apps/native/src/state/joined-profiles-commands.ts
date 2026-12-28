@@ -9,13 +9,13 @@ import { reopenDrains } from "@/data/pending-writes";
 import { pendingPhotoUploads, uploadPhotos } from "@/data/photo-sync-core";
 import { deleteProfileLedger, profileLedgerDeletionPending, profileLedgerExists } from "@/data/profile-ledger-files";
 import { profileRegistry } from "@/data/profile-registry";
-import { prepareProfileLedger } from "@/data/profiles";
+import { ensureReplica, holdsAnothersUnsent, prepareProfileLedger } from "@/data/profiles";
 import { SyncStore } from "@/data/sync-store";
 import type { Database } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { activeProfileId, retargetProfileSwitch } from "@/lib/active-profile";
 import { photoTransport } from "@/lib/cloud-photos";
-import { cloudMutation, cloudQuery, isCloudAccount } from "@/lib/convex";
+import { cloudMutation, cloudQuery, currentCloudAccount, isCloudAccount } from "@/lib/convex";
 import {
     isJoinedProfile,
     joinedProfilesCache,
@@ -65,6 +65,11 @@ const retireDeparted = Effect.fn("JoinedProfiles.retireDeparted")(function* reti
 ) {
     // The ledger this runtime has open cannot be deleted under it, so the next launch retires it.
     if (id === activeProfileId()) {
+        return;
+    }
+    // It stays listed as departed, so a later pass asks again once that account has been back.
+    const accountId = currentCloudAccount();
+    if (accountId === null || (yield* holdsAnothersUnsent(id, accountId))) {
         return;
     }
     yield* Effect.sync(() => retireLedger(id));
@@ -156,9 +161,9 @@ export const joinProfileCommand = createRuntimeCommand(appRuntime, {
                 operation: "join",
             });
         }
-        if (!profileLedgerExists(profileId)) {
-            yield* prepareProfileLedger(profileId, input.from, undefined, { replicaFor: accountId });
-        }
+        yield* profileLedgerExists(profileId)
+            ? ensureReplica(profileId, accountId)
+            : prepareProfileLedger(profileId, input.from, undefined, { replicaFor: accountId });
         yield* settleLedger(input.from);
         yield* withRollback(enter(profileId));
         return claim.status;

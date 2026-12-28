@@ -76,13 +76,16 @@ export function BackgroundWork() {
     const proEntitled = useProEntitled();
     const cloudAuthenticated = useCloudAuthenticated();
     const { accountId } = useAuthSession();
+    const syncSubject = useMeta(db, "syncAccountSubject");
 
     if (!started) {
         return null;
     }
     // Held down without a session: the server refuses a request with no token. A guest's purchase opens enrichment,
     // but sync needs an account to restore the ledger to, and a free account syncs like any other.
-    const cloudPaused = !cloudAuthenticated || accountId === null;
+    // A ledger still syncing as another account keeps its outbox for that account.
+    const anothers = syncSubject !== null && syncSubject !== accountId;
+    const cloudPaused = !cloudAuthenticated || accountId === null || anothers;
     const enrichmentOn = cloudAuthenticated && (accountId !== null || proEntitled);
 
     return (
