@@ -8,6 +8,7 @@ import { editedPlan, followedTotal, planLayout } from "@outlayr/money/installmen
 import type { EditedPlan, PlanEditProblem, PlanLayout } from "@outlayr/money/installment-edit";
 import { planStanding } from "@outlayr/money/installments";
 import type { InstallmentStanding, PlanStanding, ScheduledInstallment } from "@outlayr/money/installments";
+import { uuidV5 } from "@outlayr/money/uuid5";
 import { DEVICE_ZONE, zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
@@ -42,6 +43,12 @@ import { restoreStamp } from "./sync-engine-core";
 import { getTransactionById, transactionsRepo } from "./transactions-core";
 import type { CreateOptions, TransactionInput } from "./transactions-core";
 import { stageTransfer } from "./transfers-core";
+
+// Never change: orders already saved hold ids built from it.
+const UPFRONT_NAMESPACE = "f1a3ee47-55db-43c4-9c6e-82bb60e9a5ab";
+
+/** Tells the upfront payment an order was saved with from the payments made on it later. */
+export const upfrontTransferId = (planId: string): string => uuidV5(planId, UPFRONT_NAMESPACE);
 
 const toMinorUnits = (amount: number, currency: string) => Math.round(amount * 10 ** decimalsFor(currency));
 
@@ -521,7 +528,8 @@ export const installmentsRepo = {
                               amount: upfrontRow.amount,
                               date: purchase.date,
                               source: input.upfront,
-                          })
+                          }),
+                          upfrontTransferId(planId)
                       )
                     : null;
 
