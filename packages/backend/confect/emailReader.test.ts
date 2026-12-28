@@ -157,6 +157,7 @@ describe("messages that must never reach the model", () => {
         ["Account activity", "New login from Chrome.\nBalance:\nUSD 45.00"],
         ["Account activity", "New login from Chrome.\nAvailable balance\nUSD 45.00"],
         ["Account activity", "New login from Chrome.\nBalance\nUSD 45.00"],
+        ["Account activity", "New login from Chrome.\nCurrent credit:\n45.00 dollars"],
     ])("discards %s: %s", async (subject, body) => {
         const email = await opened(plainEmail(subject, body));
         const { model, requests } = fakeModel([answers(EMAILS.banescoCard.expected)]);
