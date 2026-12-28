@@ -81,7 +81,11 @@ const get = FunctionImpl.make(
         if (chat === null || chat.lastActiveAt === 0) {
             return null;
         }
-        return { ...summaryOf(chat), ...(yield* settledChanges(ctx.db, chat._id, cursor)) };
+        return {
+            ...summaryOf(chat),
+            ...(yield* settledChanges(ctx.db, chat._id, cursor)),
+            asked: chat.asked ?? null,
+        };
     }, Effect.orDie)
 );
 

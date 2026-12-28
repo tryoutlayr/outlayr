@@ -244,7 +244,7 @@ export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
     args: Schema.Struct.Type<typeof saveRowsArgs>
 ) {
     const { db } = ctx;
-    const { changed, chatId, kind, length, title, userId, withdrawn } = args;
+    const { asked, changed, chatId, kind, length, title, userId, withdrawn } = args;
     const chat = yield* Effect.promise(() => db.get(chatId));
     const writer = yield* writerOf(ctx, userId);
     if (chat === null || writer === null || (chat.userId !== userId && chat.userId !== writer.userId)) {
@@ -291,7 +291,13 @@ export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
             chatId,
             kind === "activity"
                 ? { activity: after }
-                : { lastActiveAt: now, message: after, title: chat.title ?? title ?? undefined, waiting }
+                : {
+                      asked: asked ?? undefined,
+                      lastActiveAt: now,
+                      message: after,
+                      title: chat.title ?? title ?? undefined,
+                      waiting,
+                  }
         )
     );
     return { revision: after.revision, shorter: length < before.length, status: "saved" as const };

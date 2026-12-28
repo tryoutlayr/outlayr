@@ -39,6 +39,7 @@ export const openRunArgs = {
 };
 
 export const saveRowsArgs = {
+    asked: Schema.NullOr(Schema.String),
     changed: Schema.Array(
         Schema.Struct({ body: Schema.String, changeIds: Schema.Array(Schema.String), position: Schema.Number })
     ),
@@ -65,6 +66,8 @@ export default GroupSpec.make()
                 Schema.NullOr(
                     Schema.Struct({
                         ...ChatSummary.fields,
+                        /** The person's last message. A phone that does not show it is behind another one. */
+                        asked: Schema.NullOr(Schema.String),
                         /** Where older outcomes go on, or null. Only a chat with hundreds of changes has more. */
                         cursor: Schema.NullOr(Schema.String),
                         /** Newest change first. */

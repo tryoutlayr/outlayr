@@ -293,7 +293,7 @@ export function oriPersistence(
         threadId: string,
         kind: Kind,
         rows: readonly Row[],
-        title: string | null
+        about: { readonly asked: string | null; readonly title: string | null }
     ) {
         const chatId = chatIds.get(threadId);
         if (chatId === null) {
@@ -324,12 +324,12 @@ export function oriPersistence(
         const withdrawn = new Set(replaced.flatMap(changeIdsIn).filter((changeId) => !mentioned.has(changeId)));
         const result = yield* Effect.promise(() =>
             ctx.runMutation(internal.oriChats.saveRows, {
+                ...about,
                 changed,
                 chatId,
                 kind,
                 length: rows.length,
                 revision,
-                title,
                 userId,
                 withdrawn: [...withdrawn],
             })
@@ -351,7 +351,8 @@ export function oriPersistence(
         },
         async saveThread(threadId, thread) {
             const rows = thread.map((message) => ({ body: encodeMessage(message), changeIds: changeIdsIn(message) }));
-            await runEdge(save(threadId, "message", rows, titleOf(thread)));
+            const asked = thread.findLast(({ role }) => role === "user")?.id ?? null;
+            await runEdge(save(threadId, "message", rows, { asked, title: titleOf(thread) }));
         },
     };
 
@@ -365,7 +366,7 @@ export function oriPersistence(
                 body: encode(Struct.pick(activity, STORED.activity)),
                 changeIds: [],
             }));
-            await runEdge(save(threadId, "activity", rows, null));
+            await runEdge(save(threadId, "activity", rows, { asked: null, title: null }));
         },
     };
 

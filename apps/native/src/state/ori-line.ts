@@ -123,7 +123,7 @@ export function createOriLine(threadId: string, ports: LinePorts) {
         }
     };
 
-    const { connection, reload, withdraw } = oriChatConnection(threadId, {
+    const { connection, refresh, reload, withdraw } = oriChatConnection(threadId, {
         ...ports,
         asking: (messageId) => {
             asking = messageId;
@@ -194,6 +194,7 @@ export function createOriLine(threadId: string, ports: LinePorts) {
                 write({ on: goes ? facts.on : "person", said: [...facts.said, ...back], straight });
             }
         },
+        refresh,
         reload,
         remove: (messageId: string) => {
             withdraw(messageId);

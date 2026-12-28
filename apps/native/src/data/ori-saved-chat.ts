@@ -66,6 +66,7 @@ export function useOriSavedChat(threadId: string | null) {
         setHeld({ cursors: wanted, threadId, whole: read });
     }
     return {
+        asked: pages[0]?.asked ?? null,
         chat: answers[FIRST] === null ? null : readOf(complete || whole.length === 0 ? pages : whole),
         failed: Object.values(answers).some((answer) => answer instanceof Error),
     };
