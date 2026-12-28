@@ -66,9 +66,12 @@ function RestoringScreen() {
                 <Text className="text-muted text-subtitle text-center">{t("recovery.offline")}</Text>
             ) : null}
             {slow && !offline ? (
-                <BusyText className="text-subtitle" color={colors.muted}>
-                    {t("auth.restoring.title")}
-                </BusyText>
+                // iOS leaves the masked text out of the accessibility tree.
+                <View accessible accessibilityLabel={t("auth.restoring.title")} accessibilityRole="text">
+                    <BusyText className="text-subtitle" color={colors.muted}>
+                        {t("auth.restoring.title")}
+                    </BusyText>
+                </View>
             ) : null}
             {slow && personalOpens ? <PersonalButton /> : null}
         </View>
