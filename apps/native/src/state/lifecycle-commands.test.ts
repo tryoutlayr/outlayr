@@ -37,6 +37,7 @@ function engineReading(remote: "empty" | "populated") {
         accountLedger: () => Effect.succeed(remote),
         discardAccountLedger: () => Effect.void,
         replaceFromAccount: () => Effect.sync(replaced),
+        takeSettings: () => Effect.void,
     };
     return { engine, replaced };
 }

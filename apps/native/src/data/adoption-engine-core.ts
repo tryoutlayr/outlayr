@@ -127,6 +127,22 @@ export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFro
     }
 );
 
+/** An account can hold settings and no ledger. Sign-in saves the currency again as it ends, so it must have them. */
+export const takeAccountSettings = Effect.fn("AdoptionEngine.takeAccountSettings")(function* takeAccountSettings(
+    db: Database,
+    pull: PullFn
+) {
+    const rows = [...(yield* readAccountLog(pull, ["appMeta"])).values()];
+    if (rows.length > 0) {
+        yield* transaction(
+            db,
+            // The first sync still reads the log from the start.
+            writePulledRows(db, { cursor: 0, rows }, yield* DateTime.nowAsDate, true),
+            (cause) => new AdoptionEngineError({ cause, operation: "replace" })
+        );
+    }
+});
+
 // Not tombstone-all-then-push: `incomingWins` (packages/backend/confect/lib/syncTables.ts) lets a delete beat a live
 // row regardless of `updatedAt`. Shared rows stay alive with `updatedAt` (and `restoredAt`) lifted past the account's;
 // only rows this device never saw are tombstoned.

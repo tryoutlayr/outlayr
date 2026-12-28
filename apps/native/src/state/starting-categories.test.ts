@@ -36,6 +36,7 @@ import { bootstrapLocalData } from "@/data/bootstrap";
 import { seededCategoryId } from "@/data/categories-core";
 import { eraseLedger } from "@/data/erase-core";
 import { completeAdoption } from "@/data/ledger-adoption";
+import { setCurrency } from "@/data/settings-core";
 import { settleStartingCategories } from "@/data/starting-categories";
 import { outboxPendingCount, resetSyncForAccountSwitch } from "@/data/sync-outbox-core";
 import * as SyncStore from "@/data/sync-store";
@@ -235,6 +236,8 @@ describe("signing in on a phone nobody has used", () => {
         const next = await newPhone();
         await run(Meta.set(next, "currency", "USD"));
         await signIn(next);
+        // "I already have an account" saves the phone's currency again once sign-in ends, before the first sync.
+        await run(setCurrency(next, Meta.getSync(next, "currency")));
         await sync(next);
         await settle(older, next);
 

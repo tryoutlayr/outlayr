@@ -235,6 +235,7 @@ function recordingEngine(): AdoptionEngine & { calls: string[] } {
             Effect.sync(() => {
                 calls.push("discardAccountLedger");
             }),
+        takeSettings: () => Effect.void,
         replaceFromAccount: () =>
             Effect.sync(() => {
                 calls.push("replaceFromAccount");

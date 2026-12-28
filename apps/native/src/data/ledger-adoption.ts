@@ -7,7 +7,12 @@ import { accounts, budgets, categories, mainBudget, transactions, transfers } fr
 import type { AdoptionActions } from "@/domain/ledger-adoption";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
 
-import type { accountLedgerState, discardAccountLedger, replaceLocalFromAccount } from "./adoption-engine-core";
+import type {
+    accountLedgerState,
+    discardAccountLedger,
+    replaceLocalFromAccount,
+    takeAccountSettings,
+} from "./adoption-engine-core";
 import { Meta } from "./app-meta-core";
 import { SEEDED_CATEGORY_NAMES } from "./categories-core";
 import {
@@ -47,6 +52,7 @@ export interface AdoptionEngine {
     accountLedger: () => ReturnType<typeof accountLedgerState>;
     discardAccountLedger: () => ReturnType<typeof discardAccountLedger>;
     replaceFromAccount: () => ReturnType<typeof replaceLocalFromAccount>;
+    takeSettings: () => ReturnType<typeof takeAccountSettings>;
 }
 
 // Tombstones count as content: a row deleted offline is a decision this device made. `seedCategories` stamps every

@@ -431,7 +431,8 @@ received, and the next device replaces its own with none. Builds before this rul
 every account started from an untouched phone.
 
 A seed nobody edited goes up with `updatedAt` 0, and so do the settings of an untouched phone, so a
-later install never beats an edit another device made first and has yet to send. Translating a seed
+later install never beats an edit another device made first and has yet to send. Settings the
+account already has are read before the phone is queued, since signing in saves the currency again. Translating a seed
 adds one millisecond to its version for the same reason.
 
 Those accounts are repaired by the first device that finds them, once per ledger on the phone

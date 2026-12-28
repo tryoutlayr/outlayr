@@ -1,4 +1,9 @@
-import { accountLedgerState, discardAccountLedger, replaceLocalFromAccount } from "@/data/adoption-engine-core";
+import {
+    accountLedgerState,
+    discardAccountLedger,
+    replaceLocalFromAccount,
+    takeAccountSettings,
+} from "@/data/adoption-engine-core";
 import type { AdoptionEngine } from "@/data/ledger-adoption";
 import type { Database } from "@/db/client";
 import { syncTransport } from "@/lib/cloud-sync";
@@ -16,5 +21,6 @@ export function adoptionEngine(db: Database | null): AdoptionEngine | null {
         accountLedger: () => accountLedgerState(transport.pull),
         discardAccountLedger: () => discardAccountLedger(db, transport),
         replaceFromAccount: () => replaceLocalFromAccount(db, transport.pull),
+        takeSettings: () => takeAccountSettings(db, transport.pull),
     };
 }
