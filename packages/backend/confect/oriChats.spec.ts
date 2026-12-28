@@ -171,6 +171,14 @@ export default GroupSpec.make()
         })
     )
     .addFunction(
+        FunctionSpec.internalQuery({
+            args: () => thread,
+            name: "guestOf",
+            /** Who a chat came from, or null when that was not a guest. */
+            returns: () => Schema.NullOr(Schema.String),
+        })
+    )
+    .addFunction(
         FunctionSpec.internalMutation({
             args: () => ({ chatId: Id("oriChats"), kind: RowKind }),
             name: "trimChat",

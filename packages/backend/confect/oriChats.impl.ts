@@ -215,6 +215,15 @@ const activeRun = FunctionImpl.make(
     })
 );
 
+const guestOf = FunctionImpl.make(
+    spec,
+    "guestOf",
+    Effect.fn("OriChats.guestOf")(function* guestOf({ threadId, userId }) {
+        const { db } = yield* QueryCtx;
+        return (yield* findChat(db, userId, threadId))?.fromGuest ?? null;
+    })
+);
+
 const trimChat = FunctionImpl.make(
     spec,
     "trimChat",
@@ -353,7 +362,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(openRunMutation),
     Layer.provide(updateRunMutation),
     Layer.provide(getRun),
-    Layer.provide(activeRun),
+    Layer.provide([activeRun, guestOf]),
     Layer.provide(trimChat),
     Layer.provide(drainChat),
     Layer.provide(resumeDrains),

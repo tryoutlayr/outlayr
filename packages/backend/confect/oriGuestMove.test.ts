@@ -10,12 +10,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { api, internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
 import schema from "../convex/schema";
+import { runEdge } from "./lib/runEdge";
 import { oriPersistence } from "./oriChats.persistence";
+import { liveRun } from "./oriStores";
 import { oriStreamLog } from "./oriStreamLog.adapter";
 import { asIdentity, modules, seedAuthUser } from "./test.helpers";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
+
+const changeIdsIn = ({ content }: ModelMessage) =>
+    typeof content === "string" ? (content.match(/change-\d+/gu) ?? []) : [];
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -45,9 +50,10 @@ function setup() {
     const person = async (guest: boolean) => {
         const identity = await seedAuthUser(t, { guest });
         const { userId } = identity;
-        const request = () => oriPersistence(ctx, userId, () => []).stores;
+        const request = () => oriPersistence(ctx, userId, changeIdsIn).stores;
         return {
             app: asIdentity(t, identity),
+            request,
             /** One request of the route, up to the question being saved. */
             async ask(threadId: string, text: string) {
                 const stores = request();
@@ -78,6 +84,13 @@ function setup() {
     const links = () => t.run(({ db }) => db.query("guestLinks").collect());
     const link = (guestId: string, accountId: string) => t.mutation(internal.guests.link, { accountId, guestId });
     const settle = () => t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(HOUR));
+    /** What sign-in queued to run at once, and none of what waits for hours. */
+    const move = async () => {
+        for (let pass = 0; pass < 7; pass += 1) {
+            await t.finishInProgressScheduledFunctions();
+            vi.advanceTimersByTime(1);
+        }
+    };
     /** As when the server was down or a job failed. */
     const loseJobs = () =>
         t.run(async ({ db, scheduler }) => {
@@ -90,7 +103,7 @@ function setup() {
                 .filter(({ state }) => state.kind === "pending")
                 .map(({ name }) => name)
         );
-    return { ctx, link, links, loseJobs, owned, pendingJobs, person, settle, t };
+    return { ctx, link, links, loseJobs, move, owned, pendingJobs, person, settle, t };
 }
 
 describe("a guest's chats when the guest signs in", () => {
@@ -193,7 +206,7 @@ describe("a guest's chats when the guest signs in", () => {
     });
 
     it("a reply under way is followed from the account, and saved there", async () => {
-        const { ctx, link, person, settle, t } = setup();
+        const { ctx, link, move, person, settle, t } = setup();
         const guest = await person(true);
         const account = await person(false);
         const { runId, stores, thread } = await guest.ask("chat", "hola");
@@ -210,11 +223,7 @@ describe("a guest's chats when the guest signs in", () => {
         await log.append([text("one ")]);
 
         await link(guest.userId, account.userId);
-        await t.finishInProgressScheduledFunctions();
-        for (let pass = 0; pass < 6; pass += 1) {
-            vi.advanceTimersByTime(1);
-            await t.finishInProgressScheduledFunctions();
-        }
+        await move();
 
         await log.append([text("two")]);
         await expect(
@@ -227,6 +236,58 @@ describe("a guest's chats when the guest signs in", () => {
         await expect(
             t.query(internal.oriChats.activeRun, { threadId: "chat", userId: account.userId })
         ).resolves.toBeNull();
+        await settle();
+    });
+
+    it("a reply whose log has not moved yet still holds its chat, until it ends", async () => {
+        const { ctx, link, loseJobs, person, t } = setup();
+        const guest = await person(true);
+        const account = await person(false);
+        const { runId } = await guest.ask("chat", "hola");
+        const log = oriStreamLog(ctx, {
+            request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
+            userId: guest.userId,
+            writer: { abortController: new AbortController(), threadId: "chat" },
+        });
+        const chunk: StreamChunk = { delta: "one", messageId: "m", type: EventType.TEXT_MESSAGE_CONTENT };
+        await log.append([chunk]);
+        await link(guest.userId, account.userId);
+        await loseJobs();
+        // One pass: the chats. The log is for the next one.
+        await t.mutation(internal.guests.forget, { guestId: guest.userId });
+        await loseJobs();
+        const live = () =>
+            // SAFETY: `liveRun` only runs queries and mutations.
+            runEdge(liveRun(ctx as ActionCtx, account.request(), { threadId: "chat", userId: account.userId }));
+
+        await vi.advanceTimersByTimeAsync(30_000);
+        await log.append([chunk]);
+        await expect(live()).resolves.toMatchObject({ runId, status: "running" });
+
+        await log.close();
+        await expect(live()).resolves.toBeNull();
+    });
+
+    it("a change the reply under way replaces is settled in the account's chat, never in its own by that id", async () => {
+        const { link, move, person, settle, t } = setup();
+        const guest = await person(true);
+        const account = await person(false);
+        await guest.ask("moved", "change-1");
+        await guest.ask("both", "change-1");
+        await account.ask("both", "change-1");
+        await link(guest.userId, account.userId);
+        await move();
+        const drop = (threadId: string) =>
+            t.mutation(internal.oriChats.recordOutcomes, {
+                outcomes: [{ changeId: "change-1", outcome: "dropped" }],
+                threadId,
+                userId: guest.userId,
+            });
+
+        await expect(drop("moved")).resolves.toBe("recorded");
+        await expect(account.app.query(api.oriChats.get, { threadId: "moved" })).resolves.toMatchObject({ waiting: 0 });
+        await expect(drop("both")).resolves.toBe("gone");
+        await expect(account.app.query(api.oriChats.get, { threadId: "both" })).resolves.toMatchObject({ waiting: 1 });
         await settle();
     });
 

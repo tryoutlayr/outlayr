@@ -53,6 +53,22 @@ export const findRunOf = Effect.fn("OriChats.findRunOf")(function* findRunOf(
     return link === null ? run : yield* findRun(db, link.accountId, runId);
 });
 
+/** The chat a request is about, also once its guest signed in and the chat moved to the account. */
+const findChatOf = Effect.fn("OriChats.findChatOf")(function* findChatOf(
+    db: QueryCtx["db"],
+    userId: string,
+    threadId: string
+) {
+    const chat = yield* findChat(db, userId, threadId);
+    const link = chat === null ? yield* findLink(db, userId) : null;
+    if (link === null) {
+        return chat;
+    }
+    const moved = yield* findChat(db, link.accountId, threadId);
+    // The account can have a chat of its own by that id.
+    return moved?.fromGuest === userId ? moved : null;
+});
+
 const findChange = (db: QueryCtx["db"], chatId: Id<"oriChats">, changeId: string) =>
     Effect.promise(() =>
         db
@@ -308,7 +324,7 @@ export const recordOutcomes = Effect.fn("OriChats.recordOutcomes")(function* rec
     db: MutationCtx["db"],
     args: { outcomes: readonly Change[]; threadId: string; userId: string }
 ) {
-    const chat = yield* findChat(db, args.userId, args.threadId);
+    const chat = yield* findChatOf(db, args.userId, args.threadId);
     if (chat === null) {
         return "gone" as const;
     }

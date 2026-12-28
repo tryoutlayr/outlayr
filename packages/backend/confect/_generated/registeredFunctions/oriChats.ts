@@ -29,6 +29,7 @@ export default {
 ["updateRun"]: RegisteredConvexFunction.register({ ...definitions["updateRun"], handler: forward(definitions["updateRun"].handler) }),
 ["getRun"]: RegisteredConvexFunction.register({ ...definitions["getRun"], handler: forward(definitions["getRun"].handler) }),
 ["activeRun"]: RegisteredConvexFunction.register({ ...definitions["activeRun"], handler: forward(definitions["activeRun"].handler) }),
+["guestOf"]: RegisteredConvexFunction.register({ ...definitions["guestOf"], handler: forward(definitions["guestOf"].handler) }),
 ["trimChat"]: RegisteredConvexFunction.register({ ...definitions["trimChat"], handler: forward(definitions["trimChat"].handler) }),
 ["drainChat"]: RegisteredConvexFunction.register({ ...definitions["drainChat"], handler: forward(definitions["drainChat"].handler) }),
 ["resumeDrains"]: RegisteredConvexFunction.register({ ...definitions["resumeDrains"], handler: forward(definitions["resumeDrains"].handler) }),

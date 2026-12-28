@@ -6,6 +6,7 @@ export const forgetIdleGuests = registeredFunctions.forgetIdleGuests;
 export const forgetUser = registeredFunctions.forgetUser;
 export const get = registeredFunctions.get;
 export const getRun = registeredFunctions.getRun;
+export const guestOf = registeredFunctions.guestOf;
 export const latest = registeredFunctions.latest;
 export const list = registeredFunctions.list;
 export const loadRows = registeredFunctions.loadRows;
