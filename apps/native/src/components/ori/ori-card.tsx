@@ -4,7 +4,7 @@ import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Image } from "expo-image";
 import { Pressable, useWindowDimensions, View } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { HeroNumber } from "@/components/amount-text";
 import { intervalPhrase } from "@/components/custom-schedule-sheet";
@@ -63,11 +63,14 @@ export function OriFieldRow({ label, onPress, question = false, suggested = fals
         >
             <View className="shrink">
                 <Text className="text-foreground font-sans-medium text-body">{label}</Text>
-                {suggested ? (
-                    <Animated.View entering={QUICK_IN} exiting={QUICK_OUT}>
-                        <Text className="text-muted font-sans-medium text-footnote">{t("voice.suggested")}</Text>
-                    </Animated.View>
-                ) : null}
+                {/* A row that leaves takes its label with it, which otherwise fades alone where the row was. */}
+                <LayoutAnimationConfig skipExiting>
+                    {suggested ? (
+                        <Animated.View entering={QUICK_IN} exiting={QUICK_OUT}>
+                            <Text className="text-muted font-sans-medium text-footnote">{t("voice.suggested")}</Text>
+                        </Animated.View>
+                    ) : null}
+                </LayoutAnimationConfig>
             </View>
             <View className={cn("flex-row items-center gap-1.5", stacked ? "justify-between" : "flex-1 justify-end")}>
                 <Text className={valueClass}>{value}</Text>
