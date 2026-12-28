@@ -29,6 +29,17 @@ The account a ledger already adopted is not asked again. Signing out only pauses
 including what was written meanwhile. A switch turned off by hand stays off, and so does a
 ledger another account opened in between, since what they wrote is not the first one's.
 
+The answer has to rest on what the phone held before the account's rows arrived:
+
+- One check or choice runs per ledger at a time (`inAdoptionTurn`). A replace writes in one transaction, but the app
+  reads on the same SQLite connection, so a second check would see those rows before their marker. A remount or a
+  returning connection is enough to start one.
+- The rows and the marker commit together, and so do the sync gate, the queue and the marker of an adopt. A launch after
+  a kill finds the ledger either untouched or adopted.
+- A replace nobody chose checks again, inside its transaction, that the phone is still untouched. If an entry was logged
+  during the download, it asks.
+- A choice decides everything again before it acts, so one tapped late changes nothing on a ledger already settled.
+
 "Keep both" is a straight union — every row from both sides survives, and the duplicate
 categories are the user's to clean up. Do not attempt automatic de-duplication by name.
 

@@ -34,6 +34,11 @@ export function LedgerAdoption() {
     const t = useTranslation();
     const working = status === "working";
 
+    // The stack opens this route while the check still runs, under a cover that a screen reader can see through.
+    if (status !== "ask" && !working) {
+        return null;
+    }
+
     if (confirming) {
         return (
             <FirstRun body={t(COPY[confirming].confirm)} layout="plain" scrolls title={t("auth.adopt.confirm.title")}>

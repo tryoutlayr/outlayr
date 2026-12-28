@@ -80,6 +80,8 @@ const waitForSession = (ready: () => boolean) =>
 
 export const awaitCloudSession = waitForSession(isCloudAuthenticated);
 
+export const awaitAnyAccount = waitForSession(isCloudAccount);
+
 // A guest or a previous account can still be connected while Better Auth switches identities.
 export const awaitCloudAccount = (accountId: string) => waitForSession(() => cloudAccountId === accountId);
 

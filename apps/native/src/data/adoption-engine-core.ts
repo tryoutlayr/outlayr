@@ -27,6 +27,12 @@ export class AdoptionEngineError extends Schema.TaggedError<AdoptionEngineError>
     }
 }
 
+export class LedgerFilledError extends Schema.TaggedError<LedgerFilledError>()("LedgerFilledError", {}) {
+    override get message(): string {
+        return "This ledger got entries of its own while the account's were on their way";
+    }
+}
+
 const attempt = <A>(operation: typeof AdoptionEngineOperation.Type, run: () => PromiseLike<A>) =>
     Effect.tryPromise({ catch: (cause) => new AdoptionEngineError({ cause, operation }), try: run });
 
@@ -45,7 +51,8 @@ export function rowKey(table: SyncedTable, localId: string): string {
 
 export const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(function* readAccountLog(
     pull: PullFn,
-    tables?: readonly SyncedTable[]
+    tables?: readonly SyncedTable[],
+    enough: (row: PulledRow) => boolean = () => false
 ) {
     const latest = new Map<string, PulledRow>();
     let cursor = 0;
@@ -58,7 +65,7 @@ export const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(functio
         for (const row of page.rows) {
             latest.set(rowKey(row.table, row.localId), row);
         }
-        if (page.rows.length === 0 || page.cursor <= cursor) {
+        if (page.rows.length === 0 || page.cursor <= cursor || page.rows.some(enough)) {
             return latest;
         }
         ({ cursor } = page);
@@ -70,16 +77,13 @@ export const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(functio
 
 // Tombstones and settings are not content: a first sync writes the time zone on its own, and calling that `populated`
 // would replace an untouched phone's categories with none, or ask to choose between a ledger and an empty one.
+const isContent = (row: PulledRow) => row.deletedAt === null && row.table !== "appMeta";
+
 export const accountLedgerState = Effect.fn("AdoptionEngine.accountLedgerState")(function* accountLedgerState(
     pull: PullFn
 ) {
-    const log = yield* readAccountLog(pull);
-    for (const row of log.values()) {
-        if (row.deletedAt === null && row.table !== "appMeta") {
-            return "populated";
-        }
-    }
-    return "empty";
+    const log = yield* readAccountLog(pull, undefined, isContent);
+    return [...log.values()].some(isContent) ? "populated" : "empty";
 });
 
 export const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRows(db: Database, table: SyncedTable) {
@@ -101,7 +105,13 @@ export const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRo
 // which commits with the write, so a failure leaves the phone as it was. Whose rows they are commits with them too: in
 // between, an erase the last account still owes would take the profiles of this one.
 export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFromAccount")(
-    function* replaceLocalFromAccount(db: Database, pull: PullFn, accountId?: string, now: Date = new Date()) {
+    function* replaceLocalFromAccount(
+        db: Database,
+        pull: PullFn,
+        accountId?: string,
+        replaceable: Effect.Effect<void, AdoptionEngineError | LedgerFilledError> = Effect.void,
+        now: Date = new Date()
+    ) {
         const check = yield* unlessWiped(db);
         const rows = [...(yield* readAccountLog(pull)).values()];
         const cursor = rows.reduce((last, row) => Math.max(last, row.seq), 0);
@@ -112,6 +122,7 @@ export const replaceLocalFromAccount = Effect.fn("AdoptionEngine.replaceLocalFro
                 db,
                 Effect.gen(function* replace() {
                     yield* check;
+                    yield* replaceable;
                     // `transaction` holds one SQLite connection, so the wipe's statements are issued on it one at a
                     // time.
                     for (const table of SYNCED_TABLES) {

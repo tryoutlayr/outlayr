@@ -98,6 +98,8 @@ vi.mock("@/data/profile-registry", async (importOriginal) => ({
 vi.mock("@/lib/auth-client", () => ({ authClient: null, storedCookie: () => "" }));
 vi.mock("@/lib/convex", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/convex")>()),
+    awaitAnyAccount: (await import("effect/Effect")).void,
+    callsRunAs: (subject: string | null) => subject === null || mockPhone.account?.userId === subject,
     cloudMutation: (reference: string, args: Record<string, unknown> = {}) => mockCall(reference, args),
     cloudQuery: (reference: string, args: Record<string, unknown> = {}) => mockCall(reference, args),
     connectedUserId: () => mockUserId(),
@@ -445,7 +447,7 @@ describe("erasing everything", () => {
         await sync(phone);
         const signedIn: Phone = { ...guest, account: ana };
         mockPhone = signedIn;
-        await run(completeAdoption(guest.db, adoptionEngine(guest.db), choiceActions("merge"), ana.userId));
+        await run(completeAdoption(guest.db, adoptionEngine(guest.db, ana.userId), choiceActions("merge"), ana.userId));
         await sync(signedIn);
         await sync(phone);
 
@@ -487,7 +489,7 @@ describe("erasing everything", () => {
 
             mockPhone = { ...guest, account: owner };
             const actions = choiceActions(brought === "nothing" ? "keep-account" : "merge");
-            await run(completeAdoption(guest.db, adoptionEngine(guest.db), actions, owner.userId));
+            await run(completeAdoption(guest.db, adoptionEngine(guest.db, owner.userId), actions, owner.userId));
             await sync({ ...guest, account: owner });
 
             await expect(run(Meta.get(guest.db, "merchantBook"))).resolves.toStrictEqual(book);
@@ -563,7 +565,7 @@ describe("erasing everything", () => {
         await run(
             completeAdoption(
                 phone.db,
-                adoptionEngine(phone.db),
+                adoptionEngine(phone.db, luis.userId),
                 choiceActions("keep-account"),
                 luis.userId,
                 () => Effect.void

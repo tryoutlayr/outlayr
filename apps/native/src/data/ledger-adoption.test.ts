@@ -1,4 +1,8 @@
-import type BetterSqlite3 from "better-sqlite3";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import BetterSqlite3 from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -10,7 +14,14 @@ vi.mock("@/lib/active-profile", async (importOriginal) => ({
 
 import type { Database } from "@/db/client";
 import { accounts, budgets, categories, mainBudget, outbox, transactions } from "@/db/schema";
-import { migratedDatabase, migratedStore } from "@/db/test-database";
+import {
+    applyMigrations,
+    migratedDatabase,
+    migratedStore,
+    testDatabase,
+    withAsyncTransactions,
+} from "@/db/test-database";
+import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
 
 import { AdoptionEngineError } from "./adoption-engine-core";
 import { AppMetaError, Meta } from "./app-meta-core";
@@ -34,6 +45,13 @@ import {
     setSyncEnabled,
     setSyncedAt,
 } from "./sync-outbox-core";
+
+function openMigrated(file: string): Database {
+    const store = new BetterSqlite3(file);
+    applyMigrations(store);
+    withAsyncTransactions(store);
+    return testDatabase(store);
+}
 
 async function addTransaction(target: Database, id: string, deletedAt: Date | null = null): Promise<void> {
     const now = new Date();
@@ -248,6 +266,36 @@ function recordingEngine(): AdoptionEngine & { calls: string[] } {
 }
 
 describe("running an adoption", () => {
+    beforeEach(() => withAsyncTransactions(sqlite));
+
+    it("commits sync, its queue and the marker together, so a kill in between leaves none of them", async () => {
+        const file = join(mkdtempSync(join(tmpdir(), "adoption-")), "ledger.db");
+        const app = openMigrated(file);
+        await addTransaction(app, "t1");
+        const atKill = new BetterSqlite3(file, { readonly: true });
+        const committed = () =>
+            atKill
+                .prepare(
+                    "SELECT (SELECT count(*) FROM outbox) AS queued, (SELECT count(*) FROM appMeta WHERE key = 'syncEnabled') AS on_"
+                )
+                .get();
+        let seen: unknown;
+
+        await Effect.runPromise(
+            completeAdoption(app, null, RESUME_ADOPTION, "account-a", (target, subject) =>
+                Effect.suspend(() => {
+                    seen = committed();
+                    return markAdopted(target, subject);
+                })
+            )
+        );
+
+        expect(seen).toStrictEqual({ on_: 0, queued: 0 });
+        expect(committed()).toStrictEqual({ on_: 1, queued: 1 });
+        atKill.close();
+        rmSync(dirname(file), { recursive: true });
+    });
+
     it("opens the sync gate without queueing when there is nothing to push", async () => {
         await Effect.runPromise(
             runAdoption(db, null, { pushLocal: false, wipeAccount: false, wipeLocal: false }, "account-a")
@@ -270,9 +318,8 @@ describe("running an adoption", () => {
         await expect(queuedIds(db, "transactions")).resolves.toStrictEqual(["t1"]);
     });
 
-    it("rolls back tentative account sync when enqueue fails", async () => {
+    it("leaves sync as it was when enqueue fails", async () => {
         await Effect.runPromise(setSyncCursor(db, 23));
-        await Effect.runPromise(setSyncedAt(db, new Date(1_700_000_000_000)));
         await addTransaction(db, "t1");
         sqlite.exec(`
 			CREATE TRIGGER fail_outbox_enqueue BEFORE INSERT ON outbox
@@ -299,8 +346,7 @@ describe("running an adoption", () => {
         await expect(Effect.runPromise(isSyncEnabled(db))).resolves.toBe(false);
         await expect(Effect.runPromise(Meta.get(db, "syncAccountSubject"))).resolves.toBeNull();
         await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(0);
-        await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(0);
-        await expect(Effect.runPromise(Meta.get(db, "syncedAt"))).resolves.toBeNull();
+        await expect(Effect.runPromise(getSyncCursor(db))).resolves.toBe(23);
         await expect(Effect.runPromise(adoptedAccount(db))).resolves.toBeNull();
     });
 

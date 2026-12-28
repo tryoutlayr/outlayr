@@ -164,7 +164,7 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
     });
 
     const choose = (choice: AdoptionChoice) => {
-        if (accountId == null) {
+        if (accountId == null || status !== "ask") {
             return;
         }
         setReconciled("working");

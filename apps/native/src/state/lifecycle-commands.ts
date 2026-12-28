@@ -13,7 +13,10 @@ import type { ResidueStores } from "@/data/erased-traces";
 import {
     belongsToAnotherAccount,
     completeAdoption,
+    inAdoptionTurn,
+    isSettledWith,
     localLedgerState,
+    onlyUntouched,
     prepareAccountAdoption,
     runAdoption,
 } from "@/data/ledger-adoption";
@@ -174,36 +177,26 @@ const reconcileJoinedLedger = Effect.fn("Adoption.reconcileJoinedLedger")(functi
     return "defer";
 });
 
-export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* reconcile(input: {
-    accountId: string;
-    db: Database;
-}) {
-    const { accountId, db } = input;
+// Holds the ledger's adoption turn, so what it reads stays true until it is done.
+const settleLedgerWith = Effect.fn("Adoption.settleLedgerWith")(function* settleLedgerWith(
+    db: Database,
+    accountId: string
+) {
+    // The adoption this one waited for may have settled it.
+    if (yield* isSettledWith(db, accountId)) {
+        return "settled";
+    }
     const profileId = activeProfileId();
     const maker = yield* awaitedMaker(db);
-    if (maker !== null && maker !== accountId) {
-        // Never confirmed, so what it holds exists only here. It waits for its maker, as a joined ledger does.
-        yield* leaveForPersonal(db);
-        return "defer";
-    }
-    if (maker !== null) {
-        yield* awaitCloudAccount(accountId);
-    }
-    const joined = profileId === undefined ? null : yield* reconcileJoinedLedger(profileId, db, accountId);
-    if (joined !== null) {
-        return joined;
-    }
-    const engine = adoptionEngine(db);
+    const engine = adoptionEngine(db, accountId);
     // It opened before this check, so a replace could wipe an entry being written, and both sides are one profile's.
     // Ahead of the reset below, which would take the maker's name off one whose first adoption was cut short.
     if (maker !== null) {
-        if (!callsRunAs(accountId)) {
+        if (maker !== accountId || !callsRunAs(accountId)) {
             return "defer";
         }
         yield* yieldUnedited(db);
-        yield* completeAdoption(db, engine, RESUME_ADOPTION, accountId).pipe(
-            Effect.tapError(() => Meta.set(db, "syncAccountSubject", maker))
-        );
+        yield* completeAdoption(db, engine, RESUME_ADOPTION, accountId);
         return "settled";
     }
     yield* prepareAccountAdoption(db, accountId);
@@ -223,25 +216,73 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
         if (actions.pushLocal) {
             yield* yieldUnedited(db);
         }
-        yield* completeAdoption(db, engine, actions, accountId);
+        const adopted = yield* completeAdoption(db, engine && onlyUntouched(db, engine), actions, accountId).pipe(
+            Effect.as(true),
+            Effect.catchTags({ LedgerFilledError: () => Effect.succeed(false) })
+        );
+        if (!adopted) {
+            return "ask";
+        }
         yield* settleOutcomesSoon(db);
     }
     return "settled";
 });
 
+export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* reconcile(input: {
+    accountId: string;
+    db: Database;
+}) {
+    const { accountId, db } = input;
+    const profileId = activeProfileId();
+    const maker = yield* awaitedMaker(db);
+    if (maker !== null && maker !== accountId) {
+        // Never confirmed, so what it holds exists only here. It waits for its maker, as a joined ledger does.
+        yield* leaveForPersonal(db);
+        return "defer";
+    }
+    if (maker !== null) {
+        yield* awaitCloudAccount(accountId);
+    }
+    const joined = profileId === undefined ? null : yield* reconcileJoinedLedger(profileId, db, accountId);
+    if (joined !== null) {
+        return joined;
+    }
+    return yield* settleLedgerWith(db, accountId).pipe(inAdoptionTurn(db));
+});
+
+export class ChoiceNotReadyError extends Schema.TaggedError<ChoiceNotReadyError>()("ChoiceNotReadyError", {}) {
+    override get message(): string {
+        return "The account can't be read, so nothing was chosen";
+    }
+}
+
+const chooseLedger = Effect.fn("Adoption.choose")(function* chooseLedger(input: {
+    accountId: string;
+    actions: AdoptionActions;
+    db: Database;
+}) {
+    const { accountId, actions, db } = input;
+    // The question can stay on screen after what it asked about has changed.
+    const outcome = yield* settleLedgerWith(db, accountId);
+    if (outcome === "settled") {
+        return;
+    }
+    if (outcome === "defer") {
+        return yield* new ChoiceNotReadyError();
+    }
+    const adopt = completeAdoption(db, adoptionEngine(db, accountId), actions, accountId);
+    yield* actions.wipeLocal ? leavingGuest(db, accountId, adopt) : adopt;
+    yield* settleOutcomesSoon(db);
+});
+
 export const completeAdoptionCommand = createRuntimeCommand(appRuntime, {
-    execute: ({ accountId, actions, db }: { accountId: string; actions: AdoptionActions; db: Database }) => {
-        const adopt = completeAdoption(db, adoptionEngine(db), actions, accountId);
-        return (actions.wipeLocal ? leavingGuest(db, accountId, adopt) : adopt).pipe(
-            Effect.andThen(settleOutcomesSoon(db))
-        );
-    },
+    execute: (input: Parameters<typeof chooseLedger>[0]) => chooseLedger(input).pipe(inAdoptionTurn(input.db)),
     label: "adoption:complete",
 });
 
 export const runAdoptionCommand = createRuntimeCommand(appRuntime, {
     execute: (input: { accountId: string; actions: AdoptionActions; db: Database }) =>
-        runAdoption(input.db, adoptionEngine(input.db), input.actions, input.accountId),
+        runAdoption(input.db, adoptionEngine(input.db, input.accountId), input.actions, input.accountId),
     label: "adoption:run",
 });
 

@@ -51,6 +51,7 @@ import { setCloudSession } from "@/lib/convex";
 import { appRuntime } from "@/lib/runtime";
 
 import { LedgerAdoptionProvider, useLedgerAdoption } from "./ledger-adoption";
+import type { LedgerAdoption } from "./ledger-adoption";
 
 const registry = AtomRegistry.make({ initialValues: [[appRuntime.layer, Layer.empty]] });
 
@@ -58,8 +59,12 @@ function Harness({ children }: { children: ReactNode }) {
     return <RegistryContext value={registry}>{children}</RegistryContext>;
 }
 
+let choose: LedgerAdoption["choose"];
+
 function Status() {
-    return <Text>{useLedgerAdoption().status}</Text>;
+    const adoption = useLedgerAdoption();
+    ({ choose } = adoption);
+    return <Text>{adoption.status}</Text>;
 }
 
 const adoption = () => (
@@ -144,6 +149,13 @@ describe("ledgerAdoptionProvider", () => {
             mockRelease();
         });
         expect(getByText("settled")).toBeTruthy();
+    });
+
+    it("takes no choice before the check has asked", async () => {
+        const { getByText } = await render(adoption());
+        await act(async () => choose("keep-local"));
+
+        expect(getByText("resolving")).toBeTruthy();
     });
 
     it("leaves a free account in an opt-in region alone until it says yes itself, then reconciles", async () => {

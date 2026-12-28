@@ -2,14 +2,17 @@ import { count, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import type { Database } from "@/db/client";
 import { accounts, budgets, categories, mainBudget, profiles, transactions, transfers } from "@/db/schema";
+import { transaction } from "@/db/transaction";
 import type { AdoptionActions } from "@/domain/ledger-adoption";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
 import { activeProfileId } from "@/lib/active-profile";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
+import { AdoptionEngineError, LedgerFilledError } from "./adoption-engine-core";
 import type { accountLedgerState, discardAccountLedger, replaceLocalFromAccount } from "./adoption-engine-core";
 import { Meta } from "./app-meta-core";
 import { SEEDED_CATEGORY_NAMES } from "./categories-core";
@@ -29,7 +32,7 @@ export class LedgerAdoptionError extends Schema.TaggedError<LedgerAdoptionError>
     cause: Schema.Defect(),
 }) {
     override get message(): string {
-        return "Reading the local ledger failed";
+        return "Reading or adopting the local ledger failed";
     }
 }
 
@@ -51,8 +54,25 @@ const SEEDED_CATEGORY_COUNT = SEEDED_CATEGORY_NAMES.expense.length + SEEDED_CATE
 export interface AdoptionEngine {
     accountLedger: () => ReturnType<typeof accountLedgerState>;
     discardAccountLedger: () => ReturnType<typeof discardAccountLedger>;
-    replaceFromAccount: (accountId?: string) => ReturnType<typeof replaceLocalFromAccount>;
+    replaceFromAccount: (
+        accountId?: string,
+        replaceable?: Parameters<typeof replaceLocalFromAccount>[3]
+    ) => ReturnType<typeof replaceLocalFromAccount>;
 }
+
+const turns = new WeakMap<Database, Semaphore.Semaphore>();
+
+/**
+ * One check or choice per ledger at a time. A replace writes in one transaction, but the app reads on that same
+ * connection, so another check would count the account's rows as this phone's before their marker is there.
+ */
+export const inAdoptionTurn =
+    (db: Database) =>
+    <A, E, R>(adoption: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
+        const turn = turns.get(db) ?? Semaphore.makeUnsafe(1);
+        turns.set(db, turn);
+        return turn.withPermits(1)(adoption);
+    };
 
 // Tombstones count as content: a row deleted offline is a decision this device made. `seedCategories` stamps every
 // row with `dateCreated` equal to `updatedAt`, so an edit, deletion or different count reads as touched. Every
@@ -86,6 +106,19 @@ export const localLedgerState = Effect.fn("LedgerAdoption.localLedgerState")(fun
     return (touched?.total ?? 0) > 0 ? "populated" : "empty";
 });
 
+/** For a replace nobody chose: the ledger was untouched when it was planned, and the download can take minutes. */
+export const onlyUntouched = (db: Database, engine: AdoptionEngine): AdoptionEngine => ({
+    ...engine,
+    replaceFromAccount: (accountId) =>
+        engine.replaceFromAccount(
+            accountId,
+            localLedgerState(db).pipe(
+                Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "read" })),
+                Effect.flatMap((local) => (local === "empty" ? Effect.void : Effect.fail(new LedgerFilledError())))
+            )
+        ),
+});
+
 export const adoptedAccount = Effect.fn("LedgerAdoption.adoptedAccount")(function* adoptedAccount(db: Database) {
     return yield* Meta.get(db, "ledgerAdoption");
 });
@@ -97,6 +130,14 @@ export const belongsToAnotherAccount = Effect.fn("LedgerAdoption.belongsToAnothe
         return names.some((name) => name !== null && name !== accountId);
     }
 );
+
+/** Whether this ledger already syncs as the account, so there is nothing left to decide. */
+export const isSettledWith = Effect.fn("LedgerAdoption.isSettledWith")(function* isSettledWith(
+    db: Database,
+    accountId: string
+) {
+    return (yield* adoptedAccount(db)) === accountId && (yield* getSyncAccountSubject(db)) === accountId;
+});
 
 export const markAdopted = Effect.fn("LedgerAdoption.markAdopted")(function* markAdopted(
     db: Database,
@@ -125,6 +166,52 @@ export const prepareAccountAdoption = Effect.fn("LedgerAdoption.prepareAccountAd
     }
 );
 
+const runWipes = Effect.fn("LedgerAdoption.runWipes")(function* runWipes(
+    engine: AdoptionEngine | null,
+    actions: AdoptionActions,
+    accountId: string | undefined
+) {
+    if (!(actions.wipeLocal || actions.wipeAccount)) {
+        return;
+    }
+    if (!engine) {
+        return yield* new AdoptionEngineMissingError({
+            wipeAccount: actions.wipeAccount,
+            wipeLocal: actions.wipeLocal,
+        });
+    }
+    if (actions.wipeAccount) {
+        yield* engine.discardAccountLedger();
+    }
+    if (actions.wipeLocal) {
+        yield* engine.replaceFromAccount(accountId);
+    }
+});
+
+// One transaction: a ledger left syncing without its marker sends its rows up, and the next launch asks about them.
+const startSync = <E = never>(
+    db: Database,
+    actions: AdoptionActions,
+    accountId: string | undefined,
+    mark: Effect.Effect<void, E> = Effect.void
+) =>
+    transaction(
+        db,
+        Effect.gen(function* start() {
+            if (accountId === undefined) {
+                yield* setSyncEnabled(db, true);
+            } else if (!(yield* isSyncEnabled(db))) {
+                yield* enableSyncForAccount(db, accountId);
+            }
+            // A joined ledger is a copy of its owner's, and its queue already holds what this person has not sent.
+            if (actions.pushLocal && !activeLedgerIsJoined()) {
+                yield* enqueueAllForSync(db);
+            }
+            yield* mark;
+        }),
+        (cause) => new LedgerAdoptionError({ cause })
+    );
+
 // Order matters: the account's rows go first so a later failure leaves this ledger whole and retryable; the local wipe
 // runs while the sync gate is shut so triggers don't queue tombstones for discarded rows; only then does the gate open
 // and the backlog queue (`enqueueAllForSync` warns about this ordering).
@@ -134,35 +221,8 @@ export const runAdoption = Effect.fn("LedgerAdoption.runAdoption")(function* run
     actions: AdoptionActions,
     accountId?: string
 ) {
-    if (actions.wipeLocal || actions.wipeAccount) {
-        if (!engine) {
-            return yield* new AdoptionEngineMissingError({
-                wipeAccount: actions.wipeAccount,
-                wipeLocal: actions.wipeLocal,
-            });
-        }
-        if (actions.wipeAccount) {
-            yield* engine.discardAccountLedger();
-        }
-        if (actions.wipeLocal) {
-            yield* engine.replaceFromAccount(accountId);
-        }
-    }
-
-    const enabledForAttempt = accountId !== undefined && !(yield* isSyncEnabled(db));
-    if (enabledForAttempt) {
-        yield* enableSyncForAccount(db, accountId);
-    } else if (!accountId) {
-        yield* setSyncEnabled(db, true);
-    }
-
-    // A joined ledger is a copy of its owner's, and its queue already holds what this person has not sent.
-    if (actions.pushLocal && !activeLedgerIsJoined()) {
-        yield* enqueueAllForSync(db).pipe(
-            Effect.tapError(() => (enabledForAttempt ? resetSyncForAccountSwitch(db) : Effect.void))
-        );
-    }
-    return enabledForAttempt;
+    yield* runWipes(engine, actions, accountId);
+    yield* startSync(db, actions, accountId);
 });
 
 /**
@@ -192,10 +252,8 @@ export const completeAdoption = Effect.fn("LedgerAdoption.completeAdoption")(fun
     if (yield* isBrought(db, accountId)) {
         yield* Meta.set(db, "broughtAt", yield* Clock.currentTimeMillis);
     }
-    const enabledForAttempt = yield* runAdoption(db, engine, actions, accountId);
-    yield* persistMarker(db, accountId).pipe(
-        Effect.tapError(() => (enabledForAttempt ? resetSyncForAccountSwitch(db) : Effect.void))
-    );
+    yield* runWipes(engine, actions, accountId);
+    yield* startSync(db, actions, accountId, persistMarker(db, accountId));
 });
 
 /**

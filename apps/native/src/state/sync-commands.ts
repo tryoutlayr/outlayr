@@ -25,7 +25,7 @@ export const resumeSyncCommand = syncCommand("resume", (input: { accountId: stri
 );
 
 export const optInFreeSyncCommand = syncCommand("opt-in-free", (input: { accountId: string | null; db: Database }) =>
-    optInFreeSync(input.db, adoptionEngine(input.db), input.accountId)
+    optInFreeSync(input.db, adoptionEngine(input.db, input.accountId), input.accountId)
 );
 
 export const markFreeSyncSheetSeenCommand = syncCommand("mark-free-sync-sheet-seen", (input: { db: Database }) =>
