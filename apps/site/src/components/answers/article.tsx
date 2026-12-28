@@ -132,7 +132,7 @@ export function Prose({ paragraphs }: { paragraphs: readonly string[] }) {
         <div className="text-muted mt-8 flex max-w-2xl flex-col gap-4 text-lg">
             {paragraphs.map((paragraph) => (
                 <p data-reveal key={paragraph}>
-                    {paragraph}
+                    <Linked text={paragraph} />
                 </p>
             ))}
         </div>

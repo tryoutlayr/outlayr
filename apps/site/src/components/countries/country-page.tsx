@@ -1,7 +1,7 @@
 import type { SiteLocale } from "@outlayr/shared/i18n";
 
 import type { AnswerItem } from "@/components/answer-hub";
-import { Questions } from "@/components/answers/article";
+import { Linked, Questions } from "@/components/answers/article";
 import { AccountsListFragment } from "@/components/app-ui/accounts";
 import { DemoCastContext } from "@/components/app-ui/canvas";
 import { demoCast } from "@/components/app-ui/cast";
@@ -185,7 +185,9 @@ export function CountryPage({
                                 <h2 className={H2}>{section.title}</h2>
                                 <div className="text-muted mt-4 flex max-w-2xl flex-col gap-3 text-lg">
                                     {section.body.map((paragraph, at) => (
-                                        <p key={`${section.id}-${at}`}>{paragraph}</p>
+                                        <p key={`${section.id}-${at}`}>
+                                            <Linked text={paragraph} />
+                                        </p>
                                     ))}
                                 </div>
                             </div>
