@@ -58,8 +58,12 @@ export async function pushRows(
     let superseded = 0;
     for (let start = 0; start < rows.length; start += BATCH) {
         const batch = rows.slice(start, start + BATCH);
-        const args: FunctionArgs<PushRef> =
-            profileId === null ? { deviceId, rows: batch } : { deviceId, profileId, rows: batch };
+        const args: FunctionArgs<PushRef> = {
+            deviceId,
+            rows: batch,
+            sentAt: Date.now(),
+            ...(profileId !== null && { profileId }),
+        };
         // oxlint-disable-next-line no-await-in-loop -- the server hands out seq in push order, so batches go one at a time.
         const answer = await pusher.mutation(api.sync.pushV2, args);
         const { nextSeq, superseded: lost } = answerOrThrow(answer);

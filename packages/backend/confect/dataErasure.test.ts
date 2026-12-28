@@ -130,15 +130,24 @@ const registryRow = (profileId: string, updatedAt: number): PushRows[number] => 
 });
 
 interface Device {
+    readonly broughtAt?: number;
     readonly id: string;
+    /** A build from before the erase, which says nothing about its clock. */
+    readonly old?: boolean;
     readonly profileId?: string;
     /** How far its clock is ahead of the server's. */
     readonly runs?: number;
     readonly who: SeededIdentity;
 }
 
-const push = (t: TestClient, { id, profileId, runs = 0, who }: Device, rows: PushRows) =>
-    asIdentity(t, who).mutation(api.sync.pushV2, { deviceId: id, profileId, rows, sentAt: Date.now() + runs });
+const push = (t: TestClient, { broughtAt, id, old, profileId, runs = 0, who }: Device, rows: PushRows) =>
+    asIdentity(t, who).mutation(api.sync.pushV2, {
+        broughtAt,
+        deviceId: id,
+        profileId,
+        rows,
+        sentAt: old ? undefined : Date.now() + runs,
+    });
 
 const pull = async (t: TestClient, who: SeededIdentity, profileId?: string) =>
     (await asIdentity(t, who).query(api.sync.pullSince, { cursor: 0, profileId })).rows;
@@ -223,10 +232,10 @@ describe("erasing everything", () => {
         );
         pass(MINUTE);
 
-        await expect(erase(t, owner)).resolves.toBeFalsy();
+        await expect(erase(t, owner)).resolves.toBeNull();
         await settle(t);
 
-        await expect(erase(t, owner, START + MINUTE)).resolves.toBeTruthy();
+        await expect(erase(t, owner, START + MINUTE)).resolves.toStrictEqual([]);
         const rows = await pull(t, owner);
         expect(JSON.stringify(rows).toLowerCase()).not.toContain("secret");
         expect(rows.filter((row) => row.table !== "appMeta").every((row) => row.deletedAt !== null)).toBeTruthy();
@@ -296,7 +305,7 @@ describe("erasing everything", () => {
         await expect(live(t, owner)).resolves.toStrictEqual(["since"]);
         // The same request again, as after an answer that got lost.
         await push(t, slow, [entry("newer", Date.now() - 2 * HOUR)]);
-        await expect(erase(t, owner, asked)).resolves.toBeTruthy();
+        await expect(erase(t, owner, asked)).resolves.toStrictEqual([]);
         await settle(t);
         await expect(live(t, owner)).resolves.toStrictEqual(["newer", "since"]);
     });
@@ -343,10 +352,35 @@ describe("erasing everything", () => {
         await erase(t, owner);
         await settle(t);
         pass(MINUTE);
+        const restored = { ...phone, broughtAt: Date.now() };
+        await push(t, restored, [entry("lunch", START), entry("dinner", START)]);
+        await expect(live(t, owner)).resolves.toStrictEqual(["dinner", "lunch"]);
 
-        await push(t, phone, [entry("lunch", START, { restoredAt: Date.now() })]);
+        // The phone has no stamp to send with it, and the row must not fall back into its tombstone.
+        await push(t, restored, [entry("lunch", Date.now())]);
+        await expect(live(t, owner)).resolves.toStrictEqual(["dinner", "lunch"]);
+        pass(MINUTE);
+        await erase(t, owner);
+        await settle(t);
+        await expect(live(t, owner)).resolves.toStrictEqual([]);
+    });
 
-        await expect(live(t, owner)).resolves.toStrictEqual(["lunch"]);
+    it("keeps a guest's older ledger when they sign in after it, from an old build too", async () => {
+        const t = harness();
+        const owner = await seedAuthUser(t);
+        const tablet: Device = { id: "tablet", old: true, who: owner };
+        await push(t, tablet, [entry("erased", START)]);
+        pass(HOUR);
+        await erase(t, owner);
+        // While the erase is still going through the ledger, and after it.
+        await push(t, { id: "guest-1", old: true, who: owner }, [entry("mine-1", START)]);
+        await settle(t);
+        pass(HOUR);
+        await push(t, { broughtAt: Date.now(), id: "guest-2", who: owner }, [entry("mine-2", START)]);
+        await push(t, { id: "guest-3", old: true, who: owner }, [entry("mine-3", START)]);
+        await push(t, tablet, [entry("unsent", START + MINUTE), entry("erased", START + MINUTE)]);
+
+        await expect(live(t, owner)).resolves.toStrictEqual(["mine-1", "mine-2", "mine-3"]);
     });
 
     it("finishes after being cut off halfway, and lets nothing back in meanwhile", async () => {
@@ -504,7 +538,7 @@ describe("what is connected", () => {
         await settle(t);
 
         await expect(live(t, owner)).resolves.toStrictEqual([]);
-        await expect(erase(t, owner, START + MINUTE)).resolves.toBeTruthy();
+        await expect(erase(t, owner, START + MINUTE)).resolves.toStrictEqual([]);
         await expect(t.run((ctx) => ctx.db.query("bankAccounts").collect())).resolves.toStrictEqual([]);
         await expect(jobs(t)).resolves.toMatchObject([{ banks: [{ accountId: "acct_old" }], stage: "services" }]);
 

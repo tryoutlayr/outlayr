@@ -1,5 +1,5 @@
 import type { Document } from "@confect/server";
-import { ERASED_DATE } from "@outlayr/money/erase";
+import { ERASED_DATE, ERASED_BY } from "@outlayr/money/erase";
 import {
     FREE_ACCOUNTS,
     FREE_BUDGETS,
@@ -38,13 +38,13 @@ import { heldBySeed, liveRows, MONEY_TABLES, openingBefore, scheduleCellRefresh 
 import type { MoneyTable, SeedHold } from "./lib/ledgerCells";
 import {
     blankPush,
-    ERASED_BY,
     everShared,
     noteClock,
     refusedByErasure,
     skewOf,
     syncStateOf,
     withRestoredAt,
+    broughtSince,
 } from "./lib/ledgerErasure";
 import { exchangeRatesFor } from "./lib/ledgerRates";
 import { completeTransactions, snapshotPage, windowTransactions } from "./lib/ledgerWindow";
@@ -295,6 +295,7 @@ const withoutForeignPhoto = Effect.fn("Sync.withoutForeignPhoto")(function* with
 });
 
 interface PushArgs {
+    readonly broughtAt?: number;
     readonly deviceId: string;
     readonly profileId?: string;
     readonly rows: readonly PushRow[];
@@ -447,20 +448,23 @@ const BUDGET_TABLES = new Set<SyncedTable>([
 const erasureGate = Effect.fn("Sync.erasureGate")(function* erasureGate(
     accountId: string,
     ledger: { readonly joined: boolean; readonly key: string },
-    { deviceId, profileId, sentAt }: PushArgs,
+    args: PushArgs,
     counter: Effect.Success<ReturnType<typeof seqCounter>>,
     now: number
 ) {
-    const erasedAt = yield* erasedAtOf(accountId, ledger, profileId, counter.erasedAt);
+    const { deviceId, sentAt } = args;
+    const { erasedDevices } = counter;
+    const erasedAt = yield* erasedAtOf(accountId, ledger, args.profileId, counter.erasedAt);
     const skew = sentAt === undefined ? skewOf(counter.clocks, deviceId) : now - sentAt;
     return {
         admit: Effect.fn("Sync.admit")(function* admit(row: PushRow, seq: number) {
             if (erasedAt === null) {
                 return { moved: [], row };
             }
+            const brought = broughtSince(erasedAt, args, { erasedDevices, skew });
             const existing = yield* findExisting(ledger.key, row);
-            if (!(yield* coveredByErasure(erasedAt, row, existing, skew))) {
-                return { moved: [], row: withRestoredAt(erasedAt, row, existing, { now, skew }) };
+            if (brought || !(yield* coveredByErasure(erasedAt, row, existing, skew))) {
+                return { moved: [], row: withRestoredAt(erasedAt, row, existing, { brought, now, skew }) };
             }
             const stamp = { accountId, deviceId: ERASED_BY, seq, userId: ledger.key };
             yield* upsert(blankPush(row, existing, now), existing, stamp);
@@ -831,7 +835,13 @@ const pullSinceV2 = FunctionImpl.make(
                 return null;
             }
             const page = yield* pullSinceFor(ctx, accountId, { ...args, useStateHead: true });
-            return { cursor: page.cursor, hasMore: page.hasMore, ...compactRows(page.rows, args.compact, page.blocks) };
+            const erasedAt = args.profileId === undefined ? (yield* syncStateOf(accountId))?.erasedAt : undefined;
+            return {
+                cursor: page.cursor,
+                hasMore: page.hasMore,
+                ...compactRows(page.rows, args.compact, page.blocks),
+                ...(erasedAt !== undefined && { erasedAt }),
+            };
         },
         Effect.catchTags({
             NotProfileMember: dieNotProfileMember,

@@ -90,3 +90,6 @@ export const TOMBSTONED_MAIN_BUDGET = {
 
 /** The settings that hold money, beside the ledger's own rows. The other synced settings stay. */
 export const ERASED_SETTINGS = ["dismissedPaydays", "dismissedSubscriptions", "moneyGoal"] as const;
+
+/** The device id of a tombstone the server left in place of an erased row. No device has it. */
+export const ERASED_BY = "erased";

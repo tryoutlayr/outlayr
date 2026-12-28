@@ -12,8 +12,8 @@ export default GroupSpec.make()
     .addFunction(
         /**
          * Erases everything the caller had before a moment, however late the call arrives. It takes no ledger: the
-         * server finds the caller's own and leaves out any profile that is or was shared. Safe to repeat. True once the
-         * ledgers are empty; until then the server goes on by itself.
+         * server finds the caller's own and leaves out any profile that is or was shared. Safe to repeat. Null
+         * until the ledgers are empty, which the server gets to by itself. Then the caller's profiles it left alone.
          */
         FunctionSpec.publicMutation({
             args: () => ({
@@ -21,7 +21,7 @@ export default GroupSpec.make()
                 before: Schema.Number,
             }),
             name: "erase",
-            returns: () => Schema.Boolean,
+            returns: () => Schema.NullOr(Schema.Array(Schema.String)),
         })
     )
     .addFunction(FunctionSpec.internalMutation({ args: () => Step, name: "step", returns: () => Schema.Null }))

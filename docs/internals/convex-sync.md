@@ -316,7 +316,32 @@ purge to race. Purging early is how you get resurrections. Erase data tombstones
 earlier restore. An archive carries `restoredAt` like any other column. A replicated row is
 never hard-deleted: the `AFTER DELETE` triggers drop its outbox entry, so the delete never
 reaches a peer, which keeps the row and pushes it back on its next write to it (a budget's
-period rollover is one). Tombstone instead, as `budgets-core.ts` and `erase-core.ts` do.
+period rollover is one). Tombstone instead, as `budgets-core.ts` and `erase-core.ts` do. The
+one exception is erasing everything, below, where the server writes the tombstones.
+
+### Erasing everything
+
+The phone drops its rows and seeds the default categories. The server does the rest
+(`dataErasure`), because it alone reaches the other devices, the banks and the webhooks.
+
+- **The moment is the server's.** The phone keeps when it was asked, on its own clock, and
+  turns it into the server's time when it gets through. The mutation records it in
+  `syncState.erasedAt` first and erases in pages after, so nothing comes back meanwhile.
+- **A row's age is the server's too.** Each push carries `sentAt`, and `now - sentAt` is how
+  far that clock is off. A row is old when its later stamp plus that is before the moment, or
+  when the server already had it. An old row that arrives late gets a blank tombstone, never
+  silence, so its device drops it. A tie, or a clock nobody measured, keeps the row.
+- **An old row can be there on purpose.** A guest's ledger or a backup is older than the erase
+  and must get in. The phone says so with `broughtAt`. A build that can't is known by its
+  device: only one in `syncState.erasedDevices` had rows in what was erased.
+- **Default categories share their ids across devices.** One with a `dateCreated` past the
+  moment lifts the blank tombstone, and the server keeps the `restoredAt` that phones have no
+  column for.
+- **Pulls wait.** `cloud-sync.ts` refuses to pull while this phone still owes an erase, or the
+  old rows would come down again.
+- **Profiles that are or were shared are left out** by the server, whatever a phone sends.
+
+Deploy the backend before any app that sends `sentAt`: an older one refuses the argument.
 
 ### R2 — Row-level last-writer-wins, not field-level
 

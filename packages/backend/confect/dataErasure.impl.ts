@@ -36,7 +36,7 @@ import { notionConfig } from "./lib/config";
 import { dieAsConvexError } from "./lib/convexError";
 import { outboundHttp } from "./lib/http";
 import { MONEY_TABLES, scheduleCellRefresh } from "./lib/ledgerCells";
-import { blankRow, everShared, isBlank, predates, skewOf, syncStateOf } from "./lib/ledgerErasure";
+import { blankRow, everShared, isBlank, predates, skewOf, syncStateOf, noteErasedDevices } from "./lib/ledgerErasure";
 import { isReferenced } from "./lib/profileLedger";
 import { refsTo } from "./lib/refsTo";
 import { liveUser, refuseWhileDeleting, seqCounter } from "./lib/syncGuards";
@@ -127,6 +127,16 @@ const ownProfileIds = Effect.fn("DataErasure.ownProfileIds")(function* ownProfil
             ...synced.map((state) => state.userId.slice(userId.length + 1)),
         ]),
     ];
+});
+
+const sharedProfileIds = Effect.fn("DataErasure.sharedProfileIds")(function* sharedProfileIds(userId: string) {
+    const shared: string[] = [];
+    for (const profileId of yield* ownProfileIds(userId)) {
+        if (yield* everShared(profileId)) {
+            shared.push(profileId);
+        }
+    }
+    return shared;
 });
 
 /** From here on the server refuses every row from before `at`, so nothing comes back while the rest is erased. */
@@ -252,7 +262,7 @@ const erase = FunctionImpl.make(
             const job = yield* jobOf(userId);
             const done = (yield* syncStateOf(userId))?.erasedAt;
             if (done !== undefined && done >= at) {
-                return job === null || job.stage === "services";
+                return job === null || job.stage === "services" ? yield* sharedProfileIds(userId) : null;
             }
             const banks = yield* takeBanks(userId, at);
             const notionTokens = yield* takeNotion(userId, at);
@@ -284,7 +294,7 @@ const erase = FunctionImpl.make(
                     userId: identity.tokenIdentifier,
                 });
             }
-            return false;
+            return null;
         },
         Effect.catchTags({ AccountDeleting: dieAsConvexError, Unauthenticated: dieAsConvexError }),
         Effect.orDie
@@ -313,6 +323,7 @@ const eraseRows = Effect.fn("DataErasure.eraseRows")(function* eraseRows(
     const counter = yield* seqCounter(ledgerKey);
     const now = yield* Clock.currentTimeMillis;
     const movedCells: number[] = [];
+    const writers = new Set<string>();
     let { nextSeq } = counter;
     for (const row of rows) {
         const kept =
@@ -325,10 +336,12 @@ const eraseRows = Effect.fn("DataErasure.eraseRows")(function* eraseRows(
         if (moneyTables.has(table) && "date" in row) {
             movedCells.push(row.date);
         }
+        writers.add(row.deviceId);
         yield* blankRow(table, row, { now, seq: nextSeq });
         nextSeq += 1;
     }
     yield* counter.advanceTo(nextSeq, moneyTables.has(table) ? movedCells : undefined);
+    yield* noteErasedDevices(ledgerKey, writers);
     yield* scheduleCellRefresh(ledgerKey, counter.cells, movedCells);
     return rows.length < PURGE_BATCH ? null : (rows.at(-1)?.seq ?? null);
 });

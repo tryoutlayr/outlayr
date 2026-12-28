@@ -1,4 +1,4 @@
-import { ERASED_DATE, ERASED_SETTINGS } from "@outlayr/money/erase";
+import { ERASED_BY, ERASED_DATE, ERASED_SETTINGS } from "@outlayr/money/erase";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -17,9 +17,6 @@ import { writeUnion } from "./tableUnion";
 type RowTable = Exclude<SyncedTable, "appMeta">;
 
 const NO_DATE = ERASED_DATE.getTime();
-
-/** Never a device's own id, so every device takes the tombstone and a second pass knows it is done. */
-export const ERASED_BY = "erased";
 
 const NO_LOOK = { customColor: null, emoji: null, icon: null, imageColor: null, imageKey: null };
 
@@ -211,6 +208,18 @@ export const noteClock = Effect.fn("LedgerErasure.noteClock")(function* noteCloc
         .patch(state._id, { clocks: [{ deviceId, skew }, ...others].slice(0, CLOCKS_KEPT) });
 });
 
+export const noteErasedDevices = Effect.fn("LedgerErasure.noteErasedDevices")(function* noteErasedDevices(
+    ledgerKey: string,
+    writers: ReadonlySet<string>
+) {
+    const state = yield* syncStateOf(ledgerKey);
+    const known = state?.erasedDevices ?? [];
+    const found = [...writers].filter((deviceId) => !known.includes(deviceId));
+    if (state !== null && found.length > 0) {
+        yield* (yield* DatabaseWriter).table(syncStateTable).patch(state._id, { erasedDevices: [...known, ...found] });
+    }
+});
+
 export const syncStateOf = Effect.fn("LedgerErasure.syncStateOf")(function* syncStateOf(ledgerKey: string) {
     return yield* (yield* DatabaseReader)
         .table(syncStateTable)
@@ -274,26 +283,52 @@ export function refusedByErasure(erasedAt: number, row: PushRow, existing: Synce
 }
 
 /**
+ * Whether an old row is here on purpose, not left over from what was erased. An install that can't say it brought a
+ * ledger is known by the device: one that wrote nothing the erase took has its own.
+ */
+export function broughtSince(
+    erasedAt: number,
+    {
+        broughtAt,
+        deviceId,
+        sentAt,
+    }: { readonly broughtAt?: number; readonly deviceId: string; readonly sentAt?: number },
+    { erasedDevices, skew }: { readonly erasedDevices: readonly string[] | undefined; readonly skew: number }
+): boolean {
+    if (sentAt === undefined) {
+        return erasedDevices?.includes(deviceId) !== true;
+    }
+    return broughtAt !== undefined && broughtAt + skew >= erasedAt;
+}
+
+/**
  * Phones have no `restoredAt` on some tables, categories among them, so the server keeps it for them. Without it a
- * default category could never leave its tombstone, and a later edit of a row that did would lose to it.
+ * default category or a backup's row could never leave its tombstone, and a later edit of it would lose to it.
  */
 export function withRestoredAt<Row extends PushRow>(
     erasedAt: number,
     row: Row,
     existing: SyncedDoc | null,
-    clock: { readonly now: number; readonly skew: number }
+    from: { readonly brought: boolean; readonly now: number; readonly skew: number }
 ): Row {
-    if (row.table === "appMeta" || existing === null || !("deletedAt" in existing)) {
+    if (row.table === "appMeta" || row.deletedAt !== null) {
         return row;
     }
-    if (row.deletedAt !== null || (row.restoredAt ?? null) !== null) {
+    const restoredAt = row.restoredAt ?? 0;
+    if (existing === null) {
+        // An erase still going through the ledger would take it for one of the old ones.
+        const isOld = from.brought && writtenBefore(erasedAt, row, from.skew);
+        return isOld ? { ...row, restoredAt: Math.max(restoredAt, from.now) } : row;
+    }
+    if (!("deletedAt" in existing)) {
         return row;
     }
     if (existing.deletedAt === null) {
-        return { ...row, restoredAt: existing.restoredAt ?? null };
+        return { ...row, restoredAt: Math.max(restoredAt, existing.restoredAt ?? 0) || null };
     }
-    const seeded = row.table === "categories" && seededSince(erasedAt, row.fields.dateCreated, clock.skew);
-    return seeded && isBlank(existing) ? { ...row, restoredAt: Math.max(clock.now, era(existing) + 1) } : row;
+    const seeded = row.table === "categories" && seededSince(erasedAt, row.fields.dateCreated, from.skew);
+    const lifts = isBlank(existing) && (from.brought || seeded || restoredAt + from.skew >= erasedAt);
+    return lifts ? { ...row, restoredAt: Math.max(restoredAt, from.now, era(existing) + 1) } : row;
 }
 
 /** Leaves a tombstone with nothing in it, which every device takes over its own copy. */

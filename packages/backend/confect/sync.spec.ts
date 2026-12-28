@@ -61,6 +61,8 @@ export default GroupSpec.make({ experimental_reuseContext: true })
         FunctionSpec.publicMutation({
             name: "push",
             args: () => ({
+                /** When this ledger was put into the account on purpose, by adopting it or restoring a backup. */
+                broughtAt: Schema.optional(Schema.Number),
                 deviceId: Schema.String,
                 profileId: Schema.optional(ProfileId),
                 rows: Schema.Array(PushRow),
@@ -75,6 +77,8 @@ export default GroupSpec.make({ experimental_reuseContext: true })
             // Null tells a signed-out device to keep its queue; the old mutation keeps throwing for installed builds.
             name: "pushV2",
             args: () => ({
+                /** When this ledger was put into the account on purpose, by adopting it or restoring a backup. */
+                broughtAt: Schema.optional(Schema.Number),
                 deviceId: Schema.String,
                 profileId: Schema.optional(ProfileId),
                 rows: Schema.Array(PushRow),
@@ -115,7 +119,14 @@ export default GroupSpec.make({ experimental_reuseContext: true })
                 ),
                 tables: Schema.optional(Schema.Array(SyncedTableName)),
             }),
-            returns: () => Schema.NullOr(PackedPage),
+            returns: () =>
+                Schema.NullOr(
+                    Schema.Struct({
+                        ...PackedPage.fields,
+                        /** Tells a device to forget what it keeps beside the rows. */
+                        erasedAt: Schema.optional(Schema.Number),
+                    })
+                ),
         })
     )
     .addFunction(
