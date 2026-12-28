@@ -613,6 +613,7 @@ export const oriOutcomes = sqliteTable(
         outcome: text("outcome", { enum: ["dropped", "saved", "undone"] }).notNull(),
         recordedAt: integer("recordedAt", { mode: "timestamp_ms" }).notNull(),
         rowIds: text("rowIds", { mode: "json" }).$type<string[]>().notNull(),
+        sent: integer("sent", { mode: "boolean" }).notNull().default(false),
         threadId: text("threadId").notNull(),
         userId: text("userId").notNull(),
     },

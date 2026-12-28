@@ -586,6 +586,25 @@ export const features = {
             { see: "Log it by hand" },
         ],
     },
+    "ledger-choice": {
+        link: "/dev/sheets?sheet=adopt",
+        proves: "Signing in with entries on both sides says that keeping only the account's also deletes the phone's chats with Ori.",
+        says: [
+            "keep only the account's",
+            "this phone and your account both hold entries",
+            "choose a ledger at sign in",
+        ],
+        steps: [
+            { see: "Keep only the account's" },
+            { scroll: "down" },
+            {
+                press: "label=\"03, Keep only the account's, Deletes every entry and Ori chat on this phone and replaces them with your account's ledger.\"",
+            },
+            {
+                see: "This phone's entries and chats with Ori will be deleted and cannot be recovered. Your account's ledger is what remains.",
+            },
+        ],
+    },
     "voice-consent": {
         link: "/dev/sheets?sheet=voice-consent",
         proves: "Dictation asks first over a still backdrop, and Not now leaves without recording.",

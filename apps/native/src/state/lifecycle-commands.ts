@@ -23,7 +23,7 @@ import { photoTransport } from "@/lib/cloud-photos";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
-import { leaveGuest, settleOutcomesSoon } from "./ori-outcomes";
+import { leavingGuest, settleOutcomesSoon } from "./ori-outcomes";
 
 export const finishFirstRunCommand = createRuntimeCommand(appRuntime, {
     execute: (db: Database) => finishFirstRun(db),
@@ -103,11 +103,12 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
 });
 
 export const completeAdoptionCommand = createRuntimeCommand(appRuntime, {
-    execute: (input: { accountId: string; actions: AdoptionActions; db: Database }) =>
-        leaveGuest(input.db, input.actions.wipeLocal).pipe(
-            Effect.andThen(completeAdoption(input.db, adoptionEngine(input.db), input.actions, input.accountId)),
-            Effect.andThen(settleOutcomesSoon(input.db))
-        ),
+    execute: ({ accountId, actions, db }: { accountId: string; actions: AdoptionActions; db: Database }) => {
+        const adopt = completeAdoption(db, adoptionEngine(db), actions, accountId);
+        return (actions.wipeLocal ? leavingGuest(db, accountId, adopt) : adopt).pipe(
+            Effect.andThen(settleOutcomesSoon(db))
+        );
+    },
     label: "adoption:complete",
 });
 

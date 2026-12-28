@@ -268,7 +268,7 @@ describe("eraseLedger", () => {
     });
 
     it.each(["everything", "transactions"] as const)(
-        "erasing %s keeps no trace of an Ori chat's changes",
+        "erasing %s still keeps the changes saved from an Ori chat from being offered again",
         async (scope) => {
             await db.insert(oriOutcomes).values({
                 changeId: "change-1",
@@ -281,7 +281,7 @@ describe("eraseLedger", () => {
 
             await Effect.runPromise(eraseLedger(db, scope));
 
-            expect(db.select().from(oriOutcomes).all()).toStrictEqual([]);
+            expect(db.select().from(oriOutcomes).all()).toMatchObject([{ changeId: "change-1", outcome: "saved" }]);
         }
     );
 

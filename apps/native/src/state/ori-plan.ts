@@ -2,7 +2,6 @@ import { savedFeeInput } from "@outlayr/money/card-fee";
 import { ENTRY_RATE_TYPES } from "@outlayr/money/rates";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 
 import { cardFeeFor } from "@/data/card-fees-core";
 import { NO_PENDING_DELETES } from "@/data/deletion-plan";
@@ -36,13 +35,10 @@ import type { RowChange } from "./ledger-change";
 import { carryOutMoney } from "./ori-money";
 import { alongUndo, sendOutcomesSoon } from "./ori-outcomes";
 import type { OriChat, OriOutcome } from "./ori-outcomes";
-import { readPlanSource } from "./ori-plan-source";
+import { OriPlanStale, readPlanSource, recordEntered } from "./ori-plan-source";
 import type { OriPlanSource } from "./ori-plan-source";
 import { carryOutSetup, undoSettings } from "./ori-setup";
 import { rearmInstallmentReminders } from "./surfaces-commands";
-
-/** The ledger moved on after the plan was read, so it has to be read again before anything is written. */
-export class OriPlanStale extends Schema.TaggedError<OriPlanStale>()("OriPlanStale", {}) {}
 
 function rateFor(row: Transaction, patch: OriPatch): Pick<TransactionInput, "exchangeRate" | "exchangeRateType"> {
     const type = ENTRY_RATE_TYPES.find((candidate) => candidate === row.exchangeRateType);
@@ -267,6 +263,7 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
             };
         })
     ).pipe(
+        Effect.tapErrorTag("OriPlanStale", () => (source === undefined ? Effect.void : recordEntered(db, source))),
         Effect.tapCause(() =>
             Effect.sync(() => {
                 for (const { imageUri } of logos.values()) {

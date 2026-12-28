@@ -61,6 +61,7 @@ import m0057 from './20261217151159_0057_app_meta_updated_at/migration.sql';
 import m0058 from './20261219050817_0058_account_loan_terms/migration.sql';
 import m0059 from './20261225022629_0059_review_queue/migration.sql';
 import m0060 from './20261228031930_0060_ori_outcomes/migration.sql';
+import m0061 from './20261228043948_0061_ori_outcomes_sent/migration.sql';
 
   export default {
     migrations: {
@@ -124,7 +125,8 @@ import m0060 from './20261228031930_0060_ori_outcomes/migration.sql';
       "20261217151159_0057_app_meta_updated_at": m0057,
       "20261219050817_0058_account_loan_terms": m0058,
       "20261225022629_0059_review_queue": m0059,
-      "20261228031930_0060_ori_outcomes": m0060
+      "20261228031930_0060_ori_outcomes": m0060,
+      "20261228043948_0061_ori_outcomes_sent": m0061
 }
   }
   

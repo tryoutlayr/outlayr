@@ -53,6 +53,11 @@ export const enteredRows = (db: Database, change: OriChange): string[] =>
         db.all<{ id: string }>(sql`SELECT id FROM ${table} WHERE id = ${rowId(change, slot, 0)}`).map(({ id }) => id)
     );
 
+/** The same by its outcome too: a write that joined it with others left the rows under the ids of another change. */
+const settledRows = (db: Database, change: OriChange): string[] => [
+    ...new Set([...enteredRows(db, change), ...(settledHere(db, change.chat).get(change.changeId) ?? [])]),
+];
+
 /**
  * Saves what a change proposes as one row, unless a save of it is already here. A deleted row counts too: its deletion
  * would win over a second save on every device. Without a change it is only the write.
@@ -69,7 +74,7 @@ export const enterChange = Effect.fn("OriChanges.enter")(function* enterChange<E
     return yield* transaction(
         db,
         Effect.gen(function* enter() {
-            const found = yield* Effect.try({ catch: failed, try: () => enteredRows(db, change) });
+            const found = yield* Effect.try({ catch: failed, try: () => settledRows(db, change) });
             const [entered] = found;
             if (entered !== undefined) {
                 yield* recordOutcomes(db, chat, [{ changeId, outcome: "saved", rowIds: found }]);
@@ -99,12 +104,10 @@ export const enterParts = Effect.fn("OriChanges.enterParts")(function* enterPart
         Effect.gen(function* enter() {
             const found = yield* Effect.try({
                 catch: failed,
-                try: () => [
-                    ...(settledHere(db, chat).get(changeId) ?? []),
-                    ...Array.from({ length: proposed }, (_, position) =>
-                        enteredRows(db, { changeId, chat, position })
+                try: () =>
+                    Array.from({ length: proposed }, (_, position) =>
+                        settledRows(db, { changeId, chat, position })
                     ).flat(),
-                ],
             });
             const ids: string[] = [];
             const made: string[] = [];

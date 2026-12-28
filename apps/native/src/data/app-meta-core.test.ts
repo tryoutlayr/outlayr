@@ -196,7 +196,6 @@ const STORED_TODAY = {
     ],
     privacyNoticeSeen: ["3"],
     oriGuest: ["guest-1"],
-    oriGuestLeft: ["true"],
     oriGuestRemovals: [JSON.stringify([{ accountId: "account-1", guestId: "guest-1" }])],
     profileMadeHere: ["true"],
     recapOfferSeen: ["0", "202611"],

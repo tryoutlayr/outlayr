@@ -5,13 +5,14 @@ import { Meta } from "@/data/app-meta-core";
 import { useLiveQuery } from "@/data/live-query";
 import type { OriChange, OriSeed } from "@/data/ori-changes-core";
 import {
-    allUnsent,
     bringOutcomes,
     failed,
     forgetOutcomes,
     layOver,
     outcomesArrived,
+    outcomesHere,
     outcomesUnknown,
+    readCommitted,
     recordOutcomes,
     REPLY_LIMIT_MS,
     unsentOutcomes,
@@ -49,14 +50,14 @@ export interface ChatOutcomes {
 
 /** What became of the changes of a chat. `server` is undefined until it is read, and null when it has no such chat. */
 export function useOriOutcomes(db: Database, chat: OriChat, server: ReadOutcomes | null | undefined): ChatOutcomes {
-    const unsent = useLiveQuery(oriOutcomes, () => ({ all: () => allUnsent(db, chat) }), [
+    const here = useLiveQuery(oriOutcomes, () => ({ all: () => outcomesHere(db, chat) }), [
         db,
         chat.threadId,
         chat.userId,
     ]);
     return {
         complete: server === null || server?.cursor === null,
-        outcomes: layOver(server?.outcomes ?? NOTHING, unsent),
+        outcomes: layOver(server?.outcomes ?? NOTHING, here),
     };
 }
 
@@ -88,7 +89,7 @@ export function useSeededChange(seed: OriSeed | undefined): OriChange | undefine
 const sendChat = Effect.fn("OriOutcomes.sendChat")(function* sendChat(db: Database, chat: OriChat) {
     // Each pass reads what the one before left. What the server does not know can stay for later.
     for (;;) {
-        const outcomes = unsentOutcomes(db, chat);
+        const outcomes = yield* readCommitted(db, () => unsentOutcomes(db, chat));
         // A mutation started signed in as someone else would name this person's chat to them.
         if (outcomes.length === 0 || isReplying(chat.threadId) || reachableUserId() !== chat.userId) {
             return;
@@ -96,11 +97,11 @@ const sendChat = Effect.fn("OriOutcomes.sendChat")(function* sendChat(db: Databa
         const answer = yield* cloudMutation(api.oriChats.reportOutcomes, { outcomes, threadId: chat.threadId }).pipe(
             Effect.timeout(SEND_TIMEOUT)
         );
-        if (answer !== "recorded") {
-            yield* outcomesUnknown(db, chat, outcomes);
+        if (answer === "recorded") {
+            yield* outcomesArrived(db, chat, outcomes);
+        } else if (!(yield* outcomesUnknown(db, chat, outcomes))) {
             return;
         }
-        yield* outcomesArrived(db, chat, outcomes);
     }
 });
 
@@ -110,73 +111,82 @@ export const sendOutcomes = Effect.fn("OriOutcomes.send")(function* sendOutcomes
     if (userId === null) {
         return;
     }
+    const threads = yield* readCommitted(db, () => unsentThreads(db, userId));
     yield* Effect.all(
-        unsentThreads(db, userId).map((threadId) =>
+        threads.map((threadId) =>
             logged("Failed to send what became of Ori's changes")(sendChat(db, { threadId, userId }))
         ),
         { concurrency: "unbounded", discard: true }
     );
 }, logged("Failed to read what became of Ori's changes"));
 
-/** A guest's reports wait for the ledger to be the account's, and go with it unless the person chose to replace it. */
+/** The chats of a guest move to the account they sign in to, and what became of their changes goes with them. */
 const settleAccount = Effect.fn("OriOutcomes.settleAccount")(function* settleAccount(db: Database, userId: string) {
     const guestId = yield* Meta.get(db, "oriGuest");
-    if (guestId === null) {
-        yield* forgetOutcomes(db, [userId]);
-        return;
-    }
-    yield* forgetOutcomes(db, [userId, guestId]);
-    if ((yield* Meta.get(db, "ledgerAdoption")) !== userId) {
-        return;
-    }
-    if (yield* Meta.get(db, "oriGuestLeft")) {
-        const removals = yield* Meta.get(db, "oriGuestRemovals");
-        yield* Meta.set(db, "oriGuestRemovals", [...removals, { accountId: userId, guestId }]);
-        yield* forgetOutcomes(db, [userId]);
-    } else {
+    if (guestId !== null) {
         yield* bringOutcomes(db, guestId, userId);
     }
-    yield* Meta.remove(db, ["oriGuest", "oriGuestLeft"]);
+    yield* forgetOutcomes(db, [userId]);
+    // Until a ledger is chosen the person can still leave what the guest did.
+    if (guestId !== null && (yield* Meta.get(db, "ledgerAdoption")) === userId) {
+        yield* Meta.remove(db, ["oriGuest"]);
+    }
 });
 
 /** Asks until the server answers, and only as the account that chose it. Asking twice is harmless. */
-const removeGuestChats = Effect.fn("OriOutcomes.removeGuestChats")(function* removeGuestChats(db: Database) {
-    for (const { accountId, guestId } of yield* Meta.get(db, "oriGuestRemovals")) {
-        if (!isCloudAccount() || reachableUserId() !== accountId) {
-            continue;
-        }
-        yield* cloudMutation<{ guestId: string }, null>("oriChats:removeGuestChats", { guestId }).pipe(
-            Effect.timeout(SEND_TIMEOUT)
-        );
-        const left = yield* Meta.get(db, "oriGuestRemovals");
-        yield* Meta.set(
-            db,
-            "oriGuestRemovals",
-            left.filter((removal) => removal.guestId !== guestId)
-        );
-    }
+const removeGuestChats = Effect.fn("OriOutcomes.removeGuestChats")(function* removeGuestChats(
+    db: Database,
+    guestId: string
+) {
+    yield* cloudMutation<{ guestId: string }, null>("oriChats:removeGuestChats", { guestId }).pipe(
+        Effect.timeout(SEND_TIMEOUT)
+    );
+    const left = yield* Meta.get(db, "oriGuestRemovals");
+    yield* Meta.set(
+        db,
+        "oriGuestRemovals",
+        left.filter((removal) => removal.guestId !== guestId)
+    );
 }, logged("Failed to erase the Ori chats of a guest"));
 
-/** Before a chosen adoption runs, so closing the app midway cannot bring what the person chose to leave. */
-export const leaveGuest = (db: Database, left: boolean) => Meta.set(db, "oriGuestLeft", left);
+const removeGuests = Effect.fn("OriOutcomes.removeGuests")(function* removeGuests(db: Database) {
+    for (const { accountId, guestId } of yield* Meta.get(db, "oriGuestRemovals")) {
+        if (isCloudAccount() && reachableUserId() === accountId) {
+            yield* removeGuestChats(db, guestId);
+        }
+    }
+}, logged("Failed to read which guests to erase the Ori chats of"));
 
-/** Forgets the reports of whoever had this phone before, then sends the ones of the person who has it now. */
+/** Runs the replacement of this ledger by the account's. Only once it is done do the guest's chats go too. */
+export const leavingGuest = Effect.fn("OriOutcomes.leavingGuest")(function* leavingGuest<A, E, R>(
+    db: Database,
+    accountId: string,
+    replace: Effect.Effect<A, E, R>
+) {
+    // Read first: once the account has a ledger, settling forgets the guest.
+    const guestId = yield* Meta.get(db, "oriGuest");
+    yield* replace;
+    if (guestId !== null) {
+        const removals = yield* Meta.get(db, "oriGuestRemovals");
+        yield* Meta.set(db, "oriGuestRemovals", [...removals, { accountId, guestId }]);
+        yield* Meta.remove(db, ["oriGuest"]);
+    }
+});
+
+/** Forgets the outcomes of whoever had this phone before, then sends the ones of the person who has it now. */
 export const settleOutcomes = Effect.fn("OriOutcomes.settle")(function* settleOutcomes(db: Database) {
     const userId = connectedUserId();
     if (userId !== null && isCloudAccount()) {
         yield* settleAccount(db, userId);
     } else if (userId !== null) {
-        if ((yield* Meta.get(db, "oriGuest")) !== userId) {
-            yield* Meta.set(db, "oriGuest", userId);
-            yield* leaveGuest(db, false);
-        }
+        yield* Meta.set(db, "oriGuest", userId);
         yield* forgetOutcomes(db, [userId]);
     } else if (storedCookie() === "") {
         // Signed out, so whoever signs in next is not known to be the same person.
         yield* forgetOutcomes(db);
-        yield* Meta.remove(db, ["oriGuest", "oriGuestLeft"]);
+        yield* Meta.remove(db, ["oriGuest"]);
     }
-    yield* removeGuestChats(db);
+    yield* removeGuests(db);
     yield* sendOutcomes(db);
 }, logged("Failed to settle what became of Ori's changes"));
 

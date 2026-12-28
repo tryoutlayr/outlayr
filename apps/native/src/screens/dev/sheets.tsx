@@ -17,6 +17,7 @@ import { autologMonthKey } from "@/domain/autolog-cap";
 import { paywallHref } from "@/domain/paywall-trigger";
 import { FREE_FILLED_PER_MONTH } from "@/domain/pro-limits";
 import { useOnMount } from "@/lib/lifecycle";
+import { LedgerAdoption } from "@/screens/auth/adopt";
 import { PRO_STATUS_STATES, ProStatusFixture } from "@/screens/dev/pro-status-fixture";
 import { ReceiptReviewFixture } from "@/screens/dev/receipt-review-fixture";
 import { ResearchFixture } from "@/screens/dev/research-fixture";
@@ -32,6 +33,7 @@ const SHEETS = [
     "terms",
     "update",
     "update-required",
+    "adopt",
     "ai-consent",
     "voice-consent",
     "receipt-consent",
@@ -89,6 +91,7 @@ export function DevSheets() {
             {sheet === "update-required" ? (
                 <UpdateRequiredView current="1.22.0" minimum="1.30.0" onOpen={close} />
             ) : null}
+            {sheet === "adopt" ? <LedgerAdoption /> : null}
             {sheet === "ai-consent" ? <AiConsentPromptSheet onAnswer={close} open /> : null}
             {sheet === "voice-consent" ? <AiConsentGate ask="voice" /> : null}
             {sheet === "receipt-consent" ? <AiConsentPromptSheet ask="receipt" onAnswer={close} open /> : null}
