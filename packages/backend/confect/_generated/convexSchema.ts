@@ -22,6 +22,7 @@ import captureOperationsTable from "./tables/captureOperations";
 import captureReservationsTable from "./tables/captureReservations";
 import categoriesTable from "./tables/categories";
 import convertedPaymentsTable from "./tables/convertedPayments";
+import emailEntriesTable from "./tables/emailEntries";
 import enrichmentJobsTable from "./tables/enrichmentJobs";
 import exchangeRatesTable from "./tables/exchangeRates";
 import featureRequestsTable from "./tables/featureRequests";
@@ -104,6 +105,7 @@ export default defineSchema_({
   captureReservations: Table_.tableDefinition(captureReservationsTable),
   categories: Table_.tableDefinition(categoriesTable),
   convertedPayments: Table_.tableDefinition(convertedPaymentsTable),
+  emailEntries: Table_.tableDefinition(emailEntriesTable),
   enrichmentJobs: Table_.tableDefinition(enrichmentJobsTable),
   exchangeRates: Table_.tableDefinition(exchangeRatesTable),
   featureRequests: Table_.tableDefinition(featureRequestsTable),

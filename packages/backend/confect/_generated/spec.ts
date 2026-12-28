@@ -11,6 +11,7 @@ import budgetAlertsSpec from "../budgetAlerts.spec";
 import captureLookupSpec from "../captureLookup.spec";
 import cotizaveSpec from "../cotizave.spec";
 import csvImportSpec from "../csvImport.spec";
+import emailFilingSpec from "../emailFiling.spec";
 import emailOutboxSpec from "../emailOutbox.spec";
 import enrichmentQueueSpec from "../enrichmentQueue.spec";
 import enrichmentSpec from "../enrichment.spec";
@@ -69,6 +70,7 @@ const spec: Spec.Spec<{
   readonly captureLookup: GroupSpec_.NamedAt<typeof captureLookupSpec, "captureLookup">;
   readonly cotizave: GroupSpec_.NamedAt<typeof cotizaveSpec, "cotizave">;
   readonly csvImport: GroupSpec_.NamedAt<typeof csvImportSpec, "csvImport">;
+  readonly emailFiling: GroupSpec_.NamedAt<typeof emailFilingSpec, "emailFiling">;
   readonly emailOutbox: GroupSpec_.NamedAt<typeof emailOutboxSpec, "emailOutbox">;
   readonly enrichment: GroupSpec_.NamedAt<typeof enrichmentSpec, "enrichment">;
   readonly enrichmentQueue: GroupSpec_.NamedAt<typeof enrichmentQueueSpec, "enrichmentQueue">;
@@ -119,6 +121,7 @@ const spec: Spec.Spec<{
   ["captureLookup"]: captureLookupSpec,
   ["cotizave"]: cotizaveSpec,
   ["csvImport"]: csvImportSpec,
+  ["emailFiling"]: emailFilingSpec,
   ["emailOutbox"]: emailOutboxSpec,
   ["enrichment"]: enrichmentSpec,
   ["enrichmentQueue"]: enrichmentQueueSpec,
