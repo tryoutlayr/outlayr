@@ -1,6 +1,7 @@
 import { StreamHttpError } from "@tanstack/ai-react";
 import type { UIMessage } from "@tanstack/ai-react";
 
+import { newId } from "@/domain/ids";
 import type { VoiceFailure } from "@/domain/voice-entry";
 import { ChatUnreachable, isSettled, oriChatConnection } from "@/lib/ori-chat-connection";
 import type { OriChatPorts } from "@/lib/ori-chat-connection";
@@ -79,6 +80,16 @@ const untakenIn = ({ hidden, said, stopped, taken }: LineFacts) =>
     said.filter(({ id }) => !(taken.has(id) || hidden.has(id) || stopped.has(id)));
 
 export const saidIn = ({ said }: LineFacts, messageId: string) => said.find(({ id }) => id === messageId);
+
+/**
+ * What goes out when the person asks for a message again. The last one keeps its id, whoever wrote it: another phone
+ * may have sent it again since, and with a new id the server would answer it twice.
+ */
+export function saidAgain(facts: LineFacts, { id, text }: { id: string; text: string }, last: string | undefined) {
+    const had = saidIn(facts, id);
+    const words: OriSaid = { id: newId(), photo: had?.photo ?? null, take: null, text };
+    return id === last ? (had ?? { ...words, id }) : words;
+}
 
 /** Whether the message is on its way: a failed one that goes out again is in the chat before the library sends it. */
 export const isGoing = (facts: LineFacts, messageId: string) =>
@@ -239,12 +250,9 @@ export function createOriLine(threadId: string, ports: LinePorts) {
             };
         },
         threadId,
-        /** The same message once more. False when this phone never had its words. */
-        tryAgain: (messageId: string) => {
-            const found = facts.said.find(({ id }) => id === messageId);
-            if (found === undefined) {
-                return false;
-            }
+        /** The same message once more. One written on another phone goes ahead of what waits here. */
+        tryAgain: (again: OriSaid) => {
+            const messageId = again.id;
             // One that comes back by itself was not asked for again, so a stop on another phone still counts.
             settle(facts.back === messageId ? null : messageId);
             given.delete(messageId);
@@ -252,10 +260,10 @@ export function createOriLine(threadId: string, ports: LinePorts) {
                 back: null,
                 failures: without(facts.failures, messageId),
                 on: "chat",
+                said: saidIn(facts, messageId) === undefined ? [again, ...facts.said] : facts.said,
                 stopped: new Set([...facts.stopped].filter((id) => id !== messageId)),
                 taken: new Set([...facts.taken].filter((id) => id !== messageId)),
             });
-            return true;
         },
         vanish,
         /** Keeps what the server never took for when this chat opens again. */

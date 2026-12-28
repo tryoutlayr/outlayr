@@ -2,7 +2,7 @@ import { StreamHttpError } from "@tanstack/ai-react";
 import type { UIMessage, xhrServerSentEvents } from "@tanstack/ai-react";
 import { afterEach, beforeEach, describe, expect, it, test, vi } from "vite-plus/test";
 
-import { createOriLine } from "./ori-line";
+import { createOriLine, saidAgain } from "./ori-line";
 import type { OriLine } from "./ori-line";
 import type { OriSaid } from "./ori-unsent";
 
@@ -220,7 +220,7 @@ test("sends a message the person stopped when they ask for it again", async () =
     await send(line, "coffee", "run-1");
     line.stop("coffee");
     mockServer.messages = [asked("coffee", { stopped: true })];
-    line.tryAgain("coffee");
+    line.tryAgain(words("coffee"));
     await send(line, "coffee", "run-2");
     expect(mockServer.posts).toStrictEqual(["coffee", "coffee"]);
 });
@@ -235,4 +235,41 @@ test("reads the answer another phone already got for the same message", async ()
     await send(line, "coffee", "run-1");
     expect(line.get().failures.size).toBe(0);
     expect(line.get().saved).toHaveLength(2);
+});
+
+describe("a failed message of another phone, sent again from both", () => {
+    /** Taps Try Again on the failure this phone still shows, and sends what comes out of it. */
+    async function retry(line: OriLine) {
+        line.loaded([asked("coffee")]);
+        line.tryAgain(saidAgain(line.get(), { id: "coffee", text: "coffee" }, "coffee"));
+        for (const { id } of line.letGo(true)) {
+            await send(line, id, "run-a");
+        }
+    }
+
+    it("shows the answer the other one got, and does not ask for it twice", async () => {
+        const line = lineOf();
+        mockServer.messages = [asked("coffee"), answer("b")];
+        mockServer.post = (id) => {
+            if (id === "coffee") {
+                throw new StreamHttpError("settled", 409, null);
+            }
+        };
+        await retry(line);
+        expect(mockServer.posts).toStrictEqual(["coffee"]);
+        expect(line.get().saved?.map(({ id }) => id)).toStrictEqual(["coffee", "b"]);
+        expect(line.get().failures.size).toBe(0);
+    });
+
+    it("waits for the answer the other one is getting, and follows it", async () => {
+        const line = lineOf();
+        Object.assign(mockServer, { active: "run-b", messages: [asked("coffee", { answering: "run-b" })] });
+        mockServer.post = () => {
+            throw new StreamHttpError("busy", 423, null);
+        };
+        await retry(line);
+        expect(mockServer.posts).toStrictEqual(["coffee"]);
+        expect(mockServer.joined).toStrictEqual(["run-b"]);
+        expect(line.get().failures.size).toBe(0);
+    });
 });

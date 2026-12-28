@@ -20,7 +20,7 @@ import { oriChatToken } from "@/lib/ori-chat-token";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 import { voidFlowCommand } from "@/state/entry-commands";
 import { logged } from "@/state/entry-save";
-import { createOriLine, failureOf, isGoing, queueIn, saidIn } from "@/state/ori-line";
+import { createOriLine, failureOf, isGoing, queueIn, saidAgain, saidIn } from "@/state/ori-line";
 import type { LineFacts, OriLine } from "@/state/ori-line";
 import { outcomesArrived, replyEnded, replyStarted, unsentOutcomes } from "@/state/ori-outcomes";
 import { addUnsent } from "@/state/ori-unsent";
@@ -239,16 +239,17 @@ export function useOriChat(
 
     const loaded = !chat.isHydrating && !busy;
     /** The last message once more, from where the library has it. */
-    const sendAgain = (messageId: string) => {
-        const at = chat.messages.findIndex(({ id }) => id === messageId);
+    const sendAgain = (again: OriSaid) => {
+        const at = chat.messages.findIndex(({ id }) => id === again.id);
         chat.setMessages(at === -1 ? chat.messages : chat.messages.slice(0, at));
-        line.tryAgain(messageId);
+        line.tryAgain(again);
         pump(idle);
     };
     useMirror([line, facts.back, idle], () => {
         if (facts.back !== null && idle) {
-            if (facts.back === last) {
-                sendAgain(facts.back);
+            const again = saidIn(facts, facts.back);
+            if (again !== undefined && again.id === last) {
+                sendAgain(again);
             } else {
                 void line.refresh();
             }
@@ -414,13 +415,15 @@ export function useOriChat(
             if (turn === undefined || (turn.reply.kind !== "failed" && turn.reply.kind !== "stopped")) {
                 return;
             }
-            const had = saidIn(facts, turnId);
             if (turn.photoGone) {
                 recording.attach("library");
-            } else if (turnId === last && had !== undefined) {
-                sendAgain(turnId);
+                return;
+            }
+            const again = saidAgain(facts, turn, last);
+            if (again.id === last) {
+                sendAgain(again);
             } else {
-                deliver({ id: newId(), photo: had?.photo ?? null, take: null, text: turn.text });
+                deliver(again);
             }
         },
         send,
