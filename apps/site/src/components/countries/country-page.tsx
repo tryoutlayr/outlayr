@@ -1,7 +1,7 @@
 import type { SiteLocale } from "@outlayr/shared/i18n";
 
 import type { AnswerItem } from "@/components/answer-hub";
-import { Questions } from "@/components/answers/article";
+import { Linked, Questions } from "@/components/answers/article";
 import { AccountsListFragment } from "@/components/app-ui/accounts";
 import { DemoCastContext } from "@/components/app-ui/canvas";
 import { demoCast } from "@/components/app-ui/cast";
@@ -10,6 +10,7 @@ import { GetOutlayr } from "@/components/countries/get-outlayr";
 import { Icon } from "@/components/icon";
 import { LocalizedLink } from "@/components/localized-link";
 import { StoreBadges } from "@/components/store-badges";
+import { TieredLinks } from "@/components/tiered-links";
 import type { AnswerPage } from "@/lib/answers";
 import { useCopy, useLocale } from "@/lib/copy";
 import { hasKey } from "@/lib/has-key";
@@ -18,13 +19,13 @@ import type { Market, MarketRates } from "@/lib/markets";
 import { proPrices } from "@/lib/pro-prices";
 import { formatRatePrice, formatRateWhen, rateLocales } from "@/lib/rates";
 import type { Rate } from "@/lib/rates";
+import type { TieredLink } from "@/lib/tiered-links";
 
 const REPLICAS = { "two-currencies": "accounts", accounts: "sentence", rates: "sentence" } as const;
 const HERO_REPLICA = "accounts";
 
 const LABEL = "text-muted font-mono text-xs";
 const H2 = "text-2xl font-semibold tracking-tight md:text-3xl";
-const LINK = "fluid hover:text-foreground underline underline-offset-4";
 
 function rateRows(rates: readonly Rate[] | null, locale: SiteLocale, market: MarketRates) {
     if (!rates) {
@@ -77,16 +78,19 @@ function Crop({ cast, kind }: { cast: ReturnType<typeof demoCast>; kind: (typeof
 
 export function CountryPage({
     cards,
+    links,
     market,
     page,
     rates,
 }: {
     cards: readonly AnswerItem[];
+    links: readonly TieredLink[];
     market: Market;
     page: AnswerPage<"countries">;
     rates: readonly Rate[] | null;
 }) {
-    const { calculator, faqHeading, hub, linksHeading, prices: pricesCopy, ratesHeading } = useCopy("countries");
+    const { faqHeading, hub, prices: pricesCopy, ratesHeading } = useCopy("countries");
+    const { labels: answers } = useCopy("answers");
     const { labels } = useCopy("tools");
     const { more } = useCopy("pricing");
     const horizon = useCopy("horizon").pricing;
@@ -146,13 +150,6 @@ export function CountryPage({
                             ) : (
                                 <p className="text-muted mt-4">{labels.rates.unavailable}</p>
                             )}
-                            <LocalizedLink
-                                className={`${LINK} text-muted mt-4 inline-flex items-center gap-1.5 text-sm`}
-                                to={`/tools/${market.rates.slug}`}
-                            >
-                                {calculator}
-                                <Icon name="arrow-right" />
-                            </LocalizedLink>
                         </>
                     ) : (
                         <Crop cast={cast} kind={HERO_REPLICA} />
@@ -188,7 +185,9 @@ export function CountryPage({
                                 <h2 className={H2}>{section.title}</h2>
                                 <div className="text-muted mt-4 flex max-w-2xl flex-col gap-3 text-lg">
                                     {section.body.map((paragraph, at) => (
-                                        <p key={`${section.id}-${at}`}>{paragraph}</p>
+                                        <p key={`${section.id}-${at}`}>
+                                            <Linked page={`/countries/${page.slug}`} text={paragraph} />
+                                        </p>
                                     ))}
                                 </div>
                             </div>
@@ -252,8 +251,10 @@ export function CountryPage({
                 <Questions items={page.faq} />
             </section>
 
+            <TieredLinks className="mt-16" links={links} />
+
             <section className="mt-16 scroll-mt-24" data-reveal id="keep-reading">
-                <h2 className={H2}>{linksHeading}</h2>
+                <h2 className={H2}>{answers.related}</h2>
                 <ul className="border-border mt-6 border-t">
                     {cards.map((item) => (
                         <li className="border-border border-b" key={item.path}>

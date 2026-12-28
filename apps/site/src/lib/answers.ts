@@ -12,7 +12,7 @@ import { collection } from "./cms";
 import { copyFor } from "./copy";
 import { lastEdited } from "./last-edited";
 import type { PageRef } from "./site";
-import { paragraphText } from "./text";
+import { linkedText, paragraphText } from "./text";
 
 const SNIPPET = /\{\{([\w.-]+)\}\}/gu;
 
@@ -48,7 +48,7 @@ function sections(items: GuideMoreBlock[] | undefined) {
     return (items ?? []).map(({ anchor, title, body, sources }) => ({
         id: anchor,
         title,
-        body: paragraphs(body),
+        body: body.map(linkedText),
         sources: sources?.map(({ url }) => url),
     }));
 }
@@ -180,7 +180,7 @@ export function guide(page: Guide) {
         columns: page.columns?.map(({ label }) => label),
         facts: facts(page.facts),
         more: sections(page.more),
-        picked: page.picked && paragraphs(page.picked),
+        picked: page.picked && page.picked.map(linkedText),
         plateAlt: page.plate_alt,
         sources: page.sources,
         steps: page.steps,

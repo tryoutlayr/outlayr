@@ -9,6 +9,8 @@ import { useLocale } from "@/lib/copy";
 import { lastEdited } from "@/lib/last-edited";
 import { postDay, postData, postsIn } from "@/lib/posts";
 import { answerTrail, article, branded, faqPage, ldJson, metaImage, pageMeta } from "@/lib/seo";
+import { topicPosts } from "@/lib/tiered-links";
+import { internalLinks } from "@/server/tiered-links";
 
 export const prerender = false;
 
@@ -26,8 +28,14 @@ if (posts instanceof Error) {
 }
 const index = posts.findIndex((post) => post.slug === slug);
 const found = postData(data);
-const next = posts[index + 1] ?? posts[index - 1] ?? null;
 const { body, ...fields } = found;
+const { linked, links } = await internalLinks(`/blog/${slug}`, locale, { json: JSON.stringify(body), related: [] });
+const readNext = [
+    ...topicPosts(slug, locale).flatMap((other) => posts.find((candidate) => candidate.slug === other) ?? []),
+    ...posts.slice(index + 1),
+    ...posts.slice(0, Math.max(index, 0)).toReversed(),
+];
+const next = readNext.find((other) => !linked.has(`/blog/${other.slug}`)) ?? null;
 const post = {
     ...fields,
     next: next ? { slug: next.slug, title: next.title } : null,
@@ -59,7 +67,7 @@ const meta = pageMeta(branded(post.title), post.description, {
         ldJson(answerTrail(locale, "blog", post.slug, post.title)),
     ]}
 >
-    <BlogPost post={post}>
+    <BlogPost links={links} post={post}>
         <Body body={body} />
     </BlogPost>
 </Base>
