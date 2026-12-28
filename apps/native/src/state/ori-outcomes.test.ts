@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { accountsRepo } from "@/data/accounts-core";
+import { accountsRepo, getAccountById } from "@/data/accounts-core";
 import { categoriesRepo } from "@/data/categories-core";
 import { NO_PENDING_DELETES } from "@/data/deletion-plan";
 import { completeAdoption, markAdopted } from "@/data/ledger-adoption";
@@ -26,7 +26,7 @@ import type { PlanStep } from "@/lib/cloud-ai";
 
 import { commitEntry } from "./entry-commit";
 import type { EntryDraft } from "./entry-commit";
-import { placeOrder } from "./installment-orders";
+import { importScannedOrders, placeOrder } from "./installment-orders";
 import { leaveGuest, replyEnded, replyStarted, sendOutcomes, settleOutcomes } from "./ori-outcomes";
 import { saveOriPlan, undoOriPlan } from "./ori-plan";
 import type { OriPlanSource } from "./ori-plan-source";
@@ -398,6 +398,68 @@ describe("a change saved on two phones that had not synced", () => {
 
         expect(liveRows(one)).toStrictEqual(once);
         expect(liveRows(two)).toStrictEqual(once);
+    });
+
+    describe("from a photo of several installment plans", () => {
+        const plan = (name: string, amount: number) => ({
+            accountName: "Cashea",
+            currency: "USD",
+            name,
+            provider: "Cashea",
+            rows: [
+                { amount, dueDate: "2026-12-10", fee: 1, paid: true, sequence: 1 },
+                { amount, dueDate: "2027-01-10", fee: 0, paid: false, sequence: 2 },
+            ],
+        });
+        const PLANS = [plan("Shoes", 20), plan("Phone", 45), plan("Lamp", 10)];
+        const importing = (db: Database, accountId: string, indexes: readonly number[]) => {
+            const account = getAccountById(db, accountId);
+            if (account === null) {
+                throw new Error("Expected the account");
+            }
+            return importScannedOrders({
+                db,
+                imports: PLANS.flatMap((item, index) =>
+                    indexes.includes(index)
+                        ? [{ account, fees: [{ amount: 1, sequence: 1 }], index, name: item.name, plan: item }]
+                        : []
+                ),
+                onFeesFailed: () => undefined,
+                onSaved: () => undefined,
+                ori: { change: CHANGE, plans: PLANS.length },
+            });
+        };
+
+        it("adds each order once, with its late fee", async () => {
+            const { card, one, sync, two } = await twoPhones();
+            await run(importing(one, card, [0, 1]));
+            const once = liveRows(one);
+            expect(once.installmentPlans).toHaveLength(2);
+            expect(once.transactions).toHaveLength(4);
+            expect(saved(one)).toStrictEqual([["change-1", "saved"]]);
+
+            await run(importing(two, card, [0, 1]));
+            await sync();
+            expect(liveRows(one)).toStrictEqual(once);
+            expect(liveRows(two)).toStrictEqual(once);
+
+            // Whichever of them is picked the next time.
+            await run(importing(two, card, [2]));
+            expect(liveRows(two)).toStrictEqual(once);
+        });
+
+        it("adds none and reports nothing when one of them fails", async () => {
+            const { card, one } = await twoPhones();
+            const before = liveRows(one);
+            one.run(
+                sql`CREATE TRIGGER refuse BEFORE INSERT ON transactions WHEN new.note = 'Phone' BEGIN SELECT RAISE(ABORT, 'full'); END`
+            );
+            const result = await Effect.runPromiseExit(importing(one, card, [0, 1]));
+
+            expect(result._tag).toBe("Failure");
+            expect(liveRows(one)).toStrictEqual(before);
+            expect(saved(one)).toStrictEqual([]);
+        });
     });
 
     it("stays undone when the other phone saves it later without having heard", async () => {

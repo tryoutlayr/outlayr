@@ -7,7 +7,7 @@ import { accounts, budgets, mainBudget, outsideMoves, savingsGoals, transactions
 import { transaction } from "@/db/transaction";
 import { RowIds } from "@/domain/ids";
 
-import { failed, recordOutcomes } from "./ori-outcomes-core";
+import { failed, recordOutcomes, settledHere } from "./ori-outcomes-core";
 import type { OriChat } from "./ori-outcomes-core";
 
 /** The change of a chat that a save carries out. */
@@ -79,6 +79,50 @@ export const enterChange = Effect.fn("OriChanges.enter")(function* enterChange<E
             const id = yield* write.pipe(Effect.provideService(RowIds, rows.next));
             yield* recordOutcomes(db, chat, [{ changeId, outcome: "saved", rowIds: [...new Set([id, ...rows.made])] }]);
             return { already: false, id };
+        }),
+        failed
+    );
+});
+
+/**
+ * The same for a change that adds several, each at its own position: all of them or none. `proposed` counts them with
+ * the ones left out, as another phone may have saved any of them. A write that answers null added nothing.
+ */
+export const enterParts = Effect.fn("OriChanges.enterParts")(function* enterParts<E, R>(
+    db: Database,
+    { changeId, chat }: OriChange,
+    proposed: number,
+    parts: readonly { position: number; write: Effect.Effect<string | null, E, R> }[]
+) {
+    return yield* transaction(
+        db,
+        Effect.gen(function* enter() {
+            const found = yield* Effect.try({
+                catch: failed,
+                try: () => [
+                    ...(settledHere(db, chat).get(changeId) ?? []),
+                    ...Array.from({ length: proposed }, (_, position) =>
+                        enteredRows(db, { changeId, chat, position })
+                    ).flat(),
+                ],
+            });
+            const ids: string[] = [];
+            const made: string[] = [];
+            if (found.length === 0) {
+                for (const { position, write } of parts) {
+                    const rows = changeRowIds({ changeId, chat, position });
+                    const id = yield* write.pipe(Effect.provideService(RowIds, rows.next));
+                    if (id !== null) {
+                        ids.push(id);
+                        made.push(...rows.made);
+                    }
+                }
+            }
+            const rowIds = [...new Set([...found, ...ids, ...made])];
+            if (rowIds.length > 0) {
+                yield* recordOutcomes(db, chat, [{ changeId, outcome: "saved", rowIds }]);
+            }
+            return { already: found.length > 0, ids };
         }),
         failed
     );

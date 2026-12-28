@@ -9,6 +9,8 @@ import type { Account } from "@/data/accounts-core";
 import { captureInstallmentPlanSaved } from "@/data/entry-filed-core";
 import { InstallmentsError, installmentsRepo, liveInstallmentsQuery } from "@/data/installments-core";
 import type { InstallmentOrderSource } from "@/data/installments-core";
+import { enterParts } from "@/data/ori-changes-core";
+import type { OriChange } from "@/data/ori-changes-core";
 import { getTransactionById } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
 import { scannedOrder } from "@/domain/installment-scan";
@@ -21,6 +23,7 @@ import { createRuntimeCommand } from "./atom-command";
 import { queueLookup, writeTagPicks } from "./entry-commit";
 import type { TagPicks } from "./entry-commit";
 import { logged } from "./entry-save";
+import { sendOutcomesSoon } from "./ori-outcomes";
 import { editedInput } from "./ori-plan";
 
 type SeededFee = InstallmentSeed["fees"][number];
@@ -117,61 +120,91 @@ export const editOrder = Effect.fn("InstallmentOrder.editOrder")(function* editO
 
 interface ScannedImport {
     account: Account;
-    name: string;
     fees: readonly SeededFee[];
+    /** Which of the plans in the scan it is. */
+    index: number;
+    name: string;
     plan: InstallmentPlanDraft;
 }
 
-const importScannedOrders = Effect.fn("InstallmentOrder.importScannedOrders")(function* importScannedOrders({
+/** Null when the write, which reads the zone again, finds the schedule of a standing scan empty. */
+const placeScanned = (
+    db: Database,
+    { account, fees, name, plan }: ScannedImport,
+    callbacks: { onFeesFailed: () => void; onOrdered: () => void }
+) =>
+    placeOrder(
+        db,
+        (zone) => {
+            const order = scannedOrder(plan, account.currency, zone);
+            return (
+                order && {
+                    draft: order.draft,
+                    price: order.price,
+                    purchase: {
+                        accountId: account.id,
+                        amount: order.price,
+                        categoryId: null,
+                        currency: account.currency,
+                        date: order.purchaseDay,
+                        details: null,
+                        income: false,
+                        note: name,
+                        unreviewed: true,
+                    },
+                    upfront: null,
+                }
+            );
+        },
+        fees,
+        callbacks,
+        "scan"
+    ).pipe(
+        // Skipping an empty schedule lets the orders after it still save.
+        Effect.catchIf(
+            (error) => error instanceof InstallmentsError && error.reason === "empty-schedule",
+            () => Effect.succeed(null)
+        )
+    );
+
+const lookUpMerchant = (db: Database, id: string) => logged("Failed to queue the merchant lookup")(queueLookup(db, id));
+
+export const importScannedOrders = Effect.fn("InstallmentOrder.importScannedOrders")(function* importScannedOrders({
     db,
     imports,
     onFeesFailed,
     onSaved,
+    ori,
 }: {
     db: Database;
     imports: readonly ScannedImport[];
     onFeesFailed: () => void;
     onSaved: (position: number) => void;
+    /** The change the scan was opened to finish. `plans` counts the ones it read, left out or not. */
+    ori?: { change: OriChange; plans: number };
 }) {
-    for (const [position, { account, name, plan, fees }] of imports.entries()) {
-        const transactionId = yield* placeOrder(
+    if (ori !== undefined) {
+        // One change has one outcome, so its orders go in together and none is shown as saved before all are.
+        const { ids } = yield* enterParts(
             db,
-            (zone) => {
-                const order = scannedOrder(plan, account.currency, zone);
-                return (
-                    order && {
-                        draft: order.draft,
-                        price: order.price,
-                        purchase: {
-                            accountId: account.id,
-                            amount: order.price,
-                            categoryId: null,
-                            currency: account.currency,
-                            date: order.purchaseDay,
-                            details: null,
-                            income: false,
-                            note: name,
-                            unreviewed: true,
-                        },
-                        upfront: null,
-                    }
-                );
-            },
-            fees,
-            { onFeesFailed, onOrdered: () => onSaved(position) },
-            "scan"
-        ).pipe(
-            // The write re-reads the zone, so a scan the screen judged standing can come out empty.
-            // Skipping an empty schedule lets the orders after it still save.
-            Effect.catchIf(
-                (error) => error instanceof InstallmentsError && error.reason === "empty-schedule",
-                () => Effect.succeed(null)
-            )
+            ori.change,
+            ori.plans,
+            imports.map((item) => ({
+                position: item.index,
+                write: placeScanned(db, item, { onFeesFailed, onOrdered: () => undefined }),
+            }))
         );
-        if (transactionId === null) {
-            continue;
+        yield* sendOutcomesSoon(db);
+        for (const id of ids) {
+            yield* lookUpMerchant(db, id);
         }
-        yield* logged("Failed to queue the merchant lookup")(queueLookup(db, transactionId));
+        return;
+    }
+    for (const [position, item] of imports.entries()) {
+        const transactionId = yield* placeScanned(db, item, { onFeesFailed, onOrdered: () => onSaved(position) });
+        if (transactionId !== null) {
+            yield* lookUpMerchant(db, transactionId);
+        }
     }
 });
 
