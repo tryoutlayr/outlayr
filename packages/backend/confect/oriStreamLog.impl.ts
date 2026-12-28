@@ -10,11 +10,13 @@ import type { Id } from "./_generated/id";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
 import accountDeletionJobsTable from "./_generated/tables/accountDeletionJobs";
+import oriChatsTable from "./_generated/tables/oriChats";
 import oriStreamChunksTable from "./_generated/tables/oriStreamChunks";
 import oriStreamErasuresTable from "./_generated/tables/oriStreamErasures";
 import oriStreamRunsTable from "./_generated/tables/oriStreamRuns";
 import { deletionStarted, liveAuthUser } from "./lib/authUser";
 import { refsTo } from "./lib/refsTo";
+import { stopRun } from "./oriChats";
 import { CHUNK_PAGE, purgePage } from "./oriStreamLog";
 import spec from "./oriStreamLog.spec";
 
@@ -49,17 +51,14 @@ const runById = Effect.fn("OriStreamLog.runById")(function* runById(run: Id<"ori
 });
 
 const isErased = Effect.fn("OriStreamLog.isErased")(function* isErased({
-    threadId,
+    chatId,
     userId,
-}: Pick<Doc<"oriStreamRuns">, "threadId" | "userId">) {
+}: Pick<Doc<"oriStreamRuns">, "chatId" | "userId">) {
     const reader = yield* DatabaseReader;
     // A stop that arrived before its reply names no chat.
-    if (threadId !== null) {
-        const erasure = yield* reader
-            .table(oriStreamErasuresTable)
-            .index("by_user_and_thread", (q) => q.eq("userId", userId).eq("threadId", threadId))
-            .first();
-        if (Option.isSome(erasure)) {
+    if (chatId !== null) {
+        const chat = yield* reader.table(oriChatsTable).get(chatId).pipe(Effect.option);
+        if (Option.isNone(chat)) {
             return true;
         }
     }
@@ -123,8 +122,8 @@ const purgeIn = Effect.fn("OriStreamLog.purgeIn")(function* purgeIn(run: Id<"ori
 const open = FunctionImpl.make(
     spec,
     "open",
-    Effect.fn("OriStreamLog.open")(function* open({ runId, threadId, userId, writer, ...batch }) {
-        if ((yield* isErased({ threadId, userId })) || !(yield* isLive(userId))) {
+    Effect.fn("OriStreamLog.open")(function* open({ chatId, runId, userId, writer, ...batch }) {
+        if ((yield* isErased({ chatId, userId })) || !(yield* isLive(userId))) {
             return null;
         }
         const now = yield* Clock.currentTimeMillis;
@@ -141,10 +140,10 @@ const open = FunctionImpl.make(
             ...signOfLife(now),
             batch: -1,
             cancelled: existing !== null,
+            chatId,
             endedAt: null,
             finished: false,
             tail: 0,
-            threadId,
             writer,
         };
         let run = existing?._id;
@@ -202,6 +201,7 @@ const cancel = FunctionImpl.make(
     spec,
     "cancel",
     Effect.fn("OriStreamLog.cancel")(function* cancel({ runId, userId }) {
+        yield* stopRun((yield* MutationCtx).db, userId, runId);
         const table = (yield* DatabaseWriter).table(oriStreamRunsTable);
         const row = yield* runOf(userId, runId);
         if (row !== null) {
@@ -218,13 +218,13 @@ const cancel = FunctionImpl.make(
         const run = yield* table.insert({
             batch: -1,
             cancelled: true,
+            chatId: null,
             endedAt: now,
             finished: false,
             leaseUntil: now,
             purgeAt: now + KEEP_MS,
             runId,
             tail: 0,
-            threadId: null,
             userId,
             writer: null,
         });
@@ -255,13 +255,13 @@ const endAbandoned = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const eraseThread = FunctionImpl.make(
+const eraseChat = FunctionImpl.make(
     spec,
-    "eraseThread",
-    Effect.fn("OriStreamLog.eraseThread")(function* eraseThread({ threadId, userId }) {
+    "eraseChat",
+    Effect.fn("OriStreamLog.eraseChat")(function* eraseChat({ chatId }) {
         const runs = yield* (yield* DatabaseReader)
             .table(oriStreamRunsTable)
-            .index("by_user_and_thread", (q) => q.eq("userId", userId).eq("threadId", threadId))
+            .index("by_chat_and_run", (q) => q.eq("chatId", chatId))
             .collect();
         const table = (yield* DatabaseWriter).table(oriStreamRunsTable);
         for (const { _id } of runs) {
@@ -353,7 +353,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(close),
     Layer.provide(cancel),
     Layer.provide(endAbandoned),
-    Layer.provide(eraseThread),
+    Layer.provide(eraseChat),
     Layer.provide(purge),
     Layer.provide(sweep),
     Layer.provide(read),

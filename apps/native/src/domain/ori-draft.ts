@@ -28,15 +28,9 @@ export interface Reviewed {
 /** By the key of the change, which outlives its corrections. */
 export type ReviewedByKey = ReadonlyMap<string, Reviewed>;
 
-export interface CarriedChange {
-    changeId: string;
-    /** Which of the rows its change came to, the ones that are not saved counted too. */
-    position: number;
-}
-
 export interface DraftRow {
     /** Every change it carries out, the one that won last. */
-    carries: readonly CarriedChange[];
+    carries: readonly string[];
     change: WaitingChange;
     reviewed: Reviewed | null;
     row: PlanRow;
@@ -44,7 +38,7 @@ export interface DraftRow {
 
 /** What a save writes, with the changes each write carries out in the same order, and the ones left out for good. */
 export interface DraftSave {
-    changes: readonly (readonly CarriedChange[])[];
+    changes: readonly (readonly string[])[];
     dropped: readonly string[];
     writes: readonly PlanWrite[];
 }
@@ -112,24 +106,22 @@ interface DraftInput {
 
 /** The rows of everything that waits to be saved, each under the change it carries out. */
 export function draftRows({ bases, brands, photos, reading, reviewed, waiting }: DraftInput): DraftRow[] {
-    const counted = new Map<string, number>();
+    const changeOf = ({ steps }: PlanRow) => waiting[steps.at(-1) ?? -1];
+    const several = new Set(
+        reading.rows.flatMap((row, index) =>
+            reading.rows.slice(0, index).some((other) => changeOf(other) === changeOf(row)) ? [changeOf(row)] : []
+        )
+    );
     const sources = new Map<string, Omit<DraftRow, "row">>();
     const rows = reading.rows.flatMap((row): PlanRow[] => {
-        const change = waiting[row.steps.at(-1) ?? -1];
+        const change = changeOf(row);
         if (change === undefined) {
             return [];
         }
-        const carries = row.steps.flatMap((step): CarriedChange[] => {
-            const changeId = waiting[step]?.id;
-            if (changeId === undefined) {
-                return [];
-            }
-            const at = counted.get(changeId) ?? 0;
-            counted.set(changeId, at + 1);
-            return [{ changeId, position: at }];
-        });
-        const position = carries.at(-1)?.position ?? 0;
-        const key = position === 0 ? change.key : `${change.key}:${position}`;
+        const carries = row.steps.flatMap((step) => waiting[step]?.id ?? []);
+        // Of several, by what each one is about: a tick must not move to another when the ledger is read again.
+        const own = row.key.slice(row.choice?.length ?? 0);
+        const key = several.has(change) ? `${change.key}:${own}` : change.key;
         const base = bases.get(change.id);
         if (change.step?.do !== "add" || base === undefined) {
             sources.set(key, { carries, change, reviewed: null });
@@ -152,8 +144,8 @@ export function draftSave(rows: readonly DraftRow[], choices: PlanChoices): Draf
     const saves = rows.flatMap(({ carries, row: { write } }) =>
         write !== null && chosen.has(write) ? [{ carries, write }] : []
     );
-    const saved = new Set(saves.flatMap(({ carries }) => carries.map(({ changeId }) => changeId)));
-    const all = new Set(rows.flatMap(({ carries }) => carries.map(({ changeId }) => changeId)));
+    const saved = new Set(saves.flatMap(({ carries }) => carries));
+    const all = new Set(rows.flatMap(({ carries }) => carries));
     return {
         changes: saves.map(({ carries }) => carries),
         dropped: [...all].filter((id) => !saved.has(id)),

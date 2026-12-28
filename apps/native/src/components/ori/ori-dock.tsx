@@ -25,6 +25,7 @@ const MAX_TEXT_LENGTH = 1000;
 export const dockInset = (bottom: number) => Math.max(Platform.OS === "android" ? bottom + 12 : bottom, 16);
 
 export interface OriDockProps {
+    asks: boolean;
     disabled?: boolean;
     /** No more messages for now. The words being typed stay. */
     full?: boolean;
@@ -44,6 +45,7 @@ export interface OriDockProps {
 }
 
 export function OriDock({
+    asks,
     disabled = false,
     full = false,
     inputRef,
@@ -135,32 +137,47 @@ export function OriDock({
                                 </View>
                             </TapMenu>
                             <View className="flex-1 justify-center">
-                                <TextInput
-                                    accessibilityLabel={t("voice.input.placeholder")}
-                                    autoCapitalize="sentences"
-                                    autoCorrect
-                                    editable={!disabled}
-                                    maxLength={MAX_TEXT_LENGTH}
-                                    onChangeText={onChangeText}
-                                    onFocus={onFocus}
-                                    onSubmitEditing={() => {
-                                        if (hasText && !buttonDisabled) {
-                                            onSend();
-                                        }
-                                    }}
-                                    placeholder={t("voice.input.placeholder")}
-                                    placeholderTextColor={colors.muted}
-                                    ref={inputRef}
-                                    returnKeyType="send"
-                                    style={{
-                                        color: colors.foreground,
-                                        fontFamily: ROUNDED,
-                                        fontSize: 17,
-                                        minHeight: 44,
-                                        paddingVertical: 8,
-                                    }}
-                                    value={text}
-                                />
+                                {asks ? (
+                                    // Not the field itself: iOS gives it the focus back once the question closes,
+                                    // which would ask again.
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        className="min-h-11 justify-center"
+                                        disabled={disabled}
+                                        onPress={onFocus}
+                                    >
+                                        <Text className="text-muted text-body" numberOfLines={1}>
+                                            {text || t("voice.input.placeholder")}
+                                        </Text>
+                                    </Pressable>
+                                ) : (
+                                    <TextInput
+                                        accessibilityLabel={t("voice.input.placeholder")}
+                                        autoCapitalize="sentences"
+                                        autoCorrect
+                                        editable={!disabled}
+                                        maxLength={MAX_TEXT_LENGTH}
+                                        onChangeText={onChangeText}
+                                        onFocus={onFocus}
+                                        onSubmitEditing={() => {
+                                            if (hasText && !buttonDisabled) {
+                                                onSend();
+                                            }
+                                        }}
+                                        placeholder={t("voice.input.placeholder")}
+                                        placeholderTextColor={colors.muted}
+                                        ref={inputRef}
+                                        returnKeyType="send"
+                                        style={{
+                                            color: colors.foreground,
+                                            fontFamily: ROUNDED,
+                                            fontSize: 17,
+                                            minHeight: 44,
+                                            paddingVertical: 8,
+                                        }}
+                                        value={text}
+                                    />
+                                )}
                             </View>
                         </>
                     )}

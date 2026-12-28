@@ -4,16 +4,18 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
 import { newId } from "@/domain/ids";
+import { activeProfileId } from "@/lib/active-profile";
 import { useAuthSession } from "@/lib/auth-session";
 import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useMirror, useOnUnmount, useTimers, useWhen } from "@/lib/lifecycle";
 import { openOriChat, useOpenOriChat } from "@/screens/ori-chats/open-chat";
 import { useErasedChats } from "@/state/ori-erasures";
-import { leftChat, NO_CHAT } from "@/state/ori-unsent";
+import { leftChat } from "@/state/ori-unsent";
 
 type Latest = FunctionReturnType<typeof api.oriChats.latest>;
 
-const LATEST = { latest: { args: {}, query: api.oriChats.latest } };
+/** A chat belongs to the profile it was started in. Switching to another one starts the app again. */
+const latestHere = () => ({ latest: { args: { profileId: activeProfileId() ?? null }, query: api.oriChats.latest } });
 
 /** A cold start has no connection for a moment, which is not being offline. */
 const CONNECT_GRACE_MS = 5000;
@@ -46,7 +48,7 @@ export function useOriThread() {
     const [automatic, setAutomatic] = useState<string | null>(null);
 
     const looking = open.kind === "latest";
-    const answer: Latest | Error | undefined = useQueries(looking && signedIn ? LATEST : {}).latest;
+    const answer: Latest | Error | undefined = useQueries(looking && signedIn ? latestHere() : {}).latest;
     const isErased = useErasedChats(billingId);
     const latest = answer && !(answer instanceof Error) && isErased(answer) ? null : answer;
     useMirror([looking, latest, billingId], () => {
@@ -55,10 +57,10 @@ export function useOriThread() {
             return undefined;
         }
         const left = billingId === null ? undefined : leftChat(billingId);
-        if (left !== undefined && left.threadId !== NO_CHAT) {
+        if (left !== undefined) {
             setAutomatic(left.threadId);
             openOriChat.show(left.threadId);
-        } else if (billingId === null || left !== undefined || latest === null) {
+        } else if (billingId === null || latest === null) {
             openOriChat.startNew();
         } else if (latest !== undefined && !(latest instanceof Error)) {
             setAutomatic(latest.threadId);

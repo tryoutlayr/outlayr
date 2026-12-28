@@ -17,10 +17,10 @@ export interface OriPhoto {
 }
 
 /** Only what the server or the phone reported. A stage that takes long stays until the next one is reported. */
-export type OriStage =
-    /** `sending` until the server has the message, and `received` from then on. */
-    | { kind: "hearing" | "preparing" | "readingPhoto" | "readingWords" | "received" | "sending" }
-    | { company: string; kind: "lookingUp" };
+export interface OriStage {
+    /** `sending` until the server has the message. */
+    kind: "hearing" | "preparing" | "readingPhoto" | "readingWords" | "sending";
+}
 
 /** What one reply did to the changes, for its line under the words. */
 export interface OriTouch {
@@ -54,11 +54,6 @@ export type OriWholeReply =
 export type OriReply =
     | OriWholeReply
     | { kind: "working"; stage: OriStage }
-    /**
-     * It arrived whole, but the server could not store it, so it is missing when the chat opens again. Its changes can
-     * be saved like any others. There is no Retry: the same words would propose them twice.
-     */
-    | { kind: "unkept"; reply: OriWholeReply }
     | { kind: "failed"; reason: VoiceFailure }
     | { kind: "stopped" };
 
@@ -149,9 +144,13 @@ export type OriChatState =
 
 export interface OriChatViewProps {
     chat: OriChatState;
+    /** Said in place of the composer when the chat belongs to another profile, and can only be read. */
+    elsewhere: string | null;
     entitled: boolean;
     examples: readonly string[];
     input: {
+        /** Nothing can be sent before the person agrees to it, so the field asks for that. */
+        asks: boolean;
         level: SharedValue<number>;
         /** What is heard so far. */
         partial: string;

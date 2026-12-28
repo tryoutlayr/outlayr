@@ -1,19 +1,22 @@
 import { api } from "@outlayr/backend/convex/_generated/api";
 import { useMutation, usePaginatedQuery_experimental } from "convex/react";
 
+import { activeProfileId } from "@/lib/active-profile";
 import { useAuthSession } from "@/lib/auth-session";
 import { cloudRuntime } from "@/lib/cloud-runtime";
 import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useErasedChats } from "@/state/ori-erasures";
+import { forgetUnsentIn } from "@/state/ori-unsent";
 
 const PAGE_SIZE = 30;
 
 export interface OriChat {
+    /** What to call it while `title` is null. */
+    readonly about: "installments" | null;
     readonly lastActiveAt: number;
     readonly saved: number;
     readonly startedAt: number;
     readonly threadId: string;
-    /** Null until the person types something, as after a first message that was only a photo. */
     readonly title: string | null;
     readonly waiting: number;
 }
@@ -28,13 +31,15 @@ export interface OriChats {
     readonly remove: (threadId: string) => Promise<void>;
 }
 
-function useConvexOriChats(): OriChats {
+/** Those of the profile that is open, or of all of them. */
+function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
     const authenticated = useCloudAuthenticated();
     const offline = useCloudSocketDown();
-    const isErased = useErasedChats(useAuthSession().billingId);
+    const { billingId } = useAuthSession();
+    const isErased = useErasedChats(billingId);
     const remove = useMutation(api.oriChats.remove);
     const { canLoadMore, data, loadMore, status } = usePaginatedQuery_experimental({
-        args: authenticated ? {} : "skip",
+        args: authenticated ? { ...(!everywhere && { profileId: activeProfileId() ?? null }) } : "skip",
         initialNumItems: PAGE_SIZE,
         query: api.oriChats.list,
     });
@@ -49,6 +54,9 @@ function useConvexOriChats(): OriChats {
         offline,
         remove: async (threadId) => {
             await remove({ threadId });
+            if (billingId !== null) {
+                forgetUnsentIn({ threadId, userId: billingId });
+            }
         },
     };
 }
@@ -62,4 +70,4 @@ const NO_CHATS: OriChats = {
 };
 
 // Builds without a cloud runtime mount no Convex provider, and its hooks throw without one.
-export const useOriChats = cloudRuntime === null ? () => NO_CHATS : useConvexOriChats;
+export const useOriChats = cloudRuntime === null ? (_: { everywhere: boolean }) => NO_CHATS : useConvexOriChats;

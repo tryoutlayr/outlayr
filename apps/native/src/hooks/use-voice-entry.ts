@@ -162,6 +162,8 @@ interface UseVoiceEntryArgs<Context> {
 export interface UseVoiceEntryResult<Context> {
     attach: (source: PhotoSource) => void;
     cancel: () => void;
+    /** Gives up the recording or the photo that is on its way to the chat, which never gets it. */
+    drop: () => void;
     finish: () => void;
     heard: string | null;
     /** Closes an open mic without sending, back to the last answer or to rest. */
@@ -252,6 +254,8 @@ const newCapture = (): Capture => ({ id: newId(), landed: null, previews: 0, sen
 
 type Attempt = {
     readonly capture: Capture;
+    /** The chat that was open when it was said, which keeps it if another one opens. */
+    readonly chat: OriChatPort | undefined;
     /** The stream's own payment, good for one send. */
     readonly takeId: string | null;
 } & (
@@ -270,8 +274,14 @@ function attemptText(attempt: Attempt): string | null {
     return attempt.take.kind === "transcript" ? attempt.take.text : null;
 }
 
-const sightOf = (attempt: Attempt): Sight | null =>
-    attempt.kind === "photo" ? { captureId: attempt.capture.id, image: attempt.image, photo: attempt.photo } : null;
+interface SendingPhoto extends Sight {
+    chat: Attempt["chat"];
+}
+
+const sightOf = (attempt: Attempt): SendingPhoto | null =>
+    attempt.kind === "photo"
+        ? { captureId: attempt.capture.id, chat: attempt.chat, image: attempt.image, photo: attempt.photo }
+        : null;
 
 const sightKey = (threadId: string | null, order: number) => `${threadId}:${order}`;
 
@@ -399,7 +409,7 @@ interface VoicePorts<Context> {
     setPreviewTake: (id: string | null) => void;
     setSaying: (captureId: string) => void;
     /** The photo being sent, null for words. */
-    setSending: (sight: Sight | null) => void;
+    setSending: (photo: SendingPhoto | null) => void;
     setThreadId: (threadId: string | null) => void;
     speakAbortRef: RefObject<AbortController | null>;
     start: (flow: Effect.Effect<void>) => void;
@@ -446,10 +456,14 @@ function fail<Context>(
     }
 }
 
-function failInterruptedTake<Context>(ports: VoicePorts<Context>, reason: VoiceFailure) {
+function failInterruptedTake<Context>(
+    ports: VoicePorts<Context>,
+    reason: VoiceFailure,
+    { chat }: Pick<Attempt, "chat"> = ports.latest.current
+) {
     const words = ports.activeRef.current?.words;
     if (words) {
-        ports.retryRef.current = { kind: "typed", capture: ports.captureRef.current, takeId: null, text: words };
+        ports.retryRef.current = { capture: ports.captureRef.current, chat, kind: "typed", takeId: null, text: words };
     }
     fail(ports, ports.takeRef.current, reason, words || null);
 }
@@ -610,14 +624,13 @@ const handOver = Effect.fn("VoiceEntry.handOver")(function* handOver<Context>(
     take: number,
     attempt: Attempt
 ) {
-    const { activeRef, captureRef, latest, retryRef, takeRef, threadRef } = ports;
+    const { activeRef, captureRef, retryRef, takeRef, threadRef } = ports;
+    const { capture, chat, takeId } = attempt;
     retryRef.current = { ...attempt, takeId: null };
     const text = yield* wordsOf(ports, take, attempt);
-    const { chat } = latest.current;
     if (text === null || chat === undefined || take !== takeRef.current) {
         return;
     }
-    const { capture, takeId } = attempt;
     const takeThreadId = threadRef.current;
     // Transcribing the clip again settled what its take had reserved.
     const live = attempt.kind === "take" && attempt.take.kind === "transcript";
@@ -647,7 +660,7 @@ const sendAttempt: <Context>(
     resent = false
 ) {
     const { api, latest, retryRef, setPhase, speakAbortRef, takeRef } = ports;
-    if (latest.current.chat !== undefined) {
+    if (attempt.chat !== undefined) {
         yield* handOver(ports, take, attempt);
         return;
     }
@@ -740,6 +753,7 @@ const finishTake = Effect.fn("VoiceEntry.finishTake")(function* finishTake<Conte
     if (!active || take !== takeRef.current || active.finishAt !== null) {
         return;
     }
+    const { chat } = ports.latest.current;
     active.endedBy = endedBy;
     active.finishAt = finishAt;
     active.lastSpeechAt = watchRef.current?.lastSpeechAt ?? null;
@@ -762,12 +776,12 @@ const finishTake = Effect.fn("VoiceEntry.finishTake")(function* finishTake<Conte
         return;
     }
     if (!finished.ok) {
-        failInterruptedTake(ports, finished.reason);
+        failInterruptedTake(ports, finished.reason, { chat });
         return;
     }
     const { said } = finished;
     if (said.kind === "transcript" && said.text === "") {
-        failInterruptedTake(ports, "silent");
+        failInterruptedTake(ports, "silent", { chat });
         return;
     }
     if (said.kind === "transcript") {
@@ -775,6 +789,7 @@ const finishTake = Effect.fn("VoiceEntry.finishTake")(function* finishTake<Conte
     }
     yield* sendAttempt(ports, take, {
         capture: ports.captureRef.current,
+        chat,
         kind: "take",
         take: said,
         takeId: active.takeId,
@@ -797,14 +812,15 @@ const sendFlow = Effect.fn("VoiceEntry.send")(function* send<Context>(ports: Voi
 
 const sendPhoto = Effect.fn("VoiceEntry.sendPhoto")(function* sendPhoto<Context>(
     ports: VoicePorts<Context>,
-    photo: ScanPhoto
+    photo: ScanPhoto,
+    chat: Attempt["chat"]
 ) {
     supersedeTake(ports);
     const take = ports.takeRef.current;
     const capture = ports.captureRef.current;
     ports.activeRef.current = activeTake(yield* Clock.currentTimeMillis, false);
     ports.retryRef.current = null;
-    ports.setSending({ captureId: capture.id, image: null, photo });
+    ports.setSending({ captureId: capture.id, chat, image: null, photo });
     ports.setPhase({ kind: "sending", text: null });
     const prepared = yield* entryMedia
         .prepareReceiptImage(photo.uri)
@@ -816,7 +832,7 @@ const sendPhoto = Effect.fn("VoiceEntry.sendPhoto")(function* sendPhoto<Context>
         fail(ports, take, "unreadable");
         return;
     }
-    yield* sendFlow(ports, { capture, image: prepared.bytes, kind: "photo", photo, takeId: null });
+    yield* sendFlow(ports, { capture, chat, image: prepared.bytes, kind: "photo", photo, takeId: null });
 });
 
 const attachPhoto = Effect.fn("VoiceEntry.attachPhoto")(function* attachPhoto<Context>(
@@ -824,6 +840,7 @@ const attachPhoto = Effect.fn("VoiceEntry.attachPhoto")(function* attachPhoto<Co
     source: PhotoSource
 ) {
     const take = ports.takeRef.current;
+    const { chat } = ports.latest.current;
     const pick =
         source === "camera"
             ? cameraPick("ori", () => take === ports.takeRef.current).pipe(
@@ -843,7 +860,7 @@ const attachPhoto = Effect.fn("VoiceEntry.attachPhoto")(function* attachPhoto<Co
         )
     );
     if (photo !== undefined && take === ports.takeRef.current) {
-        yield* sendPhoto(ports, photo);
+        yield* sendPhoto(ports, photo, chat);
     }
 });
 
@@ -1056,7 +1073,7 @@ export function useVoiceEntry<Context>({
     const [answered, setAnswered] = useState<Answered<Context> | null>(null);
     const [reviewed, setReviewed] = useState<Reviewed<Context> | null>(null);
     const [threadId, setThreadId] = useState<string | null>(null);
-    const [sending, setSending] = useState<Sight | null>(null);
+    const [sending, setSending] = useState<SendingPhoto | null>(null);
     const [picking, setPicking] = useState(false);
     const [sights, setSights] = useState<ReadonlyMap<string, Sight>>(() => new Map());
     const [previewTake, setPreviewTake] = useState<string | null>(null);
@@ -1130,6 +1147,7 @@ export function useVoiceEntry<Context>({
                     return;
                 }
                 const take = takeRef.current;
+                const { chat: openChat } = latest.current;
                 // Android can tear the app down under the camera, and the photo is handed over on the way back. Asked
                 // before the mic opens, which would count another capture.
                 start(
@@ -1142,7 +1160,7 @@ export function useVoiceEntry<Context>({
                                 return Effect.void;
                             }
                             if (photo !== undefined) {
-                                return sendPhoto(portsRef.current, photo);
+                                return sendPhoto(portsRef.current, photo, openChat);
                             }
                             return waits ? Effect.void : startTake(portsRef.current);
                         })
@@ -1219,6 +1237,15 @@ export function useVoiceEntry<Context>({
         setPhase(answered !== null && answered.threadId === threadId ? answered.phase : { kind: "idle" });
     };
 
+    const drop = () => {
+        supersedeTake(ports);
+        retryRef.current = null;
+        captureRef.current = newCapture();
+        setSaying(captureRef.current.id);
+        setSending(null);
+        setPhase({ kind: "idle" });
+    };
+
     const attach = (source: PhotoSource) => {
         hush();
         setPicking(true);
@@ -1234,7 +1261,7 @@ export function useVoiceEntry<Context>({
     const sendText = (text: string) => {
         const trimmed = text.trim();
         if (trimmed !== "") {
-            start(sendFlow(ports, { capture: captureRef.current, kind: "typed", takeId: null, text: trimmed }));
+            start(sendFlow(ports, { capture: captureRef.current, chat, kind: "typed", takeId: null, text: trimmed }));
         }
     };
 
@@ -1243,7 +1270,7 @@ export function useVoiceEntry<Context>({
         if (attempt) {
             start(sendFlow(ports, attempt));
         } else if (sending) {
-            start(sendPhoto(ports, sending.photo));
+            start(sendPhoto(ports, sending.photo, sending.chat));
         } else {
             start(startTake(ports));
         }
@@ -1252,6 +1279,7 @@ export function useVoiceEntry<Context>({
     return {
         attach,
         cancel,
+        drop,
         finish,
         heard,
         hush,

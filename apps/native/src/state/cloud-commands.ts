@@ -41,6 +41,7 @@ import { SecureStorage } from "@/lib/secure-storage";
 
 import { createCommand, createRuntimeCommand } from "./atom-command";
 import { sendOutcomes } from "./ori-outcomes";
+import { forgetAllUnsent } from "./ori-unsent";
 import { reopenDrainsIfStillInLedger, settleBeforeSignOut, signOutToPersonal } from "./profiles-commands";
 
 type AuthClient = NonNullable<typeof authClient>;
@@ -101,6 +102,7 @@ export const signOutCommand = createRuntimeCommand(appRuntime, {
                                         Effect.andThen(sendOutcomes(input.db).pipe(Effect.timeoutOption("3 seconds"))),
                                         Effect.andThen(Effect.tryPromise(() => input.client.signOut())),
                                         Effect.andThen(forgetOutcomes(input.db)),
+                                        Effect.tap(() => Effect.sync(forgetAllUnsent)),
                                         Effect.asVoid
                                     )
                                 ).pipe(
@@ -186,6 +188,7 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
                 // SAFETY: `prepareDeletion` is the only producer and adds the pair `StoredDeletionPreparation` needs.
                 resumeProviderRevocation(preparation as StoredDeletionPreparation),
         });
+        yield* Effect.sync(forgetAllUnsent);
         // With the whole device reset, the file they were in is gone.
         if (!deleteAll) {
             yield* forgetOutcomes(db);

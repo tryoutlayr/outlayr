@@ -77,6 +77,8 @@ export function isDestructiveChoice(choice: AdoptionChoice): boolean {
 export interface FirstPullProbe {
     /** This ledger's marker names the signed-in account. */
     readonly adopted: boolean;
+    /** A profile this phone made starts here, so nothing of it can be on its way. */
+    readonly madeHere: boolean;
     readonly restoring: boolean;
     readonly signedIn: boolean;
     readonly syncEnabled: boolean;
@@ -87,6 +89,9 @@ export interface FirstPullProbe {
 
 /** Whether an empty ledger may only be empty because the account's rows have not arrived. */
 export function firstPullPending(probe: FirstPullProbe): boolean {
+    if (probe.madeHere) {
+        return false;
+    }
     if (probe.syncEnabled || probe.restoring) {
         return probe.syncedAt === null;
     }

@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import type { MutationCtx } from "../convex/_generated/server";
-import { findChat, findRun } from "./oriChats";
+import { findChat, findRun, stopRun } from "./oriChats";
 
 /** Each row takes a few reads and one write, well inside one transaction. */
 const MOVE_BATCH = 100;
@@ -87,6 +87,7 @@ export const moveLogs = Effect.fn("OriGuestMove.moveLogs")(function* moveLogs(
         const stop = known?.writer === null ? known : null;
         if (stop !== null) {
             yield* Effect.promise(() => db.delete(stop._id));
+            yield* stopRun(db, accountId, runId);
         }
         yield* Effect.promise(() => db.patch(_id, { cancelled: cancelled || stop !== null, userId: accountId }));
     }

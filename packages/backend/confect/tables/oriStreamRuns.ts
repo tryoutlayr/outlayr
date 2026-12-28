@@ -1,12 +1,16 @@
 import { Table } from "@confect/core";
 import * as Schema from "effect/Schema";
 
+import { Id } from "../_generated/id";
+
 /** One reply of Ori while it streams, and for a few minutes after, so a phone that lost it can catch up. */
 export default Table.make(() =>
     Schema.Struct({
         /** The last batch stored, so one sent again because its answer was lost is not stored twice. */
         batch: Schema.Number,
         cancelled: Schema.Boolean,
+        /** Its row, which stays when the chat is renamed or changes owner. Null for a stop that arrived first. */
+        chatId: Schema.NullOr(Id("oriChats")),
         endedAt: Schema.NullOr(Schema.Number),
         /** Its last chunk was one the reply cannot go on after. */
         finished: Schema.Boolean,
@@ -18,13 +22,11 @@ export default Table.make(() =>
         runId: Schema.String,
         /** How many chunks are stored; the last one's `seq`. */
         tail: Schema.Number,
-        /** Null when a stop arrived before the reply it stops. */
-        threadId: Schema.NullOr(Schema.String),
         userId: Schema.String,
         /** The request that writes it. Null when a stop arrived first. */
         writer: Schema.NullOr(Schema.String),
     })
 )
+    .index("by_chat_and_run", ["chatId", "runId"])
     .index("by_purgeAt", ["purgeAt"])
-    .index("by_user_and_run", ["userId", "runId"])
-    .index("by_user_and_thread", ["userId", "threadId"]);
+    .index("by_user_and_run", ["userId", "runId"]);

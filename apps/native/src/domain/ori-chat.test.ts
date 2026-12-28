@@ -116,10 +116,32 @@ describe("reading a chat", () => {
         expect(waitingIn(broken, { stopped: new Set(["two"]) })).toStrictEqual(before);
     });
 
-    it("tells an answer the chat could not keep from one that failed, and still offers its changes", () => {
+    it("never says a change was dropped while its correction arrives, and gives it back when that one ends early", () => {
+        const change = { id: "coffee2", replaces: "coffee", step: spend("Coffee", 5) };
+        const arriving = [...FIRST, said("two"), writing("b", { changes: [change] })];
+        const fates = (facts: Partial<ChatFacts>) => {
+            const first = readChat(arriving, { ...FACTS, ...facts }).turns[0]?.reply;
+            return first?.kind === "changed" ? first.changes.map(({ fate, id }) => [id, fate]) : first;
+        };
+        const back = [
+            ["coffee", "waiting"],
+            ["taxi", "waiting"],
+        ];
+        expect(fates({ working: true })).toStrictEqual([["taxi", "waiting"]]);
+        expect(fates({ failures: new Map([["two", "offline"]]) })).toStrictEqual(back);
+        expect(fates({ stopped: new Set(["two"]) })).toStrictEqual(back);
+    });
+
+    it("reads a reply stopped before this launch, or on another phone, as stopped", () => {
+        const asked = { ...said("two"), metadata: { ori: { stopped: true } } };
+        const { turns } = readChat([...FIRST, asked, said("three")], FACTS);
+        expect(turns.slice(1).map((turn) => turn.reply.kind)).toStrictEqual(["stopped", "failed"]);
+    });
+
+    it("offers nothing to save from an answer the server could not store, even when all of it arrived", () => {
         const { turns, waiting } = readChat(FIRST, { ...FACTS, failures: new Map([["one", "provider"]]) });
-        expect(turns[0]?.reply.kind).toBe("unkept");
-        expect(waiting).toHaveLength(2);
+        expect(turns[0]?.reply).toStrictEqual({ kind: "failed", reason: "provider" });
+        expect(waiting).toStrictEqual([]);
     });
 
     it("keeps the turns that came after the saved chat was read", () => {

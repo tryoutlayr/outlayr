@@ -162,7 +162,6 @@ const alone = (now: number, reply: OriReply, draft: OriDraft | null, text = FIRS
 const correctionSteps = (now: number): OriChat[] => [
     { ...correction(now, DONE, draftOf(true, account(), purchase())), turns: turnsBefore(now) },
     correction(now, work({ kind: "sending" }), draftOf(false, account(), purchase())),
-    correction(now, work({ kind: "received" }), draftOf(false, account(), purchase())),
     correction(now, work({ kind: "readingWords" }), draftOf(false, account(), purchase())),
     correction(now, work({ kind: "preparing" }), draftOf(false, account(), purchase())),
     correction(
@@ -200,7 +199,6 @@ const firstSteps = (now: number): OriChat[] => {
     return [
         { draft: null, id: "chat", queue: [], turns: [] },
         alone(now, work({ kind: "sending" }), null),
-        alone(now, work({ kind: "received" }), null),
         alone(now, work({ kind: "readingWords" }), null),
         alone(now, preparing, null),
         alone(
@@ -368,12 +366,6 @@ const STATES = {
     }),
     single,
     stopped: (now) => correction(now, { kind: "stopped" }, KEPT()),
-    unkept: (now) =>
-        correction(
-            now,
-            { kind: "unkept", reply: DONE },
-            draftOf(true, account({ ...CORRECTED, company: FOUND }), purchase())
-        ),
     voice: (now) => alone(now, work({ kind: "hearing" }), null, ""),
 } satisfies Record<string, (now: number) => OriChat>;
 
@@ -390,7 +382,7 @@ const oneSteps = (now: number): OriChat[] => {
         );
     return [
         { draft: null, id: "chat", queue: [], turns: [] },
-        alone(now, work({ kind: "received" }), null, text),
+        alone(now, work({ kind: "readingWords" }), null, text),
         arrives({ detail: "Gasto", money: null }),
         arrives({ detail: "Gasto · Comida", money: { amount: 15, currency: USD } }),
         arrives({ detail: "Gasto · Comida · Banesco · Hoy", money: { amount: 15, currency: USD } }),
@@ -491,9 +483,10 @@ function Fixture({ state, step }: { state: string; step: number | null }) {
     return (
         <OriChatView
             chat={shown}
+            elsewhere={null}
             entitled
             examples={["Gasté 15 en el almuerzo", "¿Cuánto gasté este mes?"]}
-            input={{ level, partial: "", ref: inputRef, text, voice }}
+            input={{ asks: false, level, partial: "", ref: inputRef, text, voice }}
             on={{
                 attach: NOOP,
                 cancelVoice: () => setVoice("off"),

@@ -29,7 +29,7 @@ import type { PlanBrands, PlanChoices, PlanReading, PlanRow } from "@/domain/ori
 import type { AccountStep, CategoryStep, PlanStep, SettingStep } from "@/lib/cloud-ai";
 
 import { dressAccount } from "./brand-logo";
-import { dressNewAccounts, fetchPlanLogos, saveOriPlan, undoOriPlan } from "./ori-plan";
+import { dressNewAccounts, readPlanLogos, saveOriPlan, undoOriPlan } from "./ori-plan";
 
 const LOGO = { imageColor: "#123456", imageUri: "file:///late.jpg" };
 const download = vi.hoisted(() => ({ outcomes: [] as { bytes?: Uint8Array; kind: "logo" | "none" }[] }));
@@ -256,25 +256,16 @@ describe("accounts, categories and settings Ori changes", () => {
         ]);
     });
 
-    it("does not hold a save for the picture of a brand that was only just found", async () => {
+    it("does not hold a save for a picture this phone does not have yet", async () => {
         const { read } = await setUp();
         const zorro = { domain: "zorro.example", name: "Zorro Bank" };
         const logosFor = (rows: readonly PlanRow[]) => {
             download.outcomes = [{ bytes: new Uint8Array(1), kind: "logo" }];
-            const writes = chosenWrites({ choices: NONE, rows });
-            return run(fetchPlanLogos(writes).pipe(Effect.provide(FetchHttpClient.layer)));
+            return run(readPlanLogos(chosenWrites({ choices: NONE, rows })));
         };
         const step = { brand: zorro, name: "Zorro Bank" };
-        await expect(logosFor(read([account(step)]).rows)).resolves.toHaveProperty("size", 1);
-        await expect(logosFor(read([account({ ...step, company: "Zorro Bank" })]).rows)).resolves.toHaveProperty(
-            "size",
-            0
-        );
-        // Asked, and answered with a yes.
-        await expect(logosFor(accepted(read([account({ ...step, company: "Soro Bank" })])))).resolves.toHaveProperty(
-            "size",
-            0
-        );
+        await expect(logosFor(read([account(step)]).rows)).resolves.toHaveProperty("size", 0);
+        expect(download.outcomes).toHaveLength(1);
     });
 
     it("looks up only what the server called a company, never the name of an account", async () => {

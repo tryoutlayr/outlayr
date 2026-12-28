@@ -11,8 +11,8 @@ import { api, internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
 import schema from "../convex/schema";
 import { runEdge } from "./lib/runEdge";
-import { oriPersistence } from "./oriChats.persistence";
-import { liveRun } from "./oriStores";
+import { oriPersistence, questionOf } from "./oriChats.persistence";
+import { closeDeadRun } from "./oriStores";
 import { oriStreamLog } from "./oriStreamLog.adapter";
 import { asIdentity, modules, seedAuthUser } from "./test.helpers";
 
@@ -20,8 +20,11 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-const changeIdsIn = ({ content }: ModelMessage) =>
-    typeof content === "string" ? (content.match(/change-\d+/gu) ?? []) : [];
+const broughtBy = ({ content }: ModelMessage) => ({
+    changeIds: typeof content === "string" ? (content.match(/change-\d+/gu) ?? []) : [],
+    installments: false,
+    name: null,
+});
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -51,24 +54,34 @@ function setup() {
     const person = async (guest: boolean) => {
         const identity = await seedAuthUser(t, { guest });
         const { userId } = identity;
-        const request = () => oriPersistence(ctx, userId, changeIdsIn).stores;
+        const accept = async (threadId: string, runId: string, messageId: string, text = "") => {
+            const question = questionOf({ content: text, id: messageId, role: "user" }, broughtBy);
+            const sent = { ...question, messageId, profileId: null, runId, threadId, userId };
+            const accepted = await t.mutation(internal.oriChats.accept, sent);
+            if (accepted.status !== "accepted") {
+                throw new Error(accepted.status);
+            }
+            return accepted;
+        };
         return {
             app: asIdentity(t, identity),
-            request,
             /** One request of the route, up to the question being saved. */
             async ask(threadId: string, text: string) {
-                const stores = request();
-                const thread = [
-                    ...(await stores.messages.loadThread(threadId)),
-                    { content: text, id: `${threadId}-${text}`, role: "user" } satisfies ModelMessage,
-                ];
                 const runId = `${userId}-${threadId}-${text}`;
-                await stores.runs.createOrResume({ runId, startedAt: Date.now(), threadId });
+                const id = `${threadId}-${text}`;
+                const accepted = await accept(threadId, runId, id, text);
+                const { answered, stores } = oriPersistence(ctx, userId, broughtBy, accepted);
+                const thread = await stores.messages.loadThread(threadId);
                 await stores.messages.saveThread(threadId, thread);
-                return { runId, stores, thread };
+                const finish = async (content: string) => {
+                    answered({ dropped: [], useful: true });
+                    await stores.messages.saveThread(threadId, [...thread, { content, id: "a", role: "assistant" }]);
+                };
+                return { chatId: accepted.chatId, finish, runId, stores };
             },
             async read(threadId: string) {
-                return (await request().messages.loadThread(threadId)).map(({ content }) => content);
+                const { messages } = oriPersistence(ctx, userId, broughtBy).stores;
+                return (await messages.loadThread(threadId)).map(({ content }) => content);
             },
             userId,
         };
@@ -150,6 +163,7 @@ describe("a guest's chats when the guest signs in", () => {
                 activity: empty,
                 lastActiveAt: 1,
                 message: empty,
+                profileId: null,
                 saved: 0,
                 threadId: "chat",
                 userId: account.userId,
@@ -193,14 +207,14 @@ describe("a guest's chats when the guest signs in", () => {
         const account = await person(false);
         await guest.ask("chat", "hola");
         await guest.app.mutation(api.oriChats.remove, { threadId: "chat" });
-        const { runId } = await account.ask("chat", "mine");
+        const { chatId, runId } = await account.ask("chat", "mine");
         await link(guest.userId, account.userId);
         await move();
 
         const log = oriStreamLog(ctx, {
             request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
             userId: account.userId,
-            writer: { abortController: new AbortController(), threadId: "chat" },
+            writer: { abortController: new AbortController(), chatId },
         });
         const chunk: StreamChunk = { delta: "one", messageId: "m", type: EventType.TEXT_MESSAGE_CONTENT };
         await expect(log.append([chunk])).resolves.toHaveLength(1);
@@ -231,11 +245,11 @@ describe("a guest's chats when the guest signs in", () => {
         const { ctx, link, move, person, settle, t } = setup();
         const guest = await person(true);
         const account = await person(false);
-        const { runId, stores, thread } = await guest.ask("chat", "hola");
+        const { chatId, finish, runId } = await guest.ask("chat", "hola");
         const log = oriStreamLog(ctx, {
             request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
             userId: guest.userId,
-            writer: { abortController: new AbortController(), threadId: "chat" },
+            writer: { abortController: new AbortController(), chatId },
         });
         const text = (delta: string): StreamChunk => ({
             delta,
@@ -252,8 +266,7 @@ describe("a guest's chats when the guest signs in", () => {
             t.query(internal.oriStreamLog.read, { after: 0, runId, userId: account.userId })
         ).resolves.toMatchObject({ ended: false, tail: 2 });
         await log.close();
-        await stores.messages.saveThread("chat", [...thread, { content: "one two", id: "a", role: "assistant" }]);
-        await stores.runs.update(runId, { finishedAt: Date.now(), status: "completed" });
+        await finish("one two");
         await expect(account.read("chat")).resolves.toStrictEqual(["hola", "one two"]);
         await expect(
             t.query(internal.oriChats.activeRun, { threadId: "chat", userId: account.userId })
@@ -265,11 +278,11 @@ describe("a guest's chats when the guest signs in", () => {
         const { ctx, link, loseJobs, person, t } = setup();
         const guest = await person(true);
         const account = await person(false);
-        const { runId } = await guest.ask("chat", "hola");
+        const { chatId, runId } = await guest.ask("chat", "hola");
         const log = oriStreamLog(ctx, {
             request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
             userId: guest.userId,
-            writer: { abortController: new AbortController(), threadId: "chat" },
+            writer: { abortController: new AbortController(), chatId },
         });
         const chunk: StreamChunk = { delta: "one", messageId: "m", type: EventType.TEXT_MESSAGE_CONTENT };
         await log.append([chunk]);
@@ -278,25 +291,55 @@ describe("a guest's chats when the guest signs in", () => {
         // One pass: the chats. The log is for the next one.
         await t.mutation(internal.guests.forget, { guestId: guest.userId });
         await loseJobs();
-        const live = () =>
-            // SAFETY: `liveRun` only runs queries and mutations.
-            runEdge(liveRun(ctx as ActionCtx, account.request(), { threadId: "chat", userId: account.userId }));
+        const active = async () => {
+            const thread = { threadId: "chat", userId: account.userId };
+            // SAFETY: `closeDeadRun` only runs queries and mutations.
+            await runEdge(closeDeadRun(ctx as ActionCtx, thread));
+            return await t.query(internal.oriChats.activeRun, thread);
+        };
 
         await vi.advanceTimersByTimeAsync(30_000);
         await log.append([chunk]);
-        await expect(live()).resolves.toMatchObject({ runId, status: "running" });
+        await expect(active()).resolves.not.toBeNull();
 
         await log.close();
-        await expect(live()).resolves.toBeNull();
+        await expect(active()).resolves.toBeNull();
+    });
+
+    it("deleting a guest's chat that got another id in the account closes the log of its reply too", async () => {
+        const { ctx, link, move, person, settle, t } = setup();
+        const guest = await person(true);
+        const account = await person(false);
+        await account.ask("chat", "mine");
+        const { chatId, runId } = await guest.ask("chat", "from the guest");
+        const log = oriStreamLog(ctx, {
+            request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
+            userId: guest.userId,
+            writer: { abortController: new AbortController(), chatId },
+        });
+        await log.append([{ delta: "secret", messageId: "m", type: EventType.TEXT_MESSAGE_CONTENT }]);
+        await link(guest.userId, account.userId);
+        await move();
+        const read = () => t.query(internal.oriStreamLog.read, { after: 0, runId, userId: account.userId });
+        await expect(read()).resolves.toMatchObject({ tail: 1 });
+
+        await account.app.mutation(api.oriChats.remove, { threadId: chatId });
+        await expect(read()).resolves.toBeNull();
+        await log.close();
+        await settle();
     });
 
     it("a change the reply under way replaces is settled in the account's chat, never in its own by that id", async () => {
         const { link, move, person, settle, t } = setup();
         const guest = await person(true);
         const account = await person(false);
-        await guest.ask("moved", "change-1");
-        await guest.ask("both", "change-1");
-        await account.ask("both", "change-1");
+        for (const [owner, threadId] of [
+            [guest, "moved"],
+            [guest, "both"],
+            [account, "both"],
+        ] as const) {
+            await (await owner.ask(threadId, "hola")).finish("change-1");
+        }
         await link(guest.userId, account.userId);
         await move();
         const drop = (threadId: string) =>
@@ -388,9 +431,9 @@ describe("a chat nobody wrote in for 90 days", () => {
         const account = await person(false);
         await account.ask("chat", "hola");
         await guest.ask("used", "hola");
-        const { stores, thread } = await guest.ask("old", "hola");
+        const { finish } = await guest.ask("old", "hola");
         vi.advanceTimersByTime(8 * MINUTE);
-        await stores.messages.saveThread("old", [...thread, { content: "answer", id: "a", role: "assistant" }]);
+        await finish("answer");
         vi.advanceTimersByTime(60 * DAY);
         await guest.ask("used", "again");
         // 90 days since the question, not yet since its answer.

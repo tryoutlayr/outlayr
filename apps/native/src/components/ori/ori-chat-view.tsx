@@ -59,6 +59,8 @@ const DOCK_GAP = 8;
 /** Ori and the greeting of a new chat, over the examples. */
 const GREETING_HEIGHT = 190;
 
+const noop = () => undefined;
+
 type Item = { id: string } & (
     | { day: Date; kind: "day" }
     | { kind: "news" }
@@ -133,8 +135,7 @@ function WaitingRow({ onRemove, place, text }: { onRemove: () => void; place: nu
 function useAnnouncement(chat: OriChat): string | null {
     const t = useTranslation();
     const money = useOriMoney();
-    const last = chat.turns.at(-1)?.reply;
-    const reply = last?.kind === "unkept" ? last.reply : last;
+    const reply = chat.turns.at(-1)?.reply;
     const { draft } = chat;
     if (reply === undefined) {
         return null;
@@ -145,15 +146,13 @@ function useAnnouncement(chat: OriChat): string | null {
         }
         case "changed": {
             const lines = fateLines(reply, money, t).map(({ spoken }) => spoken);
-            const unkept = last?.kind === "unkept" ? t("chat.unkept") : null;
-            return [...lines, draft === null ? null : draftTitle(draft, t), unkept].filter(Boolean).join(". ");
+            return [...lines, draft === null ? null : draftTitle(draft, t)].filter(Boolean).join(". ");
         }
         case "asked": {
             return reply.prompt;
         }
         case "failed": {
-            const reason = t(FAILURE_KEY[reply.reason]);
-            return draft === null ? reason : `${t("chat.failed.correction")}. ${reason}`;
+            return t(FAILURE_KEY[reply.reason]);
         }
         case "stopped": {
             return t("chat.stopped");
@@ -269,13 +268,14 @@ function Foot({
 
 function Conversation({
     chat,
+    elsewhere,
     entitled,
     headerHeight,
     on,
     reopened,
     today,
     zone,
-}: Pick<OriChatViewProps, "entitled" | "on" | "today" | "zone"> & {
+}: Pick<OriChatViewProps, "elsewhere" | "entitled" | "on" | "today" | "zone"> & {
     chat: OriChat;
     headerHeight: number;
     reopened: boolean;
@@ -286,7 +286,7 @@ function Conversation({
     const list = useRef<LegendListRef>(null);
     const [height, setHeight] = useState(0);
     const [ready, setReady] = useState(false);
-    const news = reopened && today?.result?.kind === "matters" ? today.result : null;
+    const news = elsewhere === null && reopened && today?.result?.kind === "matters" ? today.result : null;
     const items = itemsOf(chat, news !== null, now, zone);
     const [shown] = useState(() => new Set(reopened ? items.map(({ id }) => id) : []));
     const { draft } = chat;
@@ -311,13 +311,15 @@ function Conversation({
                 return <DayRow day={item.day} zone={zone} />;
             }
             case "turn": {
+                // In a chat of another profile nothing can be answered, so its last message is a past one too.
+                const isLatest = item.latest && elsewhere === null;
                 return (
                     <OriTurnRow
-                        correcting={draft !== null}
-                        latest={item.latest}
-                        onStop={on.stop}
+                        latest={isLatest}
+                        // Only the latest one uses these, and they change with every piece of its reply.
+                        onStop={isLatest ? on.stop : noop}
                         turn={item.turn}
-                        writes={writes}
+                        writes={isLatest && writes}
                         zone={zone}
                     />
                 );
@@ -336,7 +338,7 @@ function Conversation({
         }
     };
 
-    const foot = <Foot chat={chat} entitled={entitled} on={on} />;
+    const foot = elsewhere === null ? <Foot chat={chat} entitled={entitled} on={on} /> : null;
     return (
         <>
             <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
@@ -532,7 +534,7 @@ function Announcer({ chat }: { chat: OriChat }) {
     return null;
 }
 
-export function OriChatView({ chat: state, input, on, overlay, ...rest }: OriChatViewProps) {
+export function OriChatView({ chat: state, elsewhere, input, on, overlay, ...rest }: OriChatViewProps) {
     // The iOS modal card starts below the window, which the keyboard is measured against, and the dock already
     // keeps clear of the home indicator that the keyboard covers.
     const insets = useSafeAreaInsets();
@@ -544,7 +546,7 @@ export function OriChatView({ chat: state, input, on, overlay, ...rest }: OriCha
 
     return (
         <View className="bg-background flex-1">
-            <OriChatToolbar closeDisabled={saving} onClose={on.close} onNewChat={on.newChat} />
+            <OriChatToolbar disabled={saving} onClose={on.close} onNewChat={on.newChat} />
             {chat === null ? null : <Announcer chat={chat} key={chat.id} />}
             <KeyboardAvoidingView
                 behavior="padding"
@@ -556,30 +558,47 @@ export function OriChatView({ chat: state, input, on, overlay, ...rest }: OriCha
                         <Unavailable headerHeight={headerHeight} on={on} why={state.why} />
                     ) : null}
                     {chat === null ? null : (
-                        <OpenChat {...rest} chat={chat} headerHeight={headerHeight} input={input} on={on} />
+                        <OpenChat
+                            {...rest}
+                            chat={chat}
+                            elsewhere={elsewhere}
+                            headerHeight={headerHeight}
+                            input={input}
+                            on={on}
+                        />
                     )}
                 </View>
-                <OriDock
-                    disabled={saving || state.kind === "unavailable"}
-                    full={full}
-                    inputRef={input.ref}
-                    level={input.level}
-                    listening={input.voice === "listening"}
-                    onAttach={on.attach}
-                    onCancel={on.cancelVoice}
-                    onChangeText={on.changeText}
-                    onFinish={on.finishVoice}
-                    onFocus={on.focusInput}
-                    onSend={() => {
-                        // The changes arrive where the keyboard was.
-                        Keyboard.dismiss();
-                        on.send();
-                    }}
-                    onStart={on.startVoice}
-                    partial={input.partial}
-                    starting={input.voice === "starting"}
-                    text={input.text}
-                />
+                {elsewhere === null ? (
+                    <OriDock
+                        asks={input.asks}
+                        disabled={saving || state.kind === "unavailable"}
+                        full={full}
+                        inputRef={input.ref}
+                        level={input.level}
+                        listening={input.voice === "listening"}
+                        onAttach={on.attach}
+                        onCancel={on.cancelVoice}
+                        onChangeText={on.changeText}
+                        onFinish={on.finishVoice}
+                        onFocus={on.focusInput}
+                        onSend={() => {
+                            // The changes arrive where the keyboard was.
+                            Keyboard.dismiss();
+                            on.send();
+                        }}
+                        onStart={on.startVoice}
+                        partial={input.partial}
+                        starting={input.voice === "starting"}
+                        text={input.text}
+                    />
+                ) : (
+                    <Text
+                        className="text-footnote text-muted px-6 pt-5 text-center"
+                        style={{ paddingBottom: Math.max(insets.bottom, 20) }}
+                    >
+                        {elsewhere}
+                    </Text>
+                )}
             </KeyboardAvoidingView>
             {overlay}
         </View>

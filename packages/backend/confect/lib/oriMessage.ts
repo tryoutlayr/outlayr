@@ -6,9 +6,7 @@ import { PlanStep, ProposedDraft } from "./voiceDraft";
 
 /** What Ori is doing, as a code the app words in the person's language. */
 export const OriWorkContent = Schema.Struct({
-    /** Only while looking one up. */
-    company: Schema.optionalKey(Schema.String),
-    stage: Schema.Literals(["received", "readingWords", "readingPhoto", "lookingUp", "preparing"]),
+    stage: Schema.Literals(["readingWords", "readingPhoto", "preparing"]),
 });
 
 export type OriWorkContent = typeof OriWorkContent.Type;

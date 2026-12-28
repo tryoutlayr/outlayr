@@ -146,7 +146,7 @@ export function ScanReview({
         save({
             db,
             imports: picked,
-            ori: change && { change, plans: plans.length },
+            ori: change && { change, plans },
             onFeesFailed: () =>
                 notifyFailure({ body: t("installments.failedBody"), title: t("installments.failedTitle") }),
             onSaved: (position) => {

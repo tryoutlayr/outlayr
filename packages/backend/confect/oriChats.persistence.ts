@@ -6,7 +6,8 @@ import type {
     TanStackMessageMetadata,
     ToolCall,
 } from "@tanstack/ai";
-import type { ActivityStore, AIPersistence, MessageStore, RunStore } from "@tanstack/ai-persistence";
+import type { ActivityStore, MessageStore, RunStore } from "@tanstack/ai-persistence";
+import type { FunctionReturnType } from "convex/server";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -15,7 +16,9 @@ import * as Struct from "effect/Struct";
 import { internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { ActionCtx } from "../convex/_generated/server";
+import type { Brought } from "./lib/oriHistory";
 import { runEdge } from "./lib/runEdge";
+import type { saveRowsArgs } from "./oriChats.spec";
 import type { Outcome } from "./tables/oriChatChanges";
 import { RowKind } from "./tables/oriChatRows";
 
@@ -26,10 +29,14 @@ type MediaKind = typeof MediaKind.Type;
 
 /** What Ori keeps under `metadata.ori` on a stored message. */
 interface OriMetadata {
+    /** The run writing the reply to this message. */
+    readonly answering?: string;
     /** What came with a person's message. The files themselves are never stored. */
     readonly media?: readonly MediaKind[];
     /** By change id. A change that is missing is still waiting. */
     readonly outcomes?: Readonly<Record<string, typeof Outcome.Type>>;
+    /** The person stopped the reply to this message. */
+    readonly stopped?: true;
 }
 
 const isMediaList = Schema.is(Schema.Array(MediaKind));
@@ -155,18 +162,53 @@ function decodeMessage(body: string): ModelMessage {
     return { ...message, ...(message.createdAt !== undefined && { createdAt: new Date(message.createdAt) }) };
 }
 
+type Reader = (message: ModelMessage) => Brought;
+
+/** The changes each message proposes. */
+function changesOf(messages: readonly ModelMessage[], broughtBy: Reader): readonly (readonly string[])[] {
+    let asked: string | undefined;
+    return messages.map((message) => {
+        if (message.role === "user") {
+            asked = message.id;
+        }
+        const { changeIds, installments } = broughtBy(message);
+        return installments && asked !== undefined ? [...changeIds, asked] : changeIds;
+    });
+}
+
+/** Notes on each message whose reply runs or was stopped. None of it is stored with the message. */
+function withReplies(
+    messages: readonly ModelMessage[],
+    { running, stopped }: FunctionReturnType<typeof internal.oriChats.replies>
+) {
+    const stops = new Set(stopped);
+    return messages.map((message) => {
+        if (message.role !== "user" || message.id === undefined) {
+            return message;
+        }
+        const noted: OriMetadata = {
+            ...(running?.messageId === message.id && { answering: running.runId }),
+            ...(stops.has(message.id) && { stopped: true }),
+        };
+        return Object.keys(noted).length === 0
+            ? message
+            : { ...message, metadata: { ...message.metadata, ori: { ...message.metadata?.["ori"], ...noted } } };
+    });
+}
+
 /** Every row of an answer gets them: a reload joins an answer's rows and keeps only the metadata of the first. */
 function withOutcomes(
     messages: readonly ModelMessage[],
     settled: ReadonlyMap<string, typeof Outcome.Type>,
-    changeIdsIn: (message: ModelMessage) => readonly string[]
+    broughtBy: Reader
 ) {
+    const changes = changesOf(messages, broughtBy);
     let answer: Record<string, typeof Outcome.Type> = {};
-    const answers = messages.map((message) => {
+    const answers = messages.map((message, index) => {
         if (message.role === "user") {
             answer = {};
         }
-        for (const changeId of changeIdsIn(message)) {
+        for (const changeId of changes[index] ?? []) {
             const outcome = settled.get(changeId);
             if (outcome !== undefined) {
                 answer[changeId] = outcome;
@@ -183,23 +225,26 @@ function withOutcomes(
 
 const TITLE_LENGTH = 60;
 
-/** The first thing the person typed, cut at a word. */
-function titleOf(messages: readonly ModelMessage[]) {
-    for (const { content, role } of messages) {
-        const text = scrubText("", textOf(content)).replaceAll(/\s+/gu, " ").trim();
-        if (role !== "user" || text === "" || MEDIA_MARKS.has(text)) {
-            continue;
-        }
-        const letters = [...text];
-        if (letters.length <= TITLE_LENGTH) {
-            return text;
-        }
-        const cut = letters.slice(0, TITLE_LENGTH).join("");
-        const lastSpace = cut.lastIndexOf(" ");
-        return `${lastSpace > 0 ? cut.slice(0, lastSpace) : cut}…`;
+/** The first thing the person typed or, when it was all photos, what the first of them was of. Cut at a word. */
+function titleOf(messages: readonly ModelMessage[], broughtBy: Reader) {
+    const typed = messages.flatMap(({ content, role }) => (role === "user" ? [textOf(content)] : []));
+    const text = [...typed, ...messages.map((message) => broughtBy(message).name ?? "")]
+        .map((words) => scrubText("", words).replaceAll(/\s+/gu, " ").trim())
+        .find((words) => words !== "" && !MEDIA_MARKS.has(words));
+    const letters = [...(text ?? "")];
+    if (text === undefined || letters.length <= TITLE_LENGTH) {
+        return text ?? null;
     }
-    return null;
+    const cut = letters.slice(0, TITLE_LENGTH).join("");
+    const lastSpace = cut.lastIndexOf(" ");
+    return `${lastSpace > 0 ? cut.slice(0, lastSpace) : cut}…`;
 }
+
+/** A person's message as `accept` stores it, before anything is read or charged. */
+export const questionOf = (message: ModelMessage, broughtBy: Reader) => ({
+    message: encodeMessage(message),
+    title: titleOf([message], broughtBy),
+});
 
 const parseRun = (record: string): RunRecord => JSON.parse(record);
 
@@ -231,24 +276,43 @@ export class RowTooLarge extends Schema.TaggedError<RowTooLarge>()("RowTooLarge"
     }
 }
 
-export class RunNotOpened extends Schema.TaggedError<RunNotOpened>()("RunNotOpened", {}) {
+/** The answer was not stored: its chat was deleted, its reply was stopped, or it had been declared dead. */
+export class AnswerNotStored extends Schema.TaggedError<AnswerNotStored>()("AnswerNotStored", {}) {
     override get message(): string {
-        return "A chat can only be saved after its run is opened";
+        return "The reply ended before its answer was stored";
     }
 }
 
+export class NotAccepted extends Schema.TaggedError<NotAccepted>()("NotAccepted", {}) {
+    override get message(): string {
+        return "A chat can only be saved by a message that was accepted in it";
+    }
+}
+
+/** What `accept` answered for the message of this request. */
+interface Accepted {
+    readonly chatId: Id<"oriChats">;
+    readonly record: string;
+    readonly run: Id<"oriChatRuns">;
+}
+
+/** What a finished answer comes to: whether it is worth a capture, and the changes it replaced. */
+type Answer = NonNullable<Schema.Struct.Type<typeof saveRowsArgs>["answer"]>;
+
 /**
  * TanStack AI's stores over the `oriChats` tables, for one request of one person. `userId` comes from
- * `optionalBillingId`; every read and write is limited to it. `changeIdsIn` lists the changes a message proposes.
+ * `optionalBillingId`; every read and write is limited to it. `broughtBy` reads what a message proposes. Only a request
+ * whose message was accepted can write, and only in the chat it was accepted in.
  */
 export function oriPersistence(
     ctx: Pick<ActionCtx, "runMutation" | "runQuery">,
     userId: string,
-    changeIdsIn: (message: ModelMessage) => readonly string[]
+    broughtBy: Reader,
+    accepted: Accepted | null = null
 ) {
-    // The first one seen stays, so a request that outlives its chat can't write into another. Null when there is none.
-    const chatIds = new Map<string, Id<"oriChats"> | null>();
     const known = { activity: new Map<string, Stored>(), message: new Map<string, Stored>() };
+    let answer: Answer | null = null;
+    let stored = false;
 
     const loadPage = (threadId: string, kind: Kind, cursor: string | null) =>
         Effect.promise(() => ctx.runQuery(internal.oriChats.loadRows, { cursor, kind, threadId, userId }));
@@ -268,9 +332,6 @@ export function oriPersistence(
                 bodies = [...first.bodies];
                 ({ cursor } = first);
             }
-        }
-        if (first.chatId !== null && !chatIds.has(threadId)) {
-            chatIds.set(threadId, first.chatId);
         }
         known[kind].set(threadId, { bodies, revision: first.revision });
         return bodies;
@@ -293,21 +354,19 @@ export function oriPersistence(
         threadId: string,
         kind: Kind,
         rows: readonly Row[],
-        about: { readonly asked: string | null; readonly title: string | null }
+        chat: Pick<Schema.Struct.Type<typeof saveRowsArgs>, "about" | "asked" | "title">
     ) {
-        const chatId = chatIds.get(threadId);
-        if (chatId === null) {
-            return;
+        if (accepted === null) {
+            return yield* new NotAccepted();
         }
-        if (chatId === undefined) {
-            return yield* new RunNotOpened();
-        }
+        const { chatId, run } = accepted;
+        const finished = kind === "message" ? answer : null;
         if (!known[kind].has(threadId)) {
             yield* load(threadId, kind);
         }
         const { bodies, revision } = known[kind].get(threadId) ?? { bodies: [], revision: 0 };
         const changed = rows.flatMap((row, position) => (row.body === bodies[position] ? [] : [{ ...row, position }]));
-        if (changed.length === 0 && rows.length === bodies.length) {
+        if (finished === null && changed.length === 0 && rows.length === bodies.length) {
             return;
         }
         for (const { body } of changed) {
@@ -317,19 +376,19 @@ export function oriPersistence(
             }
         }
         const mentioned = new Set(rows.flatMap(({ changeIds }) => changeIds));
-        const replaced =
-            kind === "message"
-                ? bodies.filter((body, position) => body !== rows[position]?.body).map(decodeMessage)
-                : [];
-        const withdrawn = new Set(replaced.flatMap(changeIdsIn).filter((changeId) => !mentioned.has(changeId)));
+        const replaced = kind === "message" && bodies.some((body, position) => body !== rows[position]?.body);
+        const before = replaced ? changesOf(bodies.map(decodeMessage), broughtBy).flat() : [];
+        const withdrawn = new Set(before.filter((changeId) => !mentioned.has(changeId)));
         const result = yield* Effect.promise(() =>
             ctx.runMutation(internal.oriChats.saveRows, {
-                ...about,
+                ...chat,
+                answer: finished,
                 changed,
                 chatId,
                 kind,
                 length: rows.length,
                 revision,
+                run,
                 userId,
                 withdrawn: [...withdrawn],
             })
@@ -340,19 +399,37 @@ export function oriPersistence(
         }
         if (result.status === "saved") {
             known[kind].set(threadId, { bodies: rows.map((row) => row.body), revision: result.revision });
+            stored ||= finished !== null;
+        } else if (finished !== null) {
+            return yield* new AnswerNotStored();
         }
     });
 
+    const repliesIn = (threadId: string) => ctx.runQuery(internal.oriChats.replies, { threadId, userId });
+    type Replies = Awaited<ReturnType<typeof repliesIn>>;
+    let ended: Promise<readonly [ReadonlyMap<string, typeof Outcome.Type>, Replies]> | null = null;
+
     const messages: MessageStore = {
         async loadThread(threadId: string) {
-            const bodies = await runEdge(load(threadId, "message"));
-            const settled = bodies.length === 0 ? new Map() : await runEdge(settledIn(threadId));
-            return withOutcomes(bodies.map(decodeMessage), settled, changeIdsIn);
+            // Nobody else writes in the chat while an accepted message is answered, so it is read once.
+            const read = accepted === null ? undefined : known.message.get(threadId)?.bodies;
+            const bodies = read ?? (await runEdge(load(threadId, "message")));
+            if (bodies.length === 0) {
+                return [];
+            }
+            ended ??= Promise.all([runEdge(settledIn(threadId)), repliesIn(threadId)]);
+            const [settled, replies] = await ended;
+            return withOutcomes(withReplies(bodies.map(decodeMessage), replies), settled, broughtBy);
         },
         async saveThread(threadId, thread) {
-            const rows = thread.map((message) => ({ body: encodeMessage(message), changeIds: changeIdsIn(message) }));
+            const changes = changesOf(thread, broughtBy);
+            const rows = thread.map((message, index) => ({
+                body: encodeMessage(message),
+                changeIds: changes[index] ?? [],
+            }));
+            const about = thread.some((message) => broughtBy(message).installments) ? "installments" : null;
             const asked = thread.findLast(({ role }) => role === "user")?.id ?? null;
-            await runEdge(save(threadId, "message", rows, { asked, title: titleOf(thread) }));
+            await runEdge(save(threadId, "message", rows, { about, asked, title: titleOf(thread, broughtBy) }));
         },
     };
 
@@ -366,28 +443,14 @@ export function oriPersistence(
                 body: encode(Struct.pick(activity, STORED.activity)),
                 changeIds: [],
             }));
-            await runEdge(save(threadId, "activity", rows, { asked: null, title: null }));
+            await runEdge(save(threadId, "activity", rows, { about: null, asked: null, title: null }));
         },
     };
 
     const runs: RunStore = {
-        async createOrResume(input) {
-            const { runId, startedAt, status = "running", threadId } = input;
-            const opened = await ctx.runMutation(internal.oriChats.openRun, {
-                chatId: chatIds.get(threadId) ?? null,
-                record: encodeRun({ ...input, status }),
-                runId,
-                startedAt,
-                status,
-                threadId,
-                userId,
-            });
-            // A run with no chat may write nowhere, not even into a chat that took over the thread id.
-            if (opened.chatId === null || !chatIds.has(threadId)) {
-                chatIds.set(threadId, opened.chatId);
-            }
-            return parseRun(opened.record);
-        },
+        // The run began when its message was accepted, before the library was asked anything.
+        createOrResume: () =>
+            accepted === null ? Promise.reject(new NotAccepted()) : Promise.resolve(parseRun(accepted.record)),
         async findActiveRun(threadId) {
             const record = await ctx.runQuery(internal.oriChats.activeRun, { threadId, userId });
             return record === null ? null : parseRun(record);
@@ -402,5 +465,13 @@ export function oriPersistence(
         },
     };
 
-    return { stores: { activities, messages, runs } } satisfies AIPersistence;
+    return {
+        /** The next save of the messages holds the finished answer. */
+        answered: (finished: Answer) => {
+            answer = finished;
+        },
+        /** Whether the finished answer is in the chat. */
+        stored: () => stored,
+        stores: { activities, messages, runs },
+    };
 }

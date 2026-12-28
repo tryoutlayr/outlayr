@@ -31,6 +31,7 @@ import type { VoicePhase } from "@/hooks/use-voice-entry";
 import { useTranslation } from "@/i18n/context";
 import type { TranslateFn } from "@/i18n/context";
 import { useWhen } from "@/lib/lifecycle";
+import { useOpenOriChat } from "@/screens/ori-chats/open-chat";
 import { SPRING } from "@/theme/motion";
 import { useColors } from "@/theme/use-colors";
 
@@ -260,10 +261,13 @@ function OnboardingRecorder({ onEntry }: OnboardingVoiceProps) {
 
 /** The recorder and thread need a cloud session, an account's or a Pro guest's; consent comes first. */
 export function VoiceGate({ bar = false, children }: { bar?: boolean; children: React.ReactNode }) {
+    const open = useOpenOriChat();
     const router = useRouter();
     const gate = useAiGate();
     const consent = useAiConsent(useDatabase());
-    if (gate === "signed-in" && consent === "allowed") {
+    // A saved chat can be read without it, and asks before anything in it is sent.
+    const reads = bar && open.kind === "chat";
+    if (gate === "signed-in" && (consent === "allowed" || reads)) {
         return children;
     }
     return (

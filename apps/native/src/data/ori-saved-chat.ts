@@ -68,6 +68,8 @@ export function useOriSavedChat(threadId: string | null) {
     return {
         asked: pages[0]?.asked ?? null,
         chat: answers[FIRST] === null ? null : readOf(complete || whole.length === 0 ? pages : whole),
+        /** Undefined until the server answers, and null for Personal. */
+        profileId: pages[0]?.profileId,
         failed: Object.values(answers).some((answer) => answer instanceof Error),
     };
 }

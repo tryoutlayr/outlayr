@@ -12,15 +12,11 @@ const STAGE_KEY = {
     hearing: "chat.stage.hearing",
     readingPhoto: "chat.stage.readingPhoto",
     readingWords: "chat.stage.readingWords",
-    received: "chat.stage.received",
     sending: "chat.stage.sending",
-} as const satisfies Record<Exclude<OriStage["kind"], "lookingUp" | "preparing">, TranslatableKey>;
+} as const satisfies Record<Exclude<OriStage["kind"], "preparing">, TranslatableKey>;
 
 /** A reply may turn out to be only words, so it is a change once the first one is being written. */
 export function stageLine(stage: OriStage, writes: boolean, t: TranslateFn): string {
-    if (stage.kind === "lookingUp") {
-        return t("chat.stage.lookingUp", { company: stage.company });
-    }
     if (stage.kind === "preparing") {
         return t(writes ? "chat.stage.preparing" : "chat.answering");
     }

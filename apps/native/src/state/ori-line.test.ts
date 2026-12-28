@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createOriLine, queueIn } from "./ori-line";
 import type { OriLine } from "./ori-line";
-import { leftChat } from "./ori-unsent";
+import { addUnsent, forgetAllUnsent, forgetUnsentIn, leftChat } from "./ori-unsent";
 import type { OriSaid } from "./ori-unsent";
 
 const NOW = Date.UTC(2026, 11, 28, 12);
@@ -69,15 +69,40 @@ describe("the words said in a chat", () => {
         expect(leftChat("ana")).toBeUndefined();
     });
 
-    it("move to the next new chat when theirs was deleted", () => {
+    it("go with their chat when another phone deletes it, and never to the next one", () => {
         const line = talking("deleted");
+        line.fail(new Error("provider"), "coffee");
         line.vanish();
+        expect(waiting(line)).toStrictEqual([]);
         line.leave("ana", NOW);
-        const other = lineOf("another", false);
-        other.open("ana", NOW);
-        expect(waiting(other)).toStrictEqual([]);
+        expect(leftChat("ana")).toBeUndefined();
         const next = lineOf("next");
         next.open("ana", NOW);
-        expect(going(next, true)).toStrictEqual(["coffee", "taxi", "lunch"]);
+        expect(going(next, true)).toStrictEqual([]);
+    });
+
+    it("stay in their chat when the person starts another, with a clip that got ready after that", () => {
+        talking("left").leave("ana", NOW);
+        addUnsent({ threadId: "left", userId: "ana" }, words("clip"), NOW);
+        const next = lineOf("new");
+        next.open("ana", NOW);
+        expect(going(next, true)).toStrictEqual([]);
+        const back = lineOf("left", false);
+        back.open("ana", NOW);
+        expect(going(back, true)).toStrictEqual(["coffee", "taxi", "lunch", "clip"]);
+    });
+
+    it.each([
+        ["the person deleted the chat", () => forgetUnsentIn({ threadId: "dropped", userId: "ana" })],
+        ["they signed out", forgetAllUnsent],
+    ])("are dropped once %s, also those its open screen still holds", (_, forget) => {
+        const line = talking("dropped");
+        forget();
+        line.vanish();
+        line.leave("ana", NOW);
+        expect(leftChat("ana")).toBeUndefined();
+        const next = lineOf("after");
+        next.open("ana", NOW);
+        expect(waiting(next)).toStrictEqual([]);
     });
 });

@@ -12,6 +12,7 @@ import { localIsoDate } from "@/domain/voice-entry";
 import { useRegionCode } from "@/hooks/use-region-code";
 import { trackCapturesWall } from "@/hooks/use-usage-limits";
 import type { VoicePhase } from "@/hooks/use-voice-entry";
+import { activeProfileId } from "@/lib/active-profile";
 import { CONVEX_SITE_URL } from "@/lib/cloud-configuration";
 import { aiConsentArgs, useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useLatest, useLayoutMirror, useMirror, useOnChange } from "@/lib/lifecycle";
@@ -19,9 +20,10 @@ import { oriChatToken } from "@/lib/ori-chat-token";
 import { openOriChat } from "@/screens/ori-chats/open-chat";
 import { voidFlowCommand } from "@/state/entry-commands";
 import { logged } from "@/state/entry-save";
-import { createOriLine, failureOf, isGoing, queueIn, saidIn, untakenIn } from "@/state/ori-line";
+import { createOriLine, failureOf, isGoing, queueIn, saidAgain, saidIn } from "@/state/ori-line";
 import type { LineFacts, OriLine } from "@/state/ori-line";
 import { outcomesArrived, replyEnded, replyStarted, unsentOutcomes } from "@/state/ori-outcomes";
+import { addUnsent } from "@/state/ori-unsent";
 import type { OriSaid } from "@/state/ori-unsent";
 import { useAtomCommand } from "@/state/use-atom-command";
 
@@ -36,6 +38,8 @@ const QUEUE_LIMIT = 5;
 
 // One more than the screen lets in: a recording that began while there was room still has to fit when it ends.
 const QUEUE = { maxSize: QUEUE_LIMIT + 1, whenBusy: "queue" } as const;
+
+const NONE_WAITING: readonly never[] = [];
 
 const HISTORY = { pageSize: 500 };
 
@@ -90,11 +94,11 @@ function useSavedChat(
 ) {
     const signedIn = useCloudAuthenticated();
     const asks = signedIn && userId !== null && !looking && !isNew;
-    const { asked, chat: server, failed } = useOriSavedChat(asks ? threadId : null);
+    const { asked, chat: server, failed, profileId } = useOriSavedChat(asks ? threadId : null);
     const never = empty && !mine && facts.said.length === 0;
     const gone = facts.gone || (asks && server === null && (facts.kept === userId || never));
-    /** The next chat opens by itself, unless this one still holds words nobody took. */
-    const passing = gone && automatic && untakenIn(facts).length === 0;
+    /** The next chat opens by itself. */
+    const passing = gone && automatic;
     useMirror([line, server, userId], () => {
         if (server !== undefined && server !== null && userId !== null) {
             line.keep(userId);
@@ -110,11 +114,29 @@ function useSavedChat(
         }
         return undefined;
     });
-    return { asked, failed, gone, passing, server };
+    return {
+        asked,
+        /** The profile it belongs to, when that is not the one that is open. Its changes are about another ledger. */
+        elsewhere: profileId === undefined || profileId === (activeProfileId() ?? null) ? null : { profileId },
+        failed,
+        gone,
+        passing,
+        server,
+    };
 }
 
 /** Ori's chat: TanStack's `useChat` over the one that is open, with recording, photos, and what waits to be saved. */
-export function useOriChat(db: Database, { waits = false }: { waits?: boolean } = {}) {
+export function useOriChat(
+    db: Database,
+    {
+        allowed,
+        waits = false,
+    }: {
+        /** They agreed to send what they say to the AI. Without it a saved chat can only be read. */
+        allowed: boolean;
+        waits?: boolean;
+    }
+) {
     const thread = useOriThread();
     const { isNew, looking, threadId } = thread;
     const userId = thread.userId ?? "";
@@ -123,10 +145,14 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const [openedAt] = useState(() => new Date());
 
     // Filled below: delivering needs the chat, and the chat needs what the recorder reads.
-    const deliverRef = useRef<((said: OriSaid) => void) | null>(null);
+    const deliverRef = useRef<((said: OriSaid, writtenIn?: string) => void) | null>(null);
     const recorder = useVoiceRecorder(db, {
-        chat: { deliver: (said) => deliverRef.current?.(said), id: threadId },
-        waits,
+        // While the last chat loads this id is not its own, and what is said then goes to the one that opens.
+        chat: {
+            deliver: (said) => deliverRef.current?.(said, looking ? undefined : threadId),
+            id: threadId,
+        },
+        waits: waits || !allowed,
     });
     const { context, currency, recording, request } = recorder;
     const { zone } = context;
@@ -164,7 +190,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
 
     const chat = useChat({
         connection: line.connection,
-        forwardedProps: { ...request, ...aiConsentArgs() },
+        forwardedProps: { ...request, ...aiConsentArgs(), profileId: activeProfileId() ?? null },
         history: HISTORY,
         onError: (error) => {
             line.fail(error, chatRef.current.messages.findLast(({ role }) => role === "user")?.id);
@@ -187,9 +213,9 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const working = !closed && (busy || isGoing(facts, last));
 
     const pump = (free: boolean) => {
-        for (const said of line.letGo(free)) {
+        for (const said of allowed ? line.letGo(free) : []) {
             const { id, take } = said;
-            const body = { captureId: id, ...take, ...(said.photo !== null && { regionCode }) };
+            const body = { ...take, ...(said.photo !== null && { regionCode }) };
             void chatRef.current.sendMessage({ content: contentOf(said), id }, { body });
         }
     };
@@ -199,7 +225,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
         }
         return undefined;
     });
-    useMirror([line, facts, idle], () => {
+    useMirror([line, facts, idle, allowed], () => {
         pump(idle);
         return undefined;
     });
@@ -212,7 +238,25 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     });
 
     const loaded = !chat.isHydrating && !busy;
-    const { asked, failed, gone, passing, server } = useSavedChat(line, facts, {
+    /** The last message once more, from where the library has it. */
+    const sendAgain = (again: OriSaid) => {
+        const at = chat.messages.findIndex(({ id }) => id === again.id);
+        chat.setMessages(at === -1 ? chat.messages : chat.messages.slice(0, at));
+        line.tryAgain(again);
+        pump(idle);
+    };
+    useMirror([line, facts.back, idle], () => {
+        if (facts.back !== null && idle) {
+            const again = saidIn(facts, facts.back);
+            if (again !== undefined && again.id === last) {
+                sendAgain(again);
+            } else {
+                void line.refresh();
+            }
+        }
+        return undefined;
+    });
+    const { asked, elsewhere, failed, gone, passing, server } = useSavedChat(line, facts, {
         empty: loaded && messages.length === 0,
         thread,
     });
@@ -250,6 +294,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
         facts,
         messages,
         mine: thread.mine,
+        openedAt,
         server,
         working,
     });
@@ -274,7 +319,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const draft = useOriDraft(db, {
         context,
         photos: new Set(turns.flatMap(({ id, photo, photoGone }) => (photo !== null || photoGone ? [id] : []))),
-        waiting,
+        waiting: elsewhere === null ? waiting : NONE_WAITING,
         working,
     });
 
@@ -289,14 +334,15 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
         return undefined;
     });
 
-    const deliver = (said: OriSaid) => {
-        line.say(said, idle);
-        if (gone) {
-            // The words go with the person to a chat that exists.
-            line.startOver();
-            openOriChat.startNew();
+    const deliver = (said: OriSaid, writtenIn = threadId) => {
+        if (writtenIn !== threadId) {
+            addUnsent({ threadId: writtenIn, userId }, said, Date.now());
             return;
         }
+        if (gone) {
+            return;
+        }
+        line.say(said, idle);
         thread.named();
         pump(idle);
     };
@@ -310,7 +356,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     /** False when there is no room, and the text stays where it was typed. */
     const send = (text: string) => {
         const words = text.trim();
-        if (words === "" || full || looking) {
+        if (words === "" || full || looking || gone) {
             return false;
         }
         if (recording.phase.kind === "sending") {
@@ -337,7 +383,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
                 draft: draft.draft,
                 id: threadId,
                 queue: shownQueue.map(({ id, photo, text }) => ({ id, photo: photo?.shown ?? null, text })),
-                turns: [...turns, ...local].map((turn) => ({ ...turn, at: turn.at ?? openedAt })),
+                turns: [...turns, ...local],
             },
             kind: "open",
         } as const;
@@ -345,6 +391,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
 
     return {
         draft,
+        elsewhere,
         /** Room for one more message. Recording and photos wait for it too. */
         full,
         /** The picture an entry read from it keeps. */
@@ -368,23 +415,24 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
             if (turn === undefined || (turn.reply.kind !== "failed" && turn.reply.kind !== "stopped")) {
                 return;
             }
-            const had = saidIn(facts, turnId);
             if (turn.photoGone) {
                 recording.attach("library");
-            } else if (turnId === last && had !== undefined) {
-                const at = chat.messages.findIndex(({ id }) => id === turnId);
-                chat.setMessages(chat.messages.slice(0, at));
-                line.tryAgain(turnId);
-                pump(idle);
+                return;
+            }
+            const again = saidAgain(facts, turn, last);
+            if (again.id === last) {
+                sendAgain(again);
             } else {
-                deliver({ id: newId(), photo: had?.photo ?? null, take: null, text: turn.text });
+                deliver(again);
             }
         },
         send,
         state: state(),
-        /** Only the reply that runs. */
+        /** What the last turn shows as working: a recording or a photo on its way here, or the reply that runs. */
         stop: () => {
-            if (working && last !== undefined) {
+            if (recording.phase.kind === "sending") {
+                recording.drop();
+            } else if (working && last !== undefined) {
                 line.stop(last);
                 chat.stop();
             }

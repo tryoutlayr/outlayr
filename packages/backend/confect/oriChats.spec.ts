@@ -3,19 +3,25 @@ import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
 import { Id } from "./_generated/id";
+import { CaptureAdmission } from "./receiptScan.spec";
 import { ChangeOutcome } from "./tables/oriChatChanges";
 import { RowKind } from "./tables/oriChatRows";
 import { RunStatus } from "./tables/oriChatRuns";
+import { ChatAbout } from "./tables/oriChats";
 
 const ClientId = Schema.String.check(Schema.isMaxLength(200));
 
 export const ChatSummary = Schema.Struct({
+    /** What to call it while `title` is null. */
+    about: Schema.NullOr(ChatAbout),
     lastActiveAt: Schema.Number,
+    /** The profile its changes are for. Null for the personal one. */
+    profileId: Schema.NullOr(Schema.String),
     saved: Schema.Number,
     /** On the server's clock, like `before` of `removeAll`. */
     startedAt: Schema.Number,
     threadId: Schema.String,
-    /** Null until someone types something, such as after a first message that was only a photo. */
+    /** What someone typed, or the shop of a photo. Null while there is neither. */
     title: Schema.NullOr(Schema.String),
     waiting: Schema.Number,
 });
@@ -28,17 +34,27 @@ const Recorded = Schema.Literals(["gone", "recorded", "unknown"]);
 
 const thread = { threadId: ClientId, userId: Schema.String };
 
-export const openRunArgs = {
+export const acceptArgs = {
     ...thread,
-    /** The chat this request already read, or null when it saw none. */
-    chatId: Schema.NullOr(Id("oriChats")),
-    record: Schema.String,
+    /** The words as a row of the chat, so they are in it before anything else can go wrong. */
+    message: Schema.String,
+    messageId: ClientId,
+    /** The profile open on the phone. Null for the personal one. */
+    profileId: Schema.NullOr(ClientId),
     runId: ClientId,
-    startedAt: Schema.Number,
-    status: RunStatus,
+    title: Schema.NullOr(Schema.String),
 };
 
+const Run = { run: Id("oriChatRuns") };
+
 export const saveRowsArgs = {
+    ...Run,
+    about: Schema.NullOr(ChatAbout),
+    /**
+     * Set when these rows hold the finished answer: whether it is worth a capture, and the changes it replaced. Stored
+     * and paid for in one step, so nobody pays for an answer that was lost.
+     */
+    answer: Schema.NullOr(Schema.Struct({ dropped: Schema.Array(Schema.String), useful: Schema.Boolean })),
     asked: Schema.NullOr(Schema.String),
     changed: Schema.Array(
         Schema.Struct({ body: Schema.String, changeIds: Schema.Array(Schema.String), position: Schema.Number })
@@ -55,9 +71,20 @@ export const saveRowsArgs = {
 
 export default GroupSpec.make()
     .addFunction(
-        FunctionSpec.publicQuery({ args: () => ({}), name: "latest", returns: () => Schema.NullOr(ChatSummary) })
+        FunctionSpec.publicQuery({
+            args: () => ({ profileId: Schema.NullOr(ClientId) }),
+            name: "latest",
+            returns: () => Schema.NullOr(ChatSummary),
+        })
     )
-    .addFunction(FunctionSpec.publicPaginatedQuery({ item: () => ChatSummary, name: "list" }))
+    .addFunction(
+        FunctionSpec.publicPaginatedQuery({
+            /** Without a profile, the chats of all of them. */
+            args: () => ({ profileId: Schema.optional(Schema.NullOr(ClientId)) }),
+            item: () => ChatSummary,
+            name: "list",
+        })
+    )
     .addFunction(
         FunctionSpec.publicQuery({
             args: () => ({ cursor: Schema.optional(Schema.NullOr(Schema.String)), threadId: ClientId }),
@@ -132,7 +159,6 @@ export default GroupSpec.make()
             returns: () =>
                 Schema.Struct({
                     bodies: Schema.Array(Schema.String),
-                    chatId: Schema.NullOr(Id("oriChats")),
                     cursor: Schema.NullOr(Schema.String),
                     revision: Schema.Number,
                 }),
@@ -143,6 +169,89 @@ export default GroupSpec.make()
             args: () => ({ ...thread, cursor: Schema.NullOr(Schema.String) }),
             name: "outcomes",
             returns: () => Schema.Struct({ cursor: Schema.NullOr(Schema.String), outcomes: Schema.Array(Settled) }),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => acceptArgs,
+            name: "accept",
+            /**
+             * "busy": another reply is being written, so this message waits. "settled": this request, or another for
+             * the same message, already ended, or the chat went on after it. The saved chat says how. "gone": the chat
+             * was deleted.
+             */
+            returns: () =>
+                Schema.Union([
+                    Schema.Struct({
+                        ...Run,
+                        chatId: Id("oriChats"),
+                        record: Schema.String,
+                        status: Schema.Literal("accepted"),
+                    }),
+                    Schema.Struct({ status: Schema.Literals(["busy", "gone", "invalid", "settled"]) }),
+                ]),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({
+                ...Run,
+                /** Digest of the ledger and the chat the words were read against. */
+                context: Schema.String,
+                said: Schema.String,
+                takeId: Schema.String,
+                takeThreadId: Schema.String,
+            }),
+            name: "spendTake",
+            /** Null when there is no such take. `adopts` is the answer a preview already has, or is about to. */
+            returns: () =>
+                Schema.NullOr(
+                    Schema.Union([Schema.Struct({ adopts: Schema.NullOr(Id("voiceTurns")) }), Schema.Literal("gone")])
+                ),
+        })
+    )
+    .addFunction(
+        /** Reserves the capture of an accepted message. "gone": its chat was deleted since, or its run ended. */
+        FunctionSpec.internalMutation({
+            args: () => Run,
+            name: "admit",
+            returns: () => Schema.Union([CaptureAdmission, Schema.Literal("gone")]),
+        })
+    )
+    .addFunction(
+        /** For a message that was accepted and then refused. It leaves nothing behind. */
+        FunctionSpec.internalMutation({ args: () => Run, name: "withdraw", returns: () => Schema.Null })
+    )
+    .addFunction(
+        /** Closes a run its process left open. Harmless for one that ended. */
+        FunctionSpec.internalMutation({ args: () => Run, name: "end", returns: () => Schema.Null })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            args: () => thread,
+            name: "deadRun",
+            /** The run a dead process left open in the chat, if any. */
+            returns: () => Schema.NullOr(Id("oriChatRuns")),
+        })
+    )
+    .addFunction(
+        /** Declares the reply dead if its process is gone, and looks again later while it is not. */
+        FunctionSpec.internalMutation({
+            args: () => ({ ...Run, again: Schema.optional(Schema.Boolean) }),
+            name: "bury",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            args: () => thread,
+            name: "replies",
+            returns: () =>
+                Schema.Struct({
+                    running: Schema.NullOr(Schema.Struct({ messageId: Schema.String, runId: Schema.String })),
+                    /** The messages whose reply the person stopped. */
+                    stopped: Schema.Array(Schema.String),
+                }),
         })
     )
     .addFunction(
@@ -161,13 +270,6 @@ export default GroupSpec.make()
                     Schema.Struct({ revision: Schema.Number, status: Schema.Literal("saved") }),
                     Schema.Struct({ status: Schema.Literals(["gone", "stale"]) }),
                 ]),
-        })
-    )
-    .addFunction(
-        FunctionSpec.internalMutation({
-            args: () => openRunArgs,
-            name: "openRun",
-            returns: () => Schema.Struct({ chatId: Schema.NullOr(Id("oriChats")), record: Schema.String }),
         })
     )
     .addFunction(
@@ -193,14 +295,6 @@ export default GroupSpec.make()
         FunctionSpec.internalQuery({
             args: () => thread,
             name: "activeRun",
-            returns: () => Schema.NullOr(Schema.String),
-        })
-    )
-    .addFunction(
-        FunctionSpec.internalQuery({
-            args: () => thread,
-            name: "guestOf",
-            /** Who a chat came from, or null when that was not a guest. */
             returns: () => Schema.NullOr(Schema.String),
         })
     )

@@ -2,7 +2,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import { internal } from "../convex/_generated/api";
-import type { Doc } from "../convex/_generated/dataModel";
+import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { MutationCtx } from "../convex/_generated/server";
 
 /** Bounded by bytes as well as by count: a chunk can be large. Convex allows one such read per transaction. */
@@ -55,12 +55,14 @@ export const eraseOriStreams = Effect.fn("OriStreamLog.eraseOriStreams")(functio
     return { done: true, removed: erasures.length };
 });
 
-/** For a deleted chat. One call is enough: its logs are closed at once and deleted right after. */
+/** For a deleted chat. One call is enough: its logs close with it and are deleted right after. */
 export const eraseOriThreadStreams = Effect.fn("OriStreamLog.eraseOriThreadStreams")(function* eraseOriThreadStreams(
     { db, scheduler }: Pick<MutationCtx, "db" | "scheduler">,
-    { threadId, userId }: { threadId: string; userId: string }
+    { chatId, threadId, userId }: { chatId: Id<"oriChats"> | undefined; threadId: string; userId: string }
 ): Effect.fn.Return<void> {
     const erasedAt = yield* Clock.currentTimeMillis;
     yield* Effect.promise(() => db.insert("oriStreamErasures", { erasedAt, threadId, userId }));
-    yield* Effect.promise(() => scheduler.runAfter(0, internal.oriStreamLog.eraseThread, { threadId, userId }));
+    if (chatId !== undefined) {
+        yield* Effect.promise(() => scheduler.runAfter(0, internal.oriStreamLog.eraseChat, { chatId }));
+    }
 });

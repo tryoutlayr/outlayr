@@ -55,7 +55,8 @@ export function ChatRow({ chat, deletion, offline, onDelete, onOpen, open, zone 
     const deleting = deletion === "deleting";
     const slow = useLongWait(deleting);
 
-    const title = chat.title ?? t("oriChats.untitled");
+    const unnamed = chat.about === "installments" ? t("accounts.installments.title") : t("oriChats.untitled");
+    const title = chat.title ?? unnamed;
     const time = formatTime(new Date(chat.lastActiveAt), use24Hour, language, zone);
     let problem: string | null = null;
     if (deletion !== undefined && offline) {

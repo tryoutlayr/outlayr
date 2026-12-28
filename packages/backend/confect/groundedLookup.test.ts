@@ -383,10 +383,29 @@ describe("runGroundedLookup guards (ADR-11 order)", () => {
         );
 
         const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
-        expect(rows.map(({ domain, key }) => [key, domain]).sort()).toStrictEqual([
-            ["takenos|acve", "takenos.com"],
-            ["taquenos|acve", "takenos.com"],
+        // Nor is what the person called it, which another account would read.
+        expect(rows.map(({ domain, key }) => [key, domain])).toStrictEqual([["takenos|acve", "takenos.com"]]);
+    });
+
+    it("shares no words of a person's account that the answer only repeats", async () => {
+        const t = convexTest(schema, modules);
+        rateLimiterTest.register(t);
+        revenuecatTest.register(t);
+        const share = async (key: string, merchantName: string, domain: string) => {
+            const answer = { ...CONFIDENT_PAYLOAD, domain, merchantName, tags: ["alice"] };
+            const grounding = searchModel(searched(JSON.stringify(answer), [`https://www.${domain}/`]));
+            await t.action(async (ctx) =>
+                callRun(ctx, { accountScope: "acus", income: true, key: `${key}|acus`, name: merchantName }, grounding)
+            );
+        };
+        await share("first", "Chase Alice Personal Savings", "chase.com");
+        await share("second", "Northbank Ann", "annual.northbank.com");
+        await share("third", "Bank of America", "bankofamerica.com");
+        const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
+        expect(rows.map(({ domain, merchantName }) => [merchantName, domain])).toStrictEqual([
+            ["Bank of America", "bankofamerica.com"],
         ]);
+        expect(JSON.stringify(rows)).not.toMatch(/alice/iu);
     });
 
     it("records spend without publishing a domain when the logo worker is unavailable", async () => {

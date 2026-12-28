@@ -1379,18 +1379,25 @@ describe("what is connected", () => {
         const t = harness();
         const owner = await seedAuthUser(t);
         const voiceKey = await voiceKeyOf(t, owner);
+        const other = await seedAuthUser(t);
+        const chat = (userId: string, threadId: string, profileId: string | null) => ({
+            activity: { length: 0, revision: 0 },
+            lastActiveAt: START,
+            message: { length: 0, revision: 0 },
+            profileId,
+            saved: 0,
+            threadId,
+            userId,
+            waiting: 0,
+        });
         await t.run(async (ctx) => {
+            // Personal, a profile of their own, and one somebody else shares with them.
             for (let n = 0; n < 25; n += 1) {
-                await ctx.db.insert("oriChats", {
-                    activity: { length: 0, revision: 0 },
-                    lastActiveAt: START,
-                    message: { length: 0, revision: 0 },
-                    saved: 0,
-                    threadId: `thread-${n}`,
-                    userId: owner.userId,
-                    waiting: 0,
-                });
+                const profileId = [null, WORK, HOME][n % 3] ?? null;
+                await ctx.db.insert("oriChats", chat(owner.userId, `thread-${n}`, profileId));
             }
+            // Of the person who shares that one.
+            await ctx.db.insert("oriChats", chat(other.userId, "thread-0", HOME));
             await ctx.db.insert("voiceThreads", { userId: voiceKey });
         });
         pass(MINUTE);
@@ -1404,7 +1411,7 @@ describe("what is connected", () => {
             ...(await ctx.db.query("oriChats").collect()),
             ...(await ctx.db.query("voiceThreads").collect()),
         ]);
-        expect(left).toStrictEqual([]);
+        expect(left.map(({ userId }) => userId)).toStrictEqual([other.userId]);
         await expect(jobs(t)).resolves.toStrictEqual([]);
     });
 

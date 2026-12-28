@@ -14,7 +14,7 @@ import { openOriChat } from "@/screens/ori-chats/open-chat";
 
 import { askErasure, settleErasures, whoErases } from "./ori-erasures";
 import { settleOutcomes } from "./ori-outcomes";
-import { leaveUnsent, leftChat } from "./ori-unsent";
+import { leaveUnsent, leftChat, unsentEra } from "./ori-unsent";
 
 type Removal = FunctionArgs<typeof api.oriChats.removeAll>;
 
@@ -171,10 +171,10 @@ describe("erasing the chats with Ori", () => {
 
     it("leaves no unsent words to open an erased chat again, not even from the chat on screen", async () => {
         const words = [{ id: "u1", photo: null, take: null, text: "twenty at Netflix" }];
-        leaveUnsent({ threadId: "left", userId: "ana" }, words, null);
+        leaveUnsent({ threadId: "left", userId: "ana" }, words, { at: null, since: unsentEra() });
         openOriChat.show("open");
         await run(askErasure(ANA));
-        leaveUnsent({ threadId: "open", userId: "ana" }, words, null);
+        leaveUnsent({ threadId: "open", userId: "ana" }, words, { at: null, since: unsentEra() });
 
         expect(openOriChat.get()).toStrictEqual({ kind: "new" });
         expect(leftChat("ana")).toBeUndefined();

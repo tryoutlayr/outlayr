@@ -62,8 +62,6 @@ export type ChatReply =
     /** The stage is null until the server says it has the message. */
     | { kind: "working"; stage: OriStage | null }
     | { kind: "failed"; reason: VoiceFailure }
-    /** Answered, but the chat could not keep the answer. Its changes can be saved; asking again would double them. */
-    | { kind: "unkept"; reply: WholeReply }
     | { kind: "stopped" };
 
 export interface TurnChange {
@@ -131,9 +129,18 @@ type AnswerPart = Extract<UIMessage["parts"][number], { type: "structured-output
 const answerPart = (replies: readonly UIMessage[]) =>
     replies.flatMap(({ parts }) => parts).findLast((part): part is AnswerPart => part.type === "structured-output");
 
+/** Read once: a long chat goes through all of its answers again for every piece of the next one. */
+const answers = new WeakMap<AnswerPart, OriAnswer | null>();
+
 function wholeAnswer(replies: readonly UIMessage[]): OriAnswer | null {
     const part = answerPart(replies);
-    return part?.status === "complete" ? Option.getOrNull(decodeAnswer(part.data)) : null;
+    if (part?.status !== "complete") {
+        return null;
+    }
+    const known = answers.get(part);
+    const answer = known === undefined ? Option.getOrNull(decodeAnswer(part.data)) : known;
+    answers.set(part, answer);
+    return answer;
 }
 
 function arrivingAnswer(replies: readonly UIMessage[]): AnswerSoFar {
@@ -150,11 +157,7 @@ function stageIn(replies: readonly UIMessage[]): OriStage | null {
     if (content === null) {
         return null;
     }
-    const { company, stage } = content;
-    if (stage === "lookingUp") {
-        return company === undefined ? null : { company, kind: stage };
-    }
-    return { kind: stage };
+    return { kind: content.stage };
 }
 
 function touchedKind({ fields, step }: Pick<Named, "fields" | "step">): OriTouch["what"] {
@@ -252,6 +255,18 @@ function mediaIn({ metadata, parts }: UIMessage) {
     return stored || parts.some(({ type }) => type === "image");
 }
 
+/** The server says so of a reply that ended without an answer, on this phone or on another. */
+export function wasStopped({ metadata }: UIMessage) {
+    const ori: unknown = metadata?.["ori"];
+    return Predicate.hasProperty(ori, "stopped") && ori.stopped === true;
+}
+
+/** The run the server says is writing the reply to this message. */
+export function runAnswering({ metadata }: UIMessage) {
+    const ori: unknown = metadata?.["ori"];
+    return Predicate.hasProperty(ori, "answering") && Predicate.isString(ori.answering) ? ori.answering : null;
+}
+
 const wordsIn = ({ parts }: UIMessage) =>
     parts
         .flatMap((part) => (part.type === "text" && !MEDIA_MARKS.has(part.content) ? [part.content] : []))
@@ -294,6 +309,11 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
     const exchanges = exchangesOf(messages, hidden);
     let waiting: readonly WaitingChange[] = [];
     const replaced = new Set<string>();
+    const noteReplaced = (read: { replaced: readonly string[] }) => {
+        for (const id of read.replaced) {
+            replaced.add(id);
+        }
+    };
     const turns = exchanges.map(({ asked, replies }, index): ChatTurn => {
         const { createdAt, id } = asked;
         const at = createdAt ?? replies.find((reply) => reply.createdAt !== undefined)?.createdAt ?? null;
@@ -302,6 +322,7 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
             const answer = wholeAnswer(replies);
             const read = answered(waiting, answer ?? arrivingAnswer(replies), id, { outcomes, whole: answer !== null });
             waiting = read.next;
+            noteReplaced(read);
             return { ...turn, reply: { kind: "working", stage: stageIn(replies) } };
         }
         if (stopped.has(id)) {
@@ -309,19 +330,18 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
         }
         const answer = wholeAnswer(replies);
         const failure = failures.get(id);
-        if (answer === null) {
+        if (answer === null && wasStopped(asked)) {
+            return { ...turn, reply: { kind: "stopped" } };
+        }
+        // All of it can arrive before the server fails to store it, and then it is not an answer to save from.
+        if (answer === null || failure !== undefined) {
             return { ...turn, reply: { kind: "failed", reason: failure ?? "provider" } };
         }
         const read = answered(waiting, answer, id, { outcomes, whole: true });
         waiting = read.next;
-        for (const replacedId of read.replaced) {
-            replaced.add(replacedId);
-        }
+        noteReplaced(read);
         const reply = replyTo(answer, read);
-        if (reply === null) {
-            return { ...turn, reply: { kind: "failed", reason: failure ?? "unclear" } };
-        }
-        return { ...turn, reply: failure === undefined ? reply : { kind: "unkept", reply } };
+        return { ...turn, reply: reply ?? { kind: "failed", reason: "unclear" } };
     });
     const open = new Set(waiting.map(({ id }) => id));
     // A corrected change lives on under a new id, where its fate is told.
@@ -339,7 +359,7 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
     return {
         turns: turns.map(({ reply, ...turn }) => ({
             ...turn,
-            reply: reply.kind === "unkept" ? { ...reply, reply: known(reply.reply) } : known(reply),
+            reply: known(reply),
         })),
         waiting: waiting.filter(({ id }) => !outcomes.has(id)),
     };
