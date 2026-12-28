@@ -43,6 +43,7 @@ import oriChatRowsTable from "./tables/oriChatRows";
 import oriChatRunsTable from "./tables/oriChatRuns";
 import oriChatsTable from "./tables/oriChats";
 import oriStreamChunksTable from "./tables/oriStreamChunks";
+import oriStreamErasuresTable from "./tables/oriStreamErasures";
 import oriStreamRunsTable from "./tables/oriStreamRuns";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
@@ -132,6 +133,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly oriChatRuns: typeof oriChatRunsTable;
   readonly oriChats: typeof oriChatsTable;
   readonly oriStreamChunks: typeof oriStreamChunksTable;
+  readonly oriStreamErasures: typeof oriStreamErasuresTable;
   readonly oriStreamRuns: typeof oriStreamRunsTable;
   readonly outboundEmails: typeof outboundEmailsTable;
   readonly outsideMoves: typeof outsideMovesTable;
@@ -209,6 +211,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   oriChatRuns: oriChatRunsTable,
   oriChats: oriChatsTable,
   oriStreamChunks: oriStreamChunksTable,
+  oriStreamErasures: oriStreamErasuresTable,
   oriStreamRuns: oriStreamRunsTable,
   outboundEmails: outboundEmailsTable,
   outsideMoves: outsideMovesTable,
