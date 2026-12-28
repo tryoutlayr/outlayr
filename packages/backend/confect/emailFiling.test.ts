@@ -673,8 +673,8 @@ describe("moves between the user's own accounts", () => {
             [{ ...tx, status: "pending" }],
             [tx],
             [
-                { ...tx, id: "tx_2" },
                 { ...tx, status: "void" },
+                { ...tx, id: "tx_2" },
             ],
             [{ ...tx, description: "RENT", id: "tx_3" }]
         );
@@ -895,6 +895,7 @@ describe("Payoneer to belo to bolívares", () => {
             arrived: false,
             entryId: null,
             from: { accountId: "belo", amount: null },
+            incoming: false,
             to: { accountId: null, amount: 48_210.75, currency: "VES" },
         });
     });

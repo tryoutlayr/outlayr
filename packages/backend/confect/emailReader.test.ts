@@ -155,6 +155,7 @@ describe("messages that must never reach the model", () => {
         ["Notificación", "Nuevo acceso a tu cuenta desde Chrome. Saldo disponible: Bs. 9.310,00."],
         ["Account activity", "New login from Chrome.\nBalance: USD 45.00"],
         ["Account activity", "New login from Chrome.\nBalance:\nUSD 45.00"],
+        ["Account activity", "New login from Chrome.\nAvailable balance\nUSD 45.00"],
     ])("discards %s: %s", async (subject, body) => {
         const email = await opened(plainEmail(subject, body));
         const { model, requests } = fakeModel([answers(EMAILS.banescoCard.expected)]);
@@ -211,6 +212,7 @@ describe("cleanEmailRead", () => {
         ["Rate 12.00 USD\n45.00 EUR at PANADERIA LA ESPIGA.", "EUR", true],
         ["Purchase of $45.00 at PANADERIA LA ESPIGA.", "CAD", true],
         ["Purchase at PANADERIA LA ESPIGA of $45.00\nALL TIMES ARE EASTERN", "USD", true],
+        ["Balance:\nPurchase amount: USD 45.00 at PANADERIA LA ESPIGA.", "USD", true],
     ])("checks the currency beside the figure: %s as %s", async (body, currency, kept) => {
         const money = { amount: 45, currency };
         await expect(

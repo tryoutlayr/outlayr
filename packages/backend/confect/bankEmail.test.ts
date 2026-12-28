@@ -244,7 +244,12 @@ describe("the rule behind an address", () => {
         await expect(setupOf(t, owner)).resolves.toStrictEqual({ kind: "full" });
 
         stubWorker();
-        await turnOn(t, owner);
+        // The permission given the first time still stands.
+        await expect(authenticatedAs(t, owner).mutation(api.bankEmail.turnOn, {})).resolves.toStrictEqual({
+            kind: "creating",
+        });
+        await runAddressJobs(t);
+        await expect(setupOf(t, owner)).resolves.toMatchObject({ kind: "on" });
         await expect(addressRows(t)).resolves.toHaveLength(1);
     });
 
