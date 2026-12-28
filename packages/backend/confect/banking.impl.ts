@@ -1577,7 +1577,10 @@ const emailedTransfer = Effect.fn("Banking.emailedTransfer")(function* emailedTr
             .table(bankEntriesTable)
             .index("by_userId_and_transferId", (q) => q.eq("userId", filing.userId).eq("transferId", transfer.localId))
             .collect();
-        if (!reported.some((record) => record.bankAccountId === filing.bankAccountId)) {
+        // A voided report no longer stands for its side, so the one that replaces it can.
+        if (
+            !reported.some(({ bankAccountId, status }) => bankAccountId === filing.bankAccountId && status !== "void")
+        ) {
             return transfer;
         }
     }

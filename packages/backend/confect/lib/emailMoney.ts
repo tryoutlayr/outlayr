@@ -10,7 +10,7 @@ const FEE = new RegExp(
     "giu"
 );
 const BALANCE = new RegExp(
-    String.raw`(?<!\p{L})(?:(?:saldo|cupo) (?:disponible|actual|restante|final)|(?:available|current|remaining) (?:balance|credit))(?!\p{L})[^\d\n]{0,40}(?:${FIGURE.source})`,
+    String.raw`(?<!\p{L})(?:(?:saldo|cupo) (?:disponible|actual|restante|final)|(?:available|current|remaining) (?:balance|credit)|(?:saldo|balance)(?=\s*:))(?!\p{L})[^\d\n]{0,40}(?:${FIGURE.source})`,
     "giu"
 );
 const CURRENCY_BEFORE = /(?:(?<!\p{L})Bs\.?[ ]?[SFDsfd]?\.?|\p{Sc}|(?<!\p{L})([A-Z]{3,4}))\s*$/u;
@@ -24,6 +24,7 @@ const BOLIVARES = new Set(["BS", "BSD", "BSF", "BSS", "VED", "VEF"]);
 const SIGNS = new Map([
     ["€", "EUR"],
     ["£", "GBP"],
+    ["euros", "EUR"],
 ]);
 
 const isCurrency = (match: RegExpExecArray | null) =>
@@ -40,20 +41,41 @@ function isMarked(text: string, start: number, end: number): boolean {
     );
 }
 
-/** False when the mark beside the figure names another currency. A sign several share, such as $, proves nothing. */
+/** The currency a mark names, as codes that fit it. Null for a sign several share, such as $, which proves nothing. */
+function namedBy(match: RegExpExecArray | null): readonly string[] | null {
+    if (match === null || !isCurrency(match)) {
+        return null;
+    }
+    const mark = match[1] ?? match[0].trim();
+    if (/^bol|^Bs/iu.test(mark) || BOLIVARES.has(mark)) {
+        // Bolivia writes Bs too.
+        return ["VES", "BOB"];
+    }
+    const code = match[1] ?? SIGNS.get(mark.toLowerCase());
+    return code === undefined ? null : [code];
+}
+
+/** False when the figure's own marks name only other currencies. */
 function fitsMark(text: string, start: number, end: number, currency: string): boolean {
     const before = CURRENCY_BEFORE.exec(text.slice(Math.max(0, start - 60), start));
-    const mark = isCurrency(before) ? before : CURRENCY_AFTER.exec(text.slice(end, end + 30));
-    if (mark === null || !isCurrency(mark)) {
-        return true;
-    }
-    const printed = mark[1] ?? mark[0].trim();
-    if (/^Bs/iu.test(printed) || BOLIVARES.has(printed)) {
-        // Bolivia writes Bs too.
-        return currency === "VES" || currency === "BOB";
-    }
-    return fitsCurrency(SIGNS.get(printed) ?? mark[1] ?? currency, currency);
+    // In "12.00 USD 45.00 EUR" the first mark belongs to the figure in front of it.
+    const own = before !== null && !/\d\s*$/u.test(before.input.slice(0, before.index)) ? before : null;
+    const after = text.slice(end, end + 30);
+    const named = [own, CURRENCY_AFTER.exec(after), NAMED_AFTER.exec(after)]
+        .map(namedBy)
+        .filter((codes) => codes !== null)
+        .flat();
+    return named.length === 0 || named.some((code) => fitsCurrency(code, currency));
 }
+
+const printedMoney = (text: string, amount: number | null, currency: string) =>
+    printedAmount(
+        text.replaceAll(FIGURE, (figure, offset: number, whole: string) =>
+            fitsMark(whole, offset, offset + figure.length, currency) ? figure : "#"
+        ),
+        amount,
+        currency
+    );
 
 /** Leaves only the figures that can be money, so a reference, code, phone or year never passes for an amount. */
 function moneyText(text: string): string {
@@ -81,10 +103,7 @@ function checkedMoney(money: EmailRead["money"], text: string): EmailRead["money
     }
     const code = money.currency.replaceAll(/[\s.]/gu, "").toUpperCase();
     const currency = BOLIVARES.has(code) ? "VES" : code;
-    const figures = text.replaceAll(FIGURE, (figure, offset: number, whole: string) =>
-        fitsMark(whole, offset, offset + figure.length, currency) ? figure : "#"
-    );
-    const amount = isPickableCurrency(currency) ? printedAmount(figures, money.amount, currency) : null;
+    const amount = isPickableCurrency(currency) ? printedMoney(text, money.amount, currency) : null;
     return amount === null ? null : { amount, currency };
 }
 
@@ -100,8 +119,15 @@ export function checkedAmounts(
     // One currency on both sides is the arriving amount repeated, not what left.
     const money = received !== null && printed?.currency === received.currency ? null : printed;
     return {
-        // The amount again is not a fee.
-        fee: money === null || output.fee === money.amount ? null : printedAmount(figures, output.fee, money.currency),
+        // The amount again is a fee only where a label says so.
+        fee:
+            money === null
+                ? null
+                : printedMoney(
+                      output.fee === money.amount ? (figures.match(FEE) ?? []).join("\n") : figures,
+                      output.fee,
+                      money.currency
+                  ),
         money,
         received,
     };

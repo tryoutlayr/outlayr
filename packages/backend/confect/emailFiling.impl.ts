@@ -418,7 +418,11 @@ const transferClaim = (nearby: Nearby, email: Email) => {
     const total = email.money === null ? null : totalOf(email.money, email.fee);
     const fits = (row: TransfersDoc) => {
         const lag = email.date - row.date;
-        const known = side === "in" ? row.toAccountId : row.fromAccountId;
+        const [known, opposite] =
+            side === "in" ? [row.toAccountId, row.fromAccountId] : [row.fromAccountId, row.toAccountId];
+        if (email.other.accountId !== null && email.other.accountId !== opposite) {
+            return false;
+        }
         const lands = row.fromCurrency === row.toCurrency ? PAIR_NAMED_MS : EXCHANGE_LANDS_MS;
         const inTime =
             email.ownId === null

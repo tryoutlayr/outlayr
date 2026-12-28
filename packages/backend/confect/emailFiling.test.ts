@@ -667,14 +667,30 @@ describe("moves between the user's own accounts", () => {
         await send(w, "m1", { ...incoming, from: { bank: "Chase", digits: "1188" } }, { bank: "Wise" });
         const tx = bankTx({ amountMinor: -25_000, description: "TRANSFER TO WISE" });
 
-        // The second report settles the first, and an equal payment after it is another one.
-        await sync(w, [{ ...tx, status: "pending" }], [tx], [{ ...tx, description: "RENT", id: "tx_2" }]);
+        // Pending, settled, void, then replaced: all one leg. An equal payment after that is its own.
+        await sync(
+            w,
+            [{ ...tx, status: "pending" }],
+            [tx],
+            [{ ...tx, status: "void" }],
+            [{ ...tx, id: "tx_2" }],
+            [{ ...tx, description: "RENT", id: "tx_3" }]
+        );
 
         await expect(books(w)).resolves.toStrictEqual({
             balance: { chase: -500, wise: 250 },
             income: 0,
             spent: 250,
         });
+    });
+
+    it("do not swallow a move to another of the user's accounts", async () => {
+        const w = await world();
+        await insertTransfer(w);
+
+        await send(w, "m1", { ...outgoing, to: { bank: "Payoneer", digits: null } });
+
+        await expect(books(w)).resolves.toMatchObject({ spent: 250 });
     });
 
     it("do not swallow a card purchase of the same amount", async () => {
