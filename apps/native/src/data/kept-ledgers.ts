@@ -5,6 +5,7 @@ import { profiles } from "@/db/schema";
 import { activeProfileId } from "@/lib/active-profile";
 import { isSharedLedger } from "@/lib/joined-profiles";
 
+import { waitsForAnother } from "./erased-profiles";
 import { openProfileLedger, profileLedgerIds } from "./profile-ledger-files";
 import { profileRegistry } from "./profile-registry";
 
@@ -18,6 +19,12 @@ export const openKept = Effect.gen(function* open() {
         registry.select({ id: profiles.id }).from(profiles).where(isNotNull(profiles.deletedAt)).all()
     );
     const going = new Set(deleted.flatMap(({ id }) => (isSharedLedger(id) ? [] : [id])));
-    const ids = (yield* Effect.try(profileLedgerIds)).filter((id) => id !== activeProfileId() && !going.has(id));
-    return [registry, ...(yield* Effect.all(ids.map((id) => openProfileLedger(id))))];
+    const kept = [registry];
+    for (const id of (yield* Effect.try(profileLedgerIds)).filter((held) => held !== activeProfileId())) {
+        const ledger = yield* openProfileLedger(id);
+        if (!going.has(id) || (yield* waitsForAnother(registry, ledger))) {
+            kept.push(ledger);
+        }
+    }
+    return kept;
 });

@@ -11,7 +11,6 @@ import { eraseData } from "@/data/erase";
 import { clearResidue } from "@/data/erased-traces";
 import type { ResidueStores } from "@/data/erased-traces";
 import {
-    awaitedMaker,
     belongsToAnotherAccount,
     completeAdoption,
     localLedgerState,
@@ -25,7 +24,7 @@ import { downloadEveryPhoto } from "@/data/photo-sync-core";
 import { deviceHasProfiles, ownsActiveLedger } from "@/data/profile-registry";
 import { enableReplica } from "@/data/profiles";
 import { yieldUnedited } from "@/data/starting-categories";
-import { isSyncEnabled } from "@/data/sync-outbox-core";
+import { awaitedMaker, isSyncEnabled } from "@/data/sync-outbox-core";
 import { pickCardAccount } from "@/data/wallet-state-core";
 import { tombstoneProfiles, wipePersonal } from "@/data/whole-erase";
 import type { Database } from "@/db/client";

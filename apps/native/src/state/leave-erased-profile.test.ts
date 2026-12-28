@@ -93,6 +93,7 @@ import type { Database } from "@/db/client";
 import { categories, oriOutcomes, profiles, transactions } from "@/db/schema";
 import { transactionalDatabase } from "@/db/test-database";
 import { syncTransport } from "@/lib/cloud-sync";
+import { setCloudSession } from "@/lib/convex";
 import { finishErase } from "@/lib/erase-residue";
 
 import { api } from "../../../../packages/backend/convex/_generated/api";
@@ -292,9 +293,14 @@ describe("a profile erased from another device", () => {
         }
     });
 
-    it.each(["is left", "stays"])(
-        "%s with nothing old on the server, when it first got there late",
-        async (outcome) => {
+    it.each([
+        { outcome: "is left", personal: "confirmed before it" },
+        { outcome: "stays", personal: "confirmed before it" },
+        { outcome: "is left", personal: "confirmed after it" },
+        { outcome: "stays", personal: "confirmed after it" },
+    ])(
+        "$outcome with nothing old on the server, when it first got there late and Personal was $personal",
+        async ({ outcome, personal: confirmed }) => {
             const id = "9e3f2c74-6a8b-4da5-9c49-5a7f0b3d8e2c";
             const trip = transactionalDatabase();
             await run(seedCategories(trip, "en"));
@@ -305,12 +311,18 @@ describe("a profile erased from another device", () => {
             mockNext = id;
             mockLedger = trip;
             pass(MINUTE);
+            if (confirmed === "confirmed after it") {
+                await run(Meta.set(trip, "syncAccountSubject", mockAccount.userId));
+                await run(Meta.set(personal, "broughtAt", Date.now()));
+                pass(MINUTE);
+            }
             await eraseElsewhere();
             pass(MINUTE);
             if (outcome === "stays") {
                 await log(trip, "new");
             }
             mockOpen = id;
+            setCloudSession("account", mockAccount.userId);
             const adopted = await run(reconcileAdoption({ accountId: mockAccount.userId, db: trip }));
             expect(adopted).toBe("settled");
             await syncOpen(trip, id);

@@ -127,7 +127,7 @@ import { reopenDrains } from "@/data/pending-writes";
 import { openProfileRegistry } from "@/data/profile-registry";
 import { runSync } from "@/data/sync-engine-core";
 import { enableSyncForAccount, setSyncEnabled } from "@/data/sync-outbox-core";
-import { wipePersonal } from "@/data/whole-erase";
+import { tombstoneProfiles, wipePersonal } from "@/data/whole-erase";
 import type { Database } from "@/db/client";
 import { accounts, categories, mainBudget, outbox, profiles, transactions } from "@/db/schema";
 import { databaseNameFor } from "@/domain/profiles";
@@ -535,6 +535,37 @@ describe("a profile made without a connection", () => {
 
         mockAccount = maker;
         await expect(openHome(maker)).resolves.toBe(true);
+        await expect(signIn(maker)).resolves.toBe("settled");
+        await sync();
+        await expect(serverNotes(maker)).resolves.toStrictEqual(["Offline"]);
+    });
+
+    /** Everything erased here, and the app opened again on Personal. */
+    const eraseEverything = async () => {
+        const personal = personalLedger();
+        mockOpenProfile = undefined;
+        await run(tombstoneProfiles(personal, Date.now(), []));
+        await run(wipePersonal(personal, "en", Effect.void));
+        await run(openProfileRegistry(personal));
+    };
+
+    it("goes unsent with everything else its maker erases", async () => {
+        await openLedger().insert(transactions).values(entry("Offline"));
+        await eraseEverything();
+        expect(mockFiles.has(databaseNameFor(HOME))).toBe(false);
+        await expect(serverNotes(maker)).resolves.toStrictEqual([]);
+    });
+
+    it("stays with its photos when someone else erases everything", async () => {
+        const other = await seedProUser(mockServer);
+        await openLedger().insert(transactions).values(entry("Offline"));
+        await signIn(other);
+        await expect(signIn(other)).resolves.toBe("settled");
+        await eraseEverything();
+
+        await expect(run(Effect.scoped(openKept))).resolves.toContain(homeLedger());
+        await expect(serverNotes(other)).resolves.toStrictEqual([]);
+        mockOpenProfile = HOME;
         await expect(signIn(maker)).resolves.toBe("settled");
         await sync();
         await expect(serverNotes(maker)).resolves.toStrictEqual(["Offline"]);

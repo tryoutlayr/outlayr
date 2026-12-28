@@ -363,8 +363,8 @@ The phone drops its rows and seeds the default categories. The server does the r
   reached yet is blanked first, by the push itself. One rule then covers both orders.
 - **An old row can be there on purpose.** A guest's ledger or a backup is older than the erase
   and must get in. The phone says so with `broughtAt`, and keeps what it had noted for them. A
-  profile the account itself made without a connection is not brought, however late it gets here
-  (`isBrought`). A build that can't is known by its
+  profile the account itself made without a connection is not brought, however late it gets here,
+  nor when Personal is confirmed after it (`isBrought`). A build that can't is known by its
   device: only one in `syncState.erasedDevices` had rows in what was erased. Ids no other
   install can have tell too, so shared ones (default categories, settings, a month's plan)
   don't.
@@ -392,16 +392,17 @@ The phone drops its rows and seeds the default categories. The server does the r
 - **An owed erase belongs to who asked.** The request names them and the server refuses anyone
   else. The answer can still find someone else signed in, or their ledger here, so the write
   that takes the profiles looks at both. An adoption changes the rows and whose they are in
-  one write, or the answer could land between them.
+  one write, or the answer could land between them. A profile still waiting for another maker
+  exists only on this phone, so its ledger and photos stay (`waitsForAnother`).
 - **A phone goes by its own clock.** `erasedSeen` is the server's moment and `erasedHere` the
   same one on this phone, which is what its captures are dated by. The conversion can only err
   early: a capture from just before the erase may stay, a new one is never lost.
 - **An erased profile that is open** learns it from its own pull, which names the erase only
   when the server erased that profile's row, or its ledger. One with no row on the server was
   made offline, so it hears of the account's last erase, and its `dateCreated` tells the phone
-  whether that covers it. The phone goes back to Personal and deletes the ledger from there. If anything in it is from after the
-  erase, the profile stays instead, with a neutral name and the starting categories, and the next
-  sync clears the rest.
+  whether that covers it. The phone goes back to Personal and deletes the ledger from there. If
+  anything in it is from after the erase, the profile stays instead, with a neutral name and the
+  starting categories, and the next sync clears the rest.
 - **What is no row is cleaned up after** (`erased-traces.ts`): photo files, Spotlight, exports,
   the pickers' copies, Ori's outcomes. `erasedPhotos` lists the files by name and `eraseResidue`
   holds a number per erase, so a clean up only ticks off what it finished itself. A profile

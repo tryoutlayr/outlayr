@@ -54,6 +54,14 @@ export const getSyncAccountSubject = Effect.fn("SyncOutbox.getSyncAccountSubject
     return yield* Meta.get(db, "syncAccountSubject").pipe(Effect.mapError(failedAt("subject")));
 });
 
+/** Whom this phone made a profile for, until that account is confirmed. Null for any other ledger. */
+export const awaitedMaker = Effect.fn("SyncOutbox.awaitedMaker")(function* awaitedMaker(db: Database) {
+    if (!(yield* Meta.get(db, "profileMadeHere")) || (yield* Meta.get(db, "ledgerAdoption")) !== null) {
+        return null;
+    }
+    return yield* getSyncAccountSubject(db);
+});
+
 export const enableSyncForAccount = Effect.fn("SyncOutbox.enableSyncForAccount")(function* enableSyncForAccount(
     db: Database,
     accountId: string

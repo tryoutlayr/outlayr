@@ -12,6 +12,7 @@ import { Meta } from "./app-meta-core";
 import { seededRows } from "./categories-core";
 import { capturedAt, emptiedAt, notePhotosIn } from "./erased-traces";
 import { openProfileLedger, profileLedgerFileExists } from "./profile-ledger-files";
+import { awaitedMaker, getSyncAccountSubject } from "./sync-outbox-core";
 import { LEDGER_TABLES, SYNCED_SPECS } from "./sync-tables";
 import { NO_LOOK } from "./whole-erase";
 
@@ -113,6 +114,16 @@ export const putBackStarters = Effect.fn("ErasedProfiles.putBackStarters")(funct
     );
 });
 
+/** Whether the ledger was made for someone who signed in here before, and what it holds exists nowhere else. */
+export const waitsForAnother = Effect.fn("ErasedProfiles.waitsForAnother")(function* waitsForAnother(
+    registry: Database,
+    ledger: Database
+) {
+    const maker = yield* awaitedMaker(ledger);
+    const here = (yield* Meta.get(registry, "ledgerAdoption")) ?? (yield* getSyncAccountSubject(registry));
+    return maker !== null && here !== null && maker !== here;
+});
+
 /** Whether the ledger of a deleted profile can go. One an erase took stays while it holds something from after it. */
 export const canGo = Effect.fn("ErasedProfiles.canGo")(
     function* canGo(registry: Database, id: string) {
@@ -124,6 +135,9 @@ export const canGo = Effect.fn("ErasedProfiles.canGo")(
             return true;
         }
         const ledger = yield* openProfileLedger(id);
+        if (yield* waitsForAnother(registry, ledger)) {
+            return false;
+        }
         if (yield* isUsedSince(ledger, since)) {
             yield* reviveProfile(registry, id, yield* Meta.get(registry, "erasedSeen"));
             return false;

@@ -14,6 +14,7 @@ import { Meta } from "./app-meta-core";
 import { SEEDED_CATEGORY_NAMES } from "./categories-core";
 import { profileRegistry } from "./profile-registry";
 import {
+    awaitedMaker,
     enableSyncForAccount,
     enqueueAllForSync,
     getSyncAccountSubject,
@@ -96,14 +97,6 @@ export const belongsToAnotherAccount = Effect.fn("LedgerAdoption.belongsToAnothe
     }
 );
 
-/** Whom this phone made the open profile for, until that account is confirmed. Null for any other ledger. */
-export const awaitedMaker = Effect.fn("LedgerAdoption.awaitedMaker")(function* awaitedMaker(db: Database) {
-    if (!(yield* Meta.get(db, "profileMadeHere")) || (yield* adoptedAccount(db)) !== null) {
-        return null;
-    }
-    return yield* getSyncAccountSubject(db);
-});
-
 export const markAdopted = Effect.fn("LedgerAdoption.markAdopted")(function* markAdopted(
     db: Database,
     accountId: string
@@ -175,7 +168,8 @@ export const runAdoption = Effect.fn("LedgerAdoption.runAdoption")(function* run
  * gets to the server, so what it erased meanwhile stays erased there too.
  */
 const isBrought = Effect.fn("LedgerAdoption.isBrought")(function* isBrought(db: Database, accountId: string) {
-    if ((yield* adoptedAccount(db)) === accountId) {
+    // Personal can be confirmed after a profile already made for the account, and then that one looks older.
+    if ((yield* adoptedAccount(db)) === accountId || (yield* awaitedMaker(db)) === accountId) {
         return false;
     }
     const profileId = activeProfileId();
