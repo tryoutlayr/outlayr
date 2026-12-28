@@ -28,9 +28,14 @@ export const liveRun = Effect.fn("OriStores.liveRun")(function* liveRun(
         return null;
     }
     const { runId } = run;
-    const log = yield* Effect.promise(() =>
-        ctx.runQuery(internal.oriStreamLog.read, { after: Number.MAX_SAFE_INTEGER, runId, userId })
-    );
+    const logOf = (owner: string) =>
+        Effect.promise(() =>
+            ctx.runQuery(internal.oriStreamLog.read, { after: Number.MAX_SAFE_INTEGER, runId, userId: owner })
+        );
+    // A guest's log can reach the account long after its chat. The guest's is read first, or one that moves between the
+    // two reads would be in neither.
+    const guestId = yield* Effect.promise(() => ctx.runQuery(internal.oriChats.guestOf, { threadId, userId }));
+    const log = (guestId === null ? null : yield* logOf(guestId)) ?? (yield* logOf(userId));
     const now = yield* Clock.currentTimeMillis;
     const live = log === null ? now - run.startedAt < Duration.toMillis(LOG_GRACE) : !log.ended && log.leaseUntil > now;
     if (live) {

@@ -177,6 +177,13 @@ export type FeatureRequestsDoc = Document.Document<typeof schemaDefinition, "fea
  */
 export type GroundedSpendDoc = Document.Document<typeof schemaDefinition, "groundedSpend">;
 /**
+ * Decoded document from `guestLinks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type GuestLinksDoc = Document.Document<typeof schemaDefinition, "guestLinks">;
+/**
  * Decoded document from `inboundWrites`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -573,6 +580,7 @@ export interface Docs {
   exchangeRates: ExchangeRatesDoc;
   featureRequests: FeatureRequestsDoc;
   groundedSpend: GroundedSpendDoc;
+  guestLinks: GuestLinksDoc;
   inboundWrites: InboundWritesDoc;
   installmentAllocations: InstallmentAllocationsDoc;
   installmentPlans: InstallmentPlansDoc;

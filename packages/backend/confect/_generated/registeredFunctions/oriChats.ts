@@ -19,6 +19,7 @@ export default {
 ["list"]: RegisteredConvexFunction.register({ ...definitions["list"], handler: forward(definitions["list"].handler) }),
 ["get"]: RegisteredConvexFunction.register({ ...definitions["get"], handler: forward(definitions["get"].handler) }),
 ["remove"]: RegisteredConvexFunction.register({ ...definitions["remove"], handler: forward(definitions["remove"].handler) }),
+["removeGuestChats"]: RegisteredConvexFunction.register({ ...definitions["removeGuestChats"], handler: forward(definitions["removeGuestChats"].handler) }),
 ["reportOutcomes"]: RegisteredConvexFunction.register({ ...definitions["reportOutcomes"], handler: forward(definitions["reportOutcomes"].handler) }),
 ["loadRows"]: RegisteredConvexFunction.register({ ...definitions["loadRows"], handler: forward(definitions["loadRows"].handler) }),
 ["outcomes"]: RegisteredConvexFunction.register({ ...definitions["outcomes"], handler: forward(definitions["outcomes"].handler) }),
@@ -28,8 +29,10 @@ export default {
 ["updateRun"]: RegisteredConvexFunction.register({ ...definitions["updateRun"], handler: forward(definitions["updateRun"].handler) }),
 ["getRun"]: RegisteredConvexFunction.register({ ...definitions["getRun"], handler: forward(definitions["getRun"].handler) }),
 ["activeRun"]: RegisteredConvexFunction.register({ ...definitions["activeRun"], handler: forward(definitions["activeRun"].handler) }),
+["guestOf"]: RegisteredConvexFunction.register({ ...definitions["guestOf"], handler: forward(definitions["guestOf"].handler) }),
 ["trimChat"]: RegisteredConvexFunction.register({ ...definitions["trimChat"], handler: forward(definitions["trimChat"].handler) }),
 ["drainChat"]: RegisteredConvexFunction.register({ ...definitions["drainChat"], handler: forward(definitions["drainChat"].handler) }),
 ["resumeDrains"]: RegisteredConvexFunction.register({ ...definitions["resumeDrains"], handler: forward(definitions["resumeDrains"].handler) }),
 ["forgetUser"]: RegisteredConvexFunction.register({ ...definitions["forgetUser"], handler: forward(definitions["forgetUser"].handler) }),
+["forgetIdleGuests"]: RegisteredConvexFunction.register({ ...definitions["forgetIdleGuests"], handler: forward(definitions["forgetIdleGuests"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../oriChats.spec")["default"]>;

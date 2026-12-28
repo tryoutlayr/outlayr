@@ -1,4 +1,5 @@
 import * as Cursor from "@confect/core/Cursor";
+import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -7,7 +8,9 @@ import type { Id } from "../convex/_generated/dataModel";
 import type { MutationCtx as ConvexMutationCtx } from "../convex/_generated/server";
 import { FunctionImpl, GroupImpl } from "./_generated/server";
 import { MutationCtx, QueryCtx, Scheduler } from "./_generated/services";
-import { optionalBillingId, requireBillingId } from "./lib/auth";
+import { findLink } from "./guestLinks";
+import { optionalBillingId, requireBillingId, requireUserId } from "./lib/auth";
+import { authUserById } from "./lib/authUser";
 import { refsTo } from "./lib/refsTo";
 import {
     chatsOf,
@@ -15,6 +18,7 @@ import {
     findActiveRun,
     findChat,
     findRun,
+    findRunOf,
     loadRows,
     openRun,
     recordOutcomes,
@@ -33,6 +37,9 @@ const refs = refsTo({ oriChats: spec });
 const FORGET_BATCH = 10;
 
 const RESUME_BATCH = 100;
+
+/** The privacy policy promises a guest's chat is kept this long after its last message, and then goes. */
+const GUEST_CHAT_IDLE_MS = Duration.toMillis(Duration.days(90));
 
 const latest = FunctionImpl.make(
     spec,
@@ -179,7 +186,7 @@ const updateRunMutation = FunctionImpl.make(
     "updateRun",
     Effect.fn("OriChats.updateRunMutation")(function* updateRunMutation({ patch, runId, status, userId }) {
         const { db } = yield* MutationCtx;
-        const run = yield* findRun(db, userId, runId);
+        const run = yield* findRunOf(db, userId, runId);
         if (run !== null) {
             yield* updateRun(db, run, { patch, status });
         }
@@ -202,6 +209,15 @@ const activeRun = FunctionImpl.make(
     Effect.fn("OriChats.activeRun")(function* activeRun({ threadId, userId }) {
         const { db } = yield* QueryCtx;
         return (yield* findActiveRun(db, userId, threadId))?.record ?? null;
+    })
+);
+
+const guestOf = FunctionImpl.make(
+    spec,
+    "guestOf",
+    Effect.fn("OriChats.guestOf")(function* guestOf({ threadId, userId }) {
+        const { db } = yield* QueryCtx;
+        return (yield* findChat(db, userId, threadId))?.fromGuest ?? null;
     })
 );
 
@@ -252,23 +268,80 @@ const resumeDrains = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const forgetChats = Effect.fn("OriChats.forgetChats")(function* forgetChats(
+    ctx: ConvexMutationCtx,
+    whose: { readonly fromGuest?: string | undefined; readonly userId: string }
+) {
+    const { fromGuest, userId } = whose;
+    const chats = yield* Effect.promise(() =>
+        (fromGuest === undefined
+            ? ctx.db.query("oriChats").withIndex("by_userId_and_threadId", (q) => q.eq("userId", userId))
+            : ctx.db
+                  .query("oriChats")
+                  .withIndex("by_userId_and_fromGuest", (q) => q.eq("userId", userId).eq("fromGuest", fromGuest))
+        ).take(FORGET_BATCH)
+    );
+    for (const chat of chats) {
+        yield* forgetThread(ctx, userId, chat.threadId, chat._id);
+    }
+    if (chats.length === FORGET_BATCH) {
+        const scheduler = yield* Scheduler;
+        yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.forgetUser, whose);
+    }
+});
+
 const forgetUser = FunctionImpl.make(
     spec,
     "forgetUser",
-    Effect.fn("OriChats.forgetUser")(function* forgetUser({ userId }) {
+    Effect.fn("OriChats.forgetUser")(function* forgetUser(whose) {
+        yield* forgetChats(yield* MutationCtx, whose);
+        return null;
+    }, Effect.orDie)
+);
+
+const removeGuestChats = FunctionImpl.make(
+    spec,
+    "removeGuestChats",
+    Effect.fn("OriChats.removeGuestChats")(function* removeGuestChats({ guestId }) {
         const ctx = yield* MutationCtx;
-        const chats = yield* Effect.promise(() =>
+        const userId = yield* requireUserId(ctx);
+        const link = yield* findLink(ctx.db, guestId);
+        if (link?.accountId === userId) {
+            // Some may not have moved yet.
+            yield* Effect.promise(() => ctx.db.patch(link._id, { unwanted: true }));
+        }
+        yield* forgetChats(ctx, { fromGuest: guestId, userId });
+        return null;
+    }, Effect.orDie)
+);
+
+const forgetIdleGuests = FunctionImpl.make(
+    spec,
+    "forgetIdleGuests",
+    Effect.fn("OriChats.forgetIdleGuests")(function* forgetIdleGuests({ before, cursor }) {
+        const ctx = yield* MutationCtx;
+        const idleSince = before ?? (yield* Clock.currentTimeMillis) - GUEST_CHAT_IDLE_MS;
+        const { continueCursor, isDone, page } = yield* Effect.promise(() =>
             ctx.db
                 .query("oriChats")
-                .withIndex("by_userId_and_threadId", (q) => q.eq("userId", userId))
-                .take(FORGET_BATCH)
+                .withIndex("by_guestActiveAt", (q) => q.gt("guestActiveAt", 0).lte("guestActiveAt", idleSince))
+                .paginate({ cursor, numItems: FORGET_BATCH })
         );
-        for (const chat of chats) {
-            yield* forgetThread(ctx, userId, chat.threadId, chat._id);
+        for (const { _id, lastActiveAt, threadId, userId } of page) {
+            // One whose guest just signed in is about to move, and a link says so before the chat does.
+            const linked = (yield* findLink(ctx.db, userId)) !== null;
+            const owner = yield* Effect.promise(() => authUserById(ctx, userId));
+            // Ori's answer is stored minutes after the message that marked the chat, and counts as its last one.
+            if (lastActiveAt <= idleSince && !linked && (owner === null || owner.isAnonymous === true)) {
+                yield* forgetThread(ctx, userId, threadId, _id);
+            }
         }
-        if (chats.length === FORGET_BATCH) {
+        if (!isDone) {
             const scheduler = yield* Scheduler;
-            yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.forgetUser, { userId });
+            yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.forgetIdleGuests, {
+                before: idleSince,
+                cursor: continueCursor,
+            });
         }
         return null;
     }, Effect.orDie)
@@ -287,10 +360,12 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(openRunMutation),
     Layer.provide(updateRunMutation),
     Layer.provide(getRun),
-    Layer.provide(activeRun),
+    Layer.provide([activeRun, guestOf]),
     Layer.provide(trimChat),
     Layer.provide(drainChat),
     Layer.provide(resumeDrains),
     Layer.provide(forgetUser),
+    Layer.provide(removeGuestChats),
+    Layer.provide(forgetIdleGuests),
     GroupImpl.finalize
 );
