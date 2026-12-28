@@ -11,13 +11,13 @@ export const getStaticPaths = () => localeParams("/tools").map((params) => ({ pa
 
 const { locale } = useLocale();
 const { hub, pages } = useCopy("tools");
-const items = Object.entries(pages).map(([slug, page], index) => ({
+const listed = Object.entries(pages).filter(([slug]) => isPublished(`/tools/${slug}`, locale));
+const items = listed.map(([slug, page], index) => ({
     kicker: String(index + 1).padStart(2, "0"),
     name: page.title,
     path: `/tools/${slug}` as const,
     text: page.lead,
 }));
-const listed = Object.entries(pages).filter(([slug]) => isPublished(`/tools/${slug}`, locale));
 ---
 
 <Base

@@ -1,5 +1,4 @@
 import "./pricing.css";
-import { LocalizedLink } from "@/components/localized-link";
 import { useCopy } from "@/lib/copy";
 
 const STAGGER_CAP = 5;
@@ -16,7 +15,7 @@ export function Faq() {
                         {copy.lead} {copy.rest}.
                     </h2>
                     <p className="ld-side-line ld-r" style={{ "--i": "1" }}>
-                        {faqLead} <LocalizedLink to="/support">{faqSupport}</LocalizedLink>.
+                        {faqLead} {faqSupport}.
                     </p>
                 </div>
                 <div data-reveal="group">

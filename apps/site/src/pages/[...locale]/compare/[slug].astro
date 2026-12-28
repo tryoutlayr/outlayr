@@ -3,10 +3,11 @@ import { LANGUAGES } from "@outlayr/shared/i18n";
 
 import { Comparison } from "@/components/answers/comparison";
 import Answer from "@/layouts/answer.astro";
-import { comparison, fillSnippets, pageLinks } from "@/lib/answers";
+import { comparison, fillSnippets } from "@/lib/answers";
 import { detail } from "@/lib/cms";
 import { useLocale } from "@/lib/copy";
 import { FOUNDER_ID, answerTrail, faqPage, ldJson, metaImage, pageMeta, webPage } from "@/lib/seo";
+import { internalLinks } from "@/server/tiered-links";
 
 export const prerender = false;
 
@@ -17,8 +18,8 @@ if (data instanceof Response) {
     return data;
 }
 const page = comparison(await fillSnippets(data, locale));
-const cards = await pageLinks(page.related, locale);
-const path = `/compare/${slug}`;
+const path = `/compare/${slug}` as const;
+const { cards, links } = await internalLinks(path, locale, { json: JSON.stringify(page), related: page.related });
 const meta = pageMeta(page.meta.title, page.meta.description, { kind: "compare", locale });
 ---
 
@@ -39,5 +40,5 @@ const meta = pageMeta(page.meta.title, page.meta.description, { kind: "compare",
         ),
     ]}
 >
-    <Comparison cards={cards} page={page} />
+    <Comparison cards={cards} links={links} page={page} />
 </Answer>

@@ -8,6 +8,7 @@ import type { AnswerPage } from "@/lib/answers";
 import { useCopy, useLocale } from "@/lib/copy";
 import type { ScreenImage, Screens } from "@/lib/screens";
 import { longDate } from "@/lib/site";
+import type { TieredLink } from "@/lib/tiered-links";
 
 import {
     Article,
@@ -53,12 +54,14 @@ export function DocGuide({
     cards,
     doc,
     intro,
+    links,
     sections,
     updated,
 }: {
     cards: readonly AnswerItem[];
     doc: AnswerPage<"guides">;
     intro: string;
+    links: readonly TieredLink[];
     sections: readonly { html: string; id: string; title: string }[];
     updated: Date;
 }) {
@@ -70,6 +73,7 @@ export function DocGuide({
             dated={{ day: updated, label: "updatedOn" }}
             hub="/guides"
             lead={doc.lead}
+            links={links}
             sections={[
                 ...sections.map(({ html, id, title }) => ({
                     body: <Html html={html} />,
@@ -102,6 +106,7 @@ export function Guide({
     cast,
     compared,
     guide,
+    links,
     screens,
     updated,
 }: {
@@ -110,12 +115,14 @@ export function Guide({
     /** Titles of the comparison pages, by slug. */
     compared: ReadonlyMap<string, string>;
     guide: AnswerPage<"guides">;
+    links: readonly TieredLink[];
     screens: Screens<ScreenImage> | null;
     updated: Date;
 }) {
     const { labels } = useCopy("answers");
     const { locale } = useLocale();
     const { apps, columns, downloads, picked, reading, slug, steps, table, takeaways } = guide;
+    const path = `/guides/${slug}`;
     const sections: ArticleSection[] = [];
     if (picked) {
         sections.push({
@@ -131,7 +138,7 @@ export function Guide({
                     <p className="text-muted mt-4 max-w-2xl text-lg delay-100" data-reveal>
                         {app.summary}
                     </p>
-                    <FactList facts={app.facts} />
+                    <FactList facts={app.facts} page={path} />
                     {compared.has(app.slug) ? (
                         <LocalizedLink
                             className="fluid bg-surface hover:bg-foreground/5 group mt-6 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold"
@@ -163,7 +170,7 @@ export function Guide({
                             <div>
                                 <h3 className="text-xl font-semibold tracking-tight">{step.title}</h3>
                                 <p className="text-muted mt-2 max-w-xl">
-                                    <Linked text={step.text} />
+                                    <Linked page={path} text={step.text} />
                                 </p>
                             </div>
                         </li>
@@ -182,7 +189,7 @@ export function Guide({
                     {section.sources ? (
                         <p className="mt-4">
                             {section.sources.map((source) => (
-                                <Source href={source} key={source} />
+                                <Source href={source} key={source} page={path} />
                             ))}
                         </p>
                     ) : null}
@@ -240,6 +247,7 @@ export function Guide({
             hub="/guides"
             intro={takeaways ? <Takeaways items={takeaways} /> : null}
             lead={guide.lead}
+            links={links}
             sections={sections}
             title={guide.title}
         >
@@ -291,7 +299,7 @@ export function Guide({
                                 <dt className={LABEL}>{fact.label}</dt>
                                 <dd className="mt-2">
                                     <Figures text={fact.text} />
-                                    {fact.source ? <Source href={fact.source} /> : null}
+                                    {fact.source ? <Source href={fact.source} page={path} /> : null}
                                 </dd>
                             </div>
                         ))}
