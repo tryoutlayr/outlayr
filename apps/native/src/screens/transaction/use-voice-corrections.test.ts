@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
-import { expect, test, vi } from "vite-plus/test";
+import { useState } from "react";
+import { expect, test } from "vite-plus/test";
 
 import type { PlanReading, PlanRow } from "@/domain/ori-plan";
 import type { Reviewed } from "@/hooks/use-voice-entry";
@@ -38,39 +39,40 @@ const readingOf = (name: string, brand: { domain: string; name: string } | null 
     rows: [opening(name, brand)],
 });
 
+/** Shows one plan at a time, and like the recorder opens an earlier one in the same update that asks for it. */
+function usePlans(plans: readonly { reading: PlanReading; reviewed: Reviewed<null> }[]) {
+    const [current, setCurrent] = useState(plans[0]);
+    const reviewed = current?.reviewed ?? null;
+    const corrections = useVoiceCorrections<null>({
+        phase: reviewed?.phase ?? { kind: "idle" },
+        proposal: null,
+        reading: current?.reading ?? null,
+        reopen: (next) => setCurrent(plans.find((plan) => plan.reviewed === next)),
+        reviewed,
+        sight: null,
+        threadId: "thread",
+    });
+    return { ...corrections, show: setCurrent };
+}
+
 test("never puts the rows of one plan on another that took its place", () => {
-    const [zorro, lobo] = [planned(1), planned(2)];
-    const { rerender, result } = renderHook(
-        ({ reading, reviewed }) =>
-            useVoiceCorrections({
-                phase: reviewed.phase,
-                proposal: null,
-                reading,
-                reopen: vi.fn(),
-                reviewed,
-                sight: null,
-                threadId: "thread",
-            }),
-        { initialProps: { reading: readingOf("Zorro"), reviewed: zorro } }
-    );
+    const zorro = { reading: readingOf("Zorro"), reviewed: planned(1) };
+    const lobo = { reading: readingOf("Lobo"), reviewed: planned(2) };
+    const plans = [zorro, lobo];
+    const { result } = renderHook(() => usePlans(plans));
     const shownRows = () => {
         const { shown } = result.current;
         return shown?.kind === "plan" ? shown.rows : [];
     };
-    rerender({ reading: readingOf("Lobo"), reviewed: lobo });
-    expect(shownRows()).toMatchObject([{ name: "Lobo" }]);
-
+    act(() => result.current.show(lobo));
     const found = { domain: "lobo.example", name: "Lobo" };
-    act(() => {
-        result.current.replacePlan(readingOf("Lobo", found), lobo.phase);
-    });
+    act(() => result.current.replacePlan(readingOf("Lobo", found), lobo.reviewed.phase));
     expect(shownRows()).toMatchObject([{ name: "Lobo", write: { brand: found } }]);
 
-    // The answer for Lobo lands after Zorro was opened again, and before the screen knows.
+    // The answer for Lobo lands as Zorro is opened again.
     act(() => {
         result.current.openUnsaved();
-        result.current.replacePlan(readingOf("Lobo"), lobo.phase);
+        result.current.replacePlan(readingOf("Lobo", found), lobo.reviewed.phase);
     });
-    rerender({ reading: readingOf("Zorro"), reviewed: zorro });
     expect(shownRows()).toMatchObject([{ name: "Zorro" }]);
 });
