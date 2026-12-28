@@ -309,6 +309,23 @@ describe("Ori's saved chats", () => {
         expect(reopened.at(-1)?.metadata).toStrictEqual({ ori: { outcomes: { "change-1": "saved" } } });
     });
 
+    it("what the model thought reaches no table", async () => {
+        const t = convexTest(schema, modules);
+        const { ask } = await person(t);
+        await ask("run-1", said("u1", "Taxi 5"), {
+            ...answered("a1", "Taxi"),
+            structuredOutput: {
+                data: { miss: null },
+                raw: "{}",
+                reasoning: "thought-in-the-answer",
+                status: "complete",
+                type: "structured-output",
+            },
+            thinking: [{ content: "thought-out-loud", signature: "signed" }],
+        });
+        expect(JSON.stringify(await stored(t))).not.toMatch(/thought-|signed/u);
+    });
+
     it("no photo or recording reaches a table, and the message remembers it had one", async () => {
         const t = convexTest(schema, modules);
         const { app, ask, request } = await person(t);

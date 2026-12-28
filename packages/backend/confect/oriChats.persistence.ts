@@ -41,15 +41,15 @@ const DATA_URL = /data:[\w.+-]+\/[\w.+-]+(?:;[\w.+=-]+)*;base64,[\w+/=-]*/gu;
 const BASE64_RUN = /[\w+/-]{1024,}={0,2}/gu;
 /** Convex refuses a document over 1 MiB, and a chat is read back whole on every turn. */
 const MAX_ROW_BYTES = 512 * 1024;
-/** Opaque text the provider needs back unchanged to accept its own earlier reasoning. */
-const PROVIDER_KEYS = new Set(["signature", "thoughtSignature"]);
+/** Opaque text the provider needs back unchanged to accept its own earlier call. */
+const PROVIDER_KEY = "thoughtSignature";
 
 const mediaMark = (kind: MediaKind) => `[${kind}]`;
 const MEDIA_MARKS = new Set<string>(MediaKind.literals.map(mediaMark));
 
 function scrubText(key: string, text: string) {
     const withoutUrls = text.replaceAll(DATA_URL, REMOVED);
-    return PROVIDER_KEYS.has(key) ? withoutUrls : withoutUrls.replaceAll(BASE64_RUN, REMOVED);
+    return key === PROVIDER_KEY ? withoutUrls : withoutUrls.replaceAll(BASE64_RUN, REMOVED);
 }
 
 type RowValue = ActivityRecord | ModelMessage | Partial<RunRecord> | string | number | boolean | null | undefined;
@@ -76,7 +76,7 @@ const encode = (value: ActivityRecord | Partial<RunRecord> | StoredMessage) => J
 // nor a ledger row's id can reach the tables, or the model, inside one. A tool must list its fields here first.
 const STORED = {
     activity: ["activityType", "content", "id", "index"],
-    answer: ["data", "errorMessage", "raw", "reasoning", "status", "type"],
+    answer: ["data", "errorMessage", "raw", "status", "type"],
     message: ["blockOrder", "createdAt", "error", "id", "name", "role", "toolCallId"],
     run: ["cancelRequested", "error", "finishedAt", "runId", "startedAt", "status", "threadId", "usage"],
     tanstack: [
@@ -93,7 +93,6 @@ const STORED = {
         "toolResultKind",
         "toolResultOutcome",
     ],
-    thinking: ["content", "redacted", "signature"],
 } as const;
 
 const encodeRun = (run: Partial<RunRecord>) => encode(Struct.pick(run, STORED.run));
@@ -121,7 +120,7 @@ const textOf = (content: ModelMessage["content"]) =>
         : (content ?? []).flatMap((part) => (part.type === "text" ? [part.content] : [])).join(" ");
 
 function encodeMessage(message: ModelMessage) {
-    const { metadata, structuredOutput, thinking, toolCalls } = message;
+    const { metadata, structuredOutput, toolCalls } = message;
     const noted: unknown = metadata?.["ori"]?.media;
     const media = new Set(isMediaList(noted) ? noted : []);
     let { content } = message;
@@ -143,7 +142,6 @@ function encodeMessage(message: ModelMessage) {
     return encode({
         ...Struct.pick(message, STORED.message),
         content: storedContent(content),
-        ...(thinking !== undefined && { thinking: thinking.map((block) => Struct.pick(block, STORED.thinking)) }),
         ...(toolCalls !== undefined && { toolCalls: toolCalls.map(storedCall) }),
         ...(structuredOutput !== undefined && { structuredOutput: Struct.pick(structuredOutput, STORED.answer) }),
         ...(Object.keys(kept).length > 0 && { metadata: kept }),

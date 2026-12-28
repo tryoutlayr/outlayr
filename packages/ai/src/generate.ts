@@ -66,8 +66,7 @@ type OnPartial = (fields: Schema.JsonObject) => void;
 export type ObjectEvent<Answer> =
     | { readonly type: "answer"; readonly answer: Answer }
     /** The keys that are finished, and the items of a list still being written that are. */
-    | { readonly type: "fields"; readonly fields: Schema.JsonObject; readonly items: Schema.JsonObject }
-    | { readonly type: "thinking"; readonly delta: string };
+    | { readonly type: "fields"; readonly fields: Schema.JsonObject; readonly items: Schema.JsonObject };
 
 const isList = Schema.is(Schema.Array(Schema.Json));
 
@@ -99,9 +98,6 @@ async function* streamObject(
     for await (const chunk of chunks) {
         if (chunk.type === "RUN_ERROR") {
             throw Object.assign(new Error(chunk.message), { code: chunk.code });
-        }
-        if (chunk.type === "REASONING_MESSAGE_CONTENT") {
-            yield { delta: chunk.delta, type: "thinking" };
         }
         if (chunk.type === "CUSTOM" && chunk.name === "structured-output.start") {
             ({ messageId } = chunk.value);

@@ -144,8 +144,6 @@ const decodeReport = Schema.decodeUnknownOption(
 
 const answerSchema = closedJsonSchema(OriAnswer);
 
-/** Enough to follow along. The rest would only make the chat heavier to keep. */
-const MAX_THINKING_LENGTH = 2000;
 const ADOPTED_POLL_MS = 120;
 
 const sleep = (ms: number) =>
@@ -174,15 +172,8 @@ async function* answerWords(asked: Asked & { readonly text: string }): AsyncGene
         system: VOICE_INSTRUCTIONS,
         timeout: Duration.millis(PARSE_TIMEOUT_MS),
     });
-    let thought = 0;
     for await (const event of events) {
-        if (event.type === "thinking") {
-            const delta = event.delta.slice(0, MAX_THINKING_LENGTH - thought);
-            thought += delta.length;
-            if (delta !== "") {
-                yield { delta, type: "thinking" };
-            }
-        } else if (event.type === "fields") {
+        if (event.type === "fields") {
             const delta = writer.write(event);
             if (delta !== "") {
                 yield { delta, type: "text" };

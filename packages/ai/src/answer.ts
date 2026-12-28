@@ -5,8 +5,7 @@ import { BaseTextAdapter } from "@tanstack/ai/adapters";
 /** What a source tells the chat while it works. `text` is JSON to append to the answer so far. */
 export type AnswerEvent<Answer = unknown> =
     | { readonly type: "answer"; readonly answer: Answer }
-    | { readonly type: "text"; readonly delta: string }
-    | { readonly type: "thinking"; readonly delta: string };
+    | { readonly type: "text"; readonly delta: string };
 
 export type AnswerSource = (options: TextOptions) => AsyncIterable<AnswerEvent>;
 
@@ -33,19 +32,9 @@ export class AnswerAdapter extends BaseTextAdapter<"answer", Record<string, neve
     override async *chatStream(options: TextOptions): AsyncGenerator<AdapterYieldChunk> {
         const { model } = this;
         const messageId = this.generateId();
-        const thoughtId = `${messageId}-thinking`;
         const at = () => ({ model, timestamp: Date.now() });
-        let thinking = false;
         let writing = false;
-        const endThinking = function* endThinking(): Generator<AdapterYieldChunk> {
-            if (thinking) {
-                thinking = false;
-                yield { ...at(), messageId: thoughtId, type: EventType.REASONING_MESSAGE_END };
-                yield { ...at(), messageId: thoughtId, type: EventType.REASONING_END };
-            }
-        };
         const startWriting = function* startWriting(): Generator<AdapterYieldChunk> {
-            yield* endThinking();
             if (!writing) {
                 writing = true;
                 yield { ...at(), name: "structured-output.start", type: EventType.CUSTOM, value: { messageId } };
@@ -53,20 +42,6 @@ export class AnswerAdapter extends BaseTextAdapter<"answer", Record<string, neve
             }
         };
         for await (const event of this.source(options)) {
-            if (event.type === "thinking") {
-                if (!thinking) {
-                    thinking = true;
-                    yield { ...at(), messageId: thoughtId, type: EventType.REASONING_START };
-                    yield {
-                        ...at(),
-                        messageId: thoughtId,
-                        role: "reasoning",
-                        type: EventType.REASONING_MESSAGE_START,
-                    };
-                }
-                yield { ...at(), delta: event.delta, messageId: thoughtId, type: EventType.REASONING_MESSAGE_CONTENT };
-                continue;
-            }
             yield* startWriting();
             if (event.type === "text") {
                 yield { ...at(), delta: event.delta, messageId, type: EventType.TEXT_MESSAGE_CONTENT };
