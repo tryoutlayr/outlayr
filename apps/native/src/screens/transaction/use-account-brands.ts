@@ -6,12 +6,14 @@ import { accountBrandStates, addsAccount } from "@/domain/ori-plan";
 import type { AccountBrandState, CompanyBrands, PlanReading } from "@/domain/ori-plan";
 import type { UnsavedWork } from "@/domain/voice-review";
 import type { Reviewed, VoicePhase } from "@/hooks/use-voice-entry";
+import type { PlanStep } from "@/lib/cloud-ai";
 import { brandPicturesAtom, companyBrandsAtom } from "@/state/account-brands";
 import { logoDomainsKey } from "@/state/merchant-logos";
 
 type Planned<Context> = Extract<VoicePhase<Context>, { kind: "planned" }>;
 
 const NO_ANSWERS: CompanyBrands = new Map();
+const NO_PLAN: readonly PlanStep[] = [];
 
 /**
  * Looks up the companies behind the new accounts on screen, and says how each row stands. An answer reads the plan
@@ -27,16 +29,21 @@ export function useAccountBrands<Context>(
         work,
     }: {
         readPlan: (planned: Planned<Context>) => PlanReading;
-        replacePlan: (next: PlanReading) => void;
+        replacePlan: (next: PlanReading, planned: Planned<Context>) => void;
         reviewed: Reviewed<Context> | null;
         saving: boolean;
         work: UnsavedWork | null;
     }
 ): ReadonlyMap<string, AccountBrandState> {
     const rows = work?.kind === "plan" ? work.rows.filter(addsAccount) : [];
-    const companies = logoDomainsKey(rows.flatMap(({ write: { company } }) => company ?? []));
+    const plan = reviewed?.phase.kind === "planned" ? reviewed.phase.plan : NO_PLAN;
+    const companies = logoDomainsKey(
+        rows.flatMap(({ write: { brand, company, maybe } }) =>
+            brand === null && maybe === null ? (company ?? []) : []
+        )
+    );
     const domains = logoDomainsKey(rows.flatMap(({ write: { brand, maybe } }) => (brand ?? maybe)?.domain ?? []));
-    const lookups = companyBrandsAtom(db)(companies);
+    const lookups = companyBrandsAtom(db)(plan)(companies);
     const result = useAtomValue(lookups);
     const pictures = useAtomValue(brandPicturesAtom(domains));
 
@@ -52,7 +59,7 @@ export function useAccountBrands<Context>(
                 (step) => step.do === "account" && step.company !== undefined && next.value.get(step.company)
             );
             if (isAnswered) {
-                replacePlan(readPlan(planned));
+                replacePlan(readPlan(planned), planned);
             }
         },
         { immediate: true }

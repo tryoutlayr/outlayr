@@ -487,7 +487,7 @@ function OriSession({
                         Effect.map(() => {
                             releaseSave();
                             if (phase.kind === "planned") {
-                                replacePlan(readPlan(phase));
+                                replacePlan(readPlan(phase), phase);
                             }
                             const error = Cause.squash(cause);
                             Alert.alert(
