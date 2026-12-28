@@ -22,7 +22,7 @@ import { revenueCatWebhookAuth, siteUrl } from "../confect/lib/config";
 import { runEdge, runEdgeSync } from "../confect/lib/runEdge";
 import { sha256Hex } from "../confect/lib/sha256Hex";
 import { mcp } from "../confect/mcp";
-import { getOriChat, postOriChat } from "../confect/oriChat";
+import { getOriChat, postOriChat, stopOriChat } from "../confect/oriChat";
 import { SUBSCRIPTION_WEBHOOK_TYPES, SubscriptionWebhook } from "../confect/proAnalytics";
 import { revenuecat } from "../confect/revenuecat";
 import { receiveInbound } from "../confect/webhooks";
@@ -341,6 +341,12 @@ http.route({
     handler: httpAction((ctx, request) => runEdge(postOriChat(ctx, request))),
     method: "POST",
     path: "/ori/chat",
+});
+
+http.route({
+    handler: httpAction((ctx, request) => runEdge(stopOriChat(ctx, request))),
+    method: "POST",
+    path: "/ori/chat/stop",
 });
 
 http.route({

@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { components } from "../../convex/_generated/api";
 import type { MutationCtx } from "../../convex/_generated/server";
+import { eraseOriStreams } from "../oriStreamLog";
 import { COPY_BATCH } from "../sharedReports";
 import { removePlanCheck } from "./analyticsSharing";
 import { componentProvider, storageSetup } from "./storageSetup";
@@ -37,6 +38,10 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
     ctx: MutationCtx,
     userId: string
 ) {
+    const streams = yield* eraseOriStreams(ctx, userId);
+    if (!streams.done || streams.removed > 0) {
+        return { done: false, removed: streams.removed };
+    }
     for (const table of [
         "analyticsChoices",
         "planChecks",

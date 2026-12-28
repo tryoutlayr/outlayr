@@ -27,6 +27,7 @@ import { optionalBillingId } from "./lib/auth";
 import { newAttempt, settleAdmission, settleAttempt } from "./lib/captures";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { answerWriter } from "./lib/oriAnswer";
+import { droppedBy } from "./lib/oriChanges";
 import { askedOf, historyOf } from "./lib/oriHistory";
 import type { OriHistory } from "./lib/oriHistory";
 import { OriAnswer, oriWork } from "./lib/oriMessage";
@@ -35,8 +36,10 @@ import { readSight } from "./lib/oriSight";
 import { runEdge } from "./lib/runEdge";
 import { sha256Hex } from "./lib/sha256Hex";
 import type { ProposedDraft } from "./lib/voiceDraft";
-import { oriChats, oriLog } from "./oriStores";
+import { liveRun, oriChats } from "./oriStores";
+import { cancelOriStream, ORI_STREAM_BATCH_WAIT_MS, oriStreamLog } from "./oriStreamLog.adapter";
 import type { CaptureAttempt } from "./receiptScan.spec";
+import { ChangeOutcome } from "./tables/oriChatChanges";
 import {
     checkCaptureId,
     countsAsResult,
@@ -50,14 +53,16 @@ import {
 import { LookInput, SpeakTextInput } from "./voiceEntry.spec";
 
 const REFUSED = {
+    // Another phone's message is being answered in this chat. The one that was refused can be sent again after it.
+    busy: 409,
     invalid: 400,
     notConfigured: 503,
     notEntitled: 402,
     rateLimited: 429,
     unauthenticated: 401,
-} as const satisfies Record<AiRefusal, number>;
+} as const satisfies Record<AiRefusal | "busy", number>;
 
-const refusal = (status: AiRefusal) => Response.json({ status }, { status: REFUSED[status] });
+const refusal = (status: keyof typeof REFUSED) => Response.json({ status }, { status: REFUSED[status] });
 
 // The proxies in front of production may hold back or rewrite a body they think they can cache or compress.
 const STREAM_HEADERS = {
@@ -129,6 +134,9 @@ const decodeLook = Schema.decodeUnknownOption(LookInput);
 const Take = Schema.Struct({ takeId: Schema.String, takeThreadId: Schema.String });
 type Take = typeof Take.Type;
 const decodeTake = Schema.decodeUnknownOption(Take);
+const decodeReport = Schema.decodeUnknownOption(
+    Schema.Struct({ outcomes: Schema.Array(ChangeOutcome).check(Schema.isMaxLength(200)) })
+);
 
 const answerSchema = closedJsonSchema(OriAnswer);
 
@@ -152,7 +160,7 @@ interface Asked {
 
 const newId = () => SecureRandom.uuidV4Unsafe();
 
-async function* answerWords(asked: Asked & { readonly text: string }): AsyncGenerator<AnswerEvent> {
+async function* answerWords(asked: Asked & { readonly text: string }): AsyncGenerator<AnswerEvent<OriAnswer>> {
     const { context, history, land, model, signal, text } = asked;
     const { planned, previous } = history;
     const writer = answerWriter(context, text, history, newId);
@@ -184,7 +192,11 @@ async function* answerWords(asked: Asked & { readonly text: string }): AsyncGene
 }
 
 // The answer a preview of the same words already has, or is about to.
-async function* adoptAnswer(ctx: ActionCtx, asked: Asked, turnId: Id<"voiceTurns">): AsyncGenerator<AnswerEvent> {
+async function* adoptAnswer(
+    ctx: ActionCtx,
+    asked: Asked,
+    turnId: Id<"voiceTurns">
+): AsyncGenerator<AnswerEvent<OriAnswer>> {
     const giveUpAt = Date.now() + PARSE_TIMEOUT_MS;
     while (!asked.signal.aborted) {
         // oxlint-disable-next-line no-await-in-loop -- each look waits for the one before it.
@@ -207,7 +219,7 @@ async function* answerPhoto(
     { context, history, land, model }: Asked,
     image: ArrayBuffer,
     regionCode: string | undefined
-): AsyncGenerator<AnswerEvent> {
+): AsyncGenerator<AnswerEvent<OriAnswer>> {
     const proposed = await runEdge(readSight(model, image, { ...context, regionCode }));
     if (proposed === null) {
         throw new Error("The photo could not be read");
@@ -216,11 +228,18 @@ async function* answerPhoto(
     yield { answer: answerWriter(context, "", history, newId).finish(proposed), type: "answer" };
 }
 
+interface RunSteps {
+    readonly giveBack: () => Promise<void>;
+    readonly started: OriWorkContent;
+    /** Once the answer is stored. */
+    readonly stored: () => Promise<void>;
+}
+
 /** Shows what Ori is on, and gives the capture back when no answer comes. */
-function stages(started: OriWorkContent, giveBack: () => Promise<void>): ChatMiddleware {
+function runSteps({ giveBack, started, stored }: RunSteps): ChatMiddleware {
     let preparing = false;
     return {
-        name: "ori-stages",
+        name: "ori-run",
         onAbort: giveBack,
         onChunk: (ctx, chunk) => {
             if (chunk.type === "TEXT_MESSAGE_START" && !preparing) {
@@ -229,6 +248,7 @@ function stages(started: OriWorkContent, giveBack: () => Promise<void>): ChatMid
             }
         },
         onError: giveBack,
+        onFinish: stored,
         onStart: (ctx) => {
             ctx.emitActivity(oriWork, `${ctx.runId}-work`, started);
         },
@@ -298,7 +318,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
         const { forwardedProps, messages, runId, threadId } = params.value;
         const abortController = new AbortController();
         const log = yield* Effect.try(() =>
-            oriLog(ctx, { request, userId, writer: { abortController, threadId } })
+            oriStreamLog(ctx, { request, userId, writer: { abortController, threadId } })
         ).pipe(
             Effect.mapError(() => null),
             Effect.option
@@ -327,6 +347,16 @@ export const postOriChat = Effect.fn("OriChat.post")(
         const { accounts, captureId, categoryTree, currency, language, today } = input;
         const context: LedgerContext = { accounts, categoryTree, currency, language, today };
         const chats = oriChats(ctx, userId);
+        if ((yield* liveRun(ctx, chats.stores, { threadId, userId })) !== null) {
+            return refusal("busy");
+        }
+        const recordOutcomes = (outcomes: readonly (typeof ChangeOutcome.Type)[]) =>
+            ctx.runMutation(internal.oriChats.recordOutcomes, { outcomes, threadId, userId });
+        const { outcomes: reported } = Option.getOrElse(decodeReport(forwardedProps), () => ({ outcomes: [] }));
+        if (reported.length > 0) {
+            // First, or the model is asked about changes the person already saved.
+            yield* Effect.promise(() => recordOutcomes(reported));
+        }
         const history = historyOf(yield* Effect.promise(() => chats.stores.messages.loadThread(threadId)));
         const take = image === undefined ? Option.getOrUndefined(decodeTake(forwardedProps)) : undefined;
         const { admitted, model } = yield* openAiGate(ctx, {
@@ -347,9 +377,18 @@ export const postOriChat = Effect.fn("OriChat.post")(
             }
             return adopts === undefined ? answerWords({ ...asked, text }) : adoptAnswer(ctx, asked, adopts);
         };
+        let dropped: readonly string[] = [];
+        const watched = async function* watched() {
+            for await (const event of answer()) {
+                if (event.type === "answer") {
+                    dropped = droppedBy(event.answer, history.shown);
+                }
+                yield event;
+            }
+        };
         const stream = chat({
             abortController,
-            adapter: new AnswerAdapter(answer),
+            adapter: new AnswerAdapter(watched),
             messages: [
                 {
                     id,
@@ -361,7 +400,15 @@ export const postOriChat = Effect.fn("OriChat.post")(
             ],
             middleware: [
                 withPersistence(chats),
-                stages({ stage: image === undefined ? "readingWords" : "readingPhoto" }, giveBack),
+                runSteps({
+                    giveBack,
+                    started: { stage: image === undefined ? "readingWords" : "readingPhoto" },
+                    stored: async () => {
+                        if (dropped.length > 0) {
+                            await recordOutcomes(dropped.map((changeId) => ({ changeId, outcome: "dropped" })));
+                        }
+                    },
+                }),
             ],
             outputSchema: answerSchema,
             runId,
@@ -371,7 +418,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
         // `request.signal` stays out of the run: it fires when the phone drops off, and the reply has to outlive that.
         const response = toServerSentEventsResponse(stream, {
             abortController,
-            durability: { adapter: log.value },
+            durability: { adapter: log.value, batchWaitMs: ORI_STREAM_BATCH_WAIT_MS },
             headers: STREAM_HEADERS,
         });
         if (request.signal.aborted) {
@@ -392,10 +439,29 @@ export const getOriChat = Effect.fn("OriChat.get")(function* getOriChat(ctx: Act
     }
     const { searchParams } = new URL(request.url);
     if (searchParams.has("runId")) {
-        const log = yield* Effect.try(() => oriLog(ctx, { request, userId })).pipe(Effect.option);
+        const log = yield* Effect.try(() => oriStreamLog(ctx, { request, userId })).pipe(Effect.option);
         return Option.isNone(log) || log.value.resumeFrom() === null
             ? refusal("invalid")
             : keptAlive(resumeServerSentEventsResponse({ adapter: log.value, headers: STREAM_HEADERS }));
     }
-    return yield* Effect.promise(() => reconstructChat(oriChats(ctx, userId), request));
+    const chats = oriChats(ctx, userId);
+    // Closes the run of a reply that died, or the phone would be sent to follow it.
+    yield* liveRun(ctx, chats.stores, { threadId: searchParams.get("threadId") ?? "", userId });
+    return yield* Effect.promise(() => reconstructChat(chats, request));
+});
+
+const decodeStop = Schema.decodeUnknownOption(Schema.Struct({ runId: Schema.String }));
+
+/** Ends a reply for good. Leaving the chat only closes the connection. */
+export const stopOriChat = Effect.fn("OriChat.stop")(function* stopOriChat(ctx: ActionCtx, request: Request) {
+    const userId = yield* optionalBillingId(ctx);
+    if (userId === null) {
+        return refusal("unauthenticated");
+    }
+    const stop = decodeStop(yield* Effect.promise(() => request.json().catch(() => null)));
+    if (Option.isNone(stop)) {
+        return refusal("invalid");
+    }
+    yield* Effect.promise(() => cancelOriStream(ctx, { runId: stop.value.runId, userId }));
+    return new Response(null, { status: 204 });
 });

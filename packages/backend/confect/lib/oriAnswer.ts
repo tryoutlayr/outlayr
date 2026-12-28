@@ -38,11 +38,11 @@ export function answerWriter(context: LedgerContext, sentence: string, history: 
     let corrects = false;
     let draftId: string | undefined;
     let stopped = false;
-    let name: ReturnType<typeof changeNamer> | undefined;
+    // The model often repeats the whole list without calling it a correction.
+    const name = changeNamer(shown.changes, newId);
 
     const writePlan = (plan: Schema.Json | undefined) => {
         const sealed = Option.getOrElse(decodeSteps(plan), () => []).slice(0, MAX_STEPS);
-        name ??= changeNamer(corrects ? shown.changes : [], newId);
         const before = sent.length;
         for (const step of sealed.slice(before)) {
             const read = normalizePlan([step], context, (entry) => stepDraft(entry, context));
@@ -81,7 +81,7 @@ export function answerWriter(context: LedgerContext, sentence: string, history: 
     };
 
     return {
-        finish: (proposed: ProposedDraft) => nameAnswer(proposed, shown, { changes: sent, corrects, draftId }, newId),
+        finish: (proposed: ProposedDraft) => nameAnswer(proposed, shown, { changes: sent, draftId }, newId),
         write({ fields, items }: Extract<ObjectEvent<ModelOutput>, { type: "fields" }>) {
             if (stopped) {
                 return "";

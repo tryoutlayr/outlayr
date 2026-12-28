@@ -37,6 +37,7 @@ import occurrenceDuplicatesSpec from "../occurrenceDuplicates.spec";
 import openStatsSpec from "../openStats.spec";
 import openexchangeratesSpec from "../openexchangerates.spec";
 import oriChatsSpec from "../oriChats.spec";
+import oriStreamLogSpec from "../oriStreamLog.spec";
 import pdfImportSpec from "../pdfImport.spec";
 import photosSpec from "../photos.spec";
 import profileSharingSpec from "../profileSharing.spec";
@@ -96,6 +97,7 @@ const spec: Spec.Spec<{
   readonly openStats: GroupSpec_.NamedAt<typeof openStatsSpec, "openStats">;
   readonly openexchangerates: GroupSpec_.NamedAt<typeof openexchangeratesSpec, "openexchangerates">;
   readonly oriChats: GroupSpec_.NamedAt<typeof oriChatsSpec, "oriChats">;
+  readonly oriStreamLog: GroupSpec_.NamedAt<typeof oriStreamLogSpec, "oriStreamLog">;
   readonly pdfImport: GroupSpec_.NamedAt<typeof pdfImportSpec, "pdfImport">;
   readonly photos: GroupSpec_.NamedAt<typeof photosSpec, "photos">;
   readonly profileSharing: GroupSpec_.NamedAt<typeof profileSharingSpec, "profileSharing">;
@@ -147,6 +149,7 @@ const spec: Spec.Spec<{
   ["openStats"]: openStatsSpec,
   ["openexchangerates"]: openexchangeratesSpec,
   ["oriChats"]: oriChatsSpec,
+  ["oriStreamLog"]: oriStreamLogSpec,
   ["pdfImport"]: pdfImportSpec,
   ["photos"]: photosSpec,
   ["profileSharing"]: profileSharingSpec,

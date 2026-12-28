@@ -29,7 +29,8 @@ function targetOf(step: PlanStep): string | null {
         }
         case "edit":
         case "delete": {
-            return target(step.do, JSON.stringify(step.find));
+            // The model words the dates of the same entry in more than one way.
+            return target(step.do, step.find.matching ?? JSON.stringify(step.find));
         }
         case "budget": {
             return target(step.do, step.categoryName);
@@ -85,8 +86,7 @@ export function changeNamer(shown: readonly OriChange[], newId: () => string) {
 }
 
 export interface NamedSoFar {
-    /** They were named as a correction of what is shown. */
-    readonly corrects: boolean;
+    /** Named against what is shown, before it was known whether the answer takes its place. */
     readonly changes: readonly OriChange[];
     readonly draftId?: string | undefined;
 }
@@ -105,13 +105,25 @@ export function nameAnswer(
             ? proposed
             : { ...proposed, draftId: sent.draftId ?? newId(), ...(draftReplaces !== undefined && { draftReplaces }) };
     }
-    // A list that turned out to hold all of the unsaved one replaces it, which only its end could tell.
-    const names = corrects === sent.corrects ? sent.changes : [];
-    const name = changeNamer(corrects ? unclaimed(shown.changes, names) : [], newId);
-    return { ...proposed, changes: plan.map((step, at) => names[at] ?? name(step)) };
+    if (corrects) {
+        const name = changeNamer(unclaimed(shown.changes, sent.changes), newId);
+        return { ...proposed, changes: plan.map((step, at) => sent.changes[at] ?? name(step)) };
+    }
+    // Only its end tells that a list is a new one. The shown changes stay as well, so it may not share their names.
+    const before = new Set(shown.changes.map(({ id }) => id));
+    const own = (change: OriChange | undefined) =>
+        change !== undefined && change.replaces === undefined && !before.has(change.id) ? change : null;
+    return { ...proposed, changes: plan.map((step, at) => own(sent.changes[at]) ?? { id: newId(), step }) };
 }
 
 const unclaimed = (shown: readonly OriChange[], names: readonly OriChange[]) => {
     const taken = new Set(names.flatMap(({ id, replaces }) => [id, replaces]));
     return shown.filter(({ id }) => !taken.has(id));
 };
+
+/** What a correction replaced or left out. A reply that corrects nothing leaves every change where it was. */
+export function droppedBy({ changed, changes = [], draftId }: OriAnswer, shown: ShownChanges): readonly string[] {
+    const kept = new Set([...changes.map(({ id }) => id), draftId]);
+    const before = [...shown.changes.map(({ id }) => id), ...(shown.draftId === undefined ? [] : [shown.draftId])];
+    return changed === undefined ? [] : before.filter((id) => !kept.has(id));
+}

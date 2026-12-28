@@ -1,27 +1,47 @@
-import { memoryStream } from "@tanstack/ai";
-import type { StreamDurability } from "@tanstack/ai";
-import { memoryPersistence } from "@tanstack/ai-persistence";
-import type { AIPersistence, ChatTranscriptStores } from "@tanstack/ai-persistence";
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
+import { internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
 import { optionalBillingId } from "./lib/auth";
-import { historyOf } from "./lib/oriHistory";
+import { changeIdsIn, historyOf } from "./lib/oriHistory";
+import { oriPersistence } from "./oriChats.persistence";
 
-interface LogRequest {
-    readonly request: Request;
-    readonly userId: string;
-    /** Only for the request that can start a reply. */
-    readonly writer?: { readonly abortController: AbortController; readonly threadId: string };
-}
+/** Where a chat is kept. Every read and write is limited to `userId`. One per request. */
+export const oriChats = (ctx: ActionCtx, userId: string) => oriPersistence(ctx, userId, changeIdsIn);
 
-const memory = memoryPersistence();
+/** A run is opened a moment before the log of its reply. */
+const LOG_GRACE = Duration.seconds(20);
 
-/** Where a chat is kept. Every read and write is limited to `userId`. */
-export const oriChats = (_ctx: ActionCtx, _userId: string): AIPersistence<ChatTranscriptStores> => memory;
-
-/** Where a reply is kept while it is written, for a phone that lost it. */
-export const oriLog = (_ctx: ActionCtx, { request }: LogRequest): StreamDurability => memoryStream(request);
+/**
+ * The reply being written in a chat, if any. The process writing one can die and leave its run open for good, so the
+ * log has the last word: a run it no longer follows is closed here, and the chat is free again.
+ */
+export const liveRun = Effect.fn("OriStores.liveRun")(function* liveRun(
+    ctx: ActionCtx,
+    { runs }: ReturnType<typeof oriChats>["stores"],
+    { threadId, userId }: { readonly threadId: string; readonly userId: string }
+) {
+    const run = yield* Effect.promise(() => runs.findActiveRun(threadId));
+    if (run === null) {
+        return null;
+    }
+    const { runId } = run;
+    const log = yield* Effect.promise(() =>
+        ctx.runQuery(internal.oriStreamLog.read, { after: Number.MAX_SAFE_INTEGER, runId, userId })
+    );
+    const now = yield* Clock.currentTimeMillis;
+    const live = log === null ? now - run.startedAt < Duration.toMillis(LOG_GRACE) : !log.ended && log.leaseUntil > now;
+    if (live) {
+        return run;
+    }
+    // It may have ended between the two reads.
+    if ((yield* Effect.promise(() => runs.get(runId)))?.status === "running") {
+        yield* Effect.promise(() => runs.update(runId, { finishedAt: now, status: "failed" }));
+    }
+    return null;
+});
 
 export const chatHistory = Effect.fn("OriStores.chatHistory")(function* chatHistory(ctx: ActionCtx, chatId: string) {
     const userId = yield* optionalBillingId(ctx);

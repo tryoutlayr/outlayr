@@ -25,6 +25,7 @@ import {
     withoutRowIds,
 } from "./oriChats";
 import spec from "./oriChats.spec";
+import { eraseOriThreadStreams } from "./oriStreamLog";
 
 const refs = refsTo({ oriChats: spec });
 
@@ -100,7 +101,8 @@ const forgetThread = Effect.fn("OriChats.forgetThread")(function* forgetThread(
     for (const run of running) {
         yield* Effect.promise(() => ctx.db.delete(run._id));
     }
-    // Every way of deleting a chat passes here, so the erase of its replies' stream log belongs on this line.
+    // Every way of deleting a chat passes here, so its replies' logs go too.
+    yield* eraseOriThreadStreams(ctx, { threadId, userId });
     if (chat !== null) {
         yield* Effect.promise(() => ctx.db.delete(chat._id));
         const scheduler = yield* Scheduler;

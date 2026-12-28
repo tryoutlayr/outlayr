@@ -3,8 +3,8 @@ import { EventType } from "@tanstack/ai";
 import { BaseTextAdapter } from "@tanstack/ai/adapters";
 
 /** What a source tells the chat while it works. `text` is JSON to append to the answer so far. */
-export type AnswerEvent =
-    | { readonly type: "answer"; readonly answer: unknown }
+export type AnswerEvent<Answer = unknown> =
+    | { readonly type: "answer"; readonly answer: Answer }
     | { readonly type: "text"; readonly delta: string }
     | { readonly type: "thinking"; readonly delta: string };
 

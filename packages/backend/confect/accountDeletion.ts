@@ -8,9 +8,10 @@ import { MutationCtx, Scheduler } from "./_generated/services";
 import type accountDeletionJobs from "./_generated/tables/accountDeletionJobs";
 import { refsTo } from "./lib/refsTo";
 import { sha256Hex } from "./lib/sha256Hex";
+import oriChatsSpec from "./oriChats.spec";
 import voiceEntrySpec from "./voiceEntry.spec";
 
-const refs = refsTo({ voiceEntry: voiceEntrySpec });
+const refs = refsTo({ oriChats: oriChatsSpec, voiceEntry: voiceEntrySpec });
 
 export const DELETE_JOB_TTL_MS = 24 * 60 * 60 * 1000;
 /** The server only finishes a job this long after its TTL, so it never races a phone still stepping through it. */
@@ -160,12 +161,13 @@ export const forgetUsage = Effect.fn("AccountDeletion.forgetUsage")(function* fo
     for (const name of USAGE_BY_USER) {
         yield* Effect.promise(() => usage.reset(ctx, name, { key: userId }));
     }
+    const scheduler = yield* Scheduler;
+    yield* scheduler.runAfter(Duration.zero, refs.internal.oriChats.forgetUser, { userId });
     if (tokenIdentifier === undefined) {
         return;
     }
     for (const name of USAGE_BY_TOKEN) {
         yield* Effect.promise(() => usage.reset(ctx, name, { key: tokenIdentifier }));
     }
-    const scheduler = yield* Scheduler;
     yield* scheduler.runAfter(Duration.zero, refs.internal.voiceEntry.forgetUser, { userId: tokenIdentifier });
 });

@@ -289,6 +289,20 @@ export type OriChatRunsDoc = Document.Document<typeof schemaDefinition, "oriChat
  */
 export type OriChatsDoc = Document.Document<typeof schemaDefinition, "oriChats">;
 /**
+ * Decoded document from `oriStreamChunks`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriStreamChunksDoc = Document.Document<typeof schemaDefinition, "oriStreamChunks">;
+/**
+ * Decoded document from `oriStreamRuns`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type OriStreamRunsDoc = Document.Document<typeof schemaDefinition, "oriStreamRuns">;
+/**
  * Decoded document from `outboundEmails`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -561,6 +575,8 @@ export interface Docs {
   oriChatRows: OriChatRowsDoc;
   oriChatRuns: OriChatRunsDoc;
   oriChats: OriChatsDoc;
+  oriStreamChunks: OriStreamChunksDoc;
+  oriStreamRuns: OriStreamRunsDoc;
   outboundEmails: OutboundEmailsDoc;
   outsideMoves: OutsideMovesDoc;
   outsidePayments: OutsidePaymentsDoc;

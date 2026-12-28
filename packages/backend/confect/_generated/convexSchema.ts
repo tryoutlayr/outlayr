@@ -42,6 +42,8 @@ import oriChatChangesTable from "./tables/oriChatChanges";
 import oriChatRowsTable from "./tables/oriChatRows";
 import oriChatRunsTable from "./tables/oriChatRuns";
 import oriChatsTable from "./tables/oriChats";
+import oriStreamChunksTable from "./tables/oriStreamChunks";
+import oriStreamRunsTable from "./tables/oriStreamRuns";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
 import outsidePaymentsTable from "./tables/outsidePayments";
@@ -128,6 +130,8 @@ export default defineSchema_({
   oriChatRows: Table_.tableDefinition(oriChatRowsTable),
   oriChatRuns: Table_.tableDefinition(oriChatRunsTable),
   oriChats: Table_.tableDefinition(oriChatsTable),
+  oriStreamChunks: Table_.tableDefinition(oriStreamChunksTable),
+  oriStreamRuns: Table_.tableDefinition(oriStreamRunsTable),
   outboundEmails: Table_.tableDefinition(outboundEmailsTable),
   outsideMoves: Table_.tableDefinition(outsideMovesTable),
   outsidePayments: Table_.tableDefinition(outsidePaymentsTable),
