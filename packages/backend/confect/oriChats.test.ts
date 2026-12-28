@@ -14,7 +14,7 @@ import { asIdentity, seedAuthUser } from "./test.helpers";
 const modules = import.meta.glob("../convex/**/*.ts");
 
 const THREAD = "thread-1";
-const ORI_TABLES = ["oriChats", "oriChatRows", "oriChatChanges", "oriChatRuns"] as const;
+const ORI_TABLES = ["oriChats", "oriChatRows", "oriChatChanges", "oriChatRuns", "oriChatDrains"] as const;
 
 const changeIdsIn = ({ content }: ModelMessage) =>
     typeof content === "string" ? (content.match(/change-\d+/gu) ?? []) : [];
@@ -94,9 +94,8 @@ describe("Ori's saved chats", () => {
         const report = (changeId: string, outcome: "dropped" | "saved" | "undone", rowIds?: string[]) =>
             app.mutation(api.oriChats.reportOutcomes, { outcomes: [{ changeId, outcome, rowIds }], threadId: THREAD });
 
-        // Saved while the answer was still being written, so its message isn't stored yet.
-        await expect(report("change-1", "saved", ["row-1"])).resolves.toBe("recorded");
         await messages.saveThread(THREAD, [ASKED, PROPOSED]);
+        await expect(report("change-1", "saved", ["row-1"])).resolves.toBe("recorded");
         await expect(app.query(api.oriChats.latest, {})).resolves.toMatchObject({ saved: 1, waiting: 1 });
         await report("change-1", "dropped");
         await report("change-1", "saved", ["row-1"]);
@@ -140,10 +139,7 @@ describe("Ori's saved chats", () => {
             await writing.activities.saveActivities(THREAD, [
                 { activityType: "lookup", content: { of: "Netflix" }, id: "act-1", index: 1 },
             ]);
-            await owner.app.mutation(api.oriChats.reportOutcomes, {
-                outcomes: [{ changeId: "change-1", outcome: "saved" }],
-                threadId: THREAD,
-            });
+            await writing.messages.saveThread(THREAD, [ASKED, PROPOSED]);
             // Began just before the delete and has not read the chat yet.
             const starting = owner.request();
             await starting.runs.createOrResume({ runId: "run-2", startedAt: Date.now(), threadId: THREAD });
@@ -156,7 +152,7 @@ describe("Ori's saved chats", () => {
                 ["run-2", starting],
             ] as const) {
                 await stores.messages.loadThread(THREAD);
-                await stores.messages.saveThread(THREAD, [ASKED, PROPOSED]);
+                await stores.messages.saveThread(THREAD, [ASKED, PROPOSED, said("u2", "and a taxi")]);
                 await stores.runs.update(runId, { finishedAt: Date.now(), status: "completed" });
                 await stores.activities.saveActivities(THREAD, []);
             }
@@ -165,6 +161,136 @@ describe("Ori's saved chats", () => {
             await expect(stored(t)).resolves.toStrictEqual(kept);
         }
     );
+
+    it("trying a failed reply again can't bring back a chat deleted meanwhile", async () => {
+        const t = convexTest(schema, modules);
+        const { app, ask, request } = await person(t);
+        const failed = await ask("run-1", ASKED);
+        await failed.runs.update("run-1", { status: "failed" });
+
+        const again = request();
+        await again.runs.createOrResume({ runId: "run-1", startedAt: Date.now(), threadId: THREAD });
+        await app.mutation(api.oriChats.remove, { threadId: THREAD });
+        await again.runs.update("run-1", { status: "running" });
+        await again.messages.loadThread(THREAD);
+        await again.messages.saveThread(THREAD, [ASKED]);
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+        await expect(stored(t)).resolves.toStrictEqual([]);
+    });
+
+    it("erasing a deleted chat leaves the runs of the one that took its thread id", async () => {
+        const t = convexTest(schema, modules);
+        const { app, ask, request } = await person(t);
+        await ask("run-1", ASKED);
+        await app.mutation(api.oriChats.remove, { threadId: THREAD });
+        await ask("run-2", said("u9", "a new start"));
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+        await expect(request().runs.findActiveRun(THREAD)).resolves.toMatchObject({ runId: "run-2" });
+        await expect(request().messages.loadThread(THREAD)).resolves.toHaveLength(1);
+    });
+
+    it("a chat too big to erase in one transaction is still erased whole", async () => {
+        const t = convexTest({ modules, schema, transactionLimits: true });
+        const { app, ask } = await person(t);
+        await ask("run-1", ASKED);
+        const rowIds = Array.from({ length: 1000 }, () => "r".repeat(200));
+        for (const batch of [0, 1]) {
+            await t.run(async (ctx) => {
+                for (const { _id: chatId } of await ctx.db.query("oriChats").collect()) {
+                    await Promise.all(
+                        Array.from({ length: 50 }, (_, index) =>
+                            ctx.db.insert("oriChatChanges", {
+                                changeId: `change-${batch}-${index}`,
+                                chatId,
+                                outcome: "saved",
+                                rowIds,
+                            })
+                        )
+                    );
+                }
+            });
+        }
+
+        await app.mutation(api.oriChats.remove, { threadId: THREAD });
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        await expect(
+            Promise.all(ORI_TABLES.map((table) => t.run((ctx) => ctx.db.query(table).first())))
+        ).resolves.toStrictEqual(ORI_TABLES.map(() => null));
+    });
+
+    it("an erase that stopped half way is finished later", async () => {
+        const t = convexTest(schema, modules);
+        const { app, ask } = await person(t);
+        await ask("run-1", ASKED);
+        await app.mutation(api.oriChats.remove, { threadId: THREAD });
+        await t.run(async (ctx) => {
+            const jobs = await ctx.db.system.query("_scheduled_functions").collect();
+            await Promise.all(jobs.map(({ _id }) => ctx.scheduler.cancel(_id)));
+        });
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        await expect(stored(t)).resolves.not.toStrictEqual([]);
+
+        await t.mutation(internal.oriChats.resumeDrains, {});
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        await expect(stored(t)).resolves.toStrictEqual([]);
+    });
+
+    it("two replies at once: the second to save is refused, and the first keeps its turn", async () => {
+        const t = convexTest(schema, modules);
+        const { ask, request } = await person(t);
+        await ask("run-1", ASKED, PROPOSED);
+        const [one, other] = [request(), request()];
+        await one.messages.loadThread(THREAD);
+        await one.runs.createOrResume({ runId: "run-2", startedAt: Date.now(), threadId: THREAD });
+        await other.messages.loadThread(THREAD);
+        await other.runs.createOrResume({ runId: "run-3", startedAt: Date.now(), threadId: THREAD });
+
+        const first = [ASKED, PROPOSED, said("u2", "a taxi"), answered("a2", "change-3")];
+        const second = [ASKED, PROPOSED, said("u3", "the rent"), answered("a3", "change-4")];
+        await one.messages.saveThread(THREAD, first);
+        await expect(other.messages.saveThread(THREAD, second.slice(0, 3))).rejects.toThrow("Another reply");
+        // The library ignores a failed first save and tries again with the finished answer.
+        await expect(other.messages.saveThread(THREAD, second)).rejects.toThrow("Another reply");
+
+        await expect(request().messages.loadThread(THREAD)).resolves.toStrictEqual(first);
+    });
+
+    it("an outcome is only kept for a change the chat proposed", async () => {
+        const t = convexTest(schema, modules);
+        const { app, ask } = await person(t);
+        await ask("run-1", ASKED, PROPOSED);
+        const outcomes = ["change-9", "change-1"].map((changeId) => ({ changeId, outcome: "saved" as const }));
+
+        await expect(app.mutation(api.oriChats.reportOutcomes, { outcomes, threadId: THREAD })).resolves.toBe(
+            "unknown"
+        );
+        await expect(app.query(api.oriChats.get, { threadId: THREAD })).resolves.toMatchObject({
+            outcomes: [{ changeId: "change-1", outcome: "saved" }],
+            saved: 1,
+            waiting: 1,
+        });
+    });
+
+    it("an answer cut to be written again takes its waiting changes with it, not its saved ones", async () => {
+        const t = convexTest(schema, modules);
+        const { app, ask, request } = await person(t);
+        await ask("run-1", ASKED, PROPOSED);
+        await app.mutation(api.oriChats.reportOutcomes, {
+            outcomes: [{ changeId: "change-1", outcome: "saved" }],
+            threadId: THREAD,
+        });
+        const again = await ask("run-2", ASKED);
+        await again.runs.update("run-2", { status: "failed" });
+        await expect(app.query(api.oriChats.latest, {})).resolves.toMatchObject({ saved: 1, waiting: 0 });
+
+        await t.finishAllScheduledFunctions(vi.runAllTimers);
+        await ask("run-3", ASKED, PROPOSED);
+        await expect(app.query(api.oriChats.latest, {})).resolves.toMatchObject({ saved: 1, waiting: 1 });
+        const reopened = await request().messages.loadThread(THREAD);
+        expect(reopened.at(-1)?.metadata).toStrictEqual({ ori: { outcomes: { "change-1": "saved" } } });
+    });
 
     it("no photo or recording reaches a table, and the message remembers it had one", async () => {
         const t = convexTest(schema, modules);
@@ -180,7 +306,8 @@ describe("Ori's saved chats", () => {
             {
                 content: [photo, { content: url, type: "text" }],
                 id: "t1",
-                metadata: { preview: bytes, raw: new Uint8Array(2000).fill(65) },
+                // Too short to tell from a word by its looks.
+                metadata: { preview: "R0lGODlhAQABAAAAACw=", raw: new Uint8Array(2000).fill(65), rowIds: ["row-1"] },
                 role: "tool",
                 toolCallId: "call-1",
             },
@@ -202,6 +329,8 @@ describe("Ori's saved chats", () => {
         const everything = JSON.stringify(await stored(t));
         expect(everything).not.toContain("QUJDQUJD");
         expect(everything).not.toContain("65,");
+        expect(everything).not.toContain("R0lGODlh");
+        expect(everything).not.toContain("row-1");
         const [first, second] = await request().messages.loadThread(THREAD);
         expect(first).toMatchObject({ content: "[image]", metadata: { ori: { media: ["image"] } } });
         expect(second).toMatchObject({

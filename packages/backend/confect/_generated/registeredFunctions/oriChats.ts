@@ -28,6 +28,8 @@ export default {
 ["updateRun"]: RegisteredConvexFunction.register({ ...definitions["updateRun"], handler: forward(definitions["updateRun"].handler) }),
 ["getRun"]: RegisteredConvexFunction.register({ ...definitions["getRun"], handler: forward(definitions["getRun"].handler) }),
 ["activeRun"]: RegisteredConvexFunction.register({ ...definitions["activeRun"], handler: forward(definitions["activeRun"].handler) }),
+["trimChat"]: RegisteredConvexFunction.register({ ...definitions["trimChat"], handler: forward(definitions["trimChat"].handler) }),
 ["drainChat"]: RegisteredConvexFunction.register({ ...definitions["drainChat"], handler: forward(definitions["drainChat"].handler) }),
+["resumeDrains"]: RegisteredConvexFunction.register({ ...definitions["resumeDrains"], handler: forward(definitions["resumeDrains"].handler) }),
 ["forgetUser"]: RegisteredConvexFunction.register({ ...definitions["forgetUser"], handler: forward(definitions["forgetUser"].handler) }),
 } as RegisteredFunctions.FromGroupSpec<typeof import("../../oriChats.spec")["default"]>;

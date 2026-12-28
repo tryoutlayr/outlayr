@@ -5,25 +5,19 @@ import type * as Schema from "effect/Schema";
 
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../convex/_generated/server";
-import type { saveRowsArgs } from "./oriChats.spec";
+import { liveAuthUser } from "./lib/authUser";
+import type { openRunArgs, saveRowsArgs } from "./oriChats.spec";
 import type { ChangeOutcome } from "./tables/oriChatChanges";
 import type { RowKind } from "./tables/oriChatRows";
 
 type Kind = typeof RowKind.Type;
 type Change = typeof ChangeOutcome.Type;
 
-/** A row can reach Convex's 1 MiB, so pages are bounded by bytes as well as by count. */
+/** Bounded by bytes as well as by count. Convex allows one such read per transaction. */
 const PAGE = { maximumBytesRead: 4 * 1024 * 1024, numItems: 500 };
-
-export const DELETE_BATCH = 100;
 
 /** Past Convex's 10 minute action limit nothing is still writing, so a run that never closed is not active. */
 const RUN_LIFETIME_MS = Duration.toMillis(Duration.minutes(15));
-
-const revisionField = { activity: "activityRevision", message: "messageRevision" } as const satisfies Record<
-    Kind,
-    keyof Doc<"oriChats">
->;
 
 export const findChat = (db: QueryCtx["db"], userId: string, threadId: string) =>
     Effect.promise(() =>
@@ -33,6 +27,13 @@ export const findChat = (db: QueryCtx["db"], userId: string, threadId: string) =
             .unique()
     );
 
+/** Newest first. A chat with nothing said in it yet is left out. */
+export const chatsOf = (db: QueryCtx["db"], userId: string) =>
+    db
+        .query("oriChats")
+        .withIndex("by_userId_and_lastActiveAt", (q) => q.eq("userId", userId).gt("lastActiveAt", 0))
+        .order("desc");
+
 export const findRun = (db: QueryCtx["db"], userId: string, runId: string) =>
     Effect.promise(() =>
         db
@@ -40,9 +41,6 @@ export const findRun = (db: QueryCtx["db"], userId: string, runId: string) =>
             .withIndex("by_userId_and_runId", (q) => q.eq("userId", userId).eq("runId", runId))
             .unique()
     );
-
-const changesOf = (db: QueryCtx["db"], chatId: Id<"oriChats">) =>
-    db.query("oriChatChanges").withIndex("by_chatId_and_changeId", (q) => q.eq("chatId", chatId));
 
 const findChange = (db: QueryCtx["db"], chatId: Id<"oriChats">, changeId: string) =>
     Effect.promise(() =>
@@ -60,19 +58,33 @@ export const summaryOf = (chat: Doc<"oriChats">) => ({
     waiting: chat.waiting,
 });
 
-/** Every change of a chat that is no longer waiting. */
+/** One page of the changes that are no longer waiting, newest first. */
 export const settledChanges = Effect.fn("OriChats.settledChanges")(function* settledChanges(
     db: QueryCtx["db"],
-    chatId: Id<"oriChats">
+    chatId: Id<"oriChats">,
+    cursor: string | null
 ) {
-    const changes = yield* Effect.promise(() => changesOf(db, chatId).collect());
-    return changes.flatMap(({ changeId, outcome, rowIds }) =>
-        outcome === undefined ? [] : [{ changeId, outcome, ...(rowIds !== undefined && { rowIds }) }]
+    const changes = yield* Effect.promise(() =>
+        db
+            .query("oriChatChanges")
+            .withIndex("by_chatId", (q) => q.eq("chatId", chatId))
+            .order("desc")
+            .paginate({ ...PAGE, cursor })
     );
+    return {
+        cursor: changes.isDone ? null : changes.continueCursor,
+        outcomes: changes.page.flatMap(({ changeId, outcome, rowIds }) =>
+            outcome === undefined ? [] : [{ changeId, outcome, ...(rowIds !== undefined && { rowIds }) }]
+        ),
+    };
 });
 
-export const withoutRowIds = (changes: readonly Change[]) =>
-    changes.map(({ changeId, outcome }) => ({ changeId, outcome }));
+const rowsFrom = (db: QueryCtx["db"], chatId: Id<"oriChats">, kind: Kind, position: number) =>
+    db
+        .query("oriChatRows")
+        .withIndex("by_chatId_and_kind_and_position", (q) =>
+            q.eq("chatId", chatId).eq("kind", kind).gte("position", position)
+        );
 
 export const loadRows = Effect.fn("OriChats.loadRows")(function* loadRows(
     db: QueryCtx["db"],
@@ -81,106 +93,171 @@ export const loadRows = Effect.fn("OriChats.loadRows")(function* loadRows(
     const { cursor, kind, threadId, userId } = args;
     const chat = yield* findChat(db, userId, threadId);
     if (chat === null) {
-        return { bodies: [], chatId: null, cursor: null, revision: 0, settled: [] };
+        return { bodies: [], chatId: null, cursor: null, revision: 0 };
     }
-    const page = yield* Effect.promise(() =>
-        db
-            .query("oriChatRows")
-            .withIndex("by_chatId_and_kind_and_position", (q) => q.eq("chatId", chat._id).eq("kind", kind))
-            .paginate({ ...PAGE, cursor })
+    const { length, revision } = chat[kind];
+    const { continueCursor, isDone, page } = yield* Effect.promise(() =>
+        rowsFrom(db, chat._id, kind, 0).paginate({ ...PAGE, cursor })
     );
-    const settled = kind === "message" && cursor === null ? yield* settledChanges(db, chat._id) : [];
     return {
-        bodies: page.page.map((row) => row.body),
+        bodies: page.flatMap(({ body, position }) => (position < length ? [body] : [])),
         chatId: chat._id,
-        cursor: page.isDone ? null : page.continueCursor,
-        revision: chat[revisionField[kind]],
-        settled: withoutRowIds(settled),
+        cursor: isDone ? null : continueCursor,
+        revision,
     };
 });
 
-type SaveRows = Schema.Struct.Type<typeof saveRowsArgs>;
+const isLive = (ctx: MutationCtx, userId: string) =>
+    Effect.promise(async () => (await liveAuthUser(ctx, userId)) !== null);
 
-const chatToWrite = Effect.fn("OriChats.chatToWrite")(function* chatToWrite(ctx: MutationCtx, args: SaveRows) {
-    const { chatId, runId, threadId, userId } = args;
+const chatToOpen = Effect.fn("OriChats.chatToOpen")(function* chatToOpen(
+    ctx: MutationCtx,
+    { chatId, threadId, userId }: Schema.Struct.Type<typeof openRunArgs>
+) {
+    // Only here does a chat begin, so an erased account can't get one back.
+    if (!(yield* isLive(ctx, userId))) {
+        return null;
+    }
     if (chatId !== null) {
-        const chat = yield* Effect.promise(() => ctx.db.get(chatId));
-        return chat?.userId === userId ? chat : null;
+        const seen = yield* Effect.promise(() => ctx.db.get(chatId));
+        return seen?.userId === userId ? seen._id : null;
     }
     const existing = yield* findChat(ctx.db, userId, threadId);
     if (existing !== null) {
-        return existing;
+        return existing._id;
     }
-    // Deleting a chat takes its running runs along, so a reply that began just before cannot bring it back.
-    if (args.kind === "activity" || runId === null || (yield* findRun(ctx.db, userId, runId)) === null) {
-        return null;
-    }
-    const created = yield* Effect.promise(() =>
+    const empty = { length: 0, revision: 0 };
+    return yield* Effect.promise(() =>
         ctx.db.insert("oriChats", {
-            activityRevision: 0,
+            activity: empty,
             lastActiveAt: 0,
-            messageRevision: 0,
+            message: empty,
             saved: 0,
             threadId,
             userId,
             waiting: 0,
         })
     );
-    return yield* Effect.promise(() => ctx.db.get(created));
 });
 
-/** Replaces a chat's rows of one kind, writing only `changed` and dropping what lies past `length`. */
-export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(ctx: MutationCtx, args: SaveRows) {
+/** Opens a run, or picks up the one with that id. Without a `chatId` the run has nowhere to write. */
+export const openRun = Effect.fn("OriChats.openRun")(function* openRun(
+    ctx: MutationCtx,
+    args: Schema.Struct.Type<typeof openRunArgs>
+) {
+    const { record, runId, startedAt, status, threadId, userId } = args;
+    const runningSince = yield* Clock.currentTimeMillis;
+    const existing = yield* findRun(ctx.db, userId, runId);
+    if (existing !== null) {
+        yield* Effect.promise(() => ctx.db.patch(existing._id, { runningSince }));
+        const chat = yield* Effect.promise(() => ctx.db.get(existing.chatId));
+        // The run of a deleted chat stays with that chat, or trying it again would bring the chat back.
+        return { chatId: chat?.threadId === threadId ? chat._id : null, record: existing.record };
+    }
+    const chatId = yield* chatToOpen(ctx, args);
+    if (chatId !== null) {
+        yield* Effect.promise(() =>
+            ctx.db.insert("oriChatRuns", { chatId, record, runId, runningSince, startedAt, status, userId })
+        );
+    }
+    return { chatId, record };
+});
+
+const patchRecord = (record: string, patch: string) => JSON.stringify({ ...JSON.parse(record), ...JSON.parse(patch) });
+
+export const updateRun = Effect.fn("OriChats.updateRun")(function* updateRun(
+    db: MutationCtx["db"],
+    run: Doc<"oriChatRuns">,
+    { patch, status = run.status }: { patch: string; status?: Doc<"oriChatRuns">["status"] | undefined }
+) {
+    const record = patchRecord(run.record, patch);
+    const now = yield* Clock.currentTimeMillis;
+    const begins = status === "running" && run.status !== "running";
+    yield* Effect.promise(() => db.patch(run._id, { record, status, ...(begins && { runningSince: now }) }));
+});
+
+/** Replaces a chat's rows of one kind, writing only `changed`. */
+export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
+    ctx: MutationCtx,
+    args: Schema.Struct.Type<typeof saveRowsArgs>
+) {
     const { db } = ctx;
-    const { changed, kind, length, storedLength, title } = args;
-    const chat = yield* chatToWrite(ctx, args);
-    if (chat === null) {
+    const { changed, chatId, kind, length, title, userId, withdrawn } = args;
+    const chat = yield* Effect.promise(() => db.get(chatId));
+    if (chat?.userId !== userId || !(yield* isLive(ctx, userId))) {
         return { status: "gone" as const };
     }
-    if (chat[revisionField[kind]] !== args.revision) {
+    const before = chat[kind];
+    if (before.revision !== args.revision) {
         return { status: "stale" as const };
     }
-    const from = (position: number) =>
-        db
-            .query("oriChatRows")
-            .withIndex("by_chatId_and_kind_and_position", (q) =>
-                q.eq("chatId", chat._id).eq("kind", kind).gte("position", position)
-            );
     for (const { body, position } of changed) {
-        const row = position < storedLength ? yield* Effect.promise(() => from(position).first()) : null;
+        const row = yield* Effect.promise(() =>
+            db
+                .query("oriChatRows")
+                .withIndex("by_chatId_and_kind_and_position", (q) =>
+                    q.eq("chatId", chatId).eq("kind", kind).eq("position", position)
+                )
+                .unique()
+        );
         yield* Effect.promise(async () => {
             await (row === null
-                ? db.insert("oriChatRows", { body, chatId: chat._id, kind, position })
+                ? db.insert("oriChatRows", { body, chatId, kind, position })
                 : db.patch(row._id, { body }));
         });
     }
-    const extra = length < storedLength ? yield* Effect.promise(() => from(length).collect()) : [];
-    for (const row of extra) {
-        yield* Effect.promise(() => db.delete(row._id));
-    }
     let { waiting } = chat;
     for (const changeId of new Set(changed.flatMap(({ changeIds }) => changeIds))) {
-        if ((yield* findChange(db, chat._id, changeId)) === null) {
-            yield* Effect.promise(() => db.insert("oriChatChanges", { changeId, chatId: chat._id }));
+        if ((yield* findChange(db, chatId, changeId)) === null) {
+            yield* Effect.promise(() => db.insert("oriChatChanges", { changeId, chatId }));
             waiting += 1;
         }
     }
-    const revision = args.revision + 1;
+    for (const changeId of withdrawn) {
+        const change = yield* findChange(db, chatId, changeId);
+        // One with an outcome stays: the same change can come back in a later answer.
+        if (change !== null && change.outcome === undefined) {
+            yield* Effect.promise(() => db.delete(change._id));
+            waiting -= 1;
+        }
+    }
+    const after = { length, revision: before.revision + 1 };
     const now = yield* Clock.currentTimeMillis;
     yield* Effect.promise(() =>
         db.patch(
-            chat._id,
+            chatId,
             kind === "activity"
-                ? { activityRevision: revision }
-                : { lastActiveAt: now, messageRevision: revision, title: chat.title ?? title ?? undefined, waiting }
+                ? { activity: after }
+                : { lastActiveAt: now, message: after, title: chat.title ?? title ?? undefined, waiting }
         )
     );
-    return { chatId: chat._id, revision, status: "saved" as const };
+    return { revision: after.revision, shorter: length < before.length, status: "saved" as const };
+});
+
+/** Deletes a page of what lies past a shortened list. Returns true once nothing does. */
+export const trimRows = Effect.fn("OriChats.trimRows")(function* trimRows(
+    db: MutationCtx["db"],
+    { chatId, kind }: { chatId: Id<"oriChats">; kind: Kind }
+) {
+    const chat = yield* Effect.promise(() => db.get(chatId));
+    if (chat === null) {
+        return true;
+    }
+    const { isDone, page } = yield* Effect.promise(() =>
+        rowsFrom(db, chatId, kind, chat[kind].length).paginate({ ...PAGE, cursor: null })
+    );
+    for (const row of page) {
+        yield* Effect.promise(() => db.delete(row._id));
+    }
+    return isDone;
 });
 
 const OUTCOME_RANK = { dropped: 0, saved: 1, undone: 2 } as const satisfies Record<Change["outcome"], number>;
 
-/** Reports repeat and arrive out of order, so an outcome only ever moves forward. */
+/**
+ * Reports repeat and arrive out of order, so an outcome only ever moves forward. Changes the chat never proposed are
+ * left out, and make the answer "unknown".
+ */
 export const recordOutcomes = Effect.fn("OriChats.recordOutcomes")(function* recordOutcomes(
     db: MutationCtx["db"],
     args: { outcomes: readonly Change[]; threadId: string; userId: string }
@@ -190,70 +267,76 @@ export const recordOutcomes = Effect.fn("OriChats.recordOutcomes")(function* rec
         return "gone" as const;
     }
     let { saved, waiting } = chat;
+    let allKnown = true;
     for (const { changeId, outcome, rowIds } of args.outcomes) {
-        const known = yield* findChange(db, chat._id, changeId);
-        const before = known?.outcome;
+        const change = yield* findChange(db, chat._id, changeId);
+        if (change === null) {
+            allKnown = false;
+            continue;
+        }
+        const before = change.outcome;
         if (before !== undefined && OUTCOME_RANK[outcome] < OUTCOME_RANK[before]) {
             continue;
         }
-        const settled = { outcome, ...(rowIds !== undefined && { rowIds: [...rowIds] }) };
-        yield* Effect.promise(async () => {
-            await (known === null
-                ? db.insert("oriChatChanges", { ...settled, changeId, chatId: chat._id })
-                : db.patch(known._id, settled));
-        });
+        yield* Effect.promise(() =>
+            db.patch(change._id, { outcome, ...(rowIds !== undefined && { rowIds: [...rowIds] }) })
+        );
         saved += Number(outcome === "saved") - Number(before === "saved");
-        waiting -= Number(known !== null && before === undefined);
+        waiting -= Number(before === undefined);
     }
     if (saved !== chat.saved || waiting !== chat.waiting) {
         yield* Effect.promise(() => db.patch(chat._id, { saved, waiting }));
     }
-    return "recorded" as const;
+    return allKnown ? ("recorded" as const) : ("unknown" as const);
 });
-
-export const patchRecord = (record: string, patch: string) =>
-    JSON.stringify({ ...JSON.parse(record), ...JSON.parse(patch) });
 
 export const findActiveRun = Effect.fn("OriChats.findActiveRun")(function* findActiveRun(
     db: QueryCtx["db"],
     userId: string,
     threadId: string
 ) {
-    const run = yield* Effect.promise(() =>
+    const chat = yield* findChat(db, userId, threadId);
+    if (chat === null) {
+        return null;
+    }
+    const now = yield* Clock.currentTimeMillis;
+    const running = yield* Effect.promise(() =>
         db
             .query("oriChatRuns")
-            .withIndex("by_userId_and_threadId_and_status", (q) =>
-                q.eq("userId", userId).eq("threadId", threadId).eq("status", "running")
+            .withIndex("by_chatId_and_status_and_runningSince", (q) =>
+                q
+                    .eq("chatId", chat._id)
+                    .eq("status", "running")
+                    .gt("runningSince", now - RUN_LIFETIME_MS)
             )
             .order("desc")
-            .first()
+            .take(20)
     );
-    const now = yield* Clock.currentTimeMillis;
-    return run === null || now - run._creationTime > RUN_LIFETIME_MS ? null : run;
+    return running.toSorted((one, other) => other.startedAt - one.startedAt).at(0) ?? null;
 });
 
-/** Returns true once nothing of the chat is left. */
+/** Deletes a page of one of a deleted chat's tables. Returns true once nothing of the chat is left. */
 export const drainChatBatch = Effect.fn("OriChats.drainChatBatch")(function* drainChatBatch(
     db: MutationCtx["db"],
-    chat: { chatId: Id<"oriChats">; threadId: string; userId: string }
+    chatId: Id<"oriChats">
 ) {
-    const rows = yield* Effect.promise(() =>
-        db
-            .query("oriChatRows")
-            .withIndex("by_chatId_and_kind_and_position", (q) => q.eq("chatId", chat.chatId))
-            .paginate({ ...PAGE, cursor: null })
-    );
-    const changes = yield* Effect.promise(() => changesOf(db, chat.chatId).take(DELETE_BATCH));
-    const runs = yield* Effect.promise(() =>
-        db
-            .query("oriChatRuns")
-            .withIndex("by_userId_and_threadId_and_status", (q) =>
-                q.eq("userId", chat.userId).eq("threadId", chat.threadId)
-            )
-            .take(DELETE_BATCH)
-    );
-    for (const row of [...rows.page, ...changes, ...runs]) {
+    const rows = () =>
+        db.query("oriChatRows").withIndex("by_chatId_and_kind_and_position", (q) => q.eq("chatId", chatId));
+    const changes = () => db.query("oriChatChanges").withIndex("by_chatId", (q) => q.eq("chatId", chatId));
+    const runs = () =>
+        db.query("oriChatRuns").withIndex("by_chatId_and_status_and_runningSince", (q) => q.eq("chatId", chatId));
+    const page = { ...PAGE, cursor: null };
+    const left = yield* Effect.promise(async () => {
+        if ((await rows().first()) !== null) {
+            return await rows().paginate(page);
+        }
+        if ((await changes().first()) !== null) {
+            return await changes().paginate(page);
+        }
+        return await runs().paginate(page);
+    });
+    for (const row of left.page) {
         yield* Effect.promise(() => db.delete(row._id));
     }
-    return rows.isDone && changes.length < DELETE_BATCH && runs.length < DELETE_BATCH;
+    return left.page.length === 0;
 });
