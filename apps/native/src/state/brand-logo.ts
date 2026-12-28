@@ -1,9 +1,11 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { accountsRepo, getAccountById } from "@/data/accounts-core";
+import { accountsRepo } from "@/data/accounts-core";
+import type { Account } from "@/data/accounts-core";
 import type { Database } from "@/db/client";
 import type { Brand } from "@/domain/ori-brand";
+import { logoCacheKey, readCachedLogo } from "@/lib/logo-cache";
 import { fetchMerchantImage } from "@/lib/logo-fetch";
 import { persistLogo } from "@/lib/persist-logo";
 
@@ -28,12 +30,19 @@ export const pickLogoInTime = (domain: string) =>
         Effect.orElseSucceed(() => null)
     );
 
+/** The same, only when the phone already has the picture. */
+export const pickKeptLogo = (domain: string) =>
+    readCachedLogo(logoCacheKey(domain, domain)).pipe(
+        Effect.flatMap((kept) => (kept.kind === "logo" ? persistLogo(kept.bytes, domain) : Effect.succeed(null))),
+        Effect.orElseSucceed(() => null)
+    );
+
 export type BrandLogo = Effect.Success<ReturnType<typeof pickLogoInTime>>;
 
-/** Puts the logo on an account saved without it. One deleted or given a look of its own since is left alone. */
+/** Puts the logo on an account saved without it, unless it was deleted, renamed or given a look of its own since. */
 export const dressAccount = Effect.fn("BrandLogo.dress")(function* dressAccount<E, R>(
     db: Database,
-    id: string,
+    account: Pick<Account, "id" | "name">,
     findBrand: Effect.Effect<Brand | null, E, R>
 ) {
     const brand = yield* findBrand;
@@ -43,13 +52,9 @@ export const dressAccount = Effect.fn("BrandLogo.dress")(function* dressAccount<
     for (const wait of [...LOGO_RETRIES, null]) {
         const logo = yield* Effect.orElseSucceed(pickLogo(brand.domain), () => null);
         if (logo !== null) {
-            const account = getAccountById(db, id);
-            const isPlain =
-                account !== null &&
-                [account.customColor, account.emoji, account.icon, account.imageKey, account.imageUri].every(
-                    (look) => look == null
-                );
-            yield* isPlain ? accountsRepo.update(db, id, logo) : Effect.sync(() => discardStoredPhoto(logo.imageUri));
+            if (!(yield* accountsRepo.dress(db, account, logo))) {
+                yield* Effect.sync(() => discardStoredPhoto(logo.imageUri));
+            }
             return;
         }
         if (wait !== null) {

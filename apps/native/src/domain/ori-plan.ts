@@ -517,10 +517,12 @@ export function resolveOriPlan(input: OriPlanInput): PlanReading {
         ...reading,
         // Asking about a brand is asking for its name too, so one it cannot take is not asked about.
         rows: checked.map((row): PlanRow => {
-            if (!addsAccount(row) || row.write.maybe === null || canBeCalled(row.write.maybe.name, row, reading)) {
+            if (!addsAccount(row) || row.write.maybe === null || !row.write.misheard) {
                 return row;
             }
-            return { ...row, write: { ...row.write, maybe: null } };
+            return canBeCalled(row.write.maybe.name, row, reading)
+                ? row
+                : { ...row, write: { ...row.write, maybe: null, misheard: false } };
         }),
     };
 }
@@ -569,7 +571,7 @@ export type PlanBrands = ReadonlyMap<string, BrandPick>;
 /** What was asked the first time stands: read again, the plan may come without the guess that asked it. */
 export function withBrand({ rows }: PlanReading, brands: PlanBrands, key: string, brand: Brand | null): PlanBrands {
     const row = rows.filter(addsAccount).find((candidate) => candidate.key === key);
-    const corrects = brands.get(key)?.corrects ?? (row !== undefined && row.write.maybe !== null);
+    const corrects = brands.get(key)?.corrects ?? row?.write.misheard ?? false;
     return new Map(brands).set(key, { brand, corrects });
 }
 
@@ -584,7 +586,7 @@ export function brandedRows(reading: PlanReading, brands: PlanBrands): readonly 
         const { key, write } = row;
         const takesName = corrects && brand !== null && canBeCalled(brand.name, row, { ...reading, rows });
         const name = takesName ? brand.name : row.name;
-        const picked = { ...row, name, write: { ...write, brand, company: null, maybe: null, name } };
+        const picked = { ...row, name, write: { ...write, brand, company: null, maybe: null, misheard: false, name } };
         rows = rows.map((other) => (other.key === key ? picked : other));
     }
     return rows;

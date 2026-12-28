@@ -24,7 +24,7 @@ describe("brandOf", () => {
 
     it("leaves the plain names people give their money alone", () => {
         const plain =
-            "Savings,Wallet,Cash,Checking,Payroll,Vacation,House,Main,Travel,Joint,Petty cash,Efectivo,Ahorros,Billetera,Nómina,Casa,Banco,Tarjeta,Viaje,Caja chica,Dólares,Bolívares,Mamá,Belo Horizonte,Alma,Zip,Girokonto,Sparkonto,Urlaub,Kreditkarte,Épargne,Espèces,Livret A,Poupança,Carteira,Dinheiro,Conta corrente,Quincena,Cocina,Coche,Carro,Boda,Quito,Colegio,Ropa,Equipo,Kiosco";
+            "Savings,Wallet,Cash,Checking,Payroll,Vacation,House,Main,Travel,Joint,Petty cash,Efectivo,Ahorros,Billetera,Nómina,Casa,Banco,Tarjeta,Viaje,Caja chica,Dólares,Bolívares,Mamá,Belo Horizonte,Alma,Zip,Girokonto,Sparkonto,Urlaub,Kreditkarte,Épargne,Espèces,Livret A,Poupança,Carteira,Dinheiro,Conta corrente,Quincena,Cocina,Coche,Carro,Boda,Quito,Colegio,Ropa,Equipo,Kiosco,Tequeños";
         expect(plain.split(",").filter((name) => "wears" in readOf(name) || readOf(name).asks !== null)).toStrictEqual(
             []
         );

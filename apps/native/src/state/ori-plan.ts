@@ -27,7 +27,7 @@ import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 import { trackUsage } from "@/lib/usage-events";
 import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
 
-import { dressAccount, pickLogoInTime } from "./brand-logo";
+import { dressAccount, pickKeptLogo, pickLogoInTime } from "./brand-logo";
 import type { BrandLogo } from "./brand-logo";
 import { discardStoredPhoto } from "./entry-commands";
 import { noteSavedEntry, writeEntry } from "./entry-commit";
@@ -202,12 +202,17 @@ type PlanLogos = ReadonlyMap<PlanWrite, NonNullable<BrandLogo>>;
 
 const NO_LOGOS: PlanLogos = new Map();
 
-/** The logos the new accounts take. Fetched ahead of the write, which nothing may hold up. */
+/**
+ * The logos the new accounts take. Fetched ahead of the write, which nothing may hold up. A brand that was looked up
+ * came late, so its picture is not waited for: `dressNewAccounts` brings it.
+ */
 export const fetchPlanLogos = Effect.fn("OriPlan.fetchLogos")(function* fetchPlanLogos(writes: readonly PlanWrite[]) {
     const found = yield* Effect.all(
         writes.map((write) =>
             write.do === "addAccount" && write.brand !== null
-                ? pickLogoInTime(write.brand.domain).pipe(Effect.map((logo) => [write, logo] as const))
+                ? (write.company === null ? pickLogoInTime : pickKeptLogo)(write.brand.domain).pipe(
+                      Effect.map((logo) => [write, logo] as const)
+                  )
                 : Effect.succeed([write, null] as const)
         ),
         { concurrency: "unbounded" }
@@ -268,19 +273,24 @@ export const dressNewAccounts = (
     const added = saved.changes.filter(({ before, table }) => table === "accounts" && before === null);
     const missing = writes.flatMap((write) => {
         const row =
-            write.do === "addAccount" ? added.find(({ id }) => getAccountById(db, id)?.name === write.name) : null;
+            write.do === "addAccount"
+                ? added.map(({ id }) => getAccountById(db, id)).find((account) => account?.name === write.name)
+                : null;
         if (write.do !== "addAccount" || !row || logos.has(write)) {
             return [];
         }
-        const { brand, company, name } = write;
+        const { brand, company, maybe } = write;
         if (brand !== null) {
-            return [dressAccount(db, row.id, Effect.succeed(brand))];
+            return [dressAccount(db, row, Effect.succeed(brand))];
         }
-        if (company === null) {
+        // A question nobody answered is not a yes.
+        if (company === null || maybe !== null) {
             return [];
         }
-        const sure = findCompanyBrand(db, company).pipe(Effect.map((guess) => brandOf(name, guess ?? undefined).sure));
-        return [dressAccount(db, row.id, sure)];
+        const sure = findCompanyBrand(db, company).pipe(
+            Effect.map((guess) => brandOf(company, guess ?? undefined).sure)
+        );
+        return [dressAccount(db, row, sure)];
     });
     return Effect.forkDetach(
         logged("Failed to put a late logo on an account")(

@@ -8,7 +8,7 @@ import type { PendingCategory } from "./category-presets";
 import type { CategoryMeta } from "./insights";
 import { minorUnitsFor } from "./money";
 import { named } from "./ori-answer";
-import { brandOf, styledAs } from "./ori-brand";
+import { brandOf, isHeardWrong, styledAs } from "./ori-brand";
 import type { Brand } from "./ori-brand";
 import type { MoneyProblem, OriAccount, OriMoneyLedger } from "./ori-money";
 import { foldName, uniqueMatch } from "./voice-entry";
@@ -24,13 +24,15 @@ export type SetupWrite =
           balance: number;
           /** Null for a plain one. */
           brand: Brand | null;
-          /** The company it is with when its website is not known yet, to look it up. Null for a plain name. */
+          /** The company it is with, when its website had to be looked up. Null for a plain name. */
           company: string | null;
           currency: string;
           do: "addAccount";
           kind: "asset" | "liability";
           /** Only sounds like the name. Asked, and saved without it when nobody answers. */
           maybe: Brand | null;
+          /** A yes to `maybe` corrects the name too. Not when the account was given a name of its own. */
+          misheard: boolean;
           name: string;
       }
     | { account: OriAccount; do: "archiveAccount" }
@@ -75,7 +77,7 @@ const categoriesCalled = (name: string, income: boolean, { categoriesById }: Ori
 function accountChange(step: AccountStep, ledger: OriSetupLedger): MoneyProblem | SetupWrite {
     if (step.how === "add") {
         const said = step.name ?? "";
-        const { maybe, sure: brand } = brandOf(said, step.brand);
+        const { maybe, sure: brand } = brandOf(step.company ?? said, step.brand);
         const name = brand === null ? said : styledAs(said, brand);
         const currency = step.currency ?? ledger.currency;
         const balance = roundMoney(step.amount ?? 0, minorUnitsFor(currency));
@@ -85,11 +87,12 @@ function accountChange(step: AccountStep, ledger: OriSetupLedger): MoneyProblem 
         return {
             balance: step.isCredit && balance !== 0 ? -balance : balance,
             brand,
-            company: brand === null && maybe === null ? (step.company ?? null) : null,
+            company: step.company ?? null,
             currency,
             do: "addAccount",
             kind: step.isCredit ? "liability" : "asset",
             maybe,
+            misheard: maybe !== null && (said === step.company || isHeardWrong(said, maybe)),
             name,
         };
     }

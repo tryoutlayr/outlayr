@@ -636,6 +636,7 @@ function planRows(nowMs: number): PlanRow[] {
                 do: "addAccount",
                 kind: "liability",
                 maybe: null,
+                misheard: false,
                 name: "Visa",
             },
         },
