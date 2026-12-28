@@ -1,5 +1,6 @@
 import { useAtomSubscribe, useAtomValue } from "@effect/atom-react/Hooks";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useRef } from "react";
 
 import type { Database } from "@/db/client";
 import { accountBrandStates, addsAccount } from "@/domain/ori-plan";
@@ -46,6 +47,9 @@ export function useAccountBrands<Context>(
     const lookups = companyBrandsAtom(db)(plan)(companies);
     const result = useAtomValue(lookups);
     const pictures = useAtomValue(brandPicturesAtom(domains));
+    // Once each: a row that cannot take its answer, for a name already in use, stays on the list. Every render hears
+    // that answer again, and reading the plan for it would cause the next render.
+    const applied = useRef(NO_ANSWERS);
 
     useAtomSubscribe(
         lookups,
@@ -55,6 +59,10 @@ export function useAccountBrands<Context>(
             if (saving || planned?.kind !== "planned" || !AsyncResult.isSuccess(next)) {
                 return;
             }
+            if (next.value === applied.current) {
+                return;
+            }
+            applied.current = next.value;
             const isAnswered = planned.plan.some(
                 (step) => step.do === "account" && step.company !== undefined && next.value.get(step.company)
             );
