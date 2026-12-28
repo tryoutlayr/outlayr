@@ -112,7 +112,7 @@ interface OriStreamOptions {
     writer?: {
         /** The one `chat()` and the response helper get too, so a stop reaches the model. */
         abortController: AbortController;
-        threadId: string;
+        chatId: Id<"oriChats">;
     };
 }
 
@@ -172,12 +172,12 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
         if (writer === undefined) {
             return null;
         }
-        const { threadId } = writer;
+        const { chatId } = writer;
         const opened = await retried(() =>
             ctx.runMutation(internal.oriStreamLog.open, {
                 ...batch,
+                chatId,
                 runId,
-                threadId,
                 userId,
                 writer: writerId,
             })

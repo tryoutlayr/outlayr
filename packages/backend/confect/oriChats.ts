@@ -1,3 +1,4 @@
+import type { RunRecord } from "@tanstack/ai";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -6,7 +7,8 @@ import type * as Schema from "effect/Schema";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../convex/_generated/server";
 import { findLink, writerOf } from "./guestLinks";
-import type { openRunArgs, saveRowsArgs } from "./oriChats.spec";
+import { settle } from "./lib/captureUsage";
+import type { acceptArgs, saveRowsArgs } from "./oriChats.spec";
 import type { ChangeOutcome } from "./tables/oriChatChanges";
 import type { RowKind } from "./tables/oriChatRows";
 
@@ -27,12 +29,18 @@ export const findChat = (db: QueryCtx["db"], userId: string, threadId: string) =
             .unique()
     );
 
-/** Newest first. A chat with nothing said in it yet is left out. */
-export const chatsOf = (db: QueryCtx["db"], userId: string) =>
-    db
-        .query("oriChats")
-        .withIndex("by_userId_and_lastActiveAt", (q) => q.eq("userId", userId).gt("lastActiveAt", 0))
-        .order("desc");
+/** Newest first, of one profile or of all. A chat with nothing said in it yet is left out. */
+export const chatsOf = (db: QueryCtx["db"], userId: string, profileId?: string | null) =>
+    (profileId === undefined
+        ? db
+              .query("oriChats")
+              .withIndex("by_userId_and_lastActiveAt", (q) => q.eq("userId", userId).gt("lastActiveAt", 0))
+        : db
+              .query("oriChats")
+              .withIndex("by_userId_and_profileId_and_lastActiveAt", (q) =>
+                  q.eq("userId", userId).eq("profileId", profileId).gt("lastActiveAt", 0)
+              )
+    ).order("desc");
 
 export const findRun = (db: QueryCtx["db"], userId: string, runId: string) =>
     Effect.promise(() =>
@@ -80,6 +88,7 @@ const findChange = (db: QueryCtx["db"], chatId: Id<"oriChats">, changeId: string
 export const summaryOf = (chat: Doc<"oriChats">) => ({
     about: chat.about ?? null,
     lastActiveAt: chat.lastActiveAt,
+    profileId: chat.profileId,
     saved: chat.saved,
     startedAt: chat._creationTime,
     threadId: chat.threadId,
@@ -120,9 +129,9 @@ export const loadRows = Effect.fn("OriChats.loadRows")(function* loadRows(
     args: { cursor: string | null; kind: Kind; threadId: string; userId: string }
 ) {
     const { cursor, kind, threadId, userId } = args;
-    const chat = yield* findChat(db, userId, threadId);
+    const chat = yield* findChatOf(db, userId, threadId);
     if (chat === null) {
-        return { bodies: [], chatId: null, cursor: null, revision: 0 };
+        return { bodies: [], cursor: null, revision: 0 };
     }
     const { length, revision } = chat[kind];
     const { continueCursor, isDone, page } = yield* Effect.promise(() =>
@@ -130,32 +139,41 @@ export const loadRows = Effect.fn("OriChats.loadRows")(function* loadRows(
     );
     return {
         bodies: page.flatMap(({ body, position }) => (position < length ? [body] : [])),
-        chatId: chat._id,
         cursor: isDone ? null : continueCursor,
         revision,
     };
 });
 
 type Writer = NonNullable<Effect.Success<ReturnType<typeof writerOf>>>;
+type Run = Doc<"oriChatRuns">;
 
-const chatToOpen = Effect.fn("OriChats.chatToOpen")(function* chatToOpen(
+/** The library's RunRecord. `patch` is one too, as the library sends it. */
+const recordWith = (record: string, more: Partial<RunRecord>, patch = "{}"): string =>
+    JSON.stringify({ ...JSON.parse(record), ...JSON.parse(patch), ...more });
+
+/** The chat a message goes in, or null when it may go in none. Only here does a chat begin. */
+const chatToAcceptIn = Effect.fn("OriChats.chatToAcceptIn")(function* chatToAcceptIn(
     { db }: MutationCtx,
-    { chatId, threadId, userId }: Schema.Struct.Type<typeof openRunArgs>,
+    { profileId, threadId, userId }: Pick<Schema.Struct.Type<typeof acceptArgs>, "profileId" | "threadId" | "userId">,
     writer: Writer
 ) {
-    if (chatId !== null) {
-        const seen = yield* Effect.promise(() => db.get(chatId));
-        return seen?.userId === userId || seen?.userId === writer.userId ? seen : null;
+    for (const owner of new Set([userId, writer.userId])) {
+        const erased = yield* Effect.promise(() =>
+            db
+                .query("oriStreamErasures")
+                .withIndex("by_user_and_thread", (q) => q.eq("userId", owner).eq("threadId", threadId))
+                .first()
+        );
+        if (erased !== null) {
+            return null;
+        }
     }
-    const existing = yield* findChat(db, userId, threadId);
+    const existing = yield* findChatOf(db, userId, threadId);
     if (existing !== null) {
         return existing;
     }
-    if (writer.kind === "signedIn") {
-        const moved = yield* findChat(db, writer.userId, threadId);
-        if (moved !== null) {
-            return moved.fromGuest === writer.guestId ? moved : null;
-        }
+    if (writer.kind === "signedIn" && (yield* findChat(db, writer.userId, threadId)) !== null) {
+        return null;
     }
     const empty = { length: 0, revision: 0 };
     const opened = yield* Effect.promise(() =>
@@ -163,6 +181,7 @@ const chatToOpen = Effect.fn("OriChats.chatToOpen")(function* chatToOpen(
             activity: empty,
             lastActiveAt: 0,
             message: empty,
+            profileId,
             saved: 0,
             threadId,
             userId: writer.userId,
@@ -173,7 +192,7 @@ const chatToOpen = Effect.fn("OriChats.chatToOpen")(function* chatToOpen(
     return yield* Effect.promise(() => db.get(opened));
 });
 
-/** A run opens with every message a person sends, so this is where a chat learns who last wrote in it, and when. */
+/** So a chat knows who last wrote in it, and when. */
 const noteMessage = (db: MutationCtx["db"], { _id, fromGuest }: Doc<"oriChats">, { kind }: Writer, now: number) =>
     Effect.promise(async () => {
         if (kind === "guest") {
@@ -183,60 +202,258 @@ const noteMessage = (db: MutationCtx["db"], { _id, fromGuest }: Doc<"oriChats">,
         }
     });
 
-/** Opens a run, or picks up the one with that id. Without a `chatId` the run has nowhere to write. */
-export const openRun = Effect.fn("OriChats.openRun")(function* openRun(
-    ctx: MutationCtx,
-    args: Schema.Struct.Type<typeof openRunArgs>
-) {
-    const { db } = ctx;
-    const { record, runId, startedAt, status, threadId, userId } = args;
+const runningIn = Effect.fn("OriChats.runningIn")(function* runningIn(db: QueryCtx["db"], chatId: Id<"oriChats">) {
     const now = yield* Clock.currentTimeMillis;
-    const existing = yield* findRunOf(db, userId, runId);
-    const writer = yield* writerOf(ctx, userId);
-    // Only here does a chat begin, so an erased account can't get one back.
-    if (writer === null) {
-        return { chatId: null, record: existing?.record ?? record };
-    }
-    if (existing !== null) {
-        yield* Effect.promise(() => db.patch(existing._id, { runningSince: now }));
-        const chat = yield* Effect.promise(() => db.get(existing.chatId));
-        // The run of a deleted chat stays with that chat, or trying it again would bring the chat back.
-        if (chat?.threadId !== threadId) {
-            return { chatId: null, record: existing.record };
-        }
-        yield* noteMessage(db, chat, writer, now);
-        return { chatId: chat._id, record: existing.record };
-    }
-    const chat = yield* chatToOpen(ctx, args, writer);
-    if (chat === null) {
-        return { chatId: null, record };
-    }
-    yield* noteMessage(db, chat, writer, now);
-    yield* Effect.promise(() =>
-        db.insert("oriChatRuns", {
-            chatId: chat._id,
-            record,
-            runId,
-            runningSince: now,
-            startedAt,
-            status,
-            userId: chat.userId,
-        })
+    return yield* Effect.promise(() =>
+        db
+            .query("oriChatRuns")
+            .withIndex("by_chatId_and_status_and_startedAt", (q) =>
+                q
+                    .eq("chatId", chatId)
+                    .eq("status", "running")
+                    .gt("startedAt", now - RUN_LIFETIME_MS)
+            )
+            .order("desc")
+            .first()
     );
-    return { chatId: chat._id, record };
 });
 
-const patchRecord = (record: string, patch: string) => JSON.stringify({ ...JSON.parse(record), ...JSON.parse(patch) });
+const runsFor = (db: QueryCtx["db"], chatId: Id<"oriChats">, messageId: string) =>
+    Effect.promise(() =>
+        db
+            .query("oriChatRuns")
+            .withIndex("by_chatId_and_messageId", (q) => q.eq("chatId", chatId).eq("messageId", messageId))
+            .collect()
+    );
 
-export const updateRun = Effect.fn("OriChats.updateRun")(function* updateRun(
-    db: MutationCtx["db"],
-    run: Doc<"oriChatRuns">,
-    { patch, status = run.status }: { patch: string; status?: Doc<"oriChatRuns">["status"] | undefined }
+/** Whether the person stopped a reply before the server heard of its message. */
+const stoppedAhead = (db: QueryCtx["db"], userId: string, runId: string) =>
+    Effect.promise(async () => {
+        const log = await db
+            .query("oriStreamRuns")
+            .withIndex("by_user_and_run", (q) => q.eq("userId", userId).eq("runId", runId))
+            .first();
+        return log?.cancelled === true;
+    });
+
+/**
+ * The first step of every message, before its capture or the model: all that follows hangs on the run it inserts. One
+ * transaction, so of two phones that send at once one gets the turn, and a deleted chat never comes back.
+ */
+export const accept = Effect.fn("OriChats.accept")(function* accept(
+    ctx: MutationCtx,
+    sent: Schema.Struct.Type<typeof acceptArgs>
 ) {
-    const record = patchRecord(run.record, patch);
+    const { db } = ctx;
+    const { messageId, profileId, runId, threadId, userId } = sent;
+    const writer = yield* writerOf(ctx, userId);
+    const chat = writer === null ? null : yield* chatToAcceptIn(ctx, sent, writer);
+    if (writer === null || chat === null) {
+        return { status: "gone" as const };
+    }
+    const repeated = yield* findRunOf(db, userId, runId);
+    if (
+        chat.profileId !== profileId ||
+        (repeated !== null && (repeated.chatId !== chat._id || repeated.messageId !== messageId))
+    ) {
+        return { status: "invalid" as const };
+    }
+    const before = yield* runsFor(db, chat._id, messageId);
+    if (before.some(({ status }) => status === "completed")) {
+        return { status: "settled" as const };
+    }
+    if ((yield* runningIn(db, chat._id)) !== null) {
+        return { status: "busy" as const };
+    }
+    if (repeated !== null) {
+        return { status: "settled" as const };
+    }
+    for (const { _id, stopped } of before) {
+        if (stopped) {
+            yield* Effect.promise(() => db.patch(_id, { stopped: undefined }));
+        }
+    }
+    const startedAt = yield* Clock.currentTimeMillis;
+    yield* noteMessage(db, chat, writer, startedAt);
+    const record = recordWith("{}", { runId, startedAt, status: "running", threadId });
+    const stopped = yield* stoppedAhead(db, userId, runId);
+    const run = yield* Effect.promise(() =>
+        db.insert("oriChatRuns", {
+            chatId: chat._id,
+            messageId,
+            record,
+            runId,
+            startedAt,
+            status: "running",
+            userId: chat.userId,
+            ...(stopped && { stopped }),
+        })
+    );
+    return { chatId: chat._id, record, run, status: "accepted" as const };
+});
+
+const settleCapture = Effect.fn("OriChats.settleCapture")(function* settleCapture(
+    ctx: MutationCtx,
+    { _id, takeAttemptId }: Run,
+    confirmed: boolean
+) {
     const now = yield* Clock.currentTimeMillis;
-    const begins = status === "running" && run.status !== "running";
-    yield* Effect.promise(() => db.patch(run._id, { record, status, ...(begins && { runningSince: now }) }));
+    yield* Effect.promise(() => settle(ctx, takeAttemptId ?? _id, confirmed, now));
+});
+
+/** Closes a run that is still open. One that ends without an answer gives its capture back in the same step. */
+export const endRun = Effect.fn("OriChats.endRun")(function* endRun(
+    ctx: MutationCtx,
+    run: Run,
+    status: Exclude<Run["status"], "completed" | "running">
+) {
+    if (run.status !== "running") {
+        return;
+    }
+    const finishedAt = yield* Clock.currentTimeMillis;
+    yield* settleCapture(ctx, run, false);
+    yield* Effect.promise(() =>
+        ctx.db.patch(run._id, { record: recordWith(run.record, { finishedAt, status }), status })
+    );
+});
+
+/** What the library says of its run. Only `saveRows` completes one, and one that ended stays as it ended. */
+export const updateRun = Effect.fn("OriChats.updateRun")(function* updateRun(
+    ctx: MutationCtx,
+    run: Run,
+    { patch, status }: { patch: string; status?: Run["status"] | undefined }
+) {
+    if (status !== undefined && status !== "completed" && status !== "running") {
+        yield* endRun(ctx, run, status);
+    }
+    const now = yield* Effect.promise(() => ctx.db.get(run._id));
+    if (now !== null) {
+        const record = recordWith(now.record, { status: now.status }, patch);
+        yield* Effect.promise(() => ctx.db.patch(run._id, { record }));
+    }
+});
+
+/** Takes back a message that was accepted and then refused, with the chat that began for it. */
+export const withdrawRun = Effect.fn("OriChats.withdrawRun")(function* withdrawRun(ctx: MutationCtx, run: Run) {
+    const { db } = ctx;
+    yield* settleCapture(ctx, run, false);
+    yield* Effect.promise(() => db.delete(run._id));
+    const chat = yield* Effect.promise(() => db.get(run.chatId));
+    const other = yield* Effect.promise(() =>
+        db
+            .query("oriChatRuns")
+            .withIndex("by_chatId_and_messageId", (q) => q.eq("chatId", run.chatId))
+            .first()
+    );
+    if (chat?.lastActiveAt === 0 && other === null) {
+        yield* Effect.promise(() => db.delete(chat._id));
+    }
+});
+
+/** A message is accepted a moment before the log of its reply opens. */
+const LOG_GRACE_MS = 20_000;
+
+/**
+ * Whether the process writing a reply died and left its run open. The log has the last word: its writer renews it for
+ * as long as it lives.
+ */
+const isDead = Effect.fn("OriChats.isDead")(function* isDead(
+    db: QueryCtx["db"],
+    { chatId, runId, startedAt, status }: Run
+) {
+    if (status !== "running") {
+        return false;
+    }
+    const log = yield* Effect.promise(() =>
+        db
+            .query("oriStreamRuns")
+            .withIndex("by_chat_and_run", (q) => q.eq("chatId", chatId).eq("runId", runId))
+            .first()
+    );
+    const now = yield* Clock.currentTimeMillis;
+    return log === null ? now - startedAt > LOG_GRACE_MS : log.endedAt !== null || log.leaseUntil < now;
+});
+
+export const deadRunIn = Effect.fn("OriChats.deadRunIn")(function* deadRunIn(
+    db: QueryCtx["db"],
+    userId: string,
+    threadId: string
+) {
+    const chat = yield* findChatOf(db, userId, threadId);
+    const run = chat === null ? null : yield* runningIn(db, chat._id);
+    return run !== null && (yield* isDead(db, run)) ? run._id : null;
+});
+
+/** Declares a reply dead if its writer is gone. False when it may still be alive. */
+export const buryRun = Effect.fn("OriChats.buryRun")(function* buryRun(ctx: MutationCtx, id: Id<"oriChatRuns">) {
+    const run = yield* Effect.promise(() => ctx.db.get(id));
+    if (run?.status !== "running") {
+        return true;
+    }
+    if (!(yield* isDead(ctx.db, run))) {
+        return false;
+    }
+    yield* endRun(ctx, run, "failed");
+    return true;
+});
+
+/** Before a chat goes, or the reservation of a reply under way would outlive it. */
+export const releaseRunning = Effect.fn("OriChats.releaseRunning")(function* releaseRunning(
+    ctx: MutationCtx,
+    chatId: Id<"oriChats">
+) {
+    const run = yield* runningIn(ctx.db, chatId);
+    if (run !== null) {
+        yield* settleCapture(ctx, run, false);
+    }
+});
+
+/** A reply that already ended keeps its answer. */
+export const stopRun = Effect.fn("OriChats.stopRun")(function* stopRun(
+    db: MutationCtx["db"],
+    userId: string,
+    runId: string
+) {
+    const run = yield* findRunOf(db, userId, runId);
+    if (run?.status === "running") {
+        yield* Effect.promise(() => db.patch(run._id, { stopped: true }));
+    }
+});
+
+const OUTCOME_RANK = { dropped: 0, saved: 1, undone: 2 } as const satisfies Record<Change["outcome"], number>;
+
+/** Reports repeat and arrive out of order, so an outcome only ever moves forward. False when one was not known. */
+const settleChanges = Effect.fn("OriChats.settleChanges")(function* settleChanges(
+    db: MutationCtx["db"],
+    chatId: Id<"oriChats">,
+    outcomes: readonly Change[]
+) {
+    const chat = yield* Effect.promise(() => db.get(chatId));
+    if (chat === null) {
+        return false;
+    }
+    let { saved, waiting } = chat;
+    let allKnown = true;
+    for (const { changeId, outcome, rowIds } of outcomes) {
+        const change = yield* findChange(db, chatId, changeId);
+        if (change === null) {
+            allKnown = false;
+            continue;
+        }
+        const before = change.outcome;
+        if (before !== undefined && OUTCOME_RANK[outcome] < OUTCOME_RANK[before]) {
+            continue;
+        }
+        yield* Effect.promise(() =>
+            db.patch(change._id, { outcome, ...(rowIds !== undefined && { rowIds: [...rowIds] }) })
+        );
+        saved += Number(outcome === "saved") - Number(before === "saved");
+        waiting -= Number(before === undefined);
+    }
+    if (saved !== chat.saved || waiting !== chat.waiting) {
+        yield* Effect.promise(() => db.patch(chatId, { saved, waiting }));
+    }
+    return allKnown;
 });
 
 /** Replaces a chat's rows of one kind, writing only `changed`. */
@@ -245,10 +462,15 @@ export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
     args: Schema.Struct.Type<typeof saveRowsArgs>
 ) {
     const { db } = ctx;
-    const { about, asked, changed, chatId, kind, length, title, userId, withdrawn } = args;
+    const { about, answer, asked, changed, chatId, kind, length, title, userId, withdrawn } = args;
     const chat = yield* Effect.promise(() => db.get(chatId));
     const writer = yield* writerOf(ctx, userId);
     if (chat === null || writer === null || (chat.userId !== userId && chat.userId !== writer.userId)) {
+        return { status: "gone" as const };
+    }
+    const run = yield* Effect.promise(() => db.get(args.run));
+    // A reply declared dead or stopped has no answer any more, though its process may only have been slow.
+    if (kind === "message" && (run?.status !== "running" || (run.stopped && answer !== null))) {
         return { status: "gone" as const };
     }
     const before = chat[kind];
@@ -302,6 +524,13 @@ export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
                   }
         )
     );
+    if (run !== null && answer !== null) {
+        yield* settleCapture(ctx, run, answer.useful);
+        const dropped = answer.dropped.map((changeId) => ({ changeId, outcome: "dropped" as const }));
+        yield* settleChanges(db, chatId, dropped);
+        const record = recordWith(run.record, { finishedAt: now, status: "completed" });
+        yield* Effect.promise(() => db.patch(run._id, { record, status: "completed" }));
+    }
     return { revision: after.revision, shorter: length < before.length, status: "saved" as const };
 });
 
@@ -323,12 +552,7 @@ export const trimRows = Effect.fn("OriChats.trimRows")(function* trimRows(
     return isDone;
 });
 
-const OUTCOME_RANK = { dropped: 0, saved: 1, undone: 2 } as const satisfies Record<Change["outcome"], number>;
-
-/**
- * Reports repeat and arrive out of order, so an outcome only ever moves forward. Changes the chat never proposed are
- * left out, and make the answer "unknown".
- */
+/** Changes the chat never proposed are left out, and make the answer "unknown". */
 export const recordOutcomes = Effect.fn("OriChats.recordOutcomes")(function* recordOutcomes(
     db: MutationCtx["db"],
     args: { outcomes: readonly Change[]; threadId: string; userId: string }
@@ -337,28 +561,7 @@ export const recordOutcomes = Effect.fn("OriChats.recordOutcomes")(function* rec
     if (chat === null) {
         return "gone" as const;
     }
-    let { saved, waiting } = chat;
-    let allKnown = true;
-    for (const { changeId, outcome, rowIds } of args.outcomes) {
-        const change = yield* findChange(db, chat._id, changeId);
-        if (change === null) {
-            allKnown = false;
-            continue;
-        }
-        const before = change.outcome;
-        if (before !== undefined && OUTCOME_RANK[outcome] < OUTCOME_RANK[before]) {
-            continue;
-        }
-        yield* Effect.promise(() =>
-            db.patch(change._id, { outcome, ...(rowIds !== undefined && { rowIds: [...rowIds] }) })
-        );
-        saved += Number(outcome === "saved") - Number(before === "saved");
-        waiting -= Number(before === undefined);
-    }
-    if (saved !== chat.saved || waiting !== chat.waiting) {
-        yield* Effect.promise(() => db.patch(chat._id, { saved, waiting }));
-    }
-    return allKnown ? ("recorded" as const) : ("unknown" as const);
+    return (yield* settleChanges(db, chat._id, args.outcomes)) ? ("recorded" as const) : ("unknown" as const);
 });
 
 export const findActiveRun = Effect.fn("OriChats.findActiveRun")(function* findActiveRun(
@@ -367,61 +570,30 @@ export const findActiveRun = Effect.fn("OriChats.findActiveRun")(function* findA
     threadId: string
 ) {
     const chat = yield* findChat(db, userId, threadId);
-    if (chat === null) {
-        return null;
-    }
-    const now = yield* Clock.currentTimeMillis;
-    const running = yield* Effect.promise(() =>
-        db
-            .query("oriChatRuns")
-            .withIndex("by_chatId_and_status_and_runningSince", (q) =>
-                q
-                    .eq("chatId", chat._id)
-                    .eq("status", "running")
-                    .gt("runningSince", now - RUN_LIFETIME_MS)
-            )
-            .order("desc")
-            .take(20)
-    );
-    return running.toSorted((one, other) => other.startedAt - one.startedAt).at(0) ?? null;
-});
-
-/** Keeps that the person stopped a reply, so its message never reads as one that failed. False when they did not. */
-export const noteStop = Effect.fn("OriChats.noteStop")(function* noteStop(
-    db: MutationCtx["db"],
-    { messageId, runId, userId }: { messageId: string; runId: string; userId: string }
-) {
-    const run = yield* findRunOf(db, userId, runId);
-    if (run === null) {
-        return false;
-    }
-    const logOf = (owner: string) =>
-        Effect.promise(() =>
-            db
-                .query("oriStreamRuns")
-                .withIndex("by_user_and_run", (q) => q.eq("userId", owner).eq("runId", runId))
-                .first()
-        );
-    // A guest's log can reach the account after its chat.
-    const log = (yield* logOf(userId)) ?? (yield* logOf(run.userId));
-    if (log?.cancelled !== true) {
-        return false;
-    }
-    yield* Effect.promise(() => db.patch(run._id, { stopped: messageId }));
-    return true;
+    return chat === null ? null : yield* runningIn(db, chat._id);
 });
 
 const STOPS = 500;
 
-export const stopsIn = (db: QueryCtx["db"], chatId: Id<"oriChats">) =>
-    Effect.promise(async () => {
-        const runs = await db
+/** The messages whose reply the person stopped. */
+export const stopsIn = Effect.fn("OriChats.stopsIn")(function* stopsIn(
+    db: QueryCtx["db"],
+    userId: string,
+    threadId: string
+) {
+    const chat = yield* findChatOf(db, userId, threadId);
+    if (chat === null) {
+        return [];
+    }
+    const runs = yield* Effect.promise(() =>
+        db
             .query("oriChatRuns")
-            .withIndex("by_chatId_and_status_and_runningSince", (q) => q.eq("chatId", chatId).eq("status", "aborted"))
+            .withIndex("by_chatId_and_stopped", (q) => q.eq("chatId", chat._id).eq("stopped", true))
             .order("desc")
-            .take(STOPS);
-        return runs.flatMap(({ stopped }) => (stopped === undefined ? [] : [stopped]));
-    });
+            .take(STOPS)
+    );
+    return runs.map(({ messageId }) => messageId);
+});
 
 /** Deletes a page of one of a deleted chat's tables. Returns true once nothing of the chat is left. */
 export const drainChatBatch = Effect.fn("OriChats.drainChatBatch")(function* drainChatBatch(
@@ -431,8 +603,7 @@ export const drainChatBatch = Effect.fn("OriChats.drainChatBatch")(function* dra
     const rows = () =>
         db.query("oriChatRows").withIndex("by_chatId_and_kind_and_position", (q) => q.eq("chatId", chatId));
     const changes = () => db.query("oriChatChanges").withIndex("by_chatId", (q) => q.eq("chatId", chatId));
-    const runs = () =>
-        db.query("oriChatRuns").withIndex("by_chatId_and_status_and_runningSince", (q) => q.eq("chatId", chatId));
+    const runs = () => db.query("oriChatRuns").withIndex("by_chatId_and_messageId", (q) => q.eq("chatId", chatId));
     const page = { ...PAGE, cursor: null };
     const left = yield* Effect.promise(async () => {
         if ((await rows().first()) !== null) {

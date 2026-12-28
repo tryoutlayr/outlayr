@@ -21,7 +21,7 @@ export default {
 ["close"]: RegisteredConvexFunction.register({ ...definitions["close"], handler: forward(definitions["close"].handler) }),
 ["cancel"]: RegisteredConvexFunction.register({ ...definitions["cancel"], handler: forward(definitions["cancel"].handler) }),
 ["endAbandoned"]: RegisteredConvexFunction.register({ ...definitions["endAbandoned"], handler: forward(definitions["endAbandoned"].handler) }),
-["eraseThread"]: RegisteredConvexFunction.register({ ...definitions["eraseThread"], handler: forward(definitions["eraseThread"].handler) }),
+["eraseChat"]: RegisteredConvexFunction.register({ ...definitions["eraseChat"], handler: forward(definitions["eraseChat"].handler) }),
 ["purge"]: RegisteredConvexFunction.register({ ...definitions["purge"], handler: forward(definitions["purge"].handler) }),
 ["sweep"]: RegisteredConvexFunction.register({ ...definitions["sweep"], handler: forward(definitions["sweep"].handler) }),
 ["read"]: RegisteredConvexFunction.register({ ...definitions["read"], handler: forward(definitions["read"].handler) }),

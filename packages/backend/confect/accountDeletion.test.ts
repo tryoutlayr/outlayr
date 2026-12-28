@@ -399,21 +399,22 @@ describe("deleting a guest by ID", () => {
             await ctx.db.insert("convertedPayments", { localId: "row", transferId: "transfer", userId });
             await ctx.db.insert("analyticsChoices", { deviceId: "phone", profileId: "personal", share: true, userId });
         });
-        const run = {
-            record: "{}",
+        const accepted = await t.mutation(internal.oriChats.accept, {
+            messageId: "message",
+            profileId: null,
             runId: "run",
-            startedAt: now,
-            status: "running" as const,
             threadId: "chat",
             userId,
-        };
-        await t.mutation(internal.oriChats.openRun, { ...run, chatId: null });
+        });
+        if (accepted.status !== "accepted") {
+            throw new Error(accepted.status);
+        }
         await t.mutation(internal.oriStreamLog.open, {
             batch: 0,
+            chatId: accepted.chatId,
             chunks: ["{}"],
             finished: false,
             runId: "run",
-            threadId: "chat",
             userId,
             writer: "writer",
         });

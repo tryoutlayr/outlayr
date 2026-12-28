@@ -14,25 +14,30 @@ import { authUserById } from "./lib/authUser";
 import { dieAsConvexError } from "./lib/convexError";
 import { refsTo } from "./lib/refsTo";
 import {
+    accept,
+    buryRun,
     chatsOf,
+    deadRunIn,
     drainChatBatch,
+    endRun,
     findActiveRun,
     findChat,
     findRun,
     findRunOf,
     loadRows,
-    noteStop,
-    openRun,
     recordOutcomes,
+    releaseRunning,
     saveRows,
     settledChanges,
     stopsIn,
     summaryOf,
     trimRows,
     updateRun,
+    withdrawRun,
 } from "./oriChats";
 import spec from "./oriChats.spec";
 import { eraseOriThreadStreams } from "./oriStreamLog";
+import { beginTurn } from "./voiceEntry";
 
 const refs = refsTo({ oriChats: spec });
 
@@ -47,13 +52,13 @@ const GUEST_CHAT_IDLE_MS = Duration.toMillis(Duration.days(90));
 const latest = FunctionImpl.make(
     spec,
     "latest",
-    Effect.fn("OriChats.latest")(function* latest() {
+    Effect.fn("OriChats.latest")(function* latest({ profileId }) {
         const ctx = yield* QueryCtx;
         const userId = yield* optionalBillingId(ctx);
         if (userId === null) {
             return null;
         }
-        const chat = yield* Effect.promise(() => chatsOf(ctx.db, userId).first());
+        const chat = yield* Effect.promise(() => chatsOf(ctx.db, userId, profileId).first());
         return chat === null ? null : summaryOf(chat);
     }, Effect.orDie)
 );
@@ -61,14 +66,14 @@ const latest = FunctionImpl.make(
 const list = FunctionImpl.make(
     spec,
     "list",
-    Effect.fn("OriChats.list")(function* list({ paginationOpts }) {
+    Effect.fn("OriChats.list")(function* list({ paginationOpts, profileId }) {
         const ctx = yield* QueryCtx;
         const userId = yield* optionalBillingId(ctx);
         if (userId === null) {
             return { continueCursor: Cursor.Cursor.make(""), isDone: true, page: [] };
         }
         const { continueCursor, isDone, page } = yield* Effect.promise(() =>
-            chatsOf(ctx.db, userId).paginate(paginationOpts)
+            chatsOf(ctx.db, userId, profileId).paginate(paginationOpts)
         );
         return { continueCursor: Cursor.Cursor.make(continueCursor), isDone, page: page.map(summaryOf) };
     }, Effect.orDie)
@@ -100,8 +105,9 @@ const forgetThread = Effect.fn("OriChats.forgetThread")(function* forgetThread(
     chatId: Id<"oriChats"> | undefined
 ) {
     // Every way of deleting a chat passes here, so its replies' logs go too.
-    yield* eraseOriThreadStreams(ctx, { threadId, userId });
+    yield* eraseOriThreadStreams(ctx, { chatId, threadId, userId });
     if (chatId !== undefined) {
+        yield* releaseRunning(ctx, chatId);
         yield* Effect.promise(() => ctx.db.delete(chatId));
         const drainId = yield* Effect.promise(() => ctx.db.insert("oriChatDrains", { chatId }));
         const scheduler = yield* Scheduler;
@@ -147,13 +153,85 @@ const outcomes = FunctionImpl.make(
     })
 );
 
-const noteStopMutation = FunctionImpl.make(
+/** A little longer than a dead process keeps its lease, so the first look usually settles it. */
+const BURY_AFTER = Duration.seconds(30);
+
+const acceptMutation = FunctionImpl.make(
     spec,
-    "noteStop",
-    Effect.fn("OriChats.noteStopMutation")(function* noteStopMutation(stop) {
-        const { db } = yield* MutationCtx;
-        return yield* noteStop(db, stop);
-    })
+    "accept",
+    Effect.fn("OriChats.acceptMutation")(function* acceptMutation(sent) {
+        const accepted = yield* accept(yield* MutationCtx, sent);
+        if (accepted.status === "accepted") {
+            const scheduler = yield* Scheduler;
+            const { run } = accepted;
+            yield* scheduler.runAfter(BURY_AFTER, refs.internal.oriChats.bury, { again: true, run });
+        }
+        return accepted;
+    }, Effect.orDie)
+);
+
+const spendTake = FunctionImpl.make(
+    spec,
+    "spendTake",
+    Effect.fn("OriChats.spendTake")(function* spendTake({ context, run, said, takeId, takeThreadId }) {
+        const ctx = yield* MutationCtx;
+        const turn = { context, inChat: true, mode: "final" as const, said, takeId, threadId: takeThreadId };
+        const begun = yield* beginTurn(ctx, turn);
+        if (begun === null) {
+            return null;
+        }
+        if (begun.reserved !== undefined) {
+            yield* Effect.promise(() => ctx.db.patch(run, { takeAttemptId: begun.reserved }));
+        }
+        return { adopts: begun.reuse ? begun.turnId : null };
+    }, Effect.orDie)
+);
+
+const withdraw = FunctionImpl.make(
+    spec,
+    "withdraw",
+    Effect.fn("OriChats.withdraw")(function* withdraw({ run: id }) {
+        const ctx = yield* MutationCtx;
+        const run = yield* Effect.promise(() => ctx.db.get(id));
+        if (run !== null) {
+            yield* withdrawRun(ctx, run);
+        }
+        return null;
+    }, Effect.orDie)
+);
+
+const end = FunctionImpl.make(
+    spec,
+    "end",
+    Effect.fn("OriChats.end")(function* end({ run: id }) {
+        const ctx = yield* MutationCtx;
+        const run = yield* Effect.promise(() => ctx.db.get(id));
+        if (run !== null) {
+            yield* endRun(ctx, run, "failed");
+        }
+        return null;
+    }, Effect.orDie)
+);
+
+const deadRun = FunctionImpl.make(
+    spec,
+    "deadRun",
+    Effect.fn("OriChats.deadRun")(function* deadRun({ threadId, userId }) {
+        const { db } = yield* QueryCtx;
+        return yield* deadRunIn(db, userId, threadId);
+    }, Effect.orDie)
+);
+
+const bury = FunctionImpl.make(
+    spec,
+    "bury",
+    Effect.fn("OriChats.bury")(function* bury({ again = false, run }) {
+        if (!(yield* buryRun(yield* MutationCtx, run)) && again) {
+            const scheduler = yield* Scheduler;
+            yield* scheduler.runAfter(BURY_AFTER, refs.internal.oriChats.bury, { again, run });
+        }
+        return null;
+    }, Effect.orDie)
 );
 
 const stopped = FunctionImpl.make(
@@ -161,8 +239,7 @@ const stopped = FunctionImpl.make(
     "stopped",
     Effect.fn("OriChats.stopped")(function* stopped({ threadId, userId }) {
         const { db } = yield* QueryCtx;
-        const chat = yield* findChat(db, userId, threadId);
-        return chat === null ? [] : yield* stopsIn(db, chat._id);
+        return yield* stopsIn(db, userId, threadId);
     })
 );
 
@@ -199,22 +276,14 @@ const saveRowsMutation = FunctionImpl.make(
     }, Effect.orDie)
 );
 
-const openRunMutation = FunctionImpl.make(
-    spec,
-    "openRun",
-    Effect.fn("OriChats.openRunMutation")(function* openRunMutation(run) {
-        return yield* openRun(yield* MutationCtx, run);
-    })
-);
-
 const updateRunMutation = FunctionImpl.make(
     spec,
     "updateRun",
     Effect.fn("OriChats.updateRunMutation")(function* updateRunMutation({ patch, runId, status, userId }) {
-        const { db } = yield* MutationCtx;
-        const run = yield* findRunOf(db, userId, runId);
+        const ctx = yield* MutationCtx;
+        const run = yield* findRunOf(ctx.db, userId, runId);
         if (run !== null) {
-            yield* updateRun(db, run, { patch, status });
+            yield* updateRun(ctx, run, { patch, status });
         }
         return null;
     })
@@ -235,15 +304,6 @@ const activeRun = FunctionImpl.make(
     Effect.fn("OriChats.activeRun")(function* activeRun({ threadId, userId }) {
         const { db } = yield* QueryCtx;
         return (yield* findActiveRun(db, userId, threadId))?.record ?? null;
-    })
-);
-
-const guestOf = FunctionImpl.make(
-    spec,
-    "guestOf",
-    Effect.fn("OriChats.guestOf")(function* guestOf({ threadId, userId }) {
-        const { db } = yield* QueryCtx;
-        return (yield* findChat(db, userId, threadId))?.fromGuest ?? null;
     })
 );
 
@@ -418,15 +478,15 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(remove),
     Layer.provide(reportOutcomes),
     Layer.provide(outcomes),
-    Layer.provide([noteStopMutation, recordOutcomesMutation, stopped]),
+    Layer.provide([acceptMutation, spendTake, withdraw, end]),
+    Layer.provide([deadRun, bury]),
+    Layer.provide([recordOutcomesMutation, stopped]),
     Layer.provide(loadRowsQuery),
     Layer.provide(saveRowsMutation),
-    Layer.provide(openRunMutation),
     Layer.provide(updateRunMutation),
     Layer.provide(getRun),
-    Layer.provide([activeRun, guestOf]),
-    Layer.provide(trimChat),
-    Layer.provide(drainChat),
+    Layer.provide(activeRun),
+    Layer.provide([trimChat, drainChat]),
     Layer.provide(resumeDrains),
     Layer.provide([forgetUser, serverTime, removeAll]),
     Layer.provide(removeGuestChats),

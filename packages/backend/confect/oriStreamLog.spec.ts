@@ -21,8 +21,8 @@ export default GroupSpec.make({ experimental_reuseContext: true })
             name: "open",
             args: () => ({
                 ...Batch,
+                chatId: Id("oriChats"),
                 runId: Schema.String,
-                threadId: Schema.String,
                 userId: Schema.String,
                 writer: Schema.String,
             }),
@@ -56,8 +56,8 @@ export default GroupSpec.make({ experimental_reuseContext: true })
     .addFunction(FunctionSpec.internalMutation({ name: "endAbandoned", args: () => Run, returns: () => Schema.Null }))
     .addFunction(
         FunctionSpec.internalMutation({
-            name: "eraseThread",
-            args: () => ({ threadId: Schema.String, userId: Schema.String }),
+            name: "eraseChat",
+            args: () => ({ chatId: Id("oriChats") }),
             returns: () => Schema.Null,
         })
     )

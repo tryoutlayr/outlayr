@@ -2,8 +2,8 @@ import { Table } from "@confect/core";
 import * as Schema from "effect/Schema";
 
 /**
- * A deleted chat. While this row exists its logs are closed and none opens: the phone never reuses a deleted chat's id.
- * Kept apart from the runs: a reply being written changes its run so often that a slower change to it always loses.
+ * A deleted chat. While this row exists no message is accepted for it, so one another phone sent before it heard of the
+ * delete cannot bring the chat back.
  */
 export default Table.make(() =>
     Schema.Struct({ erasedAt: Schema.Number, threadId: Schema.String, userId: Schema.String })

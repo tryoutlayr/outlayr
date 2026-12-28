@@ -396,6 +396,12 @@ export const groundedAnswer: (
 
     const { candidate } = outcome;
     const { categoryName, domain } = candidate;
+    const { accountScope } = args;
+    // What someone called their account is private. Only the name the company goes by is shared.
+    const keys =
+        accountScope === undefined
+            ? [candidate.key, ...knowledgeKeys(args.name, args.currency, candidate.merchantName)]
+            : knowledgeKeys(candidate.merchantName ?? "", accountScope);
     if (published && domain !== null && categoryName !== null) {
         const resolvedAt = yield* Clock.currentTimeMillis;
         yield* Effect.promise(() =>
@@ -403,12 +409,7 @@ export const groundedAnswer: (
                 categoryName,
                 domain,
                 emoji: candidate.emoji,
-                keys: [
-                    candidate.key,
-                    ...knowledgeKeys(args.name, args.accountScope ?? args.currency, candidate.merchantName).filter(
-                        isKnowledgeKey
-                    ),
-                ],
+                keys: keys.filter(isKnowledgeKey),
                 merchantName: candidate.merchantName ?? undefined,
                 modelId,
                 parentCategoryName: null,

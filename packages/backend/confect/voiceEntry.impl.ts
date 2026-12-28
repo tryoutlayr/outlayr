@@ -119,6 +119,7 @@ const parseTurn = Effect.fn("VoiceEntry.parseTurn")(function* parseTurn(turn: {
         card,
         captureAttemptId: turn.captureAttemptId,
         context: yield* sha256Hex(history ? askedOf(context, history) : encodePromptData(context)),
+        inChat: history !== undefined,
         mode,
         said: text,
         takeId,

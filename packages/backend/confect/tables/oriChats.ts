@@ -21,9 +21,11 @@ export default Table.make(() =>
         fromGuest: Schema.optional(Schema.String),
         /** When a guest last sent a message in it. Missing in an account's chat, which never expires. */
         guestActiveAt: Schema.optional(Schema.Number),
-        /** 0 until its first message is stored. The library opens a run before that, and a run needs its chat. */
+        /** 0 until its first message is stored. The message is accepted before that, and a run needs its chat. */
         lastActiveAt: Schema.Number,
         message: Rows,
+        /** The profile it was started in, whose ledger its changes are for. Null for the personal one. */
+        profileId: Schema.NullOr(Schema.String),
         /** How many of its changes are saved and not undone. */
         saved: Schema.Number,
         threadId: Schema.String,
@@ -37,4 +39,5 @@ export default Table.make(() =>
     .index("by_userId", ["userId"])
     .index("by_userId_and_fromGuest", ["userId", "fromGuest"])
     .index("by_userId_and_lastActiveAt", ["userId", "lastActiveAt"])
+    .index("by_userId_and_profileId_and_lastActiveAt", ["userId", "profileId", "lastActiveAt"])
     .index("by_userId_and_threadId", ["userId", "threadId"]);

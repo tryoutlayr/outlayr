@@ -383,10 +383,8 @@ describe("runGroundedLookup guards (ADR-11 order)", () => {
         );
 
         const rows = await t.run((ctx) => ctx.db.query("merchantKnowledge").collect());
-        expect(rows.map(({ domain, key }) => [key, domain]).sort()).toStrictEqual([
-            ["takenos|acve", "takenos.com"],
-            ["taquenos|acve", "takenos.com"],
-        ]);
+        // Nor is what the person called it, which another account would read.
+        expect(rows.map(({ domain, key }) => [key, domain])).toStrictEqual([["takenos|acve", "takenos.com"]]);
     });
 
     it("records spend without publishing a domain when the logo worker is unavailable", async () => {

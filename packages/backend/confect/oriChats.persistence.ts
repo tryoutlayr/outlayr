@@ -6,7 +6,7 @@ import type {
     TanStackMessageMetadata,
     ToolCall,
 } from "@tanstack/ai";
-import type { ActivityStore, AIPersistence, MessageStore, RunStore } from "@tanstack/ai-persistence";
+import type { ActivityStore, MessageStore, RunStore } from "@tanstack/ai-persistence";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -261,20 +261,42 @@ export class RowTooLarge extends Schema.TaggedError<RowTooLarge>()("RowTooLarge"
     }
 }
 
-export class RunNotOpened extends Schema.TaggedError<RunNotOpened>()("RunNotOpened", {}) {
+/** The answer was not stored: its chat was deleted, its reply was stopped, or it had been declared dead. */
+export class AnswerNotStored extends Schema.TaggedError<AnswerNotStored>()("AnswerNotStored", {}) {
     override get message(): string {
-        return "A chat can only be saved after its run is opened";
+        return "The reply ended before its answer was stored";
     }
 }
 
+export class NotAccepted extends Schema.TaggedError<NotAccepted>()("NotAccepted", {}) {
+    override get message(): string {
+        return "A chat can only be saved by a message that was accepted in it";
+    }
+}
+
+/** What `accept` answered for the message of this request. */
+interface Accepted {
+    readonly chatId: Id<"oriChats">;
+    readonly record: string;
+    readonly run: Id<"oriChatRuns">;
+}
+
+/** What a finished answer comes to: whether it is worth a capture, and the changes it replaced. */
+type Answer = NonNullable<Schema.Struct.Type<typeof saveRowsArgs>["answer"]>;
+
 /**
  * TanStack AI's stores over the `oriChats` tables, for one request of one person. `userId` comes from
- * `optionalBillingId`; every read and write is limited to it. `broughtBy` reads what a message proposes.
+ * `optionalBillingId`; every read and write is limited to it. `broughtBy` reads what a message proposes. Only a request
+ * whose message was accepted can write, and only in the chat it was accepted in.
  */
-export function oriPersistence(ctx: Pick<ActionCtx, "runMutation" | "runQuery">, userId: string, broughtBy: Reader) {
-    // The first one seen stays, so a request that outlives its chat can't write into another. Null when there is none.
-    const chatIds = new Map<string, Id<"oriChats"> | null>();
+export function oriPersistence(
+    ctx: Pick<ActionCtx, "runMutation" | "runQuery">,
+    userId: string,
+    broughtBy: Reader,
+    accepted: Accepted | null = null
+) {
     const known = { activity: new Map<string, Stored>(), message: new Map<string, Stored>() };
+    let answer: Answer | null = null;
 
     const loadPage = (threadId: string, kind: Kind, cursor: string | null) =>
         Effect.promise(() => ctx.runQuery(internal.oriChats.loadRows, { cursor, kind, threadId, userId }));
@@ -294,9 +316,6 @@ export function oriPersistence(ctx: Pick<ActionCtx, "runMutation" | "runQuery">,
                 bodies = [...first.bodies];
                 ({ cursor } = first);
             }
-        }
-        if (first.chatId !== null && !chatIds.has(threadId)) {
-            chatIds.set(threadId, first.chatId);
         }
         known[kind].set(threadId, { bodies, revision: first.revision });
         return bodies;
@@ -321,19 +340,17 @@ export function oriPersistence(ctx: Pick<ActionCtx, "runMutation" | "runQuery">,
         rows: readonly Row[],
         chat: Pick<Schema.Struct.Type<typeof saveRowsArgs>, "about" | "asked" | "title">
     ) {
-        const chatId = chatIds.get(threadId);
-        if (chatId === null) {
-            return;
+        if (accepted === null) {
+            return yield* new NotAccepted();
         }
-        if (chatId === undefined) {
-            return yield* new RunNotOpened();
-        }
+        const { chatId, run } = accepted;
+        const finished = kind === "message" ? answer : null;
         if (!known[kind].has(threadId)) {
             yield* load(threadId, kind);
         }
         const { bodies, revision } = known[kind].get(threadId) ?? { bodies: [], revision: 0 };
         const changed = rows.flatMap((row, position) => (row.body === bodies[position] ? [] : [{ ...row, position }]));
-        if (changed.length === 0 && rows.length === bodies.length) {
+        if (finished === null && changed.length === 0 && rows.length === bodies.length) {
             return;
         }
         for (const { body } of changed) {
@@ -349,11 +366,13 @@ export function oriPersistence(ctx: Pick<ActionCtx, "runMutation" | "runQuery">,
         const result = yield* Effect.promise(() =>
             ctx.runMutation(internal.oriChats.saveRows, {
                 ...chat,
+                answer: finished,
                 changed,
                 chatId,
                 kind,
                 length: rows.length,
                 revision,
+                run,
                 userId,
                 withdrawn: [...withdrawn],
             })
@@ -364,19 +383,26 @@ export function oriPersistence(ctx: Pick<ActionCtx, "runMutation" | "runQuery">,
         }
         if (result.status === "saved") {
             known[kind].set(threadId, { bodies: rows.map((row) => row.body), revision: result.revision });
+        } else if (finished !== null) {
+            return yield* new AnswerNotStored();
         }
     });
 
+    let ended: Promise<readonly [ReadonlyMap<string, typeof Outcome.Type>, readonly string[]]> | null = null;
+
     const messages: MessageStore = {
         async loadThread(threadId: string) {
-            const bodies = await runEdge(load(threadId, "message"));
+            // Nobody else writes in the chat while an accepted message is answered, so it is read once.
+            const read = accepted === null ? undefined : known.message.get(threadId)?.bodies;
+            const bodies = read ?? (await runEdge(load(threadId, "message")));
             if (bodies.length === 0) {
                 return [];
             }
-            const [settled, stops] = await Promise.all([
+            ended ??= Promise.all([
                 runEdge(settledIn(threadId)),
                 ctx.runQuery(internal.oriChats.stopped, { threadId, userId }),
             ]);
+            const [settled, stops] = await ended;
             return withOutcomes(withStops(bodies.map(decodeMessage), new Set(stops)), settled, broughtBy);
         },
         async saveThread(threadId, thread) {
@@ -406,23 +432,9 @@ export function oriPersistence(ctx: Pick<ActionCtx, "runMutation" | "runQuery">,
     };
 
     const runs: RunStore = {
-        async createOrResume(input) {
-            const { runId, startedAt, status = "running", threadId } = input;
-            const opened = await ctx.runMutation(internal.oriChats.openRun, {
-                chatId: chatIds.get(threadId) ?? null,
-                record: encodeRun({ ...input, status }),
-                runId,
-                startedAt,
-                status,
-                threadId,
-                userId,
-            });
-            // A run with no chat may write nowhere, not even into a chat that took over the thread id.
-            if (opened.chatId === null || !chatIds.has(threadId)) {
-                chatIds.set(threadId, opened.chatId);
-            }
-            return parseRun(opened.record);
-        },
+        // The run began when its message was accepted, before the library was asked anything.
+        createOrResume: () =>
+            accepted === null ? Promise.reject(new NotAccepted()) : Promise.resolve(parseRun(accepted.record)),
         async findActiveRun(threadId) {
             const record = await ctx.runQuery(internal.oriChats.activeRun, { threadId, userId });
             return record === null ? null : parseRun(record);
@@ -437,5 +449,11 @@ export function oriPersistence(ctx: Pick<ActionCtx, "runMutation" | "runQuery">,
         },
     };
 
-    return { stores: { activities, messages, runs } } satisfies AIPersistence;
+    return {
+        /** The next save of the messages holds the finished answer. */
+        answered: (finished: Answer) => {
+            answer = finished;
+        },
+        stores: { activities, messages, runs },
+    };
 }

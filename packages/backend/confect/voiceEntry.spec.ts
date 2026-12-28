@@ -245,6 +245,7 @@ export default GroupSpec.make()
                 card: Schema.optional(Schema.Number),
                 captureAttemptId: Schema.optional(Schema.String),
                 context: Schema.String,
+                inChat: Schema.optional(Schema.Boolean),
                 mode: Schema.Literals(["preview", "final", "paid"]),
                 said: Schema.String,
                 takeId: Schema.optional(Schema.String),

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import { internal } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
 import type { ActionCtx } from "../convex/_generated/server";
 import schema from "../convex/schema";
 import { eraseOriStreams, eraseOriThreadStreams } from "./oriStreamLog";
@@ -52,12 +53,30 @@ async function setup() {
             request: new Request(`https://x.test/ori?runId=${runId}`, { headers: { "Last-Event-ID": offset } }),
             userId,
         });
+    const chats = new Map<string, Id<"oriChats">>();
+    for (const userId of [daniel, stranger]) {
+        for (const threadId of ["another", "chat", "gone", "kept"]) {
+            const empty = { length: 0, revision: 0 };
+            const chat = { activity: empty, lastActiveAt: 1, message: empty, profileId: null, saved: 0, waiting: 0 };
+            chats.set(
+                `${userId} ${threadId}`,
+                await t.run(({ db }) => db.insert("oriChats", { ...chat, threadId, userId }))
+            );
+        }
+    }
+    const chatOf = (userId: string, threadId: string) => {
+        const chatId = chats.get(`${userId} ${threadId}`);
+        if (chatId === undefined) {
+            throw new Error(`No chat ${threadId}`);
+        }
+        return chatId;
+    };
     const produce = (userId = daniel, { on = ctx, runId = "r", threadId = "chat" } = {}) => {
         const abortController = new AbortController();
         const log = oriStreamLog(on, {
             request: new Request("https://x.test/ori", { headers: { "X-Run-Id": runId }, method: "POST" }),
             userId,
-            writer: { abortController, threadId },
+            writer: { abortController, chatId: chatOf(daniel === userId ? daniel : stranger, threadId) },
         });
         return { abortController, log };
     };
@@ -84,7 +103,11 @@ async function setup() {
             runs: (await db.query("oriStreamRuns").collect()).length,
         }));
     const eraseThread = (threadId: string) =>
-        t.run((mutation) => Effect.runPromise(eraseOriThreadStreams(mutation, { threadId, userId: daniel })));
+        t.run(async (mutation) => {
+            const chatId = chatOf(daniel, threadId);
+            await Effect.runPromise(eraseOriThreadStreams(mutation, { chatId, threadId, userId: daniel }));
+            await mutation.db.delete(chatId);
+        });
     /** As when the server was down or the job failed. */
     const loseJobs = () =>
         t.run(async ({ db, scheduler }) => {
@@ -403,7 +426,7 @@ test("deleting a person erases every log of theirs, and nothing writes one back"
     await live.log.append(Array.from({ length: 1200 }, () => text("a")));
     await produce(daniel, { runId: "short" }).log.append([text("a")]);
     await produce(stranger).log.append([text("a")]);
-    await eraseThread("another chat");
+    await eraseThread("another");
 
     await t.run(({ db }) => db.insert("accountDeletionJobs", accountDeletionJob(daniel)));
     const eraseBatch = () => t.run((ctx) => Effect.runPromise(eraseOriStreams(ctx, daniel)));

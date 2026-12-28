@@ -18,7 +18,7 @@ const ASK = {
     shareAnalytics: false,
 };
 
-const outside = vi.fn(() => Promise.resolve(new Response("{}", { status: 400 })));
+const outside = vi.fn((..._: Parameters<typeof fetch>) => Promise.resolve(new Response("{}", { status: 400 })));
 
 function setUp() {
     const t = convexTest(schema, modules);
@@ -57,6 +57,24 @@ describe("accountBrand.find", () => {
         // The search failed, so asking again has to search again.
         await pro.action(api.accountBrand.find, ASK);
         expect(outside.mock.calls.length).toBeGreaterThan(asked);
+    });
+
+    it("the search never gets the numbers someone said with a company, nor a whole sentence", async () => {
+        const t = setUp();
+        const pro = authenticatedAs(t, await seedProUser(t));
+        const sent = () => outside.mock.calls.map((call) => JSON.stringify(call)).join("\n");
+
+        await pro.action(api.accountBrand.find, { ...ASK, company: "N26 #4821 DE89 3704-0044 me@mail.com" });
+        expect(sent()).toContain("N26");
+        expect(sent()).not.toMatch(/4821|DE89|3704|0044|mail/u);
+
+        outside.mockClear();
+        const company = "what we put aside for Sofia's college";
+        await expect(pro.action(api.accountBrand.find, { ...ASK, company })).resolves.toStrictEqual({
+            answered: true,
+            brand: null,
+        });
+        expect(outside).not.toHaveBeenCalled();
     });
 
     it("answers from the shared list only with a website a search confirmed for an account", async () => {
