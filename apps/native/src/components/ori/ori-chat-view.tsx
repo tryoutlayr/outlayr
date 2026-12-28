@@ -283,6 +283,7 @@ function Conversation({
     const now = new Date(useNow());
     const list = useRef<LegendListRef>(null);
     const [height, setHeight] = useState(0);
+    const [ready, setReady] = useState(false);
     const news = reopened && today?.result?.kind === "matters" ? today.result : null;
     const items = itemsOf(chat, news !== null, now, zone);
     const [shown] = useState(() => new Set(reopened ? items.map(({ id }) => id) : []));
@@ -291,9 +292,11 @@ function Conversation({
     const settled = draft?.settled === true;
     const latest = items.findLastIndex(({ kind }) => kind === "turn");
     const landing = headerHeight + Math.round(height * LANDING);
+    // Without a `viewPosition` the list puts its last row at the bottom, and an answer would open past its start.
+    const place = { index: latest, viewOffset: landing, viewPosition: 0 };
 
     useOnChange([chat.turns.at(-1)?.id], () => {
-        void list.current?.scrollToIndex({ animated: !reducedMotion, index: latest, viewOffset: landing });
+        void list.current?.scrollToIndex({ ...place, animated: !reducedMotion });
         return undefined;
     });
 
@@ -344,17 +347,14 @@ function Conversation({
                             data={items}
                             getItemType={({ kind }: Item) => kind}
                             // The list stays hidden until this scroll ends, and a new chat has nowhere to scroll.
-                            initialScrollIndex={reopened ? { index: latest, viewOffset: landing } : undefined}
+                            initialScrollIndex={reopened ? place : undefined}
                             keyExtractor={({ id }: Item) => id}
                             keyboardDismissMode="on-drag"
                             keyboardShouldPersistTaps="handled"
                             // On iOS the first scroll runs before the rows are measured and stops short of the message.
                             onReady={() => {
-                                void list.current?.scrollToIndex({
-                                    animated: false,
-                                    index: latest,
-                                    viewOffset: landing,
-                                });
+                                void list.current?.scrollToIndex({ ...place, animated: false });
+                                setReady(true);
                             }}
                             ref={list}
                             renderItem={({ item }: { item: Item }) => (
@@ -362,6 +362,8 @@ function Conversation({
                             )}
                             scrollIndicatorInsets={{ top: headerHeight }}
                             showsVerticalScrollIndicator={false}
+                            // After the photo picker, UIKit draws the header too tall until the list changes its size.
+                            style={{ marginBottom: ready ? 0 : 1 }}
                         />
                     </ShownRowsContext>
                 )}
@@ -412,17 +414,33 @@ function Opening({
     const [height, setHeight] = useState(0);
     const phases = { listening: "listening", off: "idle", starting: "starting" } as const;
     const phase = phases[voice];
+    const result = today?.result ?? null;
+    const news = voice === "off" && text === "" && result?.kind !== "nothing" ? result : null;
+    // With large text it would leave the news a single line.
+    const footScrolls = useAccessibilityTextSize() && news !== null;
+    const foot =
+        voice === "off" && !typing ? (
+            <>
+                <ResumeRow onResume={on.resume} unsaved={unsaved} />
+                <View className="px-6 py-2">
+                    <Button className="rounded-full" fullWidth onPress={on.manual} size="lg" variant="secondary">
+                        {t("voice.action.manual")}
+                    </Button>
+                </View>
+            </>
+        ) : null;
     return (
         <OriStage level={level} state={voice === "listening" ? "listening" : "idle"}>
             <View className="flex-1" style={{ paddingTop: headerHeight }}>
                 <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
-                    {voice === "off" && today !== undefined && today.result?.kind !== "nothing" ? (
+                    {voice === "off" && today !== undefined && result?.kind !== "nothing" ? (
                         <OriTodayView
                             {...today}
                             examples={examples}
+                            foot={footScrolls ? foot : undefined}
                             onExample={on.tryExample}
                             onOpen={on.open}
-                            result={text === "" ? today.result : null}
+                            result={news}
                             underBar
                             zone={zone}
                         />
@@ -441,22 +459,7 @@ function Opening({
                         </Pressable>
                     )}
                 </View>
-                {voice === "off" && !typing ? (
-                    <>
-                        <ResumeRow onResume={on.resume} unsaved={unsaved} />
-                        <View className="px-6 py-2">
-                            <Button
-                                className="rounded-full"
-                                fullWidth
-                                onPress={on.manual}
-                                size="lg"
-                                variant="secondary"
-                            >
-                                {t("voice.action.manual")}
-                            </Button>
-                        </View>
-                    </>
-                ) : null}
+                {footScrolls ? null : foot}
             </View>
         </OriStage>
     );

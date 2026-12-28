@@ -87,6 +87,28 @@ export function useOriTurns(
     };
     const wholeOf = (reply: WholeReply): Shown<WholeReply> =>
         reply.kind === "changed" ? { ...reply, changes: reply.changes.map(pastOf) } : reply;
+    /** The server names no change for a photo of installments, so what its form saved is told under the message. */
+    const plansOf = (id: string): Shown<WholeReply> | null => {
+        const fate = outcomes.get(id);
+        if (fate !== "saved" && fate !== "undone") {
+            return null;
+        }
+        const rows = rowsOf.get(id)?.flatMap((rowId) => {
+            const row = savedRows.get(rowId);
+            return row === undefined ? [] : [{ key: rowId, ...row }];
+        });
+        const changes = rows?.map(({ deleted, key, money, name }): OriPastChange => ({
+            fate: fate === "saved" && deleted ? "deleted" : fate,
+            key,
+            money: money && { ...money, currency: money.currency ?? currency },
+            name,
+        }));
+        return {
+            changes: changes?.length ? changes : [{ fate, key: id, money: null, name: "" }],
+            kind: "changed",
+            touched: [],
+        };
+    };
     const replyOf = (reply: ChatReply): OriChatReply => {
         switch (reply.kind) {
             case "unkept": {
@@ -109,7 +131,7 @@ export function useOriTurns(
             id,
             photo: shown,
             photoGone: photo && shown === null,
-            reply: replyOf(reply),
+            reply: (reply.kind === "missed" && reply.handoff !== null ? plansOf(id) : null) ?? replyOf(reply),
             text,
         };
     };

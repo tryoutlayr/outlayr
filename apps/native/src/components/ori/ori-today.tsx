@@ -6,7 +6,7 @@ import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import type { Href } from "expo-router";
 import { Button } from "panelui-native/components/button";
 import { useRef, useState } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { AccessibilityInfo, Keyboard, Pressable, ScrollView, View } from "react-native";
 import type { ScrollViewInstance } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
@@ -407,6 +407,8 @@ interface ContentProps extends Actions {
     /** What is left under Ori. */
     room: number;
     inset: number;
+    /** What follows everything, scrolled with it, as wide as the screen. */
+    foot?: ReactNode;
 }
 
 function Content({
@@ -418,6 +420,7 @@ function Content({
     keyboard,
     room,
     inset,
+    foot,
     ...actions
 }: ContentProps) {
     const words = useWording(result, zone);
@@ -534,6 +537,7 @@ function Content({
                             />
                         ) : null}
                     </Animated.View>
+                    {foot ? <View className="-mx-6">{foot}</View> : null}
                 </>
             )}
         </ScrollView>
