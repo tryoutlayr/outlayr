@@ -104,6 +104,22 @@ describe("scannedOrder", () => {
     });
 });
 
+describe("a plan every 30 days", () => {
+    it("keeps the scan's dates and takes the purchase date from a row 0 that costs nothing", () => {
+        const { order, schedule, scanned } = replayed(
+            cashea([
+                row(0, "2026-12-06", 0, true),
+                row(1, "2027-01-05", 30, false),
+                row(2, "2027-02-04", 30, false),
+                row(3, "2027-03-06", 30, false),
+            ])
+        );
+        expect(schedule).toStrictEqual(scanned.slice(1));
+        expect(order.price).toBe(90);
+        expect(order.purchaseDay).toStrictEqual(day(2026, 12, 6));
+    });
+});
+
 describe("installment seed param", () => {
     it("round trips a scanned order's draft and fees, edits included, with no account to pay from", () => {
         const { order } = replayed(

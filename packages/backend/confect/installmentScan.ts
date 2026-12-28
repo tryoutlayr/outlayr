@@ -4,6 +4,9 @@ import { imagePart } from "@outlayr/ai/parts";
 import { decimalsFor } from "@outlayr/money/currency";
 import { EVERY_OPTIONS, UPFRONT_SHARES } from "@outlayr/money/installment-draft";
 import { splitTotal } from "@outlayr/money/installments";
+import type { InstallmentInterval } from "@outlayr/money/installments";
+import { DAY_MS, fixedOffset } from "@outlayr/money/ledger-zone";
+import { zonedCalendar } from "@outlayr/money/zoned-calendar";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -21,7 +24,8 @@ const MIN_CADENCE_DAYS = 7;
 const MAX_CADENCE_DAYS = 31;
 const MAX_YEARS_AWAY = 5;
 const ANCHOR_AHEAD_DAYS = 45;
-const DAY_MS = 86_400_000;
+const MAX_PRINTED_EVERY = { days: 366, months: 12 };
+const { addLocalMonths } = zonedCalendar({ offsetAt: fixedOffset(0), timeZone: "UTC" });
 
 export type PlanContext = Omit<LedgerContext, "categoryTree">;
 
@@ -36,6 +40,7 @@ export const ModelOrder = Schema.Struct({
     cuotasLeft: Schema.NullOr(Schema.Finite),
     currency: Schema.NullOr(Schema.String),
     feeDue: Schema.NullOr(Schema.Finite),
+    interval: Schema.NullOr(Schema.Struct({ every: Schema.Finite, kind: Schema.Literals(["days", "months"]) })),
     name: Schema.NullOr(Schema.String),
     paidSoFar: Schema.NullOr(Schema.Finite),
     price: Schema.NullOr(Schema.Finite),
@@ -61,6 +66,7 @@ export const ModelOutput = Schema.Struct({ found: Schema.Boolean, orders: Schema
 export type ModelOrder = typeof ModelOrder.Type;
 export type ModelOutput = typeof ModelOutput.Type;
 type ModelRow = ModelOrder["rows"][number];
+type PrintedInterval = Extract<InstallmentInterval, { every: number }>;
 type PlannedRow = (typeof InstallmentPlanDraft.Type)["rows"][number];
 
 const INSTALLMENT_INSTRUCTIONS = [
@@ -68,8 +74,9 @@ const INSTALLMENT_INSTRUCTIONS = [
     "The accompanying JSON describes the ledger. If no installment order has readable payments or totals, return found false and orders []. Otherwise return found true.",
     'Use one entry per purchase. Reconcile overlapping screenshots and lists ("Tus pagos", "Próximos pagos") with the detail view by order number, purchase date, price and payment dates. Keep distinct orders at the same store separate. Include each payment once, carrying forward its printed year, paid mark and fee. Never invent missing rows.',
     'name is the order\'s purchase as printed: the store, product or order title ("Crocs", "Movilmar"), or null when none is shown. provider is the app or lender running the plan, written the way it brands itself ("Cashea"), or null when it is not shown; on a list from one app, every order has that app as provider.',
-    'rows are the payments of the order printed with a due date, the down payment included, in the order shown. sequence is 0 for the down payment made at purchase ("Inicial", "Pago inicial", "Down payment") and 1, 2, 3 and so on for the installments ("Cuota 1"), by their printed number ("Cuota 2 de 6" is 2) or else their position across the whole order. Never restart numbering at a screenshot boundary. An order without a down payment has no row 0.',
+    'rows are the payments of the order printed with a due date, the down payment included, in the order shown. sequence is 0 for the down payment made at purchase ("Inicial", "Pago inicial", "Down payment") and 1, 2, 3 and so on for the installments ("Cuota 1"), by their printed number ("Cuota 2 de 6" is 2) or else their position across the whole order. A lone next payment follows the paid ones ("Paid 1 of 4", "Next payment" is 2). Never restart numbering at a screenshot boundary. An order without a down payment has no row 0.',
     'cuotaCount is the total number of installments the order has when printed ("Cuota 2 de 6" is 6), else null.',
+    'interval is how often the installments fall, only when the screen says it in words: "every 30 days" or "cada 30 días" is every 30, kind days; "monthly", "mensual" or "cada mes" is every 1, kind months; "weekly" or "semanal" is 7 days, "every two weeks" is 14 days, "quincenal" or "twice a month" is 15 days. Otherwise null. Never work it out from the dates.',
     'month and day are the row\'s due date as printed ("8 de Jun" is month 6, day 8; a list grouped under "15 de noviembre" dates its rows November 15). year is the printed year, or null when the date prints none; never guess a year.',
     'amount is the positive principal of that payment in major units. fee is its explicit late fee or surcharge ("$25.00" over "$21.00 + $4.00" means amount 21, fee 4), otherwise 0. Never infer a fee from unequal payments or rounding. Exclude balances, totals, rewards ("Sumas 23") and banners.',
     'paid is true only for a payment marked as done ("Aprobado", "Pagado", "Paid", a check mark); an upcoming, pending, due today or overdue one (often red) is false.',
@@ -127,6 +134,24 @@ function validFee(fee: number): number {
     return Number.isFinite(fee) && fee > 0 && fee <= MAX_AMOUNT ? fee : 0;
 }
 
+function printedInterval({ interval }: ModelOrder): PrintedInterval | null {
+    return interval !== null &&
+        Number.isInteger(interval.every) &&
+        interval.every >= 1 &&
+        interval.every <= MAX_PRINTED_EVERY[interval.kind]
+        ? interval
+        : null;
+}
+
+function stepDay(ms: number, { every, kind }: PrintedInterval, steps: number): number {
+    return kind === "days" ? ms + steps * every * DAY_MS : addLocalMonths(ms, steps * every).getTime();
+}
+
+function printedPurchase(order: ModelOrder, todayMs: number): number | null {
+    const { purchaseDay: day, purchaseMonth: month, purchaseYear: year } = order;
+    return day !== null && month !== null ? resolveDay({ day, month, year }, null, todayMs) : null;
+}
+
 function scheduleRows(order: ModelOrder, todayMs: number): PlannedRow[] | null {
     const rows = reconcileRows(order.rows);
     if (rows === null) {
@@ -172,7 +197,17 @@ function scheduleRows(order: ModelOrder, todayMs: number): PlannedRow[] | null {
         last.row.sequence > first.row.sequence
             ? Math.round((last.ms - first.ms) / DAY_MS / (last.row.sequence - first.row.sequence))
             : EVERY_OPTIONS.days14.every;
-    const cadenceMs = Math.min(MAX_CADENCE_DAYS, Math.max(MIN_CADENCE_DAYS, spanDays)) * DAY_MS;
+    const spacing: PrintedInterval = {
+        every: Math.min(MAX_CADENCE_DAYS, Math.max(MIN_CADENCE_DAYS, spanDays)),
+        kind: "days",
+    };
+    const printed = printedInterval(order);
+    // The printed dates win: an interval that misses one of them is not used.
+    const interval =
+        printed !== null &&
+        cuotas.every(({ ms, row }) => stepDay(first.ms, printed, row.sequence - first.row.sequence) === ms)
+            ? printed
+            : null;
     const firstUnpaid = cuotas.find(({ row }) => !row.paid)?.row.sequence ?? last.row.sequence + 1;
     const planned = Array.from({ length: count }, (_, index): PlannedRow => {
         const sequence = index + 1;
@@ -187,27 +222,39 @@ function scheduleRows(order: ModelOrder, todayMs: number): PlannedRow[] | null {
             };
         }
         const anchor = cuotas.findLast(({ row }) => row.sequence < sequence) ?? first;
+        // Stepped from the first date, so a month that ends early does not shorten the ones after it.
+        const from = interval === null ? anchor : first;
         return {
             amount: anchor.row.amount,
-            dueDate: isoDay(anchor.ms + (sequence - anchor.row.sequence) * cadenceMs),
+            dueDate: isoDay(stepDay(from.ms, interval ?? spacing, sequence - from.row.sequence)),
             fee: 0,
             paid: sequence < firstUnpaid,
             sequence,
         };
     });
     const upfrontRow = dated.find(({ row }) => row.sequence === 0);
-    return upfrontRow === undefined
-        ? planned
-        : [
-              {
-                  amount: upfrontRow.row.amount,
-                  dueDate: isoDay(upfrontRow.ms),
-                  fee: validFee(upfrontRow.row.fee),
-                  paid: upfrontRow.row.paid,
-                  sequence: 0,
-              },
-              ...planned,
-          ];
+    if (upfrontRow !== undefined) {
+        return [
+            {
+                amount: upfrontRow.row.amount,
+                dueDate: isoDay(upfrontRow.ms),
+                fee: validFee(upfrontRow.row.fee),
+                paid: upfrontRow.row.paid,
+                sequence: 0,
+            },
+            ...planned,
+        ];
+    }
+    const start = interval === null ? null : Math.min(todayMs, stepDay(first.ms, interval, -first.row.sequence));
+    const bought = printedPurchase(order, todayMs);
+    const purchaseMs =
+        bought !== null && bought <= todayMs && isoDay(bought) <= (planned[0]?.dueDate ?? "") ? bought : start;
+    return purchaseMs === null ? planned : [purchaseRow(purchaseMs), ...planned];
+}
+
+// The apps take the purchase date from row 0. Without one they guess it, from a list with no "every 30 days".
+function purchaseRow(ms: number): PlannedRow {
+    return { amount: 0, dueDate: isoDay(ms), fee: 0, paid: true, sequence: 0 };
 }
 
 const SUMMARY_SHARES = [...UPFRONT_SHARES, 0];
@@ -220,8 +267,7 @@ function purchaseTime(order: ModelOrder, todayMs: number, upfront?: ModelRow) {
     if (upfront) {
         return resolveDay({ ...upfront, year: upfront.year ?? order.purchaseYear }, null, todayMs);
     }
-    const { purchaseDay: day, purchaseMonth: month, purchaseYear: year } = order;
-    return day !== null && month !== null ? (resolveDay({ day, month, year }, null, todayMs) ?? todayMs) : todayMs;
+    return printedPurchase(order, todayMs) ?? todayMs;
 }
 
 function summaryRows(output: ModelOrder, todayMs: number, currency: string, upfront?: ModelRow): PlannedRow[] | null {
@@ -259,8 +305,11 @@ function summaryRows(output: ModelOrder, todayMs: number, currency: string, upfr
     if (purchaseMs === null) {
         return null;
     }
-    const cadenceMs = EVERY_OPTIONS.days14.every * DAY_MS;
-    const dueByToday = Math.max(0, Math.floor((todayMs - purchaseMs) / cadenceMs));
+    const printed = printedInterval(output);
+    const dueMs = Array.from({ length: MAX_INSTALLMENTS }, (_, index) =>
+        stepDay(purchaseMs, printed ?? EVERY_OPTIONS.days14, index + 1)
+    );
+    const dueByToday = dueMs.filter((ms) => ms <= todayMs).length;
     // A printed deposit fixes the financed total even if the count is missing.
     const printedCount = output.cuotaCount;
     let totals: number[];
@@ -303,23 +352,24 @@ function summaryRows(output: ModelOrder, todayMs: number, currency: string, upfr
     const paidCuotas = best.fitted.length - cuotasLeft;
     const cuotas = best.fitted.map((amount, index) => ({
         amount: amount / scale,
-        dueDate: isoDay(purchaseMs + (index + 1) * cadenceMs),
+        dueDate: isoDay(dueMs[index] ?? purchaseMs),
         fee: index === paidCuotas ? fee : 0,
         paid: index < paidCuotas,
         sequence: index + 1,
     }));
-    return best.upfrontMinor > 0
-        ? [
-              {
-                  amount: best.upfrontMinor / scale,
-                  dueDate: isoDay(purchaseMs),
-                  fee: validFee(upfront?.fee ?? 0),
-                  paid: upfront?.paid ?? true,
-                  sequence: 0,
-              },
-              ...cuotas,
-          ]
-        : cuotas;
+    if (best.upfrontMinor > 0) {
+        return [
+            {
+                amount: best.upfrontMinor / scale,
+                dueDate: isoDay(purchaseMs),
+                fee: validFee(upfront?.fee ?? 0),
+                paid: upfront?.paid ?? true,
+                sequence: 0,
+            },
+            ...cuotas,
+        ];
+    }
+    return printed === null ? cuotas : [purchaseRow(purchaseMs), ...cuotas];
 }
 
 export function normalizePlan(order: ModelOrder, context: PlanContext): typeof InstallmentPlanDraft.Type | null {
@@ -451,6 +501,7 @@ function combineOrders(seen: ModelOrder, order: ModelOrder, ledgerCurrency: stri
         cuotasLeft: seen.cuotasLeft ?? order.cuotasLeft,
         currency: seen.currency ?? order.currency,
         feeDue: seen.feeDue ?? order.feeDue,
+        interval: seen.interval ?? order.interval,
         paidSoFar: seen.paidSoFar ?? order.paidSoFar,
         price: seen.price ?? order.price,
         purchaseDay: seen.purchaseDay ?? order.purchaseDay,
