@@ -28,8 +28,8 @@ export class AdoptionEngineError extends Schema.TaggedError<AdoptionEngineError>
 const attempt = <A>(operation: typeof AdoptionEngineOperation.Type, run: () => PromiseLike<A>) =>
     Effect.tryPromise({ catch: (cause) => new AdoptionEngineError({ cause, operation }), try: run });
 
-const pullPage = (pull: PullFn, cursor: number) =>
-    pull({ cursor, limit: PULL_PAGE_LIMIT }).pipe(
+const pullPage = (pull: PullFn, cursor: number, tables?: readonly SyncedTable[]) =>
+    pull({ cursor, limit: PULL_PAGE_LIMIT, ...(tables && { tables }) }).pipe(
         Effect.mapError((cause) => new AdoptionEngineError({ cause, operation: "pull" }))
     );
 
@@ -41,11 +41,14 @@ function rowKey(table: SyncedTable, localId: string): string {
     return `${table}\0${localId}`;
 }
 
-const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(function* readAccountLog(pull: PullFn) {
+export const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(function* readAccountLog(
+    pull: PullFn,
+    tables?: readonly SyncedTable[]
+) {
     const latest = new Map<string, PulledRow>();
     let cursor = 0;
     for (;;) {
-        const page = yield* pullPage(pull, cursor);
+        const page = yield* pullPage(pull, cursor, tables);
         // A null answer means the session died, not that the account is empty: adoption must stop, not wipe.
         if (page === null) {
             return yield* new AdoptionEngineError({ cause: new Error("signed out"), operation: "pull" });
@@ -63,14 +66,14 @@ const readAccountLog = Effect.fn("AdoptionEngine.readAccountLog")(function* read
     }
 });
 
-// A tombstone is not content: an account whose every row was deleted has nothing to preserve, and calling it
-// `populated` would ask the user to choose between their ledger and an empty one.
+// Tombstones and settings are not content: a first sync writes the time zone on its own, and calling that `populated`
+// would replace an untouched phone's categories with none, or ask to choose between a ledger and an empty one.
 export const accountLedgerState = Effect.fn("AdoptionEngine.accountLedgerState")(function* accountLedgerState(
     pull: PullFn
 ) {
     const log = yield* readAccountLog(pull);
     for (const row of log.values()) {
-        if (row.deletedAt === null) {
+        if (row.deletedAt === null && row.table !== "appMeta") {
             return "populated";
         }
     }

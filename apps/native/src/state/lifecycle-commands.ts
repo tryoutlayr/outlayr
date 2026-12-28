@@ -21,6 +21,7 @@ import type { PhotoFiles } from "@/data/photo-store-core";
 import { downloadEveryPhoto } from "@/data/photo-sync-core";
 import { deviceHasProfiles, ownsActiveLedger } from "@/data/profile-registry";
 import { enableReplica } from "@/data/profiles";
+import { yieldUnedited } from "@/data/starting-categories";
 import { isSyncEnabled } from "@/data/sync-outbox-core";
 import { pickCardAccount } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
@@ -152,10 +153,15 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
     if (plan === "defer") {
         return "defer";
     }
-    // The phone that made a profile chose its currency, and only a push carries it to the account other phones read.
-    const madeHere = plan === "fresh" && profileId !== undefined && (yield* Meta.get(db, "profileMadeHere"));
-    const actions = madeHere ? adoptionActions("adopt") : adoptionActions(plan);
+    // An untouched ledger still holds the starting categories and the currency picked before signing in, and only a
+    // push carries them. A profile made on another phone waits for that phone's currency.
+    const startsAccount =
+        plan === "fresh" && (profileId === undefined || (yield* Meta.get(db, "profileMadeHere")));
+    const actions = adoptionActions(startsAccount ? "adopt" : plan);
     if (actions) {
+        if (actions.pushLocal) {
+            yield* yieldUnedited(db, startsAccount);
+        }
         yield* completeAdoption(db, engine, actions, accountId);
     }
     return "settled";

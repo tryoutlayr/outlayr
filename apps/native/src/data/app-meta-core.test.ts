@@ -216,6 +216,7 @@ const STORED_TODAY = {
     showUpcomingSoon: BOOL,
     subscriptionReminders: BOOL,
     swapTimeLabel: BOOL,
+    startingCategoriesSettled: BOOL,
     syncAccountSubject: ["user|abc"],
     syncCursor: ["0", "48211"],
     syncDeviceId: ["3f0c1a52-7c1e-4a55-9d0c-2f6f0b7f6a11"],

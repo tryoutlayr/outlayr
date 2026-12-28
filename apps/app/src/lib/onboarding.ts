@@ -1,3 +1,4 @@
+import { SEEDED_CATEGORY_NAMES, seededCategoryId } from "@outlayr/money/category-rules";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -57,6 +58,20 @@ export const isFreshLedger = (books: GateBooks) =>
     books.accounts.length === 0 &&
     books.transactions.length === 0 &&
     !books.appMeta.some((row) => row.key === "currencyChosen" && row.value === "true");
+
+let startingIds: readonly string[] | undefined;
+
+/** A used ledger missing a starting category. The books keep deleted ones, and an unused ledger gets them in setup. */
+export function lacksStartingCategories(books: GateBooks & Pick<LedgerBooks, "categories">) {
+    if (isFreshLedger(books)) {
+        return false;
+    }
+    startingIds ??= (["expense", "income"] as const).flatMap((kind) =>
+        SEEDED_CATEGORY_NAMES[kind].map((name) => seededCategoryId(name, kind === "income"))
+    );
+    const held = new Set(books.categories.map((row) => row.localId));
+    return startingIds.some((id) => !held.has(id));
+}
 
 /** Started here and not finished, or never started on a ledger that is still empty. */
 export const onboardingDue = (progress: OnboardingProgress | null, books: GateBooks) =>

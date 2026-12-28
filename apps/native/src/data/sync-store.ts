@@ -7,6 +7,7 @@ import { getCalendars } from "expo-localization";
 
 import type { Database } from "@/db/client";
 import type { SyncLimit } from "@/domain/sync-limit";
+import { deviceLanguage } from "@/i18n/device-language";
 import { activeProfileId } from "@/lib/active-profile";
 import { syncTransport } from "@/lib/cloud-sync";
 import { inboundWritesTransport } from "@/lib/cloud-webhooks";
@@ -18,6 +19,7 @@ import { pullInboundWrites } from "./inbound-writes";
 import { acquireDrains, closeDrains, reopenDrains } from "./pending-writes";
 import { deletedProfilesOwed, retireProfiles } from "./profile-registry";
 import { seedHomeTimeZone } from "./settings-core";
+import { settleStartingCategories } from "./starting-categories";
 import { runSync } from "./sync-engine-core";
 import type { SyncCoreError } from "./sync-engine-core";
 import {
@@ -86,8 +88,9 @@ export const make = Effect.gen(function* make() {
                     ? call.pipe(Effect.map((answer) => (callsRunAs(subject) ? answer : null)))
                     : Effect.succeed(null)
             );
+        const pull: typeof transport.pull = (args) => asSubject(transport.pull(args));
         const { caughtUp, heldByLimit, tables } = yield* runSync(db, {
-            pull: (args) => asSubject(transport.pull(args)),
+            pull,
             push: (args) => asSubject(transport.push(args)),
         }).pipe(
             // Before `surfaced` folds a dead session into a pass failure: the flag is the one failure Settings shows.
@@ -105,6 +108,11 @@ export const make = Effect.gen(function* make() {
         );
         // Outside the write transaction, so nothing repaints rows a rollback is about to remove.
         yield* Effect.try({ catch: failedAt("pass"), try: () => invalidateAll(tables) });
+        if (caughtUp && !activeLedgerIsJoined()) {
+            yield* settleStartingCategories(db, pull, deviceLanguage()).pipe(
+                Effect.catchCause((cause) => Effect.logWarning("[outlayr] starting categories not settled", cause))
+            );
+        }
         // An earlier page can advance the cursor before the owner's choice arrives. A local seed would win LWW.
         if (caughtUp) {
             yield* seedHomeTimeZone(db, () =>

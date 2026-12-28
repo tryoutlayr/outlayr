@@ -218,6 +218,8 @@ const BOOKKEEPING = defineMeta({
     reminderChosen: { default: false, schema: BoolText, scope: "device" },
     repricedSubscriptions: { elements: RepricedSubscription, scope: "device" },
     reviewPending: { default: false, schema: BitText, scope: "device" },
+    // Once per ledger and account: `starting-categories.ts` has given the account the ones it never held.
+    startingCategoriesSettled: { default: false, schema: BoolText, scope: "device" },
     syncAccountSubject: { default: null, schema: Schema.String, scope: "device" },
     // Zero when missing: re-applying a change is a no-op, skipping one is silent data loss.
     syncCursor: { default: 0, schema: CountText, scope: "device" },
