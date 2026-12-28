@@ -86,7 +86,7 @@ const nextSortOrder = Effect.fn("SavingsGoals.nextSortOrder")(function* nextSort
 export const savingsGoalsRepo = {
     create: Effect.fn("SavingsGoals.create")(function* create(db: Database, input: SavingsGoalInput) {
         const now = yield* DateTime.nowAsDate;
-        const id = newId();
+        const id = newId("savingsGoals");
         // Both checked before writing: a balance the screen can display isn't always one that can be canonicalised.
         const start = yield* frozenUsd(db, input.startAmount, input.currency, now);
         const target = yield* frozenUsd(db, input.targetAmount, input.currency, now);

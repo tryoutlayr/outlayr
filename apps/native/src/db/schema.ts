@@ -601,3 +601,20 @@ export const exchangeRates = sqliteTable(
     },
     (table) => [primaryKey({ columns: [table.quote, table.rateType, table.date] })]
 );
+
+/**
+ * What became of each change Ori proposed, until the server has it. Never replicated. The user is part of the key, so
+ * one person's reports are never sent as another's.
+ */
+export const oriOutcomes = sqliteTable(
+    "oriOutcomes",
+    {
+        changeId: text("changeId").notNull(),
+        outcome: text("outcome", { enum: ["dropped", "saved", "undone"] }).notNull(),
+        recordedAt: integer("recordedAt", { mode: "timestamp_ms" }).notNull(),
+        rowIds: text("rowIds", { mode: "json" }).$type<string[]>().notNull(),
+        threadId: text("threadId").notNull(),
+        userId: text("userId").notNull(),
+    },
+    (table) => [primaryKey({ columns: [table.userId, table.threadId, table.changeId] })]
+);

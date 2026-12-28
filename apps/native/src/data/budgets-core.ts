@@ -213,7 +213,7 @@ const createBudgetInTransaction = Effect.fn("Budgets.createBudgetInTransaction")
     input: CreateBudgetInput
 ) {
     const now = yield* DateTime.nowAsDate;
-    const id = newId();
+    const id = newId("budgets");
     const start = yield* anchorFor("create-budget", db, input.startDate, input.type, now);
     const limit = yield* budgetLimit("create-budget", db, input.amount, start);
     yield* query("create-budget", () =>
@@ -310,7 +310,7 @@ export const budgetsRepo = {
             );
             return existingId;
         }
-        const id = newId();
+        const id = newId("mainBudget");
         yield* query("create-main-budget", () =>
             db.insert(mainBudget).values({
                 id,

@@ -20,15 +20,22 @@ type CloudSession = "account" | "guest";
 
 let cloudSession: CloudSession | null = null;
 let cloudAccountId: string | null = null;
+let cloudUserId: string | null = null;
 const authListeners = new Set<() => void>();
 
-export function setCloudSession(next: CloudSession | null, accountId: string | null = null): void {
+export function setCloudSession(
+    next: CloudSession | null,
+    accountId: string | null = null,
+    billingId: string | null = accountId
+): void {
     const id = next === "account" ? accountId : null;
-    if (next === cloudSession && id === cloudAccountId) {
+    const userId = next === null ? null : billingId;
+    if (next === cloudSession && id === cloudAccountId && userId === cloudUserId) {
         return;
     }
     cloudSession = next;
     cloudAccountId = id;
+    cloudUserId = userId;
     for (const listener of authListeners) {
         listener();
     }
@@ -71,11 +78,14 @@ export function useCloudAuthenticated(): boolean {
     return useSyncExternalStore(subscribeCloudAuthenticated, isCloudAuthenticated, isCloudAuthenticated);
 }
 
-function subscribeCloudSocket(listener: () => void): () => void {
+export function subscribeCloudSocket(listener: () => void): () => void {
     return cloudRuntime?.convex.subscribeToConnectionState(listener) ?? (() => undefined);
 }
 
 const isCloudSocketDown = () => cloudRuntime?.convex.connectionState().isWebSocketConnected === false;
+
+/** Who a call made now would reach the server as, account or guest. Null while it would have to wait. */
+export const reachableUserId = () => (isCloudSocketDown() ? null : cloudUserId);
 
 export function useCloudSocketDown(): boolean {
     return useSyncExternalStore(subscribeCloudSocket, isCloudSocketDown, isCloudSocketDown);

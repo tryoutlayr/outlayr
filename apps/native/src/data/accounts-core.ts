@@ -134,7 +134,7 @@ export const accountsRepo = {
 
     create: Effect.fn("Accounts.create")(function* create(db: Database, input: AccountInput) {
         const now = yield* DateTime.nowAsDate;
-        const id = newId();
+        const id = newId("accounts");
         const initialBalance = input.initialBalance ?? 0;
         const initialBalanceDate = input.initialBalanceDate ?? now;
         const initialBalanceUsd = yield* frozenUsdAmount(db, initialBalance, input.currency, initialBalanceDate);

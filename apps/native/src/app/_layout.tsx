@@ -159,7 +159,7 @@ function ActivatedCloudRuntime({ children }: { children: ReactNode }) {
             client={cloudRuntime.convex}
             key={accountId ?? SIGNED_OUT}
         >
-            <CloudAuthMirror accountId={accountId} session={session} />
+            <CloudAuthMirror accountId={accountId} billingId={billingId} session={session} />
             {children}
         </ConvexBetterAuthProvider>
     );
@@ -167,11 +167,19 @@ function ActivatedCloudRuntime({ children }: { children: ReactNode }) {
 
 const SIGNED_OUT = "signed-out";
 
-function CloudAuthMirror({ accountId, session }: { accountId: string | null; session: "account" | "guest" | null }) {
+function CloudAuthMirror({
+    accountId,
+    billingId,
+    session,
+}: {
+    accountId: string | null;
+    billingId: string | null;
+    session: "account" | "guest" | null;
+}) {
     const { isAuthenticated } = useConvexAuth();
     const current = isAuthenticated ? session : null;
-    useMirror([current, accountId], () => {
-        setCloudSession(current, accountId);
+    useMirror([current, accountId, billingId], () => {
+        setCloudSession(current, accountId, billingId);
         return () => {
             setCloudSession(null);
         };
