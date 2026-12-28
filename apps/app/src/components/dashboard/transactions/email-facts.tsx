@@ -9,20 +9,10 @@ import { useDisplayFormat } from "@/lib/ledger-settings";
 import { logoUrl } from "@/lib/photo-src";
 
 import { timeOfDay } from "../home/format";
-import { useEmailSources } from "./use-email-questions";
 
 export function BankLogo({ bank, size = "md" }: { bank: string; size?: "logo" | "md" }) {
     const domain = bankDomain(bank);
     return <MerchantTile imageUrl={domain ? logoUrl(domain) : undefined} name={bank} size={size} />;
-}
-
-export function QuestionMeta({ bank, held }: { bank: string; held: boolean }) {
-    const words = useIntlayer("dashboard-email-review");
-    return (
-        <span className="min-w-0 truncate">
-            {bank} · <span className="text-app-warn">{held ? words.needsDetails : words.chooseType}</span>
-        </span>
-    );
 }
 
 function Fact({ children, label }: { children: ReactNode; label: ReactNode }) {
@@ -62,13 +52,8 @@ const Trust = ({ trust }: { trust: EmailSource["trust"] }) => {
     );
 };
 
-/** Only the newest emails are known, so an older entry simply has none of this. */
-export function EntryEmail({ entryId }: { entryId: string }) {
+export function EntryFacts({ source }: { source: EmailSource }) {
     const words = useIntlayer("dashboard-email-review");
-    const source = useEmailSources().find((each) => each.entryId === entryId && each.transferId === null);
-    if (!source) {
-        return null;
-    }
     return (
         <div className="mt-5 flex flex-col">
             <Fact label={words.payment}>{source.card ? words.byCard : words.byTransfer}</Fact>
@@ -84,15 +69,12 @@ export function EntryEmail({ entryId }: { entryId: string }) {
     );
 }
 
-export function TransferEmails({ transferId }: { transferId: string }) {
+export function TransferFacts({ sources }: { sources: readonly EmailSource[] }) {
     const words = useIntlayer("dashboard-email-review");
-    const sources = useEmailSources()
-        .filter((each) => each.transferId === transferId)
-        .toReversed();
-    return sources.length === 0 ? null : (
+    return (
         <section className="mt-5">
             <h3 className="text-app-title pb-1 font-semibold">{words.matched}</h3>
-            {sources.map(({ bank, date, id, trust }) => (
+            {sources.toReversed().map(({ bank, date, id, trust }) => (
                 <SourceRow bank={bank} date={date} key={id}>
                     <Trust trust={trust} />
                 </SourceRow>

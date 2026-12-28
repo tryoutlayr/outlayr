@@ -12,6 +12,7 @@ import { titled } from "../home/format";
 import type { FoldedRow, TableRow } from "../home/rows";
 import { importStore, useImportHistory } from "../import/store";
 import type { ImportRecord } from "../import/store";
+import { usePreloadEmailParts } from "./email-parts";
 import { narrowed, querySort, rangeOf, rowSearch, sortedRows, taggedIds } from "./model";
 import type { Range, Sort, Span } from "./options";
 import type { SavedView } from "./saved-views";
@@ -55,6 +56,7 @@ export function useLedgerList(userId: string | undefined, batchId: string | unde
     const tagsOf = (id: string) => linked.get(id) ?? NO_TAGS;
     const questions = useEmailQuestions(ledger);
     const { review } = questions;
+    usePreloadEmailParts(questions.byRow.size > 0);
     const emailName = useEmailNames();
     const books = new Map(ledger.books.categories.map((row) => [row.localId, row]));
     const account = (id: string | null) => (id === null ? "" : (ledger.accounts.get(id)?.name ?? ""));

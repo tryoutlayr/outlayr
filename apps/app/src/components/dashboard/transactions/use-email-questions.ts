@@ -1,17 +1,15 @@
-import { useWhen } from "@outlayr/shared/lifecycle";
+import { isoDay } from "@outlayr/money/ledger-zone";
 import { useQuery } from "@tanstack/react-query";
 import { useMatch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { reviewIdsOf } from "@/components/dashboard/shell/review-count";
 import { emailSourcesQuery, moveQuestionsQuery } from "@/lib/account-state";
-import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { heldQuestions, heldRow } from "@/lib/email-questions";
+import { heldQuestions, reviewIdsOf, UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
+import type { Ledger, LedgerRow } from "@/lib/dashboard-series-ledger";
 import type { EmailSource, MoveQuestion } from "@/lib/email-questions";
 
 import type { FoldedRow } from "../home/rows";
-import { preloadQuestionPane } from "./question-pane-lazy";
 import type { QueueQuestion } from "./review-queue";
 
 const NO_QUESTIONS: readonly MoveQuestion[] = [];
@@ -29,7 +27,7 @@ export function useEmailSources() {
 
 /** An email without a name files under its category's name, which says nothing the row does not say already. */
 export function useEmailNames() {
-    const words = useIntlayer("dashboard-email-review");
+    const { emails: words } = useIntlayer("dashboard-transactions");
     const byEntry = new Map(useEmailSources().map((source) => [source.entryId, source]));
     return ({ id, note }: { id: string; note: string }, category: string | null | undefined) => {
         const written = note.trim();
@@ -41,12 +39,36 @@ export function useEmailNames() {
     };
 }
 
+/** A question about money that is not in the ledger yet, drawn as a row so the review queue can stop on it. */
+function heldRow(question: MoveQuestion, note: string, ledger: Pick<Ledger, "currency" | "offsetAt">) {
+    const known = question.from.amount === null ? question.to : question.from;
+    return {
+        accountId: (question.incoming ? question.to : question.from).accountId,
+        amount: 0,
+        at: question.date,
+        categoryId: null,
+        currency: known.currency ?? ledger.currency,
+        day: isoDay(question.date, ledger.offsetAt(question.date)),
+        feeFor: null,
+        fees: [],
+        id: question.id,
+        income: question.incoming,
+        installment: null,
+        key: question.id,
+        note,
+        original: known.amount ?? 0,
+        parentId: null,
+        topId: UNCATEGORIZED_ID,
+        unvalued: true,
+    } satisfies LedgerRow & { fees: readonly LedgerRow[] };
+}
+
 const without = <Value>(from: ReadonlySet<Value>, gone: ReadonlySet<Value>) =>
     gone.size === 0 ? from : new Set([...from].filter((each) => !gone.has(each)));
 
 /** What the review tab asks about bank emails, and which entries it has to stop on because of it. */
 export function useEmailQuestions(ledger: Ledger) {
-    const words = useIntlayer("dashboard-email-review");
+    const { emails: words } = useIntlayer("dashboard-transactions");
     const personal = usePersonalLedger();
     const { data } = useQuery(moveQuestionsQuery);
     // The answer drops the question before the queue has moved on, so the one being answered stays until it has.
@@ -56,9 +78,6 @@ export function useEmailQuestions(ledger: Ledger) {
     const [moved, setMoved] = useState<ReadonlySet<string>>(new Set());
 
     const live = personal ? (data ?? NO_QUESTIONS) : NO_QUESTIONS;
-    useWhen(live.length > 0, () => {
-        void preloadQuestionPane().catch(() => undefined);
-    });
     const open = live.filter(({ id }) => !answered.has(id));
     if (answering !== null && !open.some(({ id }) => id === answering.id)) {
         open.push(answering);

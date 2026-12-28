@@ -3,20 +3,9 @@ import { useMatch } from "@tanstack/react-router";
 import { useContext } from "react";
 
 import { moveQuestionsQuery } from "@/lib/account-state";
-import type { Ledger } from "@/lib/dashboard-series-ledger";
-import { heldQuestions } from "@/lib/email-questions";
+import { heldQuestions, reviewIdsOf } from "@/lib/dashboard-series-ledger";
 
 import { DashboardContext } from "./dashboard";
-
-export function reviewIdsOf(ledger: Ledger) {
-    const ids = new Set<string>();
-    for (const row of ledger.books.transactions) {
-        if (row.unreviewed && row.deletedAt === null && row.date <= ledger.now && !row.feeForId && !row.transferId) {
-            ids.add(row.localId);
-        }
-    }
-    return ids;
-}
 
 export function useReviewCount() {
     const ledger = useContext(DashboardContext)?.ledger;

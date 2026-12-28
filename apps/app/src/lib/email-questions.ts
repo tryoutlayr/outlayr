@@ -1,9 +1,6 @@
 import type { api } from "@outlayr/backend/convex/_generated/api";
-import { isoDay } from "@outlayr/money/ledger-zone";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 
-import { UNCATEGORIZED_ID } from "@/lib/dashboard-series-ledger";
-import type { Ledger, LedgerRow } from "@/lib/dashboard-series-ledger";
 import type { transferAccounts } from "@/lib/transfer-create";
 
 export type MoveQuestion = FunctionReturnType<typeof api.emailFiling.moveQuestions>[number];
@@ -78,35 +75,3 @@ export function replyOf({
     const [fromAccountId, toAccountId] = question.incoming ? [choice.accountId, ownId] : [ownId, choice.accountId];
     return { ...figure, fromAccountId, kind: "move", toAccountId };
 }
-
-/** A question about money that is not in the ledger yet, drawn as a row so the review queue can stop on it. */
-export function heldRow(question: MoveQuestion, note: string, ledger: Pick<Ledger, "currency" | "offsetAt">) {
-    const known = question.from.amount === null ? question.to : question.from;
-    return {
-        accountId: sidesOf(question).own.accountId,
-        amount: 0,
-        at: question.date,
-        categoryId: null,
-        currency: known.currency ?? ledger.currency,
-        day: isoDay(question.date, ledger.offsetAt(question.date)),
-        feeFor: null,
-        fees: [],
-        id: question.id,
-        income: question.incoming,
-        installment: null,
-        key: question.id,
-        note,
-        original: known.amount ?? 0,
-        parentId: null,
-        topId: UNCATEGORIZED_ID,
-        unvalued: true,
-    } satisfies LedgerRow & { fees: readonly LedgerRow[] };
-}
-
-/** Questions with no entry to open. One about an entry that has not synced yet also counts. */
-export const heldQuestions = (questions: readonly MoveQuestion[], ledger: Pick<Ledger, "books">) => {
-    const live = new Set(
-        ledger.books.transactions.flatMap(({ deletedAt, localId }) => (deletedAt === null ? [localId] : []))
-    );
-    return questions.filter(({ entryId }) => entryId === null || !live.has(entryId));
-};

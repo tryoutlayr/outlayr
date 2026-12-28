@@ -277,6 +277,7 @@ export function QuestionPane({
     row: Extract<FoldedRow, { income: boolean }>;
 }) {
     const { ledger } = useDashboard();
+    const { emails } = useIntlayer("dashboard-transactions");
     const words = useIntlayer("dashboard-email-review");
     const { clockTime, money } = useDisplayFormat();
     const date = useDateFormat();
@@ -299,7 +300,7 @@ export function QuestionPane({
                 <BankLogo bank={question.bank} size="logo" />
                 <div className="min-w-0 flex-1 basis-32">
                     <h2 className="text-app-heading text-app-ink font-semibold wrap-anywhere">
-                        {bolivares ? words.bolivares : words.transfer}
+                        {bolivares ? emails.bolivares : emails.transfer}
                     </h2>
                     <div className="text-app-label text-muted-foreground font-mono tabular-nums">
                         {date.full(row.day)} · {unbroken(clockTime(timeOfDay(row.at, ledger.offsetAt(row.at))))}

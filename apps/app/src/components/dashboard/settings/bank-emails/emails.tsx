@@ -10,10 +10,10 @@ import type { ReactNode } from "react";
 import { useIntlayer } from "react-intlayer";
 
 import { useDashboard } from "@/components/dashboard/shell/dashboard";
-import { reviewIdsOf } from "@/components/dashboard/shell/review-count";
 import { useEmailNames } from "@/components/dashboard/transactions/use-email-questions";
 import { bankEmailRecentQuery, bankEmailSendersQuery } from "@/lib/account-state";
 import { senderOf, wasRead } from "@/lib/bank-emails";
+import { reviewIdsOf } from "@/lib/dashboard-series-ledger";
 import { useDisplayFormat } from "@/lib/ledger-settings";
 import { viewTransition } from "@/lib/motion";
 

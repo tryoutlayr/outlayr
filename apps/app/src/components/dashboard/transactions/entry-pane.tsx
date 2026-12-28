@@ -30,7 +30,7 @@ import { catalogOf } from "../home/catalog";
 import { timeOfDay, unbroken, useCategoryName, useDateFormat } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
-import { EntryEmail, TransferEmails } from "./email-facts";
+import { EntryEmail, TransferEmails } from "./email-parts";
 import { merchantOf } from "./entry-form-parts";
 import { InstallmentLine, RecurringLine } from "./entry-links";
 import { useEntryCommit } from "./entry-pane-commit";

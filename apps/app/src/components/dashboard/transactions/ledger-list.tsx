@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { useDateFormat, timeOfDay } from "../home/format";
 import { figureOf } from "../home/rows";
 import type { FoldedRow } from "../home/rows";
-import { BankLogo, QuestionMeta } from "./email-facts";
+import { BankLogo } from "./email-parts";
 import { dayRunsOf, tally } from "./model";
 import { TxEmpty } from "./tx-empty";
 import type { LedgerList as LedgerListModel } from "./use-ledger-list";
@@ -95,6 +95,15 @@ function stateOf(picked: boolean, selected: boolean) {
         return "picked";
     }
     return selected ? "selected" : "rest";
+}
+
+function QuestionMeta({ bank, held }: { bank: string; held: boolean }) {
+    const { emails } = useIntlayer("dashboard-transactions");
+    return (
+        <span className="min-w-0 truncate">
+            {bank} · <span className="text-app-warn">{held ? emails.needsDetails : emails.chooseType}</span>
+        </span>
+    );
 }
 
 function CategoryMeta({
