@@ -41,3 +41,6 @@ export const OriAnswer = Schema.Struct({
 });
 
 export type OriAnswer = typeof OriAnswer.Type;
+
+/** The code of the error a message gets when its chat was deleted. The phone starts a new chat with the words. */
+export const CHAT_GONE = "chatGone";

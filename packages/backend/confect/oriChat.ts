@@ -29,7 +29,7 @@ import { optionalBillingId } from "./lib/auth";
 import { newAttempt, settleAdmission, settleAttempt } from "./lib/captures";
 import type { LedgerContext } from "./lib/ledgerPrompt";
 import { answerWriter } from "./lib/oriAnswer";
-import { givesBackAtEnd, settledOnce } from "./lib/oriCapture";
+import { replyLog, settledOnce } from "./lib/oriCapture";
 import { droppedBy } from "./lib/oriChanges";
 import { askedOf, historyOf } from "./lib/oriHistory";
 import type { OriHistory } from "./lib/oriHistory";
@@ -309,7 +309,6 @@ const admitTake = Effect.fn("OriChat.admitTake")(function* admitTake(
 
 export const postOriChat = Effect.fn("OriChat.post")(
     function* postOriChat(ctx: ActionCtx, request: Request) {
-        // Before the body is read: a chat deleted while its photo uploads has to refuse the reply.
         const startedAt = yield* Clock.currentTimeMillis;
         const userId = yield* optionalBillingId(ctx);
         if (userId === null) {
@@ -323,7 +322,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
         const { forwardedProps, messages, runId, threadId } = params.value;
         const abortController = new AbortController();
         const log = yield* Effect.try(() =>
-            oriStreamLog(ctx, { request, userId, writer: { abortController, startedAt, threadId } })
+            oriStreamLog(ctx, { request, userId, writer: { abortController, threadId } })
         ).pipe(
             Effect.mapError(() => null),
             Effect.option
@@ -425,7 +424,7 @@ export const postOriChat = Effect.fn("OriChat.post")(
         // `request.signal` stays out of the run: it fires when the phone drops off, and the reply has to outlive that.
         const response = toServerSentEventsResponse(stream, {
             abortController,
-            durability: { adapter: givesBackAtEnd(log.value, giveBack), batchWaitMs: ORI_STREAM_BATCH_WAIT_MS },
+            durability: { adapter: replyLog(log.value, giveBack), batchWaitMs: ORI_STREAM_BATCH_WAIT_MS },
             headers: STREAM_HEADERS,
         });
         if (request.signal.aborted) {

@@ -3,7 +3,9 @@ import { chat, toServerSentEventsResponse } from "@tanstack/ai";
 import type { StreamChunk, StreamDurability } from "@tanstack/ai";
 import { expect, test, vi } from "vite-plus/test";
 
-import { givesBackAtEnd, settledOnce } from "./lib/oriCapture";
+import { replyLog, settledOnce } from "./lib/oriCapture";
+import { CHAT_GONE } from "./lib/oriMessage";
+import { StreamUnavailable } from "./oriStreamLog.adapter";
 
 function log(append: (chunks: readonly StreamChunk[]) => Promise<string[]>): StreamDurability {
     return {
@@ -35,14 +37,15 @@ async function reply(durable: StreamDurability) {
     });
     const response = toServerSentEventsResponse(stream, {
         abortController,
-        durability: { adapter: givesBackAtEnd(durable, capture.giveBack) },
+        durability: { adapter: replyLog(durable, capture.giveBack) },
     });
-    await response.text().catch(() => null);
-    return { back: giveBack.mock.calls.length, landed: land.mock.calls.length };
+    const sent = await response.text();
+    return { back: giveBack.mock.calls.length, gone: sent.includes(CHAT_GONE), landed: land.mock.calls.length };
 }
 
-test("a reply the log refuses to open gives its capture back", async () => {
-    await expect(reply(log(() => Promise.reject(new Error("refused"))))).resolves.toStrictEqual({ back: 1, landed: 0 });
+test("a reply to a deleted chat gives its capture back and says the chat is gone", async () => {
+    const refused = new StreamUnavailable({ reason: "refused" });
+    await expect(reply(log(() => Promise.reject(refused)))).resolves.toStrictEqual({ back: 1, gone: true, landed: 0 });
 });
 
 test("a reply that was answered keeps its capture", async () => {
@@ -55,5 +58,5 @@ test("a reply that was answered keeps its capture", async () => {
             })
         )
     );
-    await expect(reply(stored)).resolves.toStrictEqual({ back: 0, landed: 1 });
+    await expect(reply(stored)).resolves.toStrictEqual({ back: 0, gone: false, landed: 1 });
 });
