@@ -65,6 +65,7 @@ import { useHaptics } from "@/lib/use-haptics";
 import { useScreenSize, useTablet, useWideScreen } from "@/navigation/screen-frame";
 import { voidAppFlowCommand } from "@/state/entry-commands";
 import { moveEntryToProfile } from "@/state/entry-move";
+import { useSeededChange } from "@/state/ori-outcomes";
 import { useAtomCommand } from "@/state/use-atom-command";
 import { glowFromEmoji } from "@/theme/glow";
 import { useColors } from "@/theme/use-colors";
@@ -208,6 +209,7 @@ export function TransactionForm(props: TransactionFormProps) {
     const nowMs = useNow();
     const { db, draftRef, mode, onDelete, onDirtyChange, onDone, onHandOff, rest, restore } = props;
     const { copyOf, initial: opened, seed } = entrySources(props);
+    const change = useSeededChange(seed?.ori);
     const keypad = props.mode === "create" ? props.keypad : undefined;
     const compact = keypad !== undefined && !keypad.expanded;
     const [initial, setInitial] = useState(opened);
@@ -338,6 +340,7 @@ export function TransactionForm(props: TransactionFormProps) {
             commit: {
                 attachments,
                 carry: (savedId) => lookup.carry(savedId, value, entry.currency),
+                change,
                 db,
                 draft: entry.draft,
                 fromEmptyLog: props.mode === "create" && props.fromEmptyLog,

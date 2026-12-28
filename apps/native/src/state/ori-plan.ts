@@ -15,6 +15,7 @@ import { getTransactionById, transactionsRepo } from "@/data/transactions-core";
 import type { Transaction, TransactionInput } from "@/data/transactions-core";
 import { savedTransfer, transfersRepo } from "@/data/transfers-core";
 import type { Database } from "@/db/client";
+import { RowIds } from "@/domain/ids";
 import { isEntryWrite, isSettingWrite, isSetupWrite, stillReads } from "@/domain/ori-plan";
 import type { EntryWrite, OriPatch, PlanWrite } from "@/domain/ori-plan";
 import type { SettingWrite } from "@/domain/ori-setup";
@@ -33,6 +34,10 @@ import { logged } from "./entry-save";
 import { recordLedgerChange, undoLedgerChange } from "./ledger-change";
 import type { RowChange } from "./ledger-change";
 import { carryOutMoney } from "./ori-money";
+import { alongUndo, sendOutcomesSoon } from "./ori-outcomes";
+import type { OriChat, OriOutcome } from "./ori-outcomes";
+import { readPlanSource } from "./ori-plan-source";
+import type { OriPlanSource } from "./ori-plan-source";
 import { carryOutSetup, undoSettings } from "./ori-setup";
 import { rearmInstallmentReminders } from "./surfaces-commands";
 
@@ -188,12 +193,12 @@ const carryOut = Effect.fn("OriPlan.carryOut")(function* carryOut(db: Database, 
     });
 });
 
-const carryOutAny = (db: Database, write: PlanWrite, logo: BrandLogo) => {
+const carryOutAny = Effect.fnUntraced(function* carryOutAny(db: Database, write: PlanWrite, logo: BrandLogo) {
     if (isEntryWrite(write)) {
-        return carryOut(db, write);
+        return yield* carryOut(db, write);
     }
-    return isSetupWrite(write) ? carryOutSetup(db, write, logo) : carryOutMoney(db, write);
-};
+    return yield* isSetupWrite(write) ? carryOutSetup(db, write, logo) : carryOutMoney(db, write);
+});
 
 type PlanLogos = ReadonlyMap<PlanWrite, NonNullable<BrandLogo>>;
 
@@ -214,7 +219,11 @@ export const fetchPlanLogos = Effect.fn("OriPlan.fetchLogos")(function* fetchPla
 
 /** What a plan did, for its Undo. */
 export interface SavedPlan {
+    /** The changes a save of which was already here, so they were not reported again nor are they undone. */
+    already: readonly string[];
     changes: readonly RowChange[];
+    /** Of the chat it was proposed in, so an undo is reported too. */
+    reported: { chat: OriChat; outcomes: readonly OriOutcome[] } | null;
     settings: readonly SettingWrite[];
 }
 
@@ -223,21 +232,39 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
     db: Database,
     writes: readonly PlanWrite[],
     locked: boolean,
-    logos: PlanLogos = NO_LOGOS
+    logos: PlanLogos = NO_LOGOS,
+    source?: OriPlanSource
 ) {
-    // Last, so the rest is written in the currency it was read in.
-    const settings = writes.filter(isSettingWrite);
-    const ordered = [...writes.filter((write) => !isSettingWrite(write)), ...settings];
-    const { changes, value: after } = yield* recordLedgerChange(
+    const {
+        changes,
+        value: { after, already, outcomes, settings },
+    } = yield* recordLedgerChange(
         db,
         Effect.gen(function* write() {
+            const plan = yield* readPlanSource(db, writes, source);
             // Read again where nothing else can write: a fee or a split added since would be lost under the change.
             const ledger = readOriPlanLedger(db, yield* DateTime.nowAsDate, NO_PENDING_DELETES);
-            if (!stillReads(writes, ledger, locked)) {
+            const fresh = plan.steps.map((step) => step.write);
+            if (!stillReads(fresh, ledger, locked)) {
                 return yield* new OriPlanStale();
             }
+            // Settings last, so the rest is written in the currency it was read in.
+            const ordered = [
+                ...plan.steps.filter((step) => !isSettingWrite(step.write)),
+                ...plan.steps.filter((step) => isSettingWrite(step.write)),
+            ];
             // In order: two new entries may both need the same new category.
-            return yield* Effect.all(ordered.map((change) => carryOutAny(db, change, logos.get(change) ?? null)));
+            const pending = yield* Effect.all(
+                ordered.map(({ rowIds, write: change }) =>
+                    carryOutAny(db, change, logos.get(change) ?? null).pipe(Effect.provideService(RowIds, rowIds))
+                )
+            );
+            return {
+                after: pending,
+                already: plan.already,
+                outcomes: yield* plan.record,
+                settings: fresh.filter(isSettingWrite),
+            };
         })
     ).pipe(
         Effect.tapCause(() =>
@@ -253,14 +280,20 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
     if (changes.some(({ table }) => table === "installments")) {
         yield* Effect.sync(() => rearmInstallmentReminders(db));
     }
-    return { changes, settings } satisfies SavedPlan;
+    if (source !== undefined) {
+        yield* sendOutcomesSoon(db);
+    }
+    const reported = source === undefined ? null : { chat: source.chat, outcomes };
+    return { already, changes, reported, settings } satisfies SavedPlan;
 });
 
 export const undoOriPlan = Effect.fn("OriPlan.undo")(function* undoOriPlan(
     db: Database,
-    { changes, settings }: SavedPlan
+    { changes, reported, settings }: SavedPlan
 ) {
-    yield* undoLedgerChange(db, changes);
+    yield* reported === null
+        ? undoLedgerChange(db, changes)
+        : alongUndo(db, reported.chat, reported.outcomes, undoLedgerChange(db, changes));
     yield* undoSettings(db, settings);
     // A payment taken back is due again, and so is what an account brought back owes. A price taken back moves the
     // rest.

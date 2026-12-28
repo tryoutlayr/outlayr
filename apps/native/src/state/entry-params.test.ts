@@ -100,6 +100,7 @@ describe("entrySeed", () => {
             installments: true,
             newCategory: { name: "Mantenimiento del carro", parentName: "Vehículo" },
             note: "Bistro",
+            ori: { changeId: "change-1", threadId: "thread-1" },
             receipt: JSON.stringify({
                 items: [{ name: "Bread", price: 3, quantity: 1 }],
                 subtotal: 3,

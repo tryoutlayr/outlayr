@@ -6,10 +6,13 @@ import * as Schema from "effect/Schema";
 
 import { tombstone } from "@/data/deletion-plan";
 import { refreshLogoCandidate } from "@/data/logo-backfill-state";
+import type { OriChange } from "@/data/ori-changes-core";
 import { getTransactionById } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
 import { transactions } from "@/db/schema";
 import { transaction } from "@/db/transaction";
+
+import { alongUndo } from "./ori-outcomes";
 
 class UndoSavedEntryError extends Schema.TaggedError<UndoSavedEntryError>()("UndoSavedEntryError", {
     cause: Schema.Defect(),
@@ -61,3 +64,7 @@ export const undoSavedEntry = Effect.fn("SavedEntry.undo")(function* undoSavedEn
         failed
     );
 });
+
+/** The same for an entry saved from an Ori chat, which hears that its change was undone. */
+export const undoSavedChange = (db: Database, id: string, { changeId, chat }: OriChange) =>
+    alongUndo(db, chat, [{ changeId, outcome: "saved", rowIds: [id] }], undoSavedEntry(db, id));

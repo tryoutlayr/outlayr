@@ -1,6 +1,6 @@
 import type { api } from "@outlayr/backend/convex/_generated/api";
 import type { FunctionArgs } from "convex/server";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, notInArray, sql } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -37,14 +37,15 @@ const attempt = <A>(run: () => A) => Effect.try({ catch: failed, try: run });
 /** The server's order (packages/backend/confect/oriChats.ts): an outcome only ever moves forward. */
 const RANK = { dropped: 0, saved: 1, undone: 2 } as const satisfies Record<OriOutcome["outcome"], number>;
 
-/** The server refuses a longer report. */
+/** The server refuses a longer report, and a change with more rows. */
 const REPORT_LIMIT = 200;
+const ROWS_LIMIT = 700;
 
 /**
- * A chat reaches the server when its reply is stored, so one it does not know yet may still come. No reply takes
- * longer: Convex stops an action after 10 minutes.
+ * A chat and its changes reach the server when the reply is stored, after the phone shows them, so one it does not
+ * know yet may still come. No reply takes longer: Convex stops an action after 10 minutes.
  */
-const REPLY_LIMIT_MS = Duration.toMillis(Duration.minutes(15));
+export const REPLY_LIMIT_MS = Duration.toMillis(Duration.minutes(15));
 
 const ofChat = ({ threadId, userId }: OriChat) =>
     and(eq(oriOutcomes.userId, userId), eq(oriOutcomes.threadId, threadId));
@@ -68,7 +69,7 @@ export const recordOutcomes = Effect.fn("OriOutcomes.record")(function* recordOu
                 if (known !== undefined && RANK[outcome] <= RANK[known.outcome]) {
                     continue;
                 }
-                const values = { outcome, recordedAt, rowIds: [...(rowIds ?? known?.rowIds ?? [])] };
+                const values = { outcome, recordedAt, rowIds: (rowIds ?? known?.rowIds ?? []).slice(0, ROWS_LIMIT) };
                 db.insert(oriOutcomes)
                     .values({ ...values, changeId, threadId, userId })
                     .onConflictDoUpdate({
@@ -82,17 +83,26 @@ export const recordOutcomes = Effect.fn("OriOutcomes.record")(function* recordOu
     );
 });
 
-/** What the server has not taken yet, oldest first. */
-export const unsentQuery = (db: Database, chat: OriChat) =>
+/** What the server has not taken yet, oldest first. Without rows it says nothing of them, or it would erase its own. */
+export const allUnsent = (db: Database, chat: OriChat): OriOutcome[] =>
     db
-        .select({ changeId: oriOutcomes.changeId, outcome: oriOutcomes.outcome, rowIds: oriOutcomes.rowIds })
+        .select()
         .from(oriOutcomes)
         .where(ofChat(chat))
-        .orderBy(asc(oriOutcomes.recordedAt), asc(oriOutcomes.changeId));
+        .orderBy(asc(oriOutcomes.recordedAt), asc(oriOutcomes.changeId))
+        .all()
+        .map(({ changeId, outcome, rowIds }) => ({ changeId, outcome, ...(rowIds.length > 0 && { rowIds }) }));
+
+/** The changes saved here, undone or not, with their rows. The ones the server took are not kept. */
+export const settledHere = (db: Database, chat: OriChat) =>
+    new Map(
+        allUnsent(db, chat).flatMap(({ changeId, outcome, rowIds }) =>
+            outcome === "dropped" ? [] : [[changeId, [...(rowIds ?? [])]] as const]
+        )
+    );
 
 /** As many as one report may carry. The rest go once these arrived. */
-export const unsentOutcomes = (db: Database, chat: OriChat): OriOutcome[] =>
-    unsentQuery(db, chat).limit(REPORT_LIMIT).all();
+export const unsentOutcomes = (db: Database, chat: OriChat): OriOutcome[] => allUnsent(db, chat).slice(0, REPORT_LIMIT);
 
 export const unsentThreads = (db: Database, userId: string) =>
     db
@@ -121,8 +131,11 @@ export const outcomesArrived = Effect.fn("OriOutcomes.arrived")(function* outcom
     );
 });
 
-/** The server has no such chat: it was deleted, or its first reply is still running. */
-export const chatGone = Effect.fn("OriOutcomes.chatGone")(function* chatGone(
+/**
+ * The server does not know the chat or some of the changes: they were never stored, were deleted, or their reply is
+ * still running. It does not say which changes, and repeating the ones it took is harmless.
+ */
+export const outcomesUnknown = Effect.fn("OriOutcomes.unknown")(function* outcomesUnknown(
     db: Database,
     chat: OriChat,
     sent: readonly OriOutcome[]
@@ -145,27 +158,52 @@ export const chatGone = Effect.fn("OriOutcomes.chatGone")(function* chatGone(
     );
 });
 
-/** Drops the reports of everyone, or of everyone but the person who is signed in. */
+/** Drops the reports of everyone but these people. */
 export const forgetOutcomes = Effect.fn("OriOutcomes.forget")(function* forgetOutcomes(
     db: Database,
-    exceptUserId?: string
+    keep: readonly string[] = []
 ) {
     yield* attempt(() =>
         db
             .delete(oriOutcomes)
-            .where(exceptUserId === undefined ? undefined : ne(oriOutcomes.userId, exceptUserId))
+            .where(notInArray(oriOutcomes.userId, [...keep]))
             .run()
     );
 });
 
-/** The server's outcomes with the unsent ones over them. Of two for one change, the later step counts. */
+/**
+ * Puts the reports of a guest under the account they signed in to, where the server moves their chats. Each one is
+ * new again, so it outlasts a move that is still running there.
+ */
+export const bringOutcomes = Effect.fn("OriOutcomes.bring")(function* bringOutcomes(
+    db: Database,
+    guestId: string,
+    userId: string
+) {
+    yield* transaction(
+        db,
+        Effect.gen(function* bring() {
+            for (const threadId of yield* attempt(() => unsentThreads(db, guestId))) {
+                const outcomes = yield* attempt(() => allUnsent(db, { threadId, userId: guestId }));
+                yield* recordOutcomes(db, { threadId, userId }, outcomes);
+            }
+            yield* attempt(() => db.delete(oriOutcomes).where(eq(oriOutcomes.userId, guestId)).run());
+        }),
+        failed
+    );
+});
+
+/**
+ * The server's outcomes, newest first, with the unsent ones over them. Of two for one change, the later step counts.
+ */
 export function layOver(server: readonly OriOutcome[], unsent: readonly OriOutcome[]): OriOutcome[] {
-    const outcomes = new Map(server.map((outcome) => [outcome.changeId, outcome]));
-    for (const outcome of unsent) {
-        const known = outcomes.get(outcome.changeId);
-        if (known === undefined || RANK[outcome.outcome] > RANK[known.outcome]) {
-            outcomes.set(outcome.changeId, outcome);
-        }
-    }
-    return [...outcomes.values()];
+    const waiting = new Map(unsent.map((outcome) => [outcome.changeId, outcome]));
+    const known = server.map((outcome) => {
+        const pending = waiting.get(outcome.changeId);
+        waiting.delete(outcome.changeId);
+        return pending !== undefined && RANK[pending.outcome] > RANK[outcome.outcome]
+            ? { ...outcome, ...pending }
+            : outcome;
+    });
+    return [...[...waiting.values()].reverse(), ...known];
 }

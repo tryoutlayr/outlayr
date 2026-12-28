@@ -2,6 +2,7 @@ import { serializeReceipt } from "@outlayr/money/receipt";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
+import type { OriChange } from "@/data/ori-changes-core";
 import type { Database } from "@/db/client";
 import type { savableEntry, ResolvedVoiceEntry, ResolvedVoiceTransfer } from "@/domain/voice-entry";
 import { saveTransferCommand } from "@/state/accounts-commands";
@@ -16,6 +17,8 @@ type Filing = NonNullable<ReturnType<typeof savableEntry>>;
 export type SavedVoiceKind = "expense" | "income" | "transfer";
 
 export interface SavedVoice {
+    /** Nothing was written, because a save of the change was already here. */
+    already: boolean;
     id: string;
     kind: SavedVoiceKind;
 }
@@ -25,12 +28,14 @@ export const saveVoiceEntry = Effect.fn("Voice.saveEntry")(function* saveVoiceEn
     draft: ResolvedVoiceEntry,
     filing: Filing,
     /** The photo it was read from, already on disk. */
-    kept: { attachment: string | null; receipt: Proof["receipt"] } | null
+    kept: { attachment: string | null; receipt: Proof["receipt"] } | null,
+    change?: OriChange
 ) {
     const attachment = kept?.attachment ?? null;
     const receipt = kept?.receipt ?? null;
     const outcome = yield* commitEntry({
         attachments: attachment === null ? [] : [{ id: null, imageKey: null, imageUri: attachment, name: null }],
+        change,
         db,
         draft: {
             ...voiceEntryDraft(draft, filing.categoryId),
@@ -43,6 +48,7 @@ export const saveVoiceEntry = Effect.fn("Voice.saveEntry")(function* saveVoiceEn
         return null;
     }
     return {
+        already: outcome.already,
         id: outcome.id,
         kind: draft.income ? "income" : "expense",
     } satisfies SavedVoice;
@@ -52,9 +58,11 @@ export const saveVoiceTransfer = Effect.fn("Voice.saveTransfer")(function* saveV
     db: Database,
     draft: ResolvedVoiceTransfer,
     from: { id: string },
-    to: { id: string }
+    to: { id: string },
+    change?: OriChange
 ) {
     const created = yield* fromCommand(saveTransferCommand, {
+        change,
         db,
         id: null,
         input: {
@@ -74,5 +82,5 @@ export const saveVoiceTransfer = Effect.fn("Voice.saveTransfer")(function* saveV
     if (Exit.isFailure(created)) {
         return null;
     }
-    return { id: created.value, kind: "transfer" } satisfies SavedVoice;
+    return { ...created.value, kind: "transfer" } satisfies SavedVoice;
 });

@@ -25,7 +25,8 @@ function makeDb(): Database {
             "transactionPhotos",
             "eraseSplits",
             "appMeta",
-            "checkedAccounts"
+            "checkedAccounts",
+            "oriOutcomes"
         )
     );
 }
