@@ -145,9 +145,13 @@ export function useOriChat(
     const [openedAt] = useState(() => new Date());
 
     // Filled below: delivering needs the chat, and the chat needs what the recorder reads.
-    const deliverRef = useRef<((said: OriSaid, writtenIn: string) => void) | null>(null);
+    const deliverRef = useRef<((said: OriSaid, writtenIn?: string) => void) | null>(null);
     const recorder = useVoiceRecorder(db, {
-        chat: { deliver: (said) => deliverRef.current?.(said, threadId), id: threadId },
+        // While the last chat loads this id is not its own, and what is said then goes to the one that opens.
+        chat: {
+            deliver: (said) => deliverRef.current?.(said, looking ? undefined : threadId),
+            id: threadId,
+        },
         waits: waits || !allowed,
     });
     const { context, currency, recording, request } = recorder;
