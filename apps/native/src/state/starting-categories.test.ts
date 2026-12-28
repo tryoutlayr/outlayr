@@ -44,6 +44,7 @@ import type { Database } from "@/db/client";
 import { categories, transactions } from "@/db/schema";
 import { migratedDatabase } from "@/db/test-database";
 import { syncTransport } from "@/lib/cloud-sync";
+import { setCloudSession } from "@/lib/convex";
 import * as JoinedProfiles from "@/lib/joined-profiles";
 
 import { internal } from "../../../../packages/backend/convex/_generated/api";
@@ -68,10 +69,11 @@ const signIn = (db: Database) => run(reconcileAdoption({ accountId: mockAccount.
 const signInBeforeFix = (db: Database) =>
     run(completeAdoption(db, null, { pushLocal: false, wipeAccount: false, wipeLocal: false }, mockAccount.subject));
 
-const sync = (db: Database) =>
+const sync = (db: Database, pull = syncTransport().pull) =>
     run(
         SyncStore.make.pipe(
             Effect.flatMap((store) => store.sync(db)),
+            Effect.provideService(SyncStore.SyncTransport, { ...syncTransport(), pull }),
             Effect.provideService(SyncStore.InboxTransport, {
                 ack: asCloudCall(async () => null),
                 inbox: asCloudCall(async () => []),
@@ -163,6 +165,7 @@ async function settle(...phones: Database[]) {
 beforeEach(async () => {
     mockServer = syncHarness();
     mockAccount = await seedProUser(mockServer);
+    setCloudSession("account", mockAccount.subject);
     mockProfile = undefined;
 });
 
@@ -427,6 +430,27 @@ describe("an account that never got its starting categories", () => {
         const second = await emptySecondPhone();
 
         await settleDuring(second, "last", () => run(resetSyncForAccountSwitch(second)));
+
+        expect(Meta.getSync(second, "startingCategoriesSettled")).not.toBe(true);
+        await expect(liveCategories(second)).resolves.toHaveLength(0);
+    });
+
+    it("stays due when the session changes hands during the pass that would repair it", async () => {
+        const second = await emptySecondPhone();
+        const { pull } = syncTransport();
+
+        await sync(second, (args) =>
+            pull(args).pipe(
+                Effect.tap(() =>
+                    Effect.sync(() => {
+                        // Only the repair's last read asks for a single row.
+                        if (args.limit === 1) {
+                            setCloudSession("account", "someone-else");
+                        }
+                    })
+                )
+            )
+        );
 
         expect(Meta.getSync(second, "startingCategoriesSettled")).not.toBe(true);
         await expect(liveCategories(second)).resolves.toHaveLength(0);

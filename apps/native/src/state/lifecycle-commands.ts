@@ -155,8 +155,7 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
     }
     // An untouched ledger still holds the starting categories and the currency picked before signing in, and only a
     // push carries them. A profile made on another phone waits for that phone's currency.
-    const startsAccount =
-        plan === "fresh" && (profileId === undefined || (yield* Meta.get(db, "profileMadeHere")));
+    const startsAccount = plan === "fresh" && (profileId === undefined || (yield* Meta.get(db, "profileMadeHere")));
     const actions = adoptionActions(startsAccount ? "adopt" : plan);
     if (actions) {
         if (actions.pushLocal) {
