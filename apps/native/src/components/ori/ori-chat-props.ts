@@ -1,0 +1,164 @@
+import type { LedgerZone } from "@outlayr/money/zoned-calendar";
+import type { Href } from "expo-router";
+import type { ReactNode, RefObject } from "react";
+import type { SharedValue } from "react-native-reanimated";
+
+import type { PhotoSource, VoiceFailure } from "@/hooks/use-voice-entry";
+
+import type { OriInputHandle } from "./ori-dock";
+import type { OriPhoto } from "./ori-header";
+import type { TodayProps } from "./ori-today";
+
+/** Only what the server or the phone reported. A stage that takes long stays until the next one is reported. */
+export type OriStage =
+    | { kind: "hearing" | "preparing" | "readingPhoto" | "readingWords" | "received" }
+    | { company: string; kind: "lookingUp" };
+
+/** What one reply did to the changes, for its line under the words. */
+export interface OriTouch {
+    how: "added" | "changed" | "removed";
+    what: "account" | "balance" | "expense" | "income" | "other" | "transfer";
+}
+
+/**
+ * What became of a proposed change. A saved one shows the name and amount its ledger row has today, which may not be
+ * the ones proposed. The rest show the proposal, `deleted` included: it was saved, and its row is gone since.
+ */
+export interface OriPastChange {
+    fate: "deleted" | "dropped" | "saved" | "undone" | "waiting";
+    key: string;
+    money: OriMoney | null;
+    name: string;
+}
+
+export interface OriChoice {
+    label: string;
+    onPress: () => void;
+}
+
+export type OriReply =
+    | { kind: "working"; stage: OriStage }
+    | { changes: readonly OriPastChange[]; kind: "changed"; touched: readonly OriTouch[] }
+    // Built where the hook meets the screen: `OriAnswer` from a `VoiceQuestion`, `OriGuide` from the `guide` of a
+    // `GuideAnswer`, or `OriNotice` from a title and a body.
+    | { actions?: readonly OriChoice[]; body: ReactNode; kind: "answered" }
+    | { choices: readonly OriChoice[]; kind: "asked"; prompt: string }
+    | { kind: "failed"; reason: VoiceFailure }
+    | { kind: "stopped" };
+
+export interface OriTurn {
+    at: Date;
+    id: string;
+    photo: OriPhoto | null;
+    reply: OriReply;
+    /** Empty for a photo sent without words, and while speech is still being heard. */
+    text: string;
+}
+
+/** A currency can arrive before its amount. */
+export interface OriMoney {
+    amount: number | null;
+    currency: string;
+}
+
+/** `known` is a real company whose picture is not here. `none` is not a company, or none was found. */
+export type OriCompany = { kind: "found"; uri: string } | { kind: "known" | "lookingUp" | "none" };
+
+export interface OriChange {
+    /** Set only when the reply moved it from one amount to another. */
+    before: OriMoney | null;
+    /** Null when there is nothing to choose, as with a single change. */
+    checked: boolean | null;
+    /** Null for a change that never has a logo, like a category. */
+    company: OriCompany | null;
+    /** Worded by the caller with `plan-wording`. Grows as fields arrive. */
+    detail: string;
+    // The rows to edit a single change; null while it arrives and in a list of several. Built where the hook meets the
+    // screen: `OriEntryFields` or `OriTransferFields` from a resolved voice draft and its `SuggestedVoiceFields`.
+    fields: ReactNode;
+    /** The company it may be, when Ori is not sure enough to use it. */
+    guess: string | null;
+    /** The same from the first field to the save, corrections included, so its row never remounts. */
+    key: string;
+    money: OriMoney | null;
+    /** Null until it arrives. */
+    name: string | null;
+    /** Why it cannot be saved. */
+    problem: string | null;
+    /** This reply wrote to it. */
+    touched: boolean;
+}
+
+export interface OriDraft {
+    asks: "delete" | "save";
+    changes: readonly OriChange[];
+    saving: boolean;
+    /**
+     * No field can move any more, so Save shows. A logo still being looked up does not hold it back, and neither does
+     * a failed or stopped correction, which leaves the changes as they were.
+     */
+    settled: boolean;
+}
+
+export interface OriChat {
+    /** Null once everything was saved or dropped. */
+    draft: OriDraft | null;
+    /** The open chat, `new` included: another id is another list, scrolled to its own end. */
+    id: string;
+    /** Sent while Ori works, oldest first. */
+    queue: readonly { id: string; text: string }[];
+    /** Oldest first. Only the last one can be working. Empty is a new chat, which opens on `today`. */
+    turns: readonly OriTurn[];
+}
+
+export type OriChatState =
+    | { chat: OriChat; kind: "open" }
+    /** Nothing is drawn, so the opening of a new chat never flashes before an earlier one. */
+    | { kind: "loading" }
+    /** `gone` was deleted, here or on another phone. */
+    | { kind: "unavailable"; why: "gone" | "offline" };
+
+export interface OriChatViewProps {
+    chat: OriChatState;
+    entitled: boolean;
+    examples: readonly string[];
+    input: {
+        level: SharedValue<number>;
+        /** What is heard so far. */
+        partial: string;
+        ref: RefObject<OriInputHandle | null>;
+        text: string;
+        voice: "listening" | "off" | "starting";
+    };
+    on: {
+        attach: (source: PhotoSource) => void;
+        cancelVoice: () => void;
+        changeText: (text: string) => void;
+        chooseCompany: (key: string) => void;
+        close: () => void;
+        finishVoice: () => void;
+        focusInput: () => void;
+        guess: (key: string, right: boolean) => void;
+        manual: () => void;
+        newChat: () => void;
+        open: (href: Href) => void;
+        pressChange: (key: string) => void;
+        reload: () => void;
+        removeQueued: (id: string) => void;
+        resume: () => void;
+        retry: (turnId: string) => void;
+        save: () => void;
+        seePro: () => void;
+        send: () => void;
+        settings: () => void;
+        startVoice: () => void;
+        stop: () => void;
+        tryExample: (text: string) => void;
+    };
+    overlay?: ReactNode;
+    /** The other chat that still holds unsaved changes, offered on a new chat. */
+    unsaved: { count: number; title: string } | null;
+    /** The opening of a new chat, and one compact row on a reopened one. Undefined shows neither. */
+    today?: TodayProps;
+    zone: LedgerZone;
+}
