@@ -95,8 +95,8 @@ export interface OriChange {
     money: OriMoney | null;
     /** Null until it arrives. */
     name: string | null;
-    /** Why it cannot be saved. */
-    problem: string | null;
+    /** Why it cannot be saved. `fixable` when a tap on the row settles it, like a missing category. */
+    problem: { fixable: boolean; text: string } | null;
     /** This reply wrote to it. */
     touched: boolean;
 }
