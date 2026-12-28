@@ -27,7 +27,7 @@ import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 import { trackUsage } from "@/lib/usage-events";
 import { voiceEntryDraft } from "@/screens/transaction/entry-drafts";
 
-import { dressAccount, pickKeptLogo, pickLogoInTime } from "./brand-logo";
+import { dressAccount, pickKeptLogo } from "./brand-logo";
 import type { BrandLogo } from "./brand-logo";
 import { discardStoredPhoto } from "./entry-commands";
 import { noteSavedEntry, writeEntry } from "./entry-commit";
@@ -209,16 +209,14 @@ type PlanLogos = ReadonlyMap<PlanWrite, NonNullable<BrandLogo>>;
 const NO_LOGOS: PlanLogos = new Map();
 
 /**
- * The logos the new accounts take. Fetched ahead of the write, which nothing may hold up. A brand that was looked up
- * came late, so its picture is not waited for: `dressNewAccounts` brings it.
+ * The logos the new accounts take that this phone already has. None is waited for: `dressNewAccounts` brings the rest
+ * once the accounts are saved.
  */
-export const fetchPlanLogos = Effect.fn("OriPlan.fetchLogos")(function* fetchPlanLogos(writes: readonly PlanWrite[]) {
+export const readPlanLogos = Effect.fn("OriPlan.readLogos")(function* readPlanLogos(writes: readonly PlanWrite[]) {
     const found = yield* Effect.all(
         writes.map((write) =>
             write.do === "addAccount" && write.brand !== null
-                ? (write.company === null ? pickLogoInTime : pickKeptLogo)(write.brand.domain).pipe(
-                      Effect.map((logo) => [write, logo] as const)
-                  )
+                ? Effect.map(pickKeptLogo(write.brand.domain), (logo) => [write, logo] as const)
                 : Effect.succeed([write, null] as const)
         ),
         { concurrency: "unbounded" }

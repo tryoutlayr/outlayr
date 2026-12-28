@@ -26,7 +26,7 @@ import { logged } from "@/state/entry-save";
 import { OriGoalUnvalued } from "@/state/ori-money";
 import { dropChanges } from "@/state/ori-outcomes";
 import type { OriChat } from "@/state/ori-outcomes";
-import { dressNewAccounts, fetchPlanLogos, saveOriPlan, undoOriPlan } from "@/state/ori-plan";
+import { dressNewAccounts, readPlanLogos, saveOriPlan, undoOriPlan } from "@/state/ori-plan";
 import { allowNotificationsCommand } from "@/state/settings-flow-commands";
 import { useAtomCommand } from "@/state/use-atom-command";
 
@@ -125,6 +125,7 @@ export function useOriSaving(
     };
 
     const finish = (saved: Saved) => {
+        release();
         haptics("success");
         newestSave.saved = saved;
         void runFlow(logged("Failed to postpone the review ask")(Meta.set(db, "reviewPending", false)));
@@ -134,7 +135,6 @@ export function useOriSaving(
             title: saved.title,
         };
         if (latestStays.current) {
-            release();
             say(notice);
             return;
         }
@@ -190,7 +190,7 @@ export function useOriSaving(
         const allowed = asksSystem
             ? fromCommand(allowNotificationsCommand, { onDenied: showDeniedAlert })
             : Effect.succeed(true);
-        const saved = fetchPlanLogos(plan).pipe(
+        const saved = readPlanLogos(plan).pipe(
             Effect.flatMap((logos) =>
                 Effect.tap(saveOriPlan(db, plan, locked, logos, { changes, chat }), (done) =>
                     dressNewAccounts(db, plan, { logos, saved: done })

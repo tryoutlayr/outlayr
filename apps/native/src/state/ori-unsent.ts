@@ -28,15 +28,25 @@ export const GOES_BY_ITSELF_MS = 2 * 60_000;
 // What a chat had not sent when it was left. In memory only: photos would weigh too much on disk.
 const left = new Map<string, Left>();
 
-// Chats erased while open. Their screen still hands in what it holds when it moves on to the next one.
+// Chats deleted here while open. Their screen still hands in what it holds when it moves on to the next one.
 const erased = new Set<string>();
+
+/** Goes up when everyone's words are dropped, so a screen opened before that keeps none either. */
+let era = 0;
+
+export const unsentEra = () => era;
 
 const keyOf = ({ threadId, userId }: OriChat) => `${userId}:${threadId}`;
 
-export function leaveUnsent(chat: OriChat, said: readonly OriSaid[], at: number | null) {
-    if (said.length > 0 && !erased.has(keyOf(chat))) {
-        left.delete(keyOf(chat));
-        left.set(keyOf(chat), { at, chat, said });
+export function leaveUnsent(
+    chat: OriChat,
+    said: readonly OriSaid[],
+    { at, gone, since }: { at: Left["at"]; gone: boolean; since: number }
+) {
+    if (said.length > 0 && since === era && !erased.has(keyOf(chat))) {
+        const next = gone ? { ...chat, threadId: NO_CHAT } : chat;
+        left.delete(keyOf(next));
+        left.set(keyOf(next), { at, chat: next, said });
     }
 }
 
@@ -53,6 +63,19 @@ export function takeUnsent(chat: OriChat, now: number) {
         : { goes: found.at !== null && now - found.at < GOES_BY_ITSELF_MS, said: found.said };
 }
 
+/** Drops the words that wait in a chat the person deleted, and those its screen would still leave. */
+export function forgetUnsentIn(chat: OriChat) {
+    left.delete(keyOf(chat));
+    erased.add(keyOf(chat));
+}
+
+/** Nobody is signed in any more, and the next person must not find words or photos of the last one. */
+export function forgetAllUnsent() {
+    left.clear();
+    erased.clear();
+    era += 1;
+}
+
 /** Drops the words that wait in every chat of a person, and those the open one would still leave. */
 export function forgetUnsent(userId: string, openThreadId: string | null) {
     for (const [key, { chat }] of left) {
@@ -61,6 +84,6 @@ export function forgetUnsent(userId: string, openThreadId: string | null) {
         }
     }
     if (openThreadId !== null) {
-        erased.add(keyOf({ threadId: openThreadId, userId }));
+        forgetUnsentIn({ threadId: openThreadId, userId });
     }
 }

@@ -124,6 +124,38 @@ beforeEach(() => {
     transcript.partial = "";
 });
 
+describe("what is on its way to a chat", () => {
+    it("never reaches it once the person stops it", async () => {
+        const hearing = deferred<{ ok: true; transcript: string }>();
+        const deliver = vi.fn();
+        const transport = makeTransport({ hear: vi.fn(() => Effect.promise(() => hearing.promise)) });
+        transcript.finish.mockResolvedValue({ audio: new ArrayBuffer(8), kind: "clip" });
+        const { result } = renderHook(() =>
+            useVoiceEntry({
+                chat: { deliver, id: "chat" },
+                context: { currency: "USD" },
+                language: "en",
+                request: REQUEST,
+                transport,
+            })
+        );
+        await waitFor(() => expect(result.current.phase.kind).toBe("listening"));
+        await act(async () => {
+            result.current.finish();
+        });
+        await waitFor(() => expect(transport.hear).toHaveBeenCalledOnce());
+        const { saying } = result.current;
+
+        act(() => result.current.drop());
+        expect(result.current.phase.kind).toBe("idle");
+        expect(result.current.saying).not.toBe(saying);
+        await act(async () => {
+            hearing.resolve({ ok: true, transcript: "coffee" });
+        });
+        expect(deliver).not.toHaveBeenCalled();
+    });
+});
+
 describe("useVoiceEntry", () => {
     it("keeps Say more on one capture without adding a device charge to the server result", async () => {
         const db = migratedDatabase();

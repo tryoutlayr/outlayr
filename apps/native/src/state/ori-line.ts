@@ -5,7 +5,7 @@ import type { VoiceFailure } from "@/domain/voice-entry";
 import { isSettled, oriChatConnection } from "@/lib/ori-chat-connection";
 import type { OriChatPorts } from "@/lib/ori-chat-connection";
 
-import { leaveUnsent, NO_CHAT, takeUnsent } from "./ori-unsent";
+import { leaveUnsent, NO_CHAT, takeUnsent, unsentEra } from "./ori-unsent";
 import type { OriSaid } from "./ori-unsent";
 
 /** What this phone knows of an open chat that its messages do not say. */
@@ -106,6 +106,7 @@ export function createOriLine(threadId: string, ports: LinePorts) {
         taken: new Set(),
         waiting: null,
     };
+    const since = unsentEra();
     let asking: string | null = null;
     let opened = false;
     /** In the library's hands. It drops all of them when a reply fails or is stopped. */
@@ -269,7 +270,7 @@ export function createOriLine(threadId: string, ports: LinePorts) {
             // Until the server lists the chat, what it took is kept too: it is the only way back to it.
             const unlisted = kept === null && !gone;
             const rest = unlisted ? said.filter(({ id }) => !(hidden.has(id) || stopped.has(id))) : untakenIn(facts);
-            leaveUnsent({ threadId: gone ? NO_CHAT : threadId, userId }, rest, waits ? null : at);
+            leaveUnsent({ threadId, userId }, rest, { at: waits ? null : at, gone, since });
         },
     };
 }

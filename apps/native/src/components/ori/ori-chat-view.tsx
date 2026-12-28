@@ -542,7 +542,7 @@ export function OriChatView({ chat: state, elsewhere, input, on, overlay, ...res
 
     return (
         <View className="bg-background flex-1">
-            <OriChatToolbar closeDisabled={saving} onClose={on.close} onNewChat={on.newChat} />
+            <OriChatToolbar disabled={saving} onClose={on.close} onNewChat={on.newChat} />
             {chat === null ? null : <Announcer chat={chat} key={chat.id} />}
             <KeyboardAvoidingView
                 behavior="padding"

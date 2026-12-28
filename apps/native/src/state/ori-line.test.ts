@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createOriLine, queueIn } from "./ori-line";
 import type { OriLine } from "./ori-line";
-import { leftChat } from "./ori-unsent";
+import { forgetAllUnsent, forgetUnsentIn, leftChat } from "./ori-unsent";
 import type { OriSaid } from "./ori-unsent";
 
 const NOW = Date.UTC(2026, 11, 28, 12);
@@ -79,5 +79,19 @@ describe("the words said in a chat", () => {
         const next = lineOf("next");
         next.open("ana", NOW);
         expect(going(next, true)).toStrictEqual(["coffee", "taxi", "lunch"]);
+    });
+
+    it.each([
+        ["the person deleted the chat", () => forgetUnsentIn({ threadId: "dropped", userId: "ana" })],
+        ["they signed out", forgetAllUnsent],
+    ])("are dropped once %s, also those its open screen still holds", (_, forget) => {
+        const line = talking("dropped");
+        forget();
+        line.vanish();
+        line.leave("ana", NOW);
+        expect(leftChat("ana")).toBeUndefined();
+        const next = lineOf("after");
+        next.open("ana", NOW);
+        expect(waiting(next)).toStrictEqual([]);
     });
 });

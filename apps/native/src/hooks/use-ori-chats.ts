@@ -6,6 +6,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { cloudRuntime } from "@/lib/cloud-runtime";
 import { useCloudAuthenticated, useCloudSocketDown } from "@/lib/convex";
 import { useErasedChats } from "@/state/ori-erasures";
+import { forgetUnsentIn } from "@/state/ori-unsent";
 
 const PAGE_SIZE = 30;
 
@@ -34,7 +35,8 @@ export interface OriChats {
 function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
     const authenticated = useCloudAuthenticated();
     const offline = useCloudSocketDown();
-    const isErased = useErasedChats(useAuthSession().billingId);
+    const { billingId } = useAuthSession();
+    const isErased = useErasedChats(billingId);
     const remove = useMutation(api.oriChats.remove);
     const { canLoadMore, data, loadMore, status } = usePaginatedQuery_experimental({
         args: authenticated ? { ...(!everywhere && { profileId: activeProfileId() ?? null }) } : "skip",
@@ -52,6 +54,9 @@ function useConvexOriChats({ everywhere }: { everywhere: boolean }): OriChats {
         offline,
         remove: async (threadId) => {
             await remove({ threadId });
+            if (billingId !== null) {
+                forgetUnsentIn({ threadId, userId: billingId });
+            }
         },
     };
 }

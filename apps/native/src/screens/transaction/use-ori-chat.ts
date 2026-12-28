@@ -418,9 +418,11 @@ export function useOriChat(
         },
         send,
         state: state(),
-        /** Only the reply that runs. */
+        /** What the last turn shows as working: a recording or a photo on its way here, or the reply that runs. */
         stop: () => {
-            if (working && last !== undefined) {
+            if (recording.phase.kind === "sending") {
+                recording.drop();
+            } else if (working && last !== undefined) {
                 line.stop(last);
                 chat.stop();
             }

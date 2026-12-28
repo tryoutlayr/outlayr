@@ -162,6 +162,8 @@ interface UseVoiceEntryArgs<Context> {
 export interface UseVoiceEntryResult<Context> {
     attach: (source: PhotoSource) => void;
     cancel: () => void;
+    /** Gives up the recording or the photo that is on its way to the chat, which never gets it. */
+    drop: () => void;
     finish: () => void;
     heard: string | null;
     /** Closes an open mic without sending, back to the last answer or to rest. */
@@ -1219,6 +1221,15 @@ export function useVoiceEntry<Context>({
         setPhase(answered !== null && answered.threadId === threadId ? answered.phase : { kind: "idle" });
     };
 
+    const drop = () => {
+        supersedeTake(ports);
+        retryRef.current = null;
+        captureRef.current = newCapture();
+        setSaying(captureRef.current.id);
+        setSending(null);
+        setPhase({ kind: "idle" });
+    };
+
     const attach = (source: PhotoSource) => {
         hush();
         setPicking(true);
@@ -1252,6 +1263,7 @@ export function useVoiceEntry<Context>({
     return {
         attach,
         cancel,
+        drop,
         finish,
         heard,
         hush,
