@@ -1,17 +1,27 @@
+import { api } from "@outlayr/backend/convex/_generated/api";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import { Meta } from "@/data/app-meta-core";
 import { buildArchive, restoreArchive } from "@/data/archive-core";
 import { eraseData } from "@/data/erase";
-import { completeAdoption, localLedgerState, prepareAccountAdoption, runAdoption } from "@/data/ledger-adoption";
+import {
+    belongsToAnotherAccount,
+    completeAdoption,
+    localLedgerState,
+    prepareAccountAdoption,
+    runAdoption,
+} from "@/data/ledger-adoption";
 import { deferAccount, finishFirstRun } from "@/data/onboarding-core";
 import { reconcilePhotos } from "@/data/photo-store-core";
 import type { PhotoFiles } from "@/data/photo-store-core";
 import { downloadEveryPhoto } from "@/data/photo-sync-core";
-import { deviceHasProfiles } from "@/data/profile-registry";
+import { deviceHasProfiles, ownsActiveLedger } from "@/data/profile-registry";
+import { enableReplica } from "@/data/profiles";
+import { yieldUnedited } from "@/data/starting-categories";
 import { isSyncEnabled } from "@/data/sync-outbox-core";
 import { pickCardAccount } from "@/data/wallet-state-core";
 import type { Database } from "@/db/client";
@@ -20,11 +30,14 @@ import type { AdoptionActions } from "@/domain/ledger-adoption";
 import { activeProfileId } from "@/lib/active-profile";
 import { adoptionEngine } from "@/lib/adoption-engine";
 import { photoTransport } from "@/lib/cloud-photos";
+import { cloudQuery } from "@/lib/convex";
+import { isSharedLedger } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
 import { askErasure, whoErases } from "./ori-erasures";
 import { leavingGuest, settleOutcomesSoon } from "./ori-outcomes";
+import { leaveForPersonal } from "./profiles-commands";
 
 export const finishFirstRunCommand = createRuntimeCommand(appRuntime, {
     execute: (db: Database) => finishFirstRun(db),
@@ -41,8 +54,21 @@ export const deferAccountCommand = createRuntimeCommand(appRuntime, {
     label: "onboarding:defer-account",
 });
 
+export class LedgerNotOwnedError extends Schema.TaggedError<LedgerNotOwnedError>()("LedgerNotOwnedError", {}) {
+    override get message(): string {
+        return "Only the owner of this profile can erase or replace its ledger";
+    }
+}
+
+// Checked in the command, not only on the screen: Ori, search and a detail pane all lead here.
+export const requireOwnLedger = Effect.fn("Lifecycle.requireOwnLedger")(function* requireOwnLedger() {
+    if (!ownsActiveLedger()) {
+        return yield* new LedgerNotOwnedError();
+    }
+});
+
 export const eraseDataCommand = createRuntimeCommand(appRuntime, {
-    execute: ({
+    execute: Effect.fn("Lifecycle.eraseData")(function* erase({
         billingId,
         db,
         residue,
@@ -52,18 +78,20 @@ export const eraseDataCommand = createRuntimeCommand(appRuntime, {
         db: Database;
         residue: Parameters<typeof eraseData>[2];
         scope: Parameters<typeof eraseData>[1];
-    }) => {
-        const erase = eraseData(db, scope, residue, deviceHasProfiles());
+    }) {
+        yield* requireOwnLedger();
+        const erased = eraseData(db, scope, residue, deviceHasProfiles());
         if (scope !== "everything") {
-            return erase;
+            yield* erased;
+            return;
         }
         // Asked for first: an app closed in between would leave the chats, and nobody would know.
-        return whoErases(db, billingId).pipe(
-            Effect.flatMap((userId) => (userId === null ? Effect.void : askErasure(userId))),
-            Effect.andThen(erase),
-            Effect.ensuring(settleOutcomesSoon(db))
-        );
-    },
+        const userId = yield* whoErases(db, billingId);
+        if (userId !== null) {
+            yield* askErasure(userId);
+        }
+        yield* erased.pipe(Effect.ensuring(settleOutcomesSoon(db)));
+    }),
     label: "lifecycle:erase-data",
 });
 
@@ -95,11 +123,44 @@ export const restoreArchiveWithPhotos = Effect.fn("Lifecycle.restoreArchive")(
     }
 );
 
+// A joined profile is a copy of its owner's ledger, so signing in never offers it or pushes it whole. The account it
+// already syncs as carries on, and any other lands on Personal. Null for a profile that is the account's own.
+const reconcileJoinedLedger = Effect.fn("Adoption.reconcileJoinedLedger")(function* reconcileJoinedLedger(
+    profileId: string,
+    db: Database,
+    accountId: string
+) {
+    // The cache can predate this sign-in, so it proves the profile is shared but not that this account is in it.
+    const shared = isSharedLedger(profileId);
+    const anothers = yield* belongsToAnotherAccount(db, accountId);
+    if (!(shared && anothers)) {
+        const memberships = yield* cloudQuery(api.profileSharing.joinedV2, {});
+        if (memberships === null) {
+            return "defer";
+        }
+        const member = memberships.some((entry) => entry.profileId === profileId);
+        if (!(shared || member)) {
+            return null;
+        }
+        if (member && !anothers) {
+            yield* enableReplica(db, accountId);
+            return "settled";
+        }
+    }
+    yield* leaveForPersonal(db);
+    return "defer";
+});
+
 export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* reconcile(input: {
     accountId: string;
     db: Database;
 }) {
     const { accountId, db } = input;
+    const profileId = activeProfileId();
+    const joined = profileId === undefined ? null : yield* reconcileJoinedLedger(profileId, db, accountId);
+    if (joined !== null) {
+        return joined;
+    }
     yield* prepareAccountAdoption(db, accountId);
     const engine = adoptionEngine(db);
     const remote = engine ? yield* engine.accountLedger() : "unknown";
@@ -110,10 +171,14 @@ export const reconcileAdoption = Effect.fn("Adoption.reconcile")(function* recon
     if (plan === "defer") {
         return "defer";
     }
-    // The phone that made a profile chose its currency, and only a push carries it to the account other phones read.
-    const madeHere = plan === "fresh" && activeProfileId() !== undefined && (yield* Meta.get(db, "profileMadeHere"));
-    const actions = madeHere ? adoptionActions("adopt") : adoptionActions(plan);
+    // An untouched ledger still holds the starting categories and the currency picked before signing in, and only a
+    // push carries them. A profile made on another phone waits for that phone's currency.
+    const startsAccount = plan === "fresh" && (profileId === undefined || (yield* Meta.get(db, "profileMadeHere")));
+    const actions = adoptionActions(startsAccount ? "adopt" : plan);
     if (actions) {
+        if (actions.pushLocal) {
+            yield* yieldUnedited(db);
+        }
         yield* completeAdoption(db, engine, actions, accountId);
         yield* settleOutcomesSoon(db);
     }

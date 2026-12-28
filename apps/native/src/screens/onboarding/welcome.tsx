@@ -58,7 +58,6 @@ export function OnboardingWelcome({ arm }: { arm: OnboardingArm }) {
         }
         finishing.current = true;
         finishAsExisting({
-            code: currency,
             db,
             track: () => posthog?.capture("onboarding_currency_saved", { onboarding_path: "finish" }),
         });

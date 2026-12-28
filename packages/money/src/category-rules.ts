@@ -217,3 +217,47 @@ const SEEDED_CATEGORY_NAMESPACE = "04ed4302-1c98-46af-999e-930ae1b19e0e";
 export function seededCategoryId(name: string, income: boolean): string {
     return uuidV5(`${income ? "income" : "expense"}:${name}`, SEEDED_CATEGORY_NAMESPACE);
 }
+
+interface CategoryKey {
+    readonly id: string;
+    readonly income: boolean;
+    readonly name: string | null;
+    readonly preset?: string | null;
+}
+
+interface HeldCategory extends CategoryKey {
+    readonly customName?: boolean | null;
+    readonly live: boolean;
+}
+
+const sameName = (a: string | null, b: string | null | undefined) =>
+    a != null && b != null && capitalizeCategoryName(a) === capitalizeCategoryName(b);
+
+/**
+ * The starting categories to put back. `held` is every category the account ever had: a deleted or renamed one still
+ * carries its id, so it stays as the person left it. A live one of the same name takes its place unless it is in use.
+ */
+export function seedsToRestore<Seed extends CategoryKey>(
+    seeds: readonly Seed[],
+    held: readonly HeldCategory[],
+    inUse: (id: string) => boolean,
+    onThisDevice: (id: string) => boolean = () => false
+): Seed[] {
+    const ids = new Set(held.map((row) => row.id));
+    const missing = seeds.filter((seed) => !ids.has(seed.id));
+    // An account set up from another app's export never had these, and must not gain them.
+    const neverSent =
+        held.length === 0 ||
+        seeds.some((seed) => ids.has(seed.id)) ||
+        missing.some((seed) => inUse(seed.id) || onThisDevice(seed.id));
+    const hasTwin = (seed: Seed) =>
+        held.some(
+            (row) =>
+                row.live &&
+                row.income === seed.income &&
+                ((row.preset === seed.preset && row.customName !== true) ||
+                    sameName(row.name, seed.name) ||
+                    sameName(row.name, seed.preset))
+        );
+    return missing.filter((seed) => inUse(seed.id) || (neverSent && !hasTwin(seed)));
+}

@@ -165,7 +165,7 @@ export function Onboarding({ step }: { step: string | undefined }) {
         };
         const seeded =
             ledger.books.categories.length === 0
-                ? committer.commit(seededCategories(labelOf, Date.now()).map((row) => categoryPush(row)))
+                ? committer.commit(seededCategories(labelOf).map((row) => categoryPush(row)))
                 : Promise.resolve(true);
         void Promise.all([writeSettings(db, { currency, currencyChosen: "true" }), seeded])
             .then(([, saved]) => {

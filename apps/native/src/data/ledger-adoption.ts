@@ -85,6 +85,14 @@ export const adoptedAccount = Effect.fn("LedgerAdoption.adoptedAccount")(functio
     return yield* Meta.get(db, "ledgerAdoption");
 });
 
+/** Whether this ledger still syncs as someone else, whose unsent entries it may hold. */
+export const belongsToAnotherAccount = Effect.fn("LedgerAdoption.belongsToAnotherAccount")(
+    function* belongsToAnotherAccount(db: Database, accountId: string) {
+        const names = yield* Effect.all([adoptedAccount(db), getSyncAccountSubject(db)]);
+        return names.some((name) => name !== null && name !== accountId);
+    }
+);
+
 export const markAdopted = Effect.fn("LedgerAdoption.markAdopted")(function* markAdopted(
     db: Database,
     accountId: string

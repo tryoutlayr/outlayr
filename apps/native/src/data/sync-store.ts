@@ -7,9 +7,11 @@ import { getCalendars } from "expo-localization";
 
 import type { Database } from "@/db/client";
 import type { SyncLimit } from "@/domain/sync-limit";
+import { deviceLanguage } from "@/i18n/device-language";
 import { activeProfileId } from "@/lib/active-profile";
 import { syncTransport } from "@/lib/cloud-sync";
 import { inboundWritesTransport } from "@/lib/cloud-webhooks";
+import { callsRunAs } from "@/lib/convex";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
 import { Meta } from "./app-meta-core";
@@ -17,9 +19,16 @@ import { pullInboundWrites } from "./inbound-writes";
 import { acquireDrains, closeDrains, reopenDrains } from "./pending-writes";
 import { deletedProfilesOwed, retireProfiles } from "./profile-registry";
 import { seedHomeTimeZone } from "./settings-core";
+import { settleStartingCategories } from "./starting-categories";
 import { runSync } from "./sync-engine-core";
 import type { SyncCoreError } from "./sync-engine-core";
-import { getSyncCursor, isSyncEnabled, outboxPendingCount, setSyncedAt } from "./sync-outbox-core";
+import {
+    getSyncAccountSubject,
+    getSyncCursor,
+    isSyncEnabled,
+    outboxPendingCount,
+    setSyncedAt,
+} from "./sync-outbox-core";
 import type { SyncOutboxError } from "./sync-outbox-core";
 import { invalidateAll } from "./table-invalidation";
 
@@ -70,7 +79,20 @@ export const make = Effect.gen(function* make() {
 
     const sync = Effect.fn("SyncStore.sync")(function* sync(db: Database) {
         const inbox = yield* InboxTransport;
-        const { caughtUp, heldByLimit, tables } = yield* runSync(db, transport).pipe(
+        const subject = yield* getSyncAccountSubject(db).pipe(surfaced("gate"));
+        // The session can end or change hands while a pass is out. Calls then read as signed out, so the outbox stays
+        // for the account this ledger syncs as.
+        const asSubject = <A, E>(call: Effect.Effect<A | null, E>) =>
+            Effect.suspend(() =>
+                callsRunAs(subject)
+                    ? call.pipe(Effect.map((answer) => (callsRunAs(subject) ? answer : null)))
+                    : Effect.succeed(null)
+            );
+        const pull: typeof transport.pull = (args) => asSubject(transport.pull(args));
+        const { caughtUp, heldByLimit, tables } = yield* runSync(db, {
+            pull,
+            push: (args) => asSubject(transport.push(args)),
+        }).pipe(
             // Before `surfaced` folds a dead session into a pass failure: the flag is the one failure Settings shows.
             Effect.catchTags({
                 SyncSignedOut: (error) =>
@@ -86,6 +108,11 @@ export const make = Effect.gen(function* make() {
         );
         // Outside the write transaction, so nothing repaints rows a rollback is about to remove.
         yield* Effect.try({ catch: failedAt("pass"), try: () => invalidateAll(tables) });
+        if (caughtUp && !activeLedgerIsJoined()) {
+            yield* settleStartingCategories(db, pull, deviceLanguage()).pipe(
+                Effect.catchCause((cause) => Effect.logWarning("[outlayr] starting categories not settled", cause))
+            );
+        }
         // An earlier page can advance the cursor before the owner's choice arrives. A local seed would win LWW.
         if (caughtUp) {
             yield* seedHomeTimeZone(db, () =>

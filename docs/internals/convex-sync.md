@@ -10,13 +10,14 @@ Sign-in is optional. The app is local-first and must keep working signed out, so
 
 Three cases, decided by inspecting the local store at sign-in:
 
-1. **Local ledger is untouched** — zero rows in `transactions` and no category edits
-   beyond the seed set. → **Replace.** Wipe the replicated local tables and pull the account's
-   ledger from seq 0. This is the normal second-device case, and wiping is what avoids
-   the duplicate-seed-category problem in §5.
-2. **Local ledger has data, server is empty** — the common first-ever sign-in after
-   using the app offline. → **Adopt.** Push everything local, unmodified, as the
-   account's initial ledger. No prompt.
+1. **Local ledger is untouched, server is not** — zero rows in `transactions` and no category
+   edits beyond the seed set. → **Replace.** Wipe the replicated local tables and pull the
+   account's ledger from seq 0. This is the normal second-device case.
+2. **Server is empty** — the first-ever sign-in. → **Adopt.** Push everything local,
+   unmodified, as the account's initial ledger. No prompt. An untouched ledger is pushed too:
+   it holds the starting categories and the currency picked before signing in (§5). A server
+   with only settings is empty, since a first sync and the web both save the time zone alone.
+   The exception is an untouched profile made on another phone, whose currency is a guess.
 3. **Both non-empty** — reinstall onto a used account, or a device that was used offline
    signing into an account that already has data. → **Ask, once.** "Keep this iPhone's
    ledger / Keep the account's ledger / Keep both". Silently merging double-counts money;
@@ -173,6 +174,20 @@ is a whole ledger of its own: its own SQLite file (`outlayr-<profileId>.db`) and
   Keys are client-written, so a push drops another person's key unless that ledger already names
   it (`withoutForeignPhoto` in `confect/sync.impl.ts`); membership covers keys stored before that,
   such as a restored archive's.
+  On the device a joined ledger is a replica of the account that joined it, so sign-in never offers
+  or adopts it. While its file syncs as another account it opens for nobody else: sign-in lands on
+  Personal, the sync and photo passes stay paused, and an invite, a switch or a move into it is
+  refused. The file waits, unsent entries included, until that account returns. One with nothing
+  unsent is deleted when the signed-in account isn't a member. An answer that arrives after another
+  account signed in counts as signed out, so the outbox stays.
+- **Erasing a shared profile is its owner's call.** `pushFor` skips a member's erase and hands
+  the stored rows back (`shareVerdict`). An erase stamps every row it changes with one instant and
+  gives its entries the zero date, so the instant kept in `profileMembers.refusedErase` ties the
+  undated rows to it. The stored rows stay as they were: only that member's pulls carry the later
+  `restoredAt` that beats their tombstones (`servedToMember`), and `storedFromMember` takes it off
+  that member's edits, for the last 50 erases. Stored, it would beat the owner's unsent edits, and every
+  later phone edit of a budget, split, photo, attachment or account, which have no local
+  `restoredAt`.
 - **The registry** is the synced `profiles` table, and only Personal's file holds rows. Another
   profile reads it over a second connection (`src/data/profile-registry.ts`); edits made there
   queue in Personal's outbox and push on the next launch into Personal.
@@ -409,13 +424,26 @@ provide. The Convex `_id` is an implementation detail of the replica; `localId` 
 
 One real caveat, and it is not solved by ids:
 
-**Seeded categories get fresh UUIDs on every device.** `seedCategories`
-(`src/data/categories-core.ts`) calls `newId()` per seeded row at first launch
-(`src/data/bootstrap.ts`). Device A's "Groceries" and device B's "Groceries" are
-therefore *different rows* with the same name. A naive merge produces a doubled default
-category list on the second device. This is why case 1 in §1 is **replace, not merge** —
-wiping the untouched local store is what makes the second device inherit the account's
-categories instead of stacking its own on top. Do not try to reconcile them by name.
+**Seeded categories exist on every device before it syncs.** Their ids are derived from the
+name (`seededCategoryId`), so two devices upsert the same rows instead of doubling them. But a
+device that keeps them to itself leaves an account whose entries name categories it never
+received, and the next device replaces its own with none. Builds before this rule did that to
+every account started from an untouched phone.
+
+A seed nobody edited goes up with `updatedAt` 0, from the web as from a phone, so a later
+install never beats an edit another device made first and has yet to send. A currency nobody
+chose carries no edit time either, and signing in never stamps it. Translating a seed adds one
+millisecond to its version for the same reason.
+
+Those accounts are repaired by the first device that finds them, once per ledger on the phone
+(`starting-categories.ts`, after a caught-up pass with nothing queued) and on load in the web's
+Personal ledger. For each seeded id the account's log never held, live or deleted, the phone
+sends its own row with the person's edits, or puts the seed back with `updatedAt` 0. Any real edit
+or delete is newer, so two devices can repair at once and one still offline still wins. A live category of the
+same name and kind takes the seed's place unless something live uses the seed's id. An account
+set up on the web from another app's export has no seeds on purpose, so unused ones come back
+only with a sign that a phone kept them: a live reference, some of the seeds but not all, no
+category ever, or the phone's own rows. A joined profile is left to its owner's devices.
 
 ### Rows saved from an Ori chat
 

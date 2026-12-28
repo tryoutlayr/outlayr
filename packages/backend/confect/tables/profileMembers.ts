@@ -13,6 +13,19 @@ export default Table.make(() =>
         memberId: Schema.String,
         ownerId: Schema.String,
         profileId: Schema.String,
+        /** The erase last refused. `servedToMember` reads it to hand the ledger back to that member's phone. */
+        refusedErase: Schema.optional(
+            Schema.Struct({
+                /** The instant the erase stamped on its rows. */
+                at: Schema.Number,
+                /** `_creationTime` of the newest row handed back. */
+                created: Schema.Number,
+                /** One per refused erase, later than every tombstone it left on the member's phone. */
+                eras: Schema.Array(Schema.Number),
+                /** `seq` of the last row handed back. */
+                seq: Schema.Number,
+            })
+        ),
     })
 )
     .index("by_profileId_and_memberId", ["profileId", "memberId"])

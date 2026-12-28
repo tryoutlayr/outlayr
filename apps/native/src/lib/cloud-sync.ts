@@ -24,7 +24,7 @@ const NOT_PROFILE_MEMBER = "NOT_PROFILE_MEMBER";
 
 const decodeCode = Schema.decodeUnknownOption(Schema.Struct({ code: Schema.String }));
 
-const membershipLost = (error: CloudError) =>
+export const membershipLost = (error: CloudError) =>
     error.cause instanceof ConvexError &&
     Option.exists(decodeCode(error.cause.data), (data) => data.code === NOT_PROFILE_MEMBER);
 

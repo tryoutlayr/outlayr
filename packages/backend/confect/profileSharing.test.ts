@@ -1,19 +1,14 @@
 /// <reference types="vite/client" />
 
-import mcpTest from "@convex-dev/mcp/test";
-import rateLimiterTest from "@convex-dev/rate-limiter/test";
-import { storageComponent } from "@outlayr/storage/test";
-import revenuecatTest from "convex-revenuecat/test";
-import { convexTest } from "convex-test";
 import type { TestConvex } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { api } from "../convex/_generated/api";
-import schema from "../convex/schema";
+import type schema from "../convex/schema";
 import { photoKeyFor } from "./lib/photoKeys";
 import { PROFILE_INVITE_TTL_MS, PROFILE_MEMBER_LIMIT } from "./profileSharing";
-import { authenticatedAs, modules, revokePro, seedAuthUser, seedProUser } from "./test.helpers";
+import { authenticatedAs, revokePro, seedAuthUser, seedProUser, syncHarness } from "./test.helpers";
 import type { SeededIdentity } from "./test.helpers";
 
 type TestClient = TestConvex<typeof schema>;
@@ -25,15 +20,6 @@ const DEVICE_OWNER = "device-owner";
 const DEVICE_MEMBER = "device-member";
 const OTHER = "5d2e7a14-93b8-4f61-8c0d-1e6b3f9a2c47";
 const LOOK = { customColor: null, emoji: "🏠", icon: null, imageColor: null, imageKey: null, name: "Home" };
-
-function harness() {
-    const t = convexTest(schema, modules);
-    mcpTest.register(t);
-    revenuecatTest.register(t);
-    rateLimiterTest.register(t);
-    t.registerComponent("storage", storageComponent.schema, storageComponent.modules);
-    return t;
-}
 
 beforeEach(() => {
     vi.stubEnv("PROFILE_SHARING", "true");
@@ -108,7 +94,7 @@ async function share(t: TestClient, owner: SeededIdentity, member: SeededIdentit
 
 describe("a joined profile", () => {
     it("syncs one ledger between owner and member, and no one else", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         const stranger = await seedProUser(t);
@@ -125,7 +111,7 @@ describe("a joined profile", () => {
     });
 
     it("keeps the member who logged an entry as its author when someone else edits it", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         await share(t, owner, member);
@@ -158,7 +144,7 @@ describe("a joined profile", () => {
     });
 
     it("drops the author when the entry is erased", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         await share(t, owner, member);
@@ -181,7 +167,7 @@ describe("a joined profile", () => {
     });
 
     it("rides on the owner's Pro, so a lapsed owner stops the member too", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         await share(t, owner, member);
@@ -193,7 +179,7 @@ describe("a joined profile", () => {
     });
 
     it("refuses a removed member instead of handing them an empty ledger", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         await share(t, owner, member);
@@ -211,7 +197,7 @@ describe("a joined profile", () => {
     });
 
     it("refuses a revoked session instead of listing no memberships", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         await share(t, owner, member);
@@ -222,7 +208,7 @@ describe("a joined profile", () => {
     });
 
     it("answers a signed-out live query with null, never an empty membership list", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         await share(t, owner, member);
@@ -234,7 +220,7 @@ describe("a joined profile", () => {
     });
 
     it("lists the same memberships through joinedV2 as joined for a live session", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         await share(t, owner, member);
@@ -248,7 +234,7 @@ describe("a joined profile", () => {
     });
 
     it("ends every membership when the owner deletes the profile", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         await share(t, owner, member);
@@ -275,7 +261,7 @@ describe("a joined profile", () => {
     });
 
     it("lets only the owner invite or remove people", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         const other = await seedAuthUser(t);
@@ -295,7 +281,7 @@ describe("a joined profile", () => {
     });
 
     it("shows a shared entry's photo to everyone in the profile, and nothing else of anyone's", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedProUser(t);
         const stranger = await seedProUser(t);
@@ -349,7 +335,7 @@ describe("a joined profile", () => {
     });
 
     it("keeps a departed member's photo while the shared ledger still names it", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedProUser(t);
         await share(t, owner, member);
@@ -365,7 +351,7 @@ describe("a joined profile", () => {
 
 describe("claiming an invite", () => {
     it("refuses a free owner's invite", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedAuthUser(t);
 
         await expect(
@@ -375,7 +361,7 @@ describe("claiming an invite", () => {
 
     it("stays closed until sharing is switched on", async () => {
         vi.stubEnv("PROFILE_SHARING", "false");
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
 
         await expect(
@@ -384,7 +370,7 @@ describe("claiming an invite", () => {
     });
 
     it("hides invite details while sharing is switched off", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const { code } = await authenticatedAs(t, owner).mutation(api.profileSharing.createInvite, {
             look: LOOK,
@@ -396,7 +382,7 @@ describe("claiming an invite", () => {
     });
 
     it("refuses the owner, a second claimant, and a stale code", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const first = await seedAuthUser(t);
         const second = await seedAuthUser(t);
@@ -427,7 +413,7 @@ describe("claiming an invite", () => {
     });
 
     it("reads an open invite without a signed-in viewer", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const { code } = await authenticatedAs(t, owner).mutation(api.profileSharing.createInvite, {
             look: LOOK,
@@ -441,7 +427,7 @@ describe("claiming an invite", () => {
     });
 
     it("names the profile to a viewer who is already a member", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         const code = await share(t, owner, member);
@@ -453,7 +439,7 @@ describe("claiming an invite", () => {
     });
 
     it(`stops at ${PROFILE_MEMBER_LIMIT} members`, async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         for (let joined = 0; joined < PROFILE_MEMBER_LIMIT; joined += 1) {
             await share(t, owner, await seedAuthUser(t));
@@ -465,7 +451,7 @@ describe("claiming an invite", () => {
     });
 
     it("refuses a lapsed owner's invite", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         const { code } = await authenticatedAs(t, owner).mutation(api.profileSharing.createInvite, {
@@ -480,7 +466,7 @@ describe("claiming an invite", () => {
     });
 
     it("purges the shared ledger with the owner's account and refuses its members after", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedProUser(t);
         await share(t, owner, member);
@@ -510,7 +496,7 @@ describe("claiming an invite", () => {
     });
 
     it("never lets another account reuse a shared profile's id to let a removed member back in", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const removed = await seedAuthUser(t);
         const accomplice = await seedProUser(t);
@@ -527,7 +513,7 @@ describe("claiming an invite", () => {
     });
 
     it("needs a fresh invite after removal, even with the code that was claimed", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedAuthUser(t);
         const code = await share(t, owner, member);
@@ -544,7 +530,7 @@ describe("claiming an invite", () => {
     });
 
     it("refuses an invite whose id is already one of the claimant's own ledgers", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedProUser(t);
         await push(t, member, DEVICE_MEMBER, [entry("their-own", 100)]);
@@ -560,7 +546,7 @@ describe("claiming an invite", () => {
     });
 
     it("refuses an invite whose id is the claimant's own profile before its ledger syncs", async () => {
-        const t = harness();
+        const t = syncHarness();
         const owner = await seedProUser(t);
         const member = await seedProUser(t);
         await push(t, member, DEVICE_MEMBER, [registryRow(HOME)], null);

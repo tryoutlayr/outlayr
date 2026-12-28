@@ -1,0 +1,444 @@
+import type { DefaultFunctionArgs, FunctionReference } from "convex/server";
+import { makeFunctionReference } from "convex/server";
+import { ConvexError } from "convex/values";
+import type { Value } from "convex/values";
+import { isNull } from "drizzle-orm";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { migratedDatabase as mockMigratedDatabase } from "@/db/test-database";
+import { asCloudCall } from "@/lib/fake-cloud";
+
+import {
+    authenticatedAs,
+    seedAuthUser,
+    seedProUser,
+    syncHarness,
+} from "../../../../packages/backend/confect/test.helpers";
+import type { SeededIdentity } from "../../../../packages/backend/confect/test.helpers";
+
+const HOME = "0b8f3c3e-6a51-4c4e-9f3b-2a7d5e1c9a10";
+const LOOK = { customColor: null, emoji: "🏠", icon: null, imageColor: null, imageKey: null, name: "Home" };
+const AT = new Date("2026-03-04T10:00:00.000Z");
+
+let mockServer: ReturnType<typeof syncHarness>;
+let mockAccount: SeededIdentity;
+/** One phone's disk: its ledgers by file name, the profile it opens next, and the one this launch opened. */
+let mockFiles: Map<string, Database>;
+let mockNextProfile: string | undefined;
+let mockOpenProfile: string | undefined;
+const mockDurable = new Map<string, string>();
+
+vi.mock("@/lib/active-profile", () => ({
+    activeProfileId: () => mockOpenProfile,
+    readProfileSwitch: () => [],
+    recordProfileSwitch: () => undefined,
+    retargetProfileSwitch: () => undefined,
+    writeActiveProfile: (id: string | undefined) => {
+        mockNextProfile = id;
+    },
+    writeProfileSwitch: () => undefined,
+}));
+vi.mock("expo-file-system", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("expo-file-system")>()),
+    File: vi.fn(),
+    Paths: {},
+}));
+vi.mock("@/lib/durable-file", () => ({
+    clearDurably: () => mockDurable.clear(),
+    readDurably: () => mockDurable.get("joined") ?? null,
+    writeDurably: (_file: unknown, text: string) => mockDurable.set("joined", text),
+}));
+vi.mock("expo-updates", () => ({
+    reloadAsync: () => {
+        mockOpenProfile = mockNextProfile;
+        return Promise.resolve();
+    },
+}));
+vi.mock("drizzle-orm/expo-sqlite/migrator", () => ({ migrate: () => Promise.resolve() }));
+vi.mock("@/db/client", () => ({
+    closeDatabase: () => Effect.void,
+    openDatabase: (name: string) => {
+        const file = mockFiles.get(name) ?? mockMigratedDatabase();
+        mockFiles.set(name, file);
+        return file;
+    },
+}));
+vi.mock("@/data/profile-ledger-files", async () => {
+    const { databaseNameFor } = await import("@/domain/profiles");
+    const exists = (id: string) => mockFiles.has(databaseNameFor(id));
+    return {
+        clearProfileLedgerReady: () => undefined,
+        deleteProfileLedger: (id: string) => Effect.sync(() => mockFiles.delete(databaseNameFor(id))),
+        markProfileLedgerReady: () => undefined,
+        profileLedgerDeletionPending: exists,
+        profileLedgerExists: exists,
+        profileLedgerFileExists: exists,
+    };
+});
+vi.mock("@/data/pending-writes", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/data/pending-writes")>()),
+    drainDevicePendingWritesOrFail: () => Effect.void,
+}));
+vi.mock("@/data/use-deferred-delete", () => ({ flushDeferredDeletes: Effect.void }));
+vi.mock("@/lib/widget-bridge", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/widget-bridge")>()),
+    retireLedger: () => undefined,
+}));
+vi.mock("@/lib/photo-storage", () => ({ photoFiles: {} }));
+vi.mock("expo-localization", () => ({
+    getCalendars: () => [],
+    getLocales: () => [{ currencyCode: "USD", languageCode: "en" }],
+}));
+vi.mock("expo-notifications", () => ({}));
+// The client rebuilds a server refusal with the app's own ConvexError, and the backend here loads another copy of it.
+const mockOnServer = <A>(run: () => Promise<A>) =>
+    asCloudCall(() =>
+        run().catch((error: unknown) => {
+            throw error instanceof Error && "data" in error ? new ConvexError(error.data as Value) : error;
+        })
+    )();
+vi.mock("@/lib/convex", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/convex")>()),
+    cloudMutation: (path: FunctionReference<"mutation"> | string, args: DefaultFunctionArgs) =>
+        mockOnServer(() =>
+            authenticatedAs(mockServer, mockAccount).mutation(
+                typeof path === "string" ? makeFunctionReference<"mutation">(path) : path,
+                args
+            )
+        ),
+    cloudQuery: (query: FunctionReference<"query">, args: DefaultFunctionArgs) =>
+        mockOnServer(() => authenticatedAs(mockServer, mockAccount).query(query, args)),
+    currentCloudAccount: () => mockAccount.subject,
+}));
+
+import { adoptedAccount, markAdopted } from "@/data/ledger-adoption";
+import { reopenDrains } from "@/data/pending-writes";
+import { openProfileRegistry } from "@/data/profile-registry";
+import { runSync } from "@/data/sync-engine-core";
+import { enableSyncForAccount, setSyncEnabled } from "@/data/sync-outbox-core";
+import type { Database } from "@/db/client";
+import { accounts, profiles, transactions } from "@/db/schema";
+import { databaseNameFor } from "@/domain/profiles";
+import { syncTransport } from "@/lib/cloud-sync";
+import { resetJoinedProfiles } from "@/lib/joined-profiles";
+import { appRuntime } from "@/lib/runtime";
+
+import { api } from "../../../../packages/backend/convex/_generated/api";
+import { moveEntryToProfile, MoveEntryError } from "./entry-move";
+import { joinProfileCommand, reconcileJoinedProfiles } from "./joined-profiles-commands";
+import { reconcileAdoption } from "./lifecycle-commands";
+import { switchProfileCommand } from "./profiles-commands";
+
+const run = Effect.runPromise;
+
+const entry = (note: string) => ({
+    amount: 900,
+    date: AT,
+    day: AT,
+    id: note,
+    income: false,
+    month: AT,
+    note,
+    updatedAt: AT,
+});
+
+const openLedger = () => {
+    const ledger = mockFiles.get(databaseNameFor(mockOpenProfile));
+    if (ledger === undefined) {
+        throw new Error("the open profile has no file");
+    }
+    return ledger;
+};
+
+const personalLedger = () => mockFiles.get(databaseNameFor(undefined)) ?? mockMigratedDatabase();
+
+const homeLedger = () => mockFiles.get(databaseNameFor(HOME)) ?? mockMigratedDatabase();
+
+const sync = () => run(runSync(openLedger(), syncTransport()));
+
+async function notesIn(ledger: Database) {
+    const rows = await ledger.select().from(transactions).where(isNull(transactions.deletedAt));
+    return rows.map((row) => row.note).toSorted();
+}
+
+/** Another phone of this account, inside the shared profile's id. */
+async function syncElsewhere(account: SeededIdentity, ledger: Database) {
+    const here = { account: mockAccount, profile: mockOpenProfile };
+    mockAccount = account;
+    mockOpenProfile = HOME;
+    await run(setSyncEnabled(ledger, true));
+    await run(runSync(ledger, syncTransport()));
+    mockAccount = here.account;
+    mockOpenProfile = here.profile;
+}
+
+async function serverNotes(account: SeededIdentity) {
+    const ledger = mockMigratedDatabase();
+    await syncElsewhere(account, ledger);
+    return notesIn(ledger);
+}
+
+const invite = async (owner: SeededIdentity) => {
+    const { code } = await authenticatedAs(mockServer, owner).mutation(api.profileSharing.createInvite, {
+        look: LOOK,
+        profileId: HOME,
+    });
+    return code;
+};
+
+async function dispatch<Input>(
+    command: {
+        run: (registry: AtomRegistry.AtomRegistry, input: Input) => Promise<AsyncResult.AsyncResult<unknown, unknown>>;
+    },
+    input: Input
+) {
+    const registry = AtomRegistry.make({ initialValues: [[appRuntime.layer, Layer.empty]] });
+    const result = await command.run(registry, input);
+    registry.dispose();
+    reopenDrains();
+    return AsyncResult.isSuccess(result);
+}
+
+const signIn = async (account: SeededIdentity) => {
+    mockAccount = account;
+    const outcome = await run(reconcileAdoption({ accountId: account.subject, db: openLedger() }));
+    reopenDrains();
+    return outcome;
+};
+
+const CASH = { currency: "USD", dateCreated: AT, id: "cash", initialBalanceDate: AT, name: "Cash", updatedAt: AT };
+
+const moveCoffeeHome = () =>
+    moveEntryToProfile({
+        accountId: "cash",
+        commit: {
+            db: openLedger(),
+            draft: {
+                accountId: null,
+                amount: 5,
+                categoryId: null,
+                currency: "USD",
+                date: AT,
+                details: null,
+                income: false,
+                merchant: "Coffee",
+                schedule: null,
+            },
+            source: "form",
+        },
+        entryId: "coffee",
+        profileId: HOME,
+        signedInAs: mockAccount.subject,
+    });
+
+const openHome = (account: SeededIdentity) =>
+    dispatch(switchProfileCommand, { accountId: account.subject, from: openLedger(), profileId: HOME });
+
+const join = async (account: SeededIdentity, code: string) => {
+    mockAccount = account;
+    return dispatch(joinProfileCommand, { accountId: account.subject, code, from: openLedger() });
+};
+
+describe("a joined profile when someone signs in", () => {
+    let owner: SeededIdentity;
+    let ownerLedger: Database;
+    let first: SeededIdentity;
+    let second: SeededIdentity;
+
+    const ownerAdds = async (note: string) => {
+        await run(setSyncEnabled(ownerLedger, true));
+        await ownerLedger.insert(transactions).values(entry(note));
+        await syncElsewhere(owner, ownerLedger);
+    };
+
+    beforeEach(async () => {
+        vi.stubEnv("PROFILE_SHARING", "true");
+        vi.stubGlobal("__DEV__", false);
+        mockFiles = new Map([[databaseNameFor(undefined), mockMigratedDatabase()]]);
+        mockOpenProfile = undefined;
+        mockNextProfile = undefined;
+        await run(openProfileRegistry(openLedger()));
+        resetJoinedProfiles();
+        reopenDrains();
+        mockServer = syncHarness();
+        owner = await seedProUser(mockServer);
+        first = await seedAuthUser(mockServer);
+        // Pro, so nothing but the app keeps this account from filling a ledger of its own.
+        second = await seedProUser(mockServer);
+
+        ownerLedger = mockMigratedDatabase();
+        await ownerAdds("Rent");
+        await join(first, await invite(owner));
+        await sync();
+        // The phone has not seen Later, and Offline has not left it, when the first member's session ends.
+        await ownerAdds("Later");
+        await openLedger().insert(transactions).values(entry("Offline"));
+    });
+
+    const joinElsewhere = async (account: SeededIdentity) => {
+        const code = await invite(owner);
+        await authenticatedAs(mockServer, account).mutation(api.profileSharing.claim, { code });
+        return code;
+    };
+
+    /** The first member's entries are whole on the phone, and reach the profile once they are back in it. */
+    const expectFirstToCarryOn = async () => {
+        await signIn(first);
+        await run(reconcileJoinedProfiles());
+        await expect(openHome(first)).resolves.toBe(true);
+        await sync();
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
+        await expect(notesIn(openLedger())).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
+    };
+
+    it("sends what the same person wrote offline", async () => {
+        expect(mockOpenProfile).toBe(HOME);
+        await expect(signIn(first)).resolves.toBe("settled");
+
+        await sync();
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
+        await expect(notesIn(openLedger())).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
+    });
+
+    it("lands another member on Personal without asking, and keeps the first one's entries", async () => {
+        await joinElsewhere(second);
+
+        await expect(signIn(second)).resolves.toBe("defer");
+
+        expect(mockOpenProfile).toBeUndefined();
+        await run(reconcileJoinedProfiles());
+        await expect(openHome(second)).resolves.toBe(false);
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Rent"]);
+        await expectFirstToCarryOn();
+    });
+
+    it("asks nothing and sends nothing when the shared ledger is empty", async () => {
+        await joinElsewhere(second);
+        await ownerLedger.update(transactions).set({ deletedAt: new Date(), updatedAt: new Date() });
+        await syncElsewhere(owner, ownerLedger);
+
+        await expect(signIn(second)).resolves.toBe("defer");
+
+        expect(mockOpenProfile).toBeUndefined();
+        await expect(serverNotes(owner)).resolves.toStrictEqual([]);
+    });
+
+    it("lands an account outside the profile on Personal and copies nothing into it", async () => {
+        await expect(signIn(second)).resolves.toBe("defer");
+
+        expect(mockOpenProfile).toBeUndefined();
+        await run(reconcileJoinedProfiles());
+        await expect(openHome(second)).resolves.toBe(false);
+        await expect(serverNotes(second)).resolves.toStrictEqual([]);
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Rent"]);
+        await expectFirstToCarryOn();
+    });
+
+    it("keeps an invite from opening a ledger that syncs as someone else", async () => {
+        const code = await joinElsewhere(second);
+        // The first member had gone back to Personal before their session ended.
+        mockOpenProfile = undefined;
+        await expect(signIn(second)).resolves.toBe("settled");
+        await run(reconcileJoinedProfiles());
+
+        await expect(join(second, code)).resolves.toBe(false);
+
+        expect(mockOpenProfile).toBeUndefined();
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Rent"]);
+        await expectFirstToCarryOn();
+    });
+
+    it("refuses to move an entry into a ledger that syncs as someone else", async () => {
+        await joinElsewhere(second);
+        await signIn(second);
+        await run(reconcileJoinedProfiles());
+        await homeLedger().insert(accounts).values(CASH);
+
+        await expect(run(Effect.flip(moveCoffeeHome()))).resolves.toBeInstanceOf(MoveEntryError);
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Rent"]);
+        await expectFirstToCarryOn();
+    });
+
+    const nameHomeInPersonal = () =>
+        personalLedger().insert(profiles).values({ dateCreated: AT, id: HOME, name: "Home", updatedAt: AT });
+
+    it("keeps the owner out of a member's file on the member's phone", async () => {
+        await signIn(owner);
+        await run(reconcileJoinedProfiles());
+        await nameHomeInPersonal();
+
+        await expect(openHome(owner)).resolves.toBe(false);
+        await expect(run(Effect.flip(moveCoffeeHome()))).resolves.toBeInstanceOf(MoveEntryError);
+
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Rent"]);
+        await expectFirstToCarryOn();
+    });
+
+    it.each(["Offline", null])(
+        "keeps the owner's file, with %s unsent, after a member used their phone",
+        async (note) => {
+            await joinElsewhere(second);
+            resetJoinedProfiles();
+            const ledger = mockMigratedDatabase();
+            mockFiles.set(databaseNameFor(HOME), ledger);
+            await run(enableSyncForAccount(ledger, owner.subject));
+            await run(markAdopted(ledger, owner.subject));
+            if (note !== null) {
+                await ledger.insert(transactions).values(entry(note));
+            }
+            await nameHomeInPersonal();
+            await signIn(second);
+            await run(reconcileJoinedProfiles());
+            expect(mockOpenProfile).toBeUndefined();
+
+            mockAccount = owner;
+            await run(reconcileJoinedProfiles());
+            expect(homeLedger()).toBe(ledger);
+            await expect(openHome(owner)).resolves.toBe(true);
+            await sync();
+
+            await expect(serverNotes(owner)).resolves.toStrictEqual([
+                "Later",
+                ...(note === null ? [] : [note]),
+                "Rent",
+            ]);
+        }
+    );
+
+    it("drops the copy of a member the owner removed", async () => {
+        await authenticatedAs(mockServer, owner).mutation(api.profileSharing.removeMember, {
+            memberId: first.subject,
+            profileId: HOME,
+        });
+
+        await signIn(first);
+        await run(reconcileJoinedProfiles());
+
+        expect(mockOpenProfile).toBeUndefined();
+        expect(mockFiles.has(databaseNameFor(HOME))).toBe(false);
+    });
+
+    it("drops a copy with nothing unsent once an account outside the profile signs in", async () => {
+        await sync();
+        await signIn(second);
+
+        await run(reconcileJoinedProfiles());
+
+        expect(mockFiles.has(databaseNameFor(HOME))).toBe(false);
+    });
+
+    it("still asks an owner whose own profile holds data on both sides", async () => {
+        resetJoinedProfiles();
+        mockFiles.set(databaseNameFor(HOME), mockMigratedDatabase());
+        await openLedger().insert(transactions).values(entry("Mine"));
+
+        await expect(signIn(owner)).resolves.toBe("ask");
+
+        expect(mockOpenProfile).toBe(HOME);
+        await expect(run(adoptedAccount(openLedger()))).resolves.toBeNull();
+    });
+});

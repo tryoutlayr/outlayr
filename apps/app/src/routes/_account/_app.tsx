@@ -69,7 +69,7 @@ import { lightPathOf } from "@/lib/ledger-window";
 import { profileOf } from "@/lib/ledger-write";
 import { viewCovered } from "@/lib/light-views";
 import { viewTransition } from "@/lib/motion";
-import { onboardingGate, readProgress, subscribeProgress } from "@/lib/onboarding";
+import { lacksStartingCategories, onboardingGate, readProgress, subscribeProgress } from "@/lib/onboarding";
 import { closePaywall, openPaywall, usePaywallTrigger } from "@/lib/paywall-trigger";
 import { prefetchProductNews } from "@/lib/product-news";
 import { currentProfileId, profileScript } from "@/lib/profile";
@@ -97,6 +97,10 @@ const loadCommandPalette = () => import("@/components/dashboard/shell/command-pa
 const CommandPalette = lazy(async () => {
     const { CommandPalette: palette } = await loadCommandPalette();
     return { default: palette };
+});
+const StartingCategories = lazy(async () => {
+    const { StartingCategories: restore } = await import("@/components/dashboard/shell/starting-categories");
+    return { default: restore };
 });
 const RoutePending = lazy(async () => {
     const { RoutePending: pending } = await import("@/components/dashboard/route-pending");
@@ -637,6 +641,11 @@ function LiveDashboard({ bare, books: synced, children }: { bare: boolean; books
                             <LimitPaywallHost />
                             <Palette />
                             <SyncCard />
+                            {landing === "landed" && loaded.profileId === null && lacksStartingCategories(books) ? (
+                                <Suspense fallback={null}>
+                                    <StartingCategories />
+                                </Suspense>
+                            ) : null}
                             <LostProfile profileId={loaded.lostProfileId} />
                             <ProfileLostNotice />
                         </AccountFlowsProvider>

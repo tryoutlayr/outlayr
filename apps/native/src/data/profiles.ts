@@ -10,8 +10,9 @@ import { databaseNameFor, parseProfileId } from "@/domain/profiles";
 import migrationsBundle from "../../drizzle/migrations";
 import { bootstrapLocalData } from "./bootstrap";
 import type { BootstrapOptions } from "./bootstrap";
-import { markAdopted } from "./ledger-adoption";
+import { belongsToAnotherAccount, markAdopted } from "./ledger-adoption";
 import { useLiveQuery } from "./live-query";
+import { pendingPhotoUploads } from "./photo-sync-core";
 import {
     clearProfileLedgerReady,
     deleteProfileLedger,
@@ -22,7 +23,7 @@ import {
 import { profileRegistry } from "./profile-registry";
 import { createOrUpdateProfile, ProfilesError, seedProfileLedger, tombstoneProfile } from "./profiles-core";
 import type { Profile, ProfileIdentity } from "./profiles-core";
-import { enableSyncForAccount, getSyncAccountSubject } from "./sync-outbox-core";
+import { enableSyncForAccount, outboxPendingCount } from "./sync-outbox-core";
 
 export function useProfiles(): Profile[] {
     const registry = profileRegistry();
@@ -35,7 +36,10 @@ export function useProfiles(): Profile[] {
 const failed = (operation: "create") => (cause: unknown) => new ProfilesError({ cause, operation });
 
 // A replica syncs as the account it copies and never asks to adopt it.
-const enableReplica = Effect.fn("Profiles.enableReplica")(function* enableReplica(ledger: Database, accountId: string) {
+export const enableReplica = Effect.fn("Profiles.enableReplica")(function* enableReplica(
+    ledger: Database,
+    accountId: string
+) {
     yield* enableSyncForAccount(ledger, accountId);
     yield* markAdopted(ledger, accountId);
 });
@@ -80,8 +84,7 @@ export const ensureReplica = Effect.fn("Profiles.ensureReplica")(function* ensur
     yield* Effect.gen(function* ensure() {
         // Opened before `LocalDatabase.open` migrates it, and `enableReplica` writes columns a newer build added.
         yield* Effect.tryPromise({ catch: failed("create"), try: () => migrate(ledger, migrationsBundle) });
-        const subject = yield* getSyncAccountSubject(ledger);
-        if (subject !== null && subject !== accountId) {
+        if (yield* belongsToAnotherAccount(ledger, accountId)) {
             return yield* new ProfilesError({
                 cause: new Error("joined ledger syncs as another account"),
                 operation: "switch",
@@ -89,6 +92,36 @@ export const ensureReplica = Effect.fn("Profiles.ensureReplica")(function* ensur
         }
         yield* enableReplica(ledger, accountId);
     }).pipe(Effect.ensuring(closeDatabase(ledger).pipe(Effect.ignore)));
+});
+
+/**
+ * Whom a departed ledger waits for. Null when nothing is lost by deleting it: another account's copy with everything
+ * sent. An unreadable one answers "another", since deleting it could lose entries.
+ */
+export const departedLedgerWaitsFor = Effect.fn("Profiles.departedLedgerWaitsFor")(function* departedLedgerWaitsFor(
+    id: string,
+    accountId: string
+) {
+    if (!profileLedgerExists(id)) {
+        return null;
+    }
+    return yield* Effect.acquireUseRelease(
+        Effect.try(() => openDatabase(databaseNameFor(id))),
+        (ledger) =>
+            Effect.gen(function* read() {
+                yield* Effect.tryPromise(() => migrate(ledger, migrationsBundle));
+                if (!(yield* belongsToAnotherAccount(ledger, accountId))) {
+                    return "self";
+                }
+                const unsent = (yield* outboxPendingCount(ledger)) + (yield* pendingPhotoUploads(ledger));
+                return unsent > 0 ? "another" : null;
+            }),
+        (ledger) => closeDatabase(ledger).pipe(Effect.ignore)
+    ).pipe(
+        Effect.catchCause((cause) =>
+            Effect.logWarning("[outlayr] shared ledger unreadable", cause).pipe(Effect.as("another" as const))
+        )
+    );
 });
 
 export const createProfile = Effect.fn("Profiles.create")(function* createProfile(input: {

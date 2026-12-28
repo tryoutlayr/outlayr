@@ -20,6 +20,15 @@ vi.mock("@/lib/active-profile", async (importOriginal) => ({
     activeProfileId: () => mockProfile,
 }));
 
+vi.mock("@/lib/convex", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/convex")>()),
+    cloudQuery: () => Effect.succeed([]),
+}));
+vi.mock("@/lib/joined-profiles", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/joined-profiles")>()),
+    isSharedLedger: () => false,
+}));
+
 import { reconcileAdoption } from "./lifecycle-commands";
 
 const ACCOUNT = "account-a";

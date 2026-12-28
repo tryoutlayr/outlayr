@@ -8,8 +8,9 @@ import * as Stream from "effect/Stream";
 import type { Database } from "@/db/client";
 import { launchAndForegrounds, signals, WatchAppState } from "@/lib/app-events";
 import { armChosenReminder } from "@/lib/chosen-reminder";
+import { CloudError } from "@/lib/cloud-error";
 import { photoTransport } from "@/lib/cloud-photos";
-import { subscribeCloudAuthenticated, subscribeCloudReconnect } from "@/lib/convex";
+import { callsRunAs, subscribeCloudAuthenticated, subscribeCloudReconnect } from "@/lib/convex";
 import { DailyReminderSteps } from "@/lib/daily-reminder-sync";
 import { DueReminderPasses } from "@/lib/due-reminder-sync";
 import { EnrichmentSync } from "@/lib/enrichment-sync";
@@ -33,8 +34,9 @@ import { clockWakeAtom } from "./clock-wake";
 import { useLedgerZone } from "./ledger-zone";
 import { reconcilePhotos } from "./photo-store-core";
 import { PhotoPasses, PhotoSync } from "./photo-sync";
-import { runPhotoSync } from "./photo-sync-core";
+import { PhotoTransferError, runPhotoSync } from "./photo-sync-core";
 import { deviceHasProfiles } from "./profile-registry";
+import { getSyncAccountSubject } from "./sync-outbox-core";
 
 const backgroundSurfaces = Layer.mergeAll(
     Layer.succeed(
@@ -60,6 +62,29 @@ const backgroundSurfaces = Layer.mergeAll(
     Layer.succeed(SystemSurfaces, SystemSurfaces.of({ indexSpotlight: (db) => indexSpotlight(db), publishWidgets }))
 );
 
+const syncLedgerPhotos = Effect.fn("BackgroundWork.syncLedgerPhotos")(function* syncLedgerPhotos(db: Database) {
+    const subject = yield* getSyncAccountSubject(db).pipe(
+        Effect.mapError((cause) => new PhotoTransferError({ cause, operation: "rows" }))
+    );
+    const transport = yield* photoTransport();
+    return yield* runPhotoSync(db, photoFiles, {
+        ...transport,
+        // A pass outlives a sign-in, and an upload lands under whoever is signed in when it starts.
+        requestUpload: (name, bytes) =>
+            Effect.suspend(() =>
+                callsRunAs(subject)
+                    ? transport.requestUpload(name, bytes)
+                    : Effect.fail(
+                          new CloudError({
+                              cause: new Error("The ledger syncs as another account"),
+                              kind: "mutation",
+                              path: "photos:requestUpload",
+                          })
+                      )
+            ),
+    });
+});
+
 const photoPasses = Layer.effect(
     PhotoPasses,
     Effect.gen(function* photoPassesMake() {
@@ -67,11 +92,7 @@ const photoPasses = Layer.effect(
         return PhotoPasses.of({
             reconcile: (db, nowMs) => reconcilePhotos(db, photoFiles, nowMs, deviceHasProfiles()),
             replateLogos,
-            sync: (db) =>
-                photoTransport().pipe(
-                    Effect.flatMap((transport) => runPhotoSync(db, photoFiles, transport)),
-                    Effect.provideService(HttpClient.HttpClient, http)
-                ),
+            sync: (db) => syncLedgerPhotos(db).pipe(Effect.provideService(HttpClient.HttpClient, http)),
         });
     })
 );

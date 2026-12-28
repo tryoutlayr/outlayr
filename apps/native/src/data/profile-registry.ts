@@ -1,4 +1,4 @@
-import { isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { migrate } from "drizzle-orm/expo-sqlite/migrator";
 import * as Effect from "effect/Effect";
 
@@ -9,7 +9,7 @@ import { ensureOutboxTriggers } from "@/db/outbox-triggers";
 import { profiles } from "@/db/schema";
 import { parseProfileId, PERSONAL_DATABASE } from "@/domain/profiles";
 import { activeProfileId } from "@/lib/active-profile";
-import { joinedProfiles } from "@/lib/joined-profiles";
+import { isJoinedProfile, joinedProfilesCache } from "@/lib/joined-profiles";
 import { hasPendingQueueWork, retireLedger } from "@/lib/widget-bridge";
 
 import migrationsBundle from "../../drizzle/migrations";
@@ -89,11 +89,30 @@ export const closeProfileRegistry = Effect.fn("ProfileRegistry.close")(function*
 });
 
 export function deviceHasProfiles(): boolean {
+    const { departed, joined } = joinedProfilesCache();
     return (
         activeProfileId() !== undefined ||
         // An inactive joined ledger still owns photos this device must not purge.
-        joinedProfiles().length > 0 ||
+        joined.length > 0 ||
+        departed.length > 0 ||
         profileRegistry().select({ id: profiles.id }).from(profiles).where(isNull(profiles.deletedAt)).limit(1).all()
             .length > 0
+    );
+}
+
+/** Only a ledger this device knows is the person's own: a profile it cannot place may be someone else's. */
+export function ownsActiveLedger(): boolean {
+    const active = activeProfileId();
+    if (active === undefined) {
+        return true;
+    }
+    return (
+        !isJoinedProfile(active) &&
+        profileRegistry()
+            .select({ id: profiles.id })
+            .from(profiles)
+            .where(and(eq(profiles.id, active), isNull(profiles.deletedAt)))
+            .limit(1)
+            .all().length > 0
     );
 }
