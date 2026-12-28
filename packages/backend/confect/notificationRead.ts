@@ -28,6 +28,7 @@ function buildPrompt(language: string | undefined): string {
         '"Ana: me debes" means "you owe me". The owner owes Ana, so use borrowed. "Ana: te debo" means "I owe you". Ana owes the owner, so use lent. Likewise "te presté" means borrowed and "me prestaste" means lent.',
         "For repayments use paidBack when the owner paid a debt or installment and gotPaidBack when someone repaid the owner. Set debt.installment to the cuota number and total count (of, null when unknown), or null when no cuota is named. Use null for debt on every other kind.",
         "For purchase, income, reversal and debt, read the amount as a plain positive number with a dot for decimals, the ISO 4217 currency code when the text names it or shows a symbol only one currency uses (null for a symbol several currencies share, such as $), and the merchant, sender or person as a short name the user would recognize (no card numbers, no city, no payment processor prefix such as SQ * or SumUp *). The app that posted the notification and the card are never the merchant. The stablecoins Tether and USD Coin use USDT and USDC.",
+        "Set person to true when merchant is a private person rather than a business, as in a transfer, mobile payment (pago móvil) or payment app transfer to or from someone. A shop named after a person is a business. Otherwise set it to false.",
         "Use the transaction amount as printed, respecting decimal and grouping marks. Exclude available balances, limits, dates, card digits, reference numbers and installment counts. Use null for missing facts.",
         language ? `The user's language is ${language}.` : "",
     ]
@@ -100,12 +101,14 @@ export function cleanRead(output: NotificationRead, text: string): NotificationR
     const currency = code !== null && isPickableCurrency(code) ? code : null;
     const merchant = output.merchant?.trim() ?? "";
     const debt = output.kind === "debt" && output.debt !== null ? output.debt : null;
+    const named = merchant !== "" && merchant.length <= MAX_NAME_LENGTH;
     return {
         amount: printedAmount(text, output.amount, currency),
         currency,
         debt: debt && { installment: cleanInstallment(debt.installment), verb: debt.verb },
         kind: output.kind === "debt" && debt === null ? "other" : output.kind,
-        merchant: merchant !== "" && merchant.length <= MAX_NAME_LENGTH ? merchant : null,
+        merchant: named ? merchant : null,
+        ...(named && output.person === true && { person: true }),
     };
 }
 

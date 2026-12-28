@@ -12,6 +12,7 @@ export interface ParsedNotification {
     currencyHint?: string;
     income: boolean;
     merchant: string | null;
+    person?: boolean;
     reversal: boolean;
 }
 
@@ -483,9 +484,10 @@ export function mergeNotificationRead(
     if (read.kind === "declined" || read.kind === "debt") {
         return null;
     }
+    const person = read.person === true && { person: true };
     // A missing purchase is worse than a statement logged by mistake, so "other" only defers to the parser.
     if (read.kind === "other") {
-        return parsed;
+        return parsed && person ? { ...parsed, ...person } : parsed;
     }
     const amount = read.amount ?? parsed?.amount;
     if (amount === undefined) {
@@ -509,13 +511,14 @@ export function mergeNotificationRead(
         ) {
             return null;
         }
-        return { ...parsed, merchant, reversal };
+        return { ...parsed, merchant, ...person, reversal };
     }
     return {
         amount,
         ...(shownAmount(text, parsed, read.currency, amount) ?? { amountText: sameAmountText(parsed, amount) }),
         income: read.kind === "income",
         merchant,
+        ...person,
         reversal,
     };
 }
