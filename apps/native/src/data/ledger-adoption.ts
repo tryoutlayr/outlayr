@@ -93,6 +93,14 @@ export const belongsToAnotherAccount = Effect.fn("LedgerAdoption.belongsToAnothe
     }
 );
 
+/** Whom this phone made the open profile for, until that account is confirmed. Null for any other ledger. */
+export const awaitedMaker = Effect.fn("LedgerAdoption.awaitedMaker")(function* awaitedMaker(db: Database) {
+    if (!(yield* Meta.get(db, "profileMadeHere")) || (yield* adoptedAccount(db)) !== null) {
+        return null;
+    }
+    return yield* getSyncAccountSubject(db);
+});
+
 export const markAdopted = Effect.fn("LedgerAdoption.markAdopted")(function* markAdopted(
     db: Database,
     accountId: string

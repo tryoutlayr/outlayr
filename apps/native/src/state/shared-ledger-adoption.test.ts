@@ -115,15 +115,18 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
     currentCloudAccount: () => mockAccount.subject,
 }));
 
+import { Meta } from "@/data/app-meta-core";
+import { eraseLedger } from "@/data/erase-core";
 import { adoptedAccount, markAdopted } from "@/data/ledger-adoption";
 import { reopenDrains } from "@/data/pending-writes";
 import { openProfileRegistry } from "@/data/profile-registry";
 import { runSync } from "@/data/sync-engine-core";
 import { enableSyncForAccount, setSyncEnabled } from "@/data/sync-outbox-core";
 import type { Database } from "@/db/client";
-import { accounts, profiles, transactions } from "@/db/schema";
+import { accounts, categories, mainBudget, outbox, profiles, transactions } from "@/db/schema";
 import { databaseNameFor } from "@/domain/profiles";
 import { syncTransport } from "@/lib/cloud-sync";
+import { setCloudSession } from "@/lib/convex";
 import { resetJoinedProfiles } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
@@ -131,7 +134,7 @@ import { api } from "../../../../packages/backend/convex/_generated/api";
 import { moveEntryToProfile, MoveEntryError } from "./entry-move";
 import { joinProfileCommand, reconcileJoinedProfiles } from "./joined-profiles-commands";
 import { reconcileAdoption } from "./lifecycle-commands";
-import { switchProfileCommand } from "./profiles-commands";
+import { createProfileCommand, switchProfileCommand } from "./profiles-commands";
 
 const run = Effect.runPromise;
 
@@ -205,6 +208,7 @@ async function dispatch<Input>(
 
 const signIn = async (account: SeededIdentity) => {
     mockAccount = account;
+    setCloudSession("account", account.subject);
     const outcome = await run(reconcileAdoption({ accountId: account.subject, db: openLedger() }));
     reopenDrains();
     return outcome;
@@ -440,5 +444,100 @@ describe("a joined profile when someone signs in", () => {
 
         expect(mockOpenProfile).toBe(HOME);
         await expect(run(adoptedAccount(openLedger()))).resolves.toBeNull();
+    });
+});
+
+describe("a profile made without a connection", () => {
+    const LOOK_HERE = { customColor: null, emoji: "🏠", icon: null, imageColor: null, imageUri: null };
+    let maker: SeededIdentity;
+
+    beforeEach(async () => {
+        vi.stubGlobal("__DEV__", false);
+        mockFiles = new Map([[databaseNameFor(undefined), mockMigratedDatabase()]]);
+        mockOpenProfile = undefined;
+        mockNextProfile = undefined;
+        await run(openProfileRegistry(openLedger()));
+        resetJoinedProfiles();
+        reopenDrains();
+        mockServer = syncHarness();
+        maker = await seedProUser(mockServer);
+        mockAccount = maker;
+        await dispatch(createProfileCommand, {
+            accountId: maker.subject,
+            currency: "EUR",
+            from: openLedger(),
+            id: HOME,
+            identity: LOOK_HERE,
+            name: "Home",
+        });
+    });
+
+    it("sends nothing until the account is confirmed, then everything", async () => {
+        await openLedger().insert(transactions).values(entry("Offline"));
+        await sync();
+        await expect(openLedger().select().from(outbox)).resolves.toStrictEqual([]);
+        await expect(serverNotes(maker)).resolves.toStrictEqual([]);
+
+        await expect(signIn(maker)).resolves.toBe("settled");
+        await sync();
+
+        const elsewhere = mockMigratedDatabase();
+        await syncElsewhere(maker, elsewhere);
+        await expect(notesIn(elsewhere)).resolves.toStrictEqual(["Offline"]);
+        await expect(elsewhere.select().from(categories)).resolves.toHaveLength(
+            (await openLedger().select().from(categories)).length
+        );
+        expect(Meta.getSync(elsewhere, "currency")).toBe("EUR");
+    });
+
+    it("waits for the account it was made for when someone else signs in", async () => {
+        const other = await seedProUser(mockServer);
+        await openLedger().insert(transactions).values(entry("Offline"));
+
+        await signIn(other);
+        expect(mockOpenProfile).toBeUndefined();
+        await expect(serverNotes(other)).resolves.toStrictEqual([]);
+
+        mockAccount = maker;
+        await expect(openHome(maker)).resolves.toBe(true);
+        await expect(signIn(maker)).resolves.toBe("settled");
+        await sync();
+        await expect(serverNotes(maker)).resolves.toStrictEqual(["Offline"]);
+    });
+
+    it("lets an erase made elsewhere win over what this phone had before it", async () => {
+        const plan = { amount: 500, id: "main", type: 1 };
+        await openLedger()
+            .insert(mainBudget)
+            .values({ ...plan, updatedAt: AT });
+        const elsewhere = mockMigratedDatabase();
+        await run(setSyncEnabled(elsewhere, true));
+        await elsewhere.insert(mainBudget).values({ ...plan, updatedAt: AT });
+        await syncElsewhere(maker, elsewhere);
+        await run(eraseLedger(elsewhere, "everything"));
+        await syncElsewhere(maker, elsewhere);
+
+        await expect(signIn(maker)).resolves.toBe("settled");
+        await sync();
+        await syncElsewhere(maker, elsewhere);
+
+        for (const phone of [openLedger(), elsewhere]) {
+            const [row] = await phone.select().from(mainBudget);
+            expect(row?.deletedAt).not.toBeNull();
+        }
+    });
+
+    it("keeps both phones' entries without asking when another one wrote in it first", async () => {
+        const elsewhere = mockMigratedDatabase();
+        await run(setSyncEnabled(elsewhere, true));
+        await elsewhere.insert(transactions).values(entry("Elsewhere"));
+        await syncElsewhere(maker, elsewhere);
+        await openLedger().insert(transactions).values(entry("Offline"));
+
+        await expect(signIn(maker)).resolves.toBe("settled");
+        await sync();
+
+        await expect(notesIn(openLedger())).resolves.toStrictEqual(["Elsewhere", "Offline"]);
+        await expect(serverNotes(maker)).resolves.toStrictEqual(["Elsewhere", "Offline"]);
     });
 });

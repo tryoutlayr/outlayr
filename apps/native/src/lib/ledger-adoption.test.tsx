@@ -15,7 +15,13 @@ let mockMeta: Record<string, unknown> = {};
 let mockPro = { locked: false, pending: false };
 let mockJoined = false;
 let mockRegion: string | undefined = "US";
-const META_DEFAULTS: Record<string, unknown> = { freeSyncOptIn: null, freeSyncSheetSeen: false, ledgerAdoption: null };
+const META_DEFAULTS: Record<string, unknown> = {
+    freeSyncOptIn: null,
+    freeSyncSheetSeen: false,
+    ledgerAdoption: null,
+    profileMadeHere: false,
+    syncAccountSubject: null,
+};
 
 vi.mock("@/contexts/local-data-context", () => ({ useDatabase: () => mockDatabase }));
 vi.mock("@/lib/auth-session", () => ({ useAuthSession: () => ({ accountId: "acct-1" }) }));
@@ -41,6 +47,7 @@ vi.mock("@/state/lifecycle-commands", () => ({
     reconcileAdoption: () => mockEffect.promise(() => mockReconcile()),
 }));
 
+import { setCloudSession } from "@/lib/convex";
 import { appRuntime } from "@/lib/runtime";
 
 import { LedgerAdoptionProvider, useLedgerAdoption } from "./ledger-adoption";
@@ -71,6 +78,54 @@ describe("ledgerAdoptionProvider", () => {
         mockRegion = "US";
         mockRelease = () => undefined;
         mockReconcile.mockClear();
+    });
+
+    it("opens a profile this phone made for the account while its check still waits for a connection", async () => {
+        mockMeta = { profileMadeHere: true, syncAccountSubject: "acct-1" };
+        const { getByText } = await render(adoption());
+        await act(async () => undefined);
+
+        expect(mockReconcile).toHaveBeenCalledOnce();
+        expect(getByText("settled")).toBeTruthy();
+    });
+
+    it("keeps a profile made for someone else covered, whatever its check reports", async () => {
+        mockMeta = { profileMadeHere: true, syncAccountSubject: "acct-2" };
+        mockPro = { locked: true, pending: false };
+        mockRegion = "DE";
+        mockReconcile.mockResolvedValueOnce("defer");
+        const { getByText } = await render(adoption());
+        await act(async () => undefined);
+
+        expect(getByText("resolving")).toBeTruthy();
+    });
+
+    it("checks again each time the account connects, until a check goes through", async () => {
+        mockReconcile.mockResolvedValueOnce("defer").mockResolvedValueOnce("defer");
+        await render(adoption());
+        await act(async () => undefined);
+
+        for (const _ of [1, 2]) {
+            await act(async () => setCloudSession("account", "acct-1"));
+            await act(async () => setCloudSession(null));
+        }
+
+        expect(mockReconcile).toHaveBeenCalledTimes(3);
+    });
+
+    it("checks again when the account connects just before a running check gives up", async () => {
+        let giveUp: (outcome: string) => void = () => undefined;
+        mockReconcile.mockReturnValueOnce(
+            new Promise((resolve) => {
+                giveUp = resolve;
+            })
+        );
+        await render(adoption());
+        await act(async () => setCloudSession("account", "acct-1"));
+        await act(async () => giveUp("defer"));
+        await act(async () => setCloudSession(null));
+
+        expect(mockReconcile).toHaveBeenCalledTimes(2);
     });
 
     it("runs one adoption per account and keeps it resolving until reconciliation reports", async () => {

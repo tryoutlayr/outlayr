@@ -49,6 +49,7 @@ import type { Database } from "@/db/client";
 import { rootStackGroup } from "@/domain/auth-gate";
 import { localShellReady, routeSettled } from "@/domain/splash-gate";
 import { AutomaticEntrySync } from "@/hooks/use-automatic-entries";
+import { useLongWait } from "@/hooks/use-long-wait";
 import { useOriAvailability } from "@/hooks/use-ori-availability";
 import { LanguageProvider, useTranslation } from "@/i18n/context";
 import { translateNow } from "@/i18n/runtime";
@@ -244,8 +245,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                     >
                         <UpdateRequiredGate>
                             <BackgroundWork />
-                            <AuthCover>
-                                <AppLockGate>
+                            <AppLockGate>
+                                <AuthCover>
                                     <RootStack />
                                     <Analytics />
                                     <UpdateSheet />
@@ -254,8 +255,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
                                     <ProductNewsSheet />
                                     <PaymentAlertsSheet />
                                     <CelebrationConfetti />
-                                </AppLockGate>
-                            </AuthCover>
+                                </AuthCover>
+                            </AppLockGate>
                         </UpdateRequiredGate>
                     </ThemeProvider>
                 </RouteGate>
@@ -272,8 +273,8 @@ function RootNavigator({ fontsLoaded }: { fontsLoaded: boolean }) {
     return <LocalDataError />;
 }
 
-// Holds the splash until `rootStackGroup` can name a destination. `AuthCover` stays: a sign-in re-enters
-// `resolving` long after launch, where a splash is not the right cover.
+// Holds the splash until `rootStackGroup` can name a destination, or `AuthCover` has something to say about the wait.
+// `AuthCover` stays: a sign-in re-enters `resolving` long after launch, where a splash is not the right cover.
 function RouteGate({
     children,
     hideSplash,
@@ -287,7 +288,9 @@ function RouteGate({
     const { status } = useLedgerAdoption();
     const settled = routeSettled({ adoption: status, gate });
 
-    useWhen(settled, () => {
+    const waitedLong = useLongWait(gate === "signed-in" && !settled);
+
+    useWhen(settled || waitedLong, () => {
         hideSplash();
     });
 
