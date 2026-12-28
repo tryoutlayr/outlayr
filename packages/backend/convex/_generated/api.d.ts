@@ -159,4 +159,5 @@ export declare const components: {
   emailPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"emailPool">;
   bankSyncPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankSyncPool">;
   bankEmailPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankEmailPool">;
+  bankEmailAddressPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankEmailAddressPool">;
 };

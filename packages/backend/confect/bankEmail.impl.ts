@@ -14,9 +14,11 @@ import { DatabaseReader, DatabaseWriter, MutationCtx, QueryCtx, Scheduler } from
 import bankEmailAddressesTable from "./_generated/tables/bankEmailAddresses";
 import bankEmailMessagesTable from "./_generated/tables/bankEmailMessages";
 import bankEmailRawTable from "./_generated/tables/bankEmailRaw";
+import bankEmailRemovalsTable from "./_generated/tables/bankEmailRemovals";
 import bankEmailSendersTable from "./_generated/tables/bankEmailSenders";
 import { limiter, pool, settled, work } from "./bankEmail";
 import spec, { MAX_RECENT, MAX_SENDERS } from "./bankEmail.spec";
+import { addressPool, queueRemoval, registerAddress, releaseCode, removeAddress } from "./bankEmailAddress";
 import { hasAiConsent } from "./lib/aiGate";
 import { requireUserId } from "./lib/auth";
 import { authUserById, liveAuthUser } from "./lib/authUser";
@@ -38,6 +40,12 @@ const OVER_LIMIT_NOTE_MS = 60 * 60 * 1000;
 const MAX_WAITING = 20;
 const FORGET_BATCH = 200;
 const EVERYONE = "all";
+/** How long a user watches an address being made before the app says it could not. */
+const REGISTER_DEADLINE_MS = 30_000;
+/** Rules in use when we want to hear about it, well before the provider's limit. */
+const RULES_WARNING = 150;
+/** Longer than a job's four attempts. One still running after this was lost, and no longer holds up the rest. */
+const JOB_LOST_MS = 60 * 60 * 1000;
 
 const refusals = { AccountDeleting: dieAsConvexError, Unauthenticated: dieAsConvexError } as const;
 
@@ -47,10 +55,10 @@ const verifiedEmail = (user: AuthUser) => (user.emailVerified ? user.email.toLow
 
 /** The domain this user's address is on, or null while the feature is not open to them. */
 const openDomain = Effect.fn("BankEmail.openDomain")(function* openDomain(user: AuthUser) {
-    const { accounts, domain, secret } = yield* Effect.orDie(bankEmailConfig);
+    const { accounts, domain, secret, workerUrl } = yield* Effect.orDie(bankEmailConfig);
     const email = verifiedEmail(user);
     const listed = accounts.includes(EVERYONE) || (email !== null && accounts.includes(email));
-    return listed && Option.isSome(secret) ? Option.getOrNull(domain) : null;
+    return listed && Option.isSome(secret) && Option.isSome(workerUrl) ? Option.getOrNull(domain) : null;
 });
 
 const addressOfUser = Effect.fn("BankEmail.addressOfUser")(function* addressOfUser(userId: string) {
@@ -119,14 +127,11 @@ const openMessages = Effect.fn("BankEmail.openMessages")(function* openMessages(
         (["queued", "waiting"] as const).map((status) =>
             reader
                 .table(bankEmailMessagesTable)
-                .index("by_userId_and_status", (q) => {
-                    const own = q.eq("userId", userId).eq("status", status);
-                    return sender === undefined ? own : own.eq("sender", sender);
-                })
+                .index("by_userId_and_status", (q) => q.eq("userId", userId).eq("status", status))
                 .collect()
         )
     );
-    return groups.flat();
+    return groups.flat().filter((message) => sender === undefined || message.sender === sender);
 });
 
 const noteOverLimit = Effect.fn("BankEmail.noteOverLimit")(function* noteOverLimit(
@@ -157,6 +162,44 @@ const queueWork = Effect.fn("BankEmail.queueWork")(function* queueWork(messageId
     );
 });
 
+/** Reads a user's emails one by one, oldest first, because filing pairs each with what came before it. */
+const startNext = Effect.fn("BankEmail.startNext")(function* startNext(userId: string) {
+    const queued = yield* (yield* DatabaseReader)
+        .table(bankEmailMessagesTable)
+        .index("by_userId_and_status", (q) => q.eq("userId", userId).eq("status", "queued"))
+        .collect();
+    const now = yield* Clock.currentTimeMillis;
+    const next = queued.find(({ startedAt }) => startedAt === undefined);
+    if (
+        next === undefined ||
+        queued.some(({ startedAt }) => startedAt !== undefined && now - startedAt < JOB_LOST_MS)
+    ) {
+        return;
+    }
+    yield* (yield* DatabaseWriter).table(bankEmailMessagesTable).patch(next._id, { startedAt: now });
+    yield* queueWork(next._id);
+});
+
+/** Asks the provider for an address. The answer lands in the row, where `setup` shows it. */
+const startRegistration = Effect.fn("BankEmail.startRegistration")(function* startRegistration(
+    addressId: Id<"bankEmailAddresses">,
+    code: string
+) {
+    const ctx = yield* MutationCtx;
+    yield* Effect.promise((): Promise<WorkId> =>
+        addressPool.enqueueAction(ctx, internal.bankEmail.registerAddress, { addressId, code })
+    );
+    yield* (yield* Scheduler).runAfter(Duration.millis(REGISTER_DEADLINE_MS), refs.internal.bankEmail.markLate, {
+        addressId,
+        code,
+    });
+});
+
+const mayRegister = Effect.fn("BankEmail.mayRegister")(function* mayRegister(userId: string) {
+    const ctx = yield* MutationCtx;
+    return (yield* Effect.promise(() => limiter.limit(ctx, "bankEmailAddress", { key: userId }))).ok;
+});
+
 const setup = FunctionImpl.make(
     spec,
     "setup",
@@ -169,11 +212,13 @@ const setup = FunctionImpl.make(
             if (domain === null) {
                 return { kind: "unavailable" as const };
             }
-            const found = yield* addressOfUser(userId);
-            if (Option.isNone(found)) {
-                return { kind: (yield* isPro(ctx, userId)) ? ("off" as const) : ("notPro" as const) };
+            const row = Option.getOrNull(yield* addressOfUser(userId));
+            if (row?.readyAt === undefined) {
+                if (!(yield* isPro(ctx, userId))) {
+                    return { kind: "notPro" as const };
+                }
+                return { kind: row === null ? ("off" as const) : (row.problem ?? ("creating" as const)) };
             }
-            const row = found.value;
             return {
                 address: addressFor(row.code, domain),
                 createdAt: row.createdAt,
@@ -236,11 +281,10 @@ const entitledCaller = Effect.fn("BankEmail.entitledCaller")(function* entitledC
     const userId = yield* requireUserId(ctx);
     yield* refuseWhileDeleting(userId);
     const user = yield* Effect.promise(() => authUserById(ctx, userId));
-    const domain = user === null ? null : yield* openDomain(user);
-    if (domain === null) {
+    if (user === null || (yield* openDomain(user)) === null) {
         return { refusal: "unavailable" as const };
     }
-    return (yield* isPro(ctx, userId)) ? { domain, refusal: null, userId } : { refusal: "notPro" as const };
+    return (yield* isPro(ctx, userId)) ? { refusal: null, userId } : { refusal: "notPro" as const };
 });
 
 const newCode = Effect.fn("BankEmail.newCode")(function* newCode() {
@@ -270,15 +314,25 @@ const turnOn = FunctionImpl.make(
                 return { kind: "needsConsent" as const };
             }
             const table = (yield* DatabaseWriter).table(bankEmailAddressesTable);
-            const existing = yield* addressOfUser(caller.userId);
-            if (Option.isSome(existing)) {
-                yield* table.patch(existing.value._id, { aiConsent, pausedAt: undefined });
-                return { address: addressFor(existing.value.code, caller.domain), kind: "on" as const };
+            const existing = Option.getOrNull(yield* addressOfUser(caller.userId));
+            if (existing !== null && (existing.readyAt !== undefined || existing.problem === undefined)) {
+                yield* table.patch(existing._id, { aiConsent, pausedAt: undefined });
+                return { kind: existing.readyAt === undefined ? ("creating" as const) : ("on" as const) };
+            }
+            if (!(yield* mayRegister(caller.userId))) {
+                return { kind: "tooMany" as const };
+            }
+            if (existing !== null) {
+                // The same code, whose rule may exist by now although we never heard.
+                yield* table.patch(existing._id, { aiConsent, pausedAt: undefined, problem: undefined });
+                yield* startRegistration(existing._id, existing.code);
+                return { kind: "creating" as const };
             }
             const code = yield* newCode();
             const createdAt = yield* Clock.currentTimeMillis;
-            yield* table.insert({ aiConsent, code, createdAt, userId: caller.userId });
-            return { address: addressFor(code, caller.domain), kind: "on" as const };
+            const addressId = yield* table.insert({ aiConsent, code, createdAt, userId: caller.userId });
+            yield* startRegistration(addressId, code);
+            return { kind: "creating" as const };
         },
         Effect.catchTags(refusals),
         Effect.orDie
@@ -298,6 +352,11 @@ const replaceAddress = FunctionImpl.make(
             if (Option.isNone(existing)) {
                 return { kind: "off" as const };
             }
+            if (!(yield* mayRegister(caller.userId))) {
+                return { kind: "tooMany" as const };
+            }
+            // First, so that its rule is free for the new one.
+            yield* releaseCode(yield* MutationCtx, existing.value.code);
             const code = yield* newCode();
             yield* (yield* DatabaseWriter).table(bankEmailAddressesTable).patch(existing.value._id, {
                 code,
@@ -306,8 +365,11 @@ const replaceAddress = FunctionImpl.make(
                 forwarding: undefined,
                 forwardingAt: undefined,
                 overLimitAt: undefined,
+                problem: undefined,
+                readyAt: undefined,
             });
-            return { address: addressFor(code, caller.domain), kind: "on" as const };
+            yield* startRegistration(existing.value._id, code);
+            return { kind: "creating" as const };
         },
         Effect.catchTags(refusals),
         Effect.orDie
@@ -346,6 +408,7 @@ const turnOff = FunctionImpl.make(
             yield* refuseWhileDeleting(userId);
             const row = yield* addressOfUser(userId);
             if (Option.isSome(row)) {
+                yield* releaseCode(yield* MutationCtx, row.value.code);
                 yield* (yield* DatabaseWriter).table(bankEmailAddressesTable).delete(row.value._id);
             }
             yield* closeMessages(yield* openMessages(userId), "dropped");
@@ -398,8 +461,8 @@ const decideSender = FunctionImpl.make(
                     break;
                 }
                 yield* writer.table(bankEmailMessagesTable).patch(_id, { status: "queued" });
-                yield* queueWork(_id);
             }
+            yield* startNext(userId);
             return { kind: "saved" as const };
         },
         Effect.catchTags(refusals),
@@ -521,7 +584,7 @@ const accept = FunctionImpl.make(
         yield* writer.table(bankEmailRawTable).insert({ messageId, raw, userId });
         yield* (yield* Scheduler).runAfter(Duration.millis(RAW_TTL_MS), refs.internal.bankEmail.expire, { messageId });
         if (readable) {
-            yield* queueWork(messageId);
+            yield* startNext(userId);
         }
         return "accepted" as const;
     }, Effect.orDie)
@@ -579,6 +642,9 @@ const finish = FunctionImpl.make(
                 .table(bankEmailMessagesTable)
                 .patch(messageId, entryId === null ? { status } : { entryId, status });
         }
+        if (message !== null) {
+            yield* startNext(message.userId);
+        }
         return null;
     }, Effect.orDie)
 );
@@ -593,6 +659,7 @@ const expire = FunctionImpl.make(
             yield* (yield* DatabaseWriter)
                 .table(bankEmailMessagesTable)
                 .patch(messageId, { status: message.status === "queued" ? "failed" : "expired" });
+            yield* startNext(message.userId);
         }
         return null;
     }, Effect.orDie)
@@ -644,22 +711,111 @@ const forget = FunctionImpl.make(
     }, Effect.orDie)
 );
 
+const addressById = Effect.fn("BankEmail.addressById")(function* addressById(
+    addressId: Id<"bankEmailAddresses">,
+    code: string
+) {
+    const row = yield* (yield* DatabaseReader)
+        .table(bankEmailAddressesTable)
+        .get(addressId)
+        .pipe(Effect.catchTags({ GetByIdFailure: () => Effect.succeed(null) }));
+    return row?.code === code ? row : null;
+});
+
+const wantsAddress = FunctionImpl.make(
+    spec,
+    "wantsAddress",
+    Effect.fn("BankEmail.wantsAddress")(function* wantsAddress({ addressId, code }) {
+        const row = yield* addressById(addressId, code);
+        return row !== null && row.readyAt === undefined;
+    }, Effect.orDie)
+);
+
+const registered = FunctionImpl.make(
+    spec,
+    "registered",
+    Effect.fn("BankEmail.registered")(function* registered({ addressId, code, result }) {
+        if (result.used >= RULES_WARNING) {
+            yield* Effect.logError(`[bank email] ${result.used} of ${result.limit} email rules in use`);
+        }
+        const row = yield* addressById(addressId, code);
+        if (row === null) {
+            // Given up while the provider was making it, so its removal may have run too early to find it.
+            if (result.kind === "ready") {
+                yield* releaseCode(yield* MutationCtx, code);
+            }
+            return null;
+        }
+        yield* (yield* DatabaseWriter)
+            .table(bankEmailAddressesTable)
+            .patch(
+                addressId,
+                result.kind === "full"
+                    ? { problem: "full" }
+                    : { problem: undefined, readyAt: yield* Clock.currentTimeMillis }
+            );
+        return null;
+    }, Effect.orDie)
+);
+
+const markLate = FunctionImpl.make(
+    spec,
+    "markLate",
+    Effect.fn("BankEmail.markLate")(function* markLate({ addressId, code }) {
+        const row = yield* addressById(addressId, code);
+        if (row !== null && row.readyAt === undefined && row.problem === undefined) {
+            yield* (yield* DatabaseWriter).table(bankEmailAddressesTable).patch(addressId, { problem: "late" });
+        }
+        return null;
+    }, Effect.orDie)
+);
+
+const removalById = Effect.fn("BankEmail.removalById")(function* removalById(removalId: Id<"bankEmailRemovals">) {
+    return yield* (yield* DatabaseReader)
+        .table(bankEmailRemovalsTable)
+        .get(removalId)
+        .pipe(Effect.catchTags({ GetByIdFailure: () => Effect.succeed(null) }));
+});
+
+const retryRemoval = FunctionImpl.make(
+    spec,
+    "retryRemoval",
+    Effect.fn("BankEmail.retryRemoval")(function* retryRemoval({ removalId }) {
+        const row = yield* removalById(removalId);
+        if (row !== null) {
+            yield* Effect.logError("[bank email] an email rule could not be deleted in the last hour");
+            yield* queueRemoval(yield* MutationCtx, removalId);
+        }
+        return null;
+    }, Effect.orDie)
+);
+
+const removalCode = FunctionImpl.make(
+    spec,
+    "removalCode",
+    Effect.fn("BankEmail.removalCode")(function* removalCode({ removalId }) {
+        return (yield* removalById(removalId))?.code ?? null;
+    }, Effect.orDie)
+);
+
+const removed = FunctionImpl.make(
+    spec,
+    "removed",
+    Effect.fn("BankEmail.removed")(function* removed({ removalId }) {
+        if ((yield* removalById(removalId)) !== null) {
+            yield* (yield* DatabaseWriter).table(bankEmailRemovalsTable).delete(removalId);
+        }
+        return null;
+    }, Effect.orDie)
+);
+
 export default GroupImpl.make(spec).pipe(
-    Layer.provide(setup),
-    Layer.provide(recent),
-    Layer.provide(senders),
-    Layer.provide(turnOn),
-    Layer.provide(replaceAddress),
-    Layer.provide(setPaused),
-    Layer.provide(turnOff),
-    Layer.provide(decideSender),
-    Layer.provide(accept),
-    Layer.provide(job),
-    Layer.provide(stillWanted),
-    Layer.provide(finish),
-    Layer.provide(expire),
-    Layer.provide(expireForwarding),
-    Layer.provide(forget),
+    Layer.provide([setup, recent, senders]),
+    Layer.provide([turnOn, replaceAddress, setPaused, turnOff, decideSender]),
+    Layer.provide([accept, job, stillWanted, finish, expire, expireForwarding, forget]),
+    Layer.provide([wantsAddress, registered, markLate, retryRemoval, removalCode, removed]),
+    Layer.provide(FunctionImpl.make(spec, "registerAddress", registerAddress)),
+    Layer.provide(FunctionImpl.make(spec, "removeAddress", removeAddress)),
     Layer.provide(FunctionImpl.make(spec, "work", work)),
     Layer.provide(FunctionImpl.make(spec, "settled", settled)),
     GroupImpl.finalize

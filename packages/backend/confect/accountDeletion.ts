@@ -26,6 +26,7 @@ export const AUTH_DELETE_PAGE = 100;
 export const usage = new RateLimiter(components.rateLimiter);
 
 const USAGE_BY_USER = [
+    "bankEmailAddress",
     "bankEmailKnown",
     "bankEmailOther",
     "bankEmailRead",

@@ -58,6 +58,13 @@ export type BankEmailMessagesDoc = Document.Document<typeof schemaDefinition, "b
  */
 export type BankEmailRawDoc = Document.Document<typeof schemaDefinition, "bankEmailRaw">;
 /**
+ * Decoded document from `bankEmailRemovals`, including the system fields `_id` and
+ * `_creationTime`.
+ *
+ * @category models
+ */
+export type BankEmailRemovalsDoc = Document.Document<typeof schemaDefinition, "bankEmailRemovals">;
+/**
  * Decoded document from `bankEmailSenders`, including the system fields `_id` and
  * `_creationTime`.
  *
@@ -528,6 +535,7 @@ export interface Docs {
   bankEmailAddresses: BankEmailAddressesDoc;
   bankEmailMessages: BankEmailMessagesDoc;
   bankEmailRaw: BankEmailRawDoc;
+  bankEmailRemovals: BankEmailRemovalsDoc;
   bankEmailSenders: BankEmailSendersDoc;
   bankEntries: BankEntriesDoc;
   bankHolders: BankHoldersDoc;

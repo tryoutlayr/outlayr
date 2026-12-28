@@ -8,6 +8,7 @@ import bankAccountsTable from "./tables/bankAccounts";
 import bankEmailAddressesTable from "./tables/bankEmailAddresses";
 import bankEmailMessagesTable from "./tables/bankEmailMessages";
 import bankEmailRawTable from "./tables/bankEmailRaw";
+import bankEmailRemovalsTable from "./tables/bankEmailRemovals";
 import bankEmailSendersTable from "./tables/bankEmailSenders";
 import bankEntriesTable from "./tables/bankEntries";
 import bankHoldersTable from "./tables/bankHolders";
@@ -94,6 +95,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly bankEmailAddresses: typeof bankEmailAddressesTable;
   readonly bankEmailMessages: typeof bankEmailMessagesTable;
   readonly bankEmailRaw: typeof bankEmailRawTable;
+  readonly bankEmailRemovals: typeof bankEmailRemovalsTable;
   readonly bankEmailSenders: typeof bankEmailSendersTable;
   readonly bankEntries: typeof bankEntriesTable;
   readonly bankHolders: typeof bankHoldersTable;
@@ -168,6 +170,7 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   bankEmailAddresses: bankEmailAddressesTable,
   bankEmailMessages: bankEmailMessagesTable,
   bankEmailRaw: bankEmailRawTable,
+  bankEmailRemovals: bankEmailRemovalsTable,
   bankEmailSenders: bankEmailSendersTable,
   bankEntries: bankEntriesTable,
   bankHolders: bankHoldersTable,

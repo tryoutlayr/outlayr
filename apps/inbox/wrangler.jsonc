@@ -1,13 +1,18 @@
 {
+    // Every address's rule points to this name. Renaming the Worker breaks all of them: see WORKER_NAME.
     "name": "outlayr-inbox",
     "main": "src/index.ts",
     "compatibility_date": "2026-10-01",
     // An invocation log names the sender and the recipient of every email.
     "observability": { "enabled": false },
-    "workers_dev": false,
+    // Only the backend calls it, so it needs no hostname of ours.
+    "workers_dev": true,
+    "preview_urls": false,
     "vars": {
         "CONVEX_SITE_URL": "https://edge.tryoutlayr.com",
-        // Not chosen yet. While it is empty the Worker refuses every email.
-        "INBOX_DOMAIN": "",
+        "INBOX_DOMAIN": "inbox.tryoutlayr.com",
+        "WORKER_NAME": "outlayr-inbox",
+        // The zone of tryoutlayr.com. While it is empty no rule can be created or deleted.
+        "ZONE_ID": "",
     },
 }

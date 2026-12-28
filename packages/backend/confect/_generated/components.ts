@@ -7,6 +7,7 @@ import { componentsGeneric } from "convex/server";
  * @category models
  */
 export type Components = {
+  "bankEmailAddressPool": import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankEmailAddressPool">;
   "bankEmailPool": import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankEmailPool">;
   "bankSyncPool": import("@convex-dev/workpool/_generated/component.js").ComponentApi<"bankSyncPool">;
   "betterAuth": import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;

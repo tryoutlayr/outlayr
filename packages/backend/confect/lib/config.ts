@@ -86,8 +86,8 @@ const accountList = (name: string) =>
 
 export const proAccounts = accountList("PRO_ACCOUNTS");
 
-// `accounts` is the beta list, in the form of PRO_ACCOUNTS: emails, or `all`. Without a domain and a secret nothing can
-// be received. The Worker's INBOX_DOMAIN must match the domain.
+// `accounts` is the beta list, in the form of PRO_ACCOUNTS: emails, or `all`. The feature needs the other three. The
+// Worker's INBOX_DOMAIN must match the domain, and `workerUrl` is where the Worker answers.
 export const bankEmailConfig = Config.all({
     accounts: accountList("BANK_EMAIL_ACCOUNTS"),
     domain: text("BANK_EMAIL_DOMAIN"),
@@ -95,6 +95,7 @@ export const bankEmailConfig = Config.all({
         Schema.Redacted(Schema.String.check(Schema.isMinLength(MIN_WEBHOOK_AUTH_LENGTH))),
         "BANK_EMAIL_SECRET"
     ).pipe(Config.option),
+    workerUrl: text("BANK_EMAIL_WORKER_URL"),
 });
 
 export const revenueCatMetricsConfig = Config.all({

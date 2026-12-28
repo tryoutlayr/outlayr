@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { Id } from "./_generated/id";
 import type { settled, work } from "./bankEmail";
+import type { registerAddress, removeAddress } from "./bankEmailAddress";
 import { ForwardingRequest } from "./tables/bankEmailAddresses";
 import { MessageStatus } from "./tables/bankEmailMessages";
 import { SenderStatus } from "./tables/bankEmailSenders";
@@ -14,8 +15,9 @@ export const MAX_SENDERS = 100;
 const PauseReason = Schema.Literals(["user", "proEnded", "consent"]);
 
 export const BankEmailSetup = Schema.Union([
-    // `unavailable`: outside the beta, or this server has no inbox domain. `off`: Pro, with no address yet.
-    Schema.Struct({ kind: Schema.Literals(["unavailable", "notPro", "off"]) }),
+    // `unavailable`: outside the beta, or this server is not set up for it. `off`: Pro, with no address yet.
+    // `creating` becomes one of the others within half a minute. After `full` or `late`, `turnOn` tries again.
+    Schema.Struct({ kind: Schema.Literals(["unavailable", "notPro", "off", "creating", "full", "late"]) }),
     Schema.Struct({
         address: Schema.String,
         createdAt: Schema.Number,
@@ -30,15 +32,14 @@ export const BankEmailSetup = Schema.Union([
     }),
 ]);
 
-const TurnedOn = Schema.Union([
-    Schema.Struct({ address: Schema.String, kind: Schema.Literal("on") }),
-    Schema.Struct({ kind: Schema.Literals(["unavailable", "notPro", "needsConsent"]) }),
-]);
+// The address itself only ever comes from `setup`, once it takes mail.
+const TurnedOn = Schema.Struct({
+    kind: Schema.Literals(["on", "creating", "unavailable", "notPro", "needsConsent", "tooMany"]),
+});
 
-const Replaced = Schema.Union([
-    Schema.Struct({ address: Schema.String, kind: Schema.Literal("on") }),
-    Schema.Struct({ kind: Schema.Literals(["unavailable", "notPro", "off"]) }),
-]);
+const Replaced = Schema.Struct({
+    kind: Schema.Literals(["creating", "unavailable", "notPro", "off", "tooMany"]),
+});
 
 export const Accepted = Schema.Literals(["accepted", "unknown", "busy"]);
 
@@ -147,7 +148,7 @@ export default GroupSpec.make()
             args: () => ({
                 entryId: Schema.NullOr(Schema.String),
                 messageId: Id("bankEmailMessages"),
-                status: Schema.Literals(["filed", "noEntry", "dropped", "failed"]),
+                status: Schema.Literals(["filed", "matched", "held", "noEntry", "dropped", "failed"]),
             }),
             name: "finish",
             returns: () => Schema.Null,
@@ -174,5 +175,57 @@ export default GroupSpec.make()
             returns: () => Schema.Null,
         })
     )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            args: () => ({ addressId: Id("bankEmailAddresses"), code: Schema.String }),
+            name: "wantsAddress",
+            returns: () => Schema.Boolean,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({
+                addressId: Id("bankEmailAddresses"),
+                code: Schema.String,
+                result: Schema.Struct({
+                    kind: Schema.Literals(["full", "ready"]),
+                    limit: Schema.Number,
+                    used: Schema.Number,
+                }),
+            }),
+            name: "registered",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ addressId: Id("bankEmailAddresses"), code: Schema.String }),
+            name: "markLate",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ removalId: Id("bankEmailRemovals") }),
+            name: "retryRemoval",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            args: () => ({ removalId: Id("bankEmailRemovals") }),
+            name: "removalCode",
+            returns: () => Schema.NullOr(Schema.String),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ removalId: Id("bankEmailRemovals") }),
+            name: "removed",
+            returns: () => Schema.Null,
+        })
+    )
+    .addFunction(FunctionSpec.convexInternalAction<typeof registerAddress>()("registerAddress"))
+    .addFunction(FunctionSpec.convexInternalAction<typeof removeAddress>()("removeAddress"))
     .addFunction(FunctionSpec.convexInternalAction<typeof work>()("work"))
     .addFunction(FunctionSpec.convexInternalMutation<typeof settled>()("settled"));

@@ -1,4 +1,4 @@
-/** Shared with the Email Worker in apps/inbox, so it uses nothing beyond Web Crypto. */
+/** Shared by the backend and the Worker in apps/inbox, so it uses nothing beyond Web Crypto. */
 
 // No 0, 1, i, l or o: people read this address off one screen and type it into another.
 const ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
@@ -8,19 +8,33 @@ const CODE = new RegExp(`^[${ALPHABET}]{${CODE_LENGTH}}$`, "u");
 // The raw message lives in one Convex document, which holds at most 1 MiB with its other fields.
 export const MAX_RAW_BYTES = 900 * 1024;
 
+/** On the backend: the Worker posts each email here. */
 export const BANK_EMAIL_PATH = "/bank-email";
+/** On the Worker: the backend posts here to create or delete the rule of one address. */
+export const RULE_PATHS = { register: "/register", remove: "/remove" } as const;
+export const CODE_HEADER = "x-outlayr-code";
 export const RECIPIENT_HEADER = "x-outlayr-recipient";
 export const SIGNATURE_HEADER = "x-outlayr-signature";
 
 const TOLERANCE_SECONDS = 300;
 const SIGNATURE = /^t=(\d{1,12}),v1=([\da-f]{64})$/u;
 
+export type RuleAction = keyof typeof RULE_PATHS;
+
+/** `used` counts every rule of the zone, because Cloudflare's limit does. */
+export type RuleAnswer = { kind: "full" | "ready"; limit: number; used: number } | { kind: "removed" };
+
+/** What a rule request signs. A delivery signs an address, so neither can pass for the other. */
+export const ruleSubject = (action: RuleAction, code: string) => `${action}.${code}`;
+
+export const isCode = (value: string) => CODE.test(value);
+
 export const addressFor = (code: string, domain: string) => `${code}@${domain}`;
 
 /** The code in an address that is exactly a code at this domain, or null. */
 export function codeOf(address: string, domain: string): string | null {
     const code = address.slice(0, CODE_LENGTH);
-    return CODE.test(code) && address === addressFor(code, domain) ? code : null;
+    return isCode(code) && address === addressFor(code, domain) ? code : null;
 }
 
 export function randomCode() {
@@ -40,28 +54,28 @@ export function randomCode() {
 const hmacKey = (secret: string, usage: "sign" | "verify") =>
     crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { hash: "SHA-256", name: "HMAC" }, false, [usage]);
 
-// The recipient is signed with the message: it alone decides whose account the email reaches.
-function signedBytes(timestamp: string, recipient: string, raw: ArrayBuffer) {
-    const prefix = new TextEncoder().encode(`${timestamp}.${recipient}.`);
-    const bytes = new Uint8Array(prefix.length + raw.byteLength);
+// The subject is signed with the body: for a delivery it is the recipient, which alone decides whose email it is.
+function signedBytes(timestamp: string, subject: string, body: ArrayBuffer) {
+    const prefix = new TextEncoder().encode(`${timestamp}.${subject}.`);
+    const bytes = new Uint8Array(prefix.length + body.byteLength);
     bytes.set(prefix);
-    bytes.set(new Uint8Array(raw), prefix.length);
+    bytes.set(new Uint8Array(body), prefix.length);
     return bytes;
 }
 
-export async function signDelivery(secret: string, recipient: string, raw: ArrayBuffer, nowMs: number) {
+export async function sign(secret: string, subject: string, body: ArrayBuffer, nowMs: number) {
     const timestamp = String(Math.floor(nowMs / 1000));
-    const mac = await crypto.subtle.sign("HMAC", await hmacKey(secret, "sign"), signedBytes(timestamp, recipient, raw));
+    const mac = await crypto.subtle.sign("HMAC", await hmacKey(secret, "sign"), signedBytes(timestamp, subject, body));
     const hex = Array.from(new Uint8Array(mac), (byte) => byte.toString(16).padStart(2, "0")).join("");
     return `t=${timestamp},v1=${hex}`;
 }
 
-export async function verifyDelivery(
+export async function verify(
     secret: string,
-    delivery: { readonly raw: ArrayBuffer; readonly recipient: string; readonly signature: string },
+    signed: { readonly body: ArrayBuffer; readonly signature: string; readonly subject: string },
     nowMs: number
 ) {
-    const [, timestamp, digest] = SIGNATURE.exec(delivery.signature) ?? [];
+    const [, timestamp, digest] = SIGNATURE.exec(signed.signature) ?? [];
     if (timestamp === undefined || digest === undefined) {
         return false;
     }
@@ -73,6 +87,6 @@ export async function verifyDelivery(
         "HMAC",
         await hmacKey(secret, "verify"),
         mac,
-        signedBytes(timestamp, delivery.recipient, delivery.raw)
+        signedBytes(timestamp, signed.subject, signed.body)
     );
 }

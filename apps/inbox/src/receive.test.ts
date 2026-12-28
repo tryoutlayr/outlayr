@@ -5,7 +5,10 @@ import { receive } from "./receive";
 const ENV = {
     BANK_EMAIL_SECRET: "s".repeat(40),
     CONVEX_SITE_URL: "https://backend.example.com",
+    EMAIL_RULES_TOKEN: "token",
     INBOX_DOMAIN: "example.com",
+    WORKER_NAME: "inbox",
+    ZONE_ID: "zone",
 };
 const ADDRESS = "7k2mq4xw9t@example.com";
 

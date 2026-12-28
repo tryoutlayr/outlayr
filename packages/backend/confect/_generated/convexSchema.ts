@@ -9,6 +9,7 @@ import bankAccountsTable from "./tables/bankAccounts";
 import bankEmailAddressesTable from "./tables/bankEmailAddresses";
 import bankEmailMessagesTable from "./tables/bankEmailMessages";
 import bankEmailRawTable from "./tables/bankEmailRaw";
+import bankEmailRemovalsTable from "./tables/bankEmailRemovals";
 import bankEmailSendersTable from "./tables/bankEmailSenders";
 import bankEntriesTable from "./tables/bankEntries";
 import bankHoldersTable from "./tables/bankHolders";
@@ -95,6 +96,7 @@ export default defineSchema_({
   bankEmailAddresses: Table_.tableDefinition(bankEmailAddressesTable),
   bankEmailMessages: Table_.tableDefinition(bankEmailMessagesTable),
   bankEmailRaw: Table_.tableDefinition(bankEmailRawTable),
+  bankEmailRemovals: Table_.tableDefinition(bankEmailRemovalsTable),
   bankEmailSenders: Table_.tableDefinition(bankEmailSendersTable),
   bankEntries: Table_.tableDefinition(bankEntriesTable),
   bankHolders: Table_.tableDefinition(bankHoldersTable),

@@ -16,6 +16,8 @@ interface PerUserBurst {
 }
 
 const BURSTS = {
+    // Each one creates a rule at the provider, one user at a time.
+    bankEmailAddress: { base: { capacity: 10, rate: 10 } },
     // Three busy banks send a few dozen emails a day. Everyone else's mail counts apart, so junk sent to a leaked
     // address cannot use up what the banks need.
     bankEmailKnown: { base: { capacity: 60, rate: 60 } },

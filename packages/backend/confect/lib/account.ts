@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { components } from "../../convex/_generated/api";
 import type { MutationCtx } from "../../convex/_generated/server";
+import { releaseCode } from "../bankEmailAddress";
 import { COPY_BATCH } from "../sharedReports";
 import { removePlanCheck } from "./analyticsSharing";
 import { componentProvider, storageSetup } from "./storageSetup";
@@ -52,8 +53,17 @@ export const purgeUserBatch = Effect.fn("Account.purgeUserBatch")(function* purg
         );
         return { done: false, removed: rawEmails.length };
     }
+    const addresses = yield* Effect.promise(() =>
+        ctx.db
+            .query("bankEmailAddresses")
+            .withIndex("by_userId", (q) => q.eq("userId", userId))
+            .take(PURGE_BATCH)
+    );
+    for (const { _id, code } of addresses) {
+        yield* releaseCode(ctx, code);
+        yield* Effect.promise(() => ctx.db.delete(_id));
+    }
     for (const table of [
-        "bankEmailAddresses",
         "bankEmailSenders",
         "bankEmailMessages",
         "analyticsChoices",

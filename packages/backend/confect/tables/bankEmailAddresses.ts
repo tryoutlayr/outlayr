@@ -22,6 +22,10 @@ export default Table.make(() =>
         forwardingAt: Schema.optional(Schema.Number),
         overLimitAt: Schema.optional(Schema.Number),
         pausedAt: Schema.optional(Schema.Number),
+        /** Why there is no address yet: the provider is at its limit, or did not answer in time. */
+        problem: Schema.optional(Schema.Literals(["full", "late"])),
+        /** When the provider began to take mail for it. Until then the address is shown to nobody. */
+        readyAt: Schema.optional(Schema.Number),
         userId: Schema.String,
     })
 )

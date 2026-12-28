@@ -19,6 +19,7 @@ export const pool = new Workpool(components.bankEmailPool, {
 });
 
 export const limiter = new RateLimiter(components.rateLimiter, {
+    bankEmailAddress: fixedBurst("bankEmailAddress", false),
     bankEmailKnown: fixedBurst("bankEmailKnown", false),
     bankEmailOther: fixedBurst("bankEmailOther", false),
     bankEmailRead: fixedBurst("bankEmailRead", false),
@@ -53,6 +54,13 @@ export interface Filing<Read> {
     readonly userId: string;
 }
 
+/** What `emailFiling.fileEmailRead` returns. */
+export type Filed =
+    | { readonly entryId: string | null; readonly kind: "linked" }
+    | { readonly entryId: string; readonly kind: "filed" }
+    | { readonly kind: "done" | "held" | "joined" | "undone" }
+    | { readonly kind: "skipped"; readonly reason: string };
+
 /** Worth another attempt. It says nothing more, because the reason can quote the email. */
 export class BankEmailStepFailed extends Schema.TaggedError<BankEmailStepFailed>()("BankEmailStepFailed", {}) {}
 
@@ -61,10 +69,7 @@ export class BankEmailStepFailed extends Schema.TaggedError<BankEmailStepFailed>
  * same `messageKey` twice, because a retry can repeat it.
  */
 export interface BankEmailPipeline<Read> {
-    readonly file: (
-        ctx: JobCtx,
-        filing: Filing<Read>
-    ) => Effect.Effect<{ readonly entryId: string | null }, BankEmailStepFailed>;
+    readonly file: (ctx: JobCtx, filing: Filing<Read>) => Effect.Effect<Filed, BankEmailStepFailed>;
     /** Null when the message cannot be parsed. */
     readonly open: (raw: Uint8Array) => Effect.Effect<OpenedEmail | null, BankEmailStepFailed>;
     readonly read: (
@@ -78,10 +83,31 @@ type JobCtx = Pick<ActionCtx, "meta" | "runAction" | "runMutation" | "runQuery" 
 
 // Until the reader and the filing are merged, every email ends as `failed`. BANK_EMAIL_ACCOUNTS stays empty meanwhile.
 const notConnected: BankEmailPipeline<null> = {
-    file: () => Effect.succeed({ entryId: null }),
+    file: () => Effect.succeed({ kind: "skipped", reason: "notConnected" }),
     open: () => Effect.succeed(null),
     read: () => Effect.succeed({ read: null, status: "ok" }),
 };
+
+type Ending = "dropped" | "failed" | "filed" | "held" | "matched" | "noEntry";
+
+function endingOf(filed: Filed): Ending {
+    switch (filed.kind) {
+        case "filed":
+        case "held": {
+            return filed.kind;
+        }
+        case "skipped": {
+            if (filed.reason === "deleting") {
+                return "dropped";
+            }
+            // The ledger has not synced yet. The email cannot be kept until it does.
+            return filed.reason === "noLedger" ? "failed" : "noEntry";
+        }
+        default: {
+            return "matched";
+        }
+    }
+}
 
 // Even a crash in here can quote the email, so only the step's name reaches the logs and the workpool.
 const step = <A>(name: string, effect: Effect.Effect<A, BankEmailStepFailed>) =>
@@ -96,7 +122,7 @@ export const processMessage: <Read>(
     messageId: Id<"bankEmailMessages">,
     pipeline: BankEmailPipeline<Read>
 ) {
-    const finish = (status: "dropped" | "failed" | "filed" | "noEntry", entryId: string | null = null) =>
+    const finish = (status: Ending, entryId: string | null = null) =>
         Effect.promise(() => ctx.runMutation(internal.bankEmail.finish, { entryId, messageId, status }));
     const job = yield* Effect.promise(() => ctx.runQuery(internal.bankEmail.job, { messageId }));
     if (job === null) {
@@ -122,7 +148,7 @@ export const processMessage: <Read>(
     }
     const claimed = addressOf(email.from);
     const claimedBank = claimed === null ? "" : (knownBank(claimed) ?? domainOf(claimed));
-    const { entryId } = yield* step(
+    const filed = yield* step(
         "file",
         pipeline.file(ctx, {
             bank: email.forwardedBy === null ? (job.bank ?? claimedBank) : claimedBank,
@@ -133,7 +159,7 @@ export const processMessage: <Read>(
             userId: job.userId,
         })
     );
-    return yield* finish(entryId === null ? "noEntry" : "filed", entryId);
+    return yield* finish(endingOf(filed), "entryId" in filed ? filed.entryId : null);
 });
 
 export const work = internalAction({
