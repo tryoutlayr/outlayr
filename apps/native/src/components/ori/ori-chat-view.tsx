@@ -414,17 +414,33 @@ function Opening({
     const [height, setHeight] = useState(0);
     const phases = { listening: "listening", off: "idle", starting: "starting" } as const;
     const phase = phases[voice];
+    const result = today?.result ?? null;
+    const news = voice === "off" && text === "" && result?.kind !== "nothing" ? result : null;
+    // With large text it would leave the news a single line.
+    const footScrolls = useAccessibilityTextSize() && news !== null;
+    const foot =
+        voice === "off" && !typing ? (
+            <>
+                <ResumeRow onResume={on.resume} unsaved={unsaved} />
+                <View className="px-6 py-2">
+                    <Button className="rounded-full" fullWidth onPress={on.manual} size="lg" variant="secondary">
+                        {t("voice.action.manual")}
+                    </Button>
+                </View>
+            </>
+        ) : null;
     return (
         <OriStage level={level} state={voice === "listening" ? "listening" : "idle"}>
             <View className="flex-1" style={{ paddingTop: headerHeight }}>
                 <View className="flex-1" onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
-                    {voice === "off" && today !== undefined && today.result?.kind !== "nothing" ? (
+                    {voice === "off" && today !== undefined && result?.kind !== "nothing" ? (
                         <OriTodayView
                             {...today}
                             examples={examples}
+                            foot={footScrolls ? foot : undefined}
                             onExample={on.tryExample}
                             onOpen={on.open}
-                            result={text === "" ? today.result : null}
+                            result={news}
                             underBar
                             zone={zone}
                         />
@@ -443,22 +459,7 @@ function Opening({
                         </Pressable>
                     )}
                 </View>
-                {voice === "off" && !typing ? (
-                    <>
-                        <ResumeRow onResume={on.resume} unsaved={unsaved} />
-                        <View className="px-6 py-2">
-                            <Button
-                                className="rounded-full"
-                                fullWidth
-                                onPress={on.manual}
-                                size="lg"
-                                variant="secondary"
-                            >
-                                {t("voice.action.manual")}
-                            </Button>
-                        </View>
-                    </>
-                ) : null}
+                {footScrolls ? null : foot}
             </View>
         </OriStage>
     );
