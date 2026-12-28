@@ -8,7 +8,7 @@ const ADDRESS = /^[^\s@<>()[\]\\,;:"]{1,64}@((?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+
  * Domains confirmed on the company's own site or in its mail DNS records. Every one publishes DMARC, without which
  * Cloudflare has nothing to pass. A subdomain counts: DMARC ties it to the same owner.
  */
-const KNOWN_DOMAINS = {
+export const KNOWN_DOMAINS = {
     "100x100banco.com": "100% Banco",
     "bancamiga.com": "Bancamiga",
     "bancaribe.com.ve": "Bancaribe",
