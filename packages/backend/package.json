@@ -31,7 +31,9 @@
         "convex": "catalog:",
         "convex-revenuecat": "^0.3.2",
         "effect": "catalog:",
+        "htmlparser2": "12.0.0",
         "jose": "^6.3.1",
+        "postal-mime": "4.3.0",
         "posthog-node": "6.13.5",
         "unpdf": "3.1.0"
     },

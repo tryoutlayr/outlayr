@@ -1091,9 +1091,15 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.2
+      htmlparser2:
+        specifier: 12.0.0
+        version: 12.0.0
       jose:
         specifier: ^6.3.1
         version: 6.3.1
+      postal-mime:
+        specifier: 4.3.0
+        version: 4.3.0
       posthog-node:
         specifier: 6.13.5
         version: 6.13.5(@opentelemetry/api@1.9.1)(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rxjs@7.8.2)
@@ -13480,6 +13486,10 @@ packages:
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
     engines: {node: '>= 0.4'}
+
+  postal-mime@4.3.0:
+    resolution: {integrity: sha512-RWFFAuKoC0VT8o13xIEwZSUO96xF3/H0Ig1rZ9hJX/RVU4BTWihTYrSR7zGbZHzIfEJPutFb6ideC7n+w3oA+A==}
+    engines: {node: '>=20'}
 
   postcss-modules-extract-imports@3.1.0:
     resolution: {integrity: sha512-k3kNe0aNFQDAZGbin48pL2VNidTF0w4/eASDsxlyspobzU3wZQLOGj7L9gfRe0Jo9/4uud09DsjFNH7winGv8Q==}
@@ -31782,6 +31792,8 @@ snapshots:
   pngjs@7.0.0: {}
 
   possible-typed-array-names@1.1.0: {}
+
+  postal-mime@4.3.0: {}
 
   postcss-modules-extract-imports@3.1.0(postcss@8.5.35):
     dependencies:
