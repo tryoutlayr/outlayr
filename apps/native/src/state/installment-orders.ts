@@ -85,7 +85,8 @@ interface OrderEdit {
     amount: number;
     categoryId: string | null;
     name: string;
-    plan: PlanLayout;
+    /** Undefined when only the purchase changed, which leaves every installment as it is. */
+    plan: PlanLayout | undefined;
     tags: TagPicks;
 }
 

@@ -83,6 +83,12 @@ export function planLayout(rows: readonly Standing[], zone: LedgerZone = DEVICE_
     return { count: cuotas.length, every: every ?? nearestEvery(cuotas), firstDue: null };
 }
 
+/** Whether an editor left the layout it opened with alone, so a rename does not spread an installment out again. */
+export const sameLayout = (opened: PlanLayout, layout: PlanLayout): boolean =>
+    opened.count === layout.count &&
+    opened.every === layout.every &&
+    opened.firstDue?.getTime() === layout.firstDue?.getTime();
+
 // Dates moved by hand match no cadence, so a new installment follows the usual gap between them.
 function nearestEvery(rows: readonly ScheduledInstallment[]): EveryOption {
     const due = rows.map((row) => row.dueDate.getTime());

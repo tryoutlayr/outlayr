@@ -1,6 +1,6 @@
 import { decimalsFor } from "@outlayr/money/currency";
 import type { EveryOption } from "@outlayr/money/installment-draft";
-import { numbered, planLayout } from "@outlayr/money/installment-edit";
+import { numbered, planLayout, sameLayout } from "@outlayr/money/installment-edit";
 import type { PlanEditProblem } from "@outlayr/money/installment-edit";
 import { roundMoney } from "@outlayr/money/round";
 import { toPickerDate } from "@outlayr/money/zoned-calendar";
@@ -138,20 +138,19 @@ function LoadedForm({
     // The price stays in the purchase's own currency; the installments are in the account's.
     const priceCurrency = saved.currency ?? currency;
     const problemText = usePlanProblemText(currency);
-    const [start] = useState((): PurchaseEditValues => {
-        const layout = planLayout(rows, zoneOfLedger(ledger));
-        return (
+    const [opened] = useState(() => planLayout(rows, zoneOfLedger(ledger)));
+    const [start] = useState(
+        (): PurchaseEditValues =>
             draft ?? {
                 categoryId: saved.categoryId,
-                count: Math.max(1, layout.count),
-                every: layout.every,
+                count: opened.count,
+                every: opened.every,
                 firstDueKey: null,
                 name: saved.note,
                 tags: entryTags(books, saved.localId).map((tag) => ({ localId: tag.localId, name: tag.name })),
                 total: saved.amount,
             }
-        );
-    });
+    );
     const [name, setName] = useState(start.name);
     const [categoryId, setCategoryId] = useState(start.categoryId);
     const [tags, setTags] = useState(start.tags);
@@ -168,7 +167,9 @@ function LoadedForm({
         every,
         firstDue: firstDueKey === null ? null : new Date(startOfDay(ledger, firstDueKey)),
     };
-    const edited = total === null || total <= 0 ? null : editPlan(ledger, entry, saved, { amount: total, layout });
+    const relaid = total !== saved.amount || !sameLayout(opened, layout);
+    const changed = total === null || total <= 0 ? null : editPlan(ledger, entry, saved, { amount: total, layout });
+    const edited = relaid ? changed : { rows: rows.map(({ row }) => row) };
     const problem = edited !== null && "problem" in edited ? edited.problem : null;
     const paidIds = new Set(
         rows.filter(({ row, status }) => row.sequence === 0 || status === "paid").map(({ row }) => row.id)
@@ -208,7 +209,7 @@ function LoadedForm({
             () => ({ amountText: amountText(total, priceCurrency), categoryId, note: name.trim() }),
             (values) => form.feeNote({ merchant: merchantOf(current, values) }).value,
             at,
-            layout
+            relaid ? layout : undefined
         );
         if ("refusal" in change) {
             setRefusal(change.refusal);

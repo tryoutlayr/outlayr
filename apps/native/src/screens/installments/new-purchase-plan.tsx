@@ -129,7 +129,7 @@ export function NewPurchasePlan({
     const from = funding.find((row) => row.id === draft.upfrontAccountId) ?? null;
     const money = (value: number) => formatAmount(value, currency, true, language);
     const summary = planSummary({
-        count: editing ? installments.length : draft.count,
+        count: editing && installments.length > 0 ? installments.length : draft.count,
         each: money(each),
         every: t(`installments.every.${draft.every}`),
         mixed: !sameEach,

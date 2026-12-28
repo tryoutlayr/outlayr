@@ -1,6 +1,6 @@
 import { newInstallmentDraft } from "@outlayr/money/installment-draft";
 import type { InstallmentDraft } from "@outlayr/money/installment-draft";
-import { planLayout } from "@outlayr/money/installment-edit";
+import { numbered, planLayout, sameLayout } from "@outlayr/money/installment-edit";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
@@ -64,10 +64,8 @@ function EditLoaded({
     // The price stays in the purchase's own currency; the installments are in the account's.
     const currency = purchase.currency ?? plan.currency;
     const [amountText, setAmountText] = useState(() => numberToNumpad(purchase.amount, minorUnitsFor(currency)));
-    const [draft, setDraft] = useState<InstallmentDraft>(() => {
-        const layout = planLayout(standing.rows, zone);
-        return { ...newInstallmentDraft(null), ...layout, count: Math.max(1, layout.count) };
-    });
+    const [opened] = useState(() => planLayout(standing.rows, zone));
+    const [draft, setDraft] = useState<InstallmentDraft>(() => ({ ...newInstallmentDraft(null), ...opened }));
     const [category, setCategory] = useState(() =>
         purchase.categoryId === null ? null : getCategoryById(db, purchase.categoryId)
     );
@@ -97,7 +95,10 @@ function EditLoaded({
 
     const total = numpadToNumber(amountText);
     const layout = { count: draft.count, every: draft.every, firstDue: draft.firstDue };
-    const preview = previewEdit(entry, total, zone, layout);
+    const relaid = total !== purchase.amount || !sameLayout(opened, layout);
+    const preview = relaid
+        ? previewEdit(entry, total, zone, layout)
+        : { schedule: numbered(standing.rows.map(({ row }) => row)) };
     const refused = "problem" in preview;
     const reason = refused ? planProblemText(t, preview.problem, { currency: plan.currency, language, zone }) : null;
     const paidRows = standing.rows.filter(({ row, status }) => row.sequence === 0 || status === "paid");
@@ -125,7 +126,7 @@ function EditLoaded({
             amount: total,
             categoryId: category?.id ?? null,
             name: name.trim(),
-            plan: layout,
+            plan: relaid ? layout : undefined,
             tags,
         }).pipe(
             Effect.tapCause((cause) => Effect.logError("Failed to change the installment purchase", cause)),
