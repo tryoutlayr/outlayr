@@ -362,6 +362,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
                 const at = chat.messages.findIndex(({ id }) => id === turnId);
                 chat.setMessages(chat.messages.slice(0, at));
                 line.tryAgain(turnId);
+                pump(idle);
             } else {
                 deliver({ id: newId(), photo: had?.photo ?? null, take: null, text: turn.text });
             }
