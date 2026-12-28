@@ -19,7 +19,7 @@ import {
     writeProfileSwitch,
 } from "@/lib/active-profile";
 import type { ProfileSwitch } from "@/lib/active-profile";
-import { isJoinedProfile } from "@/lib/joined-profiles";
+import { isJoinedProfile, isSharedLedger } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
@@ -127,8 +127,9 @@ export const switchProfileCommand = createRuntimeCommand(appRuntime, {
         profileId: string | undefined;
     }) {
         const joined = input.profileId !== undefined && isJoinedProfile(input.profileId);
-        // A joined ledger has no account of its own to sync as, so opening one needs the signed-in account.
-        if (joined && input.accountId === null) {
+        const shared = input.profileId !== undefined && isSharedLedger(input.profileId);
+        // A shared ledger has no account of its own to sync as, so opening one needs the signed-in account.
+        if (shared && input.accountId === null) {
             return yield* switchFailed(new Error("no account is signed in"));
         }
         if (input.profileId !== undefined) {
@@ -140,7 +141,7 @@ export const switchProfileCommand = createRuntimeCommand(appRuntime, {
                     undefined,
                     joined && input.accountId !== null ? { replicaFor: input.accountId } : undefined
                 );
-            } else if (joined && input.accountId !== null) {
+            } else if (shared && input.accountId !== null) {
                 // A sign-out quiesced this ledger, so an existing file has to become a live replica again.
                 yield* ensureReplica(input.profileId, input.accountId);
             }

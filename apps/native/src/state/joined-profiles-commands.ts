@@ -9,13 +9,13 @@ import { reopenDrains } from "@/data/pending-writes";
 import { pendingPhotoUploads, uploadPhotos } from "@/data/photo-sync-core";
 import { deleteProfileLedger, profileLedgerDeletionPending, profileLedgerExists } from "@/data/profile-ledger-files";
 import { profileRegistry } from "@/data/profile-registry";
-import { ensureReplica, holdsAnothersUnsent, prepareProfileLedger } from "@/data/profiles";
+import { ensureReplica, prepareProfileLedger, unsentEntriesOf } from "@/data/profiles";
 import { SyncStore } from "@/data/sync-store";
 import type { Database } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { activeProfileId, retargetProfileSwitch } from "@/lib/active-profile";
 import { photoTransport } from "@/lib/cloud-photos";
-import { cloudMutation, cloudQuery, currentCloudAccount, isCloudAccount } from "@/lib/convex";
+import { cloudMutation, cloudQuery, currentCloudAccount } from "@/lib/convex";
 import {
     isJoinedProfile,
     joinedProfilesCache,
@@ -61,21 +61,27 @@ const cacheAfterLeaving = (current: JoinedProfilesCache, id: string): JoinedProf
 
 const retireDeparted = Effect.fn("JoinedProfiles.retireDeparted")(function* retireDeparted(
     operation: typeof ProfileSharingOperation.Type,
-    id: string
+    id: string,
+    accountId: string
 ) {
     // The ledger this runtime has open cannot be deleted under it, so the next launch retires it.
     if (id === activeProfileId()) {
         return;
     }
+    const unsent = yield* unsentEntriesOf(id, accountId);
     // It stays listed as departed, so a later pass asks again once that account has been back.
-    const accountId = currentCloudAccount();
-    if (accountId === null || (yield* holdsAnothersUnsent(id, accountId))) {
+    if (unsent === "another") {
         return;
     }
-    yield* Effect.sync(() => retireLedger(id));
-    yield* deleteProfileLedger(id);
-    if (profileLedgerDeletionPending(id)) {
-        return;
+    // The list names only what others share, so the account's own profile is missing from it too. The server answers
+    // null only for a profile the account left.
+    const own = unsent === "self" && (yield* cloudQuery(api.profileSharing.members, { profileId: id })) !== null;
+    if (!own) {
+        yield* Effect.sync(() => retireLedger(id));
+        yield* deleteProfileLedger(id);
+        if (profileLedgerDeletionPending(id)) {
+            return;
+        }
     }
     const current = joinedProfilesCache();
     if (!current.departed.includes(id)) {
@@ -89,13 +95,15 @@ const retireDeparted = Effect.fn("JoinedProfiles.retireDeparted")(function* reti
 
 export const reconcileJoinedProfiles = Effect.fn("JoinedProfiles.reconcile")(function* reconcile() {
     // Older backends answer a signed-out read with no memberships, which would read as every shared ledger revoked.
-    if (!isCloudAccount()) {
+    const accountId = currentCloudAccount();
+    if (accountId === null) {
         return;
     }
     const before = joinedProfilesWrites();
     const server = yield* cloudQuery(api.profileSharing.joinedV2, {});
-    // A join that wrote while this query was in flight would read as departed and lose its ledger.
-    if (joinedProfilesWrites() !== before) {
+    // A join that wrote while this query was in flight would read as departed and lose its ledger, and an account that
+    // signed in meanwhile has a list of its own.
+    if (joinedProfilesWrites() !== before || currentCloudAccount() !== accountId) {
         return;
     }
     const activeId = activeProfileId();
@@ -120,7 +128,7 @@ export const reconcileJoinedProfiles = Effect.fn("JoinedProfiles.reconcile")(fun
     }
     for (const id of plan.cache.departed) {
         if (id !== droppedActiveId) {
-            yield* retireDeparted("reconcile", id);
+            yield* retireDeparted("reconcile", id, accountId);
         }
     }
 }, ledgerMoves.withPermits(1));

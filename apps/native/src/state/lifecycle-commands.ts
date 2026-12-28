@@ -30,7 +30,7 @@ import { activeProfileId } from "@/lib/active-profile";
 import { adoptionEngine } from "@/lib/adoption-engine";
 import { photoTransport } from "@/lib/cloud-photos";
 import { cloudQuery } from "@/lib/convex";
-import { joinedProfilesCache } from "@/lib/joined-profiles";
+import { isSharedLedger } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
 import { createRuntimeCommand } from "./atom-command";
@@ -111,9 +111,8 @@ const reconcileJoinedLedger = Effect.fn("Adoption.reconcileJoinedLedger")(functi
     db: Database,
     accountId: string
 ) {
-    const { departed, joined } = joinedProfilesCache();
     // The cache can predate this sign-in, so it proves the profile is shared but not that this account is in it.
-    const shared = departed.includes(profileId) || joined.some((entry) => entry.profileId === profileId);
+    const shared = isSharedLedger(profileId);
     const anothers = yield* belongsToAnotherAccount(db, accountId);
     if (!(shared && anothers)) {
         const memberships = yield* cloudQuery(api.profileSharing.joinedV2, {});

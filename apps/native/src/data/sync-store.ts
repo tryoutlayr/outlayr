@@ -10,6 +10,7 @@ import type { SyncLimit } from "@/domain/sync-limit";
 import { activeProfileId } from "@/lib/active-profile";
 import { syncTransport } from "@/lib/cloud-sync";
 import { inboundWritesTransport } from "@/lib/cloud-webhooks";
+import { currentCloudAccount } from "@/lib/convex";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
 import { Meta } from "./app-meta-core";
@@ -19,7 +20,13 @@ import { deletedProfilesOwed, retireProfiles } from "./profile-registry";
 import { seedHomeTimeZone } from "./settings-core";
 import { runSync } from "./sync-engine-core";
 import type { SyncCoreError } from "./sync-engine-core";
-import { getSyncCursor, isSyncEnabled, outboxPendingCount, setSyncedAt } from "./sync-outbox-core";
+import {
+    getSyncAccountSubject,
+    getSyncCursor,
+    isSyncEnabled,
+    outboxPendingCount,
+    setSyncedAt,
+} from "./sync-outbox-core";
 import type { SyncOutboxError } from "./sync-outbox-core";
 import { invalidateAll } from "./table-invalidation";
 
@@ -70,7 +77,21 @@ export const make = Effect.gen(function* make() {
 
     const sync = Effect.fn("SyncStore.sync")(function* sync(db: Database) {
         const inbox = yield* InboxTransport;
-        const { caughtUp, heldByLimit, tables } = yield* runSync(db, transport).pipe(
+        const subject = yield* getSyncAccountSubject(db).pipe(surfaced("gate"));
+        const replaced = () => {
+            const account = currentCloudAccount();
+            return subject !== null && account !== null && account !== subject;
+        };
+        // Another account can sign in while a pass is out. Its answers settle nothing here, so they read as signed out
+        // and the outbox stays for the account this ledger syncs as.
+        const asSubject = <A, E>(call: Effect.Effect<A | null, E>) =>
+            Effect.suspend(() =>
+                replaced() ? Effect.succeed(null) : call.pipe(Effect.map((answer) => (replaced() ? null : answer)))
+            );
+        const { caughtUp, heldByLimit, tables } = yield* runSync(db, {
+            pull: (args) => asSubject(transport.pull(args)),
+            push: (args) => asSubject(transport.push(args)),
+        }).pipe(
             // Before `surfaced` folds a dead session into a pass failure: the flag is the one failure Settings shows.
             Effect.catchTags({
                 SyncSignedOut: (error) =>

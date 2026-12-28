@@ -94,28 +94,29 @@ export const ensureReplica = Effect.fn("Profiles.ensureReplica")(function* ensur
     }).pipe(Effect.ensuring(closeDatabase(ledger).pipe(Effect.ignore)));
 });
 
-/** An unreadable ledger answers yes, since deleting it could lose entries nobody else has. */
-export const holdsAnothersUnsent = Effect.fn("Profiles.holdsAnothersUnsent")(function* holdsAnothersUnsent(
+/** Whose unsent entries a ledger holds. An unreadable one answers "another", since deleting it could lose them. */
+export const unsentEntriesOf = Effect.fn("Profiles.unsentEntriesOf")(function* unsentEntriesOf(
     id: string,
     accountId: string
 ) {
     if (!profileLedgerExists(id)) {
-        return false;
+        return null;
     }
     return yield* Effect.acquireUseRelease(
         Effect.try(() => openDatabase(databaseNameFor(id))),
         (ledger) =>
             Effect.gen(function* read() {
                 yield* Effect.tryPromise(() => migrate(ledger, migrationsBundle));
-                return (
-                    (yield* belongsToAnotherAccount(ledger, accountId)) &&
-                    ((yield* outboxPendingCount(ledger)) > 0 || (yield* pendingPhotoUploads(ledger)) > 0)
-                );
+                const unsent = (yield* outboxPendingCount(ledger)) + (yield* pendingPhotoUploads(ledger));
+                if (unsent === 0) {
+                    return null;
+                }
+                return (yield* belongsToAnotherAccount(ledger, accountId)) ? "another" : "self";
             }),
         (ledger) => closeDatabase(ledger).pipe(Effect.ignore)
     ).pipe(
         Effect.catchCause((cause) =>
-            Effect.logWarning("[outlayr] shared ledger unreadable", cause).pipe(Effect.as(true))
+            Effect.logWarning("[outlayr] shared ledger unreadable", cause).pipe(Effect.as("another" as const))
         )
     );
 });

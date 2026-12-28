@@ -110,13 +110,13 @@ vi.mock("@/lib/convex", async (importOriginal) => {
     };
 });
 
-import { adoptedAccount } from "@/data/ledger-adoption";
+import { adoptedAccount, markAdopted } from "@/data/ledger-adoption";
 import { reopenDrains } from "@/data/pending-writes";
 import { openProfileRegistry } from "@/data/profile-registry";
 import { runSync } from "@/data/sync-engine-core";
-import { setSyncEnabled } from "@/data/sync-outbox-core";
+import { enableSyncForAccount, setSyncEnabled } from "@/data/sync-outbox-core";
 import type { Database } from "@/db/client";
-import { accounts, transactions } from "@/db/schema";
+import { accounts, profiles, transactions } from "@/db/schema";
 import { databaseNameFor } from "@/domain/profiles";
 import { syncTransport } from "@/lib/cloud-sync";
 import { resetJoinedProfiles } from "@/lib/joined-profiles";
@@ -148,6 +148,8 @@ const openLedger = () => {
     }
     return ledger;
 };
+
+const personalLedger = () => mockFiles.get(databaseNameFor(undefined)) ?? mockMigratedDatabase();
 
 const homeLedger = () => mockFiles.get(databaseNameFor(HOME)) ?? mockMigratedDatabase();
 
@@ -202,6 +204,30 @@ const signIn = async (account: SeededIdentity) => {
     reopenDrains();
     return outcome;
 };
+
+const CASH = { currency: "USD", dateCreated: AT, id: "cash", initialBalanceDate: AT, name: "Cash", updatedAt: AT };
+
+const moveCoffeeHome = () =>
+    moveEntryToProfile({
+        accountId: "cash",
+        commit: {
+            db: openLedger(),
+            draft: {
+                accountId: null,
+                amount: 5,
+                categoryId: null,
+                currency: "USD",
+                date: AT,
+                details: null,
+                income: false,
+                merchant: "Coffee",
+                schedule: null,
+            },
+            source: "form",
+        },
+        entryId: "coffee",
+        profileId: HOME,
+    });
 
 const openHome = (account: SeededIdentity) =>
     dispatch(switchProfileCommand, { accountId: account.subject, from: openLedger(), profileId: HOME });
@@ -324,36 +350,47 @@ describe("a joined profile when someone signs in", () => {
         await joinElsewhere(second);
         await signIn(second);
         await run(reconcileJoinedProfiles());
-        await homeLedger().insert(accounts).values({
-            currency: "USD",
-            dateCreated: AT,
-            id: "cash",
-            initialBalanceDate: AT,
-            name: "Cash",
-            updatedAt: AT,
-        });
-        const draft = {
-            accountId: null,
-            amount: 5,
-            categoryId: null,
-            currency: "USD",
-            date: AT,
-            details: null,
-            income: false,
-            merchant: "Coffee",
-            schedule: null,
-        };
+        await homeLedger().insert(accounts).values(CASH);
 
-        const move = moveEntryToProfile({
-            accountId: "cash",
-            commit: { db: openLedger(), draft, source: "form" },
-            entryId: "coffee",
-            profileId: HOME,
-        });
-
-        await expect(run(Effect.flip(move))).resolves.toBeInstanceOf(MoveEntryError);
+        await expect(run(Effect.flip(moveCoffeeHome()))).resolves.toBeInstanceOf(MoveEntryError);
         await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Rent"]);
         await expectFirstToCarryOn();
+    });
+
+    const nameHomeInPersonal = () =>
+        personalLedger().insert(profiles).values({ dateCreated: AT, id: HOME, name: "Home", updatedAt: AT });
+
+    it("keeps the owner out of a member's file on the member's phone", async () => {
+        await signIn(owner);
+        await run(reconcileJoinedProfiles());
+        await nameHomeInPersonal();
+
+        await expect(openHome(owner)).resolves.toBe(false);
+        await expect(run(Effect.flip(moveCoffeeHome()))).resolves.toBeInstanceOf(MoveEntryError);
+
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Rent"]);
+        await expectFirstToCarryOn();
+    });
+
+    it("sends what the owner wrote offline after a member used their phone", async () => {
+        await joinElsewhere(second);
+        resetJoinedProfiles();
+        const ledger = mockMigratedDatabase();
+        mockFiles.set(databaseNameFor(HOME), ledger);
+        await run(enableSyncForAccount(ledger, owner.subject));
+        await run(markAdopted(ledger, owner.subject));
+        await ledger.insert(transactions).values(entry("Offline"));
+        await nameHomeInPersonal();
+        await signIn(second);
+        await run(reconcileJoinedProfiles());
+        expect(mockOpenProfile).toBeUndefined();
+
+        mockAccount = owner;
+        await run(reconcileJoinedProfiles());
+        await expect(openHome(owner)).resolves.toBe(true);
+        await sync();
+
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
     });
 
     it("drops a copy with nothing unsent once an account outside the profile signs in", async () => {

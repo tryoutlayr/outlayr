@@ -19,7 +19,7 @@ import { tags, transactionTags } from "@/db/schema";
 import { databaseNameFor } from "@/domain/profiles";
 import { pushTransportFor } from "@/lib/cloud-sync";
 import { currentCloudAccount, isCloudAccount } from "@/lib/convex";
-import { activeLedgerIsJoined, isJoinedProfile } from "@/lib/joined-profiles";
+import { activeLedgerIsJoined, isSharedLedger } from "@/lib/joined-profiles";
 
 import migrationsBundle from "../../drizzle/migrations";
 import { writeEntry } from "./entry-commit";
@@ -119,7 +119,7 @@ export const moveEntryToProfile = Effect.fn("EntryMove.moveEntryToProfile")(func
         const cloudAccount = currentCloudAccount();
         if (
             input.profileId !== undefined &&
-            isJoinedProfile(input.profileId) &&
+            isSharedLedger(input.profileId) &&
             cloudAccount !== null &&
             (yield* belongsToAnotherAccount(target, cloudAccount))
         ) {

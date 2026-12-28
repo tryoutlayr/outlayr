@@ -24,7 +24,7 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
 }));
 vi.mock("@/lib/joined-profiles", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/joined-profiles")>()),
-    joinedProfilesCache: () => ({ departed: [], joined: [] }),
+    isSharedLedger: () => false,
 }));
 
 import { reconcileAdoption } from "./lifecycle-commands";
