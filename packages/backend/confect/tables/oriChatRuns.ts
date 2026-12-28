@@ -16,6 +16,8 @@ export default Table.make(() =>
         runningSince: Schema.Number,
         startedAt: Schema.Number,
         status: RunStatus,
+        /** The message whose reply the person stopped. Missing when it ended any other way. */
+        stopped: Schema.optional(Schema.String),
         userId: Schema.String,
     })
 )

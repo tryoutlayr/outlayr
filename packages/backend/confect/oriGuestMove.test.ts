@@ -20,8 +20,11 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-const changeIdsIn = ({ content }: ModelMessage) =>
-    typeof content === "string" ? (content.match(/change-\d+/gu) ?? []) : [];
+const broughtBy = ({ content }: ModelMessage) => ({
+    changeIds: typeof content === "string" ? (content.match(/change-\d+/gu) ?? []) : [],
+    installments: false,
+    name: null,
+});
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -51,7 +54,7 @@ function setup() {
     const person = async (guest: boolean) => {
         const identity = await seedAuthUser(t, { guest });
         const { userId } = identity;
-        const request = () => oriPersistence(ctx, userId, changeIdsIn).stores;
+        const request = () => oriPersistence(ctx, userId, broughtBy).stores;
         return {
             app: asIdentity(t, identity),
             request,

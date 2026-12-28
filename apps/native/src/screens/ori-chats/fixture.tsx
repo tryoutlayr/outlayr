@@ -40,6 +40,7 @@ function fixtureChats(nowMs: number): OriChat[] {
     return Array.from({ length: 80 }, (_unused, index) => {
         const [waiting, saved] = COUNTS[index % COUNTS.length] ?? [0, 0];
         return {
+            about: null,
             lastActiveAt: nowMs - index * 7 * HOUR_MS,
             saved,
             startedAt: nowMs - index * 7 * HOUR_MS,

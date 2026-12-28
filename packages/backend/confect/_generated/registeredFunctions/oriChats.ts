@@ -25,6 +25,8 @@ export default {
 ["reportOutcomes"]: RegisteredConvexFunction.register({ ...definitions["reportOutcomes"], handler: forward(definitions["reportOutcomes"].handler) }),
 ["loadRows"]: RegisteredConvexFunction.register({ ...definitions["loadRows"], handler: forward(definitions["loadRows"].handler) }),
 ["outcomes"]: RegisteredConvexFunction.register({ ...definitions["outcomes"], handler: forward(definitions["outcomes"].handler) }),
+["noteStop"]: RegisteredConvexFunction.register({ ...definitions["noteStop"], handler: forward(definitions["noteStop"].handler) }),
+["stopped"]: RegisteredConvexFunction.register({ ...definitions["stopped"], handler: forward(definitions["stopped"].handler) }),
 ["recordOutcomes"]: RegisteredConvexFunction.register({ ...definitions["recordOutcomes"], handler: forward(definitions["recordOutcomes"].handler) }),
 ["saveRows"]: RegisteredConvexFunction.register({ ...definitions["saveRows"], handler: forward(definitions["saveRows"].handler) }),
 ["openRun"]: RegisteredConvexFunction.register({ ...definitions["openRun"], handler: forward(definitions["openRun"].handler) }),

@@ -78,6 +78,7 @@ const findChange = (db: QueryCtx["db"], chatId: Id<"oriChats">, changeId: string
     );
 
 export const summaryOf = (chat: Doc<"oriChats">) => ({
+    about: chat.about ?? null,
     lastActiveAt: chat.lastActiveAt,
     saved: chat.saved,
     startedAt: chat._creationTime,
@@ -244,7 +245,7 @@ export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
     args: Schema.Struct.Type<typeof saveRowsArgs>
 ) {
     const { db } = ctx;
-    const { asked, changed, chatId, kind, length, title, userId, withdrawn } = args;
+    const { about, asked, changed, chatId, kind, length, title, userId, withdrawn } = args;
     const chat = yield* Effect.promise(() => db.get(chatId));
     const writer = yield* writerOf(ctx, userId);
     if (chat === null || writer === null || (chat.userId !== userId && chat.userId !== writer.userId)) {
@@ -292,6 +293,7 @@ export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
             kind === "activity"
                 ? { activity: after }
                 : {
+                      about: about ?? undefined,
                       asked: asked ?? undefined,
                       lastActiveAt: now,
                       message: after,
@@ -383,6 +385,43 @@ export const findActiveRun = Effect.fn("OriChats.findActiveRun")(function* findA
     );
     return running.toSorted((one, other) => other.startedAt - one.startedAt).at(0) ?? null;
 });
+
+/** Keeps that the person stopped a reply, so its message never reads as one that failed. False when they did not. */
+export const noteStop = Effect.fn("OriChats.noteStop")(function* noteStop(
+    db: MutationCtx["db"],
+    { messageId, runId, userId }: { messageId: string; runId: string; userId: string }
+) {
+    const run = yield* findRunOf(db, userId, runId);
+    if (run === null) {
+        return false;
+    }
+    const logOf = (owner: string) =>
+        Effect.promise(() =>
+            db
+                .query("oriStreamRuns")
+                .withIndex("by_user_and_run", (q) => q.eq("userId", owner).eq("runId", runId))
+                .first()
+        );
+    // A guest's log can reach the account after its chat.
+    const log = (yield* logOf(userId)) ?? (yield* logOf(run.userId));
+    if (log?.cancelled !== true) {
+        return false;
+    }
+    yield* Effect.promise(() => db.patch(run._id, { stopped: messageId }));
+    return true;
+});
+
+const STOPS = 500;
+
+export const stopsIn = (db: QueryCtx["db"], chatId: Id<"oriChats">) =>
+    Effect.promise(async () => {
+        const runs = await db
+            .query("oriChatRuns")
+            .withIndex("by_chatId_and_status_and_runningSince", (q) => q.eq("chatId", chatId).eq("status", "aborted"))
+            .order("desc")
+            .take(STOPS);
+        return runs.flatMap(({ stopped }) => (stopped === undefined ? [] : [stopped]));
+    });
 
 /** Deletes a page of one of a deleted chat's tables. Returns true once nothing of the chat is left. */
 export const drainChatBatch = Effect.fn("OriChats.drainChatBatch")(function* drainChatBatch(

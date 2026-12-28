@@ -9,11 +9,12 @@ import { useErasedChats } from "@/state/ori-erasures";
 const PAGE_SIZE = 30;
 
 export interface OriChat {
+    /** What to call it while `title` is null. */
+    readonly about: "installments" | null;
     readonly lastActiveAt: number;
     readonly saved: number;
     readonly startedAt: number;
     readonly threadId: string;
-    /** Null until the person types something, as after a first message that was only a photo. */
     readonly title: string | null;
     readonly waiting: number;
 }

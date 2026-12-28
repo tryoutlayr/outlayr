@@ -16,8 +16,14 @@ const modules = import.meta.glob("../convex/**/*.ts");
 const THREAD = "thread-1";
 const ORI_TABLES = ["oriChats", "oriChatRows", "oriChatChanges", "oriChatRuns", "oriChatDrains"] as const;
 
-const changeIdsIn = ({ content }: ModelMessage) =>
-    typeof content === "string" ? (content.match(/change-\d+/gu) ?? []) : [];
+const broughtBy = ({ content }: ModelMessage) => {
+    const text = typeof content === "string" ? content : "";
+    return {
+        changeIds: text.match(/change-\d+/gu) ?? [],
+        installments: text === "installments",
+        name: text.startsWith("shop: ") ? text.slice(6) : null,
+    };
+};
 
 const said = (id: string, content: ModelMessage["content"]): ModelMessage => ({ content, id, role: "user" });
 const answered = (id: string, content: string): ModelMessage => ({ content, id, role: "assistant" });
@@ -29,7 +35,7 @@ async function person(t: TestConvex<typeof schema>) {
     const identity = await seedAuthUser(t);
     // SAFETY: convex-test calls the same functions with the same arguments; it only types inline handlers on top.
     const ctx = { runMutation: t.mutation, runQuery: t.query } as Pick<ActionCtx, "runMutation" | "runQuery">;
-    const request = () => oriPersistence(ctx, identity.userId, changeIdsIn).stores;
+    const request = () => oriPersistence(ctx, identity.userId, broughtBy).stores;
     return {
         app: asIdentity(t, identity),
         request,
@@ -347,6 +353,45 @@ describe("Ori's saved chats", () => {
         await expect(app.query(api.oriChats.latest, {})).resolves.toMatchObject({ saved: 1, waiting: 1 });
         const reopened = await request().messages.loadThread(THREAD);
         expect(reopened.at(-1)?.metadata).toStrictEqual({ ori: { outcomes: { "change-1": "saved" } } });
+    });
+
+    it("a reply the person stopped is told apart from one that broke, also after a reload", async () => {
+        const t = convexTest(schema, modules);
+        const { ask, request, userId } = await person(t);
+        const cut = async (runId: string, ...messages: ModelMessage[]) => {
+            const { runs } = await ask(runId, ...messages);
+            const messageId = messages.at(-1)?.id ?? "";
+            await t.mutation(internal.oriChats.noteStop, { messageId, runId, userId });
+            await runs.update(runId, { finishedAt: Date.now(), status: "aborted" });
+        };
+        const [broke, stopped] = [said("u1", "Taxi 5"), said("u2", "Coffee 4")];
+        await cut("run-1", broke);
+        await t.mutation(internal.oriStreamLog.cancel, { runId: "run-2", userId });
+        await cut("run-2", broke, stopped);
+
+        const reopened = await request().messages.loadThread(THREAD);
+        expect(reopened.map(({ metadata }) => metadata?.["ori"]?.stopped)).toStrictEqual([undefined, true]);
+    });
+
+    it("a photo of installments counts once its form is saved, and names the chat", async () => {
+        const t = convexTest(schema, modules);
+        const { app, ask } = await person(t);
+        await ask("run-1", said("u1", "[image]"), answered("a1", "installments"));
+        const chat = () => app.query(api.oriChats.latest, {});
+        await expect(chat()).resolves.toMatchObject({ about: "installments", saved: 0, title: null, waiting: 1 });
+
+        await app.mutation(api.oriChats.reportOutcomes, {
+            outcomes: [{ changeId: "u1", outcome: "saved", rowIds: ["row-1"] }],
+            threadId: THREAD,
+        });
+        await expect(chat()).resolves.toMatchObject({ saved: 1, waiting: 0 });
+    });
+
+    it("a chat of only photos is called what the first one was of", async () => {
+        const t = convexTest(schema, modules);
+        const { app, ask } = await person(t);
+        await ask("run-1", said("u1", "[image]"), answered("a1", "shop: Supermax"));
+        await expect(app.query(api.oriChats.latest, {})).resolves.toMatchObject({ title: "Supermax" });
     });
 
     it("what the model thought reaches no table", async () => {

@@ -19,11 +19,18 @@ const decodeAnswer = Schema.decodeUnknownOption(OriAnswer);
 const answerIn = ({ structuredOutput }: ModelMessage) =>
     structuredOutput?.status === "complete" ? Option.getOrNull(decodeAnswer(structuredOutput.data)) : null;
 
-/** The changes a stored message proposes. */
-export function changeIdsIn(message: ModelMessage): readonly string[] {
-    const { changes = [], draftId } = answerIn(message) ?? {};
-    return [...(draftId === undefined ? [] : [draftId]), ...changes.map(({ id }) => id)];
+/** What a stored message brought: the changes it proposes, and what can name a chat where nobody typed. */
+export function broughtBy(message: ModelMessage) {
+    const { changes = [], draft, draftId, handoff } = answerIn(message) ?? {};
+    return {
+        changeIds: [...(draftId === undefined ? [] : [draftId]), ...changes.map(({ id }) => id)],
+        /** The phone saves it from a form of its own, and reports it under the id of the message that asked. */
+        installments: handoff === "installments",
+        name: draft?.kind === "entry" ? draft.merchant || draft.details || draft.categoryName : null,
+    };
 }
+
+export type Brought = ReturnType<typeof broughtBy>;
 
 const settledIn = (message: ModelMessage): object => {
     const ori: unknown = message.metadata?.["ori"];

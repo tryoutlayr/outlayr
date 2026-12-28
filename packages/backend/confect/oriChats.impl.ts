@@ -21,10 +21,12 @@ import {
     findRun,
     findRunOf,
     loadRows,
+    noteStop,
     openRun,
     recordOutcomes,
     saveRows,
     settledChanges,
+    stopsIn,
     summaryOf,
     trimRows,
     updateRun,
@@ -142,6 +144,25 @@ const outcomes = FunctionImpl.make(
             cursor: settled.cursor,
             outcomes: settled.outcomes.map(({ changeId, outcome }) => ({ changeId, outcome })),
         };
+    })
+);
+
+const noteStopMutation = FunctionImpl.make(
+    spec,
+    "noteStop",
+    Effect.fn("OriChats.noteStopMutation")(function* noteStopMutation(stop) {
+        const { db } = yield* MutationCtx;
+        return yield* noteStop(db, stop);
+    })
+);
+
+const stopped = FunctionImpl.make(
+    spec,
+    "stopped",
+    Effect.fn("OriChats.stopped")(function* stopped({ threadId, userId }) {
+        const { db } = yield* QueryCtx;
+        const chat = yield* findChat(db, userId, threadId);
+        return chat === null ? [] : yield* stopsIn(db, chat._id);
     })
 );
 
@@ -397,7 +418,7 @@ export default GroupImpl.make(spec).pipe(
     Layer.provide(remove),
     Layer.provide(reportOutcomes),
     Layer.provide(outcomes),
-    Layer.provide(recordOutcomesMutation),
+    Layer.provide([noteStopMutation, recordOutcomesMutation, stopped]),
     Layer.provide(loadRowsQuery),
     Layer.provide(saveRowsMutation),
     Layer.provide(openRunMutation),

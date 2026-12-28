@@ -6,16 +6,19 @@ import { Id } from "./_generated/id";
 import { ChangeOutcome } from "./tables/oriChatChanges";
 import { RowKind } from "./tables/oriChatRows";
 import { RunStatus } from "./tables/oriChatRuns";
+import { ChatAbout } from "./tables/oriChats";
 
 const ClientId = Schema.String.check(Schema.isMaxLength(200));
 
 export const ChatSummary = Schema.Struct({
+    /** What to call it while `title` is null. */
+    about: Schema.NullOr(ChatAbout),
     lastActiveAt: Schema.Number,
     saved: Schema.Number,
     /** On the server's clock, like `before` of `removeAll`. */
     startedAt: Schema.Number,
     threadId: Schema.String,
-    /** Null until someone types something, such as after a first message that was only a photo. */
+    /** What someone typed, or the shop of a photo. Null while there is neither. */
     title: Schema.NullOr(Schema.String),
     waiting: Schema.Number,
 });
@@ -39,6 +42,7 @@ export const openRunArgs = {
 };
 
 export const saveRowsArgs = {
+    about: Schema.NullOr(ChatAbout),
     asked: Schema.NullOr(Schema.String),
     changed: Schema.Array(
         Schema.Struct({ body: Schema.String, changeIds: Schema.Array(Schema.String), position: Schema.Number })
@@ -143,6 +147,22 @@ export default GroupSpec.make()
             args: () => ({ ...thread, cursor: Schema.NullOr(Schema.String) }),
             name: "outcomes",
             returns: () => Schema.Struct({ cursor: Schema.NullOr(Schema.String), outcomes: Schema.Array(Settled) }),
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalMutation({
+            args: () => ({ messageId: Schema.String, runId: Schema.String, userId: Schema.String }),
+            name: "noteStop",
+            /** Whether the person stopped the reply. */
+            returns: () => Schema.Boolean,
+        })
+    )
+    .addFunction(
+        FunctionSpec.internalQuery({
+            args: () => thread,
+            name: "stopped",
+            /** The messages whose reply the person stopped. */
+            returns: () => Schema.Array(Schema.String),
         })
     )
     .addFunction(

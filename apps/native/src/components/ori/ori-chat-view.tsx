@@ -152,8 +152,7 @@ function useAnnouncement(chat: OriChat): string | null {
             return reply.prompt;
         }
         case "failed": {
-            const reason = t(FAILURE_KEY[reply.reason]);
-            return draft === null ? reason : `${t("chat.failed.correction")}. ${reason}`;
+            return t(FAILURE_KEY[reply.reason]);
         }
         case "stopped": {
             return t("chat.stopped");
@@ -312,14 +311,7 @@ function Conversation({
             }
             case "turn": {
                 return (
-                    <OriTurnRow
-                        correcting={item.latest && draft !== null}
-                        latest={item.latest}
-                        onStop={on.stop}
-                        turn={item.turn}
-                        writes={writes}
-                        zone={zone}
-                    />
+                    <OriTurnRow latest={item.latest} onStop={on.stop} turn={item.turn} writes={writes} zone={zone} />
                 );
             }
             case "title": {

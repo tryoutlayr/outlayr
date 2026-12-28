@@ -116,6 +116,12 @@ describe("reading a chat", () => {
         expect(waitingIn(broken, { stopped: new Set(["two"]) })).toStrictEqual(before);
     });
 
+    it("reads a reply stopped before this launch, or on another phone, as stopped", () => {
+        const asked = { ...said("two"), metadata: { ori: { stopped: true } } };
+        const { turns } = readChat([...FIRST, asked, said("three")], FACTS);
+        expect(turns.slice(1).map((turn) => turn.reply.kind)).toStrictEqual(["stopped", "failed"]);
+    });
+
     it("tells an answer the chat could not keep from one that failed, and still offers its changes", () => {
         const { turns, waiting } = readChat(FIRST, { ...FACTS, failures: new Map([["one", "provider"]]) });
         expect(turns[0]?.reply.kind).toBe("unkept");

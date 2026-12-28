@@ -17,10 +17,10 @@ export interface OriPhoto {
 }
 
 /** Only what the server or the phone reported. A stage that takes long stays until the next one is reported. */
-export type OriStage =
-    /** `sending` until the server has the message, and `received` from then on. */
-    | { kind: "hearing" | "preparing" | "readingPhoto" | "readingWords" | "received" | "sending" }
-    | { company: string; kind: "lookingUp" };
+export interface OriStage {
+    /** `sending` until the server has the message. */
+    kind: "hearing" | "preparing" | "readingPhoto" | "readingWords" | "sending";
+}
 
 /** What one reply did to the changes, for its line under the words. */
 export interface OriTouch {

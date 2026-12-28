@@ -150,11 +150,7 @@ function stageIn(replies: readonly UIMessage[]): OriStage | null {
     if (content === null) {
         return null;
     }
-    const { company, stage } = content;
-    if (stage === "lookingUp") {
-        return company === undefined ? null : { company, kind: stage };
-    }
-    return { kind: stage };
+    return { kind: content.stage };
 }
 
 function touchedKind({ fields, step }: Pick<Named, "fields" | "step">): OriTouch["what"] {
@@ -252,6 +248,12 @@ function mediaIn({ metadata, parts }: UIMessage) {
     return stored || parts.some(({ type }) => type === "image");
 }
 
+/** The server says so of a reply that ended without an answer, on this phone or on another. */
+export function wasStopped({ metadata }: UIMessage) {
+    const ori: unknown = metadata?.["ori"];
+    return Predicate.hasProperty(ori, "stopped") && ori.stopped === true;
+}
+
 const wordsIn = ({ parts }: UIMessage) =>
     parts
         .flatMap((part) => (part.type === "text" && !MEDIA_MARKS.has(part.content) ? [part.content] : []))
@@ -309,6 +311,9 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
         }
         const answer = wholeAnswer(replies);
         const failure = failures.get(id);
+        if (answer === null && wasStopped(asked)) {
+            return { ...turn, reply: { kind: "stopped" } };
+        }
         if (answer === null) {
             return { ...turn, reply: { kind: "failed", reason: failure ?? "provider" } };
         }

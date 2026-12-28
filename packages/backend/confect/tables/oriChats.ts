@@ -4,9 +4,13 @@ import * as Schema from "effect/Schema";
 /** `length` is how many rows count. Rows past it are leftovers of a longer version, about to be deleted. */
 const Rows = Schema.Struct({ length: Schema.Number, revision: Schema.Number });
 
+export const ChatAbout = Schema.Literal("installments");
+
 // `threadId` is made up by the phone, so it only names a chat together with its owner.
 export default Table.make(() =>
     Schema.Struct({
+        /** What a chat without a title is about. The app words it in the person's language. */
+        about: Schema.optional(ChatAbout),
         activity: Rows,
         /** The person's last message, so another phone can tell it has not read it. */
         asked: Schema.optional(Schema.String),

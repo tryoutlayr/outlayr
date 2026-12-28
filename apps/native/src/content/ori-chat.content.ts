@@ -26,13 +26,6 @@ const oriChat = {
             fr: "Avant",
             pt: "Antes",
         }),
-        "chat.failed.correction": t({
-            en: "The correction couldn't be made",
-            de: "Die Korrektur hat nicht geklappt",
-            es: "No se pudo aplicar la corrección",
-            fr: "La correction n'a pas pu être faite",
-            pt: "Não foi possível fazer a correção",
-        }),
         "chat.fate.deleted_one": t({
             en: "Saved, then deleted",
             de: "Gespeichert, dann gelöscht",
@@ -230,14 +223,6 @@ const oriChat = {
             pt: "Passando sua voz para texto",
             "pt-PT": "A passar a sua voz para texto",
         }),
-        "chat.stage.lookingUp": t({
-            en: "Looking for {company}",
-            de: "{company} wird gesucht",
-            es: "Buscando {company}",
-            fr: "Recherche de {company}",
-            pt: "Procurando {company}",
-            "pt-PT": "A procurar {company}",
-        }),
         "chat.stage.preparing": t({
             en: "Preparing the changes",
             de: "Änderungen werden vorbereitet",
@@ -261,13 +246,6 @@ const oriChat = {
             fr: "Lecture de votre message",
             pt: "Lendo sua mensagem",
             "pt-PT": "A ler a sua mensagem",
-        }),
-        "chat.stage.received": t({
-            en: "Message received",
-            de: "Nachricht erhalten",
-            es: "Mensaje recibido",
-            fr: "Message reçu",
-            pt: "Mensagem recebida",
         }),
         "chat.stage.sending": t({
             en: "Sending your message",

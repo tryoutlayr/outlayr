@@ -5,11 +5,11 @@ import * as Effect from "effect/Effect";
 import { internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
 import { optionalBillingId } from "./lib/auth";
-import { changeIdsIn, historyOf } from "./lib/oriHistory";
+import { broughtBy, historyOf } from "./lib/oriHistory";
 import { oriPersistence } from "./oriChats.persistence";
 
 /** Where a chat is kept. Every read and write is limited to `userId`. One per request. */
-export const oriChats = (ctx: ActionCtx, userId: string) => oriPersistence(ctx, userId, changeIdsIn);
+export const oriChats = (ctx: ActionCtx, userId: string) => oriPersistence(ctx, userId, broughtBy);
 
 /** A run is opened a moment before the log of its reply. */
 const LOG_GRACE = Duration.seconds(20);

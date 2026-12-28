@@ -7,12 +7,10 @@ import AudioWave01Icon from "@hugeicons-pro/core-stroke-rounded/AudioWave01Icon"
 import CheckListIcon from "@hugeicons-pro/core-stroke-rounded/CheckListIcon";
 import CheckmarkCircle02Icon from "@hugeicons-pro/core-stroke-rounded/CheckmarkCircle02Icon";
 import Delete02Icon from "@hugeicons-pro/core-stroke-rounded/Delete02Icon";
-import Globe02Icon from "@hugeicons-pro/core-stroke-rounded/Globe02Icon";
 import ScanImageIcon from "@hugeicons-pro/core-stroke-rounded/ScanImageIcon";
 import SearchList01Icon from "@hugeicons-pro/core-stroke-rounded/SearchList01Icon";
 import SentIcon from "@hugeicons-pro/core-stroke-rounded/SentIcon";
 import StopCircleIcon from "@hugeicons-pro/core-stroke-rounded/StopCircleIcon";
-import TickDouble02Icon from "@hugeicons-pro/core-stroke-rounded/TickDouble02Icon";
 import { HugeiconsIcon } from "@hugeicons/react-native";
 import type { LedgerZone } from "@outlayr/money/zoned-calendar";
 import { Image } from "expo-image";
@@ -51,11 +49,9 @@ const TONE_CLASS = {
 
 const STAGE_ICON = {
     hearing: AudioWave01Icon,
-    lookingUp: Globe02Icon,
     preparing: CheckListIcon,
     readingPhoto: ScanImageIcon,
     readingWords: SearchList01Icon,
-    received: TickDouble02Icon,
     sending: SentIcon,
 } as const satisfies Record<OriStage["kind"], Icon>;
 
@@ -165,11 +161,10 @@ function Clock({ at, zone }: { at: Date; zone: LedgerZone }) {
 }
 
 function LatestStatus({
-    correcting,
     onStop,
     reply,
     writes,
-}: Pick<TurnProps, "correcting" | "onStop" | "writes"> & {
+}: Pick<TurnProps, "onStop" | "writes"> & {
     reply: Extract<OriReply, { kind: "failed" | "stopped" | "working" }>;
 }) {
     const t = useTranslation();
@@ -198,23 +193,14 @@ function LatestStatus({
             </View>
         );
     }
-    const reason = t(FAILURE_KEY[reply.reason]);
     return (
         <View className="android:min-h-12 min-h-11 justify-center">
-            <StatusLine
-                icon={AlertCircleIcon}
-                strong
-                text={correcting ? t("chat.failed.correction") : reason}
-                tone="danger"
-            />
-            {correcting ? <Text className="text-footnote text-muted pl-[26px]">{reason}</Text> : null}
+            <StatusLine icon={AlertCircleIcon} strong text={t(FAILURE_KEY[reply.reason])} tone="danger" />
         </View>
     );
 }
 
 interface TurnProps {
-    /** The changes that were there before this message still are. */
-    correcting: boolean;
     latest: boolean;
     onStop: () => void;
     turn: OriTurn;
@@ -241,7 +227,7 @@ function Unkept() {
     return <Text className="text-footnote text-muted py-1">{t("chat.unkept")}</Text>;
 }
 
-export function OriTurnRow({ correcting, latest, onStop, turn, writes, zone }: TurnProps) {
+export function OriTurnRow({ latest, onStop, turn, writes, zone }: TurnProps) {
     const t = useTranslation();
     const stacked = useAccessibilityTextSize();
     const { at, photo } = turn;
@@ -264,7 +250,7 @@ export function OriTurnRow({ correcting, latest, onStop, turn, writes, zone }: T
             </View>
         );
     } else {
-        status = <LatestStatus correcting={correcting} onStop={onStop} reply={reply} writes={writes} />;
+        status = <LatestStatus onStop={onStop} reply={reply} writes={writes} />;
     }
     return (
         <View className="px-6 py-3">

@@ -8,6 +8,7 @@ import {
     chat,
     chatParamsFromRequestBody,
     resumeServerSentEventsResponse,
+    RUN_CANCEL_REASON,
     toServerSentEventsResponse,
 } from "@tanstack/ai";
 import type { ChatMiddleware } from "@tanstack/ai";
@@ -224,6 +225,7 @@ async function* answerPhoto(
 }
 
 interface RunSteps {
+    readonly aborted: () => Promise<void>;
     readonly giveBack: () => Promise<void>;
     readonly started: OriWorkContent;
     /** Once the answer is stored. */
@@ -231,11 +233,11 @@ interface RunSteps {
 }
 
 /** Shows what Ori is on, and gives the capture back when no answer comes. */
-function runSteps({ giveBack, started, stored }: RunSteps): ChatMiddleware {
+function runSteps({ aborted, giveBack, started, stored }: RunSteps): ChatMiddleware {
     let preparing = false;
     return {
         name: "ori-run",
-        onAbort: giveBack,
+        onAbort: aborted,
         onChunk: (ctx, chunk) => {
             if (chunk.type === "TEXT_MESSAGE_START" && !preparing) {
                 preparing = true;
@@ -367,7 +369,21 @@ export const postOriChat = Effect.fn("OriChat.post")(
         });
         const { adopts } = admitted;
         const { giveBack, land } = settledOnce(admitted);
-        const asked: Asked = { context, history, land, model, signal: abortController.signal };
+        const wasStopped = () => ctx.runMutation(internal.oriChats.noteStop, { messageId: id, runId, userId });
+        const asked: Asked = {
+            context,
+            history,
+            land: async (proposed) => {
+                // A stop the log has not noticed yet: an answer stored now would come back once the chat is reopened.
+                if (await wasStopped()) {
+                    abortController.abort(RUN_CANCEL_REASON);
+                    abortController.signal.throwIfAborted();
+                }
+                await land(proposed);
+            },
+            model,
+            signal: abortController.signal,
+        };
         const answer = () => {
             if (image !== undefined) {
                 return answerPhoto(asked, image, "regionCode" in input ? input.regionCode : undefined);
@@ -400,6 +416,13 @@ export const postOriChat = Effect.fn("OriChat.post")(
             middleware: [
                 withPersistence(chats),
                 runSteps({
+                    aborted: async () => {
+                        try {
+                            await wasStopped();
+                        } finally {
+                            await giveBack();
+                        }
+                    },
                     giveBack,
                     started: { stage: image === undefined ? "readingWords" : "readingPhoto" },
                     stored: async () => {
