@@ -1402,6 +1402,7 @@ const moveQuestions = FunctionImpl.make(
                         entryId: record.localId,
                         from: record.kind === "in" ? other : own,
                         id: record._id,
+                        incoming: record.kind === "in",
                         to: record.kind === "in" ? own : other,
                     };
                 })

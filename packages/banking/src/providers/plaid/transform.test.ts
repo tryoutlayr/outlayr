@@ -174,7 +174,7 @@ describe("toBankTransactions", () => {
         ...overrides,
     });
 
-    it("voids only removals no posted row claims", () => {
+    it("voids only removals no posted row claims, ahead of the new rows", () => {
         const rows = toBankTransactions(
             page({
                 added: [
@@ -192,8 +192,8 @@ describe("toBankTransactions", () => {
             NOW
         );
 
-        expect(rows.map(({ id }) => id)).toStrictEqual(["tx_pending", "tx_dropped"]);
-        expect(rows[1]).toStrictEqual({
+        expect(rows.map(({ id }) => id)).toStrictEqual(["tx_dropped", "tx_pending"]);
+        expect(rows[0]).toStrictEqual({
             accountId: "acc_1",
             amountMinor: 0,
             currency: "USD",

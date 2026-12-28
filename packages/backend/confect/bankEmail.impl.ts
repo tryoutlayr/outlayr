@@ -306,16 +306,18 @@ const turnOn = FunctionImpl.make(
     spec,
     "turnOn",
     Effect.fn("BankEmail.turnOn")(
-        function* turnOn({ aiConsent }) {
+        function* turnOn({ aiConsent: given }) {
             const caller = yield* entitledCaller();
             if (caller.refusal !== null) {
                 return { kind: caller.refusal };
             }
+            const existing = Option.getOrNull(yield* addressOfUser(caller.userId));
+            // Trying again or resuming needs no new permission while the one given still stands.
+            const aiConsent = given ?? existing?.aiConsent;
             if (aiConsent === undefined || !hasAiConsent({ aiConsent })) {
                 return { kind: "needsConsent" as const };
             }
             const table = (yield* DatabaseWriter).table(bankEmailAddressesTable);
-            const existing = Option.getOrNull(yield* addressOfUser(caller.userId));
             if (existing !== null && (existing.readyAt !== undefined || existing.problem === undefined)) {
                 yield* table.patch(existing._id, { aiConsent, pausedAt: undefined });
                 return { kind: existing.readyAt === undefined ? ("creating" as const) : ("on" as const) };
