@@ -2,7 +2,7 @@ import { StreamHttpError } from "@tanstack/ai-react";
 import type { UIMessage } from "@tanstack/ai-react";
 
 import type { VoiceFailure } from "@/domain/voice-entry";
-import { oriChatConnection } from "@/lib/ori-chat-connection";
+import { isSettled, oriChatConnection } from "@/lib/ori-chat-connection";
 import type { OriChatPorts } from "@/lib/ori-chat-connection";
 
 import { leaveUnsent, NO_CHAT, takeUnsent } from "./ori-unsent";
@@ -10,6 +10,8 @@ import type { OriSaid } from "./ori-unsent";
 
 /** What this phone knows of an open chat that its messages do not say. */
 export interface LineFacts {
+    /** Its connection was lost, and it goes out again to be answered or picked up where it is. */
+    readonly back: string | null;
     readonly failures: ReadonlyMap<string, VoiceFailure>;
     /** The server said the chat was deleted. */
     readonly gone: boolean;
@@ -90,6 +92,7 @@ type LinePorts = Pick<OriChatPorts, "isNew" | "recorded" | "report" | "token" | 
  */
 export function createOriLine(threadId: string, ports: LinePorts) {
     let facts: LineFacts = {
+        back: null,
         failures: new Map(),
         gone: false,
         hidden: new Set(),
@@ -123,11 +126,12 @@ export function createOriLine(threadId: string, ports: LinePorts) {
         }
     };
 
-    const { connection, refresh, reload, withdraw } = oriChatConnection(threadId, {
+    const { connection, refresh, reload, settle, trace, withdraw } = oriChatConnection(threadId, {
         ...ports,
         asking: (messageId) => {
             asking = messageId;
         },
+        back: (back) => write({ back }),
         gone: () => vanish(),
         held: (waiting) => write({ waiting }),
         offline: (offline) => {
@@ -135,7 +139,12 @@ export function createOriLine(threadId: string, ports: LinePorts) {
                 write({ offline });
             }
         },
-        saved: (saved) => write({ saved }),
+        saved: (saved) => {
+            const failures = new Map([...facts.failures].filter(([id]) => !isSettled(saved, id)));
+            // The failure that held the rest back was only of the connection.
+            const goesOn = facts.failures.size > 0 && failures.size === 0;
+            write({ back: null, failures, on: goesOn ? "chat" : facts.on, saved });
+        },
         taken: (messageId) => write({ taken: new Set(facts.taken).add(messageId), waiting: null }),
     });
 
@@ -146,11 +155,15 @@ export function createOriLine(threadId: string, ports: LinePorts) {
             const messageId = asking ?? lastAsked;
             if (messageId !== undefined && !facts.stopped.has(messageId)) {
                 given = new Set();
+                const failure = failureOf(error);
                 write({
-                    failures: new Map(facts.failures).set(messageId, failureOf(error)),
+                    failures: new Map(facts.failures).set(messageId, failure),
                     on: "person",
                     waiting: null,
                 });
+                if (failure === "offline") {
+                    void trace(messageId);
+                }
             }
         },
         get: () => facts,
@@ -217,7 +230,10 @@ export function createOriLine(threadId: string, ports: LinePorts) {
             write({ on: "chat", stopped: new Set(facts.stopped).add(messageId) });
         },
         /** Everything that failed goes out once more, as when the person writes to a chat that was deleted. */
-        startOver: () => write({ failures: new Map(), on: "chat" }),
+        startOver: () => {
+            settle(null);
+            write({ failures: new Map(), on: "chat" });
+        },
         subscribe: (listener: () => void) => {
             listeners.add(listener);
             return () => {
@@ -231,12 +247,13 @@ export function createOriLine(threadId: string, ports: LinePorts) {
             if (found === undefined) {
                 return false;
             }
-            const again = { ...found, take: null };
+            // One that comes back by itself was not asked for again, so a stop on another phone still counts.
+            settle(facts.back === messageId ? null : messageId);
             given.delete(messageId);
             write({
+                back: null,
                 failures: without(facts.failures, messageId),
                 on: "chat",
-                said: facts.said.map((said) => (said === found ? again : said)),
                 stopped: new Set([...facts.stopped].filter((id) => id !== messageId)),
                 taken: new Set([...facts.taken].filter((id) => id !== messageId)),
             });
@@ -246,6 +263,7 @@ export function createOriLine(threadId: string, ports: LinePorts) {
         vanish,
         /** Keeps what the server never took for when this chat opens again, or a new one if it was deleted. */
         leave: (userId: string, at: number) => {
+            settle(null);
             const { failures, gone, hidden, kept, on, said, stopped } = facts;
             const waits = on === "person" || failures.size > 0;
             // Until the server lists the chat, what it took is kept too: it is the only way back to it.

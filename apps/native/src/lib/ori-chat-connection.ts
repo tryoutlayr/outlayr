@@ -4,12 +4,19 @@ import type { UIMessage } from "@tanstack/ai-react";
 
 import type { OriOutcome } from "@/data/ori-outcomes-core";
 import { wasStopped } from "@/domain/ori-chat";
+import { GOES_BY_ITSELF_MS } from "@/state/ori-unsent";
 
 const RESEND_MS = 500;
+const PROBE_MS = 5000;
+const BUSY = 423;
+const SETTLED = 409;
+const GONE = 410;
 /** Longer than the server lets any reply run without a sign of life. */
 const BUSY_LIMIT_MS = 90_000;
 
 export interface OriChatPorts {
+    /** The chat can be reached again, and the message whose fate was lost has to go out once more or be picked up. */
+    back: (messageId: string) => void;
     asking: (messageId: string) => void;
     /** The message that waits for a reply this chat still has running, or null once the server took it. */
     held: (messageId: string | null) => void;
@@ -34,15 +41,13 @@ export interface OriChatPorts {
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- anything can be thrown, and this tells what it was.
 const statusOf = (error: unknown) => (error instanceof StreamHttpError ? error.status : null);
 
-/** Whether nothing more will come for the message: it has a finished answer, or the person stopped it. */
-function isSettled(messages: readonly UIMessage[], messageId: string) {
+/** What a request that may have reached the server ends with, when nothing of its reply was heard. */
+const isLost = (status: number | null) => status === null || status === 502 || status === 504;
+
+function isAnswered(messages: readonly UIMessage[], messageId: string) {
     const at = messages.findIndex(({ id }) => id === messageId);
-    const asked = messages[at];
-    if (asked === undefined) {
+    if (at === -1) {
         return false;
-    }
-    if (wasStopped(asked)) {
-        return true;
     }
     const after = messages.slice(at + 1);
     const next = after.findIndex(({ role }) => role === "user");
@@ -50,6 +55,10 @@ function isSettled(messages: readonly UIMessage[], messageId: string) {
         parts.some((part) => part.type === "structured-output" && part.status === "complete")
     );
 }
+
+/** Whether nothing more will come for the message: it has a finished answer, or the person stopped it. */
+export const isSettled = (messages: readonly UIMessage[], messageId: string) =>
+    isAnswered(messages, messageId) || messages.some((message) => message.id === messageId && wasStopped(message));
 
 /**
  * A failure the server reports may only be that of the stream: its log can expire, or move from a guest to the account
@@ -119,12 +128,21 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
             return saved;
         });
 
-    /** Messages that left before. Any of them may have arrived without this phone hearing back. */
-    const sent = new Set<string>();
+    /** Messages that left before, and when. Any of them may have arrived without this phone hearing back. */
+    const sent = new Map<string, number>();
+    /** Sent again by the person, who may have stopped it before. */
+    const retried = new Set<string>();
+    /** The run each message last went out as, and the ones a later send of the library picked up. */
+    const runs = new Map<string, string>();
+    const joined = new Map<string, string>();
     const pause = pausable();
     const opening = pausable();
     let waiting: string | null = null;
     const withdrawn = new Set<string>();
+    /** The message whose fate is being asked for. */
+    let lost: string | null = null;
+    /** Ends the request that has not said a word yet, so its message is asked for instead. */
+    let unheard: AbortController | null = null;
 
     const hold = (messageId: string | null) => {
         if (waiting !== messageId) {
@@ -169,91 +187,6 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
         }
     };
 
-    const connect: typeof sse.connect = async function* connect(messages, data, signal, run) {
-        // The server keeps the chat and reads only what is new. The rest would send every photo again each time.
-        const said = messages.slice(-1);
-        const [asked] = said;
-        const messageId = (asked !== undefined && "id" in asked ? asked.id : undefined) ?? "";
-        const giveUpAt = Date.now() + BUSY_LIMIT_MS;
-        let renewed = false;
-        // Ending without a word is how a message is taken back: the library reads it as a turn that went well.
-        while (!withdrawn.has(messageId)) {
-            if (sent.has(messageId)) {
-                // oxlint-disable-next-line no-await-in-loop -- sent again only once it is known to be unanswered.
-                const saved = await load();
-                if (isSettled(saved.messages, messageId)) {
-                    ports.taken(messageId);
-                    ports.saved(saved.messages);
-                    hold(null);
-                    return;
-                }
-                if (saved.activeRun === null && !saved.messages.some(({ id }) => id === messageId)) {
-                    // What it waited for was written on another phone.
-                    ports.saved(saved.messages);
-                }
-                if (saved.activeRun !== null && Date.now() < giveUpAt) {
-                    hold(messageId);
-                    // oxlint-disable-next-line no-await-in-loop -- one reply at a time.
-                    await pause.wait(RESEND_MS, signal);
-                    if (signal?.aborted) {
-                        return;
-                    }
-                    continue;
-                }
-                if (withdrawn.has(messageId)) {
-                    break;
-                }
-            }
-            sent.add(messageId);
-            ports.asking(messageId);
-            let heard = false;
-            const report = ports.report();
-            try {
-                // oxlint-disable-next-line no-await-in-loop -- one reply at a time.
-                for await (const chunk of sse.connect(said, { ...data, ...report }, signal, run)) {
-                    if (chunk.type === "RUN_ERROR" && chunk.code === CHAT_GONE) {
-                        hold(null);
-                        ports.gone();
-                    } else if (!heard) {
-                        heard = true;
-                        hold(null);
-                        ports.taken(messageId);
-                        ports.recorded(report.outcomes);
-                    }
-                    if (heard && isEndless(chunk) && (await endedWell(messageId, signal))) {
-                        return;
-                    }
-                    yield chunk;
-                }
-                return;
-            } catch (error) {
-                if (signal?.aborted) {
-                    return;
-                }
-                const status = statusOf(error);
-                if (status === 401 && !renewed) {
-                    renewed = true;
-                    refused = true;
-                } else if (status !== 409 || Date.now() > giveUpAt) {
-                    hold(null);
-                    // oxlint-disable-next-line no-await-in-loop -- the last thing this message does.
-                    if (heard && (await endedWell(messageId, signal))) {
-                        return;
-                    }
-                    throw error;
-                } else {
-                    hold(messageId);
-                    // oxlint-disable-next-line no-await-in-loop -- one reply at a time.
-                    await pause.wait(RESEND_MS, signal);
-                    if (signal?.aborted) {
-                        return;
-                    }
-                }
-            }
-        }
-        hold(null);
-    };
-
     const joinRun: NonNullable<typeof sse.joinRun> = async function* joinRun(runId, signal, config) {
         try {
             for await (const chunk of sse.joinRun(runId, signal, config)) {
@@ -265,6 +198,187 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
         } catch (error) {
             if (!signal?.aborted && !(await endedWell(null, signal))) {
                 throw error;
+            }
+        }
+    };
+
+    type Standing = Awaited<ReturnType<typeof standing>>;
+
+    /** What the server has of a message that left before: its answer, its run, or nothing. */
+    async function standing(messageId: string) {
+        const { activeRun, messages } = await load();
+        const known = messages.some(({ id }) => id === messageId);
+        const last = messages.findLast(({ role }) => role === "user")?.id;
+        const own = activeRun !== null && (activeRun.runId === runs.get(messageId) || last === messageId);
+        const settled = retried.has(messageId) ? isAnswered(messages, messageId) : isSettled(messages, messageId);
+        return { activeRun, known, messages, own, settled };
+    }
+
+    type Connect = Parameters<typeof sse.connect>;
+
+    // One try at sending a message. The chunks go to the library, and how it ended comes back.
+    async function* request(
+        messageId: string,
+        { data, run, said, signal }: { data: Connect[1]; run: Connect[3]; said: Connect[0]; signal: Connect[2] }
+    ) {
+        if (!sent.has(messageId)) {
+            sent.set(messageId, Date.now());
+        }
+        if (run !== undefined) {
+            runs.set(messageId, run.runId);
+        }
+        retried.delete(messageId);
+        ports.asking(messageId);
+        let heard = false;
+        const report = ports.report();
+        const attempt = new AbortController();
+        const stop = () => attempt.abort();
+        signal?.addEventListener("abort", stop, { once: true });
+        unheard = attempt;
+        try {
+            for await (const chunk of sse.connect(said, { ...data, ...report }, attempt.signal, run)) {
+                if (chunk.type === "RUN_ERROR" && chunk.code === CHAT_GONE) {
+                    hold(null);
+                    ports.gone();
+                } else if (!heard) {
+                    heard = true;
+                    unheard = null;
+                    hold(null);
+                    ports.taken(messageId);
+                    ports.recorded(report.outcomes);
+                }
+                if (heard && isEndless(chunk) && (await endedWell(messageId, signal))) {
+                    break;
+                }
+                yield chunk;
+            }
+            return { failure: null, heard };
+        } catch (error) {
+            return {
+                failure: error instanceof Error ? error : new Error("The chat could not be reached", { cause: error }),
+                heard,
+            };
+        } finally {
+            signal?.removeEventListener("abort", stop);
+            unheard = null;
+        }
+    }
+
+    // Hands over a reply the server already has, or is still writing. False when the message has to go out.
+    async function* pickUp(messageId: string, found: Standing, signal: Connect[2], run: Connect[3]) {
+        if (found.settled) {
+            ports.taken(messageId);
+            ports.saved(found.messages);
+            hold(null);
+            return true;
+        }
+        if (found.activeRun === null || !found.own) {
+            return false;
+        }
+        hold(null);
+        ports.taken(messageId);
+        if (run !== undefined) {
+            joined.set(run.runId, found.activeRun.runId);
+        }
+        yield* joinRun(found.activeRun.runId, signal);
+        return true;
+    }
+
+    const connect: typeof sse.connect = async function* connect(messages, data, signal, run) {
+        // The server keeps the chat and reads only what is new. The rest would send every photo again each time.
+        const said = messages.slice(-1);
+        const [asked] = said;
+        const messageId = (asked !== undefined && "id" in asked ? asked.id : undefined) ?? "";
+        const giveUpAt = Date.now() + BUSY_LIMIT_MS;
+        let renewed = false;
+        let losses = 0;
+        // Ending without a word is how a message is taken back: the library reads it as a turn that went well.
+        while (!withdrawn.has(messageId)) {
+            if (sent.has(messageId)) {
+                // oxlint-disable-next-line no-await-in-loop -- sent again only once it is known to be unanswered.
+                const found = await standing(messageId);
+                if (yield* pickUp(messageId, found, signal, run)) {
+                    return;
+                }
+                if (found.activeRun === null && !found.known) {
+                    // What it waited for was written on another phone.
+                    ports.saved(found.messages);
+                }
+                if (found.activeRun !== null && Date.now() < giveUpAt) {
+                    hold(messageId);
+                    // oxlint-disable-next-line no-await-in-loop -- one reply at a time.
+                    await pause.wait(RESEND_MS, signal);
+                    if (signal?.aborted) {
+                        return;
+                    }
+                    continue;
+                }
+                if (losses > 0 && found.known) {
+                    throw new Error("The reply ended without an answer");
+                }
+                if (withdrawn.has(messageId)) {
+                    break;
+                }
+            }
+            const { failure, heard } = yield* request(messageId, { data, run, said, signal });
+            if (signal?.aborted || (failure === null && heard)) {
+                return;
+            }
+            const status = statusOf(failure);
+            if (status === 401 && !renewed) {
+                renewed = true;
+                refused = true;
+            } else if (status === BUSY && Date.now() < giveUpAt) {
+                hold(messageId);
+                // oxlint-disable-next-line no-await-in-loop -- one reply at a time.
+                await pause.wait(RESEND_MS, signal);
+                if (signal?.aborted) {
+                    return;
+                }
+            } else if (!heard && losses < 2 && (status === SETTLED || isLost(status))) {
+                // The server may have it all the same, which the next round asks before anything goes out again.
+                losses += 1;
+                // oxlint-disable-next-line no-await-in-loop -- one reply at a time.
+                await pause.wait(status === SETTLED ? 0 : RESEND_MS, signal);
+            } else {
+                hold(null);
+                if (status === GONE) {
+                    ports.gone();
+                }
+                // oxlint-disable-next-line no-await-in-loop -- the last thing this message does.
+                if (heard && (await endedWell(messageId, signal))) {
+                    return;
+                }
+                throw failure ?? new Error("The server said nothing");
+            }
+        }
+        hold(null);
+    };
+
+    /**
+     * After the connection was lost for good, asks until the chat can be read again, and then tells what became of the
+     * message. One the server never saw goes out by itself only while the person still expects it.
+     */
+    const trace = async (messageId: string) => {
+        const askedAt = sent.get(messageId);
+        if (askedAt === undefined) {
+            return;
+        }
+        lost = messageId;
+        while (lost === messageId) {
+            // oxlint-disable-next-line no-await-in-loop -- the wait is what paces the asking.
+            await opening.wait(PROBE_MS);
+            // oxlint-disable-next-line no-await-in-loop -- asked again only after it failed.
+            const found = lost === messageId ? await standing(messageId).catch(() => null) : null;
+            if (found === null || lost !== messageId) {
+                continue;
+            }
+            lost = null;
+            if (found.settled) {
+                ports.taken(messageId);
+                ports.saved(found.messages);
+            } else if (found.own || (!found.known && Date.now() - askedAt < GOES_BY_ITSELF_MS)) {
+                ports.back(messageId);
             }
         }
     };
@@ -290,7 +404,7 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
 
     const cancelRun = async (run: { runId: string; threadId: string }) => {
         await fetch(`${ports.url}/stop`, {
-            body: JSON.stringify(run),
+            body: JSON.stringify({ ...run, runId: joined.get(run.runId) ?? run.runId }),
             headers: { ...(await authorized()), "Content-Type": "application/json" },
             method: "POST",
         });
@@ -299,7 +413,19 @@ export function oriChatConnection(threadId: string, ports: OriChatPorts) {
     return {
         connection: { ...sse, cancelRun, connect, hydrate, joinRun },
         refresh,
-        reload: () => opening.end(),
+        reload: () => {
+            opening.end();
+            unheard?.abort();
+        },
+        /** The person sends a message again, or leaves the chat: its fate does not have to be asked for. */
+        settle: (messageId: string | null) => {
+            lost = null;
+            if (messageId !== null && sent.has(messageId)) {
+                sent.set(messageId, Date.now());
+                retried.add(messageId);
+            }
+        },
+        trace,
         /** Takes back a message the server has not taken yet. */
         withdraw: (messageId: string) => {
             withdrawn.add(messageId);

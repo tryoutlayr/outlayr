@@ -15,10 +15,7 @@ type Shown<Reply> = Reply extends { changes: readonly TurnChange[] }
     ? Omit<Reply, "changes"> & { changes: readonly OriPastChange[] }
     : Reply;
 
-export type OriChatReply =
-    | Shown<WholeReply>
-    | Exclude<ChatReply, WholeReply | { kind: "unkept" }>
-    | { kind: "unkept"; reply: Shown<WholeReply> };
+export type OriChatReply = Shown<WholeReply> | Exclude<ChatReply, WholeReply>;
 
 export interface OriChatTurn {
     /** Null when neither the phone nor the server says. */
@@ -111,9 +108,6 @@ export function useOriTurns(
     };
     const replyOf = (reply: ChatReply): OriChatReply => {
         switch (reply.kind) {
-            case "unkept": {
-                return { kind: "unkept", reply: wholeOf(reply.reply) };
-            }
             case "answered":
             case "changed":
             case "missed": {

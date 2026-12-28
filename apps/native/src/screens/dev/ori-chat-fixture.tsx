@@ -366,12 +366,6 @@ const STATES = {
     }),
     single,
     stopped: (now) => correction(now, { kind: "stopped" }, KEPT()),
-    unkept: (now) =>
-        correction(
-            now,
-            { kind: "unkept", reply: DONE },
-            draftOf(true, account({ ...CORRECTED, company: FOUND }), purchase())
-        ),
     voice: (now) => alone(now, work({ kind: "hearing" }), null, ""),
 } satisfies Record<string, (now: number) => OriChat>;
 

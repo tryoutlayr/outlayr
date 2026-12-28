@@ -133,8 +133,7 @@ function WaitingRow({ onRemove, place, text }: { onRemove: () => void; place: nu
 function useAnnouncement(chat: OriChat): string | null {
     const t = useTranslation();
     const money = useOriMoney();
-    const last = chat.turns.at(-1)?.reply;
-    const reply = last?.kind === "unkept" ? last.reply : last;
+    const reply = chat.turns.at(-1)?.reply;
     const { draft } = chat;
     if (reply === undefined) {
         return null;
@@ -145,8 +144,7 @@ function useAnnouncement(chat: OriChat): string | null {
         }
         case "changed": {
             const lines = fateLines(reply, money, t).map(({ spoken }) => spoken);
-            const unkept = last?.kind === "unkept" ? t("chat.unkept") : null;
-            return [...lines, draft === null ? null : draftTitle(draft, t), unkept].filter(Boolean).join(". ");
+            return [...lines, draft === null ? null : draftTitle(draft, t)].filter(Boolean).join(". ");
         }
         case "asked": {
             return reply.prompt;

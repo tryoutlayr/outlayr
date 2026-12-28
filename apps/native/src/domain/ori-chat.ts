@@ -62,8 +62,6 @@ export type ChatReply =
     /** The stage is null until the server says it has the message. */
     | { kind: "working"; stage: OriStage | null }
     | { kind: "failed"; reason: VoiceFailure }
-    /** Answered, but the chat could not keep the answer. Its changes can be saved; asking again would double them. */
-    | { kind: "unkept"; reply: WholeReply }
     | { kind: "stopped" };
 
 export interface TurnChange {
@@ -314,7 +312,8 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
         if (answer === null && wasStopped(asked)) {
             return { ...turn, reply: { kind: "stopped" } };
         }
-        if (answer === null) {
+        // All of it can arrive before the server fails to store it, and then it is not an answer to save from.
+        if (answer === null || failure !== undefined) {
             return { ...turn, reply: { kind: "failed", reason: failure ?? "provider" } };
         }
         const read = answered(waiting, answer, id, { outcomes, whole: true });
@@ -323,10 +322,7 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
             replaced.add(replacedId);
         }
         const reply = replyTo(answer, read);
-        if (reply === null) {
-            return { ...turn, reply: { kind: "failed", reason: failure ?? "unclear" } };
-        }
-        return { ...turn, reply: failure === undefined ? reply : { kind: "unkept", reply } };
+        return { ...turn, reply: reply ?? { kind: "failed", reason: "unclear" } };
     });
     const open = new Set(waiting.map(({ id }) => id));
     // A corrected change lives on under a new id, where its fate is told.
@@ -344,7 +340,7 @@ export function readChat(messages: readonly UIMessage[], facts: ChatFacts): Chat
     return {
         turns: turns.map(({ reply, ...turn }) => ({
             ...turn,
-            reply: reply.kind === "unkept" ? { ...reply, reply: known(reply.reply) } : known(reply),
+            reply: known(reply),
         })),
         waiting: waiting.filter(({ id }) => !outcomes.has(id)),
     };

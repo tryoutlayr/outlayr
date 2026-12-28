@@ -269,13 +269,6 @@ const oriChat = {
             fr: "Arrêté",
             pt: "Parado",
         }),
-        "chat.unkept": t({
-            en: "This reply won't stay in the chat",
-            de: "Diese Antwort bleibt nicht im Chat",
-            es: "Esta respuesta no quedará en el chat",
-            fr: "Cette réponse ne restera pas dans la discussion",
-            pt: "Esta resposta não vai ficar na conversa",
-        }),
         "chat.touched.account": t({
             en: "Account added to the draft",
             de: "Konto zum Entwurf hinzugefügt",

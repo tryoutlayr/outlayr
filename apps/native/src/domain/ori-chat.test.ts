@@ -122,10 +122,10 @@ describe("reading a chat", () => {
         expect(turns.slice(1).map((turn) => turn.reply.kind)).toStrictEqual(["stopped", "failed"]);
     });
 
-    it("tells an answer the chat could not keep from one that failed, and still offers its changes", () => {
+    it("offers nothing to save from an answer the server could not store, even when all of it arrived", () => {
         const { turns, waiting } = readChat(FIRST, { ...FACTS, failures: new Map([["one", "provider"]]) });
-        expect(turns[0]?.reply.kind).toBe("unkept");
-        expect(waiting).toHaveLength(2);
+        expect(turns[0]?.reply).toStrictEqual({ kind: "failed", reason: "provider" });
+        expect(waiting).toStrictEqual([]);
     });
 
     it("keeps the turns that came after the saved chat was read", () => {

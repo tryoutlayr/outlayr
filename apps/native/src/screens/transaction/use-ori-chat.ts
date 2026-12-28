@@ -189,7 +189,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     const pump = (free: boolean) => {
         for (const said of line.letGo(free)) {
             const { id, take } = said;
-            const body = { captureId: id, ...take, ...(said.photo !== null && { regionCode }) };
+            const body = { ...take, ...(said.photo !== null && { regionCode }) };
             void chatRef.current.sendMessage({ content: contentOf(said), id }, { body });
         }
     };
@@ -212,6 +212,23 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
     });
 
     const loaded = !chat.isHydrating && !busy;
+    /** The last message once more, from where the library has it. */
+    const sendAgain = (messageId: string) => {
+        const at = chat.messages.findIndex(({ id }) => id === messageId);
+        chat.setMessages(at === -1 ? chat.messages : chat.messages.slice(0, at));
+        line.tryAgain(messageId);
+        pump(idle);
+    };
+    useMirror([line, facts.back, idle], () => {
+        if (facts.back !== null && idle) {
+            if (facts.back === last) {
+                sendAgain(facts.back);
+            } else {
+                void line.refresh();
+            }
+        }
+        return undefined;
+    });
     const { asked, failed, gone, passing, server } = useSavedChat(line, facts, {
         empty: loaded && messages.length === 0,
         thread,
@@ -372,10 +389,7 @@ export function useOriChat(db: Database, { waits = false }: { waits?: boolean } 
             if (turn.photoGone) {
                 recording.attach("library");
             } else if (turnId === last && had !== undefined) {
-                const at = chat.messages.findIndex(({ id }) => id === turnId);
-                chat.setMessages(chat.messages.slice(0, at));
-                line.tryAgain(turnId);
-                pump(idle);
+                sendAgain(turnId);
             } else {
                 deliver({ id: newId(), photo: had?.photo ?? null, take: null, text: turn.text });
             }

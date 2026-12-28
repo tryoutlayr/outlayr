@@ -145,9 +145,6 @@ function replyOf(turn: OriChatTurn, tools: ReplyTools): OriReply {
         case "working": {
             return { kind: "working", stage: reply.stage ?? { kind: "sending" } };
         }
-        case "unkept": {
-            return { kind: "unkept", reply: wholeOf(reply.reply, turn, tools) };
-        }
         case "answered":
         case "changed":
         case "missed": {

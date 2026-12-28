@@ -54,11 +54,6 @@ export type OriWholeReply =
 export type OriReply =
     | OriWholeReply
     | { kind: "working"; stage: OriStage }
-    /**
-     * It arrived whole, but the server could not store it, so it is missing when the chat opens again. Its changes can
-     * be saved like any others. There is no Retry: the same words would propose them twice.
-     */
-    | { kind: "unkept"; reply: OriWholeReply }
     | { kind: "failed"; reason: VoiceFailure }
     | { kind: "stopped" };
 

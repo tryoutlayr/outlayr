@@ -57,7 +57,7 @@ import { LookInput, SpeakTextInput } from "./voiceEntry.spec";
 
 const REFUSED = {
     // Another reply is being written in this chat. The message that was refused can be sent again after it.
-    busy: 409,
+    busy: 423,
     gone: 410,
     invalid: 400,
     notConfigured: 503,

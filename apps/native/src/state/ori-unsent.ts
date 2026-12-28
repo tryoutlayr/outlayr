@@ -23,7 +23,7 @@ interface Left {
 export const NO_CHAT = "";
 
 /** Later than this, words about money would go out as a surprise. */
-const GOES_BY_ITSELF_MS = 2 * 60_000;
+export const GOES_BY_ITSELF_MS = 2 * 60_000;
 
 // What a chat had not sent when it was left. In memory only: photos would weigh too much on disk.
 const left = new Map<string, Left>();

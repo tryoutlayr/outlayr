@@ -222,17 +222,10 @@ function Fates({ latest, reply }: { latest: boolean; reply: Extract<OriReply, { 
     );
 }
 
-function Unkept() {
-    const t = useTranslation();
-    return <Text className="text-footnote text-muted py-1">{t("chat.unkept")}</Text>;
-}
-
 export function OriTurnRow({ latest, onStop, turn, writes, zone }: TurnProps) {
     const t = useTranslation();
     const stacked = useAccessibilityTextSize();
-    const { at, photo } = turn;
-    const unkept = turn.reply.kind === "unkept";
-    const reply = turn.reply.kind === "unkept" ? turn.reply.reply : turn.reply;
+    const { at, photo, reply } = turn;
     const text = turn.text === "" && photo !== null ? t("voice.photo.request") : turn.text;
     let status: ReactNode = null;
     let under: ReactNode = null;
@@ -273,11 +266,9 @@ export function OriTurnRow({ latest, onStop, turn, writes, zone }: TurnProps) {
                         {photo === null ? null : <Photo photo={photo} />}
                     </View>
                     {status}
-                    {unkept && under === null ? <Unkept /> : null}
                 </View>
             </View>
             {under}
-            {unkept && under !== null ? <Unkept /> : null}
         </View>
     );
 }
