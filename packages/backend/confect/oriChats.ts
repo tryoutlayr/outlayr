@@ -123,6 +123,23 @@ const rowsFrom = (db: QueryCtx["db"], chatId: Id<"oriChats">, kind: Kind, positi
             q.eq("chatId", chatId).eq("kind", kind).gte("position", position)
         );
 
+/** One place holds one row, also where a longer version of the chat left its own. */
+const writeRow = Effect.fn("OriChats.writeRow")(function* writeRow(
+    db: MutationCtx["db"],
+    row: { body: string; chatId: Id<"oriChats">; kind: Kind; position: number }
+) {
+    const { body, chatId, kind, position } = row;
+    yield* Effect.promise(async () => {
+        const there = await db
+            .query("oriChatRows")
+            .withIndex("by_chatId_and_kind_and_position", (q) =>
+                q.eq("chatId", chatId).eq("kind", kind).eq("position", position)
+            )
+            .unique();
+        await (there === null ? db.insert("oriChatRows", row) : db.patch(there._id, { body }));
+    });
+});
+
 export const loadRows = Effect.fn("OriChats.loadRows")(function* loadRows(
     db: QueryCtx["db"],
     args: { cursor: string | null; kind: Kind; threadId: string; userId: string }
@@ -232,9 +249,7 @@ const appendMessage = Effect.fn("OriChats.appendMessage")(function* appendMessag
     sent: Pick<Schema.Struct.Type<typeof acceptArgs>, "message" | "messageId" | "title">,
     now: number
 ) {
-    yield* Effect.promise(() =>
-        db.insert("oriChatRows", { body: sent.message, chatId, kind: "message", position: message.length })
-    );
+    yield* writeRow(db, { body: sent.message, chatId, kind: "message", position: message.length });
     yield* Effect.promise(() =>
         db.patch(chatId, {
             asked: sent.messageId,
@@ -515,19 +530,7 @@ export const saveRows = Effect.fn("OriChats.saveRows")(function* saveRows(
         return { status: "stale" as const };
     }
     for (const { body, position } of changed) {
-        const row = yield* Effect.promise(() =>
-            db
-                .query("oriChatRows")
-                .withIndex("by_chatId_and_kind_and_position", (q) =>
-                    q.eq("chatId", chatId).eq("kind", kind).eq("position", position)
-                )
-                .unique()
-        );
-        yield* Effect.promise(async () => {
-            await (row === null
-                ? db.insert("oriChatRows", { body, chatId, kind, position })
-                : db.patch(row._id, { body }));
-        });
+        yield* writeRow(db, { body, chatId, kind, position });
     }
     let { waiting } = chat;
     for (const changeId of new Set(changed.flatMap(({ changeIds }) => changeIds))) {

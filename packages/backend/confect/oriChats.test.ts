@@ -447,6 +447,20 @@ describe("Ori's saved chats", () => {
         await expect(request().messages.loadThread(THREAD)).resolves.toStrictEqual(thread);
     });
 
+    it("a message takes the place of a row a shorter chat has not cleaned up yet", async () => {
+        const t = convexTest(schema, modules);
+        const { ask, request } = await person(t);
+        const { finish } = await ask("run-1", ASKED);
+        await t.run(async ({ db }) => {
+            const { _id: chatId } = (await db.query("oriChats").first()) ?? expect.fail("no chat");
+            await db.insert("oriChatRows", { body: "{}", chatId, kind: "message", position: 2 });
+        });
+        await finish([ASKED, PROPOSED]);
+        const thread = [ASKED, PROPOSED, said("u2", "Taxi 5"), answered("a2", "change-3")];
+        await ask("run-2", ...thread);
+        await expect(request().messages.loadThread(THREAD)).resolves.toStrictEqual(thread);
+    });
+
     it("a chat deleted before its message is admitted reserves nothing", async () => {
         const t = convexTest(schema, modules);
         rateLimiterTest.register(t);
