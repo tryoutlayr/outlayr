@@ -263,6 +263,8 @@ const BOOKKEEPING = defineMeta({
     syncEnabled: { default: false, schema: BitText, scope: "device" },
     // Set when the server refused a batch over the free plan; cleared by the next push that lands.
     syncHeldByLimit: { default: null, schema: SyncLimit, scope: "device" },
+    // Set when signing out turned sync off, so the same account turns it back on. The switch in Settings never sets it.
+    syncPausedBySignOut: { default: false, schema: BitText, scope: "device" },
     // Set when the server refused a pass for a dead session; cleared by the next clean pass.
     syncSignedOut: { default: false, schema: BitText, scope: "device" },
     // Comma-separated table names; deleted when the re-read completes.

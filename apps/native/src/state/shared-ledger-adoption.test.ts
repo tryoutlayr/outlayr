@@ -354,7 +354,7 @@ describe("a joined profile when someone signs in", () => {
         ).resolves.toStrictEqual([{ amount: 778 }]);
     });
 
-    it("keeps changes made with sync turned off, whoever signs in, until the same person is back", async () => {
+    it("keeps changes made with sync turned off, whoever signs in, until the same person turns it on", async () => {
         await sync();
         await run(setSyncEnabled(openLedger(), false));
         await openLedger().insert(transactions).values(entry("Dinner"));
@@ -368,7 +368,10 @@ describe("a joined profile when someone signs in", () => {
         await run(reconcileJoinedProfiles());
         await expect(openHome(first)).resolves.toBe(true);
         await sync();
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
 
+        await run(setSyncEnabled(openLedger(), true));
+        await sync();
         await expect(serverNotes(owner)).resolves.toStrictEqual(["Dinner", "Later", "Offline", "Rent"]);
     });
 

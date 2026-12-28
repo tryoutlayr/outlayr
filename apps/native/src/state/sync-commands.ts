@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 
 import { Meta } from "@/data/app-meta-core";
 import { optInFreeSync } from "@/data/ledger-adoption";
-import { setSyncEnabled } from "@/data/sync-outbox-core";
+import { resumeSync, setSyncEnabled } from "@/data/sync-outbox-core";
 import type { Database } from "@/db/client";
 import { adoptionEngine } from "@/lib/adoption-engine";
 import { appRuntime } from "@/lib/runtime";
@@ -18,6 +18,10 @@ const syncCommand = <W, A, E>(label: string, execute: (input: W) => Effect.Effec
 
 export const setSyncEnabledCommand = syncCommand("set-enabled", (input: { db: Database; enabled: boolean }) =>
     setSyncEnabled(input.db, input.enabled)
+);
+
+export const resumeSyncCommand = syncCommand("resume", (input: { accountId: string; db: Database }) =>
+    resumeSync(input.db, input.accountId)
 );
 
 export const optInFreeSyncCommand = syncCommand("opt-in-free", (input: { accountId: string | null; db: Database }) =>

@@ -24,7 +24,7 @@ import {
 import { profileRegistry } from "./profile-registry";
 import { createOrUpdateProfile, ProfilesError, seedProfileLedger, tombstoneProfile } from "./profiles-core";
 import type { Profile, ProfileIdentity } from "./profiles-core";
-import { enableSyncForAccount, outboxPendingCount } from "./sync-outbox-core";
+import { enableSyncForAccount, isSyncOffByHand, outboxPendingCount } from "./sync-outbox-core";
 
 export function useProfiles(): Profile[] {
     const registry = profileRegistry();
@@ -36,11 +36,15 @@ export function useProfiles(): Profile[] {
 
 const failed = (operation: "create") => (cause: unknown) => new ProfilesError({ cause, operation });
 
-// A replica syncs as the account it copies and never asks to adopt it.
+// A replica syncs as the account it copies and never asks to adopt it. Off by hand stays off, once it is known that
+// no earlier build left it off: those signed out without a note, and never set this flag.
 export const enableReplica = Effect.fn("Profiles.enableReplica")(function* enableReplica(
     ledger: Database,
     accountId: string
 ) {
+    if ((yield* Meta.get(ledger, "droppedChangesQueued")) && (yield* isSyncOffByHand(ledger))) {
+        return;
+    }
     yield* enableSyncForAccount(ledger, accountId);
     yield* markAdopted(ledger, accountId);
 });

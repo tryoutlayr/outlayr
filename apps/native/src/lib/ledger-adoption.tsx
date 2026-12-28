@@ -20,6 +20,7 @@ import { useMirror } from "@/lib/lifecycle";
 import { reconcileLedgerCommand, retryLedgerReconcileCommand } from "@/state/adoption-commands";
 import { SILENT } from "@/state/atom-command";
 import { completeAdoptionCommand } from "@/state/lifecycle-commands";
+import { resumeSyncCommand } from "@/state/sync-commands";
 import { fireAtomCommand } from "@/state/use-atom-action";
 
 export type AdoptionStatus = "resolving" | "settled" | "ask" | "working";
@@ -151,6 +152,15 @@ export function LedgerAdoptionProvider({ children }: { children: ReactNode }) {
             stopForeground();
             stopConnected();
         };
+    });
+
+    // By account and not by the note, which signing out writes while the account is still here. An account that only
+    // meets the question has not opened the ledger, so it leaves the pause as it was.
+    const openedBy = status === "settled" ? accountId : null;
+    useMirror([db, openedBy, registry], () => {
+        if (openedBy != null) {
+            fireAtomCommand(registry, resumeSyncCommand, { accountId: openedBy, db }, {});
+        }
     });
 
     const choose = (choice: AdoptionChoice) => {

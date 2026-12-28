@@ -239,6 +239,7 @@ const STORED_TODAY = {
     syncHeldByLimit: ["accounts", "installmentApps", "currencies", "budgets", "profiles"],
     syncReread: ["installmentPlans,installments,outsidePayments,transfers"],
     syncRestoresReread: ["1"],
+    syncPausedBySignOut: BIT,
     syncSignedOut: BIT,
     syncedAt: ["1762650000000"],
     termsNoticeSeen: ["2"],

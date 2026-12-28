@@ -24,6 +24,11 @@ Three cases, decided by inspecting the local store at sign-in:
    silently wiping destroys it. This is the only case that warrants a prompt, and it is
    rare enough to afford one.
 
+The account a ledger already adopted is not asked again. Signing out only pauses sync
+(`syncPausedBySignOut`), and that account's return turns it back on with whatever waited,
+including what was written meanwhile. A switch turned off by hand stays off, and so does a
+ledger another account opened in between, since what they wrote is not the first one's.
+
 "Keep both" is a straight union — every row from both sides survives, and the duplicate
 categories are the user's to clean up. Do not attempt automatic de-duplication by name.
 

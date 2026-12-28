@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { forgetOutcomes } from "@/data/ori-outcomes-core";
 import type { OriOutcomesError } from "@/data/ori-outcomes-core";
 import type { ProfilesError } from "@/data/profiles-core";
-import { endSync, setSyncEnabled } from "@/data/sync-outbox-core";
+import { endSync, pauseSync } from "@/data/sync-outbox-core";
 import type { SyncOutboxError } from "@/data/sync-outbox-core";
 import type { Database, CloseDatabaseError } from "@/db/client";
 import { closeDatabase } from "@/db/client";
@@ -88,7 +88,7 @@ export const signOutCommand = createRuntimeCommand(appRuntime, {
                     {
                         allowLocal: input.allowLocal,
                         navigateToLedger: input.navigateToLedger,
-                        quiesce: () => setSyncEnabled(input.db, false),
+                        quiesce: () => pauseSync(input.db),
                         signOut: () =>
                             Effect.suspend(() => {
                                 const release = holdPushRegistration();
