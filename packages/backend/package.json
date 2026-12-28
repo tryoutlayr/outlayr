@@ -27,6 +27,8 @@
         "@outlayr/shared": "workspace:*",
         "@outlayr/storage": "workspace:*",
         "@posthog/mcp": "1.16.3",
+        "@tanstack/ai": "1.16.0",
+        "@tanstack/ai-persistence": "1.2.0",
         "better-auth": "catalog:",
         "convex": "catalog:",
         "convex-revenuecat": "^0.3.2",

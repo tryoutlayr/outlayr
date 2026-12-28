@@ -37,6 +37,10 @@ import mcpCreateRequestsTable from "./tables/mcpCreateRequests";
 import merchantKnowledgeTable from "./tables/merchantKnowledge";
 import merchantRulesTable from "./tables/merchantRules";
 import openStatsTable from "./tables/openStats";
+import oriChatChangesTable from "./tables/oriChatChanges";
+import oriChatRowsTable from "./tables/oriChatRows";
+import oriChatRunsTable from "./tables/oriChatRuns";
+import oriChatsTable from "./tables/oriChats";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
 import outsidePaymentsTable from "./tables/outsidePayments";
@@ -119,6 +123,10 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   readonly merchantKnowledge: typeof merchantKnowledgeTable;
   readonly merchantRules: typeof merchantRulesTable;
   readonly openStats: typeof openStatsTable;
+  readonly oriChatChanges: typeof oriChatChangesTable;
+  readonly oriChatRows: typeof oriChatRowsTable;
+  readonly oriChatRuns: typeof oriChatRunsTable;
+  readonly oriChats: typeof oriChatsTable;
   readonly outboundEmails: typeof outboundEmailsTable;
   readonly outsideMoves: typeof outsideMovesTable;
   readonly outsidePayments: typeof outsidePaymentsTable;
@@ -189,6 +197,10 @@ const databaseSchema: DatabaseSchema_.DatabaseSchema<{
   merchantKnowledge: merchantKnowledgeTable,
   merchantRules: merchantRulesTable,
   openStats: openStatsTable,
+  oriChatChanges: oriChatChangesTable,
+  oriChatRows: oriChatRowsTable,
+  oriChatRuns: oriChatRunsTable,
+  oriChats: oriChatsTable,
   outboundEmails: outboundEmailsTable,
   outsideMoves: outsideMovesTable,
   outsidePayments: outsidePaymentsTable,

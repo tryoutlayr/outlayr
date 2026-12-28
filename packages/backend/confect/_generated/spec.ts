@@ -36,6 +36,7 @@ import notionSpec from "../notion.spec";
 import occurrenceDuplicatesSpec from "../occurrenceDuplicates.spec";
 import openStatsSpec from "../openStats.spec";
 import openexchangeratesSpec from "../openexchangerates.spec";
+import oriChatsSpec from "../oriChats.spec";
 import pdfImportSpec from "../pdfImport.spec";
 import photosSpec from "../photos.spec";
 import profileSharingSpec from "../profileSharing.spec";
@@ -94,6 +95,7 @@ const spec: Spec.Spec<{
   readonly occurrenceDuplicates: GroupSpec_.NamedAt<typeof occurrenceDuplicatesSpec, "occurrenceDuplicates">;
   readonly openStats: GroupSpec_.NamedAt<typeof openStatsSpec, "openStats">;
   readonly openexchangerates: GroupSpec_.NamedAt<typeof openexchangeratesSpec, "openexchangerates">;
+  readonly oriChats: GroupSpec_.NamedAt<typeof oriChatsSpec, "oriChats">;
   readonly pdfImport: GroupSpec_.NamedAt<typeof pdfImportSpec, "pdfImport">;
   readonly photos: GroupSpec_.NamedAt<typeof photosSpec, "photos">;
   readonly profileSharing: GroupSpec_.NamedAt<typeof profileSharingSpec, "profileSharing">;
@@ -144,6 +146,7 @@ const spec: Spec.Spec<{
   ["occurrenceDuplicates"]: occurrenceDuplicatesSpec,
   ["openStats"]: openStatsSpec,
   ["openexchangerates"]: openexchangeratesSpec,
+  ["oriChats"]: oriChatsSpec,
   ["pdfImport"]: pdfImportSpec,
   ["photos"]: photosSpec,
   ["profileSharing"]: profileSharingSpec,
