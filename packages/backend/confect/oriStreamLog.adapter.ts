@@ -5,13 +5,15 @@ import * as Schema from "effect/Schema";
 import { internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import type { ActionCtx } from "../convex/_generated/server";
-import { READ_BATCH } from "./oriStreamLog.spec";
 
 // While the model is silent this is the only write, so it is also how long a stop can go unnoticed.
 const HEARTBEAT_MS = 2000;
 const POLL_MS = 150;
-// A phone can ask for its reply while the POST that starts it is still loading the ledger.
-const JOIN_GRACE_MS = 2000;
+/** Where the wait settles while nothing new comes. It is also the most a resumed reader adds to the next word. */
+const IDLE_POLL_MS = 500;
+// A phone can ask for its reply while the POST that starts it is still checking consent and limits.
+const JOIN_GRACE_MS = 10_000;
+const RETRY_AFTER_MS = [100, 400, 1500];
 const MAX_RUN_ID = 200;
 
 // The response helper's `durability.batchWaitMs`. A write takes about 15 ms: the default 50 is felt in the words, and
@@ -65,8 +67,40 @@ const sleep = (ms: number) =>
         setTimeout(resolve, ms);
     });
 
+/** Every call here can be repeated: the log recognizes a batch it already has. */
+async function retried<A>(call: () => Promise<A>, [wait, ...later] = RETRY_AFTER_MS): Promise<A> {
+    try {
+        return await call();
+    } catch (error) {
+        if (wait === undefined) {
+            throw error;
+        }
+        await sleep(wait);
+        return await retried(call, later);
+    }
+}
+
+// The library's own rule, `isFinalRunTerminal`, which it does not export: an agent loop finishes once per model turn.
+function endsReply(chunk: StreamChunk): boolean {
+    if (chunk.type !== "RUN_FINISHED") {
+        return chunk.type === "RUN_ERROR";
+    }
+    const tanstack = chunk.metadata?.["tanstack"];
+    return (
+        chunk.outcome?.type === "interrupt" ||
+        tanstack?.loopStopped === true ||
+        (chunk.finishReason === undefined ? tanstack?.finishReason : chunk.finishReason) !== "tool_calls"
+    );
+}
+
 // SAFETY: only `append` writes this column, from a StreamChunk.
 const parseChunk = (chunk: string) => JSON.parse(chunk) as StreamChunk;
+
+interface Batch {
+    readonly batch: number;
+    readonly chunks: string[];
+    readonly finished: boolean;
+}
 
 type LogCtx = Pick<ActionCtx, "runMutation" | "runQuery">;
 
@@ -78,6 +112,11 @@ interface OriStreamOptions {
     writer?: {
         /** The one `chat()` and the response helper get too, so a stop reaches the model. */
         abortController: AbortController;
+        /**
+         * `Date.now()` on the route's first line: a chat deleted since then refuses this reply. Without it, a deletion
+         * while the route still reads a photo from the body goes unnoticed.
+         */
+        startedAt?: number;
         threadId: string;
     };
 }
@@ -97,128 +136,160 @@ export function oriStreamLog(ctx: LogCtx, { request, userId, writer }: OriStream
         startOf(resume, runId);
     }
 
+    const startedAt = writer?.startedAt ?? Date.now();
+    const writerId = crypto.randomUUID();
     let run: Id<"oriStreamRuns"> | null = null;
+    let batches = 0;
     let heartbeat: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
+    let stopped = false;
 
-    // A heartbeat still in flight at the end finds the run ended, which is no reason to stop anything.
-    const stopModel = () => {
+    /** Every write says whether the reply should go on: null when its run is gone. */
+    const heed = (answer: { readonly cancelled: boolean } | null) => {
+        if (answer !== null && !answer.cancelled) {
+            return;
+        }
+        stopped = true;
+        clearTimeout(heartbeat);
+        // A heartbeat still in flight at the end finds the run ended, which is no reason to stop anything.
         if (!closed) {
             writer?.abortController.abort(RUN_CANCEL_REASON);
         }
     };
 
-    const write = async (chunks: string[]): Promise<number> => {
+    // Beats on its own clock, never waiting for a write in progress: a slow one must not look like a dead writer.
+    function keepAlive() {
         clearTimeout(heartbeat);
-        if (run === null) {
-            const opened =
-                writer === undefined
-                    ? null
-                    : await ctx.runMutation(internal.oriStreamLog.open, {
-                          chunks,
-                          runId,
-                          threadId: writer.threadId,
-                          userId,
-                      });
-            if (opened === null) {
-                stopModel();
-                throw new StreamUnavailable({ reason: "refused" });
-            }
-            ({ run } = opened);
-            if (opened.cancelled) {
-                stopModel();
-            }
-            beatLater();
-            return chunks.length;
+        if (run !== null && !closed && !stopped) {
+            heartbeat = setTimeout(beat, HEARTBEAT_MS, run);
         }
-        const stored = await ctx.runMutation(internal.oriStreamLog.append, { chunks, run });
+    }
+
+    async function beat(live: Id<"oriStreamRuns">) {
+        keepAlive();
+        try {
+            heed(await ctx.runMutation(internal.oriStreamLog.renew, { run: live }));
+        } catch {
+            // The next one is due long before the lease runs out.
+        }
+    }
+
+    const openWith = async (batch: Batch) => {
+        if (writer === undefined) {
+            return null;
+        }
+        const { threadId } = writer;
+        const opened = await retried(() =>
+            ctx.runMutation(internal.oriStreamLog.open, {
+                ...batch,
+                runId,
+                startedAt,
+                threadId,
+                userId,
+                writer: writerId,
+            })
+        );
+        run = opened?.run ?? null;
+        return opened;
+    };
+
+    const write = async (batch: Batch) => {
+        const live = run;
+        const stored = await (live === null
+            ? openWith(batch)
+            : retried(() => ctx.runMutation(internal.oriStreamLog.append, { ...batch, run: live })));
+        heed(stored);
         if (stored === null) {
-            stopModel();
-            throw new StreamUnavailable({ reason: "ended" });
+            throw new StreamUnavailable({ reason: live === null ? "refused" : "ended" });
         }
-        if (stored.cancelled) {
-            stopModel();
-        }
-        beatLater();
+        keepAlive();
         return stored.tail;
     };
 
-    async function beat() {
+    const page = (after: number) => retried(() => ctx.runQuery(internal.oriStreamLog.read, { after, runId, userId }));
+
+    /** Until the deadline, a read that failed counts as a reply that has not opened yet. */
+    const pageBy = async (deadline: number, after: number) => {
         try {
-            await write([]);
+            return await page(after);
         } catch (error) {
-            // A failed write is tried again; a run that is gone was already stopped by `write`.
-            if (!(error instanceof StreamUnavailable)) {
-                beatLater();
+            if (Date.now() >= deadline) {
+                throw error;
             }
+            return null;
         }
-    }
-
-    function beatLater() {
-        clearTimeout(heartbeat);
-        if (!closed) {
-            heartbeat = setTimeout(beat, HEARTBEAT_MS);
-        }
-    }
-
-    const page = (after: number) => ctx.runQuery(internal.oriStreamLog.read, { after, runId, userId });
+    };
 
     return {
         append: async (chunks) => {
-            const tail = await write(chunks.map((chunk) => JSON.stringify(chunk)));
+            const batch = batches;
+            batches += 1;
+            const tail = await write({
+                batch,
+                chunks: chunks.map((chunk) => JSON.stringify(chunk)),
+                finished: chunks.some(endsReply),
+            });
             return chunks.map((_, index) => offsetAt(runId, tail - chunks.length + index + 1));
         },
         close: async () => {
             closed = true;
             clearTimeout(heartbeat);
-            if (run !== null) {
-                await ctx.runMutation(internal.oriStreamLog.close, { run });
+            const live = run;
+            if (live !== null) {
+                await retried(() => ctx.runMutation(internal.oriStreamLog.close, { run: live }));
             }
         },
         read: async function* read(offset, signal) {
             let after = startOf(offset, runId);
-            const giveUpAt = Date.now() + (offset === FROM_START ? JOIN_GRACE_MS : 0);
+            let giveUpAt = Date.now() + (offset === FROM_START ? JOIN_GRACE_MS : 0);
+            let wait = POLL_MS;
             for (;;) {
                 // Convex tells a reader that left through the request alone; it never cancels the response body.
                 if (signal?.aborted || request.signal.aborted) {
                     return;
                 }
                 // oxlint-disable-next-line no-await-in-loop -- each page starts where the previous one ended.
-                const next = await page(after);
+                const next = await pageBy(giveUpAt, after);
                 if (next === null) {
                     if (Date.now() >= giveUpAt) {
                         throw new StreamUnavailable({ reason: "expired" });
                     }
                 } else {
+                    // Once seen, a run that is missing was erased.
+                    giveUpAt = 0;
                     after = Math.min(after, next.tail);
                     for (const chunk of next.chunks) {
                         after += 1;
                         yield { chunk: parseChunk(chunk), offset: offsetAt(runId, after) };
                     }
-                    if (next.chunks.length === READ_BATCH) {
+                    if (next.more) {
                         continue;
                     }
                     if (next.ended) {
                         return;
                     }
                 }
+                wait = next !== null && next.chunks.length > 0 ? POLL_MS : Math.min(wait * 1.5, IDLE_POLL_MS);
                 // oxlint-disable-next-line no-await-in-loop -- the wait is what paces the polling.
                 await (next !== null && next.leaseUntil < Date.now()
-                    ? ctx.runMutation(internal.oriStreamLog.endAbandoned, { run: next.run })
-                    : sleep(POLL_MS));
+                    ? retried(() => ctx.runMutation(internal.oriStreamLog.endAbandoned, { run: next.run }))
+                    : sleep(wait));
             }
         },
         resumeFrom: () => resume,
         snapshot: async () => {
             const stored: { chunk: StreamChunk; offset: string }[] = [];
+            let tail = Number.POSITIVE_INFINITY;
             for (;;) {
                 // oxlint-disable-next-line no-await-in-loop -- each page starts where the previous one ended.
                 const next = await page(stored.length);
+                // What was stored when it was called: the writer may add more between two pages.
+                tail = Math.min(tail, next?.tail ?? 0);
                 for (const chunk of next?.chunks ?? []) {
                     stored.push({ chunk: parseChunk(chunk), offset: offsetAt(runId, stored.length + 1) });
                 }
-                if (next === null || next.chunks.length < READ_BATCH) {
-                    return stored;
+                if (next === null || !next.more || stored.length >= tail) {
+                    return stored.slice(0, tail);
                 }
             }
         },
@@ -233,5 +304,5 @@ export const cancelOriStream = async (
     if (runId.length === 0 || runId.length > MAX_RUN_ID) {
         throw new BadStreamRequest({ reason: "runId" });
     }
-    await ctx.runMutation(internal.oriStreamLog.cancel, { runId, userId });
+    await retried(() => ctx.runMutation(internal.oriStreamLog.cancel, { runId, userId }));
 };

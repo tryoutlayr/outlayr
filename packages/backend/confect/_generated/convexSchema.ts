@@ -44,6 +44,7 @@ import oriChatRowsTable from "./tables/oriChatRows";
 import oriChatRunsTable from "./tables/oriChatRuns";
 import oriChatsTable from "./tables/oriChats";
 import oriStreamChunksTable from "./tables/oriStreamChunks";
+import oriStreamErasuresTable from "./tables/oriStreamErasures";
 import oriStreamRunsTable from "./tables/oriStreamRuns";
 import outboundEmailsTable from "./tables/outboundEmails";
 import outsideMovesTable from "./tables/outsideMoves";
@@ -133,6 +134,7 @@ export default defineSchema_({
   oriChatRuns: Table_.tableDefinition(oriChatRunsTable),
   oriChats: Table_.tableDefinition(oriChatsTable),
   oriStreamChunks: Table_.tableDefinition(oriStreamChunksTable),
+  oriStreamErasures: Table_.tableDefinition(oriStreamErasuresTable),
   oriStreamRuns: Table_.tableDefinition(oriStreamRunsTable),
   outboundEmails: Table_.tableDefinition(outboundEmailsTable),
   outsideMoves: Table_.tableDefinition(outsideMovesTable),
