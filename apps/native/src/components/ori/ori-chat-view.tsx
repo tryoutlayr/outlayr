@@ -592,7 +592,7 @@ export function OriChatView({ chat: state, elsewhere, input, on, overlay, ...res
                     />
                 ) : (
                     <Text
-                        className="text-footnote text-muted px-6 pt-3 text-center"
+                        className="text-footnote text-muted px-6 pt-5 text-center"
                         style={{ paddingBottom: Math.max(insets.bottom, 20) }}
                     >
                         {elsewhere}
