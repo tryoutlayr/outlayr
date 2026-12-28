@@ -87,14 +87,15 @@ Because one counter spans every replicated table, the pull can merge-sort the st
    has no trigger during its own migration, a rebuilt table has none for the rest of the
    batch, and an install that skipped a build runs two releases' migrations as one batch.
    Never count on a trigger inside a migration: one that inserts, updates or tombstones a
-   replicated row enqueues those rows itself, gated on `syncEnabled` as the triggers are and
-   skipping rows already queued so a pending edit keeps its `seq`:
+   replicated row enqueues those rows itself, gated as the triggers are and skipping rows
+   already queued so a pending edit keeps its `seq`:
 
    ```sql
    INSERT INTO `outbox` (`tableName`, `localId`, `enqueuedAt`)
    SELECT 'tags', `id`, CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER)
    FROM `tags`
-   WHERE (SELECT `value` FROM `appMeta` WHERE `key` = 'syncEnabled') = '1'
+   WHERE ((SELECT `value` FROM `appMeta` WHERE `key` = 'syncEnabled') = '1'
+       OR (SELECT `value` FROM `appMeta` WHERE `key` = 'ledgerAdoption') = (SELECT `value` FROM `appMeta` WHERE `key` = 'syncAccountSubject'))
      AND NOT EXISTS (SELECT 1 FROM `outbox` WHERE `tableName` = 'tags' AND `localId` = `tags`.`id`);
    ```
 
@@ -102,6 +103,16 @@ Because one counter spans every replicated table, the pull can merge-sort the st
    The same holds for a meta key whose sync scope becomes `synced`: the rebuilt trigger sees later
    writes only, so a value already stored is pushed on its next change unless a migration
    queues it.
+
+   **Sync off stops sending, not queueing.** Once an account is confirmed for a ledger, the
+   triggers queue whether sync is on or not, so the queue is always exactly what that account
+   has not sent. A joined ledger depends on it: it is a copy of its owner's, so it can't be
+   queued whole when its member comes back, and an empty queue is what lets it be deleted.
+   Comparing `updatedAt` with the last sync instead would miss edits made after the phone's
+   clock moved back. Only deleting the account empties the queue (`endSync`). Builds before
+   this one emptied it when sync went off; `queueDroppedChanges` finds what a joined ledger
+   lost that way, once, by comparing it with the server's log. Until that has run, an empty
+   queue proves nothing and the ledger is not deleted while another account is signed in.
 
    Triggers, not repo calls, because writes already happen outside the repos:
    `recurrence-backfill.ts`, `canonicalize-backfill.ts`, and the App Intents drain in `system-sync.ts`. A repo-level outbox would have to

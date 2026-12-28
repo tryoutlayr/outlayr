@@ -16,6 +16,7 @@ import { requestEraseCleanup } from "@/lib/erase-cleanup";
 import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
 import { Meta } from "./app-meta-core";
+import { queueDroppedChanges } from "./dropped-changes";
 import { pullInboundWrites } from "./inbound-writes";
 import { acquireDrains, closeDrains, reopenDrains } from "./pending-writes";
 import { deletedProfilesOwed, knowsErase, retireProfiles } from "./profile-registry";
@@ -109,7 +110,11 @@ export const make = Effect.gen(function* make() {
         );
         // Outside the write transaction, so nothing repaints rows a rollback is about to remove.
         yield* Effect.try({ catch: failedAt("pass"), try: () => invalidateAll(tables) });
-        if (caughtUp && !activeLedgerIsJoined()) {
+        if (caughtUp && activeLedgerIsJoined()) {
+            yield* queueDroppedChanges(db, pull).pipe(
+                Effect.catchCause((cause) => Effect.logWarning("[outlayr] dropped changes not queued", cause))
+            );
+        } else if (caughtUp) {
             yield* settleStartingCategories(db, pull, deviceLanguage()).pipe(
                 Effect.catchCause((cause) => Effect.logWarning("[outlayr] starting categories not settled", cause))
             );

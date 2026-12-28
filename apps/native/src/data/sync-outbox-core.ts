@@ -29,7 +29,7 @@ export const isSyncEnabled = Effect.fn("SyncOutbox.isSyncEnabled")(function* isS
     return yield* Meta.get(db, "syncEnabled").pipe(Effect.mapError(failedAt("gate")));
 });
 
-/** Turning sync off drops the queue, or edits made while signed out would push at the next sign-in. */
+/** The queue outlives the switch: it is the only record of what this account has not sent. */
 export const setSyncEnabled = Effect.fn("SyncOutbox.setSyncEnabled")(function* setSyncEnabled(
     db: Database,
     enabled: boolean
@@ -40,9 +40,20 @@ export const setSyncEnabled = Effect.fn("SyncOutbox.setSyncEnabled")(function* s
             yield* Meta.set(db, "syncEnabled", enabled).pipe(Effect.mapError(failedAt("gate")));
             // A switch moved by hand ends any session-ended notice: the next pass starts from a clean gate.
             yield* Meta.set(db, "syncSignedOut", false).pipe(Effect.mapError(failedAt("gate")));
-            if (!enabled) {
-                yield* query("gate", () => db.delete(outbox));
-            }
+        }),
+        failedAt("gate")
+    );
+});
+
+/** For an account being deleted. A queue nobody can come back for would keep a joined ledger on this phone forever. */
+export const endSync = Effect.fn("SyncOutbox.endSync")(function* endSync(db: Database) {
+    yield* transaction(
+        db,
+        Effect.gen(function* write() {
+            yield* setSyncEnabled(db, false);
+            // The triggers queue for a named account, even with sync off.
+            yield* Meta.remove(db, ["syncAccountSubject"]).pipe(Effect.mapError(failedAt("subject")));
+            yield* query("gate", () => db.delete(outbox));
         }),
         failedAt("gate")
     );

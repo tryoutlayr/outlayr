@@ -176,6 +176,8 @@ const BOOKKEEPING = defineMeta({
     erasedSeen: { default: 0, schema: NumberText, scope: "device" },
     // The last erase of everything asked for here, on this phone's own clock.
     wipedAt: { default: 0, schema: NumberText, scope: "device" },
+    // Once per joined ledger: `dropped-changes.ts` has queued what an earlier build dropped at sign-out.
+    droppedChangesQueued: { default: false, schema: BitText, scope: "device" },
     enrichmentOutbox: { elements: Schema.String, scope: "device" },
     favouriteCurrencies: { default: [], schema: FavouriteCurrenciesText, scope: "device" },
     firstLaunch: { default: false, schema: BoolText, scope: "device" },
@@ -257,7 +259,7 @@ const BOOKKEEPING = defineMeta({
     syncCursor: { default: 0, schema: CountText, scope: "device" },
     // Breaks same-millisecond write ties, so it must stay device-local or every device gets the same one.
     syncDeviceId: { default: null, schema: Schema.String, scope: "device" },
-    // The outbox triggers read it, so a ledger that never syncs never queues a row.
+    // The outbox triggers read it, so a ledger that never syncs never queues a row. One that did keeps queueing.
     syncEnabled: { default: false, schema: BitText, scope: "device" },
     // Set when the server refused a batch over the free plan; cleared by the next push that lands.
     syncHeldByLimit: { default: null, schema: SyncLimit, scope: "device" },

@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { forgetOutcomes } from "@/data/ori-outcomes-core";
 import type { OriOutcomesError } from "@/data/ori-outcomes-core";
 import type { ProfilesError } from "@/data/profiles-core";
-import { setSyncEnabled } from "@/data/sync-outbox-core";
+import { endSync, setSyncEnabled } from "@/data/sync-outbox-core";
 import type { SyncOutboxError } from "@/data/sync-outbox-core";
 import type { Database, CloseDatabaseError } from "@/db/client";
 import { closeDatabase } from "@/db/client";
@@ -79,8 +79,6 @@ const cloudConfigured = Effect.suspend(() =>
     convex === null ? Effect.fail(new DeletionResumeError({ reason: "unavailable" })) : Effect.void
 );
 
-const quiesce = (db: Database) => () => setSyncEnabled(db, false);
-
 export const signOutCommand = createRuntimeCommand(appRuntime, {
     execute: (input: { allowLocal: () => void; client: AuthClient; db: Database; navigateToLedger: () => void }) =>
         settleBeforeSignOut(input.db).pipe(
@@ -90,7 +88,7 @@ export const signOutCommand = createRuntimeCommand(appRuntime, {
                     {
                         allowLocal: input.allowLocal,
                         navigateToLedger: input.navigateToLedger,
-                        quiesce: quiesce(input.db),
+                        quiesce: () => setSyncEnabled(input.db, false),
                         signOut: () =>
                             Effect.suspend(() => {
                                 const release = holdPushRegistration();
@@ -182,7 +180,7 @@ export const deleteAccountCommand = createRuntimeCommand(appRuntime, {
             navigateToOnboarding: input.navigateToOnboarding,
             persistDeletionSecret: (preparation) => storage.set(deletionResumeSecretKey, JSON.stringify(preparation)),
             prepareDeletion: () => cloudConfigured.pipe(Effect.andThen(prepareDeletion(userId))),
-            quiesce: quiesce(db),
+            quiesce: () => endSync(db),
             resetDevice: resetGate ? () => resetGate.recover() : undefined,
             revokeProvider: (preparation) =>
                 // SAFETY: `prepareDeletion` is the only producer and adds the pair `StoredDeletionPreparation` needs.

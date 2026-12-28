@@ -420,7 +420,8 @@ export const drainOutbox = Effect.fn("SyncCore.drainOutbox")(function* drainOutb
             yield* query("write", () => db.delete(outbox).where(inArray(outbox.seq, chunk)));
         }
 
-        if (queued.length < PUSH_BATCH_LIMIT) {
+        // Read again each time: the switch can move while a batch is out, and what is left stays queued.
+        if (queued.length < PUSH_BATCH_LIMIT || !(yield* isSyncEnabled(db))) {
             return pushed;
         }
     }

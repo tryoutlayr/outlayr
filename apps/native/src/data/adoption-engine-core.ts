@@ -39,7 +39,7 @@ type Row = Record<string, LocalValue>;
 
 const isRowId = Schema.is(Schema.String);
 
-function rowKey(table: SyncedTable, localId: string): string {
+export function rowKey(table: SyncedTable, localId: string): string {
     return `${table}\0${localId}`;
 }
 
@@ -82,7 +82,7 @@ export const accountLedgerState = Effect.fn("AdoptionEngine.accountLedgerState")
     return "empty";
 });
 
-const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRows(db: Database, table: SyncedTable) {
+export const localRows = Effect.fn("AdoptionEngine.localRows")(function* localRows(db: Database, table: SyncedTable) {
     const spec = SYNCED_SPECS[table];
     // SAFETY: the runtime table name erases the row type; this file reads rows by column name as `Row`.
     const rows = (yield* attempt("read", () => db.select().from(spec.table))) as Row[];

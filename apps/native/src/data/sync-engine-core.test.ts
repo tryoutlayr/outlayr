@@ -335,6 +335,20 @@ describe("drainOutbox", () => {
         expect(server.rows.size).toBe(2);
     });
 
+    it("starts no other batch once sync goes off, and keeps what is left", async () => {
+        await Effect.runPromise(setSyncEnabled(db, true));
+        await Effect.runPromise(Meta.set(db, "ledgerAdoption", "ana"));
+        await Effect.runPromise(Meta.set(db, "syncAccountSubject", "ana"));
+        for (let index = 0; index <= PUSH_BATCH_LIMIT; index += 1) {
+            await addTransaction(db, `t${index}`);
+        }
+        const push: PushFn = ({ rows }) =>
+            setSyncEnabled(db, false).pipe(Effect.orDie, Effect.as({ accepted: rows.length, nextSeq: 1, skipped: 0 }));
+
+        await expect(Effect.runPromise(drainOutbox(db, push))).resolves.toBe(PUSH_BATCH_LIMIT);
+        await expect(Effect.runPromise(outboxPendingCount(db))).resolves.toBe(1);
+    });
+
     it("carries the row's own values, dates as epoch milliseconds", async () => {
         await Effect.runPromise(setSyncEnabled(db, true));
         await addTransaction(db, "t1", {

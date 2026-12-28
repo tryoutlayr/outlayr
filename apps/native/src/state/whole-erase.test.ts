@@ -116,7 +116,7 @@ import { completeAdoption, prepareAccountAdoption } from "@/data/ledger-adoption
 import { applyPendingWrites } from "@/data/pending-writes-core";
 import { backfillRecurring } from "@/data/recurrence-backfill";
 import { runSync } from "@/data/sync-engine-core";
-import { enqueueAllForSync, setSyncEnabled } from "@/data/sync-outbox-core";
+import { enableSyncForAccount, enqueueAllForSync, setSyncEnabled } from "@/data/sync-outbox-core";
 import type { Database } from "@/db/client";
 import { accounts, categories, outbox, profiles, transactions } from "@/db/schema";
 import { transactionalDatabase } from "@/db/test-database";
@@ -264,6 +264,35 @@ describe("erasing everything", () => {
             ).resolves.toHaveLength(0);
         }
         await expect(run(Meta.get(tablet.db, "walletCards"))).resolves.toStrictEqual([]);
+    });
+
+    it("refuses once what a phone still had to send from before it signed out", async () => {
+        const ana = await seedAuthUser(mockServer);
+        const phone = await phoneOf(ana);
+        const tablet = await phoneOf(ana);
+        await run(enableSyncForAccount(tablet.db, ana.userId));
+        await log(phone, "synced");
+        await sync(phone);
+        await sync(tablet);
+        await run(setSyncEnabled(tablet.db, false));
+        await log(tablet, "unsent");
+        await tablet.db
+            .update(transactions)
+            .set({ note: "changed", updatedAt: new Date() })
+            .where(eq(transactions.note, "synced"));
+        pass(MINUTE);
+        await eraseEverything(phone);
+        await settle(phone);
+        pass(MINUTE);
+
+        await run(setSyncEnabled(tablet.db, true));
+        await sync(tablet);
+        await sync(phone);
+
+        for (const device of [phone, tablet]) {
+            await expect(notesOn(device)).resolves.toStrictEqual([]);
+            await expect(device.db.select().from(outbox)).resolves.toStrictEqual([]);
+        }
     });
 
     it("leaves the starting categories on every phone, also when the one that erased does not sync", async () => {

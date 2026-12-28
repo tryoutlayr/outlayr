@@ -208,7 +208,7 @@ describe("outbox triggers", () => {
         expect(after?.seq).toBeGreaterThan(queued.find((row) => row.localId === "t1")?.seq ?? 0);
     });
 
-    it("preserves the shipped triggers except for updates to the two calendar caches and the stamp's precision", () => {
+    it("preserves the shipped triggers except for the calendar caches, the stamp's precision and the queue rule", () => {
         const shipped = new BetterSqlite3(":memory:");
         applyMigrations(shipped);
         const declared = declaredTriggers(shipped);
@@ -225,7 +225,8 @@ describe("outbox triggers", () => {
             }).map((trigger) => [trigger.name, trigger.sql])
         );
 
-        const unstamped = (sql: string | undefined) => sql?.replace(/(`new`\.`\w+`, ).+\);/, "$1STAMP);");
+        const unstamped = (sql: string | undefined) =>
+            sql?.replace(/(`new`\.`\w+`, ).+\);/, "$1STAMP);").replace(/\(?\(SELECT[^\n]+/, "QUEUES");
         expect(Object.keys(declared).length).toBeGreaterThan(0);
         expect(
             Object.fromEntries(Object.keys(declared).map((name) => [name, unstamped(built.get(name))]))
@@ -248,6 +249,28 @@ describe("outbox triggers", () => {
             ["tags", "after"],
             ["tags", "before"],
         ]);
+    });
+
+    it("gives a ledger in use the queue rule of this build, and keeps what it had queued", () => {
+        const earlier = "(SELECT `value` FROM `appMeta` WHERE `key` = 'syncEnabled') = '1'";
+        for (const { name, sql } of outboxTriggers(SYNCED_SPECS)) {
+            sqlite.exec(`DROP TRIGGER ${name}`);
+            sqlite.exec(sql.replace(/\(\(SELECT[^\n]+/, earlier));
+        }
+        setMeta(sqlite, "syncAccountSubject", "ana");
+        setMeta(sqlite, "ledgerAdoption", "ana");
+        enableSync(sqlite);
+        addCategory(sqlite, "queued");
+        setMeta(sqlite, "syncEnabled", "0");
+        addCategory(sqlite, "missed");
+        expect(outbox(sqlite).map((row) => row.localId)).toStrictEqual(["queued"]);
+
+        ensureOutboxTriggers(testDatabase(sqlite), SYNCED_SPECS);
+        addCategory(sqlite, "now");
+        sqlite.prepare("UPDATE categories SET deletedAt = 2 WHERE id = 'missed'").run();
+        setMeta(sqlite, "showCents", "false");
+
+        expect(outbox(sqlite).map((row) => row.localId)).toStrictEqual(["queued", "now", "missed", "showCents"]);
     });
 
     it("follows the allow-list when it changes, and leaves every other trigger in place", () => {

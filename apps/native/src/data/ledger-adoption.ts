@@ -8,6 +8,7 @@ import { accounts, budgets, categories, mainBudget, profiles, transactions, tran
 import type { AdoptionActions } from "@/domain/ledger-adoption";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
 import { activeProfileId } from "@/lib/active-profile";
+import { activeLedgerIsJoined } from "@/lib/joined-profiles";
 
 import type { accountLedgerState, discardAccountLedger, replaceLocalFromAccount } from "./adoption-engine-core";
 import { Meta } from "./app-meta-core";
@@ -155,7 +156,8 @@ export const runAdoption = Effect.fn("LedgerAdoption.runAdoption")(function* run
         yield* setSyncEnabled(db, true);
     }
 
-    if (actions.pushLocal) {
+    // A joined ledger is a copy of its owner's, and its queue already holds what this person has not sent.
+    if (actions.pushLocal && !activeLedgerIsJoined()) {
         yield* enqueueAllForSync(db).pipe(
             Effect.tapError(() => (enabledForAttempt ? resetSyncForAccountSwitch(db) : Effect.void))
         );

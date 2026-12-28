@@ -8,6 +8,7 @@ import { profiles } from "@/db/schema";
 import { databaseNameFor, parseProfileId } from "@/domain/profiles";
 
 import migrationsBundle from "../../drizzle/migrations";
+import { Meta } from "./app-meta-core";
 import { bootstrapLocalData } from "./bootstrap";
 import type { BootstrapOptions } from "./bootstrap";
 import { belongsToAnotherAccount, markAdopted } from "./ledger-adoption";
@@ -65,6 +66,8 @@ export const prepareProfileLedger = Effect.fn("Profiles.prepareLedger")(function
         yield* seedProfileLedger(from, ledger, currency, madeFor);
         if (replicaFor !== undefined) {
             yield* enableReplica(ledger, replicaFor);
+            // It starts with this build, so none dropped anything from it.
+            yield* existed ? Effect.void : Meta.set(ledger, "droppedChangesQueued", true);
         }
     }).pipe(
         Effect.ensuring(closeDatabase(ledger).pipe(Effect.ignore)),
@@ -97,7 +100,8 @@ export const ensureReplica = Effect.fn("Profiles.ensureReplica")(function* ensur
 
 /**
  * Whom a departed ledger waits for. Null when nothing is lost by deleting it: another account's copy with everything
- * sent. An unreadable one answers "another", since deleting it could lose entries.
+ * sent. An unreadable one answers "another", since deleting it could lose entries, and so does one whose empty queue
+ * proves nothing because an earlier build may have emptied it.
  */
 export const departedLedgerWaitsFor = Effect.fn("Profiles.departedLedgerWaitsFor")(function* departedLedgerWaitsFor(
     id: string,
@@ -115,7 +119,7 @@ export const departedLedgerWaitsFor = Effect.fn("Profiles.departedLedgerWaitsFor
                     return "self";
                 }
                 const unsent = (yield* outboxPendingCount(ledger)) + (yield* pendingPhotoUploads(ledger));
-                return unsent > 0 ? "another" : null;
+                return unsent > 0 || !(yield* Meta.get(ledger, "droppedChangesQueued")) ? "another" : null;
             }),
         (ledger) => closeDatabase(ledger).pipe(Effect.ignore)
     ).pipe(

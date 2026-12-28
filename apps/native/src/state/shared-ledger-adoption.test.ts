@@ -2,7 +2,7 @@ import type { DefaultFunctionArgs, FunctionReference } from "convex/server";
 import { makeFunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import type { Value } from "convex/values";
-import { isNull } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -119,6 +119,7 @@ vi.mock("@/lib/convex", async (importOriginal) => ({
 }));
 
 import { Meta } from "@/data/app-meta-core";
+import { queueDroppedChanges } from "@/data/dropped-changes";
 import { eraseLedger } from "@/data/erase-core";
 import { clearResidue, noteErasedPhotos } from "@/data/erased-traces";
 import { openKept } from "@/data/kept-ledgers";
@@ -137,6 +138,7 @@ import { resetJoinedProfiles } from "@/lib/joined-profiles";
 import { appRuntime } from "@/lib/runtime";
 
 import { api } from "../../../../packages/backend/convex/_generated/api";
+import { signOutCommand } from "./cloud-commands";
 import { moveEntryToProfile, MoveEntryError } from "./entry-move";
 import { joinProfileCommand, reconcileJoinedProfiles } from "./joined-profiles-commands";
 import { reconcileAdoption } from "./lifecycle-commands";
@@ -218,6 +220,17 @@ const signIn = async (account: SeededIdentity) => {
     const outcome = await run(reconcileAdoption({ accountId: account.subject, db: openLedger() }));
     reopenDrains();
     return outcome;
+};
+
+const signOut = () => {
+    const client: object = { signOut: () => Promise.resolve() };
+    return dispatch(signOutCommand, {
+        allowLocal: () => undefined,
+        // SAFETY: a sign-out only calls this one method of the client.
+        client: client as Parameters<typeof signOutCommand.run>[1]["client"],
+        db: openLedger(),
+        navigateToLedger: () => undefined,
+    });
 };
 
 const CASH = { currency: "USD", dateCreated: AT, id: "cash", initialBalanceDate: AT, name: "Cash", updatedAt: AT };
@@ -312,6 +325,137 @@ describe("a joined profile when someone signs in", () => {
         await sync();
         await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
         await expect(notesIn(openLedger())).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
+    });
+
+    it("sends what the same person changed, added and deleted before signing out", async () => {
+        await sync();
+        await openLedger().insert(transactions).values(entry("Dinner"));
+        await openLedger()
+            .update(transactions)
+            .set({ amount: 778, updatedAt: new Date() })
+            .where(eq(transactions.id, "Offline"));
+        await openLedger()
+            .update(transactions)
+            .set({ deletedAt: new Date(), updatedAt: new Date() })
+            .where(eq(transactions.id, "Rent"));
+
+        await expect(signOut()).resolves.toBe(true);
+        expect(mockOpenProfile).toBeUndefined();
+        await signIn(first);
+        await expect(openHome(first)).resolves.toBe(true);
+        await expect(openLedger().select().from(outbox)).resolves.toHaveLength(3);
+        await sync();
+
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Dinner", "Later", "Offline"]);
+        const seen = mockMigratedDatabase();
+        await syncElsewhere(owner, seen);
+        await expect(
+            seen.select({ amount: transactions.amount }).from(transactions).where(eq(transactions.id, "Offline"))
+        ).resolves.toStrictEqual([{ amount: 778 }]);
+    });
+
+    it("keeps changes made with sync turned off, whoever signs in, until the same person is back", async () => {
+        await sync();
+        await run(setSyncEnabled(openLedger(), false));
+        await openLedger().insert(transactions).values(entry("Dinner"));
+        await signOut();
+        await signIn(second);
+        await run(reconcileJoinedProfiles());
+        expect(mockFiles.has(databaseNameFor(HOME))).toBe(true);
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Offline", "Rent"]);
+
+        await signIn(first);
+        await run(reconcileJoinedProfiles());
+        await expect(openHome(first)).resolves.toBe(true);
+        await sync();
+
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Dinner", "Later", "Offline", "Rent"]);
+    });
+
+    it("keeps a profile an earlier build may have dropped changes from while someone else is signed in", async () => {
+        await sync();
+        await run(Meta.remove(openLedger(), ["droppedChangesQueued"]));
+        await signOut();
+        await signIn(second);
+        await run(reconcileJoinedProfiles());
+
+        expect(mockFiles.has(databaseNameFor(HOME))).toBe(true);
+    });
+
+    it("drops the unsent changes of a member removed while signed out, and opens Personal without them", async () => {
+        await signOut();
+        await authenticatedAs(mockServer, owner).mutation(api.profileSharing.removeMember, {
+            memberId: first.subject,
+            profileId: HOME,
+        });
+
+        await expect(signIn(first)).resolves.toBe("settled");
+        await run(reconcileJoinedProfiles());
+
+        expect(mockFiles.has(databaseNameFor(HOME))).toBe(false);
+        await expect(notesIn(openLedger())).resolves.toStrictEqual([]);
+        await expect(serverNotes(owner)).resolves.toStrictEqual(["Later", "Rent"]);
+    });
+
+    it("sends them after someone else signed in and erased everything on this phone", async () => {
+        await signOut();
+        await signIn(second);
+        await run(reconcileJoinedProfiles());
+        await run(tombstoneProfiles(openLedger(), Date.now(), []));
+        await run(wipePersonal(openLedger(), "en", Effect.void));
+        await run(openProfileRegistry(openLedger()));
+
+        await expectFirstToCarryOn();
+    });
+
+    it("queues once what an earlier build dropped at sign-out, and nothing the server has as new or newer", async () => {
+        const amounts = async (ledger: Database) =>
+            Object.fromEntries(
+                (await ledger.select().from(transactions).where(isNull(transactions.deletedAt))).map((row) => [
+                    row.id,
+                    row.amount,
+                ])
+            );
+        const set = (ledger: Database, id: string, values: Partial<typeof transactions.$inferInsert>) =>
+            ledger.update(transactions).set(values).where(eq(transactions.id, id));
+        // The owner's clock runs ahead, so its copy here looks newer than anything done on this phone.
+        const ahead = new Date(Date.now() + 86_400_000);
+        await ownerLedger.insert(transactions).values({ ...entry("Ahead"), updatedAt: ahead });
+        await ownerAdds("Edited by both");
+        await ownerAdds("Deleted by the owner");
+        await sync();
+        const home = openLedger();
+        await run(Meta.remove(home, ["droppedChangesQueued"]));
+        await set(home, "Offline", { amount: 778, updatedAt: new Date() });
+        await set(home, "Rent", { deletedAt: new Date(), updatedAt: new Date() });
+        await set(home, "Edited by both", { amount: 1, updatedAt: new Date() });
+        await set(home, "Deleted by the owner", { amount: 2, updatedAt: new Date() });
+        await home.insert(transactions).values(entry("Dinner"));
+        await home.delete(outbox);
+        await run(setSyncEnabled(ownerLedger, true));
+        await set(ownerLedger, "Edited by both", { amount: 3, updatedAt: new Date(Date.now() + 1000) });
+        await set(ownerLedger, "Deleted by the owner", { deletedAt: new Date(), updatedAt: new Date() });
+        await syncElsewhere(owner, ownerLedger);
+        await sync();
+
+        await run(queueDroppedChanges(home, syncTransport().pull));
+
+        const queued = await home.select({ id: outbox.localId }).from(outbox);
+        expect(queued.map(({ id }) => id).toSorted()).toStrictEqual(["Dinner", "Offline", "Rent"]);
+        await sync();
+        const seen = mockMigratedDatabase();
+        await syncElsewhere(owner, seen);
+        await expect(amounts(seen)).resolves.toStrictEqual({
+            Ahead: 900,
+            Dinner: 900,
+            "Edited by both": 3,
+            Later: 900,
+            Offline: 778,
+        });
+        await set(home, "Dinner", { amount: 5 });
+        await home.delete(outbox);
+        await run(queueDroppedChanges(home, syncTransport().pull));
+        await expect(home.select().from(outbox)).resolves.toStrictEqual([]);
     });
 
     it("lands another member on Personal without asking, and keeps the first one's entries", async () => {
