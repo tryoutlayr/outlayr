@@ -1,6 +1,4 @@
-import type { api } from "@outlayr/backend/convex/_generated/api";
 import type { UIMessage } from "@tanstack/ai-react";
-import type { FunctionReturnType } from "convex/server";
 
 import type { OriPastChange } from "@/components/ori/ori-chat-props";
 import { useOriSavedRows } from "@/data/ori-saved-rows";
@@ -10,9 +8,7 @@ import type { ChatReply, ChatTurn, TurnChange, WholeReply } from "@/domain/ori-c
 import { saidIn } from "@/state/ori-line";
 import type { LineFacts } from "@/state/ori-line";
 import { useOriOutcomes } from "@/state/ori-outcomes";
-import type { OriChat, OriOutcome } from "@/state/ori-outcomes";
-
-const NO_OUTCOMES: readonly OriOutcome[] = [];
+import type { OriChat, ReadOutcomes } from "@/state/ori-outcomes";
 
 /** A whole reply with its changes as rows. The screen words the ones that are not changes. */
 type Shown<Reply> = Reply extends { changes: readonly TurnChange[] }
@@ -43,6 +39,7 @@ export function useOriTurns(
         currency,
         facts,
         messages,
+        mine,
         server,
         working,
     }: {
@@ -50,11 +47,15 @@ export function useOriTurns(
         currency: string;
         facts: LineFacts;
         messages: readonly UIMessage[];
-        server: FunctionReturnType<typeof api.oriChats.get> | undefined;
+        /** Made here and not read back yet, so nobody else can have settled a change of it. */
+        mine: boolean;
+        server: ReadOutcomes | null | undefined;
         working: boolean;
     }
 ) {
-    const told = useOriOutcomes(db, chat, server?.outcomes ?? NO_OUTCOMES);
+    const { complete, outcomes: told } = useOriOutcomes(db, chat, server);
+    /** Until then, a change that looks as if it waits may have been saved. */
+    const known = complete || (mine && server === undefined);
     const outcomes = new Map([
         ...storedOutcomes(messages),
         ...told.map(({ changeId, outcome }) => [changeId, outcome] as const),
@@ -114,5 +115,5 @@ export function useOriTurns(
         };
     };
 
-    return { turns: turns.map(turnOf), waiting };
+    return { known, turns: turns.map(turnOf), waiting: known ? waiting : [] };
 }

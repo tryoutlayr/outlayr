@@ -12,6 +12,7 @@ import {
     installmentPlans,
     installments,
     mainBudget,
+    oriOutcomes,
     outsideMoves,
     outsidePayments,
     transactionAttachments,
@@ -265,6 +266,24 @@ describe("eraseLedger", () => {
         }
         expect(move).toMatchObject({ amount: 0, amountUsd: null, deletedAt: expect.any(Date), note: "" });
     });
+
+    it.each(["everything", "transactions"] as const)(
+        "erasing %s keeps no trace of an Ori chat's changes",
+        async (scope) => {
+            await db.insert(oriOutcomes).values({
+                changeId: "change-1",
+                outcome: "saved",
+                recordedAt: AUTHORED,
+                rowIds: ["tx-1"],
+                threadId: "thread-1",
+                userId: "user-1",
+            });
+
+            await Effect.runPromise(eraseLedger(db, scope));
+
+            expect(db.select().from(oriOutcomes).all()).toStrictEqual([]);
+        }
+    );
 
     it("strips a photo saved before attachments down to a tombstone that names no file", async () => {
         await db.insert(transactionPhotos).values({

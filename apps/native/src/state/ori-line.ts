@@ -82,7 +82,7 @@ export const saidIn = ({ said }: LineFacts, messageId: string) => said.find(({ i
 export const isGoing = (facts: LineFacts, messageId: string) =>
     facts.waiting !== messageId && openIn(facts).some(({ id }) => id === messageId);
 
-type LinePorts = Pick<OriChatPorts, "isNew" | "report" | "token" | "url">;
+type LinePorts = Pick<OriChatPorts, "isNew" | "recorded" | "report" | "token" | "url">;
 
 /**
  * One chat's line: the connection its library client uses, and what became of each message sent over it. It outlives

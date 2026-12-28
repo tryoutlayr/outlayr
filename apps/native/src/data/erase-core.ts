@@ -17,6 +17,7 @@ import {
     installmentPlans,
     installments,
     mainBudget,
+    oriOutcomes,
     outsideMoves,
     outsidePayments,
     transactionAttachments,
@@ -129,6 +130,7 @@ export const eraseLedger = Effect.fn("Erase.eraseLedger")(function* eraseLedger(
             yield* query(scope, () =>
                 db.update(accounts).set({ checkedAt: null, updatedAt: now }).where(isNotNull(accounts.checkedAt))
             );
+            yield* query(scope, () => db.delete(oriOutcomes));
             yield* Meta.remove(db, ["autologWaiting", "notificationDebts"]);
 
             if (scope !== "everything") {

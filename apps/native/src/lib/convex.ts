@@ -78,13 +78,28 @@ export function useCloudAuthenticated(): boolean {
     return useSyncExternalStore(subscribeCloudAuthenticated, isCloudAuthenticated, isCloudAuthenticated);
 }
 
-export function subscribeCloudSocket(listener: () => void): () => void {
+function subscribeCloudSocket(listener: () => void): () => void {
     return cloudRuntime?.convex.subscribeToConnectionState(listener) ?? (() => undefined);
 }
 
 const isCloudSocketDown = () => cloudRuntime?.convex.connectionState().isWebSocketConnected === false;
 
-/** Who a call made now would reach the server as, account or guest. Null while it would have to wait. */
+/** Only when the connection comes back: the client also reports every call it starts and ends. */
+export function subscribeCloudReconnect(listener: () => void): () => void {
+    let down = isCloudSocketDown();
+    return subscribeCloudSocket(() => {
+        const wasDown = down;
+        down = isCloudSocketDown();
+        if (wasDown && !down) {
+            listener();
+        }
+    });
+}
+
+/** Whose token calls carry, account or guest. */
+export const connectedUserId = () => cloudUserId;
+
+/** Who a call made now would reach the server as. Null while it would have to wait for the connection. */
 export const reachableUserId = () => (isCloudSocketDown() ? null : cloudUserId);
 
 export function useCloudSocketDown(): boolean {

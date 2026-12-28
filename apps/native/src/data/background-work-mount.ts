@@ -6,9 +6,10 @@ import * as Atom from "effect/reactivity/Atom";
 import * as Stream from "effect/Stream";
 
 import type { Database } from "@/db/client";
-import { signals } from "@/lib/app-events";
+import { launchAndForegrounds, signals, WatchAppState } from "@/lib/app-events";
 import { armChosenReminder } from "@/lib/chosen-reminder";
 import { photoTransport } from "@/lib/cloud-photos";
+import { subscribeCloudAuthenticated, subscribeCloudReconnect } from "@/lib/convex";
 import { DailyReminderSteps } from "@/lib/daily-reminder-sync";
 import { DueReminderPasses } from "@/lib/due-reminder-sync";
 import { EnrichmentSync } from "@/lib/enrichment-sync";
@@ -24,6 +25,7 @@ import { indexSpotlight } from "@/lib/spotlight";
 import { syncSubscriptionReminders } from "@/lib/subscription-reminder-sync";
 import { SystemSurfaces } from "@/lib/system-sync";
 import { reconcileJoinedProfiles } from "@/state/joined-profiles-commands";
+import { settleOutcomes } from "@/state/ori-outcomes";
 import { publishWidgets } from "@/widgets/publish";
 
 import { BackgroundProgram } from "./background-program";
@@ -85,6 +87,27 @@ export const backgroundProgramAtom = Atom.family((db: Database) =>
         .pipe(Atom.withLabel("background-work:program"))
 );
 
+const outcomeReportsAtom = Atom.family((db: Database) =>
+    appRuntime
+        .atom(
+            Effect.gen(function* outcomeReports() {
+                const watchAppState = yield* WatchAppState;
+                yield* Stream.mergeAll(
+                    [
+                        launchAndForegrounds(watchAppState),
+                        signals(subscribeCloudAuthenticated),
+                        signals(subscribeCloudReconnect),
+                    ],
+                    { concurrency: "unbounded" }
+                ).pipe(
+                    Stream.buffer({ capacity: 1, strategy: "sliding" }),
+                    Stream.runForEach(() => settleOutcomes(db))
+                );
+            })
+        )
+        .pipe(Atom.withLabel("background-work:ori-outcomes"))
+);
+
 export const enrichmentSyncAtom = Atom.family((db: Database) =>
     appRuntime
         .atom(EnrichmentSync.pipe(Effect.flatMap((enrichment) => enrichment.run(db))))
@@ -138,6 +161,12 @@ export function BackgroundProgramMount({ db }: { db: Database }) {
     useAtomMount(photoReconcileAtom(db));
     const zone = useLedgerZone(db);
     useAtomMount(clockWakeAtom(db)(zone));
+    return null;
+}
+
+/** Without a session too: what the last one left behind is forgotten. */
+export function OriOutcomesMount({ db }: { db: Database }) {
+    useAtomMount(outcomeReportsAtom(db));
     return null;
 }
 

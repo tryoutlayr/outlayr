@@ -55,6 +55,10 @@ const tables = {
     outbox: `CREATE TABLE outbox (
         enqueuedAt integer NOT NULL, localId text NOT NULL, seq integer PRIMARY KEY AUTOINCREMENT,
         tableName text NOT NULL);`,
+    oriOutcomes: `CREATE TABLE oriOutcomes (
+        userId text NOT NULL, threadId text NOT NULL, changeId text NOT NULL, outcome text NOT NULL,
+        recordedAt integer NOT NULL, rowIds text NOT NULL,
+        PRIMARY KEY (userId, threadId, changeId));`,
     outsideMoves: `CREATE TABLE outsideMoves (
         id text PRIMARY KEY NOT NULL, accountId text NOT NULL, date integer NOT NULL,
         amount real NOT NULL, amountUsd real, note text DEFAULT '' NOT NULL, updatedAt integer NOT NULL,

@@ -28,27 +28,25 @@ export interface Reviewed {
 /** By the key of the change, which outlives its corrections. */
 export type ReviewedByKey = ReadonlyMap<string, Reviewed>;
 
-export interface DraftRow {
-    /** Other changes that went into this one, saved with it. */
-    absorbed: readonly string[];
-    change: WaitingChange;
-    /** Which of the rows its change came to. */
+export interface CarriedChange {
+    changeId: string;
+    /** Which of the rows its change came to, the ones that are not saved counted too. */
     position: number;
+}
+
+export interface DraftRow {
+    /** Every change it carries out, the one that won last. */
+    carries: readonly CarriedChange[];
+    change: WaitingChange;
     reviewed: Reviewed | null;
     row: PlanRow;
 }
 
-/** What a save writes, and which change each write carries out. */
-export interface DraftWrite {
-    absorbed: readonly string[];
-    changeId: string;
-    position: number;
-    write: PlanWrite;
-}
-
+/** What a save writes, with the changes each write carries out in the same order, and the ones left out for good. */
 export interface DraftSave {
+    changes: readonly (readonly CarriedChange[])[];
     dropped: readonly string[];
-    writes: readonly DraftWrite[];
+    writes: readonly PlanWrite[];
 }
 
 /** What moved between two readings, for a reply that does not say it itself. */
@@ -121,18 +119,25 @@ export function draftRows({ bases, brands, photos, reading, reviewed, waiting }:
         if (change === undefined) {
             return [];
         }
-        const position = counted.get(change.id) ?? 0;
-        counted.set(change.id, position + 1);
+        const carries = row.steps.flatMap((step): CarriedChange[] => {
+            const changeId = waiting[step]?.id;
+            if (changeId === undefined) {
+                return [];
+            }
+            const at = counted.get(changeId) ?? 0;
+            counted.set(changeId, at + 1);
+            return [{ changeId, position: at }];
+        });
+        const position = carries.at(-1)?.position ?? 0;
         const key = position === 0 ? change.key : `${change.key}:${position}`;
-        const absorbed = row.steps.slice(0, -1).flatMap((step) => waiting[step]?.id ?? []);
         const base = bases.get(change.id);
         if (change.step?.do !== "add" || base === undefined) {
-            sources.set(key, { absorbed, change, position, reviewed: null });
+            sources.set(key, { carries, change, reviewed: null });
             return [{ ...row, key }];
         }
         const { draft } = change.step;
         const read = reviewedAs(change, { base, draft, photo: photos.has(change.turn) }, reviewed.get(change.key));
-        sources.set(key, { absorbed, change, position, reviewed: read });
+        sources.set(key, { carries, change, reviewed: read });
         return [correctedRow({ ...row, key }, applyVoiceCorrections(base, read.corrections))];
     });
     return brandedRows({ ...reading, rows }, brands).flatMap((row) => {
@@ -141,16 +146,19 @@ export function draftRows({ bases, brands, photos, reading, reviewed, waiting }:
     });
 }
 
-/** What Save writes now, and the changes it leaves out for good. */
 export function draftSave(rows: readonly DraftRow[], choices: PlanChoices): DraftSave {
     const listed = rows.map(({ row }) => row);
     const chosen = new Set(chosenWrites({ choices: standingChoices(listed, choices), rows: listed }));
-    const writes = rows.flatMap(({ absorbed, change, position, row: { write } }) =>
-        write !== null && chosen.has(write) ? [{ absorbed, changeId: change.id, position, write }] : []
+    const saves = rows.flatMap(({ carries, row: { write } }) =>
+        write !== null && chosen.has(write) ? [{ carries, write }] : []
     );
-    const saved = new Set(writes.flatMap(({ absorbed, changeId }) => [changeId, ...absorbed]));
-    const all = new Set(rows.flatMap(({ absorbed, change }) => [change.id, ...absorbed]));
-    return { dropped: [...all].filter((id) => !saved.has(id)), writes };
+    const saved = new Set(saves.flatMap(({ carries }) => carries.map(({ changeId }) => changeId)));
+    const all = new Set(rows.flatMap(({ carries }) => carries.map(({ changeId }) => changeId)));
+    return {
+        changes: saves.map(({ carries }) => carries),
+        dropped: [...all].filter((id) => !saved.has(id)),
+        writes: saves.map(({ write }) => write),
+    };
 }
 
 /** A field the person set by hand is no longer a guess. */

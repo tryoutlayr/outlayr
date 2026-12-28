@@ -283,13 +283,13 @@ const outsideRows = (
     now: Date
 ) =>
     Effect.all(
-        payments.map(({ amount, date }) =>
+        payments.map(({ amount, date }, index) =>
             frozenUsdAmount(db, amount, currency, date).pipe(
                 Effect.map((amountUsd) => ({
                     amount,
                     amountUsd,
                     date,
-                    id: newId(),
+                    id: newId(`outsidePayments:${index}`),
                     planId,
                     updatedAt: now,
                 }))
@@ -403,7 +403,7 @@ export const installmentsRepo = {
         const [current, ...extra] = yield* read("add-fee", () => liveFees(db, input.installmentId));
         const now = yield* DateTime.nowAsDate;
         const date = input.date ?? current?.date ?? now;
-        const id = current?.id ?? newId();
+        const id = current?.id ?? newId(`installmentFees:${input.installmentId}`);
         yield* transaction(
             db,
             Effect.gen(function* write() {
@@ -482,7 +482,7 @@ export const installmentsRepo = {
                 return yield* new InstallmentsError({ operation: "create-order", reason: "empty-schedule" });
             }
             const calendar = zonedCalendar(zone);
-            const planId = newId();
+            const planId = newId("installmentPlans");
             const now = yield* DateTime.nowAsDate;
             const upfrontRow = schedule.find((row) => row.sequence === 0);
             const paidOutside =
@@ -541,7 +541,7 @@ export const installmentsRepo = {
                             schedule.map((row) => ({
                                 amount: row.amount,
                                 dueDate: calendar.startOfDay(row.dueDate),
-                                id: newId(),
+                                id: newId(`installments:${row.sequence}`),
                                 planId,
                                 sequence: row.sequence,
                                 updatedAt: now,
