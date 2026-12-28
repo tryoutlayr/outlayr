@@ -19,6 +19,10 @@ import { leaveUnsent, leftChat } from "./ori-unsent";
 type Removal = FunctionArgs<typeof api.oriChats.removeAll>;
 
 let mockRegistry: Database;
+vi.mock("@/data/profile-ledger-files", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/data/profile-ledger-files")>()),
+    profileLedgerIds: () => [],
+}));
 vi.mock("@/data/profile-registry", () => ({ profileRegistry: () => mockRegistry }));
 vi.mock("@/lib/auth-client", () => ({
     authClient: { getSession: () => mockGetSession() },

@@ -80,11 +80,21 @@ export const emptiedAt = (db: Database) =>
 const predates = (write: PendingWrite, { emptied, seen }: { readonly emptied: number; readonly seen: number }) =>
     (capturedAt(write) ?? Infinity) < emptied || (write.receivedAt ?? Infinity) < seen;
 
+/** Whether what is here got to the account after an erase elsewhere, with a guest who signed in or a backup. */
+export const isBroughtSince = Effect.fn("ErasedTraces.isBroughtSince")(function* isBroughtSince(
+    db: Database,
+    until: number
+) {
+    return ((yield* Meta.get(db, "broughtAt")) ?? 0) >= until;
+});
+
 export const isErasedCapture = Effect.fn("ErasedTraces.isErasedCapture")(function* isErasedCapture(
     db: Database,
     write: PendingWrite
 ) {
-    return predates(write, { emptied: yield* emptiedAt(db), seen: yield* Meta.get(db, "erasedSeen") });
+    const isBrought = yield* isBroughtSince(db, yield* Meta.get(db, "erasedHere"));
+    const emptied = yield* isBrought ? Meta.get(db, "wipedAt") : emptiedAt(db);
+    return predates(write, { emptied, seen: yield* Meta.get(db, "erasedSeen") });
 });
 
 /** Taken before rows are asked for, and run with their write: what left the server before an erase must not land. */

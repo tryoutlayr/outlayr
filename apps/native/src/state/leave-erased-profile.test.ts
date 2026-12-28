@@ -42,6 +42,7 @@ vi.mock("@/data/profile-ledger-files", () => ({
     profileLedgerDeletionPending: () => mockLedger !== null,
     profileLedgerExists: () => mockLedger !== null,
     profileLedgerFileExists: () => mockLedger !== null,
+    profileLedgerIds: () => (mockLedger === null ? [] : [WORK]),
 }));
 vi.mock("@/lib/widget-bridge", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/widget-bridge")>()),
@@ -95,6 +96,7 @@ import { finishErase } from "@/lib/erase-residue";
 
 import { api } from "../../../../packages/backend/convex/_generated/api";
 import { leaveErasedProfile } from "./leave-erased-profile";
+import { reconcileAdoption } from "./lifecycle-commands";
 
 const run = Effect.runPromise;
 const pass = (ms: number) => vi.setSystemTime(Date.now() + ms);
@@ -282,6 +284,40 @@ describe("a profile erased from another device", () => {
             );
         }
     });
+
+    it.each(["is left", "stays"])(
+        "%s with nothing old on the server, when it first got there late",
+        async (outcome) => {
+            const id = "9e3f2c74-6a8b-4da5-9c49-5a7f0b3d8e2c";
+            const trip = transactionalDatabase();
+            await run(seedCategories(trip, "en"));
+            await run(Meta.set(trip, "profileMadeHere", true));
+            const at = new Date();
+            await personal.insert(profiles).values({ dateCreated: at, id, name: "Trip", updatedAt: at });
+            await log(trip, "old");
+            mockNext = id;
+            mockLedger = trip;
+            pass(MINUTE);
+            await eraseElsewhere();
+            pass(MINUTE);
+            if (outcome === "stays") {
+                await log(trip, "new");
+            }
+            mockOpen = id;
+            const adopted = await run(reconcileAdoption({ accountId: mockAccount.userId, db: trip }));
+            expect(adopted).toBe("settled");
+            await syncOpen(trip, id);
+            await run(leaveErasedProfile(trip));
+            await syncOpen(trip, id);
+            await syncPersonal();
+
+            expect(mockNext).toBe(outcome === "stays" ? id : undefined);
+            const later = transactionalDatabase();
+            await run(setSyncEnabled(later, true));
+            await syncOpen(later, id);
+            await expect(notesOn(later)).resolves.toStrictEqual(outcome === "stays" ? ["new"] : []);
+        }
+    );
 
     it("is not left when it was made after the erase, before the server has its row", async () => {
         await eraseElsewhere();

@@ -34,6 +34,14 @@ import { saveOriPlan, undoOriPlan } from "./ori-plan";
 import type { OriPlanSource } from "./ori-plan-source";
 import { undoSavedChange } from "./saved-entry-undo";
 
+vi.mock("@/lib/active-profile", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/active-profile")>()),
+    activeProfileId: () => undefined,
+}));
+vi.mock("@/data/profile-ledger-files", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/data/profile-ledger-files")>()),
+    profileLedgerIds: () => [],
+}));
 vi.mock("@/lib/subscription-reminder-sync", () => ({ syncSubscriptionReminders: () => Effect.void }));
 // Personal is the ledger of every other test here, and no one erases a chat.
 vi.mock("@/data/profile-registry", () => ({ profileRegistry: () => mockRegistry }));

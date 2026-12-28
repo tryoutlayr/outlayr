@@ -53,7 +53,7 @@ import type { CloudError } from "@/lib/cloud-error";
 
 import { Meta } from "./app-meta-core";
 import { restoreEntry, tombstone } from "./deletion-plan";
-import { forgetTraces, noteErasedPhotos, unlessWiped } from "./erased-traces";
+import { forgetTraces, isBroughtSince, noteErasedPhotos, unlessWiped } from "./erased-traces";
 import type { WipeCheck } from "./erased-traces";
 import { ledgerZoneOf } from "./ledger-zone";
 import { legacyOccurrenceOwner, oneOff } from "./occurrence-guard";
@@ -305,7 +305,7 @@ const heardOfErase = Effect.fn("SyncCore.heardOfErase")(function* heardOfErase(
         Effect.gen(function* heard() {
             if (yield* isNews) {
                 yield* Meta.set(db, "erasedSeen", at);
-                if (hadLedger) {
+                if (hadLedger && !(yield* isBroughtSince(db, until))) {
                     yield* forgetTraces(db, until);
                 }
                 yield* Meta.set(db, "erasedHere", until);

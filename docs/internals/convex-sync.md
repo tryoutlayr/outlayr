@@ -353,7 +353,9 @@ The phone drops its rows and seeds the default categories. The server does the r
 - **Every push is weighed against what the erase leaves.** A stored row the pages have not
   reached yet is blanked first, by the push itself. One rule then covers both orders.
 - **An old row can be there on purpose.** A guest's ledger or a backup is older than the erase
-  and must get in. The phone says so with `broughtAt`. A build that can't is known by its
+  and must get in. The phone says so with `broughtAt`, and keeps what it had noted for them. A
+  profile the account itself made without a connection is not brought, however late it gets here
+  (`isBrought`). A build that can't is known by its
   device: only one in `syncState.erasedDevices` had rows in what was erased. Ids no other
   install can have tell too, so shared ones (default categories, settings, a month's plan)
   don't.
@@ -395,7 +397,8 @@ The phone drops its rows and seeds the default categories. The server does the r
   the pickers' copies, Ori's outcomes. `erasedPhotos` lists the files by name and `eraseResidue`
   holds a number per erase, so a clean up only ticks off what it finished itself. A profile
   deleted long ago left files nobody lists, so what no ledger names goes too, once every one
-  that stays could be read.
+  that stays could be read. `openKept` goes by the files, since a ledger can wait for an account
+  that is not signed in.
 - **The phone waits with a query** (`emptied`), and asks once. Repeating the mutation made it
   lose to the server's own pages, which rewrite the job it reads, and closed the socket.
 - **Profiles that are or were shared are left out** by the server, whatever a phone sends. One

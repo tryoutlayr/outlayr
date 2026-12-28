@@ -1,24 +1,23 @@
-import { isNull } from "drizzle-orm";
+import { isNotNull } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 
 import { profiles } from "@/db/schema";
-import { parseProfileId } from "@/domain/profiles";
 import { activeProfileId } from "@/lib/active-profile";
-import { joinedProfiles } from "@/lib/joined-profiles";
+import { isSharedLedger } from "@/lib/joined-profiles";
 
-import { openProfileLedger, profileLedgerExists } from "./profile-ledger-files";
+import { openProfileLedger, profileLedgerIds } from "./profile-ledger-files";
 import { profileRegistry } from "./profile-registry";
 
-const otherProfiles = () => [
-    ...profileRegistry().select({ id: profiles.id }).from(profiles).where(isNull(profiles.deletedAt)).all(),
-    ...joinedProfiles().map(({ profileId }) => ({ id: profileId })),
-];
-
-/** Every ledger of this phone that stays, but the open one when that is a profile's. All of them, or it fails. */
+/**
+ * Every ledger of this phone that stays, but the open one when that is a profile's. All of them, or it fails. Goes by
+ * the files: one can wait for an account that is not signed in, and then no list has it.
+ */
 export const openKept = Effect.gen(function* open() {
-    const ids = (yield* Effect.try(otherProfiles)).flatMap(({ id }) => {
-        const known = parseProfileId(id);
-        return known !== undefined && known !== activeProfileId() && profileLedgerExists(known) ? [known] : [];
-    });
-    return [profileRegistry(), ...(yield* Effect.all(ids.map((id) => openProfileLedger(id))))];
+    const registry = profileRegistry();
+    const deleted = yield* Effect.try(() =>
+        registry.select({ id: profiles.id }).from(profiles).where(isNotNull(profiles.deletedAt)).all()
+    );
+    const going = new Set(deleted.flatMap(({ id }) => (isSharedLedger(id) ? [] : [id])));
+    const ids = (yield* Effect.try(profileLedgerIds)).filter((id) => id !== activeProfileId() && !going.has(id));
+    return [registry, ...(yield* Effect.all(ids.map((id) => openProfileLedger(id))))];
 });

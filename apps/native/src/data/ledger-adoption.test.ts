@@ -1,7 +1,12 @@
 import type BetterSqlite3 from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import * as Effect from "effect/Effect";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("@/lib/active-profile", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/active-profile")>()),
+    activeProfileId: () => undefined,
+}));
 
 import type { Database } from "@/db/client";
 import { accounts, budgets, categories, mainBudget, outbox, transactions } from "@/db/schema";

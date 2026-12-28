@@ -1,16 +1,18 @@
-import { count, gt, isNotNull, isNull, or } from "drizzle-orm";
+import { count, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { Database } from "@/db/client";
-import { accounts, budgets, categories, mainBudget, transactions, transfers } from "@/db/schema";
+import { accounts, budgets, categories, mainBudget, profiles, transactions, transfers } from "@/db/schema";
 import type { AdoptionActions } from "@/domain/ledger-adoption";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
+import { activeProfileId } from "@/lib/active-profile";
 
 import type { accountLedgerState, discardAccountLedger, replaceLocalFromAccount } from "./adoption-engine-core";
 import { Meta } from "./app-meta-core";
 import { SEEDED_CATEGORY_NAMES } from "./categories-core";
+import { profileRegistry } from "./profile-registry";
 import {
     enableSyncForAccount,
     enqueueAllForSync,
@@ -160,6 +162,22 @@ export const runAdoption = Effect.fn("LedgerAdoption.runAdoption")(function* run
     return enabledForAttempt;
 });
 
+/**
+ * Whether what is here was here before this account. A profile it made without a connection is its own, however late it
+ * gets to the server, so what it erased meanwhile stays erased there too.
+ */
+const isBrought = Effect.fn("LedgerAdoption.isBrought")(function* isBrought(db: Database, accountId: string) {
+    if ((yield* adoptedAccount(db)) === accountId) {
+        return false;
+    }
+    const profileId = activeProfileId();
+    if (profileId === undefined || (yield* adoptedAccount(profileRegistry())) !== accountId) {
+        return true;
+    }
+    const [row] = yield* query(() => profileRegistry().select().from(profiles).where(eq(profiles.id, profileId)));
+    return row === undefined || row.dateCreated.getTime() <= ((yield* Meta.get(profileRegistry(), "broughtAt")) ?? 0);
+});
+
 export const completeAdoption = Effect.fn("LedgerAdoption.completeAdoption")(function* completeAdoption(
     db: Database,
     engine: AdoptionEngine | null,
@@ -167,8 +185,7 @@ export const completeAdoption = Effect.fn("LedgerAdoption.completeAdoption")(fun
     accountId: string,
     persistMarker: (target: Database, subject: string) => ReturnType<typeof markAdopted> = markAdopted
 ) {
-    // Resuming with the same account brings nothing: what it erased meanwhile stays erased here too.
-    if (actions.pushLocal && (yield* adoptedAccount(db)) !== accountId) {
+    if (yield* isBrought(db, accountId)) {
         yield* Meta.set(db, "broughtAt", yield* Clock.currentTimeMillis);
     }
     const enabledForAttempt = yield* runAdoption(db, engine, actions, accountId);

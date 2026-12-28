@@ -83,6 +83,10 @@ const mockCall = (reference: FunctionReference<"mutation" | "query"> | string, a
 
 vi.mock("expo-notifications", () => ({}));
 vi.mock("@/lib/photo-storage", () => ({ photoFiles: {} }));
+vi.mock("@/data/profile-ledger-files", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/data/profile-ledger-files")>()),
+    profileLedgerIds: () => [],
+}));
 vi.mock("@/lib/active-profile", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/active-profile")>()),
     activeProfileId: () => mockProfile,
@@ -420,6 +424,51 @@ describe("erasing everything", () => {
             await expect(notesOn(device)).resolves.toStrictEqual(["backed up", "guest's"]);
         }
     });
+
+    it.each(["its own ledger", "nothing"])(
+        "leaves what a phone noted as a guest, which signs in long after with %s",
+        async (brought) => {
+            const owner = await seedProUser(mockServer);
+            const guest = await phoneOf(null);
+            const answer = {
+                categoryName: "Fun",
+                domain: null,
+                emoji: null,
+                isNewCategory: false,
+                parentCategoryName: null,
+                tags: [],
+            };
+            const book = { cafe: { answer, expiresAt: Date.now() + 600 * MINUTE } };
+            await run(Meta.set(guest.db, "merchantBook", book));
+            const waits = { amount: 5, category: null, date: Date.now(), id: "waits", income: false, note: "waits" };
+            if (brought !== "nothing") {
+                await log(guest, "guest");
+                await run(Meta.set(guest.db, "autologWaiting", [waits]));
+            }
+            pass(MINUTE);
+            const phone = await phoneOf(owner);
+            await sync(phone);
+            await eraseEverything(phone);
+            await settle(phone);
+            pass(MINUTE);
+            if (brought === "nothing") {
+                await log(phone, "since");
+            }
+            await sync(phone);
+
+            mockPhone = { ...guest, account: owner };
+            const actions = choiceActions(brought === "nothing" ? "keep-account" : "merge");
+            await run(completeAdoption(guest.db, adoptionEngine(guest.db), actions, owner.userId));
+            await sync({ ...guest, account: owner });
+
+            await expect(run(Meta.get(guest.db, "merchantBook"))).resolves.toStrictEqual(book);
+            const waiting = await run(Meta.get(guest.db, "autologWaiting"));
+            await run(applyPendingWrites(guest.db, [...waiting], new Date()));
+            await sync({ ...guest, account: owner });
+            await sync(phone);
+            await expect(notesOn(phone)).resolves.toStrictEqual(brought === "nothing" ? ["since"] : ["guest", "waits"]);
+        }
+    );
 
     it("goes on clearing the files after the app closed on it, and leaves one a new entry has", async () => {
         const phone = await phoneOf(await seedAuthUser(mockServer));

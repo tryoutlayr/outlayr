@@ -4,7 +4,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { deleteDatabaseAsync } from "expo-sqlite";
 
 import { closeDatabase, openDatabase } from "@/db/client";
-import { databaseNameFor } from "@/domain/profiles";
+import { databaseNameFor, profileIdOf } from "@/domain/profiles";
 
 import migrationsBundle from "../../drizzle/migrations";
 
@@ -23,6 +23,13 @@ export const profileLedgerDeletionPending = (id: string) => readyMarker(id).exis
 
 // A killed first switch leaves a half-seeded database behind, so the file alone does not mean the seed finished.
 export const profileLedgerExists = (id: string) => readyMarker(id).exists && ledgerFile(id).exists;
+
+/** Every profile with a ledger on this phone, whoever is signed in and whoever it syncs as. */
+export const profileLedgerIds = () =>
+    sqliteDirectory()
+        .list()
+        .flatMap(({ name }) => profileIdOf(name) ?? [])
+        .filter(profileLedgerExists);
 
 export function clearProfileLedgerReady(id: string): void {
     const marker = readyMarker(id);

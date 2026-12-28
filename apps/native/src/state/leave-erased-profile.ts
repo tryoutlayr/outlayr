@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 
 import { Meta } from "@/data/app-meta-core";
 import { isUsedSince, putBackStarters, reviveProfile } from "@/data/erased-profiles";
-import { emptiedAt, EraseResidueError, forgetTraces } from "@/data/erased-traces";
+import { emptiedAt, EraseResidueError, forgetTraces, isBroughtSince } from "@/data/erased-traces";
 import { reopenDrains } from "@/data/pending-writes";
 import { knowsErase, profileRegistry } from "@/data/profile-registry";
 import type { Database } from "@/db/client";
@@ -27,8 +27,8 @@ const goneSince = Effect.fn("LeaveErasedProfile.goneSince")(function* goneSince(
         const since = Math.max(heard, yield* emptiedAt(registry));
         return row.name === "" && since > 0 ? since : null;
     }
-    // One this phone gave back stays, and is as old as that.
-    return row.dateCreated.getTime() < heard ? heard : null;
+    // One this phone gave back stays, and is as old as that. So does one that was here before the person signed in.
+    return row.dateCreated.getTime() < heard && !(yield* isBroughtSince(db, heard)) ? heard : null;
 });
 
 /**
