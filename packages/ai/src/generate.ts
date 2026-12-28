@@ -13,6 +13,8 @@ import { webSearchCount } from "./tracing";
 
 interface Prompt {
     readonly messages: readonly ModelMessage[];
+    /** Set for private input: the library logs a failed call to the console, and its error can quote the answer. */
+    readonly silent?: boolean;
     readonly system: string;
     readonly timeout: Duration.Input;
 }
@@ -27,6 +29,7 @@ const OUTLAYR_INSTRUCTIONS = [
 const callOptions = (model: TextModel, prompt: Prompt, abortController: AbortController) => ({
     abortController,
     adapter: model.adapter,
+    debug: prompt.silent === true ? false : undefined,
     messages: [...prompt.messages],
     middleware: model.middleware === undefined ? undefined : [...model.middleware()],
     modelOptions: model.modelOptions,
