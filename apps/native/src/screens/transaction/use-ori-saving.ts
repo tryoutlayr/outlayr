@@ -173,7 +173,7 @@ export function useOriSaving(
             return;
         }
         // The one that won, whose words and photo the write has.
-        const changeOf = (index: number) => changes[index]?.at(-1)?.changeId ?? "";
+        const changeOf = (index: number) => changes[index]?.at(-1) ?? "";
         const plan = writes.map((write, index): PlanWrite => {
             const kept = write.do === "add" && write.draft.kind === "entry" ? keep(changeOf(index)) : undefined;
             return write.do === "add" && kept !== undefined ? { ...write, kept } : write;

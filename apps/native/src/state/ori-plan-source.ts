@@ -3,24 +3,27 @@ import * as Schema from "effect/Schema";
 
 import { findCategoryByName } from "@/data/categories-core";
 import { changeRowIds, enteredRows } from "@/data/ori-changes-core";
-import type { OriChange } from "@/data/ori-changes-core";
 import { failed, readCommitted, recordOutcomes, settledHere } from "@/data/ori-outcomes-core";
 import type { OriChat, OriOutcome } from "@/data/ori-outcomes-core";
 import type { Database } from "@/db/client";
+import { targetOf } from "@/domain/ori-plan";
 import type { PlanWrite } from "@/domain/ori-plan";
 
 /** The ledger moved on after the plan was read, so it has to be read again before anything is written. */
 export class OriPlanStale extends Schema.TaggedError<OriPlanStale>()("OriPlanStale", {}) {}
-
-type SourceChange = Required<Pick<OriChange, "changeId" | "position">>;
 
 /**
  * The chat a plan was proposed in. `changes` says which of its changes each write carries out, in the same order. A
  * write that joins several lists them all, the one that won last, and they share what becomes of it.
  */
 export interface OriPlanSource {
-    changes: readonly (readonly SourceChange[])[];
+    changes: readonly (readonly string[])[];
     chat: OriChat;
+}
+
+interface PlannedWrite {
+    changes: readonly string[];
+    write: PlanWrite;
 }
 
 interface PlanStep {
@@ -68,16 +71,21 @@ const savedOutcome = ([changeId, rowIds]: readonly [string, readonly string[]]):
 });
 
 /** The changes of a plan that were saved, undone or not, by the outcomes kept here and by the rows sync brought. */
-function enteredChanges(db: Database, { changes, chat }: OriPlanSource) {
+function enteredChanges(db: Database, chat: OriChat, planned: readonly PlannedWrite[]) {
     const found = settledHere(db, chat);
-    for (const change of changes.flat()) {
-        const rows = enteredRows(db, { ...change, chat });
-        if (rows.length > 0) {
-            found.set(change.changeId, [...new Set([...(found.get(change.changeId) ?? []), ...rows])]);
+    for (const { changes, write } of planned) {
+        for (const changeId of changes) {
+            const rows = enteredRows(db, { changeId, chat, target: targetOf(write) });
+            if (rows.length > 0) {
+                found.set(changeId, [...new Set([...(found.get(changeId) ?? []), ...rows])]);
+            }
         }
     }
     return found;
 }
+
+const plannedWrites = (writes: readonly PlanWrite[], { changes }: OriPlanSource) =>
+    writes.map((write, index): PlannedWrite => ({ changes: changes[index] ?? [], write }));
 
 /**
  * Tells the screen what another phone saved, or it would build the refused plan again. Not in the save, which takes
@@ -85,9 +93,10 @@ function enteredChanges(db: Database, { changes, chat }: OriPlanSource) {
  */
 export const recordEntered = Effect.fn("OriPlan.recordEntered")(function* recordEntered(
     db: Database,
+    writes: readonly PlanWrite[],
     source: OriPlanSource
 ) {
-    const entered = yield* readCommitted(db, () => enteredChanges(db, source));
+    const entered = yield* readCommitted(db, () => enteredChanges(db, source.chat, plannedWrites(writes, source)));
     yield* recordOutcomes(db, source.chat, [...entered].map(savedOutcome));
 });
 
@@ -106,12 +115,12 @@ export const readPlanSource = Effect.fn("OriPlan.readSource")(function* readPlan
         return { already: [], record: Effect.succeed<OriOutcome[]>([]), steps };
     }
     const { chat } = source;
-    const planned = writes.map((write, index) => ({ changes: source.changes[index] ?? [], write }));
+    const planned = plannedWrites(writes, source);
     if (planned.some(({ changes }) => changes.length === 0)) {
         return yield* failed(new Error("A write of the plan does not say which change it carries out"));
     }
-    const entered = yield* Effect.try({ catch: failed, try: () => enteredChanges(db, source) });
-    const isEntered = ({ changeId }: SourceChange) => entered.has(changeId);
+    const entered = yield* Effect.try({ catch: failed, try: () => enteredChanges(db, chat, planned) });
+    const isEntered = (changeId: string) => entered.has(changeId);
     if (planned.some(({ changes }) => changes.some(isEntered) && !changes.every(isEntered))) {
         return yield* new OriPlanStale();
     }
@@ -121,16 +130,14 @@ export const readPlanSource = Effect.fn("OriPlan.readSource")(function* readPlan
         const [first] = changes;
         return first === undefined || isEntered(first)
             ? []
-            : [{ changes, rows: changeRowIds({ ...first, chat }), write }];
+            : [{ changes, rows: changeRowIds({ changeId: first, chat, target: targetOf(write) }), write }];
     });
-    const already = [...new Set(planned.flatMap(({ changes }) => changes.map(({ changeId }) => changeId)))].filter(
-        (id) => entered.has(id)
-    );
+    const already = [...new Set(planned.flatMap(({ changes }) => changes))].filter(isEntered);
     const record = Effect.gen(function* recordPlan() {
         const saved = new Map<string, string[]>();
         for (const { changes, rows, write } of fresh) {
             const touched = yield* Effect.try({ catch: failed, try: () => rowsTouched(db, write) });
-            for (const { changeId } of changes) {
+            for (const changeId of changes) {
                 saved.set(changeId, [...(saved.get(changeId) ?? []), ...touched, ...rows.made]);
             }
         }

@@ -71,22 +71,22 @@ export function useOriTurns(
     const rowsOf = new Map(told.map(({ changeId, rowIds }) => [changeId, rowIds ?? []]));
     const savedRows = useOriSavedRows(db, [...rowsOf.values()].flat());
 
-    const pastOf = ({ fate, id, step }: TurnChange): OriPastChange => {
+    const pastsOf = ({ fate, id, step }: TurnChange): OriPastChange[] => {
         const proposed = proposalOf(step, currency);
-        const row = rowsOf.get(id)?.flatMap((rowId) => savedRows.get(rowId) ?? [])[0];
-        if (row === undefined) {
-            return { ...proposed, fate, key: id };
+        const rows = rowsOf.get(id)?.flatMap((rowId) => savedRows.get(rowId) ?? []) ?? [];
+        if (rows.length === 0) {
+            return [{ ...proposed, fate, key: id }];
         }
-        const { deleted, money } = row;
-        return {
+        // Two phones with no signal can each have paid another of the loans it could be.
+        return rows.slice(0, step.do === "payment" ? rows.length : 1).map(({ deleted, money, name }, index) => ({
             fate: fate === "saved" && deleted ? "deleted" : fate,
-            key: id,
+            key: index === 0 ? id : `${id}:${index}`,
             money: money === null ? proposed.money : { ...money, currency: money.currency ?? currency },
-            name: row.name || proposed.name,
-        };
+            name: name || proposed.name,
+        }));
     };
     const wholeOf = (reply: WholeReply): Shown<WholeReply> =>
-        reply.kind === "changed" ? { ...reply, changes: reply.changes.map(pastOf) } : reply;
+        reply.kind === "changed" ? { ...reply, changes: reply.changes.flatMap(pastsOf) } : reply;
     /** The server names no change for a photo of installments, so what its form saved is told under the message. */
     const plansOf = (id: string): Shown<WholeReply> | null => {
         const fate = outcomes.get(id);

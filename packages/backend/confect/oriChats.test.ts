@@ -165,6 +165,12 @@ describe("Ori's saved chats", () => {
             saved: 1,
             waiting: 0,
         });
+
+        // Two phones with no signal paid another loan each, and the ledger has both.
+        await report("change-2", "saved", ["row-2"]);
+        await report("change-2", "saved", ["row-3"]);
+        const { outcomes } = (await app.query(api.oriChats.get, { threadId: THREAD })) ?? expect.fail("deleted");
+        expect(outcomes.find(({ changeId }) => changeId === "change-2")?.rowIds).toStrictEqual(["row-2", "row-3"]);
     });
 
     it.each(["remove", "forgetUser"] as const)(

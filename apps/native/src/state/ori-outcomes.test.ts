@@ -23,6 +23,7 @@ import { transactionalDatabase } from "@/db/test-database";
 import { transaction } from "@/db/transaction";
 import { DEFAULT_INSIGHTS_CALENDAR } from "@/domain/insights";
 import { RESUME_ADOPTION } from "@/domain/ledger-adoption";
+import { draftRows, draftSave } from "@/domain/ori-draft";
 import { resolveOriPlan } from "@/domain/ori-plan";
 import type { PlanStep } from "@/lib/cloud-ai";
 
@@ -145,7 +146,7 @@ const liveRows = (db: Database) =>
         ])
     );
 
-const rowsOf = (db: Database, steps: readonly PlanStep[]) =>
+const readingOf = (db: Database, steps: readonly PlanStep[]) =>
     resolveOriPlan({
         calendar: DEFAULT_INSIGHTS_CALENDAR,
         context: {
@@ -160,16 +161,16 @@ const rowsOf = (db: Database, steps: readonly PlanStep[]) =>
         locked: false,
         now: NOW,
         plan: [...steps],
-    }).rows;
+    });
 
 /** Saves the steps as the changes "0", "1"… of the chat, or as the ones `source` says. */
 function savePlan(db: Database, steps: readonly PlanStep[], source?: OriPlanSource["changes"]) {
-    const rows = rowsOf(db, steps);
+    const { rows } = readingOf(db, steps);
     const writes = rows.flatMap(({ write }) => (write === null ? [] : [write]));
     expect(rows.map(({ problem }) => problem)).toStrictEqual(rows.map(() => null));
     return run(
         saveOriPlan(db, writes, false, undefined, {
-            changes: source ?? writes.map((_, index) => [{ changeId: String(index), position: 0 }]),
+            changes: source ?? writes.map((_, index) => [String(index)]),
             chat: CHAT,
         })
     );
@@ -300,6 +301,113 @@ const DRAFT: EntryDraft = {
 const CHANGE = { changeId: "change-1", chat: CHAT };
 
 const saved = (db: Database) => unsentOutcomes(db, CHAT).map(({ changeId, outcome }) => [changeId, outcome]);
+
+const CAR_LOAN = {
+    initialBalance: -9000,
+    initialBalanceDate: new Date(Date.UTC(2026, 11, 1, 12)),
+    interestRate: 0.12,
+    kind: "liability",
+    loanPayment: 320,
+    loanPrincipal: 12_000,
+    loanTermMonths: 60,
+} as const;
+
+/** The options of one change as the screen lists them, and the save of the one with that name. */
+function pickedOn(db: Database, step: PlanStep, name: string) {
+    const change = {
+        before: null,
+        changed: null,
+        fields: null,
+        id: "pay",
+        key: "pay",
+        quotes: null,
+        receipt: null,
+        step,
+        touched: false,
+        turn: "turn",
+    };
+    const rows = draftRows({
+        bases: new Map(),
+        brands: new Map(),
+        photos: new Set(),
+        reading: readingOf(db, [step]),
+        reviewed: new Map(),
+        waiting: [change],
+    });
+    const keys = new Map(rows.map(({ row }) => [row.name, row.key]));
+    const { changes, writes } = draftSave(rows, new Map([[keys.get(name) ?? "", true]]));
+    expect(writes).toHaveLength(1);
+    return { keys, save: () => run(saveOriPlan(db, writes, false, undefined, { changes, chat: CHAT })) };
+}
+
+describe("a payment that could be of several loans", () => {
+    const PAY: PlanStep = {
+        accountName: null,
+        amount: null,
+        currency: null,
+        date: TODAY,
+        do: "payment",
+        matching: null,
+    };
+    /** A loan due before the others, on this phone only. */
+    const earlierLoan = (db: Database, bank: string) =>
+        run(
+            accountsRepo.create(db, {
+                ...CAR_LOAN,
+                currency: "USD",
+                loanFirstDue: new Date(Date.UTC(2026, 11, 5, 12)),
+                loanFromAccountId: bank,
+                name: "Moto loan",
+                paymentDay: 5,
+            })
+        );
+    const twoLoans = async () => {
+        const phones = await twoPhones();
+        await run(
+            accountsRepo.create(phones.one, {
+                ...CAR_LOAN,
+                currency: "USD",
+                loanFirstDue: new Date(Date.UTC(2026, 11, 20, 12)),
+                loanFromAccountId: phones.bank,
+                name: "Boat loan",
+                paymentDay: 20,
+            })
+        );
+        await phones.sync();
+        return phones;
+    };
+
+    it("is paid once when both phones picked the same one, whatever else each of them lists", async () => {
+        const { bank, one, sync, two } = await twoLoans();
+        const before = liveRows(one).transfers?.length ?? 0;
+        await earlierLoan(two, bank);
+        await pickedOn(one, PAY, "Car loan").save();
+        await pickedOn(two, PAY, "Car loan").save();
+        await sync();
+
+        expect(liveRows(one).transfers).toHaveLength(before + 1);
+        expect(liveRows(two).transfers).toStrictEqual(liveRows(one).transfers);
+    });
+
+    it("keeps both when each phone picked another one", async () => {
+        const { one, sync, two } = await twoLoans();
+        const before = liveRows(one).transfers?.length ?? 0;
+        await pickedOn(one, PAY, "Car loan").save();
+        await pickedOn(two, PAY, "Boat loan").save();
+        await sync();
+
+        expect(liveRows(one).transfers).toHaveLength(before + 2);
+        expect(liveRows(two).transfers).toStrictEqual(liveRows(one).transfers);
+    });
+
+    it("keeps the tick on its loan when another one appears above it", async () => {
+        const { bank, two } = await twoLoans();
+        const { keys } = pickedOn(two, PAY, "Car loan");
+        await earlierLoan(two, bank);
+
+        expect(pickedOn(two, PAY, "Car loan").keys.get("Car loan")).toBe(keys.get("Car loan"));
+    });
+});
 
 describe("a change saved on two phones that had not synced", () => {
     it("adds each kind of row once, whichever phone it was saved on", async () => {
@@ -483,7 +591,7 @@ describe("a change saved on two phones that had not synced", () => {
                 ),
                 onFeesFailed: () => undefined,
                 onSaved: () => undefined,
-                ori: { change: CHANGE, plans: PLANS.length },
+                ori: { change: CHANGE, plans: PLANS },
             });
         };
 
@@ -550,7 +658,7 @@ describe("a change saved again on the same phone", () => {
     it("is not carried out once the server took its undo", async () => {
         const { one } = await twoPhones();
         await savePlan(one, [LUNCH]);
-        const edit = () => savePlan(one, [setLunch({ amount: 9 })], [[{ changeId: "edit", position: 0 }]]);
+        const edit = () => savePlan(one, [setLunch({ amount: 9 })], [["edit"]]);
         await run(undoOriPlan(one, await edit()));
         mockSession.online = true;
         await run(sendOutcomes(one));
@@ -599,8 +707,7 @@ describe("a change saved again on the same phone", () => {
 });
 
 describe("a write that joins several changes", () => {
-    const step = (changeId: string) => ({ changeId, position: 0 });
-    const BOTH = [[step("amount"), step("note")]];
+    const BOTH = [["amount", "note"]];
     const steps = [setLunch({ amount: 9 }), setLunch({ details: "With Ana" })];
     const lunches = (db: Database) => db.all(sql`SELECT amount, details FROM transactions WHERE deletedAt IS NULL`);
 
@@ -628,23 +735,23 @@ describe("a write that joins several changes", () => {
     it("is refused once one of them was undone, and is built again from the rest", async () => {
         const { one } = await twoPhones();
         await savePlan(one, [LUNCH]);
-        await run(undoOriPlan(one, await savePlan(one, [setLunch({ amount: 9 })], [[step("amount")]])));
+        await run(undoOriPlan(one, await savePlan(one, [setLunch({ amount: 9 })], [["amount"]])));
 
         await expect(savePlan(one, steps, BOTH)).rejects.toMatchObject({ _tag: "OriPlanStale" });
         expect(lunches(one)).toStrictEqual([{ amount: 7, details: null }]);
 
-        await savePlan(one, [setLunch({ details: "With Ana" })], [[step("note")]]);
+        await savePlan(one, [setLunch({ details: "With Ana" })], [["note"]]);
         expect(lunches(one)).toStrictEqual([{ amount: 7, details: "With Ana" }]);
     });
 
     it("tells the screen what another phone saved when it is refused, or it would be refused for good", async () => {
         const { one, sync, two } = await twoPhones();
-        await savePlan(one, [LIMIT], [[step("first")]]);
+        await savePlan(one, [LIMIT], [["first"]]);
         await sync();
 
-        await expect(
-            savePlan(two, [{ ...LIMIT, amount: 200 }, LIMIT], [[step("first"), step("last")]])
-        ).rejects.toMatchObject({ _tag: "OriPlanStale" });
+        await expect(savePlan(two, [{ ...LIMIT, amount: 200 }, LIMIT], [["first", "last"]])).rejects.toMatchObject({
+            _tag: "OriPlanStale",
+        });
 
         expect(saved(two)).toStrictEqual([["first", "saved"]]);
     });
@@ -652,8 +759,8 @@ describe("a write that joins several changes", () => {
     describe("two limits for one category", () => {
         const FIRST = { ...LIMIT, amount: 200 };
         const limits = (db: Database) => db.all(sql`SELECT amount FROM budgets WHERE deletedAt IS NULL`);
-        const saveFirst = (db: Database) => savePlan(db, [FIRST], [[step("first")]]);
-        const saveBoth = (db: Database) => savePlan(db, [FIRST, LIMIT], [[step("first"), step("last")]]);
+        const saveFirst = (db: Database) => savePlan(db, [FIRST], [["first"]]);
+        const saveBoth = (db: Database) => savePlan(db, [FIRST, LIMIT], [["first", "last"]]);
 
         it.each(["before", "after"] as const)(
             "leave none once undone, when the other phone saved only the first one %s",
@@ -680,7 +787,7 @@ describe("a write that joins several changes", () => {
         it("leave none once undone, when the other phone saved them one after the other", async () => {
             const { one, sync, two } = await twoPhones();
             await saveFirst(two);
-            await savePlan(two, [LIMIT], [[step("last")]]);
+            await savePlan(two, [LIMIT], [["last"]]);
             await run(undoOriPlan(one, await saveBoth(one)));
             await sync();
 

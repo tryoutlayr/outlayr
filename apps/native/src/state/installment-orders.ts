@@ -15,6 +15,7 @@ import { getTransactionById } from "@/data/transactions-core";
 import type { Database } from "@/db/client";
 import { scannedOrder } from "@/domain/installment-scan";
 import type { InstallmentSeed } from "@/domain/installment-scan";
+import { foldName } from "@/domain/voice-entry";
 import type { InstallmentPlanDraft } from "@/lib/cloud-ai";
 import { appRuntime } from "@/lib/runtime";
 import { rearmInstallmentReminders } from "@/state/surfaces-commands";
@@ -127,6 +128,17 @@ interface ScannedImport {
     plan: InstallmentPlanDraft;
 }
 
+/** What tells the plans of a photo apart, whatever order another reading of it lists them in. */
+function planTargets(plans: readonly InstallmentPlanDraft[]): string[] {
+    const seen = new Map<string, number>();
+    return plans.map(({ name, provider, rows }) => {
+        const said = [foldName(name ?? provider ?? ""), ...rows.map(({ amount }) => amount)].join(" ");
+        const nth = seen.get(said) ?? 0;
+        seen.set(said, nth + 1);
+        return `${said} ${nth}`;
+    });
+}
+
 /** Null when the write, which reads the zone again, finds the schedule of a standing scan empty. */
 const placeScanned = (
     db: Database,
@@ -180,17 +192,18 @@ export const importScannedOrders = Effect.fn("InstallmentOrder.importScannedOrde
     imports: readonly ScannedImport[];
     onFeesFailed: () => void;
     onSaved: (position: number) => void;
-    /** The change the scan was opened to finish. `plans` counts the ones it read, left out or not. */
-    ori?: { change: OriChange; plans: number };
+    /** The change the scan was opened to finish. `plans` are all the ones it read, left out or not. */
+    ori?: { change: OriChange; plans: readonly InstallmentPlanDraft[] };
 }) {
     if (ori !== undefined) {
         // One change has one outcome, so its orders go in together and none is shown as saved before all are.
+        const targets = planTargets(ori.plans);
         const { ids } = yield* enterParts(
             db,
             ori.change,
-            ori.plans,
+            targets,
             imports.map((item) => ({
-                position: item.index,
+                target: targets[item.index] ?? "",
                 write: placeScanned(db, item, { onFeesFailed, onOrdered: () => undefined }),
             }))
         );

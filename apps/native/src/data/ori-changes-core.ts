@@ -14,8 +14,11 @@ import type { OriChat } from "./ori-outcomes-core";
 export interface OriChange {
     changeId: string;
     chat: OriChat;
-    /** Which of the rows the change proposed, counting the ones left out, so every device counts the same. */
-    position?: number;
+    /**
+     * What it is about in the ledger, when the change could be about several: the loan a payment is for. Never where it
+     * stood in a list, as another phone may list others before it.
+     */
+    target?: string;
 }
 
 /** A change that a form was opened to finish. Whose chat it is comes from the session, never from the link. */
@@ -30,8 +33,8 @@ const CHANGE_NAMESPACE = "7d0c6f0a-52a1-4e0b-9d4e-3c1f8a96b2d7";
 /** The first row of a change is in one of these, under the slot `newId` is given there. */
 const SLOTS = { accounts, budgets, mainBudget, outsideMoves, savingsGoals, transactions, transfers };
 
-const rowId = ({ changeId, chat, position = 0 }: OriChange, slot: string, nth: number) =>
-    uuidV5([chat.threadId, changeId, position, slot, nth].join(":"), CHANGE_NAMESPACE);
+const rowId = ({ changeId, chat, target = "" }: OriChange, slot: string, nth: number) =>
+    uuidV5([chat.threadId, changeId, target, slot, nth].join(":"), CHANGE_NAMESPACE);
 
 /** Gives the rows of one save the ids any other device would give them, and keeps count of what it gave. */
 export function changeRowIds(change: OriChange) {
@@ -90,30 +93,27 @@ export const enterChange = Effect.fn("OriChanges.enter")(function* enterChange<E
 });
 
 /**
- * The same for a change that adds several, each at its own position: all of them or none. `proposed` counts them with
- * the ones left out, as another phone may have saved any of them. A write that answers null added nothing.
+ * The same for a change that adds several, each with its own target: all of them or none. `proposed` are the targets of
+ * all, the ones left out too, as another phone may have saved any of them. A write that answers null added nothing.
  */
 export const enterParts = Effect.fn("OriChanges.enterParts")(function* enterParts<E, R>(
     db: Database,
     { changeId, chat }: OriChange,
-    proposed: number,
-    parts: readonly { position: number; write: Effect.Effect<string | null, E, R> }[]
+    proposed: readonly string[],
+    parts: readonly { target: string; write: Effect.Effect<string | null, E, R> }[]
 ) {
     return yield* transaction(
         db,
         Effect.gen(function* enter() {
             const found = yield* Effect.try({
                 catch: failed,
-                try: () =>
-                    Array.from({ length: proposed }, (_, position) =>
-                        settledRows(db, { changeId, chat, position })
-                    ).flat(),
+                try: () => proposed.flatMap((target) => settledRows(db, { changeId, chat, target })),
             });
             const ids: string[] = [];
             const made: string[] = [];
             if (found.length === 0) {
-                for (const { position, write } of parts) {
-                    const rows = changeRowIds({ changeId, chat, position });
+                for (const { target, write } of parts) {
+                    const rows = changeRowIds({ changeId, chat, target });
                     const id = yield* write.pipe(Effect.provideService(RowIds, rows.next));
                     if (id !== null) {
                         ids.push(id);

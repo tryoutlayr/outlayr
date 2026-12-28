@@ -396,6 +396,32 @@ const isSetupStep = (step: PlanStep): step is SetupStep =>
 
 const isMoneyStep = (step: PlanStep): step is MoneyStep => !("find" in step || "draft" in step || isSetupStep(step));
 
+/**
+ * What a write is about, when its step could fit several. Every phone answers the same for the same one, whatever else
+ * its ledger holds. A person goes by name: one who is new has no id yet.
+ */
+export function targetOf(write: PlanWrite): string {
+    switch (write.do) {
+        case "debt": {
+            return foldName(write.personName);
+        }
+        case "delete":
+        case "edit": {
+            return write.item.id;
+        }
+        case "editGoal":
+        case "removeGoal": {
+            return write.goal.id;
+        }
+        case "pay": {
+            return write.owed.id;
+        }
+        default: {
+            return "";
+        }
+    }
+}
+
 /** The accounts whose balance a change to a saved entry can move. */
 function movedAccounts(writes: readonly (PlanWrite | null)[]): Set<string> {
     const ids = writes.flatMap((write) => {

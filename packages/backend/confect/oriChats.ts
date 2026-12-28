@@ -9,6 +9,7 @@ import type { MutationCtx, QueryCtx } from "../convex/_generated/server";
 import { findLink, writerOf } from "./guestLinks";
 import { settle } from "./lib/captureUsage";
 import type { acceptArgs, saveRowsArgs } from "./oriChats.spec";
+import { MAX_CHANGE_ROWS } from "./tables/oriChatChanges";
 import type { ChangeOutcome } from "./tables/oriChatChanges";
 import type { RowKind } from "./tables/oriChatRows";
 
@@ -444,9 +445,9 @@ const settleChanges = Effect.fn("OriChats.settleChanges")(function* settleChange
         if (before !== undefined && OUTCOME_RANK[outcome] < OUTCOME_RANK[before]) {
             continue;
         }
-        yield* Effect.promise(() =>
-            db.patch(change._id, { outcome, ...(rowIds !== undefined && { rowIds: [...rowIds] }) })
-        );
+        // Two phones with no signal can each save another option of the same change, and both stay in the ledger.
+        const rows = [...new Set([...(change.rowIds ?? []), ...(rowIds ?? [])])].slice(0, MAX_CHANGE_ROWS);
+        yield* Effect.promise(() => db.patch(change._id, { outcome, ...(rows.length > 0 && { rowIds: rows }) }));
         saved += Number(outcome === "saved") - Number(before === "saved");
         waiting -= Number(before === undefined);
     }

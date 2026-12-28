@@ -276,7 +276,9 @@ export const saveOriPlan = Effect.fn("OriPlan.save")(function* saveOriPlan(
             };
         })
     ).pipe(
-        Effect.tapErrorTag("OriPlanStale", () => (source === undefined ? Effect.void : recordEntered(db, source))),
+        Effect.tapErrorTag("OriPlanStale", () =>
+            source === undefined ? Effect.void : recordEntered(db, writes, source)
+        ),
         Effect.tapCause(() =>
             Effect.sync(() => {
                 for (const { imageUri } of logos.values()) {
