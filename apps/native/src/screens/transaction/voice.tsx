@@ -1,7 +1,7 @@
 import { useNavigation, useRouter } from "expo-router";
 import { Shimmer } from "panelui-native/components/shimmer";
 import type React from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, {
     FadeIn,
     FadeOut,
@@ -17,10 +17,9 @@ import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AiConsentGate } from "@/components/ai-consent";
-import { CloseToolbar } from "@/components/close-toolbar";
 import { ModalClose } from "@/components/modal-close";
 import { FAILURE_KEY } from "@/components/ori/failure-wording";
-import { ScreenHeader } from "@/components/screen-header";
+import { OriChatToolbar } from "@/components/ori/ori-chat-toolbar";
 import { OriVoice } from "@/components/voice/ori-voice";
 import type { OriState } from "@/components/voice/ori-voice";
 import { useDatabase } from "@/contexts/local-data-context";
@@ -261,6 +260,7 @@ function OnboardingRecorder({ onEntry }: OnboardingVoiceProps) {
 
 /** The recorder and thread need a cloud session, an account's or a Pro guest's; consent comes first. */
 export function VoiceGate({ bar = false, children }: { bar?: boolean; children: React.ReactNode }) {
+    const router = useRouter();
     const gate = useAiGate();
     const consent = useAiConsent(useDatabase());
     if (gate === "signed-in" && consent === "allowed") {
@@ -268,19 +268,8 @@ export function VoiceGate({ bar = false, children }: { bar?: boolean; children: 
     }
     return (
         <>
-            {bar ? <GateBar /> : null}
+            {bar ? <OriChatToolbar onClose={() => router.back()} /> : null}
             {gate === "signed-in" ? <AiConsentGate ask="voice" /> : <VoiceGateScreen bar={bar} gate={gate} />}
-        </>
-    );
-}
-
-/** The bar the chat takes over. iOS remounts a modal whose bar appears after it opened. */
-function GateBar() {
-    return (
-        <>
-            <ScreenHeader />
-            {/* On Android the modal's own X is the navigation icon. */}
-            {Platform.OS === "android" ? null : <CloseToolbar placement="left" />}
         </>
     );
 }

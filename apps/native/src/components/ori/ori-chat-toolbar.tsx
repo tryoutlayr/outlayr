@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { ScreenHeader } from "@/components/screen-header";
 import { toolbarIcon } from "@/components/toolbar-icons";
 import { useTranslation } from "@/i18n/context";
+import { useAuthSession } from "@/lib/auth-session";
 
 import { HISTORY_ICON, NEW_CHAT_ICON } from "./chat-toolbar-icons";
 
@@ -15,9 +16,11 @@ export function OriChatToolbar({
 }: {
     closeDisabled?: boolean;
     onClose: () => void;
-    onNewChat: () => void;
+    /** Missing while Ori is not available, when the chats can still be seen and deleted. */
+    onNewChat?: () => void;
 }) {
     const router = useRouter();
+    const { billingId } = useAuthSession();
     const t = useTranslation();
     return (
         <>
@@ -35,15 +38,19 @@ export function OriChatToolbar({
                 </Stack.Toolbar>
             )}
             <Stack.Toolbar placement="right">
-                <Stack.Toolbar.Button
-                    accessibilityLabel={t("chat.history")}
-                    onPress={() => router.push("/transactions/ori-chats")}
-                >
-                    <Stack.Toolbar.Icon {...HISTORY_ICON} />
-                </Stack.Toolbar.Button>
-                <Stack.Toolbar.Button accessibilityLabel={t("chat.new")} onPress={onNewChat}>
-                    <Stack.Toolbar.Icon {...NEW_CHAT_ICON} />
-                </Stack.Toolbar.Button>
+                {billingId === null ? null : (
+                    <Stack.Toolbar.Button
+                        accessibilityLabel={t("chat.history")}
+                        onPress={() => router.push("/transactions/ori-chats")}
+                    >
+                        <Stack.Toolbar.Icon {...HISTORY_ICON} />
+                    </Stack.Toolbar.Button>
+                )}
+                {onNewChat === undefined ? null : (
+                    <Stack.Toolbar.Button accessibilityLabel={t("chat.new")} onPress={onNewChat}>
+                        <Stack.Toolbar.Icon {...NEW_CHAT_ICON} />
+                    </Stack.Toolbar.Button>
+                )}
             </Stack.Toolbar>
         </>
     );
